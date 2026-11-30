@@ -1,4 +1,5 @@
 import { query } from "@/lib/database/sql";
+import { normalizeBlastPhone } from "@/lib/services/supportBlast";
 import { checkWahaPhoneExists, sendWahaText } from "@/lib/services/wahaClient";
 import { alarmUnnotifiedPayoutFailures, notifyPayoutProblem, notifyUpcomingPayoutPixProblem } from "./payoutNotifications";
 import { MISSING_PIX_KEY_REASON, MISSING_PIX_TYPE_REASON, PAYOUT_BLAST_AUTOMATIONS } from "./payoutAutomation";
@@ -6,16 +7,17 @@ import { sendNtfyNotification } from "@/lib/services/ntfy";
 import { recordDevAlert } from "@/lib/dev/health";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
-jest.mock("@/lib/services/supportBlast", () => ({ normalizeBlastPhone: (phone: string) => phone ? "5511999999999" : null }));
+jest.mock("@/lib/services/supportBlast", () => ({ normalizeBlastPhone: jest.fn() }));
 jest.mock("@/lib/services/wahaClient", () => ({ checkWahaPhoneExists: jest.fn(), sendWahaText: jest.fn() }));
 jest.mock("@/lib/services/ntfy", () => ({ sendNtfyNotification: jest.fn() }));
 jest.mock("@/lib/dev/health", () => ({ recordDevAlert: jest.fn() }));
 
 beforeEach(() => {
     jest.clearAllMocks();
+    (normalizeBlastPhone as jest.Mock).mockImplementation((phone: string) => (({ "11999999999": "5511999999999", "31986491086": "5531986491086" } as Record<string, string>)[phone] ?? null));
     const claims = new Set<string>();
     (query as jest.Mock).mockImplementation(async (sql: string, values: unknown[]) => {
-        if (sql.includes("FROM restaurants r")) return { rows: [{ phone: "11999999999", session_name: "blast", status: "WORKING", desired_state: "connected", day: "2026-11-04" }], rowCount: 1 };
+        if (sql.includes("FROM restaurants r")) return { rows: [{ owner_phone: "11999999999", store_phone: "31986491086", session_name: "blast", status: "WORKING", desired_state: "connected", day: "2026-11-04" }], rowCount: 1 };
         if (sql.startsWith("INSERT")) {
             const key = String(values[0]);
             if (claims.has(key)) return { rows: [], rowCount: 0 };
@@ -31,6 +33,34 @@ test("concurrent missing-key and failure notices share one daily atomic claim", 
     await Promise.all([notifyPayoutProblem("restaurant", "missing-key"), notifyPayoutProblem("restaurant", "failed")]);
     expect(sendWahaText).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT(dedupe_key) DO NOTHING"), expect.arrayContaining(["support:payout:2026-11-04:restaurant"]));
+});
+
+test("a malformed owner phone falls back to the valid store phone for payout and preventive notices", async () => {
+    const row = { owner_phone: "(55) 31986-4910", store_phone: "31986491086", session_name: "blast", status: "WORKING", desired_state: "connected", day: "2026-11-04" };
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: true, chatId: "5531986491086@c.us" });
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [row], rowCount: 1 });
+    await notifyPayoutProblem("restaurant", "missing-key");
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [row], rowCount: 1 });
+    await expect(notifyUpcomingPayoutPixProblem("restaurant", "2026-11-04")).resolves.toBe(true);
+    expect(checkWahaPhoneExists).toHaveBeenCalledTimes(2);
+    expect(checkWahaPhoneExists).toHaveBeenNthCalledWith(1, "blast", "5531986491086");
+    expect(checkWahaPhoneExists).toHaveBeenNthCalledWith(2, "blast", "5531986491086");
+    expect(sendWahaText).toHaveBeenNthCalledWith(1, "blast", "5531986491086@c.us", PAYOUT_BLAST_AUTOMATIONS["missing-key"].message);
+    expect(sendWahaText).toHaveBeenNthCalledWith(2, "blast", "5531986491086@c.us", PAYOUT_BLAST_AUTOMATIONS.preflight.message);
+});
+
+test("a valid owner phone retains priority over the store phone", async () => {
+    await notifyPayoutProblem("restaurant", "missing-key");
+    expect(normalizeBlastPhone).toHaveBeenCalledTimes(1);
+    expect(checkWahaPhoneExists).toHaveBeenCalledWith("blast", "5511999999999");
+});
+
+test("two invalid phones do not claim or send a payout notice", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ owner_phone: "123", store_phone: "456", session_name: "blast", status: "WORKING", desired_state: "connected", day: "2026-11-04" }], rowCount: 1 });
+    await notifyPayoutProblem("restaurant", "missing-key");
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(checkWahaPhoneExists).not.toHaveBeenCalled();
+    expect(sendWahaText).not.toHaveBeenCalled();
 });
 
 test("a failed/uncertain WhatsApp attempt is not sent again the same day", async () => {

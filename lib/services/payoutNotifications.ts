@@ -16,13 +16,13 @@ export function notifyUpcomingPayoutPixProblem(restaurantId: string, day: string
 
 async function sendPayoutNotice(restaurantId: string, kind: PayoutNoticeKind | "preflight", day?: string): Promise<boolean> {
     try {
-        const result = await query<{ phone: string | null; session_name: string; status: string; desired_state: string; day: string }>(
-            `SELECT COALESCE(NULLIF(u.raw_user_meta_data->>'phone',''),NULLIF(r.phone,'')) phone,
+        const result = await query<{ owner_phone: string | null; store_phone: string | null; session_name: string; status: string; desired_state: string; day: string }>(
+            `SELECT u.raw_user_meta_data->>'phone' AS owner_phone, r.phone AS store_phone,
                 c.session_name,c.status,c.desired_state,to_char(NOW() AT TIME ZONE 'America/Sao_Paulo','YYYY-MM-DD') AS day
              FROM restaurants r LEFT JOIN auth.users u ON u.id=r.user_id
              CROSS JOIN support_whatsapp_connection c WHERE r.id=$1 AND c.id='blast'`, [restaurantId]);
         const row = result.rows[0];
-        const phone = normalizeBlastPhone(row?.phone || "");
+        const phone = normalizeBlastPhone(row?.owner_phone || "") ?? normalizeBlastPhone(row?.store_phone || "");
         if (!row || !phone || row.status !== "WORKING" || row.desired_state !== "connected") return false;
         const { id, message } = PAYOUT_BLAST_AUTOMATIONS[kind];
         const namespace = kind === "preflight" ? id : "payout";
