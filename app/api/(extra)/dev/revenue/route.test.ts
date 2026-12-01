@@ -64,7 +64,7 @@ it("includes cancellation events without increasing purchase counts or revenue",
     mockQuery
         .mockResolvedValueOnce({ rows: [{ purchases30: 1, new30: 1, gross30: 4999 }] })
         .mockResolvedValueOnce({ rows: [
-            { id: "churn:1", restaurant_id: "restaurant-1", restaurant_name: "Exemplo", paid_at: "2026-11-30T19:00:00Z", amount_cents: null, is_cancellation: true, total: 2, purchase_total: 1, churn_status: "sent", feedback_status: "failed" },
+            { id: "churn:1", restaurant_id: "restaurant-1", restaurant_name: "Exemplo", paid_at: "2026-11-01T19:00:00Z", event_at: "2026-11-30T19:00:00Z", purchase_elapsed_seconds: 86400, amount_cents: 4999, origin: "settings", method: "Pix", payment_provider: "mercadopago", is_cancellation: true, total: 2, purchase_total: 1, churn_status: "sent", feedback_status: "failed" },
             { id: "payment-1", restaurant_id: "restaurant-1", restaurant_name: "Exemplo", paid_at: "2026-11-01T19:00:00Z", amount_cents: 4999, is_cancellation: false, total: 2, purchase_total: 1, purchase_rank: 1 },
         ] });
     const body = await (await GET(new Request("https://example.com/api/dev/revenue"))).json();
@@ -72,6 +72,11 @@ it("includes cancellation events without increasing purchase counts or revenue",
     expect(body.purchases).toMatchObject({ total: 2, purchaseTotal: 1 });
     expect(body.purchases.rows[0]).toMatchObject({
         isCancellation: true, churnNotificationSent: true, feedbackNotificationSent: false, isRenewal: false,
+        paidAt: "2026-11-01T19:00:00Z", cancellationAt: "2026-11-30T19:00:00Z",
+        purchaseElapsedSeconds: 86400, amountCents: 4999, origin: "settings", method: "Pix", provider: "mercadopago",
     });
     expect(body.purchases.rows[1]).toMatchObject({ isCancellation: false });
+    const [sql] = mockQuery.mock.calls[1];
+    expect(sql).toContain("paid.addon_id = churn.addon_id AND paid.paid_at < churn.event_at");
+    expect(sql).toContain("ORDER BY p.event_at DESC, p.id DESC");
 });

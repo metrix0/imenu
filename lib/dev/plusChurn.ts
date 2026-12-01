@@ -8,7 +8,7 @@ export const RECOVERY_CUTOFF = "((date_trunc('day', NOW() AT TIME ZONE 'America/
 
 export const PLUS_CHURN_EVENTS = `
     SELECT DISTINCT ON (COALESCE(owned.user_id, owned.id))
-           owned.id AS restaurant_id, addon.current_period_ends_at AS event_at
+           owned.id AS restaurant_id, addon.current_period_ends_at AS event_at, addon.id AS addon_id
     FROM restaurant_addons addon
     JOIN restaurants owned ON owned.id = addon.restaurant_id
     CROSS JOIN churn_bounds bounds

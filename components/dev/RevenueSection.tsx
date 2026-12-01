@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Info } from "lucide-react";
 import { useDevProfile } from "./DevProfileProvider";
 import PagedTable, { type PageData } from "./PagedTable";
 import { PageLoader } from "@/components/ui/Loader";
@@ -20,9 +21,10 @@ type Purchase = {
     id: string;
     restaurantId: string;
     restaurantName: string;
-    paidAt: string;
+    paidAt: string | null;
+    cancellationAt: string | null;
     purchaseElapsedSeconds: number | null;
-    amountCents: number;
+    amountCents: number | null;
     method: string;
     provider: string | null;
     origin: string | null;
@@ -64,7 +66,7 @@ const asaasPaymentDateFormat = new Intl.DateTimeFormat("pt-BR", {
 });
 
 function formatPaymentDate(purchase: Purchase): string {
-    if (purchase.isCancellation) return formatDateTime(purchase.paidAt);
+    if (!purchase.paidAt) return "—";
     // Asaas calendar dates are stored as midnight UTC.
     if (purchase.provider === "asaas" && /T00:00:00(?:\.0+)?Z$/.test(purchase.paidAt)) {
         return asaasPaymentDateFormat.format(new Date(purchase.paidAt));
@@ -124,10 +126,10 @@ export default function RevenueSection() {
                         { key: "restaurant", label: "Restaurante", render: row => <button type="button" className={styles.profileLink} onClick={event => { event.stopPropagation(); openProfile({ id: row.restaurantId, name: row.restaurantName }); }} title={row.restaurantName}><span className="block max-w-44 truncate">{row.restaurantName}</span></button> },
                         { key: "type", label: "Tipo", className: "whitespace-nowrap", render: row => row.isCancellation ? <span className="font-medium text-red-700">Cancelado</span> : row.isRenewal ? "Renovação" : "Nova" },
                         { key: "origin", label: "Origem", className: "whitespace-nowrap", render: row => originLabel(row.origin) },
-                        { key: "paidAt", label: "Pagamento", className: styles.dateCell, render: row => row.isCancellation ? <span title="Data do cancelamento">{formatPaymentDate(row)}</span> : formatPaymentDate(row) },
+                        { key: "paidAt", label: "Pagamento", className: styles.dateCell, render: row => row.isCancellation ? <span title={row.cancellationAt ? `Cancelado em ${formatDateTime(row.cancellationAt)}` : undefined}>{formatPaymentDate(row)}</span> : formatPaymentDate(row) },
                         { key: "purchaseElapsedSeconds", label: "Até comprar", className: "whitespace-nowrap", render: row => formatPurchaseElapsedTime(row.purchaseElapsedSeconds) },
                         { key: "method", label: "Método", className: "whitespace-nowrap", render: row => row.method },
-                        { key: "amount", label: "Valor", className: styles.numericCell, render: row => row.isCancellation ? "—" : formatCurrencyFromCents(row.amountCents) },
+                        { key: "amount", label: "Valor", className: styles.numericCell, render: row => row.amountCents == null ? "—" : formatCurrencyFromCents(row.amountCents) },
                         { key: "provider", label: "Provedor", className: "whitespace-nowrap", render: row => providerLabel(row.provider) },
                         { key: "notificationStatus", label: "Notificação", className: "whitespace-nowrap", render: row => {
                             if (row.isCancellation) {
@@ -136,7 +138,7 @@ export default function RevenueSection() {
                                     <div>7d: {row.feedbackNotificationSent ? "Enviada" : "Não enviada"}</div>
                                     <div>Dia do churn: {row.churnNotificationSent ? "Enviada" : "Não enviada"}</div>
                                 </div>}>
-                                    <Badge variant={complete ? "success" : "warning"}>{complete ? "Completa" : "Parcial"}</Badge>
+                                    <Badge variant={complete ? "success" : "warning"} className={!complete ? "gap-1" : ""}>{complete ? "Completa" : <>Parcial <Info size={12} aria-hidden="true" /></>}</Badge>
                                 </Tooltip>;
                             }
                             if (row.isRenewal) return "—";

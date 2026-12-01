@@ -55,9 +55,10 @@ type PurchaseRow = {
     id: string;
     restaurant_id: string;
     restaurant_name: string;
-    paid_at: string;
+    paid_at: string | null;
+    event_at: string;
     purchase_elapsed_seconds: number | null;
-    amount_cents: number | string;
+    amount_cents: number | string | null;
     method: string;
     payment_provider: string | null;
     origin: string | null;
@@ -98,24 +99,32 @@ export async function GET(request: Request) {
                 churn_bounds AS (
                     SELECT '-infinity'::timestamptz AS start_at, NOW() AS end_at
                 ), events AS (
-                    SELECT paid.*, FALSE AS is_cancellation FROM paid
+                    SELECT paid.*, FALSE AS is_cancellation, paid.paid_at AS event_at FROM paid
                     UNION ALL
                     SELECT 'churn:' || churn.restaurant_id::text || ':' || churn.event_at::text AS id,
-                        NULL::uuid AS addon_id, r.id::text AS restaurant_id, r.name AS restaurant_name,
-                        r.created_at AS restaurant_created_at, churn.event_at AS paid_at,
-                        NULL::integer AS amount_cents, NULL::text AS payment_provider, NULL::text AS origin,
-                        NULL::text AS method, NULL::bigint AS purchase_rank, TRUE AS is_cancellation
+                        churn.addon_id, r.id::text AS restaurant_id, r.name AS restaurant_name,
+                        r.created_at AS restaurant_created_at, last_payment.paid_at,
+                        last_payment.amount_cents, addon.payment_provider, addon.acquisition_source AS origin,
+                        last_payment.method, NULL::bigint AS purchase_rank, TRUE AS is_cancellation, churn.event_at
                     FROM (${PLUS_CHURN_EVENTS}) churn
                     JOIN restaurants r ON r.id = churn.restaurant_id
+                    JOIN restaurant_addons addon ON addon.id = churn.addon_id
+                    LEFT JOIN LATERAL (
+                        SELECT paid.paid_at, paid.amount_cents, paid.method
+                        FROM paid
+                        WHERE paid.addon_id = churn.addon_id AND paid.paid_at < churn.event_at
+                        ORDER BY paid.paid_at DESC, paid.id DESC
+                        LIMIT 1
+                    ) last_payment ON TRUE
                 ), page_rows AS (
                     SELECT *, COUNT(*) OVER()::int AS total,
                         COUNT(*) FILTER (WHERE NOT is_cancellation) OVER()::int AS purchase_total
                     FROM events
-                    ORDER BY paid_at DESC, id DESC
+                    ORDER BY event_at DESC, id DESC
                     LIMIT $1 OFFSET $2
                 )
                 SELECT p.*,
-                    CASE WHEN NOT p.is_cancellation AND p.paid_at >= p.restaurant_created_at
+                    CASE WHEN p.paid_at >= p.restaurant_created_at
                         THEN EXTRACT(EPOCH FROM p.paid_at - p.restaurant_created_at)::double precision
                     END AS purchase_elapsed_seconds,
                     CASE WHEN p.purchase_rank = 1 THEN (
@@ -128,10 +137,10 @@ export async function GET(request: Request) {
                 FROM page_rows p
                 LEFT JOIN restaurants r ON p.is_cancellation AND r.id::text = p.restaurant_id
                 LEFT JOIN auth.users u ON u.id = r.user_id
-                LEFT JOIN LATERAL (SELECT p.paid_at AS event_at) churn ON p.is_cancellation
+                LEFT JOIN LATERAL (SELECT p.event_at AS event_at) churn ON p.is_cancellation
                 ${churnBlastJoin(3, 4)}
                 ${churnBlastJoin(5)}
-                ORDER BY p.paid_at DESC, p.id DESC
+                ORDER BY p.event_at DESC, p.id DESC
             `, [PAGE_SIZE, page * PAGE_SIZE,
                 PLUS_EXPIRY_BLAST_MESSAGES.map(normalizedBlastMessage),
                 PLUS_EXPIRY_BLAST_MESSAGES.map(message => blastMessagePattern(normalizedBlastMessage(message))),
@@ -157,8 +166,9 @@ export async function GET(request: Request) {
                     restaurantId: row.restaurant_id,
                     restaurantName: row.restaurant_name,
                     paidAt: row.paid_at,
+                    cancellationAt: row.is_cancellation ? row.event_at : null,
                     purchaseElapsedSeconds: row.purchase_elapsed_seconds,
-                    amountCents: Number(row.amount_cents),
+                    amountCents: row.amount_cents == null ? null : Number(row.amount_cents),
                     method: row.method || "—",
                     provider: row.payment_provider,
                     origin: row.origin,
