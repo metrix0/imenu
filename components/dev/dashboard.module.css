@@ -333,3 +333,17 @@
     overflow-wrap: normal;
     word-break: normal;
 }
+
+/* Keep connection diagnostics from squeezing the other columns. */
+@container dev-table (min-width: 641px) {
+    .fitTable.healthConnections :global(table) { table-layout: fixed; }
+    .fitTable.healthConnections :global(th:nth-child(1)) { width: 23%; }
+    .fitTable.healthConnections :global(th:nth-child(2)) { width: 104px; }
+    .fitTable.healthConnections :global(th:nth-child(3)) { width: 152px; }
+    .fitTable.healthConnections :global(th:nth-child(5)) { width: 148px; }
+    .fitTable.healthConnections :global(:is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(5))),
+    .fitTable.healthConnections :global(td:nth-child(3) [data-ui="badge"]) {
+        white-space: nowrap;
+        overflow-wrap: normal;
+    }
+}
