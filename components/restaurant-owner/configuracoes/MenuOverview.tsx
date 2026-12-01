@@ -3,12 +3,13 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { icons } from "@/lib/utils/fontawesome";
 
 // UI Components
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
+import { Plus as LucidePlus, Pencil as LucidePencil } from "lucide-react";
 
 // Tipos necessários
 type Category = { id: string; name: string };
@@ -71,7 +72,7 @@ export default function MenuOverview({
                         onClick={() => router.push(`/painel/cardapio/adicionar-item`)}
                         className="text-sm px-4 py-2"
                     >
-                        <FontAwesomeIcon icon={icons.faPlus} className="mr-2" />
+                        <PanelIcon icon={iconVariants(LucidePlus, icons.faPlus)} className="mr-2" />
                         Novo Item
                     </Button>
                 </div>
@@ -118,7 +119,7 @@ export default function MenuOverview({
                                             href={`/painel/cardapio/item/${item.id}`} 
                                             className="text-sm text-gray-400 group-hover:text-brand font-medium flex items-center gap-2"
                                         >
-                                            <FontAwesomeIcon icon={icons.faEdit} />
+                                            <PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />
                                             Editar
                                         </Link>
                                     </div>
@@ -140,7 +141,7 @@ export default function MenuOverview({
                                         href={`/painel/cardapio/item/${item.id}`} 
                                         className="text-sm text-gray-400 group-hover:text-brand font-medium flex items-center gap-2"
                                     >
-                                        <FontAwesomeIcon icon={icons.faEdit} />
+                                        <PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />
                                         Editar
                                     </Link>
                                 </div>

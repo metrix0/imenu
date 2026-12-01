@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faCreditCard } from "@fortawesome/free-solid-svg-icons";
 import { faPix } from "@fortawesome/free-brands-svg-icons";
 
@@ -10,6 +10,7 @@ import type {
     CreditCardPaymentData,
     OnlinePaymentMethod,
 } from "@/lib/payments/types";
+import { CreditCard as LucideCreditCard } from "lucide-react";
 
 type PaymentFormProps = {
     method: OnlinePaymentMethod;
@@ -103,7 +104,7 @@ export default function PaymentForm({
                         value: "pix",
                         label: (
                             <span className="inline-flex items-center gap-2">
-                                <FontAwesomeIcon icon={faPix} />
+                                <PanelIcon icon={faPix} />
                                 Pix
                             </span>
                         ),
@@ -113,7 +114,7 @@ export default function PaymentForm({
                         value: "credit_card" as const,
                         label: (
                             <span className="inline-flex items-center gap-2">
-                                <FontAwesomeIcon icon={faCreditCard} />
+                                <PanelIcon icon={iconVariants(LucideCreditCard, faCreditCard)} />
                                 Cartão de crédito
                             </span>
                         ),

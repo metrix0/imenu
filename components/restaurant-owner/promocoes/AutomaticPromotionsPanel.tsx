@@ -14,14 +14,8 @@ import ListLoader from "@/components/ui/ListLoader";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Switch from "@/components/ui/Switch";
 import PromotionBanner from "@/components/costumer/PromotionBanner";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-  faPlus,
-  faTag,
-  faTrash,
-  faPen,
-  faGear,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import { faTag } from "@fortawesome/free-solid-svg-icons";
 import {
   WEEKDAYS,
   promotionDescription,
@@ -31,6 +25,7 @@ import {
   type PromotionBenefit,
   type PromotionProduct,
 } from "@/lib/promotions/automatic";
+import { Trash2 as LucideTrash2, Plus as LucidePlus, Settings as LucideSettings, Pencil as LucidePencil } from "lucide-react";
 
 const controlClass = "h-12 2xl:h-14";
 const ruleOptions = [
@@ -362,7 +357,7 @@ export default function AutomaticPromotionsPanel({
                       }
                       className="min-h-11 cursor-pointer rounded-lg text-gray-500 hover:bg-gray-200"
                     >
-                      <FontAwesomeIcon icon={faTrash} />
+                      <PanelIcon icon={LucideTrash2} />
                     </button>
                   </div>
                   {rule.type === "weekdays" && (
@@ -450,7 +445,7 @@ export default function AutomaticPromotionsPanel({
                 })
               }
             >
-              <FontAwesomeIcon icon={faPlus} />
+              <PanelIcon icon={LucidePlus} />
               Adicionar regra
             </Button>
           </Card>
@@ -498,7 +493,7 @@ export default function AutomaticPromotionsPanel({
                       }
                       className="min-h-11 cursor-pointer rounded-lg text-gray-500 hover:bg-gray-200"
                     >
-                      <FontAwesomeIcon icon={faTrash} />
+                      <PanelIcon icon={LucideTrash2} />
                     </button>
                   </div>
                   {benefit.type === "percent" && (
@@ -565,7 +560,7 @@ export default function AutomaticPromotionsPanel({
                 })
               }
             >
-              <FontAwesomeIcon icon={faPlus} />
+              <PanelIcon icon={LucidePlus} />
               Adicionar benefício
             </Button>
           </Card>
@@ -587,7 +582,7 @@ export default function AutomaticPromotionsPanel({
               className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left font-semibold"
             >
               <span className="flex items-center gap-2">
-                <FontAwesomeIcon icon={faGear} className="text-gray-500" />
+                <PanelIcon icon={LucideSettings} className="text-gray-500" />
                 Configurações avançadas
               </span>
               <CollapsibleChevron expanded={advanced.expanded} />
@@ -646,13 +641,13 @@ export default function AutomaticPromotionsPanel({
     <div className="mt-6 space-y-4">
       <div className="flex justify-end">
         <Button onClick={create} className="min-h-11 w-full sm:w-auto gap-2">
-          <FontAwesomeIcon icon={faPlus} />
+          <PanelIcon icon={LucidePlus} />
           Nova promoção
         </Button>
       </div>
       {!promotions.length && (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-white p-6 text-center">
-          <FontAwesomeIcon icon={faTag} className="mb-3 text-2xl text-gray-500" />
+          <PanelIcon icon={faTag} className="mb-3 text-2xl text-gray-500" />
           <p className="font-medium text-gray-500">
             Nenhuma promoção criada ainda.
           </p>
@@ -674,8 +669,8 @@ export default function AutomaticPromotionsPanel({
             actions={<>
               <Button variant="secondary" aria-label={`Editar ${p.name}`} onClick={() => {
                 setError(""); setAdvancedOptions(false); setEditing(structuredClone(p));
-              }} className="gap-2"><FontAwesomeIcon icon={faPen} />Editar</Button>
-              <Button variant="secondary" aria-label={`Excluir ${p.name}`} onClick={() => setDeleting(p)} className="!w-10 !px-0"><FontAwesomeIcon icon={faTrash} /></Button>
+              }} className="gap-2"><PanelIcon icon={LucidePencil} />Editar</Button>
+              <Button variant="secondary" aria-label={`Excluir ${p.name}`} onClick={() => setDeleting(p)} className="!w-10 !px-0"><PanelIcon icon={LucideTrash2} /></Button>
             </>}
           >
             {p.delivery && <span className="rounded-full bg-gray-100 px-2 py-1">Delivery e Retirada</span>}

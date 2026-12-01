@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
 
 import { supabase } from "@/lib/database/supabaseClient";
 import { calculateOnePercentPayout, PAYOUT_MARGIN_MINUTES } from "@/lib/services/payoutSafety";
@@ -10,7 +9,8 @@ import Card from "@/components/ui/Card";
 import ListLoader from "@/components/ui/ListLoader";
 import Pagination from "@/components/ui/Pagination";
 import Tooltip from "@/components/ui/Tooltip";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import { Info as LucideInfo } from "lucide-react";
 
 const PAGE_SIZE = 5;
 const ORDER_BATCH_SIZE = 1000;
@@ -382,8 +382,8 @@ export default function PayoutsDashboard({
                                                     aria-label="Mais informações sobre a Taxa Pix"
                                                     className="inline-flex h-4 w-4 items-center justify-center text-gray-500 transition-colors hover:text-gray-700"
                                                 >
-                                                    <FontAwesomeIcon
-                                                        icon={faCircleInfo}
+                                                    <PanelIcon
+                                                        icon={LucideInfo}
                                                         className="text-[13px]"
                                                     />
                                                 </button>

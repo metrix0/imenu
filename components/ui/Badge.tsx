@@ -1,6 +1,9 @@
+"use client";
+
 import { faCheck, faLock } from "@fortawesome/free-solid-svg-icons";
 import * as React from "react";
-import { PanelIcon } from "./PanelIcon";
+import { PanelIcon, iconVariants } from "./PanelIcon";
+import { Lock as LucideLock, Check as LucideCheck } from "lucide-react";
 
 export type BadgeVariant =
     | "brand"
@@ -46,12 +49,12 @@ const presetBase = "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text
 const presets = {
     plusIncluded: {
         variant: "orange",
-        icon: faLock,
+        icon: iconVariants(LucideLock, faLock),
         label: "Incluso no iMenu Plus",
     },
     featureAvailable: {
         variant: "success",
-        icon: faCheck,
+        icon: iconVariants(LucideCheck, faCheck),
         label: "Plano ativo",
     },
 } as const;

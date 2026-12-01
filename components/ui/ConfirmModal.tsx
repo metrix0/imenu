@@ -4,8 +4,9 @@ import { Children, isValidElement, useEffect, useState, type ReactNode } from "r
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faClock, faExclamationTriangle } from "@fortawesome/free-solid-svg-icons";
+import { Clock as LucideClock, TriangleAlert as LucideTriangleAlert } from "lucide-react";
 
 interface ConfirmModalProps {
     open: boolean;
@@ -81,7 +82,7 @@ export default function ConfirmModal({
         <Modal height={height} open={open} onClose={close} className={inlineActions ? "max-w-lg" : "max-w-md 2xl:max-w-lg"}>
             <div className="p-4 sm:p-6 2xl:p-7 text-center">
                 <div className={`mx-auto mb-4 flex h-12 w-12 2xl:h-16 2xl:w-16 items-center justify-center rounded-full ${badgeStyle}`}>
-                    <FontAwesomeIcon icon={variant === "neutral" ? faClock : faExclamationTriangle} className="text-xl 2xl:text-2xl" />
+                    <PanelIcon icon={variant === "neutral" ? iconVariants(LucideClock, faClock) : iconVariants(LucideTriangleAlert, faExclamationTriangle)} className="text-xl 2xl:text-2xl" />
                 </div>
 
                 <h3 className="mb-2 text-lg font-bold text-gray-900 2xl:text-xl">{title}</h3>

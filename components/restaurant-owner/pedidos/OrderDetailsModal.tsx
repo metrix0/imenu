@@ -4,9 +4,9 @@ import { cardAtDeliveryLabel, isCardAtDeliveryMethod } from "@/lib/payments/deli
 import { LegacyModalClose } from "@/components/ui/ModalCloseButton";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faTimes, faUser, faPhone, faBagShopping, faStore, faMapMarkerAlt, faClock, faCheck, faMotorcycle, faCalendarDays, faChair, faPenToSquare, faBan, faTrash } from "@fortawesome/free-solid-svg-icons";
-import { icons } from "@/lib/utils/fontawesome";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import { faTimes, faBan } from "@fortawesome/free-solid-svg-icons";
+
 import Modal from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
@@ -16,6 +16,7 @@ import type { AppliedPromotion } from "@/lib/promotions/automatic";
 import { Order } from "./OrdersTable"; 
 import { withCashChangeAmount } from "./cashChange";
 import OrderBadge from "./OrderBadge";
+import { Check as LucideCheck, Bike as LucideBike, Clock as LucideClock, X as LucideX, User as LucideUser, Phone as LucidePhone, Armchair as LucideArmchair, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, CalendarDays as LucideCalendarDays, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
 
 interface OrderDetailsModalProps {
     fiscalSection?: React.ReactNode;
@@ -231,7 +232,6 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
         }
     };
 
-
     const status = details?.status ?? order?.status;
     const pendingLabels: Partial<Record<Order["status"], string>> = {
         pending_online_payment: "À Pagar",
@@ -271,7 +271,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
         ) {
             return (
                 <Button variant="primary" onClick={() => handleStatusUpdate("preparing")}>
-                    <FontAwesomeIcon icon={faCheck} className="mr-2" /> Aceitar Pedido
+                    <PanelIcon icon={LucideCheck} className="mr-2" /> Aceitar Pedido
                 </Button>
             );
         }
@@ -280,17 +280,17 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
             case "preparing":
                 return isReadyOnSite ? (
                     <Button variant="primary" className="bg-green-600 hover:bg-green-700 border-green-600" onClick={() => handleStatusUpdate("delivering")}>
-                        <FontAwesomeIcon icon={faCheck} className="mr-2" /> Pronto
+                        <PanelIcon icon={LucideCheck} className="mr-2" /> Pronto
                     </Button>
                 ) : (
                     <Button variant="primary" onClick={() => handleStatusUpdate("delivering")}>
-                        <FontAwesomeIcon icon={faMotorcycle} className="mr-2" /> Saiu para Entrega
+                        <PanelIcon icon={LucideBike} className="mr-2" /> Saiu para Entrega
                     </Button>
                 );
             case "delivering":
                 return (
                     <Button variant="primary" className="bg-green-600 hover:bg-green-700 border-green-600" onClick={() => handleStatusUpdate("done")}>
-                        <FontAwesomeIcon icon={faCheck} className="mr-2" /> {isCounterOrder ? "Concluir Pedido" : isPickup ? "Entregue" : "Concluir Pedido"}
+                        <PanelIcon icon={LucideCheck} className="mr-2" /> {isCounterOrder ? "Concluir Pedido" : isPickup ? "Entregue" : "Concluir Pedido"}
                     </Button>
                 );
             default:
@@ -318,11 +318,11 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                 {isReadyOnSite && !isTableOrder && cardLabel && <OrderBadge kind="payment">{cardLabel}</OrderBadge>}
                             </div>
                             <p className="text-xs text-gray-500 flex items-center gap-1 2xl:text-base">
-                                <FontAwesomeIcon icon={faClock} /> Realizado em {order && fmtDate(order.created_at)}
+                                <PanelIcon icon={LucideClock} /> Realizado em {order && fmtDate(order.created_at)}
                             </p>
                         </div>
                         <LegacyModalClose><button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1 cursor-pointer">
-                            <FontAwesomeIcon icon={icons.faTimes} className="text-xl" />
+                            <PanelIcon icon={LucideX} className="text-xl" />
                         </button></LegacyModalClose>
                     </div>
 
@@ -340,12 +340,12 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div className="min-w-0 space-y-2">
                                         <h4 className="flex items-start gap-2 text-base 2xl:text-lg font-medium text-gray-900">
-                                            <FontAwesomeIcon icon={faUser} className="w-4 shrink-0 text-gray-400 mt-1" />
+                                            <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
                                             <span className="min-w-0 break-words">{details.customer_name}</span>
                                         </h4>
                                         {details.customer_phone && (
                                             <p className="flex items-center gap-2 text-sm 2xl:text-base text-gray-500">
-                                                <FontAwesomeIcon icon={faPhone} className="w-4 shrink-0 text-gray-400" />
+                                                <PanelIcon icon={LucidePhone} className="w-4 shrink-0 text-gray-400" />
                                                 {details.customer_phone}
                                             </p>
                                         )}
@@ -353,24 +353,24 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                     <div className="min-w-0 space-y-2">
                                         {isReadyOnSite ? (
                                             <h4 className="flex items-start gap-2 text-base 2xl:text-lg font-medium text-gray-900">
-                                                <FontAwesomeIcon icon={isTableOrder ? faChair : isCounterOrder ? faStore : faBagShopping} className="w-4 shrink-0 text-gray-400 mt-1" />
+                                                <PanelIcon icon={isTableOrder ? LucideArmchair : isCounterOrder ? LucideStore : LucideShoppingBag} className="w-4 shrink-0 text-gray-400 mt-1" />
                                                 <span className="min-w-0 break-words">{isTableOrder ? details.table_name_snapshot || "Mesa" : isCounterOrder ? "Venda no balcão" : "Retirada no balcão"}</span>
                                             </h4>
                                         ) : (
                                             <p className="flex items-start gap-2 text-sm 2xl:text-base text-gray-900">
-                                                <FontAwesomeIcon icon={faMapMarkerAlt} className="w-4 shrink-0 text-gray-400 mt-0.5" />
+                                                <PanelIcon icon={LucideMapPin} className="w-4 shrink-0 text-gray-400 mt-0.5" />
                                                 <span className="min-w-0 break-words">{details.customer_address || "Endereço não informado"}</span>
                                             </p>
                                         )}
                                         <div className="text-sm 2xl:text-[1.1rem]">
                                             {isScheduled && scheduledLabel ? (
                                                 <p className="flex items-center gap-2 font-medium text-green-700">
-                                                    <FontAwesomeIcon icon={faCalendarDays} className="w-4" />
+                                                    <PanelIcon icon={LucideCalendarDays} className="w-4" />
                                                     Agendado para {scheduledLabel}
                                                 </p>
                                             ) : etaRange ? (
                                                 <p className="flex items-center gap-2 text-gray-500">
-                                                    <FontAwesomeIcon icon={faClock} className="w-4 text-gray-400" />
+                                                    <PanelIcon icon={LucideClock} className="w-4 text-gray-400" />
                                                     {isPickup ? "Previsão de retirada" : "Previsão de entrega"}: {etaRange}
                                                 </p>
                                             ) : null}
@@ -459,17 +459,17 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:min-w-0 max-sm:[&>button]:px-1 max-sm:[&>button]:whitespace-nowrap max-sm:[&>button]:!text-xs max-sm:[&>button_svg]:!mr-1 max-sm:[&>button_svg]:!text-[12px]">
                             {onEditOrder && order && details && (
                                 <Button variant="secondary" onClick={() => onEditOrder(order)} disabled={isUpdating}>
-                                    <FontAwesomeIcon icon={faPenToSquare} className="mr-2" /> Editar
+                                    <PanelIcon icon={LucidePencil} className="mr-2" /> Editar
                                 </Button>
                             )}
                             {canReject && (
                                 <Button variant="secondary" onClick={() => setShowRefundConfirmation(true)} className="text-red-600 hover:bg-red-50 border-red-200">
-                                    <FontAwesomeIcon icon={faBan} className="mr-2" /> Rejeitar
+                                    <PanelIcon icon={faBan} className="mr-2" /> Rejeitar
                                 </Button>
                             )}
                             {onDeleteOrder && order && details && (
                                 <Button variant="secondary" onClick={() => onDeleteOrder(order)} disabled={isUpdating} className="text-red-600 hover:bg-red-50 border-red-200">
-                                    <FontAwesomeIcon icon={faTrash} className="mr-2" /> Excluir
+                                    <PanelIcon icon={LucideTrash2} className="mr-2" /> Excluir
                                 </Button>
                             )}
                             {order && details && mobilePrintAction}

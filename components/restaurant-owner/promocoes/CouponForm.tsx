@@ -9,11 +9,11 @@ import Dropdown from "@/components/ui/Dropdown";
 import Switch from "@/components/ui/Switch";
 import { supabase } from "@/lib/database/supabaseClient";
 import Card from "@/components/ui/Card";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import { icons } from "@/lib/utils/fontawesome";
 import Tooltip from "@/components/ui/Tooltip";
 import DateRangePicker from "@/components/ui/DateRangePicker";
-
+import { Check as LucideCheck, Copy as LucideCopy, Info as LucideInfo } from "lucide-react";
 
 interface Props {
     restaurantId: string;
@@ -35,7 +35,6 @@ export default function CouponForm({
     const [saving, setSaving] = useState(false);
     const [copied, setCopied] = useState(false);
     const advanced = useCollapsible();
-
 
     const todayISO = () => {
         const d = new Date();
@@ -86,7 +85,6 @@ export default function CouponForm({
         if (!isCodeValid) return;
 
         setSaving(true);
-
 
         let existing_query = supabase
             .from("coupons")
@@ -165,7 +163,7 @@ export default function CouponForm({
                             />
                         </div>
                         <Button onClick={handleCopy} className="!h-11 px-3" variant="secondary" title="Copiar link" aria-label="Copiar link do cupom">
-                            <FontAwesomeIcon icon={copied ? icons.faCheck : icons.faCopy} />
+                            <PanelIcon icon={copied ? LucideCheck : LucideCopy} />
                         </Button>
                     </div>
                 </div>
@@ -215,7 +213,6 @@ export default function CouponForm({
                     }}
                 />
 
-
                 <div className="sm:col-span-2 lg:col-span-1">
                     <DateRangePicker label="Vigência do cupom" presets={[]} allowFuture
                         value={{ startDate: form.start_date?.slice(0, 10) ?? "", endDate: form.end_date?.slice(0, 10) ?? "" }}
@@ -243,7 +240,7 @@ export default function CouponForm({
                     <Switch aria-label="Um cupom por pessoa" checked={form.one_coupon_per_user}
                         onClick={() => setForm({ ...form, one_coupon_per_user: !form.one_coupon_per_user })} />
                     <Tooltip text={<>Rastreado através do dispositivo do usuário</>} position="right">
-                        <span className="text-sm">Um cupom por pessoa <FontAwesomeIcon icon={icons.faCircleInfo} className="text-xs text-gray-500" /></span>
+                        <span className="text-sm">Um cupom por pessoa <PanelIcon icon={LucideInfo} className="text-xs text-gray-500" /></span>
                     </Tooltip>
                 </div>
             </div>
@@ -373,7 +370,6 @@ export default function CouponForm({
                             </div>
 
                         </div>
-
 
                     </div>
                 </CollapsibleContent>

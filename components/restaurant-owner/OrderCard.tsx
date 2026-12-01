@@ -2,7 +2,7 @@
 
 import { cardAtDeliveryLabel, isCardAtDeliveryMethod, isPhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 import {useEffect, useState} from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { 
     faMapMarkerAlt, 
     faArrowLeft, 
@@ -21,6 +21,7 @@ import Tooltip from "@/components/ui/Tooltip";
 import OrderBadge from "./pedidos/OrderBadge";
 import { supabase } from "@/lib/database/supabaseClient";
 import { CASH_CHANGE_OBSERVATION, withCashChangeAmount } from "./pedidos/cashChange";
+import { Info as LucideInfo, User as LucideUser, Armchair as LucideArmchair, Phone as LucidePhone, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, ArrowLeft as LucideArrowLeft, Eye as LucideEye } from "lucide-react";
 
 const futureSchedulingByRestaurant = new Map<string, PromiseLike<boolean>>();
 
@@ -79,7 +80,6 @@ interface OrderCardProps {
     deliveryOnly?: boolean;
     onCourierError?: (message: string) => void;
 }
-
 
 function CashChangeInfo({ text, children }: { text: string; children: React.ReactNode }) {
     return (
@@ -173,7 +173,6 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
         if (diffMins < 60) return `${diffMins} min`;
         return `${Math.floor(diffMins / 60)}h`;
     };
-
 
     // Formatação de Moeda
     const fmtMoney = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -350,7 +349,6 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
         }
     };
 
-
     const paymentLabels: Record<string, string> = {
         ifood: "iFood",
         cartao: "Cartão",
@@ -401,7 +399,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
             <span>{paymentLabel}</span>
             {cashChangeObservation && (
                 <span className="ml-1.5 inline-flex leading-none text-gray-500">
-                    <FontAwesomeIcon icon={faCircleInfo} />
+                    <PanelIcon icon={iconVariants(LucideInfo, faCircleInfo)} />
                 </span>
             )}
         </OrderBadge>
@@ -447,7 +445,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
 
                 <div className="panel-order-customer mt-2 flex w-full min-w-0 items-center gap-3 text-sm font-medium text-gray-700 min-[1800px]:text-base">
                     <span className="flex min-w-0 flex-1 items-center gap-1.5" title={order.customer_name}>
-                        <FontAwesomeIcon icon={faUser} className="shrink-0 text-gray-400" />
+                        <PanelIcon icon={iconVariants(LucideUser, faUser)} className="shrink-0 text-gray-400" />
                         <span className="min-w-0 truncate">{order.customer_name}</span>
                     </span>
                     {isTableOrder ? (
@@ -455,12 +453,12 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                             className="flex shrink-0 items-center gap-1.5"
                             title={order.table_name_snapshot || "Mesa"}
                         >
-                            <FontAwesomeIcon icon={faChair} className="shrink-0 text-gray-400" />
+                            <PanelIcon icon={iconVariants(LucideArmchair, faChair)} className="shrink-0 text-gray-400" />
                             <span>{order.table_name_snapshot || "Mesa"}</span>
                         </span>
                     ) : order.customer_phone ? (
                         <span className="flex shrink-0 items-center gap-1.5" title={formatPhone(order.customer_phone)}>
-                            <FontAwesomeIcon icon={faPhone} className="shrink-0 text-gray-400" />
+                            <PanelIcon icon={iconVariants(LucidePhone, faPhone)} className="shrink-0 text-gray-400" />
                             <span>{formatPhone(order.customer_phone)}</span>
                         </span>
                     ) : null}
@@ -508,7 +506,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                     {/* Dados de Entrega e Totais */}
                     <div className="text-sm space-y-1 min-[1800px]:space-y-2">
                         <div className="flex min-w-0 items-center gap-2 text-gray-600 font-medium">
-                            <FontAwesomeIcon icon={isTableOrder ? faChair : isCounterOrder ? faStore : isPickup ? faBagShopping : faMapMarkerAlt} className="shrink-0 text-gray-400" />
+                            <PanelIcon icon={isTableOrder ? iconVariants(LucideArmchair, faChair) : isCounterOrder ? iconVariants(LucideStore, faStore) : isPickup ? iconVariants(LucideShoppingBag, faBagShopping) : iconVariants(LucideMapPin, faMapMarkerAlt)} className="shrink-0 text-gray-400" />
                             <span
                                 className="min-w-0 truncate"
                                 title={isTableOrder ? order.table_name_snapshot || "Mesa" : isCounterOrder ? "Balcão" : isPickup ? "Retirada no balcão" : order.customer_address || "Endereço não informado"}
@@ -541,7 +539,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                                     title="Voltar status anterior"
                                     aria-label="Voltar status anterior"
                                 >
-                                    <FontAwesomeIcon icon={faArrowLeft} />
+                                    <PanelIcon icon={iconVariants(LucideArrowLeft, faArrowLeft)} />
                                 </Button>
                             )}
                             
@@ -566,7 +564,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                                 aria-label="Ver detalhes do pedido"
                                 disabled={loading}
                             >
-                                <FontAwesomeIcon icon={faEye} />
+                                <PanelIcon icon={iconVariants(LucideEye, faEye)} />
                             </Button>
                         </div>
                     )}

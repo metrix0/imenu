@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faCopy, faGlobe } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Toast from "@/components/ui/Toast";
@@ -14,6 +14,7 @@ import PixPayoutFields from "@/components/restaurant-owner/PixPayoutFields";
 import StoreVisuals from "./StoreVisuals";
 import CustomDomainModal from "./CustomDomainModal";
 import StoreWhatsappField from "./StoreWhatsappField";
+import { Copy as LucideCopy, Globe as LucideGlobe } from "lucide-react";
 
 interface StoreProfileProps {
     restaurant: {
@@ -287,7 +288,7 @@ export default function StoreProfileManager({
                                         title="Copiar link"
                                         className="cursor-pointer text-gray-500 hover:text-brand"
                                     >
-                                        <FontAwesomeIcon icon={faCopy} />
+                                        <PanelIcon icon={LucideCopy} />
                                     </button>
                                 }
                             />
@@ -325,7 +326,7 @@ export default function StoreProfileManager({
                                         title="Copiar link"
                                         className="flex w-11 shrink-0 cursor-pointer items-center justify-center border-l border-gray-200 text-gray-500 transition-colors hover:bg-gray-50 hover:text-brand"
                                     >
-                                        <FontAwesomeIcon icon={faCopy} />
+                                        <PanelIcon icon={LucideCopy} />
                                     </button>
                                 </div>
                             </div>
@@ -336,7 +337,7 @@ export default function StoreProfileManager({
                                 <Button
                                     type="button"
                                     variant="secondary"
-                                    leftIcon={<FontAwesomeIcon icon={faGlobe} aria-hidden="true" />}
+                                    leftIcon={<PanelIcon icon={LucideGlobe} aria-hidden="true" />}
                                     onClick={() => setCustomDomainOpen(true)}
                                     className="h-11 flex-1 whitespace-nowrap md:flex-none"
                                 >

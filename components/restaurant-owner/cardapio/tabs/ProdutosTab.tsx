@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faSearch, faBoxOpen, faPlus } from "@fortawesome/free-solid-svg-icons";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown"; // Importando o componente Dropdown
 import MenuItemRow, { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
+import { PackageOpen as LucidePackageOpen, Plus as LucidePlus, Search as LucideSearch } from "lucide-react";
 
 interface ProdutosTabProps {
     items: MenuItemType[];
@@ -42,14 +43,14 @@ export default function ProdutosTab({ items, onRefresh, onOpenItemDetails, onAdd
         return (
             <div className="flex flex-col items-center justify-center py-20 bg-white rounded-lg border border-gray-100 shadow-sm">
                 <div className="w-40 h-40 bg-gray-50 rounded-full flex items-center justify-center mb-6">
-                     <FontAwesomeIcon icon={faBoxOpen} className="text-5xl text-gray-300" />
+                     <PanelIcon icon={iconVariants(LucidePackageOpen, faBoxOpen)} className="text-5xl text-gray-300" />
                 </div>
                 <h3 className="text-lg font-bold text-gray-900 mb-2">Nenhum produto encontrado</h3>
                 <p className="text-gray-500 text-sm mb-8 text-center max-w-md">
                     Clique no botão abaixo para adicionar um novo produto
                 </p>
                 <Button variant="primary" onClick={onAddNewProduct} className="bg-brand text-white">
-                    <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                    <PanelIcon icon={iconVariants(LucidePlus, faPlus)} className="mr-2" />
                     Adicionar produto
                 </Button>
             </div>
@@ -62,7 +63,7 @@ export default function ProdutosTab({ items, onRefresh, onOpenItemDetails, onAdd
                 <div className="flex-1 w-full">
                     <Input 
                         placeholder="Buscar produto no cardápio" 
-                        icon={<FontAwesomeIcon icon={faSearch} />}
+                        icon={<PanelIcon icon={iconVariants(LucideSearch, faSearch)} />}
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />

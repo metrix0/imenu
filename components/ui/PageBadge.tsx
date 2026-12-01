@@ -1,12 +1,14 @@
+"use client";
+
 import Link, { type LinkProps } from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
-import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+
+import { PanelIcon, type PanelIconSource } from "@/components/ui/PanelIcon";
 
 type PageBadgeProps = {
     href: LinkProps["href"];
-    icon: IconDefinition;
+    icon: PanelIconSource;
     children: ReactNode;
     size?: "inline" | "button";
     newTab?: boolean;

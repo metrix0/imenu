@@ -3,15 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PanelIcon as FontAwesomeIcon, faMotorRacingHelmet } from "@/components/ui/PanelIcon";
-import { faArrowLeft, faLink } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
+
 import Button from "@/components/ui/Button";
-import { Inbox } from "lucide-react";
+import { Inbox, ArrowLeft as LucideArrowLeft, Link as LucideLink } from "lucide-react";
 import Loader from "@/components/ui/Loader";
 import OrderCard, { type OrderData } from "@/components/restaurant-owner/OrderCard";
 import type { Order } from "@/components/restaurant-owner/pedidos/OrdersTable";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
 import { supabase } from "@/lib/database/supabaseClient";
+
 
 const ORDER_SELECT = `*, order_items(id, item_id, pizza, quantity, price_cents, name, observation, total_cents, order_item_subitems(id, subitem_id, name, price_cents, quantity))`;
 const DELIVERED_PAGE_SIZE = 50;
@@ -161,12 +162,12 @@ export default function MotoboyPage() {
         <main className="min-h-screen bg-gray-50 px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
             <div className="mx-auto max-w-6xl [container-type:inline-size]">
                 <Link href="/painel/motoboy-garcom" className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-brand">
-                    <FontAwesomeIcon icon={faArrowLeft} />Voltar para painel
+                    <PanelIcon icon={LucideArrowLeft} />Voltar para painel
                 </Link>
                 <div className="mb-6 mt-5">
                     <div className="flex flex-wrap items-center gap-3">
-                        <h1 className="flex items-center gap-3 text-3xl font-bold text-gray-900"><FontAwesomeIcon icon={faMotorRacingHelmet} className="text-brand" />Motoboy</h1>
-                        <button type="button" onClick={() => void copyLink()} aria-label="Copiar link do painel motoboy" title="Copiar link" className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand"><FontAwesomeIcon icon={faLink} /></button>
+                        <h1 className="flex items-center gap-3 text-3xl font-bold text-gray-900"><PanelIcon icon={MotorRacingHelmet} className="text-brand" />Motoboy</h1>
+                        <button type="button" onClick={() => void copyLink()} aria-label="Copiar link do painel motoboy" title="Copiar link" className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand"><PanelIcon icon={LucideLink} /></button>
                         {linkCopied && <span className="text-sm font-medium text-brand">Link copiado</span>}
                     </div>
                     <p className="mt-1 text-sm text-gray-500">{restaurant?.name || "Restaurante"}</p>

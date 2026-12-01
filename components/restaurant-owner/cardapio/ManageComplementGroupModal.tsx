@@ -4,18 +4,15 @@ import { LegacyModalClose } from "@/components/ui/ModalCloseButton";
 import Switch from "@/components/ui/Switch";
 import Input from "@/components/ui/Input";
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faGripVertical,
-    faPlus,
-    faTrash,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Modal from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Toast from "@/components/ui/Toast";
 import Tooltip from "@/components/ui/Tooltip";
 import { supabase } from "@/lib/database/supabaseClient";
-import { icons } from "@/lib/utils/fontawesome";
+
+import { X as LucideX, GripVertical as LucideGripVertical, Trash2 as LucideTrash2, Plus as LucidePlus } from "lucide-react";
 
 export type SharedComplementAvailability =
     | "available"
@@ -543,8 +540,8 @@ export default function ManageComplementGroupModal({
                             aria-label="Fechar"
                             className="cursor-pointer text-gray-400 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                            <FontAwesomeIcon
-                                icon={icons.faTimes}
+                            <PanelIcon
+                                icon={LucideX}
                                 className="text-xl"
                             />
                         </button></LegacyModalClose>
@@ -775,8 +772,8 @@ export default function ManageComplementGroupModal({
                                             }
                                             className="cursor-grab p-1 text-gray-300 active:cursor-grabbing"
                                         >
-                                            <FontAwesomeIcon
-                                                icon={faGripVertical}
+                                            <PanelIcon
+                                                icon={LucideGripVertical}
                                                 className="text-xs 2xl:text-base"
                                             />
                                         </div>
@@ -887,8 +884,8 @@ export default function ManageComplementGroupModal({
                                                 aria-label={`Excluir ${option.name}`}
                                                 className="flex h-7 w-7 cursor-pointer items-center justify-center text-gray-400 transition-colors hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                                             >
-                                                <FontAwesomeIcon
-                                                    icon={faTrash}
+                                                <PanelIcon
+                                                    icon={LucideTrash2}
                                                     className="text-xs 2xl:text-lg"
                                                 />
                                             </button>
@@ -903,7 +900,7 @@ export default function ManageComplementGroupModal({
                                 disabled={isSaving}
                                 className="flex w-full cursor-pointer items-center justify-center gap-2 rounded border border-dashed border-brand/20 py-2 text-xs font-medium text-brand transition-colors hover:bg-brand/5 disabled:cursor-not-allowed disabled:opacity-50 2xl:text-base"
                             >
-                                <FontAwesomeIcon icon={faPlus} />
+                                <PanelIcon icon={LucidePlus} />
                                 Adicionar opção
                             </button>
                         </div>

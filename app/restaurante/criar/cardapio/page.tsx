@@ -13,9 +13,10 @@ import ManageCategoryModal from "@/components/restaurant-owner/cardapio/ManageCa
 import ItemDetailsModal from "@/components/restaurant-owner/cardapio/ItemDetailsModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import ScanMenuModal from "@/components/restaurant-owner/ScanMenuImageModal";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faPlus, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Badge from "@/components/ui/Badge";
+import { Sparkles as LucideSparkles, Plus as LucidePlus } from "lucide-react";
 
 type Category = { id: string; name: string; position: number };
 
@@ -139,7 +140,7 @@ export default function CriarCardapioPage() {
                             <span className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-white/10 transition-transform duration-300 group-hover:scale-110" />
                             <span className="pointer-events-none absolute -bottom-16 right-10 h-32 w-32 rounded-full bg-black/10" />
                             <span className="relative mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 bg-white/15 text-xl shadow-sm backdrop-blur-sm transition-transform duration-200 group-hover:scale-110">
-                                <FontAwesomeIcon icon={faWandMagicSparkles} />
+                                <PanelIcon icon={LucideSparkles} />
                             </span>
                             <span className="relative inline-flex items-center gap-2 text-lg font-semibold">
                                 Scanear Cardápio com IA
@@ -169,7 +170,7 @@ export default function CriarCardapioPage() {
                             className="group flex min-h-48 cursor-pointer flex-col items-start rounded-2xl border border-gray-200 bg-white p-6 text-left shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/20"
                         >
                             <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-lg text-brand transition-transform duration-200 group-hover:scale-110">
-                                <FontAwesomeIcon icon={faPlus} />
+                                <PanelIcon icon={LucidePlus} />
                             </span>
                             <span className="text-lg font-semibold text-gray-900">
                                 Adicionar manualmente

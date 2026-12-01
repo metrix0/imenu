@@ -6,7 +6,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Loader from "@/components/ui/Loader";
 import Textarea from "@/components/ui/Textarea";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import type {
     PizzaCatalogItem,
     PizzaSelection,
@@ -19,7 +19,8 @@ import {
     SAME_CATEGORY_PIZZA_ERROR,
 } from "@/lib/pizza/pricing";
 import { formatPrice, promotionPrice } from "@/lib/utils/formatPrice";
-import { icons } from "@/lib/utils/fontawesome";
+
+import { ChevronLeft as LucideChevronLeft, Search as LucideSearch, Minus as LucideMinus, Plus as LucidePlus, Check as LucideCheck } from "lucide-react";
 
 export type PanelOrderMenuItem = {
     id: string;
@@ -416,7 +417,6 @@ export default function PanelItemConfiguratorModal({
         });
     };
 
-
     if (flavorSearch) {
         const query = flavorSearchText.trim().toLocaleLowerCase("pt-BR");
         const candidates = catalog
@@ -461,7 +461,7 @@ export default function PanelItemConfiguratorModal({
                         }}
                         className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-gray-800"
                     >
-                        <FontAwesomeIcon icon={icons.faChevronLeft} />
+                        <PanelIcon icon={LucideChevronLeft} />
                         Voltar
                     </button>
 
@@ -478,8 +478,8 @@ export default function PanelItemConfiguratorModal({
                     </div>
 
                     <div className="relative mt-4">
-                        <FontAwesomeIcon
-                            icon={icons.faMagnifyingGlass}
+                        <PanelIcon
+                            icon={LucideSearch}
                             className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-400"
                         />
                         <Input
@@ -566,7 +566,7 @@ export default function PanelItemConfiguratorModal({
                                 onClick={onClose}
                                 className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-gray-800"
                             >
-                                <FontAwesomeIcon icon={icons.faChevronLeft} />
+                                <PanelIcon icon={LucideChevronLeft} />
                                 Voltar
                             </button>
                         </div>
@@ -811,9 +811,9 @@ export default function PanelItemConfiguratorModal({
                                                                             }
                                                                             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 disabled:cursor-default disabled:opacity-30"
                                                                         >
-                                                                            <FontAwesomeIcon
+                                                                            <PanelIcon
                                                                                 icon={
-                                                                                    icons.faMinus
+                                                                                    LucideMinus
                                                                                 }
                                                                             />
                                                                         </button>
@@ -837,9 +837,9 @@ export default function PanelItemConfiguratorModal({
                                                                             }
                                                                             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-brand hover:bg-gray-100 disabled:cursor-default disabled:opacity-30"
                                                                         >
-                                                                            <FontAwesomeIcon
+                                                                            <PanelIcon
                                                                                 icon={
-                                                                                    icons.faPlus
+                                                                                    LucidePlus
                                                                                 }
                                                                             />
                                                                         </button>
@@ -889,9 +889,9 @@ export default function PanelItemConfiguratorModal({
                                                                     }`}
                                                                 >
                                                                     {single ? (
-                                                                        <FontAwesomeIcon
+                                                                        <PanelIcon
                                                                             icon={
-                                                                                icons.faCheck
+                                                                                LucideCheck
                                                                             }
                                                                             className="text-xs"
                                                                         />
@@ -947,7 +947,7 @@ export default function PanelItemConfiguratorModal({
                                     }
                                     className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
                                 >
-                                    <FontAwesomeIcon icon={icons.faMinus} />
+                                    <PanelIcon icon={LucideMinus} />
                                 </button>
                                 <span className="min-w-6 text-center font-semibold">
                                     {qty}
@@ -961,7 +961,7 @@ export default function PanelItemConfiguratorModal({
                                     }
                                     className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-brand hover:bg-gray-100"
                                 >
-                                    <FontAwesomeIcon icon={icons.faPlus} />
+                                    <PanelIcon icon={LucidePlus} />
                                 </button>
                             </div>
 

@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { faPrint } from "@fortawesome/free-solid-svg-icons";
+
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Toast from "@/components/ui/Toast";
 import { supabase } from "@/lib/database/supabaseClient";
 import { buildMobileReceiptPdf, parseMobilePrintSettings, type MobilePrintSettings, type ReceiptData } from "@/lib/printer/mobileReceipt";
+import { Printer as LucidePrinter } from "lucide-react";
 
 export function useMobilePrintSettings(restaurantId: string | null | undefined) {
     const [loaded, setLoaded] = useState<{ id: string; settings: MobilePrintSettings } | null>(null);
@@ -62,7 +63,7 @@ export default function MobilePrintButton({ restaurantId, orderId, settings, ico
     return <>
         <Button type="button" variant="secondary" className={iconOnly ? "px-4 shrink-0" : ""} title="Baixar comanda (PDF)"
             aria-label="Baixar comanda (PDF)" aria-busy={loading} disabled={loading} onClick={() => void print()}>
-            <PanelIcon icon={faPrint} className={(iconOnly ? "" : "mr-2 ") + (loading ? "opacity-50" : "")} />
+            <PanelIcon icon={LucidePrinter} className={(iconOnly ? "" : "mr-2 ") + (loading ? "opacity-50" : "")} />
             {!iconOnly && "Imprimir"}
         </Button>
         {error && <Toast message={error} type="error" onClose={() => setError("")} />}

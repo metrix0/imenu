@@ -18,12 +18,13 @@ import ListLoader from "@/components/ui/ListLoader";
 import Card from "@/components/ui/Card";
 import Dropdown from "@/components/ui/Dropdown";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faStar, faMoneyBillWave, faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import type { LoyaltyProgram, LoyaltyRewardSelection } from "@/lib/types/types";
+import { Star as LucideStar, Banknote as LucideBanknote, Trash2 as LucideTrash2, Plus as LucidePlus } from "lucide-react";
 
 // Tipos auxiliares para a UI
 type MenuItemOption = {
@@ -342,7 +343,7 @@ export default function FidelidadePage() {
                         max={100}
                         value={safeProgram.goal_count}
                         onChange={(e) => updateProgram({ goal_count: Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))) })}
-                        icon={<FontAwesomeIcon icon={faStar} className="text-gray-400" />}
+                        icon={<PanelIcon icon={LucideStar} className="text-gray-400" />}
                     />
                     <div>
                         <Input
@@ -351,7 +352,7 @@ export default function FidelidadePage() {
                             value={minOrderDisplay}
                             onChange={handleMoneyChange}
                             aria-describedby="loyalty-minimum-help"
-                            icon={<FontAwesomeIcon icon={faMoneyBillWave} className="text-gray-400" />}
+                            icon={<PanelIcon icon={LucideBanknote} className="text-gray-400" />}
                         />
                         <p id="loyalty-minimum-help" className="mt-1 text-xs text-gray-500">
                             Com valor mínimo de R$ 0, qualquer pedido pontua.
@@ -392,7 +393,7 @@ export default function FidelidadePage() {
                                                     onClick={() => saveRewards(rewards.filter((_, position) => position !== index))}
                                                     className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition-colors hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
-                                                    <FontAwesomeIcon icon={faTrash} className="text-xs" />
+                                                    <PanelIcon icon={LucideTrash2} className="text-xs" />
                                                 </button>
                                             )}
                                         </div>
@@ -440,7 +441,7 @@ export default function FidelidadePage() {
                                         onClick={() => setAddingReward(open => !open)}
                                         className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-brand/30 py-3 text-sm font-medium text-brand transition-colors hover:bg-brand/5 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                        <FontAwesomeIcon icon={faPlus} className="text-xs" />
+                                        <PanelIcon icon={LucidePlus} className="text-xs" />
                                         Adicionar item de recompensa
                                     </button>
                                     {addingReward && (

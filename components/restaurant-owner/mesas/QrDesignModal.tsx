@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faCheck, faPlus } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { renderQrDesignCanvas } from "@/lib/qr-table/downloadQrDesign";
+import { Check as LucideCheck, Plus as LucidePlus } from "lucide-react";
 
 export type QrDesignTemplate =
     | "classic"
@@ -356,8 +356,8 @@ export default function QrDesignModal({
                                         >
                                             {selected && (
                                                 <span className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-brand text-[10px] text-white">
-                                                    <FontAwesomeIcon
-                                                        icon={faCheck}
+                                                    <PanelIcon
+                                                        icon={LucideCheck}
                                                     />
                                                 </span>
                                             )}
@@ -424,7 +424,7 @@ export default function QrDesignModal({
                                             className="relative flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-gray-300 bg-white text-gray-500 transition hover:border-brand hover:text-brand"
                                             title="Escolher outra cor"
                                         >
-                                            <FontAwesomeIcon icon={faPlus} />
+                                            <PanelIcon icon={LucidePlus} />
                                             <input
                                                 type="color"
                                                 value={color}

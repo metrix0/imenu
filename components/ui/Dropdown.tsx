@@ -3,8 +3,9 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { usePanelAppearance } from "./PanelAppearance";
 import Input from "./Input";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faCheck, faChevronDown } from "@fortawesome/free-solid-svg-icons";
+import { ChevronDown as LucideChevronDown, Check as LucideCheck } from "lucide-react";
 
 export type DropdownOption = {
     value: string | number;
@@ -147,8 +148,8 @@ const LegacyDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functi
                         >
                             {selectedOption?.label || (custom ? "Selecione" : "Selecione sua mesa")}
                         </span>
-                        <FontAwesomeIcon
-                            icon={faChevronDown}
+                        <PanelIcon
+                            icon={iconVariants(LucideChevronDown, faChevronDown)}
                             style={{ color: "var(--im-menu-muted, #626973)" }}
                             className={`ml-3 shrink-0 text-xs text-[var(--im-menu-muted,#626973)] transition-transform duration-150 ${
                                 open ? "rotate-180" : ""
@@ -214,8 +215,8 @@ const LegacyDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functi
                                     >
                                         <span className="truncate">{option.label}</span>
                                         {selected && !placeholder && (
-                                            <FontAwesomeIcon
-                                                icon={faCheck}
+                                            <PanelIcon
+                                                icon={iconVariants(LucideCheck, faCheck)}
                                                 style={{ color: "var(--im-menu-link, #c43700)" }}
                                                 className="shrink-0 text-xs text-[var(--im-menu-link,#c43700)]"
                                             />
@@ -251,8 +252,8 @@ const LegacyDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functi
                     ))}
                 </select>
 
-                <FontAwesomeIcon
-                    icon={faChevronDown}
+                <PanelIcon
+                    icon={iconVariants(LucideChevronDown, faChevronDown)}
                     className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-[var(--im-menu-muted,#626973)] transition-transform duration-150 ${
                         open ? "rotate-180" : ""
                     } ${chevronClassName || ""}`}
@@ -390,7 +391,7 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
                 }
             }}>
             <span>{option.label}</span>
-            {optionSelected && <FontAwesomeIcon icon={faCheck} className="h-3.5 w-3.5" />}
+            {optionSelected && <PanelIcon icon={iconVariants(LucideCheck, faCheck)} className="h-3.5 w-3.5" />}
         </button>;
     });
 
@@ -417,8 +418,8 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
                 } else if (event.key === "Escape" && open) { event.stopPropagation(); setOpen(false); }
             }}>
             <span className="min-w-0 truncate">{selected?.label ?? "Selecione"}</span>
-            <FontAwesomeIcon
-                icon={faChevronDown}
+            <PanelIcon
+                icon={iconVariants(LucideChevronDown, faChevronDown)}
                 className={`shrink-0 text-[#626973] ${open ? "rotate-180" : ""} ${chevronClassName || ""}`}
                 style={{ width: 14, height: 14, transition: "transform 180ms ease, rotate 180ms ease" }}
             />

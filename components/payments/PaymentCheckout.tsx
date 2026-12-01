@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants, type PanelIconSource } from "@/components/ui/PanelIcon";
 import {
     faCalendarDays,
     faCopy,
 } from "@fortawesome/free-solid-svg-icons";
-import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 
 import PaymentForm from "@/components/payments/PaymentForm";
 import Button from "@/components/ui/Button";
@@ -18,6 +17,7 @@ import {
     type OnlinePaymentMethod,
     type PaymentCheckoutInput,
 } from "@/lib/payments/types";
+import { Copy as LucideCopy, CalendarDays as LucideCalendarDays } from "lucide-react";
 
 export type PaymentCheckoutResult = {
     active: boolean;
@@ -35,7 +35,7 @@ export type PaymentCheckoutProduct = {
     periodLabel: string;
     detail: string;
     priceLabel: string;
-    icon: IconDefinition;
+    icon: PanelIconSource;
     pixDescription: string;
     cardDescription: string;
     pixNotice: string;
@@ -301,7 +301,7 @@ export default function PaymentCheckout({
                                 <Button
                                     type="button"
                                     variant="secondary"
-                                    leftIcon={<FontAwesomeIcon icon={faCopy} />}
+                                    leftIcon={<PanelIcon icon={iconVariants(LucideCopy, faCopy)} />}
                                     onClick={() => void copyPix()}
                                 >
                                     {copied ? "Copiado" : "Copiar"}
@@ -387,7 +387,7 @@ export default function PaymentCheckout({
 
                         <div className="mt-4 flex items-start gap-3 border-b border-gray-200 pb-4">
                             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
-                                <FontAwesomeIcon icon={product.icon} />
+                                <PanelIcon icon={product.icon} />
                             </span>
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-start justify-between gap-3">
@@ -410,8 +410,8 @@ export default function PaymentCheckout({
                         </div>
 
                         <div className="flex items-start gap-3 border-b border-gray-200 py-4">
-                            <FontAwesomeIcon
-                                icon={faCalendarDays}
+                            <PanelIcon
+                                icon={iconVariants(LucideCalendarDays, faCalendarDays)}
                                 className="mt-0.5 text-gray-500"
                             />
                             <div>

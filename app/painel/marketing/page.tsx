@@ -29,10 +29,11 @@ import { usePlusExposure } from "@/lib/analytics/plusExposure";
 import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import WarningBox from "@/components/ui/WarningBox";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faPlus, faRobot, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
-import { ArrowRight, CalendarClock, ShoppingCart, UserRoundCheck } from "lucide-react";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
+import { ArrowRight, CalendarClock, ShoppingCart, UserRoundCheck, TriangleAlert as LucideTriangleAlert, Bot as LucideBot, Plus as LucidePlus } from "lucide-react";
 import { TemplateEditor, VariablePicker, type TemplateEditorHandle, type TemplateVariable } from "@/components/ui/WhatsAppTemplateEditor";
+
 const descriptions: Record<AutomationKind, (days: number) => string> = {
   cart: () => "Clientes com produtos no carrinho sem movimentação há pelo menos 30 minutos recebem uma mensagem no WhatsApp, com a imagem do item de maior preço quando disponível.",
   reactivation: (days) => `Clientes que não fazem pedidos há pelo menos ${days} dias recebem uma mensagem no WhatsApp.`,
@@ -191,10 +192,10 @@ export default function MarketingPage() {
       {settings ? (
         <>
           {!connected ? (
-            <WarningBox icon={faTriangleExclamation} className="w-fit max-w-full">
+            <WarningBox icon={LucideTriangleAlert} className="w-fit max-w-full">
               <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                 <span>Conecte seu</span>
-                <PageBadge href="/painel/robo-whatsapp" icon={faRobot}>
+                <PageBadge href="/painel/robo-whatsapp" icon={LucideBot}>
                   Robô WhatsApp
                 </PageBadge>
                 <span>para realizar os envios. Você já pode configurar as mensagens.</span>
@@ -289,7 +290,7 @@ export default function MarketingPage() {
                           onClick={() => setOpenVariables(openVariables === kind ? null : kind)}
                           className="cursor-pointer rounded-md border border-brand/20 px-3 py-2 text-sm font-medium text-brand transition-colors hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                         >
-                          <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                          <PanelIcon icon={LucidePlus} className="mr-2" />
                           Adicionar variável
                         </button>
                         <button

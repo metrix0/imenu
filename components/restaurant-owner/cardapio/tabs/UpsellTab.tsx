@@ -7,8 +7,8 @@ import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow
 import Badge from "@/components/ui/Badge";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { icons } from "@/lib/utils/fontawesome";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import ListLoader from "@/components/ui/ListLoader";
 import Switch from "@/components/ui/Switch";
 import Card from "@/components/ui/Card";
@@ -17,6 +17,7 @@ import Tooltip from "@/components/ui/Tooltip";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
+import { Trash2 as LucideTrash2, Plus as LucidePlus } from "lucide-react";
 
 type Props = {
     restaurantId: string;
@@ -36,7 +37,6 @@ export default function UpsellTab({ restaurantId, items }: Props) {
     const [automaticError, setAutomaticError] = useState<string | null>(null);
     const plusActive = useRestaurantPlus(restaurantId);
     const [plusModalOpen, setPlusModalOpen] = useState(false);
-
 
     useEffect(() => {
         const load = async () => {
@@ -61,7 +61,6 @@ export default function UpsellTab({ restaurantId, items }: Props) {
 
         load();
     }, [restaurantId, items]);
-
 
     // Load upsells (ORDERED)
     useEffect(() => {
@@ -251,8 +250,8 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                                         }}
                                         className="absolute top-2 cursor-pointer right-2 z-10 bg-white/90 rounded-full w-7 h-7 flex items-center justify-center shadow cursor-pointer"
                                     >
-                                        <FontAwesomeIcon
-                                            icon={icons.faTrash}
+                                        <PanelIcon
+                                            icon={LucideTrash2}
                                             className="text-gray-600 text-xs"
                                         />
                                     </button>
@@ -264,7 +263,6 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                                             item.is_available === false ? "grayscale" : ""
                                         }`}
                                     />
-
 
                                     {item.is_available === false && (
                                         <div className="absolute inset-0 bg-gradient-to-b from-black/16 to-transparent flex items-center justify-center">
@@ -287,7 +285,7 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                                     onClick={() => setOpen(true)}
                                     className="border-2 border-dashed rounded-xl w-40 aspect-square flex items-center justify-center text-gray-400 hover:text-gray-500 duration-100 text-xl cursor-pointer hover:bg-gray-50"
                                 >
-                                    <FontAwesomeIcon icon={icons.faPlus} />
+                                    <PanelIcon icon={LucidePlus} />
                                 </button>
                             )}
                         </div>

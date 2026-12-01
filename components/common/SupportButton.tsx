@@ -5,8 +5,9 @@ import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Loader from "@/components/ui/Loader";
 import { icons } from "@/lib/utils/fontawesome";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faCopy, faCheck } from "@fortawesome/free-solid-svg-icons";
+import { Check as LucideCheck, Copy as LucideCopy } from "lucide-react";
 
 const PHONE = "5519997235394";
 const DISPLAY_PHONE = "+55 19 99723-5394";
@@ -29,7 +30,7 @@ export function SupportWhatsappBadge({ compact = false }: { compact?: boolean } 
                 ? `${SUPPORT_SECONDARY_BUTTON} inline-flex items-center gap-2`
                 : "inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:border-green-200 hover:bg-green-50 hover:text-green-700"}
         >
-            <FontAwesomeIcon icon={icons.faWhatsapp} className="!h-4 !w-4 text-green-600" />
+            <PanelIcon icon={icons.faWhatsapp} className="!h-4 !w-4 text-green-600" />
             <span>{compact ? "Suporte via WhatsApp" : DISPLAY_PHONE}</span>
         </a>
     );
@@ -76,7 +77,7 @@ const SupportButton = forwardRef<SupportButtonRef, SupportButtonProps>(
                     className={`fixed z-[40] md:z-[60] flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[#00A240] text-white shadow-md transition-[filter,box-shadow] duration-200 hover:brightness-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A240] focus-visible:ring-offset-2 ${bottomClassName} ${floatingClassName}`}
                     aria-label="Suporte via WhatsApp"
                 >
-                    <FontAwesomeIcon icon={icons.faWhatsapp} className="!h-6 !w-6" />
+                    <PanelIcon icon={icons.faWhatsapp} className="!h-6 !w-6" />
                 </button>}
 
                 <Modal height={modalInstructions ? 550 : 470} open={open} onClose={() => setOpen(false)} className="max-w-sm" showCloseButton>
@@ -98,10 +99,10 @@ const SupportButton = forwardRef<SupportButtonRef, SupportButtonProps>(
                         <p className="mt-4 text-sm text-gray-600">Ou adicione no WhatsApp:</p>
                         <Button variant="secondary" type="button" onClick={copyPhone} className={`mx-auto mt-2 ${SUPPORT_SECONDARY_BUTTON}`}>
                             {DISPLAY_PHONE}
-                            <FontAwesomeIcon icon={copied ? faCheck : faCopy} className={`ml-2 ${copied ? "text-green-600" : "text-gray-500"}`} />
+                            <PanelIcon icon={copied ? iconVariants(LucideCheck, faCheck) : iconVariants(LucideCopy, faCopy)} className={`ml-2 ${copied ? "text-green-600" : "text-gray-500"}`} />
                         </Button>
                         <Button variant="primary" onClick={() => window.open(whatsappUrl, "_blank", "noopener,noreferrer")} className={`mt-4 w-full ${SUPPORT_PRIMARY_BUTTON}`}>
-                            <FontAwesomeIcon icon={icons.faWhatsapp} className="mr-2" /> Abrir WhatsApp
+                            <PanelIcon icon={icons.faWhatsapp} className="mr-2" /> Abrir WhatsApp
                         </Button>
                     </div>
                 </Modal>

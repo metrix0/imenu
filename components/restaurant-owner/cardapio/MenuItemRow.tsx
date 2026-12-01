@@ -4,7 +4,7 @@ import Switch from "@/components/ui/Switch";
 import Loader from "@/components/ui/Loader";
 import Input from "@/components/ui/Input";
 import { useState, useRef, useEffect, ReactNode } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import {
     faGear,
     faImage,
@@ -22,6 +22,7 @@ import ItemSettingsModal from "./ItemSettingsModal";
 import AvailabilityScheduleLabel from "./AvailabilityScheduleLabel";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import Toast from "@/components/ui/Toast";
+import { Image as LucideImage, Pencil as LucidePencil, Layers as LucideLayers, Settings as LucideSettings, Copy as LucideCopy, Trash2 as LucideTrash2, Check as LucideCheck } from "lucide-react";
 
 export type MenuItemType = {
     id: string;
@@ -383,14 +384,14 @@ export default function MenuItemRow({
                         }`}
                     />
                     <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity">
-                        <FontAwesomeIcon
-                            icon={faImage}
+                        <PanelIcon
+                            icon={iconVariants(LucideImage, faImage)}
                             className="text-white text-xs"
                         />
                     </div>
                 </>
             ) : (
-                <FontAwesomeIcon icon={faImage} />
+                <PanelIcon icon={iconVariants(LucideImage, faImage)} />
             )}
         </div>
     );
@@ -470,7 +471,7 @@ export default function MenuItemRow({
                                     className="px-3 py-1.5 h-auto text-sm font-medium text-gray-500 hover:border-brand gap-2"
                                     title="Editar item"
                                 >
-                                    <FontAwesomeIcon icon={icons.faEdit} />
+                                    <PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />
                                     <span className="hidden sm:inline">Editar</span>
                                 </Button>
 
@@ -483,7 +484,7 @@ export default function MenuItemRow({
                                     className="px-3 py-1.5 h-auto text-sm font-medium text-gray-500 hover:border-brand gap-2"
                                     title="Gerenciar complementos e opções"
                                 >
-                                    <FontAwesomeIcon icon={faLayerGroup} />
+                                    <PanelIcon icon={iconVariants(LucideLayers, faLayerGroup)} />
                                     <span className="hidden sm:inline">
                                         Complementos
                                     </span>
@@ -497,7 +498,7 @@ export default function MenuItemRow({
                                     className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors"
                                     title="Configurações do item"
                                 >
-                                    <FontAwesomeIcon icon={faGear} />
+                                    <PanelIcon icon={iconVariants(LucideSettings, faGear)} />
                                 </button>
 
                                 <button
@@ -508,7 +509,7 @@ export default function MenuItemRow({
                                     className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors"
                                     title="Duplicar item"
                                 >
-                                    <FontAwesomeIcon icon={icons.faCopy} />
+                                    <PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />
                                 </button>
                             </>
                         )}
@@ -523,7 +524,7 @@ export default function MenuItemRow({
                             className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-red-600 transition-all"
                             title="Deletar item"
                         >
-                            <FontAwesomeIcon icon={icons.faTrash} />
+                            <PanelIcon icon={iconVariants(LucideTrash2, icons.faTrash)} />
                         </button>
                     </div>
                 </div>
@@ -583,8 +584,8 @@ export default function MenuItemRow({
                             className="min-w-[8ch] max-w-full [field-sizing:content] bg-transparent p-0 font-medium text-gray-900 placeholder-gray-400 outline-none ring-0 focus:outline-none focus:ring-0"
                             disabled={isLoading}
                         />
-                        <FontAwesomeIcon
-                            icon={icons.faEdit}
+                        <PanelIcon
+                            icon={iconVariants(LucidePencil, icons.faEdit)}
                             className="shrink-0 text-xs text-gray-400"
                             aria-hidden="true"
                         />
@@ -599,8 +600,8 @@ export default function MenuItemRow({
                             className="min-w-[12ch] max-w-full [field-sizing:content] bg-transparent p-0 text-xs text-gray-500 placeholder-gray-300 outline-none ring-0 focus:outline-none focus:ring-0 2xl:text-base"
                             disabled={isLoading}
                         />
-                        <FontAwesomeIcon
-                            icon={icons.faEdit}
+                        <PanelIcon
+                            icon={iconVariants(LucidePencil, icons.faEdit)}
                             className="shrink-0 text-xs text-gray-400"
                             aria-hidden="true"
                         />
@@ -683,7 +684,7 @@ export default function MenuItemRow({
                         "..."
                     ) : (
                         <>
-                            <FontAwesomeIcon icon={icons.faCheck} /> Salvar
+                            <PanelIcon icon={iconVariants(LucideCheck, icons.faCheck)} /> Salvar
                         </>
                     )}
                 </Button>

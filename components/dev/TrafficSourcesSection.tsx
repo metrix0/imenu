@@ -6,10 +6,11 @@ import { devJson } from "@/lib/dev/client";
 import { formatCount, formatRatio } from "@/lib/dev/dashboardFormat";
 import InfoTooltip from "@/components/ui/Tooltip";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
-import { ChevronDown } from "lucide-react";
+
+import { ChevronDown, Info as LucideInfo } from "lucide-react";
 import DevLoading from "./DevLoading";
 import styles from "./dashboard.module.css";
+
 
 type TrafficSource = { channel: string; visitors: number; previousVisitors: number; sources: Array<{ source: string; visitors: number; previousVisitors: number }> };
 type TrafficSources = { channels: TrafficSource[] };
@@ -55,7 +56,7 @@ export function TrafficBar({ label, visitors, previousVisitors, maxVisitors, inf
             </button> : <span className={`min-w-0 max-w-[175px] truncate text-left text-xs sm:max-w-[205px] ${nested ? "text-gray-500" : "text-gray-700"}`} title={label}>{label}</span>}
             {info && <InfoTooltip text={info} size="line" showOnClick>
                 <button type="button" aria-label={`Informações sobre ${label}`} className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-gray-400 hover:text-brand">
-                    <PanelIcon icon={faCircleInfo} className="h-3.5 w-3.5" />
+                    <PanelIcon icon={LucideInfo} className="h-3.5 w-3.5" />
                 </button>
             </InfoTooltip>}
         </div>

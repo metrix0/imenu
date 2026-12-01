@@ -3,7 +3,7 @@
 import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
 import { PageSaveHeader } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
-import { faUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
+
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
@@ -22,6 +22,7 @@ import ItemDetailsModal from "@/components/restaurant-owner/cardapio/ItemDetails
 import ScanMenuModal from "@/components/restaurant-owner/ScanMenuImageModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import type { Category } from "@/lib/types/types";
+import { ExternalLink as LucideExternalLink } from "lucide-react";
 
 const TABS = [
     "Cardápio",
@@ -272,7 +273,7 @@ export default function MenuManagerPage() {
                             type="button"
                             variant="primary"
                             className="shrink-0 whitespace-nowrap"
-                            rightIcon={<PanelIcon icon={faUpRightFromSquare} aria-hidden="true" />}
+                            rightIcon={<PanelIcon icon={LucideExternalLink} aria-hidden="true" />}
                             onClick={() => window.open(`/${encodeURIComponent(publicMenu.slug)}`, "_blank", "noopener,noreferrer")}
                         >
                             Abrir cardápio

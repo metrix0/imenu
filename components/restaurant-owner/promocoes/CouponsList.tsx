@@ -6,10 +6,11 @@ import Button from "@/components/ui/Button";
 import PromotionCard from "./PromotionCard";
 import Modal from "@/components/ui/Modal";
 import { supabase } from "@/lib/database/supabaseClient";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { icons } from "@/lib/utils/fontawesome";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { faTicket } from "@fortawesome/free-solid-svg-icons";
 import ListLoader from "@/components/ui/ListLoader";
+import { Check as LucideCheck, Link as LucideLink, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
 
 interface Props {
     restaurantId: string;
@@ -130,7 +131,7 @@ export default function CouponsList({
             {/* Empty */}
             {!loading && coupons.length === 0 && (
                 <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-white p-6 text-center">
-                    <FontAwesomeIcon icon={faTicket} className="mb-3 text-2xl text-gray-500" />
+                    <PanelIcon icon={faTicket} className="mb-3 text-2xl text-gray-500" />
                     <p className="text-gray-500 text-md mb-4">Nenhum cupom criado.</p>
                     <Button variant="primary" onClick={onCreate}>
                         Criar cupom
@@ -144,10 +145,10 @@ export default function CouponsList({
                     description={c.discount_type === "percent" ? `${Math.round(c.discount_value * 100)}% de desconto` : c.discount_type === "fixed" ? `${Number(c.discount_value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de desconto` : "Entrega grátis"}
                     actions={<>
                         <Button variant="secondary" onClick={() => handleCopy(c)} aria-label={`Copiar link de ${c.code}`} className="gap-2">
-                            <FontAwesomeIcon icon={copied === c.id ? icons.faCheck : icons.faLink} />{copied === c.id ? "Copiado" : "Copiar link"}
+                            <PanelIcon icon={copied === c.id ? LucideCheck : LucideLink} />{copied === c.id ? "Copiado" : "Copiar link"}
                         </Button>
-                        <Button variant="secondary" aria-label={`Editar cupom ${c.code}`} onClick={() => onEdit(c)} className="gap-2"><FontAwesomeIcon icon={icons.faEdit} />Editar</Button>
-                        <Button variant="secondary" aria-label={`Excluir cupom ${c.code}`} onClick={() => setDeleteTarget(c)} className="!w-10 !px-0"><FontAwesomeIcon icon={icons.faTrash} /></Button>
+                        <Button variant="secondary" aria-label={`Editar cupom ${c.code}`} onClick={() => onEdit(c)} className="gap-2"><PanelIcon icon={LucidePencil} />Editar</Button>
+                        <Button variant="secondary" aria-label={`Excluir cupom ${c.code}`} onClick={() => setDeleteTarget(c)} className="!w-10 !px-0"><PanelIcon icon={LucideTrash2} /></Button>
                     </>}
                 >
                     <span><strong className="font-medium text-gray-700">Usos:</strong> {c.usage_count ?? 0}{c.unlimited_quantity ? " · sem limite" : ` de ${c.quantity ?? "-"}`}</span>

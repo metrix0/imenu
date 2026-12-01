@@ -9,17 +9,11 @@ import { PageLoader } from "@/components/ui/Loader";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/Button";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { Inbox } from "lucide-react";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { hasOwnerPushSubscription } from "@/lib/push/client";
-import {
-    faShareAlt,
-    faBell,
-    faBellSlash,
-    faPlus,
-    faChair,
-} from "@fortawesome/free-solid-svg-icons";
+
 import OrderCard, {
     OrderData,
 } from "@/components/restaurant-owner/OrderCard"; // Ajustado imports
@@ -32,6 +26,7 @@ import {
     ORDER_REALTIME_EVENT,
     useOrderSound,
 } from "@/components/restaurant-owner/OrderSoundProvider";
+
 
 type PanelOrderModalHandle = { open: (order?: { id: string }) => void };
 
@@ -298,16 +293,16 @@ export default function PainelPedidosAtivosPage() {
                             >
                                 {soundEnabled ? (
                                     <>
-                                        <FontAwesomeIcon
-                                            icon={faBell}
+                                        <PanelIcon
+                                            icon={LucideBell}
                                             className="mr-2"
                                         />{" "}
                                         Som ativado!
                                     </>
                                 ) : (
                                     <>
-                                        <FontAwesomeIcon
-                                            icon={faBellSlash}
+                                        <PanelIcon
+                                            icon={LucideBellOff}
                                             className="mr-2"
                                         />
                                         <span>Clique para Ativar o <b>som dos pedidos</b>.</span>
@@ -322,7 +317,7 @@ export default function PainelPedidosAtivosPage() {
                         className=""
                         variant="primary"
                     >
-                        <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                        <PanelIcon icon={LucidePlus} className="mr-2" />
                         <span className="hidden sm:inline">Adicionar Pedido</span>
                         <span className="sm:hidden">Pedido</span>
                     </Button>
@@ -332,7 +327,7 @@ export default function PainelPedidosAtivosPage() {
                             onClick={() => setIsTablesModalOpen(true)}
                             variant="secondary"
                         >
-                            <FontAwesomeIcon icon={faChair} className="mr-2" />
+                            <PanelIcon icon={LucideArmchair} className="mr-2" />
                             Mesas
                         </Button>
                     )}
@@ -342,7 +337,7 @@ export default function PainelPedidosAtivosPage() {
                         aria-label="Compartilhar cardápio"
                         variant="secondary"
                     >
-                        <FontAwesomeIcon icon={faShareAlt} className="" />
+                        <PanelIcon icon={LucideShare2} className="" />
                     </Button>
 
                     <div className="sm:hidden shrink-0">
@@ -370,7 +365,7 @@ export default function PainelPedidosAtivosPage() {
                                     ? "Notificações de pedidos ativas"
                                     : "Configurar notificações de pedidos"}
                         >
-                            <FontAwesomeIcon icon={pushEnabled ? faBell : faBellSlash} />
+                            <PanelIcon icon={pushEnabled ? LucideBell : LucideBellOff} />
                         </button>
                     </div>
                 </div>
@@ -399,7 +394,7 @@ export default function PainelPedidosAtivosPage() {
                             type="button"
                             onClick={() => setIsShareModalOpen(true)}
                             variant="secondary"
-                            leftIcon={<FontAwesomeIcon icon={faShareAlt} />}
+                            leftIcon={<PanelIcon icon={LucideShare2} />}
                         >
                             Compartilhe seu cardápio
                         </Button>

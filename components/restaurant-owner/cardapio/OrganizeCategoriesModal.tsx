@@ -1,15 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faArrowDown,
-    faArrowUp,
-    faGripVertical,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import SaveStatus, { type SaveState } from "@/components/ui/SaveStatus";
+import { GripVertical as LucideGripVertical, ArrowUp as LucideArrowUp, ArrowDown as LucideArrowDown } from "lucide-react";
 
 type Category = {
     id: string;
@@ -209,7 +206,7 @@ export default function OrganizeCategoriesModal({
                                     startPointerDrag(event, category.id)
                                 }
                             >
-                                <FontAwesomeIcon icon={faGripVertical} />
+                                <PanelIcon icon={LucideGripVertical} />
                             </span>
 
                             <span className="min-w-0 flex-1 truncate font-medium text-gray-800">
@@ -224,7 +221,7 @@ export default function OrganizeCategoriesModal({
                                     onClick={() => moveWithButton(index, -1)}
                                     className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
                                 >
-                                    <FontAwesomeIcon icon={faArrowUp} />
+                                    <PanelIcon icon={LucideArrowUp} />
                                 </button>
                                 <button
                                     type="button"
@@ -236,7 +233,7 @@ export default function OrganizeCategoriesModal({
                                     onClick={() => moveWithButton(index, 1)}
                                     className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
                                 >
-                                    <FontAwesomeIcon icon={faArrowDown} />
+                                    <PanelIcon icon={LucideArrowDown} />
                                 </button>
                             </div>
                         </div>

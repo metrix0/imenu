@@ -4,14 +4,13 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useRouter } from "next/navigation";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { icons } from "@/lib/utils/fontawesome";
-import { faEnvelope, faCheckCircle, faArrowLeft } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 // UI Components
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
+import { Mail as LucideMail, ArrowLeft as LucideArrowLeft, CircleCheck as LucideCircleCheck } from "lucide-react";
 
 // Tipos de Estado
 type Stage = "INPUT_EMAIL" | "AWAITING_CONFIRMATION" | "SUCCESS";
@@ -121,7 +120,7 @@ export default function UpdateEmailPage() {
                             placeholder="exemplo@loja.com"
                             value={newEmail}
                             onChange={(e) => setNewEmail(e.target.value)}
-                            icon={<FontAwesomeIcon icon={icons.faEnvelope} />}
+                            icon={<PanelIcon icon={LucideMail} />}
                         />
 
                         <div className="space-y-3">
@@ -140,7 +139,7 @@ export default function UpdateEmailPage() {
                                 className="w-full"
                                 onClick={() => router.push("/painel/configuracoes")}
                             >
-                                <FontAwesomeIcon icon={faArrowLeft} className="mr-2" /> Voltar
+                                <PanelIcon icon={LucideArrowLeft} className="mr-2" /> Voltar
                             </Button>
                         </div>
                     </form>
@@ -156,7 +155,7 @@ export default function UpdateEmailPage() {
                 <Card className="w-full max-w-2xl text-center py-10">
                     <div className="mb-6 flex justify-center">
                         <div className="h-16 w-16 bg-indigo-50 rounded-full flex items-center justify-center">
-                            <FontAwesomeIcon icon={faEnvelope} className="text-brand text-3xl" />
+                            <PanelIcon icon={LucideMail} className="text-brand text-3xl" />
                         </div>
                     </div>
 
@@ -187,7 +186,7 @@ export default function UpdateEmailPage() {
             <div className="flex min-h-[calc(100dvh-4rem)] w-full items-center justify-center px-4 py-6 md:px-0 md:py-0">
                 <Card className="w-full max-w-2xl text-center py-10">
                     <div className="mb-6 flex justify-center">
-                        <FontAwesomeIcon icon={faCheckCircle} className="text-green-500 text-5xl" />
+                        <PanelIcon icon={LucideCircleCheck} className="text-green-500 text-5xl" />
                     </div>
                     <h2 className="text-xl font-bold text-gray-900 mb-2">E-mail atualizado!</h2>
                     <p className="text-gray-500">Redirecionando para configurações...</p>

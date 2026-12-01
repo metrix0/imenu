@@ -2,18 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { faClock } from "@fortawesome/free-solid-svg-icons";
 
 import {
     AUTO_POPUP_PRIORITY,
     useAutoPopup,
 } from "@/components/common/AutoPopupProvider";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { getIMenuPlusExpiryFeatures } from "@/lib/addons/products";
+import { Clock as LucideClock } from "lucide-react";
 
 type ExpiringAddonNotice = {
     addonId: string;
@@ -160,7 +160,7 @@ export default function AddonExpiryPopup() {
         >
             <div className="p-6 text-center sm:p-7">
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-50 text-amber-700">
-                    <FontAwesomeIcon icon={faClock} className="text-[28px]" />
+                    <PanelIcon icon={LucideClock} className="text-[28px]" />
                 </div>
                 <h2 className="mt-4 !pr-0 text-xl font-bold text-gray-900">
                     {single

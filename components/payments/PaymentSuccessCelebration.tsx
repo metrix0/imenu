@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants, type PanelIconSource } from "@/components/ui/PanelIcon";
 import {
     faCheck,
     faGift,
 } from "@fortawesome/free-solid-svg-icons";
-import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 
 import {
     AUTO_POPUP_PRIORITY,
@@ -15,13 +14,14 @@ import {
 } from "@/components/common/AutoPopupProvider";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
+import { Check as LucideCheck, Gift as LucideGift } from "lucide-react";
 
 const CHECKOUT_RECONCILE_ATTEMPTS = 40;
 const CHECKOUT_RECONCILE_DELAY_MS = 5000;
 const HANDOFF_MAX_AGE_MS = 5 * 60 * 1000;
 
 export type PaymentSuccessBenefit = {
-    icon: IconDefinition;
+    icon: PanelIconSource;
     text: string;
 };
 
@@ -358,13 +358,13 @@ export default function PaymentSuccessCelebration({
                             className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3"
                         >
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand shadow-sm">
-                                <FontAwesomeIcon icon={benefit.icon} />
+                                <PanelIcon icon={benefit.icon} />
                             </span>
                             <span className="text-sm font-medium text-gray-800">
                                 {benefit.text}
                             </span>
-                            <FontAwesomeIcon
-                                icon={faCheck}
+                            <PanelIcon
+                                icon={iconVariants(LucideCheck, faCheck)}
                                 className="ml-auto text-sm text-green-600"
                             />
                         </div>
@@ -374,7 +374,7 @@ export default function PaymentSuccessCelebration({
                 <div className="mt-5 rounded-xl border border-brand/20 bg-brand/5 p-4 text-left">
                     <div className="flex items-start gap-3">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-brand shadow-sm">
-                            <FontAwesomeIcon icon={faGift} />
+                            <PanelIcon icon={iconVariants(LucideGift, faGift)} />
                         </span>
                         <div>
                             <p className="text-sm font-bold text-gray-900">

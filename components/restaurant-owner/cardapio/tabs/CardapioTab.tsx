@@ -2,14 +2,8 @@
 
 import ScrollLoading, { countGroupedItems, visibleGroups } from "@/components/ui/ScrollLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faGripVertical,
-    faLayerGroup,
-    faPlus,
-    faSearch,
-    faWandMagicSparkles,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { supabase } from "@/lib/database/supabaseClient";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
@@ -18,6 +12,7 @@ import CategorySection from "@/components/restaurant-owner/cardapio/CategorySect
 import OrganizeCategoriesModal from "@/components/restaurant-owner/cardapio/OrganizeCategoriesModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import type { Category } from "@/lib/types/types";
+import { Sparkles as LucideSparkles, Layers as LucideLayers, Plus as LucidePlus, GripVertical as LucideGripVertical, Search as LucideSearch } from "lucide-react";
 
 interface CardapioTabProps {
     categories: Category[];
@@ -377,7 +372,7 @@ export default function CardapioTab({
             variant="primary"
             className={`gap-2 !border-violet-600 !bg-violet-600 hover:!border-violet-700 hover:!bg-violet-700 focus-visible:!outline-violet-600 ${className}`}
         >
-            <FontAwesomeIcon icon={faWandMagicSparkles} />
+            <PanelIcon icon={LucideSparkles} />
             Scanear com IA
         </Button>
     );
@@ -386,8 +381,8 @@ export default function CardapioTab({
         return (
             <div className="flex flex-col items-center justify-center p-6 bg-white rounded-lg border border-dashed border-gray-200 shadow-sm">
                 <div className="w-10 h-10 bg-red-50 rounded-full flex items-center justify-center mb-6">
-                    <FontAwesomeIcon
-                        icon={faLayerGroup}
+                    <PanelIcon
+                        icon={LucideLayers}
                         className="text-2xl text-gray-500"
                     />
                 </div>
@@ -404,7 +399,7 @@ export default function CardapioTab({
                         onClick={onNewCategory}
                         className="text-brand border-brand/20 hover:bg-brand/5"
                     >
-                        <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                        <PanelIcon icon={LucidePlus} className="mr-2" />
                         Adicionar categoria
                     </Button>
                     {scanAction()}
@@ -431,8 +426,8 @@ export default function CardapioTab({
                         top: mobileDragPreview.y + 12,
                     }}
                 >
-                    <FontAwesomeIcon
-                        icon={faGripVertical}
+                    <PanelIcon
+                        icon={LucideGripVertical}
                         className="text-gray-400"
                     />
                     <span className="truncate">{mobileDragPreview.name}</span>
@@ -444,7 +439,7 @@ export default function CardapioTab({
                     <div className="col-span-2 min-w-0 flex-1">
                         <Input
                             placeholder="Buscar item ou categoria"
-                            icon={<FontAwesomeIcon icon={faSearch} />}
+                            icon={<PanelIcon icon={LucideSearch} />}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
@@ -459,7 +454,7 @@ export default function CardapioTab({
                     <Button
                         variant="secondary"
                         onClick={onNewCategory}
-                        leftIcon={<FontAwesomeIcon icon={faPlus} aria-hidden="true" />}
+                        leftIcon={<PanelIcon icon={LucidePlus} aria-hidden="true" />}
                         className="w-full min-w-0 whitespace-normal"
                     >
                         Adicionar categoria
@@ -467,7 +462,7 @@ export default function CardapioTab({
                     <Button
                         variant="secondary"
                         onClick={openOrganizer}
-                        leftIcon={<FontAwesomeIcon icon={faGripVertical} aria-hidden="true" />}
+                        leftIcon={<PanelIcon icon={LucideGripVertical} aria-hidden="true" />}
                         className="w-full min-w-0 whitespace-nowrap px-1"
                         aria-label="Organizar categorias"
                     >
@@ -480,7 +475,7 @@ export default function CardapioTab({
                     <div className="min-w-0 flex-1">
                         <Input
                             placeholder="Buscar item ou categoria"
-                            icon={<FontAwesomeIcon icon={faSearch} />}
+                            icon={<PanelIcon icon={LucideSearch} />}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
@@ -495,7 +490,7 @@ export default function CardapioTab({
                     <Button
                         variant="secondary"
                         onClick={onNewCategory}
-                        leftIcon={<FontAwesomeIcon icon={faPlus} aria-hidden="true" />}
+                        leftIcon={<PanelIcon icon={LucidePlus} aria-hidden="true" />}
                         className="whitespace-nowrap"
                     >
                         Adicionar categoria
@@ -503,7 +498,7 @@ export default function CardapioTab({
                     <Button
                         variant="secondary"
                         onClick={openOrganizer}
-                        leftIcon={<FontAwesomeIcon icon={faGripVertical} aria-hidden="true" />}
+                        leftIcon={<PanelIcon icon={LucideGripVertical} aria-hidden="true" />}
                         className="whitespace-nowrap"
                     >
                         Organizar categorias
@@ -563,7 +558,7 @@ export default function CardapioTab({
                                         }
                                         onClick={handleHandleClick}
                                     >
-                                        <FontAwesomeIcon icon={faGripVertical} />
+                                        <PanelIcon icon={LucideGripVertical} />
                                     </span>
                                 ) : null
                             }

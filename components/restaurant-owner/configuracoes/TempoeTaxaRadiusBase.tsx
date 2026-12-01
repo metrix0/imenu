@@ -11,9 +11,8 @@ import {
 } from "react";
 
 import { useRestauranteConfig } from "@/lib/stores/restaurant-owner/RestauranteConfiguracoesZustand";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faBullseye, faClock } from "@fortawesome/free-solid-svg-icons";
-import { icons } from "@/lib/utils/fontawesome";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { supabase } from "@/lib/database/supabaseClient";
 
 import Button from "@/components/ui/Button";
@@ -21,6 +20,7 @@ import Input from "@/components/ui/Input";
 import DeliveryTimeInput from "./DeliveryTimeInput";
 import Switch from "@/components/ui/Switch";
 import Tooltip from "@/components/ui/Tooltip";
+import { Target as LucideTarget, Clock as LucideClock, DollarSign as LucideDollarSign, Trash2 as LucideTrash2, Info as LucideInfo } from "lucide-react";
 
 type RadiusRule = {
     radius_km: number;
@@ -64,7 +64,6 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
         const taxaRefs = useRef<
             Record<number, HTMLInputElement | null>
         >({});
-
 
         useEffect(() => {
             const handleBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -432,28 +431,26 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                     </div>
                 )}
 
-
-
                 <div className="p-6 bg-white 2xl:p-10 border border-gray-200 rounded-lg shadow-sm mb-8">
                     <div className="flex items-center gap-4 mb-2 2xl:mb-4 px-2">
                         <span className="w-1/3 flex items-center gap-2 text-sm 2xl:text-lg font-medium text-gray-700">
-                            <FontAwesomeIcon
-                                icon={faBullseye}
+                            <PanelIcon
+                                icon={LucideTarget}
                             />
                             Raio
                         </span>
 
                         <span className="w-1/3 flex items-center gap-2 text-sm 2xl:text-lg font-medium text-gray-700">
-                            <FontAwesomeIcon
-                                icon={faClock}
+                            <PanelIcon
+                                icon={LucideClock}
                             />
                             Tempo
                         </span>
 
                         <span className="w-1/3 flex items-center gap-2 text-sm 2xl:text-lg font-medium text-gray-700">
-                            <FontAwesomeIcon
+                            <PanelIcon
                                 icon={
-                                    icons.faDollarSign
+                                    LucideDollarSign
                                 }
                             />
                             Taxa
@@ -490,9 +487,9 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                                 <Input
                                     float
                                     icon={
-                                        <FontAwesomeIcon
+                                        <PanelIcon
                                             icon={
-                                                icons.faDollarSign
+                                                LucideDollarSign
                                             }
                                         />
                                     }
@@ -574,8 +571,8 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                                     className="p-1 duration-200 text-red hover:text-red-900 cursor-pointer"
                                     aria-label={`Excluir faixa de ${rule.radius_km} km`}
                                 >
-                                    <FontAwesomeIcon
-                                        icon={icons.faTrash}
+                                    <PanelIcon
+                                        icon={LucideTrash2}
                                     />
                                 </button>
                             </div>
@@ -595,8 +592,8 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                     <h2 className="text-xl font-semibold mb-3">
                         Pedido Mínimo
                         <Tooltip text="O valor mínimo para alguém pedir no seu restaurante.">
-                            <FontAwesomeIcon
-                                icon={icons.faCircleInfo}
+                            <PanelIcon
+                                icon={LucideInfo}
                                 className="text-gray-700 text-sm"
                             />
                         </Tooltip>

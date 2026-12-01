@@ -1,8 +1,9 @@
 
 "use client";
 import * as React from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { ChevronRight as LucideChevronRight } from "lucide-react";
 
 type TabsProps<T extends string = string> = {
     tabs: T[];
@@ -74,7 +75,7 @@ export default function Tabs<T extends string>({
                     style={{ background: "linear-gradient(to left, var(--im-menu-surface, #fff) 20%, transparent)" }}
                 >
                     <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--im-menu-border,#f3f4f6)] bg-[var(--im-menu-surface,#fff)] shadow-sm">
-                        <FontAwesomeIcon icon={faChevronRight} className="text-xs" />
+                        <PanelIcon icon={iconVariants(LucideChevronRight, faChevronRight)} className="text-xs" />
                     </span>
                 </button>
             )}

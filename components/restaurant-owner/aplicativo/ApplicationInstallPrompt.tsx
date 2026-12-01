@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faBell } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import {
     AUTO_POPUP_PRIORITY,
@@ -13,6 +12,7 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import ShareMenuModal from "@/components/restaurant-owner/ShareMenuModal";
 import { supabase } from "@/lib/database/supabaseClient";
+import { Bell as LucideBell } from "lucide-react";
 
 const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
 const DISMISSED_AT_KEY = "imenu:application-promo-dismissed-at:v1";
@@ -190,8 +190,8 @@ export default function ApplicationInstallPrompt() {
                         Acesse seu painel direto da tela inicial do celular.
                     </p>
                     <div className="mt-4 inline-flex items-center justify-center gap-2 rounded-full bg-brand/10 px-4 py-2 text-sm font-semibold text-brand">
-                        <FontAwesomeIcon
-                            icon={faBell}
+                        <PanelIcon
+                            icon={LucideBell}
                             className="shrink-0"
                             aria-hidden="true"
                         />

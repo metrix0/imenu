@@ -4,7 +4,6 @@ import { getCouponDiscount, getCouponPriceLabel, PROMO_QR_CODE } from "@/lib/add
 
 import { useCallback, useEffect } from "react";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
-import { faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
 
 import PaymentCheckout from "@/components/payments/PaymentCheckout";
 import PaymentCheckoutModal from "@/components/payments/PaymentCheckoutModal";
@@ -14,6 +13,7 @@ import {
     startQrTableCheckout,
 } from "@/lib/qr-table/clientApi";
 import type { QrTableSource } from "@/lib/qr-table/types";
+import { Sparkles as LucideSparkles } from "lucide-react";
 
 type QrCodeMesaCheckoutModalProps = {
     open: boolean;
@@ -33,7 +33,7 @@ const PLUS_PAYMENT_PRODUCT = {
     periodLabel: "30 dias (1 mês)",
     detail: "Automações de Marketing WhatsApp, Assistente IA e Vendas IA",
     priceLabel: IA_PLUS_PRICE_LABEL,
-    icon: faWandMagicSparkles,
+    icon: LucideSparkles,
     pixDescription: "Pagamento único • acesso por 1 mês",
     cardDescription: "Cobrança recorrente mensal • cancele quando quiser",
     pixNotice: "O Pix libera um mês de acesso ao iMenu Plus.",

@@ -3,13 +3,14 @@
 import { PageHeader } from "@/components/ui/SaveStatus";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PanelIcon as FontAwesomeIcon, faMotorRacingHelmet } from "@/components/ui/PanelIcon";
-import { faBellConcierge, faCheck, faCopy } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
+
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { PageLoader } from "@/components/ui/Loader";
 import { supabase } from "@/lib/database/supabaseClient";
+import { Check as LucideCheck, Copy as LucideCopy, ConciergeBell as LucideConciergeBell } from "lucide-react";
 
 type StaffPanel = "garcom" | "motoboy";
 
@@ -60,7 +61,7 @@ export default function StaffPanelsPage() {
         return (
             <div className="mt-2">
                 <Button variant="secondary" className="w-full gap-2" aria-label={`Copiar link do ${label}`} onClick={() => void copyPanelLink(panel)}>
-                    <FontAwesomeIcon icon={copyFeedback?.panel === panel && copyFeedback.success ? faCheck : faCopy} />
+                    <PanelIcon icon={copyFeedback?.panel === panel && copyFeedback.success ? LucideCheck : LucideCopy} />
                     <span aria-live="polite">{copyFeedback?.panel === panel && copyFeedback.success ? "Link copiado!" : "Copiar link"}</span>
                 </Button>
                 {copyFeedback?.panel === panel && !copyFeedback.success && <p role="alert" className="mt-2 text-xs text-red-700">Não foi possível copiar o link. Tente novamente.</p>}
@@ -78,7 +79,7 @@ export default function StaffPanelsPage() {
                     <Card className="flex min-w-0 flex-col !p-6 sm:!p-7">
                         <div className="mb-6 flex items-center justify-between gap-3">
                             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand" aria-hidden="true">
-                                <FontAwesomeIcon icon={faBellConcierge} className="text-xl" />
+                                <PanelIcon icon={LucideConciergeBell} className="text-xl" />
                             </span>
                             <Badge preset="featureAvailable">Grátis</Badge>
                         </div>
@@ -93,7 +94,7 @@ export default function StaffPanelsPage() {
                                 "Finalize a mesa ao concluir o atendimento",
                             ].map((feature) => (
                                 <li key={feature} className="flex items-start gap-3">
-                                    <FontAwesomeIcon icon={faCheck} className="mt-1 shrink-0 text-brand" aria-hidden="true" />
+                                    <PanelIcon icon={LucideCheck} className="mt-1 shrink-0 text-brand" aria-hidden="true" />
                                     <span>{feature}</span>
                                 </li>
                             ))}
@@ -106,7 +107,7 @@ export default function StaffPanelsPage() {
                     <Card className="flex min-w-0 flex-col !p-6 sm:!p-7">
                         <div className="mb-6 flex items-center justify-between gap-3">
                             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand" aria-hidden="true">
-                                <FontAwesomeIcon icon={faMotorRacingHelmet} className="text-xl" />
+                                <PanelIcon icon={MotorRacingHelmet} className="text-xl" />
                             </span>
                             <Badge preset="featureAvailable">Grátis</Badge>
                         </div>
@@ -121,7 +122,7 @@ export default function StaffPanelsPage() {
                                 "Marque como Entregue e consulte os últimos 3 dias",
                             ].map((feature) => (
                                 <li key={feature} className="flex items-start gap-3">
-                                    <FontAwesomeIcon icon={faCheck} className="mt-1 shrink-0 text-brand" aria-hidden="true" />
+                                    <PanelIcon icon={LucideCheck} className="mt-1 shrink-0 text-brand" aria-hidden="true" />
                                     <span>{feature}</span>
                                 </li>
                             ))}

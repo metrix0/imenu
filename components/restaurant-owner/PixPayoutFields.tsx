@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Dropdown from "@/components/ui/Dropdown";
 import Input from "@/components/ui/Input";
 import Tooltip from "@/components/ui/Tooltip";
 
 import { inferPixKeyType } from "@/lib/payments/pixKeyType";
+import { Info as LucideInfo } from "lucide-react";
 
 export { inferPixKeyType, type PixKeyType } from "@/lib/payments/pixKeyType";
 
@@ -138,8 +139,8 @@ export default function PixPayoutFields({
                             aria-label="Mais informações sobre os repasses Pix"
                             className="inline-flex h-4 w-4 items-center justify-center text-gray-500 transition-colors hover:text-gray-700"
                         >
-                            <FontAwesomeIcon
-                                icon={faCircleInfo}
+                            <PanelIcon
+                                icon={LucideInfo}
                                 className="text-[13px]"
                             />
                         </button>

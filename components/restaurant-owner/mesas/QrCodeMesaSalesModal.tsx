@@ -2,18 +2,19 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faBellConcierge, faQrcode, faUsers } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import type { QrTableSource } from "@/lib/qr-table/types";
+import { QrCode as LucideQrCode, ConciergeBell as LucideConciergeBell, Users as LucideUsers } from "lucide-react";
 
 const BENEFITS = [
-    { icon: faQrcode, title: "Mesas ilimitadas", description: "Crie mesas e QR Codes ilimitados gratuitamente." },
-    { icon: faBellConcierge, title: "Painel do Garçom", description: "Acompanhe e registre pedidos de cada mesa." },
-    { icon: faUsers, title: "Acompanhamento de pedidos", description: "O cliente acompanha os pedidos pelo próprio cardápio." },
+    { icon: LucideQrCode, title: "Mesas ilimitadas", description: "Crie mesas e QR Codes ilimitados gratuitamente." },
+    { icon: LucideConciergeBell, title: "Painel do Garçom", description: "Acompanhe e registre pedidos de cada mesa." },
+    { icon: LucideUsers, title: "Acompanhamento de pedidos", description: "O cliente acompanha os pedidos pelo próprio cardápio." },
 ] as const;
 
 export default function QrCodeMesaSalesModal({
@@ -61,7 +62,7 @@ export default function QrCodeMesaSalesModal({
             <div className="mt-6 grid gap-3 md:grid-cols-3">
                 {BENEFITS.map((benefit) => (
                     <div key={benefit.title} className="rounded-xl border border-orange-100 bg-gradient-to-br from-white to-orange-50/70 p-4">
-                        <FontAwesomeIcon icon={benefit.icon} className="text-lg text-brand" />
+                        <PanelIcon icon={benefit.icon} className="text-lg text-brand" />
                         <h3 className="mt-3 font-semibold text-gray-900">{benefit.title}</h3>
                         <p className="mt-1 text-sm leading-relaxed text-gray-500">{benefit.description}</p>
                     </div>
@@ -70,7 +71,7 @@ export default function QrCodeMesaSalesModal({
             {error ? <p role="alert" className="mt-4 text-sm text-red-600">{error}</p> : null}
         </div>
         <div className="flex shrink-0 items-center justify-end gap-3 border-t border-gray-100 bg-white px-6 py-4 sm:px-8">
-            <a href="https://wa.me/5519997235394?text=Ol%C3%A1%2C%20tenho%20uma%20d%C3%BAvida%20sobre%20o%20iMenu%20QR%20Code%20Mesa." target="_blank" rel="noopener noreferrer" className="mr-auto hidden items-center gap-2 text-sm text-gray-600 hover:text-brand sm:inline-flex"><FontAwesomeIcon icon={faWhatsapp} /> Fale conosco</a>
+            <a href="https://wa.me/5519997235394?text=Ol%C3%A1%2C%20tenho%20uma%20d%C3%BAvida%20sobre%20o%20iMenu%20QR%20Code%20Mesa." target="_blank" rel="noopener noreferrer" className="mr-auto hidden items-center gap-2 text-sm text-gray-600 hover:text-brand sm:inline-flex"><PanelIcon icon={faWhatsapp} /> Fale conosco</a>
             <Button type="button" variant="secondary" onClick={onClose}>Fechar</Button>
             {!active && <Button type="button" onClick={() => void activate()} loading={activating}>Ativar gratuitamente</Button>}
         </div>

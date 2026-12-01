@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
-import { FileBadge } from "lucide-react";
+
+import { FileBadge, Info as LucideInfo } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
@@ -20,6 +20,7 @@ import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { fiscalChannels, type FiscalChannels } from "@/lib/nfce/channels";
 import type { AddressData } from "@/lib/types/types";
 import type { FiscalTax, Issuer } from "@/lib/nfce/sefaz";
+
 
 type Settings = Omit<Issuer, "series" | "channels"> & {
     series: string; nextNumber: string; enabled: boolean; password: string; file: File | null; channels: FiscalChannels;
@@ -207,7 +208,7 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                                         <button type="button" aria-label="Por que a NFC-e para delivery não é recomendada?" className="inline-flex shrink-0 cursor-help rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                                             <Badge variant="notRecommended" className="gap-1">
                                                 Não recomendado
-                                                <PanelIcon icon={faCircleInfo} className="text-[11px]" aria-hidden="true" />
+                                                <PanelIcon icon={LucideInfo} className="text-[11px]" aria-hidden="true" />
                                             </Badge>
                                         </button>
                                     </Tooltip>

@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, ReactNode, useEffect, useRef, useCallback } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { icons } from "@/lib/utils/fontawesome";
-import { faGripVertical, faStar } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { supabase } from "@/lib/database/supabaseClient";
 import Tooltip from "@/components/ui/Tooltip";
 import MenuItemRow, { MenuItemType } from "./MenuItemRow";
 import AvailabilityScheduleLabel from "./AvailabilityScheduleLabel";
 import type { Category } from "@/lib/types/types";
+import { GripVertical as LucideGripVertical, Star as LucideStar, Plus as LucidePlus } from "lucide-react";
 
 interface CategorySectionProps {
     category: Category;
@@ -250,7 +250,7 @@ export default function CategorySection({
                     className="pointer-events-none fixed z-[9999] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 font-medium text-gray-900 shadow-xl opacity-95 md:hidden"
                     style={{ left: mobileDragPreview.x + 12, top: mobileDragPreview.y + 12 }}
                 >
-                    <FontAwesomeIcon icon={faGripVertical} className="text-gray-400" />
+                    <PanelIcon icon={LucideGripVertical} className="text-gray-400" />
                     <span className="truncate">{mobileDragPreview.name}</span>
                 </div>
             )}
@@ -265,7 +265,7 @@ export default function CategorySection({
                     <h3 className="min-w-0 truncate text-xl font-bold text-gray-800 tracking-tight md:overflow-visible md:whitespace-normal md:text-clip md:break-words" title={category.name}>{category.name}</h3>
                     {isFeatured && (
                         <Tooltip text="A primeira categoria é destacada no cardápio." position="right" parentClassName="!flex shrink-0 items-center" showOnClick>
-                            <FontAwesomeIcon icon={faStar} className="text-brand text-sm cursor-help" />
+                            <PanelIcon icon={LucideStar} className="text-brand text-sm cursor-help" />
                         </Tooltip>
                     )}
                 </div>
@@ -318,7 +318,7 @@ export default function CategorySection({
                                     className="inline-flex touch-none"
                                     onPointerDown={(e) => handlePointerStart(e, item.id)}
                                 >
-                                    <FontAwesomeIcon icon={faGripVertical} className="text-sm" />
+                                    <PanelIcon icon={LucideGripVertical} className="text-sm" />
                                 </span>
                             ) : null}
                         />
@@ -336,7 +336,7 @@ export default function CategorySection({
 
                 {!isCreating && (
                     <button onClick={() => setIsCreating(true)} className="cursor-pointer 2xl:text-base w-full py-4 px-4 2xl:px-6 2xl:py-6 text-left text-brand text-sm font-semibold hover:bg-orange-50/50 transition-colors flex items-center gap-3 group">
-                        <FontAwesomeIcon icon={icons.faPlus} className="text-base" />
+                        <PanelIcon icon={LucidePlus} className="text-base" />
                         <div>
                             Adicionar item em <span className="ml-1">{category.name}</span>
                         </div>

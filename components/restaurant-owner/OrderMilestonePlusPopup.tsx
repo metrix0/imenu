@@ -6,7 +6,7 @@ import { faTrophy } from "@fortawesome/free-solid-svg-icons";
 
 import { AUTO_POPUP_PRIORITY, useAutoPopup } from "@/components/common/AutoPopupProvider";
 import { ORDER_REALTIME_EVENT } from "@/components/restaurant-owner/OrderSoundProvider";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -114,7 +114,7 @@ export default function OrderMilestonePlusPopup() {
         <Modal height={340} open={popup.open} onClose={close} showCloseButton className="max-w-md">
             <div className="p-6 text-center sm:p-7">
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand/10 text-brand">
-                    <FontAwesomeIcon icon={faTrophy} className="text-[28px]" aria-hidden="true" />
+                    <PanelIcon icon={faTrophy} className="text-[28px]" aria-hidden="true" />
                 </div>
                 <h2 className="mt-4 text-xl font-bold text-gray-900">
                     Parabéns pelos seus {eligible?.orders ?? MIN_COMPLETED_ORDERS} pedidos!

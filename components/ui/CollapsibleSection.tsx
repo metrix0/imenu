@@ -2,8 +2,9 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { faChevronDown } from "@fortawesome/free-solid-svg-icons";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import Switch from "@/components/ui/Switch";
+import { ChevronDown as LucideChevronDown } from "lucide-react";
 
 export function useCollapsible({ open, defaultOpen = false, onOpenChange }: {
     open?: boolean;
@@ -49,7 +50,7 @@ export function CollapsibleChevron({ expanded, size = "default", className = "" 
 
     return (
         <PanelIcon
-            icon={faChevronDown}
+            icon={iconVariants(LucideChevronDown, faChevronDown)}
             aria-hidden="true"
             style={{ width: pixels, height: pixels }}
             data-ui="disclosure-chevron"

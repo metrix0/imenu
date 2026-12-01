@@ -12,8 +12,8 @@ import { supabase } from "@/lib/database/supabaseClient";
 import Button from "@/components/ui/Button";
 import HybridModal from "@/components/ui/HybridModal";
 import ModalFlowStep from "@/components/ui/ModalFlowStep";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { icons } from "@/lib/utils/fontawesome";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { formatPrice, promotionPrice } from "@/lib/utils/formatPrice";
 import { promotionCartSubtotal } from "@/lib/promotions/automatic";
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
@@ -27,6 +27,7 @@ import PanelItemConfiguratorModal, {
     type PanelOrderSelectedSubitem,
     type PanelOrderSubcategory,
 } from "@/components/restaurant-owner/PanelItemConfiguratorModal";
+import { X as LucideX, Search as LucideSearch, Trash2 as LucideTrash2, Minus as LucideMinus, Plus as LucidePlus, Check as LucideCheck } from "lucide-react";
 
 type Category = {
     id: string;
@@ -735,7 +736,7 @@ export default function CreatePanelOrderModal({
                             aria-label="Fechar"
                             className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
                         >
-                            <FontAwesomeIcon icon={icons.faTimes} />
+                            <PanelIcon icon={LucideX} />
                         </button></LegacyModalClose>
                     </div>
 
@@ -783,8 +784,8 @@ export default function CreatePanelOrderModal({
                                 )}
                             </div>
                             <div className="relative">
-                                <FontAwesomeIcon
-                                    icon={icons.faMagnifyingGlass}
+                                <PanelIcon
+                                    icon={LucideSearch}
                                     className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-400"
                                 />
                                 <Input inline
@@ -803,8 +804,8 @@ export default function CreatePanelOrderModal({
                                 </div>
                             ) : visibleMenuCategories.length === 0 ? (
                                 <div className="flex min-h-40 flex-col items-center justify-center text-center">
-                                    <FontAwesomeIcon
-                                        icon={icons.faMagnifyingGlass}
+                                    <PanelIcon
+                                        icon={LucideSearch}
                                         className="mb-3 text-xl text-gray-300"
                                     />
                                     <p className="text-sm font-medium text-gray-600">
@@ -862,10 +863,10 @@ export default function CreatePanelOrderModal({
                                                                                 .reverse()
                                                                                 .find(value => value.base_item_id === item.id);
                                                                             if (selected) changeSelectedItemQty(selected.id, selected.qty - 1);
-                                                                        }} className="cursor-pointer"><FontAwesomeIcon icon={selectedQty === 1 ? icons.faTrash : icons.faMinus} /></button>
+                                                                        }} className="cursor-pointer"><PanelIcon icon={selectedQty === 1 ? LucideTrash2 : LucideMinus} /></button>
                                                                         <span aria-live="polite">{selectedQty}</span>
                                                                     </>}
-                                                                    <button type="button" aria-label={`Adicionar uma unidade de ${item.name}`} onClick={() => void handleAddItem(item)} className="cursor-pointer"><FontAwesomeIcon icon={icons.faPlus} /></button>
+                                                                    <button type="button" aria-label={`Adicionar uma unidade de ${item.name}`} onClick={() => void handleAddItem(item)} className="cursor-pointer"><PanelIcon icon={LucidePlus} /></button>
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -1022,7 +1023,7 @@ export default function CreatePanelOrderModal({
                                     className="flex w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 bg-white px-4 py-10 text-center transition hover:border-brand/40"
                                 >
                                     <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-brand/10 text-brand">
-                                        <FontAwesomeIcon icon={icons.faPlus} />
+                                        <PanelIcon icon={LucidePlus} />
                                     </span>
                                     <span className="text-sm font-semibold text-gray-700">
                                         Adicione itens ao pedido
@@ -1099,8 +1100,8 @@ export default function CreatePanelOrderModal({
                                                             }
                                                             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-600 transition hover:bg-white hover:shadow-sm"
                                                         >
-                                                            <FontAwesomeIcon
-                                                                icon={item.qty === 1 ? icons.faTrash : icons.faMinus}
+                                                            <PanelIcon
+                                                                icon={item.qty === 1 ? LucideTrash2 : LucideMinus}
                                                                 className="text-sm"
                                                             />
                                                         </button>
@@ -1112,7 +1113,7 @@ export default function CreatePanelOrderModal({
                                                             onClick={() => changeSelectedItemQty(item.id, item.qty + 1)}
                                                             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-600 transition hover:bg-white hover:shadow-sm"
                                                         >
-                                                            <FontAwesomeIcon icon={icons.faPlus} className="text-sm" />
+                                                            <PanelIcon icon={LucidePlus} className="text-sm" />
                                                         </button>
                                                     </div>
 
@@ -1196,7 +1197,7 @@ export default function CreatePanelOrderModal({
                                                                                                                     : "border-gray-300 bg-gray-100 text-gray-400"
                                                                                                             }`}
                                                                                                         >
-                                                                                                            <FontAwesomeIcon icon={icons.faCheck} className="text-xs" />
+                                                                                                            <PanelIcon icon={LucideCheck} className="text-xs" />
                                                                                                         </span>
                                                                                                     ) : (
                                                                                                         <span

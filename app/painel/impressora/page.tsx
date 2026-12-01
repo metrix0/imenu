@@ -7,11 +7,9 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import MobilePrintSettingsSection from "@/components/restaurant-owner/configuracoes/MobilePrintSettingsSection";
 import SaveStatus, { PageHeader } from "@/components/ui/SaveStatus";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faDownload,
-    faCircleCheck,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
+import { CircleCheck as LucideCircleCheck, Download as LucideDownload } from "lucide-react";
 
 type PrinterRelease = {
     version: string;
@@ -197,17 +195,17 @@ export default function ImpressoraPage() {
 
                             <div className="space-y-3 mb-8">
                                 <div className="flex items-start gap-3 text-gray-700">
-                                    <FontAwesomeIcon icon={faCircleCheck} className="text-brand mt-1 shrink-0" />
+                                    <PanelIcon icon={LucideCircleCheck} className="text-brand mt-1 shrink-0" />
                                     <span>Funciona com impressoras Bluetooth, USB e rede/Wi-Fi.</span>
                                 </div>
 
                                 <div className="flex items-start gap-3 text-gray-700">
-                                    <FontAwesomeIcon icon={faCircleCheck} className="text-brand mt-1 shrink-0" />
+                                    <PanelIcon icon={LucideCircleCheck} className="text-brand mt-1 shrink-0" />
                                     <span>Computador e Laptop.</span>
                                 </div>
 
                                 <div className="flex items-start gap-3 text-gray-700">
-                                    <FontAwesomeIcon icon={faCircleCheck} className="text-brand mt-1 shrink-0" />
+                                    <PanelIcon icon={LucideCircleCheck} className="text-brand mt-1 shrink-0" />
                                     <span>Impressão automática dos novos pedidos.</span>
                                 </div>
                             </div>
@@ -222,7 +220,7 @@ export default function ImpressoraPage() {
                                     selectedRelease && settingsReady && !saving ? "" : "pointer-events-none opacity-60"
                                 }`}
                             >
-                                <FontAwesomeIcon icon={faDownload} />
+                                <PanelIcon icon={LucideDownload} />
                                 Baixar iMenu Impressora
                             </a>
 

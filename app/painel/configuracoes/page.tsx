@@ -5,21 +5,8 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faChevronRight,
-    faCircleInfo,
-    faCopy,
-    faCrown,
-    faDownload,
-    faGear,
-    faLock,
-    faReceipt,
-    faQrcode,
-    faSignOutAlt,
-    faTrash,
-    faVolumeHigh,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { clearCachedAuthSession, supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
@@ -44,6 +31,7 @@ import AddressForm, { saveRestaurantAddress, saveRestaurantSmallCityMode, SmallC
 import StoreWhatsappField, { ResponsiblePhoneField } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import type { AddressData } from "@/lib/types/types";
+import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2 } from "lucide-react";
 
 type Restaurant = {
     id: string;
@@ -63,8 +51,8 @@ type Restaurant = {
 };
 
 const SETTINGS_SECTIONS = {
-    modos: { label: "Modos", icon: faGear },
-    pedidos: { label: "Pedidos", icon: faReceipt },
+    modos: { label: "Modos", icon: LucideSettings },
+    pedidos: { label: "Pedidos", icon: LucideReceipt },
 };
 
 function SettingsSection({ id, children }: { id: keyof typeof SETTINGS_SECTIONS; children: ReactNode }) {
@@ -81,7 +69,7 @@ function SettingsSection({ id, children }: { id: keyof typeof SETTINGS_SECTIONS;
         <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-20 space-y-4">
             <h2 id={`${id}-heading`} className="flex items-center gap-2.5 text-xl font-semibold text-gray-900">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#fff1ea] text-sm text-[#c43700]" aria-hidden="true">
-                    <FontAwesomeIcon icon={icon} />
+                    <PanelIcon icon={icon} />
                 </span>
                 {label}
             </h2>
@@ -177,7 +165,7 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
                     <Input value={url} readOnly aria-label={`Link do cardápio ${label}`} className="min-w-0" />
                 </div>
                 <Button variant="secondary" onClick={() => void onCopy()} className="shrink-0">
-                    <FontAwesomeIcon icon={faCopy} className="mr-2" />
+                    <PanelIcon icon={LucideCopy} className="mr-2" />
                     Copiar link
                 </Button>
                 <Button variant="secondary" onClick={() => window.open(url, "_blank", "noopener,noreferrer")} className="shrink-0">
@@ -185,7 +173,7 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
                 </Button>
                 <Button variant="secondary" aria-expanded={showQr} aria-controls={qrId}
                     onClick={() => setShowQr((current) => !current)} className="shrink-0">
-                    <FontAwesomeIcon icon={faQrcode} className="mr-2" />
+                    <PanelIcon icon={LucideQrCode} className="mr-2" />
                     QR Code
                 </Button>
             </div>
@@ -198,7 +186,7 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
                             className="mb-4 h-48 w-48 rounded-md border border-gray-200"
                         />
                         <Button variant="secondary" onClick={() => void onDownload()}>
-                            <FontAwesomeIcon icon={faDownload} className="mr-2" />
+                            <PanelIcon icon={LucideDownload} className="mr-2" />
                             Baixar Imagem
                         </Button>
                     </div>
@@ -881,7 +869,7 @@ export default function ConfiguracoesPage() {
                                         loading={isLoggingOut}
                                         className="!min-h-0 !border-0 !bg-transparent !px-0 !py-0 text-sm text-red-600 hover:!bg-transparent hover:text-red-700"
                                     >
-                                        <FontAwesomeIcon icon={faSignOutAlt} className="mr-2" />
+                                        <PanelIcon icon={LucideLogOut} className="mr-2" />
                                         Sair da conta
                                     </Button>
                                 </div>
@@ -927,7 +915,7 @@ export default function ConfiguracoesPage() {
                                 className="group flex w-full cursor-pointer items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-gray-100"
                             >
                                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-gray-100 text-gray-700">
-                                    <FontAwesomeIcon icon={faCrown} />
+                                    <PanelIcon icon={LucideCrown} />
                                 </span>
                                 <span className="min-w-0 flex-1">
                                     <span className="block font-medium text-gray-900">
@@ -939,7 +927,7 @@ export default function ConfiguracoesPage() {
                                 </span>
                                 <span className="flex shrink-0 items-center gap-2 text-sm font-medium text-gray-600 transition-colors group-hover:text-gray-900">
                                     <span className="hidden sm:inline">Ver planos</span>
-                                    <FontAwesomeIcon icon={faChevronRight} />
+                                    <PanelIcon icon={LucideChevronRight} />
                                 </span>
                             </button>
                         </Card>
@@ -1019,8 +1007,8 @@ export default function ConfiguracoesPage() {
                                     disabled={isTestingOrderDingle}
                                     className="shrink-0 cursor-pointer bg-white"
                                 >
-                                    <FontAwesomeIcon
-                                        icon={faVolumeHigh}
+                                    <PanelIcon
+                                        icon={LucideVolume2}
                                         className="mr-2"
                                     />
                                     {isTestingOrderDingle ? "Tocando..." : "Testar som"}
@@ -1045,7 +1033,7 @@ export default function ConfiguracoesPage() {
                                 >
                                     <Badge variant="notRecommended" className="gap-1 cursor-help">
                                         Não recomendado
-                                        <FontAwesomeIcon icon={faCircleInfo} className="text-[11px] leading-none text-yellow-700" />
+                                        <PanelIcon icon={LucideInfo} className="text-[11px] leading-none text-yellow-700" />
                                     </Badge>
                                 </Tooltip>
                             }
@@ -1081,14 +1069,14 @@ export default function ConfiguracoesPage() {
                                                 loading={isExportingMenu}
                                                 className="gap-2"
                                             >
-                                                <FontAwesomeIcon icon={faDownload} />
+                                                <PanelIcon icon={LucideDownload} />
                                                 Exportar PDF
                                             </Button>
                                         ) : (
                                             <Tooltip text="Disponível com iMenu Plus. Assine o plano para exportar o cardápio." parentClassName="!block">
                                                 <Button onClick={() => setPdfSalesOpen(true)} className="gap-2">
                                                     Desbloquear exportação
-                                                    <FontAwesomeIcon icon={faLock} />
+                                                    <PanelIcon icon={LucideLock} />
                                                 </Button>
                                             </Tooltip>
                                         )}
@@ -1133,8 +1121,8 @@ export default function ConfiguracoesPage() {
                                     className="shrink-0 bg-red-600 text-white hover:bg-red-700"
                                     onClick={() => setDeleteModalOpen(true)}
                                 >
-                                    <FontAwesomeIcon
-                                        icon={faTrash}
+                                    <PanelIcon
+                                        icon={LucideTrash2}
                                         className="mr-2"
                                     />
                                     Deletar Conta

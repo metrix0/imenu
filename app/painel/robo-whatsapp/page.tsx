@@ -9,14 +9,8 @@ import {
     useRef,
     useState,
 } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faPlus,
-    faPowerOff,
-    faQrcode,
-    faRotate,
-    faTriangleExclamation,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 
 import OrderNotificationSettings from "@/components/restaurant-owner/pedidos/OrderNotificationSettings";
@@ -39,6 +33,7 @@ import type {
     WhatsAppTemplateKey,
 } from "@/lib/services/whatsappMessageTemplates";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
+import { Plus as LucidePlus, QrCode as LucideQrCode, RotateCw as LucideRotateCw, Power as LucidePower, TriangleAlert as LucideTriangleAlert } from "lucide-react";
 
 type RestaurantInfo = {
     id: string;
@@ -611,7 +606,7 @@ export default function RoboWhatsAppPage() {
                             }
                             className="mt-3 cursor-pointer rounded-md border border-brand/20 px-3 py-2 text-sm font-medium text-brand transition-colors hover:bg-brand/5"
                         >
-                            <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                            <PanelIcon icon={LucidePlus} className="mr-2" />
                             Adicionar variável
                         </button>
                         <VariablePicker
@@ -650,7 +645,7 @@ export default function RoboWhatsAppPage() {
                 <section aria-label="WhatsApp do restaurante" className="@container min-w-0">
                     <div className="grid grid-cols-[40px_minmax(0,1fr)] items-start gap-x-3 gap-y-4 @min-[640px]:grid-cols-[40px_minmax(0,1fr)_auto]">
                         <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-green-50 text-xl text-green-600">
-                            <FontAwesomeIcon icon={faWhatsapp} />
+                            <PanelIcon icon={faWhatsapp} />
                         </div>
                         <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
@@ -675,7 +670,7 @@ export default function RoboWhatsAppPage() {
                                         loading={whatsAppAction === "connect"}
                                         className="w-full @min-[480px]:w-auto"
                                     >
-                                        <FontAwesomeIcon icon={faQrcode} className="mr-2" />
+                                        <PanelIcon icon={LucideQrCode} className="mr-2" />
                                         Conectar WhatsApp
                                     </Button>
                                 </div>
@@ -687,7 +682,7 @@ export default function RoboWhatsAppPage() {
                                             onClick={() => runWhatsAppAction("reconnect")}
                                             loading={whatsAppAction === "reconnect"}
                                         >
-                                            <FontAwesomeIcon icon={faRotate} className="mr-2" />
+                                            <PanelIcon icon={LucideRotateCw} className="mr-2" />
                                             Tentar reconectar
                                         </Button>
                                     )}
@@ -699,7 +694,7 @@ export default function RoboWhatsAppPage() {
                                             onClick={() => runWhatsAppAction("refresh_qr")}
                                             loading={whatsAppAction === "refresh_qr"}
                                         >
-                                            <FontAwesomeIcon icon={faRotate} className="mr-2" />
+                                            <PanelIcon icon={LucideRotateCw} className="mr-2" />
                                             Gerar novo QR Code
                                         </Button>
                                     )}
@@ -708,7 +703,7 @@ export default function RoboWhatsAppPage() {
                                         onClick={() => runWhatsAppAction("disconnect")}
                                         loading={whatsAppAction === "disconnect"}
                                     >
-                                        <FontAwesomeIcon icon={faPowerOff} className="mr-2" />
+                                        <PanelIcon icon={LucidePower} className="mr-2" />
                                         Desconectar
                                     </Button>
                                 </div>
@@ -829,7 +824,7 @@ export default function RoboWhatsAppPage() {
                                                 </div>
                                             </div>
                                         </div>
-                                        <WarningBox icon={faTriangleExclamation} className="mt-4">
+                                        <WarningBox icon={LucideTriangleAlert} className="mt-4">
                                             Depois de conectar, mensagens enviadas manualmente ao cliente irão pausar o robô naquela conversa por 30 minutos, para não interromper a conversa com atendentes humanos.
                                         </WarningBox>
                                     </div>
@@ -914,7 +909,7 @@ export default function RoboWhatsAppPage() {
                                                     if (phone) window.open(`https://wa.me/${phone}`, "_blank", "noopener,noreferrer");
                                                 }}
                                             >
-                                                <FontAwesomeIcon icon={faWhatsapp} className="@min-[720px]:mr-2" />
+                                                <PanelIcon icon={faWhatsapp} className="@min-[720px]:mr-2" />
                                                 <span className="hidden @min-[720px]:inline">Abrir WhatsApp</span>
                                             </Button>
                                         );
@@ -992,5 +987,4 @@ export default function RoboWhatsAppPage() {
         </div>
     );
 }
-
 

@@ -2,12 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faQrcode,
-    faRotate,
-    faTriangleExclamation,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 
 import {
@@ -19,6 +15,7 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Loader from "@/components/ui/Loader";
+import { QrCode as LucideQrCode, TriangleAlert as LucideTriangleAlert, RotateCw as LucideRotateCw } from "lucide-react";
 
 type WhatsAppConnection = {
     restaurant_id: string;
@@ -229,8 +226,8 @@ export default function WhatsAppConnectionPopup() {
             <div className="p-6 sm:p-8">
                 <div className="flex items-start gap-4">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-amber-50 text-xl text-amber-700">
-                        <FontAwesomeIcon
-                            icon={needsQr ? faQrcode : faTriangleExclamation}
+                        <PanelIcon
+                            icon={needsQr ? LucideQrCode : LucideTriangleAlert}
                         />
                     </div>
                     <div>
@@ -303,13 +300,13 @@ export default function WhatsAppConnectionPopup() {
                             onClick={generateNewQr}
                             loading={loadingQr}
                         >
-                            <FontAwesomeIcon icon={faRotate} className="mr-2" />
+                            <PanelIcon icon={LucideRotateCw} className="mr-2" />
                             Gerar novo QR
                         </Button>
                     )}
                     {!needsQr && !needsPhoneConfirmation && (
                         <div className="hidden items-center gap-2 text-sm font-medium text-green-700 sm:flex">
-                            <FontAwesomeIcon icon={faWhatsapp} />
+                            <PanelIcon icon={faWhatsapp} />
                             Sem atualização manual
                         </div>
                     )}

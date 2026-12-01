@@ -2,14 +2,8 @@
 
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { useEffect, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faEdit,
-    faLayerGroup,
-    faSearch,
-    faTrash,
-    faUtensils,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Button from "@/components/ui/Button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Input from "@/components/ui/Input";
@@ -21,6 +15,7 @@ import ManageComplementGroupModal, {
     type SharedComplementOption,
 } from "@/components/restaurant-owner/cardapio/ManageComplementGroupModal";
 import { supabase } from "@/lib/database/supabaseClient";
+import { Layers as LucideLayers, Search as LucideSearch, Utensils as LucideUtensils, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
 
 type RestaurantItem = {
     id: string;
@@ -361,8 +356,8 @@ export default function ComplementosTab({
         return (
             <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-white p-6 shadow-sm">
                 <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-full bg-gray-50">
-                    <FontAwesomeIcon
-                        icon={faLayerGroup}
+                    <PanelIcon
+                        icon={LucideLayers}
                         className="text-2xl text-gray-500"
                     />
                 </div>
@@ -388,7 +383,7 @@ export default function ComplementosTab({
                 <div className="w-full flex-1">
                     <Input
                         placeholder="Buscar grupo ou produto..."
-                        icon={<FontAwesomeIcon icon={faSearch} />}
+                        icon={<PanelIcon icon={LucideSearch} />}
                         value={searchTerm}
                         onChange={(event) => setSearchTerm(event.target.value)}
                     />
@@ -441,8 +436,8 @@ export default function ComplementosTab({
                                         className="min-w-0 truncate"
                                         title={group.itemNames.join(", ")}
                                     >
-                                        <FontAwesomeIcon
-                                            icon={faUtensils}
+                                        <PanelIcon
+                                            icon={LucideUtensils}
                                             className="mr-1 text-xs 2xl:text-base"
                                         />
                                         {productsPreview}
@@ -459,8 +454,8 @@ export default function ComplementosTab({
                                     onClick={() => setGroupToEdit(group)}
                                     className="h-8 px-3 text-xs 2xl:h-10"
                                 >
-                                    <FontAwesomeIcon
-                                        icon={faEdit}
+                                    <PanelIcon
+                                        icon={LucidePencil}
                                         className="mr-2"
                                     />
                                     Editar
@@ -472,7 +467,7 @@ export default function ComplementosTab({
                                     aria-label={`Excluir ${group.name}`}
                                     className="flex h-11 w-11 cursor-pointer items-center justify-center text-gray-400 transition-all hover:text-red-600 md:h-9 md:w-9"
                                 >
-                                    <FontAwesomeIcon icon={faTrash} className="h-4 w-4" />
+                                    <PanelIcon icon={LucideTrash2} className="h-4 w-4" />
                                 </button>
                             </div>
                         </div>

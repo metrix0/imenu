@@ -5,7 +5,7 @@ import { faChevronLeft, faChevronRight, faFilm, faImage } from "@fortawesome/fre
 import { createPortal } from "react-dom";
 import Badge from "@/components/ui/Badge";
 import Loader from "@/components/ui/Loader";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import Toast from "@/components/ui/Toast";
 import { icons } from "@/lib/utils/fontawesome";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
@@ -15,6 +15,7 @@ import { uploadMenuVideo } from "@/lib/database/uploadMenuVideo";
 import { getMenuItemImageUrl, MENU_GALLERY_IMAGE_PREFIX } from "@/lib/menu/itemImages";
 import { MAX_ITEM_MEDIA, MENU_VIDEO_TYPES, getPublicItemMedia, readItemMedia, type ItemMedia } from "@/lib/menu/itemMedia";
 import type { MenuItemSettingsUpdate, MenuItemType } from "./MenuItemRow";
+import { Plus as LucidePlus, Image as LucideImage, ChevronLeft as LucideChevronLeft, ChevronRight as LucideChevronRight, Trash2 as LucideTrash2 } from "lucide-react";
 
 type Slots = (ItemMedia | null)[];
 const mediaControl = "grid h-8 w-8 cursor-pointer place-items-center rounded text-gray-700 transition-colors disabled:cursor-default";
@@ -215,12 +216,12 @@ export default function ItemMediaSettings({ item, restaurantId, onUpdated, onBus
                                                         Grátis
                                                     </Badge>
                                                 )}
-                                                <PanelIcon icon={icons.faPlus} />
+                                                <PanelIcon icon={iconVariants(LucidePlus, icons.faPlus)} />
                                             </>
                                         )}
                                     </button>
                                 )}
-                                {!entry && index !== uploadSlot && <PanelIcon icon={faImage} className="text-gray-300" />}
+                                {!entry && index !== uploadSlot && <PanelIcon icon={iconVariants(LucideImage, faImage)} className="text-gray-300" />}
                             </div>
                             {entry && (
                                 <div className="mt-1 flex items-center justify-between gap-1">
@@ -236,7 +237,7 @@ export default function ItemMediaSettings({ item, restaurantId, onUpdated, onBus
                                                 onClick={() => move(index, index + direction)}
                                                 className="grid h-8 w-8 cursor-pointer place-items-center rounded text-[var(--panel-muted,#626973)] hover:text-[#414853]"
                                             >
-                                                <PanelIcon icon={direction < 0 ? faChevronLeft : faChevronRight} className="pointer-events-none text-sm" />
+                                                <PanelIcon icon={direction < 0 ? iconVariants(LucideChevronLeft, faChevronLeft) : iconVariants(LucideChevronRight, faChevronRight)} className="pointer-events-none text-sm" />
                                             </button>
                                         );
                                     })}
@@ -248,7 +249,7 @@ export default function ItemMediaSettings({ item, restaurantId, onUpdated, onBus
                                         onClick={() => remove(index)}
                                         className={`${mediaControl} enabled:hover:bg-red-50 enabled:hover:text-red-600`}
                                     >
-                                        <PanelIcon icon={icons.faTrash} />
+                                        <PanelIcon icon={iconVariants(LucideTrash2, icons.faTrash)} />
                                     </button>
                                 </div>
                             )}

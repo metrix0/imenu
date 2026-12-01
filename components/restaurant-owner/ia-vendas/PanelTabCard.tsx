@@ -1,51 +1,30 @@
 "use client";
 
-import {
-  faBox,
-  faBullhorn,
-  faChair,
-  faChartLine,
-  faClock,
-  faGear,
-  faGift,
-  faHome,
-  faMoneyBillWave,
-  faMobileScreenButton,
-  faPercent,
-  faPrint,
-  faPuzzlePiece,
-  faRobot,
-  faRocket,
-  faStore,
-  faTruck,
-  faUtensils,
-  faWandMagicSparkles,
-  type IconDefinition,
-} from "@fortawesome/free-solid-svg-icons";
-
 import PageBadge from "@/components/ui/PageBadge";
 import { PANEL_TABS, type PanelTabKey } from "@/lib/ia-vendas/panelTabs";
+import { House as LucideHouse, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Megaphone as LucideMegaphone, Printer as LucidePrinter, Puzzle as LucidePuzzle, Settings as LucideSettings } from "lucide-react";
+import { type PanelIconSource } from "@/components/ui/PanelIcon";
 
-const PANEL_TAB_ICONS: Record<PanelTabKey, IconDefinition> = {
-  pedidos: faHome,
-  historico: faBox,
-  cardapio: faUtensils,
-  "assistente-ia": faWandMagicSparkles,
-  mesas: faChair,
-  repasses: faMoneyBillWave,
-  analytics: faChartLine,
-  loja: faStore,
-  "vendas-ia": faRocket,
-  promocoes: faPercent,
-  horarios: faClock,
-  "taxa-e-tempo": faTruck,
-  fidelidade: faGift,
-  aplicativo: faMobileScreenButton,
-  "robo-whatsapp": faRobot,
-  marketing: faBullhorn,
-  impressora: faPrint,
-  integracoes: faPuzzlePiece,
-  configuracoes: faGear,
+const PANEL_TAB_ICONS: Record<PanelTabKey, PanelIconSource> = {
+  pedidos: LucideHouse,
+  historico: LucidePackage,
+  cardapio: LucideUtensils,
+  "assistente-ia": LucideSparkles,
+  mesas: LucideArmchair,
+  repasses: LucideBanknote,
+  analytics: LucideChartNoAxesCombined,
+  loja: LucideStore,
+  "vendas-ia": LucideRocket,
+  promocoes: LucidePercent,
+  horarios: LucideClock,
+  "taxa-e-tempo": LucideTruck,
+  fidelidade: LucideGift,
+  aplicativo: LucideSmartphone,
+  "robo-whatsapp": LucideBot,
+  marketing: LucideMegaphone,
+  impressora: LucidePrinter,
+  integracoes: LucidePuzzle,
+  configuracoes: LucideSettings,
 };
 
 export default function PanelTabCard({

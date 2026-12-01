@@ -2,12 +2,12 @@
 
 import { PageHeader } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faMobileScreenButton } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import ApplicationPanelContent from "@/components/restaurant-owner/aplicativo/ApplicationPanelContent";
 import Card from "@/components/ui/Card";
 import { PageLoader } from "@/components/ui/Loader";
+import { Smartphone as LucideSmartphone } from "lucide-react";
 
 const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
 
@@ -40,8 +40,8 @@ export default function AplicativoPage() {
                 <PageHeader className="mb-6" title="Aplicativo" description="Acesse o painel e receba notificações pelo celular." />
                 <Card className="mx-auto max-w-xl text-center">
                     <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand/10 text-brand">
-                        <FontAwesomeIcon
-                            icon={faMobileScreenButton}
+                        <PanelIcon
+                            icon={LucideSmartphone}
                             className="text-3xl"
                         />
                     </div>

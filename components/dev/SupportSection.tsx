@@ -3,17 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import {
-    faCircleCheck,
-    faPowerOff,
-    faQrcode,
-    faRotate,
-    faRobot,
-    faUser,
-} from "@fortawesome/free-solid-svg-icons";
+
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 
-import {Send, Bot, Lock, MessageCircle, SquareArrowOutUpRight} from "lucide-react";
+import { Send, Bot, Lock, MessageCircle, SquareArrowOutUpRight, QrCode as LucideQrCode, RotateCw as LucideRotateCw, Power as LucidePower, CircleCheck as LucideCircleCheck, Bot as LucideBot, User as LucideUser } from "lucide-react";
 import BlastHistorySection from "@/components/dev/BlastHistorySection";
 import SupportDraftsSection from "@/components/dev/SupportDraftsSection";
 import Pagination from "@/components/ui/Pagination";
@@ -30,7 +23,7 @@ import DevPage from "./DevPage";
 import Badge from "@/components/ui/Badge";
 import styles from "./dashboard.module.css";
 import Switch from "@/components/ui/Switch";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import Textarea from "@/components/ui/Textarea";
 import { ABANDONED_BLAST_MESSAGE } from "@/lib/dev/abandonedBlast";
 import {
@@ -45,6 +38,7 @@ import { formatPhone, getWhatsappUrl, statusPresentation } from "@/lib/dev/suppo
 import { useDevProfile, PhoneLink } from "./DevProfileProvider";
 import { formatResponseTime } from "@/lib/dev/dashboardFormat";
 import { devJson } from "@/lib/dev/client";
+
 
 const BlastSendsChart = dynamic(() => import("./BlastSendsChart"), { ssr: false });
 
@@ -73,7 +67,7 @@ function WhatsAppConnectionCard({
             <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-start gap-4">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-xl text-green-600">
-                        <FontAwesomeIcon icon={faWhatsapp} />
+                        <PanelIcon icon={faWhatsapp} />
                     </div>
                     <div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -105,7 +99,7 @@ function WhatsAppConnectionCard({
                             loading={action === "connect:" + kind}
                             disabled={actionPending}
                         >
-                            <FontAwesomeIcon icon={faQrcode} className="mr-2" />
+                            <PanelIcon icon={LucideQrCode} className="mr-2" />
                             Conectar WhatsApp
                         </Button>
                     ) : (
@@ -117,7 +111,7 @@ function WhatsAppConnectionCard({
                                         loading={action === "reconnect:" + kind}
                                         disabled={actionPending}
                                     >
-                                        <FontAwesomeIcon icon={faRotate} className="mr-2" />
+                                        <PanelIcon icon={LucideRotateCw} className="mr-2" />
                                         Reconectar
                                     </Button>
                                     <Button
@@ -136,7 +130,7 @@ function WhatsAppConnectionCard({
                                 loading={action === "disconnect:" + kind}
                                 disabled={actionPending}
                             >
-                                <FontAwesomeIcon icon={faPowerOff} className="mr-2" />
+                                <PanelIcon icon={LucidePower} className="mr-2" />
                                 Desconectar
                             </Button>
                         </>
@@ -172,8 +166,8 @@ function WhatsAppConnectionCard({
                             enabled: !connection?.bot_enabled,
                         })}
                     >
-                        <FontAwesomeIcon
-                            icon={connection?.bot_enabled ? faCircleCheck : faRobot}
+                        <PanelIcon
+                            icon={connection?.bot_enabled ? LucideCircleCheck : LucideBot}
                             className="mr-2"
                         />
                         {connection?.bot_enabled ? "IA ativa" : "Ativar IA"}
@@ -767,7 +761,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                     <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                         <div className="flex items-start gap-4">
                             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-xl text-green-600">
-                                <FontAwesomeIcon icon={faWhatsapp} />
+                                <PanelIcon icon={faWhatsapp} />
                             </div>
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
@@ -811,8 +805,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                     }
                                     loading={action === "connect:support"}
                                 >
-                                    <FontAwesomeIcon
-                                        icon={faQrcode}
+                                    <PanelIcon
+                                        icon={LucideQrCode}
                                         className="mr-2"
                                     />
                                     Conectar WhatsApp
@@ -828,8 +822,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                             }
                                             loading={action === "reconnect:support"}
                                         >
-                                            <FontAwesomeIcon
-                                                icon={faRotate}
+                                            <PanelIcon
+                                                icon={LucideRotateCw}
                                                 className="mr-2"
                                             />
                                             Reconectar
@@ -857,8 +851,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                         }
                                         loading={action === "disconnect:support"}
                                     >
-                                        <FontAwesomeIcon
-                                            icon={faPowerOff}
+                                        <PanelIcon
+                                            icon={LucidePower}
                                             className="mr-2"
                                         />
                                         Desconectar
@@ -912,8 +906,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                             }
                             loading={action === "set_bot_enabled"}
                         >
-                            <FontAwesomeIcon
-                                icon={connection?.bot_enabled ? faCircleCheck : faRobot}
+                            <PanelIcon
+                                icon={connection?.bot_enabled ? LucideCircleCheck : LucideBot}
                                 className="mr-2"
                             />
                             {connection?.bot_enabled ? "IA ativa" : "Ativar IA"}
@@ -1309,11 +1303,11 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                             )
                                         }
                                     >
-                                        <FontAwesomeIcon
+                                        <PanelIcon
                                             icon={
                                                 conversation.mode === "ai"
-                                                    ? faUser
-                                                    : faRobot
+                                                    ? LucideUser
+                                                    : LucideBot
                                             }
                                             className="mr-2"
                                         />

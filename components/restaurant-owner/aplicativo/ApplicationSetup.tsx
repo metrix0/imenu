@@ -1,25 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faBars,
-    faBell,
-    faBellSlash,
-    faCheckCircle,
-    faChevronDown,
-    faChevronUp,
-    faCloudArrowDown,
-    faEllipsis,
-    faEllipsisVertical,
-    faMobileScreenButton,
-    faMoon,
-    faPaperPlane,
-    faPlay,
-    faTriangleExclamation,
-    faVolumeHigh,
-    faXmark,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import { faEllipsis, faEllipsisVertical, faMoon, faPlay } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 
 import Button from "@/components/ui/Button";
@@ -37,6 +20,7 @@ import {
     saveDeviceToken,
     urlBase64ToUint8Array,
 } from "@/lib/push/client";
+import { X as LucideX, Menu as LucideMenu, Smartphone as LucideSmartphone, ChevronUp as LucideChevronUp, CircleCheck as LucideCircleCheck, CloudDownload as LucideCloudDownload, Bell as LucideBell, BellOff as LucideBellOff, TriangleAlert as LucideTriangleAlert, Send as LucideSend, Volume2 as LucideVolume2, ChevronDown as LucideChevronDown } from "lucide-react";
 
 type BeforeInstallPromptEvent = Event & {
     prompt(): Promise<void>;
@@ -381,7 +365,7 @@ export default function ApplicationSetup() {
                         className="absolute right-3 top-3 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
                         aria-label="Fechar instruções"
                     >
-                        <FontAwesomeIcon icon={faXmark} />
+                        <PanelIcon icon={LucideX} />
                     </button></LegacyModalClose>
 
                     <h2 className="pr-10 text-xl font-semibold text-gray-900">
@@ -392,8 +376,8 @@ export default function ApplicationSetup() {
                         <ol className="mt-5 list-decimal space-y-3 pl-5 text-sm leading-6 text-gray-700">
                             <li>Abra esta página no <strong>Safari</strong>.</li>
                             <li>
-                                Toque no menu <FontAwesomeIcon icon={faBars} aria-hidden="true" /> à esquerda do endereço
-                                (ou nos três pontos <FontAwesomeIcon icon={faEllipsis} aria-hidden="true" />) e escolha <strong>Compartilhar</strong>.
+                                Toque no menu <PanelIcon icon={LucideMenu} aria-hidden="true" /> à esquerda do endereço
+                                (ou nos três pontos <PanelIcon icon={faEllipsis} aria-hidden="true" />) e escolha <strong>Compartilhar</strong>.
                                 Se <strong>Compartilhar</strong> já estiver na barra, toque nele.
                             </li>
                             <li>Role a lista e toque em <strong>Adicionar à Tela de Início</strong>.</li>
@@ -405,14 +389,14 @@ export default function ApplicationSetup() {
                             loading={busyAction === "install"}
                             className="mt-6 w-full"
                         >
-                            <FontAwesomeIcon icon={faMobileScreenButton} className="mr-2" />
+                            <PanelIcon icon={LucideSmartphone} className="mr-2" />
                             Instalar aplicativo
                         </Button>
                     ) : (
                         <ol className="mt-5 list-decimal space-y-3 pl-5 text-sm leading-6 text-gray-700">
                             <li>Abra esta página no <strong>Chrome</strong>.</li>
                             <li>
-                                Toque no menu de três pontos <FontAwesomeIcon icon={faEllipsisVertical} aria-hidden="true" />
+                                Toque no menu de três pontos <PanelIcon icon={faEllipsisVertical} aria-hidden="true" />
                                 {" "}e escolha <strong>Instalar e criar atalho</strong> ou <strong>Adicionar à tela inicial</strong>.
                             </li>
                             <li>Toque em <strong>Instalar</strong> e confirme.</li>
@@ -425,8 +409,8 @@ export default function ApplicationSetup() {
                                 {...tutorial.triggerProps}
                                 variant="secondary"
                                 leftIcon={
-                                    <FontAwesomeIcon
-                                        icon={tutorial.expanded ? faChevronUp : faPlay}
+                                    <PanelIcon
+                                        icon={tutorial.expanded ? LucideChevronUp : faPlay}
                                         aria-hidden="true"
                                     />
                                 }
@@ -465,7 +449,7 @@ export default function ApplicationSetup() {
                 <Card className="border border-gray-100 shadow-sm">
                     <div className="flex items-start gap-4">
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                            <FontAwesomeIcon icon={faMobileScreenButton} className="text-xl" />
+                            <PanelIcon icon={LucideSmartphone} className="text-xl" />
                         </div>
                         <div>
                             <h2 className="text-lg font-semibold text-gray-900">
@@ -479,8 +463,8 @@ export default function ApplicationSetup() {
                     </div>
 
                     <div className="mt-5 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
-                        <FontAwesomeIcon
-                            icon={installed ? faCheckCircle : faCloudArrowDown}
+                        <PanelIcon
+                            icon={installed ? LucideCircleCheck : LucideCloudDownload}
                             className={installed ? "mr-2 text-green-600" : "mr-2 text-gray-500"}
                         />
                         {installed
@@ -493,7 +477,7 @@ export default function ApplicationSetup() {
                         loading={false}
                         className="mt-5 w-full"
                     >
-                        <FontAwesomeIcon icon={faMobileScreenButton} className="mr-2" />
+                        <PanelIcon icon={LucideSmartphone} className="mr-2" />
                         {installed ? "Aplicativo instalado" : "Adicionar à tela inicial"}
                     </Button>
                 </Card>
@@ -501,7 +485,7 @@ export default function ApplicationSetup() {
                 <Card className="border border-gray-100 shadow-sm">
                     <div className="flex items-start gap-4">
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-600">
-                            <FontAwesomeIcon icon={faBell} className="text-xl" />
+                            <PanelIcon icon={LucideBell} className="text-xl" />
                         </div>
                         <div>
                             <h2 className="text-lg font-semibold text-gray-900">
@@ -521,8 +505,8 @@ export default function ApplicationSetup() {
                                 : "border-gray-200 bg-gray-50 text-gray-700"
                         }`}
                     >
-                        <FontAwesomeIcon
-                            icon={notificationEnabled ? faCheckCircle : faBellSlash}
+                        <PanelIcon
+                            icon={notificationEnabled ? LucideCircleCheck : LucideBellOff}
                             className={
                                 notificationEnabled
                                     ? "mr-2 text-green-600"
@@ -536,8 +520,8 @@ export default function ApplicationSetup() {
 
                     {serverConfigured === false && (
                         <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                            <FontAwesomeIcon
-                                icon={faTriangleExclamation}
+                            <PanelIcon
+                                icon={LucideTriangleAlert}
                                 className="mr-2"
                             />
                             O servidor ainda precisa das chaves VAPID para enviar avisos.
@@ -550,7 +534,7 @@ export default function ApplicationSetup() {
                             loading={busyAction === "enable"}
                             className="flex-1"
                         >
-                            <FontAwesomeIcon icon={faBell} className="mr-2" />
+                            <PanelIcon icon={LucideBell} className="mr-2" />
                             Ativar notificações
                         </Button>
                         <Button
@@ -560,7 +544,7 @@ export default function ApplicationSetup() {
                             disabled={!notificationEnabled}
                             className="flex-1"
                         >
-                            <FontAwesomeIcon icon={faPaperPlane} className="mr-2" />
+                            <PanelIcon icon={LucideSend} className="mr-2" />
                             Enviar teste
                         </Button>
                     </div>
@@ -569,8 +553,8 @@ export default function ApplicationSetup() {
                         {...volumeHelp.triggerProps}
                         variant="secondary"
                         className="mt-3 w-full"
-                        leftIcon={<FontAwesomeIcon icon={faVolumeHigh} aria-hidden="true" />}
-                        rightIcon={<FontAwesomeIcon icon={volumeHelp.expanded ? faChevronUp : faChevronDown} aria-hidden="true" />}
+                        leftIcon={<PanelIcon icon={LucideVolume2} aria-hidden="true" />}
+                        rightIcon={<PanelIcon icon={volumeHelp.expanded ? LucideChevronUp : LucideChevronDown} aria-hidden="true" />}
                     >
                         Aumentar volume
                     </Button>
@@ -582,12 +566,12 @@ export default function ApplicationSetup() {
                             <ul className="space-y-2">
                                 {(ios ? [
                                     {
-                                        icon: faVolumeHigh,
+                                        icon: LucideVolume2,
                                         title: "Aumente os alertas",
                                         detail: <>Em <strong>Ajustes → Sons e Tato</strong>, aumente <strong>Toque e Alertas</strong>.</>,
                                     },
                                     {
-                                        icon: faBell,
+                                        icon: LucideBell,
                                         title: "Ative o som do iMenu",
                                         detail: <>Em <strong>Ajustes → Notificações → iMenu</strong>, ative <strong>Sons</strong>.</>,
                                     },
@@ -598,12 +582,12 @@ export default function ApplicationSetup() {
                                     },
                                 ] : [
                                     {
-                                        icon: faVolumeHigh,
+                                        icon: LucideVolume2,
                                         title: "Aumente as notificações",
                                         detail: <>Em <strong>Configurações → Som e vibração → Volume</strong>, ajuste <strong>Notificações</strong>.</>,
                                     },
                                     {
-                                        icon: faBell,
+                                        icon: LucideBell,
                                         title: "Ative o som do iMenu",
                                         detail: <>Em <strong>Notificações → Notificações de apps</strong>, selecione <strong>iMenu</strong> e ative o som.</>,
                                     },
@@ -615,7 +599,7 @@ export default function ApplicationSetup() {
                                 ]).map(step => (
                                     <li key={step.title} className="flex items-start gap-3 rounded-lg border border-gray-100 bg-white p-3">
                                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-brand">
-                                            <FontAwesomeIcon icon={step.icon} className="!h-4 !w-4" aria-hidden="true" />
+                                            <PanelIcon icon={step.icon} className="!h-4 !w-4" aria-hidden="true" />
                                         </span>
                                         <div className="min-w-0">
                                             <p className="text-sm font-semibold leading-5 text-gray-900">{step.title}</p>
@@ -631,7 +615,7 @@ export default function ApplicationSetup() {
                                     rel="noopener noreferrer"
                                     className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-green-200 bg-green-50 px-4 py-2 text-xs font-semibold text-green-700 transition-colors hover:bg-green-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600"
                                 >
-                                    <FontAwesomeIcon icon={faWhatsapp} className="!h-4 !w-4" aria-hidden="true" />
+                                    <PanelIcon icon={faWhatsapp} className="!h-4 !w-4" aria-hidden="true" />
                                     Ainda precisa de ajuda?
                                 </a>
                             </div>

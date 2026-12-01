@@ -9,11 +9,7 @@ import {
     useRef,
     useState,
 } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faTrash,
-    faTriangleExclamation,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import RadiusDeliveryRules, {
     type DeliveryRulesRef as RadiusDeliveryRulesRef,
@@ -29,6 +25,7 @@ import {
     type DeliveryFeeMode,
     type NeighborhoodDeliveryRule,
 } from "@/lib/delivery/neighborhood";
+import { TriangleAlert as LucideTriangleAlert, Trash2 as LucideTrash2 } from "lucide-react";
 
 export type DeliveryRulesRef = RadiusDeliveryRulesRef;
 
@@ -347,7 +344,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                 >
                     <div className="min-h-0 overflow-hidden">
                         <WarningBox
-                            icon={faTriangleExclamation}
+                            icon={LucideTriangleAlert}
                             className="mb-4"
                         >
                             <strong>Cadastre os bairros com a grafia correta.</strong>{" "}
@@ -419,7 +416,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                                                 className="flex h-11 w-full cursor-pointer items-center justify-center rounded-md text-red-600 transition-colors hover:bg-red-50 hover:text-red-800 sm:w-9"
                                                 aria-label={`Excluir bairro ${rule.neighborhood || "sem nome"}`}
                                             >
-                                                <FontAwesomeIcon icon={faTrash} />
+                                                <PanelIcon icon={LucideTrash2} />
                                             </button>
                                         </div>
                                     </div>

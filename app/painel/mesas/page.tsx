@@ -3,20 +3,8 @@
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import Image from "next/image";
-import {
-    faBellConcierge,
-    faChair,
-    faCopy,
-    faDownload,
-    faEdit,
-    faImage,
-    faPalette,
-    faPlus,
-    faQrcode,
-    faTrash,
-} from "@fortawesome/free-solid-svg-icons";
 
 import QrCodeMesaSalesModal from "@/components/restaurant-owner/mesas/QrCodeMesaSalesModal";
 import QrDesignModal, {
@@ -35,6 +23,7 @@ import { updateQrTableDesign, qrTableAuthenticatedFetch } from "@/lib/qr-table/c
 import { downloadQrDesign } from "@/lib/qr-table/downloadQrDesign";
 import type { QrTableSettings } from "@/lib/qr-table/types";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import { ConciergeBell as LucideConciergeBell, Palette as LucidePalette, Plus as LucidePlus, QrCode as LucideQrCode, Copy as LucideCopy, Download as LucideDownload, Image as LucideImage, Armchair as LucideArmchair, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
 
 type Restaurant = {
     id: string;
@@ -500,8 +489,8 @@ export default function MesasPage() {
                                         )
                                     }
                                 >
-                                    <FontAwesomeIcon
-                                        icon={faBellConcierge}
+                                    <PanelIcon
+                                        icon={LucideConciergeBell}
                                         className="mr-2"
                                     />
                                     Painel Garçom
@@ -512,7 +501,7 @@ export default function MesasPage() {
                                     className="w-full sm:w-auto"
                                     onClick={() => setDesignOpen(true)}
                                 >
-                                    <FontAwesomeIcon icon={faPalette} className="mr-2" />
+                                    <PanelIcon icon={LucidePalette} className="mr-2" />
                                     Configurar design
                                 </Button>
                                 <Button
@@ -520,7 +509,7 @@ export default function MesasPage() {
                                     className="w-full sm:w-auto"
                                     onClick={openNewTable}
                                 >
-                                    <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                                    <PanelIcon icon={LucidePlus} className="mr-2" />
                                     Adicionar mesa
                                 </Button>
                             </div>
@@ -541,7 +530,7 @@ export default function MesasPage() {
                                 <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_220px] md:items-center">
                                     <div>
                                         <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                                            <FontAwesomeIcon icon={faQrcode} />
+                                            <PanelIcon icon={LucideQrCode} />
                                         </div>
                                         <h2 className="text-xl font-bold text-gray-900">
                                             QR Code universal
@@ -571,8 +560,8 @@ export default function MesasPage() {
                                                             title="Copiar link"
                                                             className="cursor-pointer text-gray-500 hover:text-brand"
                                                         >
-                                                            <FontAwesomeIcon
-                                                                icon={faCopy}
+                                                            <PanelIcon
+                                                                icon={LucideCopy}
                                                             />
                                                         </button>
                                                     }
@@ -588,8 +577,8 @@ export default function MesasPage() {
                                                             )
                                                         }
                                                     >
-                                                        <FontAwesomeIcon
-                                                            icon={faDownload}
+                                                        <PanelIcon
+                                                            icon={LucideDownload}
                                                             className="mr-2"
                                                         />
                                                         Baixar QR Code
@@ -605,8 +594,8 @@ export default function MesasPage() {
                                                             )
                                                         }
                                                     >
-                                                        <FontAwesomeIcon
-                                                            icon={faImage}
+                                                        <PanelIcon
+                                                            icon={LucideImage}
                                                             className="mr-2"
                                                         />
                                                         Baixar com design
@@ -644,7 +633,7 @@ export default function MesasPage() {
                                             <div className="flex items-start justify-between gap-3">
                                                 <div className="flex items-center gap-3">
                                                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 text-brand">
-                                                        <FontAwesomeIcon icon={faChair} />
+                                                        <PanelIcon icon={LucideArmchair} />
                                                     </span>
                                                     <div>
                                                         <h3 className="font-bold text-gray-900">
@@ -664,7 +653,7 @@ export default function MesasPage() {
                                                         aria-label={`Editar ${item.name}`}
                                                         className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-brand"
                                                     >
-                                                        <FontAwesomeIcon icon={faEdit} />
+                                                        <PanelIcon icon={LucidePencil} />
                                                     </button>
                                                     <button
                                                         type="button"
@@ -674,7 +663,7 @@ export default function MesasPage() {
                                                         aria-label={`Excluir ${item.name}`}
                                                         className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600"
                                                     >
-                                                        <FontAwesomeIcon icon={faTrash} />
+                                                        <PanelIcon icon={LucideTrash2} />
                                                     </button>
                                                 </div>
                                             </div>
@@ -695,8 +684,8 @@ export default function MesasPage() {
                                                         void copyUrl(tableUrl)
                                                     }
                                                 >
-                                                    <FontAwesomeIcon
-                                                        icon={faCopy}
+                                                    <PanelIcon
+                                                        icon={LucideCopy}
                                                         className="mr-2"
                                                     />
                                                     Copiar
@@ -713,8 +702,8 @@ export default function MesasPage() {
                                                         )
                                                     }
                                                 >
-                                                    <FontAwesomeIcon
-                                                        icon={faDownload}
+                                                    <PanelIcon
+                                                        icon={LucideDownload}
                                                         className="mr-2"
                                                     />
                                                     Baixar
@@ -737,8 +726,8 @@ export default function MesasPage() {
                                                     )
                                                 }
                                             >
-                                                <FontAwesomeIcon
-                                                    icon={faImage}
+                                                <PanelIcon
+                                                    icon={LucideImage}
                                                     className="mr-2"
                                                 />
                                                 Baixar com design
@@ -754,7 +743,7 @@ export default function MesasPage() {
                                         className="flex min-h-72 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-white p-6 text-center text-gray-500 transition hover:border-brand hover:text-brand"
                                     >
                                         <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-gray-100">
-                                            <FontAwesomeIcon icon={faPlus} />
+                                            <PanelIcon icon={LucidePlus} />
                                         </span>
                                         <span className="font-semibold">
                                             Adicionar primeira mesa
@@ -823,7 +812,7 @@ function DemoTableCard({ name }: { name: string }) {
         <Card className="border border-gray-200 shadow-sm">
             <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 text-brand">
-                    <FontAwesomeIcon icon={faChair} />
+                    <PanelIcon icon={LucideArmchair} />
                 </span>
                 <div>
                     <h3 className="font-bold text-gray-900">{name}</h3>

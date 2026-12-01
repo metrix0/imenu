@@ -3,16 +3,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faArrowLeft,
-    faBellConcierge,
-    faChair,
-    faEye,
-    faLink,
-    faPenToSquare,
-    faPlus,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
@@ -22,6 +13,7 @@ import Toast from "@/components/ui/Toast";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
 import CreatePanelOrderModal from "@/components/restaurant-owner/CreatePanelOrderModal";
 import { supabase } from "@/lib/database/supabaseClient";
+import { ArrowLeft as LucideArrowLeft, ConciergeBell as LucideConciergeBell, Link as LucideLink, Armchair as LucideArmchair, Eye as LucideEye, Pencil as LucidePencil, Plus as LucidePlus } from "lucide-react";
 
 type Restaurant = {
     id: string;
@@ -333,7 +325,7 @@ export default function GarcomPage() {
                         href="/painel/mesas"
                         className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-brand"
                     >
-                        <FontAwesomeIcon icon={faArrowLeft} />
+                        <PanelIcon icon={LucideArrowLeft} />
                         Voltar para painel
                     </Link>
                     {error && (
@@ -353,14 +345,14 @@ export default function GarcomPage() {
                     href="/painel/mesas"
                     className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-brand"
                 >
-                    <FontAwesomeIcon icon={faArrowLeft} />
+                    <PanelIcon icon={LucideArrowLeft} />
                     Voltar para painel
                 </Link>
 
                 <div className="mb-6 mt-5">
                     <div className="flex flex-wrap items-center gap-3">
                         <h1 className="flex items-center gap-3 text-3xl font-bold text-gray-900">
-                            <FontAwesomeIcon icon={faBellConcierge} className="text-brand" />
+                            <PanelIcon icon={LucideConciergeBell} className="text-brand" />
                             Garçom
                         </h1>
                         <button
@@ -370,7 +362,7 @@ export default function GarcomPage() {
                             title="Copiar link"
                             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand"
                         >
-                            <FontAwesomeIcon icon={faLink} />
+                            <PanelIcon icon={LucideLink} />
                         </button>
                         {linkCopied && (
                             <span className="text-sm font-medium text-brand">
@@ -408,7 +400,7 @@ export default function GarcomPage() {
                                     <div className="flex items-center justify-between gap-3 pb-4">
                                         <div className="flex min-w-0 items-center gap-3">
                                             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                                                <FontAwesomeIcon icon={faChair} />
+                                                <PanelIcon icon={LucideArmchair} />
                                             </span>
                                             <div className="min-w-0">
                                                 <h2 className="truncate font-bold text-gray-900">
@@ -477,7 +469,7 @@ export default function GarcomPage() {
                                                                     title="Ver detalhes do pedido"
                                                                     aria-label={`Ver detalhes do pedido #${order.display_id || order.id.slice(0, 4)}`}
                                                                 >
-                                                                    <FontAwesomeIcon icon={faEye} />
+                                                                    <PanelIcon icon={LucideEye} />
                                                                 </Button>
                                                                 <Button
                                                                     type="button"
@@ -487,7 +479,7 @@ export default function GarcomPage() {
                                                                     title="Editar pedido"
                                                                     aria-label={`Editar pedido #${order.display_id || order.id.slice(0, 4)}`}
                                                                 >
-                                                                    <FontAwesomeIcon icon={faPenToSquare} />
+                                                                    <PanelIcon icon={LucidePencil} />
                                                                 </Button>
                                                             </div>
                                                         </div>
@@ -526,7 +518,7 @@ export default function GarcomPage() {
                                             className="w-full"
                                             onClick={() => addOrder(table)}
                                         >
-                                            <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                                            <PanelIcon icon={LucidePlus} className="mr-2" />
                                             Adicionar pedido
                                         </Button>
                                         <Button

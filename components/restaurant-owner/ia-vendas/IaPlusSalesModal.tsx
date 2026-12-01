@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import {
   ArrowRight,
@@ -188,7 +188,7 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
             rel="noopener noreferrer"
             className="hidden items-center gap-2 text-sm text-gray-500 transition hover:text-brand sm:mr-auto sm:inline-flex"
           >
-            <FontAwesomeIcon icon={faWhatsapp} className="text-lg text-green-600" />
+            <PanelIcon icon={faWhatsapp} className="text-lg text-green-600" />
             <span>Fale conosco</span>
           </a>
           <Button type="button" variant="secondary" onClick={onClose}>

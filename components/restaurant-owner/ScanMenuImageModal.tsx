@@ -24,9 +24,10 @@ import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
 import { arePizzaFlavorsCompatible, prepareScannedPizza, type ScannedPizzaOption } from "@/lib/menu/scannedPizza";
 import { parsePizzaSettings } from "@/lib/pizza/pricing";
 import Loader from "@/components/ui/Loader";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { icons } from "@/lib/utils/fontawesome";
-import { faCamera, faImages, faPen } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
+import { faImages } from "@fortawesome/free-solid-svg-icons";
+import { ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Pencil as LucidePencil, Check as LucideCheck } from "lucide-react";
 
 const PRODUCT_DESCRIPTIONS_PROMPT = "Melhorar descrições dos meus produtos";
 
@@ -865,7 +866,7 @@ function ScanModal({
                                         }}
                                         className="mb-5 inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-brand hover:underline"
                                     >
-                                        <FontAwesomeIcon icon={icons.faArrowLeft} aria-hidden="true" />
+                                        <PanelIcon icon={LucideArrowLeft} aria-hidden="true" />
                                         Usar fotos ou PDF
                                     </button>
                                     <Input
@@ -887,7 +888,7 @@ function ScanModal({
                                     >
                                         <div className="min-h-0 overflow-hidden">
                                             {blockedLinkProvider && (
-                                                <WarningBox id={linkWarningId} role="alert" icon={icons.faTriangleExclamation} className="mt-3">
+                                                <WarningBox id={linkWarningId} role="alert" icon={LucideTriangleAlert} className="mt-3">
                                                     {blockedLinkProvider === "iFood" ? (
                                                         <>
                                                             <strong>O iFood bloqueia a leitura automática.</strong>{" "}
@@ -939,7 +940,7 @@ function ScanModal({
                                             onClick={openFilePicker}
                                         >
                                             <span className="inline-flex items-center gap-2">
-                                                <FontAwesomeIcon icon={faImages} />
+                                                <PanelIcon icon={faImages} />
                                                 Adicionar fotos
                                             </span>
                                         </Button>
@@ -948,7 +949,7 @@ function ScanModal({
                                             onClick={openCamera}
                                         >
                                             <span className="inline-flex items-center gap-2">
-                                                <FontAwesomeIcon icon={faCamera} />
+                                                <PanelIcon icon={LucideCamera} />
                                                 Abrir câmera
                                             </span>
                                         </Button>
@@ -958,7 +959,7 @@ function ScanModal({
                                                 onClick={() => setShowLinkField(true)}
                                             >
                                                 <span className="inline-flex items-center gap-2">
-                                                    <FontAwesomeIcon icon={icons.faLink} />
+                                                    <PanelIcon icon={LucideLink} />
                                                     Importar cardápio usando um Link
                                                 </span>
                                             </Button>
@@ -966,7 +967,7 @@ function ScanModal({
                                         {pathname === "/painel/cardapio" && uploads.length === 0 && (
                                             <Button
                                                 variant="secondary"
-                                                leftIcon={<FontAwesomeIcon icon={faPen} />}
+                                                leftIcon={<PanelIcon icon={LucidePencil} />}
                                                 onClick={() => {
                                                     handleClose();
                                                     router.push(`/painel/assistente-ia?draft=${encodeURIComponent(PRODUCT_DESCRIPTIONS_PROMPT)}`);
@@ -1010,7 +1011,7 @@ function ScanModal({
                                                         ? "..."
                                                         : upload.status === "error"
                                                           ? "ERRO"
-                                                          : <FontAwesomeIcon icon={icons.faCheck} />}
+                                                          : <PanelIcon icon={LucideCheck} />}
                                                 </div>
                                             </div>
                                         ))}

@@ -14,7 +14,8 @@ import type { ProductOverview } from "@/lib/analytics/productOverview";
 import { formatAverage, formatCount, formatCurrency, formatRatio, conversion } from "@/lib/dev/dashboardFormat";
 import InfoTooltip from "@/components/ui/Tooltip";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
+
+import { Info as LucideInfo } from "lucide-react";
 
 type SeriesPoint = { label: string; value: number };
 ChartJS.register(Filler);
@@ -148,7 +149,7 @@ export function QrTableFunnelCard({
                                     <p className="text-sm font-medium text-gray-700">{step.label}</p>
                                     {step.info && <InfoTooltip text={step.info} showOnClick>
                                         <button type="button" aria-label={"Sobre " + step.label} className="text-gray-400 hover:text-gray-600">
-                                            <PanelIcon icon={faCircleInfo} className="text-xs" />
+                                            <PanelIcon icon={LucideInfo} className="text-xs" />
                                         </button>
                                     </InfoTooltip>}
                                 </div>
@@ -343,7 +344,7 @@ export function MetricCard({
                     <p className={`text-sm font-medium text-gray-600 ${truncateTitle ? "min-w-0 flex-1 truncate whitespace-nowrap" : ""}`} title={truncateTitle ? title : undefined}>{title}</p>
                     <InfoTooltip text={info} size="medium" showOnClick>
                         <button type="button" aria-label={`Informações sobre ${title}`} className="inline-flex h-6 w-6 items-center justify-center text-gray-400 hover:text-brand">
-                            <PanelIcon icon={faCircleInfo} className="h-3.5 w-3.5" />
+                            <PanelIcon icon={LucideInfo} className="h-3.5 w-3.5" />
                         </button>
                     </InfoTooltip>
                 </div>

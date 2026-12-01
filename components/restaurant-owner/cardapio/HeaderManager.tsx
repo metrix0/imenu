@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons";
 import { icons } from "@/lib/utils/fontawesome";
 import { supabase } from "@/lib/database/supabaseClient";
 import { uploadBannerImage } from "@/lib/database/uploadBannerImage";
 import { uploadLogoImage } from "@/lib/database/uploadLogoImage";
 import Loader from "@/components/ui/Loader";
+import { GripHorizontal as LucideGripHorizontal, Pencil as LucidePencil, Store as LucideStore } from "lucide-react";
 
 interface HeaderManagerProps {
     restaurantId: string;
@@ -95,14 +96,14 @@ export default function HeaderManager({ restaurantId, initialData, onUpdate }: H
                     <img src={bannerSrc} alt="Capa" className="w-full h-full object-cover" />
                 ) : (
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-400 gap-2">
-                        <FontAwesomeIcon icon={icons.faGripLines} className="text-3xl opacity-20" />
+                        <PanelIcon icon={iconVariants(LucideGripHorizontal, icons.faGripLines)} className="text-3xl opacity-20" />
                     </div>
                 )}
 
                 {/* OVERLAY DO BANNER */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/0 group-hover:bg-black/20 transition-colors">
                     <span className="text-white font-medium opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-2 drop-shadow-md">
-                        <FontAwesomeIcon icon={icons.faEdit} />
+                        <PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />
                     </span>
                 </div>
             </div>
@@ -129,13 +130,13 @@ export default function HeaderManager({ restaurantId, initialData, onUpdate }: H
                     ) : logoSrc ? (
                         <img src={logoSrc} alt="Logo" className="w-full h-full object-cover" />
                     ) : (
-                        <FontAwesomeIcon icon={icons.faStore} className="text-2xl text-gray-300" />
+                        <PanelIcon icon={iconVariants(LucideStore, icons.faStore)} className="text-2xl text-gray-300" />
                     )}
 
                     {/* Overlay da logo */}
                     <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover/logo:bg-black/20 transition-colors">
                         <span className="text-white text-sm opacity-0 group-hover/logo:opacity-100 transition-opacity flex items-center gap-1 drop-shadow-md">
-                            <FontAwesomeIcon icon={icons.faEdit} />
+                            <PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />
                         </span>
                     </div>
                 </div>

@@ -4,7 +4,7 @@ import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import Badge from "@/components/ui/Badge";
 import Tooltip from "@/components/ui/Tooltip";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { faCircleInfo, faDownload, faPrint, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
+
 import Dropdown from "@/components/ui/Dropdown";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
@@ -14,6 +14,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { DEFAULT_MOBILE_PRINT, layoutMobileReceipt, parseMobilePrintSettings, RECEIPT_FIELDS, SAMPLE_RECEIPT, type MobilePrintSettings } from "@/lib/printer/mobileReceipt";
 import { downloadReceipt } from "@/components/restaurant-owner/pedidos/MobilePrintButton";
+import { Info as LucideInfo, Printer as LucidePrinter, Download as LucideDownload, RotateCcw as LucideRotateCcw } from "lucide-react";
 
 export default function MobilePrintSettingsSection({ restaurantId }: { restaurantId: string }) {
     const [settings, setSettings] = useState(DEFAULT_MOBILE_PRINT);
@@ -50,7 +51,7 @@ export default function MobilePrintSettingsSection({ restaurantId }: { restauran
                 >
                     <Badge variant="notRecommended" className="gap-1 cursor-help">
                         Não recomendado
-                        <PanelIcon icon={faCircleInfo} className="text-[11px] leading-none text-yellow-700" />
+                        <PanelIcon icon={LucideInfo} className="text-[11px] leading-none text-yellow-700" />
                     </Badge>
                 </Tooltip>
             </span>
@@ -66,7 +67,7 @@ export default function MobilePrintSettingsSection({ restaurantId }: { restauran
         </>}
     >
         <p className="text-sm text-gray-600">
-            Após ativar, toque no botão <span className="inline-flex items-center justify-center rounded-[6px] border border-[#e2e5e9] bg-white px-1.5 py-0.5 align-middle text-gray-900" aria-label="Imprimir"><PanelIcon icon={faPrint} /></span> do pedido para baixar a comanda em PDF. Abra o PDF no aplicativo da sua impressora e imprima manualmente.
+            Após ativar, toque no botão <span className="inline-flex items-center justify-center rounded-[6px] border border-[#e2e5e9] bg-white px-1.5 py-0.5 align-middle text-gray-900" aria-label="Imprimir"><PanelIcon icon={LucidePrinter} /></span> do pedido para baixar a comanda em PDF. Abra o PDF no aplicativo da sua impressora e imprima manualmente.
         </p>
         {loaded && <div className="grid min-w-0 items-start gap-4 lg:gap-x-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_minmax(240px,0.65fr)]">
         <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 rounded-xl border border-gray-200 bg-gray-50 p-4" data-mobile-receipt-preview>
@@ -82,8 +83,8 @@ export default function MobilePrintSettingsSection({ restaurantId }: { restauran
             </div>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:col-start-1 lg:row-start-2">
-            <Button type="button" variant="primary" disabled={!settings.enabled} leftIcon={<PanelIcon icon={faDownload} />} onClick={() => downloadReceipt(SAMPLE_RECEIPT, settings, "comanda-teste.pdf")}>Baixar comanda de teste</Button>
-            <Button type="button" variant="secondary" disabled={!settings.enabled} leftIcon={<PanelIcon icon={faRotateLeft} />} onClick={() => update({ ...DEFAULT_MOBILE_PRINT, enabled: settings.enabled })}>Restaurar padrão</Button>
+            <Button type="button" variant="primary" disabled={!settings.enabled} leftIcon={<PanelIcon icon={LucideDownload} />} onClick={() => downloadReceipt(SAMPLE_RECEIPT, settings, "comanda-teste.pdf")}>Baixar comanda de teste</Button>
+            <Button type="button" variant="secondary" disabled={!settings.enabled} leftIcon={<PanelIcon icon={LucideRotateCcw} />} onClick={() => update({ ...DEFAULT_MOBILE_PRINT, enabled: settings.enabled })}>Restaurar padrão</Button>
         </div>
         <fieldset className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1" disabled={!settings.enabled}>
             <div className="grid gap-4 sm:grid-cols-2">

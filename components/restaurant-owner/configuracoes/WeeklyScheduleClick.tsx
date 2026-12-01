@@ -2,11 +2,12 @@
 
 import Dropdown from "@/components/ui/Dropdown";
 import { useEffect, useRef, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faPen, faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import { Plus as LucidePlus, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
 
 export type TimeSlot = { open: string; close: string };
 export type Availability = Record<string, TimeSlot[]>;
@@ -309,7 +310,7 @@ export default function WeeklyScheduleClick({
                     <Button
                         type="button"
                         variant="secondary"
-                        leftIcon={<FontAwesomeIcon icon={faPlus} />}
+                        leftIcon={<PanelIcon icon={LucidePlus} />}
                         disabled={isSavingMobileSlot}
                         onClick={openMobileAdd}
                     >
@@ -331,7 +332,7 @@ export default function WeeklyScheduleClick({
                                                 variant="secondary"
                                                 className="min-h-11 whitespace-nowrap border-transparent! bg-gray-50 px-2 py-1 text-gray-900 tabular-nums hover:bg-gray-100"
                                                 aria-label={`Editar horário de ${day.label}, ${slot.open} às ${slot.close === "24:00" ? "00:00" : slot.close}`}
-                                                rightIcon={<FontAwesomeIcon icon={faPen} className="text-xs" />}
+                                                rightIcon={<PanelIcon icon={LucidePencil} className="text-xs" />}
                                                 disabled={isSavingMobileSlot}
                                                 onClick={(event) => openSlot(event, day.key, index, slot, true)}
                                             >
@@ -576,7 +577,7 @@ export default function WeeklyScheduleClick({
                                 onClick={openDeleteModal}
                                 className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-brand transition-colors hover:bg-red-50 hover:text-red-700"
                             >
-                                <FontAwesomeIcon icon={faTrash} />
+                                <PanelIcon icon={LucideTrash2} />
                             </button>
                         )}
                     </div>

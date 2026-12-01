@@ -2,17 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faArrowLeft,
-    faCheck,
-    faLock,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { supabase } from "@/lib/database/supabaseClient";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import Loader from "@/components/ui/Loader";
+import { Lock as LucideLock, Check as LucideCheck, ArrowLeft as LucideArrowLeft } from "lucide-react";
 
 type Message = {
     type: "error" | "success";
@@ -196,7 +193,7 @@ export default function NovaSenhaPage() {
                         onChange={(event) =>
                             setNewPassword(event.target.value)
                         }
-                        icon={<FontAwesomeIcon icon={faLock} />}
+                        icon={<PanelIcon icon={LucideLock} />}
                         required
                         disabled={!sessionValid}
                     />
@@ -210,7 +207,7 @@ export default function NovaSenhaPage() {
                         onChange={(event) =>
                             setConfirmPassword(event.target.value)
                         }
-                        icon={<FontAwesomeIcon icon={faCheck} />}
+                        icon={<PanelIcon icon={LucideCheck} />}
                         required
                         disabled={!sessionValid}
                     />
@@ -234,8 +231,8 @@ export default function NovaSenhaPage() {
                                 router.push("/restaurante/login")
                             }
                         >
-                            <FontAwesomeIcon
-                                icon={faArrowLeft}
+                            <PanelIcon
+                                icon={LucideArrowLeft}
                                 className="mr-2"
                             />
                             Voltar para o Login

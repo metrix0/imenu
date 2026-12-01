@@ -1,14 +1,15 @@
 "use client";
 
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faArrowRight, faCheck, faCircleInfo, faLock } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Image from "next/image";
 import Link from "next/link";
 import type { MouseEvent } from "react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Tooltip from "@/components/ui/Tooltip";
-import { Sparkles, type LucideIcon } from "lucide-react";
+import { Sparkles, type LucideIcon, Info as LucideInfo, Check as LucideCheck, ArrowRight as LucideArrowRight, Lock as LucideLock } from "lucide-react";
+
 
 type ProductCardContent = {
     presentation?: "default" | "plans";
@@ -53,7 +54,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
             <Tooltip text="Durante sua assinatura do iMenu Plus, solicite integrações e novas funcionalidades para serem adicionadas em até 3 dias úteis." size="medium" showOnClick>
                 <Badge className="cursor-help gap-1.5 whitespace-nowrap">
                     BÔNUS: Atendimento Exclusivo
-                    <FontAwesomeIcon icon={faCircleInfo} className="text-[10px]" />
+                    <PanelIcon icon={LucideInfo} className="text-[10px]" />
                 </Badge>
             </Tooltip>
         </div>
@@ -76,7 +77,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                             <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-600">
                                 {props.features.map((feature) => (
                                     <li key={feature} className="flex items-center gap-1.5">
-                                        <FontAwesomeIcon icon={faCheck} className="text-brand" />
+                                        <PanelIcon icon={LucideCheck} className="text-brand" />
                                         {feature}
                                     </li>
                                 ))}
@@ -87,7 +88,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                         <Badge variant="success">Incluído na sua conta</Badge>
                         <Link href={props.learnMoreLink.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-xs text-gray-500 hover:text-brand">
                             {props.learnMoreLink.label}
-                            <FontAwesomeIcon icon={faArrowRight} />
+                            <PanelIcon icon={LucideArrowRight} />
                         </Link>
                     </div>
                 </article>
@@ -160,7 +161,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                 <div className="plans-plus-footer">
                     <Button type="button" variant={active ? "secondary" : "primary"} onClick={stopAndLearnMore} className="plans-plus-cta">
                         {props.actionLabel ?? (active ? "Conhecer meu plano" : "Conhecer o plano")}
-                        <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
+                        <PanelIcon icon={LucideArrowRight} aria-hidden="true" />
                     </Button>
                 </div>
             </article>
@@ -183,7 +184,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
         >
             {props.variant === "included" ? (
                 <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
-                    <FontAwesomeIcon icon={faLock} />
+                    <PanelIcon icon={LucideLock} />
                     <span className="sm:hidden">Grátis</span>
                     <span className="hidden sm:inline">Obrigatório Grátis</span>
                 </span>
@@ -198,7 +199,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                         selected ? "border-brand bg-brand text-white shadow-sm" : "cursor-pointer border-brand/30 bg-white text-transparent hover:border-brand"
                     } ${active ? "cursor-default" : "cursor-pointer"}`}
                 >
-                    <FontAwesomeIcon icon={faCheck} className="text-xs" />
+                    <PanelIcon icon={LucideCheck} className="text-xs" />
                 </button>
             )}
 
@@ -226,26 +227,26 @@ export default function MenuProductCard(props: MenuProductCardProps) {
             <ul className={included ? "mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-700" : "mt-4 flex min-w-0 flex-wrap gap-x-4 gap-y-2 text-sm text-gray-700"}>
                 {props.features.map((feature) => (
                     <li key={feature} className={included ? "flex items-center gap-2" : "flex min-w-0 items-center gap-1.5"}>
-                        <FontAwesomeIcon icon={faCheck} className={included ? "text-xs text-brand" : "shrink-0 text-xs text-brand"} />
+                        <PanelIcon icon={LucideCheck} className={included ? "text-xs text-brand" : "shrink-0 text-xs text-brand"} />
                         {included ? feature : <span title={feature}>{feature}</span>}
                     </li>
                 ))}
             </ul>
 
-            {props.bonuses?.length ? <div className="mt-4"><h4 className="text-sm font-semibold text-gray-900"><Badge>Bônus</Badge></h4><ul className="mt-2 space-y-2 text-sm text-gray-600">{props.bonuses.map((bonus) => <li key={bonus} className="flex items-center gap-2"><FontAwesomeIcon icon={faCheck} className="text-xs text-brand" /><span>{bonus}</span></li>)}</ul></div> : null}
+            {props.bonuses?.length ? <div className="mt-4"><h4 className="text-sm font-semibold text-gray-900"><Badge>Bônus</Badge></h4><ul className="mt-2 space-y-2 text-sm text-gray-600">{props.bonuses.map((bonus) => <li key={bonus} className="flex items-center gap-2"><PanelIcon icon={LucideCheck} className="text-xs text-brand" /><span>{bonus}</span></li>)}</ul></div> : null}
             <div className="mt-auto flex flex-col gap-4 pt-7">
                 {props.variant === "included" ? <>
                     <div className="flex items-center gap-2 text-sm font-semibold text-brand">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand text-[10px] text-white"><FontAwesomeIcon icon={faCheck} /></span>
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand text-[10px] text-white"><PanelIcon icon={LucideCheck} /></span>
                         Incluído na sua conta
                     </div>
                     <Link href={props.learnMoreLink.href} target="_blank" rel="noreferrer" className="inline-flex w-fit cursor-pointer items-center gap-2 text-sm font-semibold text-gray-700 transition-colors hover:text-brand">
                         {props.learnMoreLink.label}
-                        <FontAwesomeIcon icon={faArrowRight} className="text-xs" />
+                        <PanelIcon icon={LucideArrowRight} className="text-xs" />
                     </Link>
                 </> : <>
                     {active && <div className="flex items-center gap-2 text-sm font-semibold text-green-700">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-green-600 text-[10px] text-white"><FontAwesomeIcon icon={faCheck} /></span>
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-green-600 text-[10px] text-white"><PanelIcon icon={LucideCheck} /></span>
                         Sistema ativo
                     </div>}
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -254,7 +255,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                         </button>
                         {!active && <button type="button" onClick={stopAndHandleAction} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-dark-brand xl:whitespace-nowrap">
                             {selected ? "Selecionado" : props.onToggle ? "Adicionar ao meu iMenu" : "Saiba mais"}
-                            <FontAwesomeIcon icon={selected ? faCheck : faArrowRight} className="text-xs" />
+                            <PanelIcon icon={selected ? LucideCheck : LucideArrowRight} className="text-xs" />
                         </button>}
                     </div>
                 </>}

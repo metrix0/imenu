@@ -2,16 +2,17 @@
 
 import { useState, useRef } from "react";
 import Cropper from "react-easy-crop"; // Biblioteca de Crop
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faSpinner, faCheck, faTimes, faSearchPlus, faSearchMinus } from "@fortawesome/free-solid-svg-icons";
-import { icons } from "@/lib/utils/fontawesome";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import { faSpinner, faTimes } from "@fortawesome/free-solid-svg-icons";
+
 import { supabase } from "@/lib/database/supabaseClient";
 import { uploadBannerImage } from "@/lib/database/uploadBannerImage";
 import { uploadLogoImage } from "@/lib/database/uploadLogoImage";
 import { getCroppedImg } from "@/lib/utils/canvasUtils"; // Nosso helper criado
 import Loader from "@/components/ui/Loader";
 import Button from "@/components/ui/Button"; // Reutilizando seu botão
-import Modal from "@/components/ui/Modal"; // Reutilizando seu modal
+import Modal from "@/components/ui/Modal";
+import { ZoomOut as LucideZoomOut, ZoomIn as LucideZoomIn, Check as LucideCheck, Pencil as LucidePencil, Store as LucideStore } from "lucide-react"; // Reutilizando seu modal
 
 interface StoreVisualsProps {
     restaurantId: string;
@@ -133,7 +134,7 @@ export default function StoreVisuals({
 
                     {/* Controles de Zoom */}
                     <div className="flex items-center gap-4 mb-6">
-                         <FontAwesomeIcon icon={faSearchMinus} className="text-gray-400" />
+                         <PanelIcon icon={LucideZoomOut} className="text-gray-400" />
                          <input
                             type="range"
                             value={zoom}
@@ -144,7 +145,7 @@ export default function StoreVisuals({
                             onChange={(e) => setZoom(Number(e.target.value))}
                             className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand"
                         />
-                        <FontAwesomeIcon icon={faSearchPlus} className="text-gray-400" />
+                        <PanelIcon icon={LucideZoomIn} className="text-gray-400" />
                     </div>
 
                     <div className="flex justify-between items-center">
@@ -156,14 +157,13 @@ export default function StoreVisuals({
                                 Cancelar
                             </Button>
                             <Button onClick={handleCropSave} loading={isUploading}>
-                                <FontAwesomeIcon icon={faCheck} className="mr-2" />
+                                <PanelIcon icon={LucideCheck} className="mr-2" />
                                 Salvar Recorte
                             </Button>
                         </div>
                     </div>
                 </div>
             </Modal>
-
 
             {/* --- UI PRINCIPAL (BANNER) --- */}
             <div className="relative group">
@@ -186,7 +186,7 @@ export default function StoreVisuals({
 
                     {/* Overlay Banner */}
                     <Button type="button" variant="secondary" className="absolute bottom-3 right-3 gap-2 !bg-white" onClick={() => bannerInputRef.current?.click()}>
-                        <FontAwesomeIcon icon={icons.faEdit} /> Alterar capa
+                        <PanelIcon icon={LucidePencil} /> Alterar capa
                     </Button>
                 </div>
                 
@@ -195,7 +195,6 @@ export default function StoreVisuals({
                     Recomendado: 1920x480px
                 </div>
             </div>
-
 
             {/* --- UI PRINCIPAL (LOGO) --- */}
             <div className="relative">
@@ -213,11 +212,11 @@ export default function StoreVisuals({
                     {logoUrl ? (
                         <img src={logoUrl} alt="Logo" className="w-full h-full rounded-full object-cover" />
                     ) : (
-                        <FontAwesomeIcon icon={icons.faStore} className="text-2xl text-gray-300" />
+                        <PanelIcon icon={LucideStore} className="text-2xl text-gray-300" />
                     )}
 
                     {/* Overlay Logo */}
-                    <button type="button" aria-label="Alterar logo" title="Alterar logo" onClick={() => logoInputRef.current?.click()} className="absolute -bottom-1 -right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50"><FontAwesomeIcon icon={icons.faEdit} className="text-sm" /></button>
+                    <button type="button" aria-label="Alterar logo" title="Alterar logo" onClick={() => logoInputRef.current?.click()} className="absolute -bottom-1 -right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50"><PanelIcon icon={LucidePencil} className="text-sm" /></button>
                 </div>
 
                 {/* Dica de Resolução Logo (Aparece ao lado da logo quando hover nela) */}

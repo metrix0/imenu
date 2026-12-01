@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { faChevronDown, faClock, faPlus } from "@fortawesome/free-solid-svg-icons";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Dropdown, { type DropdownOption } from "@/components/ui/Dropdown";
 import Switch from "@/components/ui/Switch";
@@ -14,6 +14,7 @@ import {
     type CategorySchedule,
     type CategoryScheduleRule,
 } from "@/lib/menu/categorySchedule";
+import { Clock as LucideClock, ChevronDown as LucideChevronDown, Plus as LucidePlus } from "lucide-react";
 
 const ALL_DAYS = CATEGORY_WEEKDAYS.map(({ day }) => day);
 const emptyRule = (): CategoryScheduleRule => ({ days: [...ALL_DAYS], start: null, end: null });
@@ -145,7 +146,7 @@ export default function AvailabilityScheduleEditor({
                 className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50"
             >
                 <span className="flex min-w-0 items-center gap-2">
-                    <FontAwesomeIcon icon={faClock} className="shrink-0 text-gray-500" />
+                    <PanelIcon icon={iconVariants(LucideClock, faClock)} className="shrink-0 text-gray-500" />
                     <span className="min-w-0">
                         <span className="block text-sm font-medium">Disponibilidade {subject}</span>
                         <span className="block truncate text-xs text-gray-500">
@@ -153,7 +154,7 @@ export default function AvailabilityScheduleEditor({
                         </span>
                     </span>
                 </span>
-                <FontAwesomeIcon icon={faChevronDown} className={`shrink-0 text-gray-500 transition-transform duration-200 ${scheduleOpen ? "rotate-180" : ""}`} />
+                <PanelIcon icon={iconVariants(LucideChevronDown, faChevronDown)} className={`shrink-0 text-gray-500 transition-transform duration-200 ${scheduleOpen ? "rotate-180" : ""}`} />
             </button>
 
             <div
@@ -244,7 +245,7 @@ export default function AvailabilityScheduleEditor({
                                         </div>
                                     ))}
                                     <Button variant="secondary" className="flex items-center gap-2 !text-xs" onClick={addInterval}>
-                                        <FontAwesomeIcon icon={faPlus} /> Adicionar intervalo
+                                        <PanelIcon icon={iconVariants(LucidePlus, faPlus)} /> Adicionar intervalo
                                     </Button>
                                 </div>
                             </div>

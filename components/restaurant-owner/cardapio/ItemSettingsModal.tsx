@@ -5,7 +5,7 @@ import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import SaveStatus from "@/components/ui/SaveStatus";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { icons } from "@/lib/utils/fontawesome";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
@@ -16,6 +16,7 @@ import type { MenuItemSettingsUpdate, MenuItemType } from "./MenuItemRow";
 import ItemMediaSettings from "./ItemMediaSettings";
 import AvailabilityScheduleEditor, { useAvailabilityScheduleEditor } from "./AvailabilityScheduleEditor";
 import type { CategorySchedule } from "@/lib/menu/categorySchedule";
+import { Check as LucideCheck, Link as LucideLink } from "lucide-react";
 
 type Availability = {
     available_for_delivery: boolean;
@@ -88,7 +89,7 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                         <p className="mt-1 break-words text-sm text-gray-500">{item.name}</p>
                     </div>
                     <Button variant="secondary" onClick={() => void copyLink()} className="shrink-0 gap-2 whitespace-nowrap">
-                        <FontAwesomeIcon icon={copied ? icons.faCheck : icons.faLink} />
+                        <PanelIcon icon={copied ? iconVariants(LucideCheck, icons.faCheck) : iconVariants(LucideLink, icons.faLink)} />
                         {copied ? "Link copiado" : "Copiar link do item"}
                     </Button>
                     {copyError && <p role="alert" className="w-full text-sm text-red-600">{copyError}</p>}

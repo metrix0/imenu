@@ -7,13 +7,14 @@ import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import Tooltip from "@/components/ui/Tooltip";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { icons } from "@/lib/utils/fontawesome";
-import { faTrash, faPlus, faGripLines, faGripVertical, faDownload, faSearch } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
+import { faGripLines } from "@fortawesome/free-solid-svg-icons";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import OrganizeCategoriesModal from "./OrganizeCategoriesModal";
+import { X as LucideX, GripVertical as LucideGripVertical, Trash2 as LucideTrash2, Search as LucideSearch, ChevronDown as LucideChevronDown, Plus as LucidePlus, Download as LucideDownload } from "lucide-react";
 
 interface ItemDetailsModalProps {
     isOpen: boolean;
@@ -556,7 +557,6 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
         loadComplements();      // Recarrega
     };
 
-
     const updateGroupLocally = (groupId: string, updates: Partial<Subcategory>) => {
         setGroups(prev => prev.map(g => g.id === groupId ? { ...g, ...updates } : g));
     };
@@ -626,7 +626,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                     </div>
                     {!organizerGroups && <SaveStatus status={groupOrder.status} />}
                     <LegacyModalClose><button onClick={closeDetails} className="cursor-pointer text-gray-400 hover:text-gray-600">
-                        <FontAwesomeIcon icon={icons.faTimes} className="text-xl" />
+                        <PanelIcon icon={LucideX} className="text-xl" />
                     </button></LegacyModalClose>
                 </div>
 
@@ -658,7 +658,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                         onMouseEnter={() => setAllowGroupDragId(group.id)}
                                         onMouseLeave={() => setAllowGroupDragId(null)}
                                         onTouchStart={() => setAllowGroupDragId(group.id)}>
-                                        <FontAwesomeIcon icon={faGripVertical} className="text-sm" />
+                                        <PanelIcon icon={LucideGripVertical} className="text-sm" />
                                     </div>
                                     <div className="panel-complement-group-content flex-1 min-w-0">
                                         <div className="panel-complement-group-title flex min-w-0 items-center gap-2">
@@ -671,7 +671,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                                 onMouseDown={e => e.stopPropagation()} 
                                             />
                                             <button type="button" aria-label={`Excluir grupo ${group.name}`} onClick={() => handleDeleteGroupClick(group.id)} className="panel-complement-delete shrink-0 cursor-pointer text-gray-400 hover:text-red-600 px-2">
-                                                <FontAwesomeIcon icon={faTrash} />
+                                                <PanelIcon icon={LucideTrash2} />
                                             </button>
                                         </div>
                                         <div className="panel-complement-settings flex flex-wrap gap-x-4 gap-y-2 mt-2 text-sm 2xl:text-base text-gray-600">
@@ -778,7 +778,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                         <div className="panel-complement-grip cursor-grab text-gray-300 p-1 2xl:p-2" onMouseEnter={() => setAllowDragId(sub.id)}
                                         onMouseLeave={() => setAllowDragId(null)}
                                         // Suporte mobile simples (opcional, mas recomendado)
-                                        onTouchStart={() => setAllowDragId(sub.id)}><FontAwesomeIcon icon={faGripVertical} className="text-xs 2xl:text-base" /></div>
+                                        onTouchStart={() => setAllowDragId(sub.id)}><PanelIcon icon={LucideGripVertical} className="text-xs 2xl:text-base" /></div>
                                         <Input inline
                                             className="panel-complement-option-name min-w-0 flex-1 truncate text-sm 2xl:text-base text-gray-700 focus:outline-none bg-transparent"
                                             aria-label="Nome do complemento"
@@ -795,7 +795,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                             />
                                         </div>
                                         <button type="button" aria-label={`Excluir complemento ${sub.name}`} onClick={() => handleDeleteSubitem(sub.id)} className="panel-complement-delete cursor-pointer text-gray-400 hover:text-red-500 w-6">
-                                            <FontAwesomeIcon icon={faTrash} className="text-xs 2xl:text-lg" />
+                                            <PanelIcon icon={LucideTrash2} className="text-xs 2xl:text-lg" />
                                         </button>
                                     </div>
                                 ))}
@@ -819,7 +819,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                     placeholder="Buscar Item ou Grupo..." 
                                     value={importSearch}
                                     onChange={(e) => setImportSearch(e.target.value)}
-                                    icon={<FontAwesomeIcon icon={faSearch} />}
+                                    icon={<PanelIcon icon={LucideSearch} />}
                                 />
                             </div>
 
@@ -841,8 +841,8 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                                     onClick={() => setExpandedImportGroupId(expanded ? null : importGroup.id)}
                                                     className="cursor-pointer flex min-w-0 flex-1 items-center gap-3 text-left"
                                                 >
-                                                    <FontAwesomeIcon
-                                                        icon={icons.faChevronDown}
+                                                    <PanelIcon
+                                                        icon={LucideChevronDown}
                                                         className={`shrink-0 text-xs text-gray-400 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
                                                     />
                                                     <div className="min-w-0">
@@ -905,14 +905,14 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                         /* BOTÕES DE AÇÃO PRINCIPAIS */
                         <div className="flex gap-3">
                             <button onClick={() => setIsAddingGroup(true)} className="cursor-pointer flex-1 py-4 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 font-medium hover:border-brand hover:text-brand transition-all flex flex-col items-center gap-2">
-                                <FontAwesomeIcon icon={faPlus} />
+                                <PanelIcon icon={LucidePlus} />
                                 <span>Criar Novo Grupo</span>
                             </button>
                             <button 
                                 onClick={() => { setIsImporting(true); loadImportables(); }} 
                                 className="cursor-pointer flex-1 py-4 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 font-medium hover:border-blue-500 hover:text-blue-500 transition-all flex flex-col items-center gap-2"
                             >
-                                <FontAwesomeIcon icon={faDownload} />
+                                <PanelIcon icon={LucideDownload} />
                                 <span>Importar de Outro Item</span>
                             </button>
                         </div>

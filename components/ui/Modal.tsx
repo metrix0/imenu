@@ -2,10 +2,11 @@
 
 import { ReactNode, isValidElement, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { icons } from "@/lib/utils/fontawesome";
 import { usePanelAppearance } from "./PanelAppearance";
 import ModalCloseButton from "./ModalCloseButton";
+import { X as LucideX } from "lucide-react";
 
 let activeScrollLocks = 0;
 let originalBodyOverflow = "";
@@ -197,8 +198,8 @@ export default function Modal({
                         aria-label="Fechar"
                         className="sticky top-3 z-30 -mb-12 ml-auto mr-3 mt-3 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center text-[var(--im-menu-subtle,#9ca3af)] hover:text-[var(--im-menu-muted,#4b5563)]"
                     >
-                        <FontAwesomeIcon
-                            icon={icons.faTimes}
+                        <PanelIcon
+                            icon={iconVariants(LucideX, icons.faTimes)}
                             className="text-xl"
                         />
                     </button>

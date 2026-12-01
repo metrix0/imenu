@@ -2,14 +2,7 @@
 import { usePlusExposure } from "@/lib/analytics/plusExposure";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faCalendarDays,
-    faCreditCard,
-    faExternalLinkAlt,
-    faQrcode,
-    faWandMagicSparkles,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import IaPlusProductCard from "@/components/restaurant-owner/ia-vendas/IaPlusProductCard";
@@ -26,6 +19,7 @@ import Toast from "@/components/ui/Toast";
 import { captureQrTableEvent } from "@/lib/qr-table/analytics";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
+import { QrCode as LucideQrCode, Sparkles as LucideSparkles, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink } from "lucide-react";
 type Addon = {
     id: string;
     restaurant_id: string;
@@ -501,7 +495,7 @@ export default function QrCodeMesaSettingsSection({
                                         <div className={presentation === "plans" ? "plans-subscription-identity" : undefined}>
                                             {presentation === "plans" && (
                                                 <span className="plans-subscription-icon" aria-hidden="true">
-                                                    <FontAwesomeIcon icon={isQrCodeMesa ? faQrcode : itemAddon.product_key === "ia_plus" ? faWandMagicSparkles : faCreditCard} />
+                                                    <PanelIcon icon={isQrCodeMesa ? LucideQrCode : itemAddon.product_key === "ia_plus" ? LucideSparkles : LucideCreditCard} />
                                                 </span>
                                             )}
                                             <div>
@@ -553,8 +547,8 @@ export default function QrCodeMesaSettingsSection({
 
                                     <div className={`grid gap-4 border-b border-gray-100 py-5 sm:grid-cols-2 ${presentation === "plans" ? "plans-subscription-meta" : ""}`}>
                                         <div className="flex items-center gap-3 rounded-xl bg-gray-50 p-4">
-                                            <FontAwesomeIcon
-                                                icon={faCreditCard}
+                                            <PanelIcon
+                                                icon={LucideCreditCard}
                                                 className="text-brand"
                                             />
                                             <div>
@@ -567,8 +561,8 @@ export default function QrCodeMesaSettingsSection({
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-3 rounded-xl bg-gray-50 p-4">
-                                            <FontAwesomeIcon
-                                                icon={faCalendarDays}
+                                            <PanelIcon
+                                                icon={LucideCalendarDays}
                                                 className="text-brand"
                                             />
                                             <div>
@@ -632,8 +626,8 @@ export default function QrCodeMesaSettingsSection({
                                                                                 className="inline-flex items-center gap-2 font-semibold text-brand hover:underline"
                                                                             >
                                                                                 Ver
-                                                                                <FontAwesomeIcon
-                                                                                    icon={faExternalLinkAlt}
+                                                                                <PanelIcon
+                                                                                    icon={LucideExternalLink}
                                                                                     className="text-xs"
                                                                                 />
                                                                             </a>
@@ -672,7 +666,7 @@ export default function QrCodeMesaSettingsSection({
                     </div>
                     <div className="plans-subscription-card plans-subscription-empty">
                         <span className="plans-subscription-icon" aria-hidden="true">
-                            <FontAwesomeIcon icon={faCreditCard} />
+                            <PanelIcon icon={LucideCreditCard} />
                         </span>
                         <div>
                             <p className="font-semibold text-gray-900">Nenhum plano adicional contratado.</p>

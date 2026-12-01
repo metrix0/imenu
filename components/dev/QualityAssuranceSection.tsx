@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { DateRange } from "@/lib/utils/dateRange";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip } from "chart.js";
 import { Line } from "react-chartjs-2";
-import { faCircleInfo, faCopy, faArrowRightArrowLeft } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRightArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import InfoTooltip from "@/components/ui/Tooltip";
 import DataTable, { type TableColumn } from "@/components/ui/DataTable";
@@ -20,6 +20,7 @@ import { devJson } from "@/lib/dev/client";
 import { formatAverage, formatCurrencyFromCents, formatDateTime, formatCount, formatRatio } from "@/lib/dev/dashboardFormat";
 import { useDevProfile } from "./DevProfileProvider";
 import styles from "./dashboard.module.css";
+import { Info as LucideInfo, Copy as LucideCopy } from "lucide-react";
 
 type Analysis = {
     id: string;
@@ -299,7 +300,7 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                                         text="Entre os restaurantes com scan rastreado no período selecionado, conta quem visualizou o resultado e adicionou pelo menos um produto na mesma tentativa. Cada restaurante conta uma vez.">
                                         <button type="button" aria-label="Informações sobre a taxa de sucesso"
                                             className="inline-flex h-6 w-6 items-center justify-center text-gray-400 hover:text-brand">
-                                            <PanelIcon icon={faCircleInfo} className="h-3.5 w-3.5" />
+                                            <PanelIcon icon={LucideInfo} className="h-3.5 w-3.5" />
                                         </button>
                                     </InfoTooltip>
                                 </dt>
@@ -332,7 +333,7 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                                 { key: "provider", label: "IA", render: row => row.reused
                                     ? <InfoTooltip text={row.fallback ? "Resultado reaproveitado de uma análise que usou OpenAI como fallback do Gemini." : "Resultado reaproveitado de uma análise anterior."}>
                                         <Badge variant="info" className="gap-1">
-                                            <PanelIcon icon={faCopy} className="h-3 w-3" aria-hidden="true" />
+                                            <PanelIcon icon={LucideCopy} className="h-3 w-3" aria-hidden="true" />
                                             {row.fallback && <PanelIcon icon={faArrowRightArrowLeft} className="h-3 w-3" aria-hidden="true" />}
                                             {row.provider ?? "Reutilizada"}
                                             {row.provider && <span className="sr-only"> (análise reutilizada)</span>}

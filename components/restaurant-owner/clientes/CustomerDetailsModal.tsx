@@ -10,9 +10,10 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { faTrash } from "@fortawesome/free-solid-svg-icons";
+
 import { formatPrice } from "@/lib/utils/formatPrice";
 import { formatPhone } from "@/lib/dev/dashboardFormat";
+import { Trash2 as LucideTrash2 } from "lucide-react";
 
 type CustomerMetrics = Pick<CustomerRow, "order_count" | "spending_cents" | "average_ticket_cents">;
 type CustomerSelection = Pick<CustomerRow, "phone" | "name"> & Partial<CustomerMetrics>;
@@ -237,7 +238,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
                 onClick={onDelete}
                 className="text-red-600 hover:bg-red-50 border-red-200"
               >
-                <PanelIcon icon={faTrash} className="mr-2" /> Excluir
+                <PanelIcon icon={LucideTrash2} className="mr-2" /> Excluir
               </Button>
             </div>
           )}

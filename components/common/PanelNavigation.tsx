@@ -4,18 +4,19 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { faBars, faCrown, faTimes, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelLeftClose, PanelLeftOpen, Menu as LucideMenu, X as LucideX, Crown as LucideCrown } from "lucide-react";
+
+import { PanelIcon, type PanelIconSource } from "@/components/ui/PanelIcon";
 import Badge from "@/components/ui/Badge";
 import { PageSaveStatusProvider } from "@/components/ui/SaveStatus";
 import "@/app/painel/mobile.css";
 
+
 export type PanelMenuItem =
     | { type: "divider" }
-    | { label: string; icon: IconDefinition; href: string; openInNewTab?: boolean; isNew?: boolean; notification?: string; notificationTitle?: string; type?: undefined };
+    | { label: string; icon: PanelIconSource; href: string; openInNewTab?: boolean; isNew?: boolean; notification?: string; notificationTitle?: string; type?: undefined };
 
-type FooterAction = { label: string; icon: IconDefinition; onClick: () => void; disabled?: boolean; error?: string };
+type FooterAction = { label: string; icon: PanelIconSource; onClick: () => void; disabled?: boolean; error?: string };
 
 function isInsideHorizontalScroller(target: EventTarget | null, boundary: HTMLElement) {
     let element = target instanceof Element ? target : null;
@@ -203,7 +204,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                         className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-700 transition-colors hover:bg-gray-100"
                         aria-label="Abrir menu"
                     >
-                        <FontAwesomeIcon icon={faBars} className="text-xl" />
+                        <PanelIcon icon={LucideMenu} className="text-xl" />
                     </button>
 
                     <Link href={base} aria-label="Ir para o painel">
@@ -255,7 +256,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                             className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100"
                             aria-label="Fechar menu"
                         >
-                            <FontAwesomeIcon icon={faTimes} className="text-xl" />
+                            <PanelIcon icon={LucideX} className="text-xl" />
                         </button>
                     </div>
 
@@ -292,7 +293,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     }`}
                                 >
                                     <span className="flex h-6 w-6 items-center justify-center">
-                                        <FontAwesomeIcon
+                                        <PanelIcon
                                             icon={item.icon}
                                             className={
                                                 active
@@ -323,7 +324,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                             className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                         >
                             <span className="flex h-6 w-6 items-center justify-center">
-                                <FontAwesomeIcon
+                                <PanelIcon
                                     icon={footerAction.icon}
                                     className="text-gray-400"
                                 />
@@ -363,7 +364,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                 <span role="img" aria-label="iMenu Plus ativo" title="iMenu Plus ativo"
                                     className="absolute -bottom-px left-28 flex text-[#ff4200]"
                                 >
-                                    <FontAwesomeIcon icon={faCrown} aria-hidden="true" className="h-4! w-4! fill-current" />
+                                    <PanelIcon icon={LucideCrown} aria-hidden="true" className="h-4! w-4! fill-current" />
                                 </span>
                             )}
                         </Link>
@@ -421,7 +422,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     className={`panel-nav-link group relative flex cursor-pointer items-center transition-colors duration-200 ${item.isNew && expanded ? "!gap-1.5" : ""}`}
                                 >
                                     <div className="relative flex h-6 w-6 shrink-0 items-center justify-center 2xl:h-10 2xl:w-12">
-                                        <FontAwesomeIcon
+                                        <PanelIcon
                                             icon={item.icon}
                                             className={`text-lg transition-colors 2xl:text-2xl ${
                                                 active
@@ -467,7 +468,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                             className="panel-nav-link group relative flex cursor-pointer items-center transition-colors duration-200"
                         >
                             <div className="flex h-6 w-6 shrink-0 items-center justify-center 2xl:h-10 2xl:w-12">
-                                <FontAwesomeIcon
+                                <PanelIcon
                                     icon={footerAction.icon}
                                     className="text-lg text-gray-400 transition-colors group-hover:text-gray-600 2xl:text-2xl"
                                 />

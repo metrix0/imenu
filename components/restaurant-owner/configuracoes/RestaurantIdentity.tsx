@@ -3,11 +3,12 @@
 import { useState, useRef } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { uploadLogoImage } from "@/lib/database/uploadLogoImage"; // Usando a helper function
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faCamera } from "@fortawesome/free-solid-svg-icons";
 import Input from "@/components/ui/Input";
 import Loader from "@/components/ui/Loader";
-import Card from "@/components/ui/Card"; // Usando o componente de Card
+import Card from "@/components/ui/Card";
+import { Camera as LucideCamera } from "lucide-react"; // Usando o componente de Card
 
 interface RestaurantIdentityProps {
     restaurantId: string | null;
@@ -81,7 +82,7 @@ export default function RestaurantIdentity({
                     {logoUrl ? (
                         <img src={logoUrl} alt="Logo" className="w-full h-full object-cover" />
                     ) : (
-                        <FontAwesomeIcon icon={faCamera} className="text-gray-400 text-2xl group-hover:text-brand" />
+                        <PanelIcon icon={iconVariants(LucideCamera, faCamera)} className="text-gray-400 text-2xl group-hover:text-brand" />
                     )}
                     
                     {/* Overlay on Hover */}

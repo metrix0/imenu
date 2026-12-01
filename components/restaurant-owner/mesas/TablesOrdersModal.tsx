@@ -2,8 +2,7 @@
 
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { useEffect, useMemo, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faChair, faEye } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import type { OrderData } from "@/components/restaurant-owner/OrderCard";
 import OrderBadge from "@/components/restaurant-owner/pedidos/OrderBadge";
@@ -12,6 +11,7 @@ import Loader from "@/components/ui/Loader";
 import Modal from "@/components/ui/Modal";
 import Tooltip from "@/components/ui/Tooltip";
 import { supabase } from "@/lib/database/supabaseClient";
+import { Armchair as LucideArmchair, Eye as LucideEye } from "lucide-react";
 
 type RestaurantTable = {
     id: string;
@@ -170,7 +170,7 @@ export default function TablesOrdersModal({
                                     <div className="flex items-center justify-between gap-3">
                                         <div className="flex items-center gap-3">
                                             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                                                <FontAwesomeIcon icon={faChair} />
+                                                <PanelIcon icon={LucideArmchair} />
                                             </span>
                                             <div>
                                                 <h3 className="font-bold text-gray-900">
@@ -217,7 +217,7 @@ export default function TablesOrdersModal({
                                                                     aria-label={`Ver detalhes do pedido ${order.display_id || order.id.slice(0, 8)}`}
                                                                     className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-brand"
                                                                 >
-                                                                    <FontAwesomeIcon icon={faEye} />
+                                                                    <PanelIcon icon={LucideEye} />
                                                                 </button>
                                                             </Tooltip>
                                                         </div>

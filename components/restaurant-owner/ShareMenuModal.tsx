@@ -5,9 +5,9 @@ import Image from "next/image";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { icons } from "@/lib/utils/fontawesome";
-import { faQrcode } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
+import { Check as LucideCheck, Copy as LucideCopy, Link as LucideLink, QrCode as LucideQrCode } from "lucide-react";
 
 interface ShareMenuModalProps {
     isOpen: boolean;
@@ -115,8 +115,8 @@ export default function ShareMenuModal({
                                 variant="secondary"
                                 title="Copiar link"
                             >
-                                <FontAwesomeIcon
-                                    icon={copied ? icons.faCheck : icons.faCopy}
+                                <PanelIcon
+                                    icon={copied ? LucideCheck : LucideCopy}
                                     className="mr-2"
                                 />
                                 {copied ? "Copiado!" : "Copiar"}
@@ -132,7 +132,7 @@ export default function ShareMenuModal({
         <Modal height={showQr ? 650 : 440} open={isOpen} onClose={handleClose} className="max-w-sm">
             <div className="p-6 text-center flex flex-col items-center">
                 <div className="w-12 h-12 bg-brand/10 text-brand rounded-full flex items-center justify-center mb-4">
-                    <FontAwesomeIcon icon={icons.faLink} className="text-xl" />
+                    <PanelIcon icon={LucideLink} className="text-xl" />
                 </div>
 
                 <h3 className="text-xl font-bold text-gray-900 mb-2">Compartilhar Cardápio Delivery</h3>
@@ -149,7 +149,7 @@ export default function ShareMenuModal({
                         />
                     </div>
                     <Button onClick={handleCopy} className="px-3" variant="secondary" title="Copiar Link">
-                        <FontAwesomeIcon icon={copied ? icons.faCheck : icons.faCopy} />
+                        <PanelIcon icon={copied ? LucideCheck : LucideCopy} />
                     </Button>
                 </div>
 
@@ -157,7 +157,7 @@ export default function ShareMenuModal({
                     onClick={() => setShowQr(!showQr)}
                     className="cursor-pointer text-brand text-sm font-medium mb-6 hover:underline flex items-center gap-2"
                 >
-                    <FontAwesomeIcon icon={faQrcode} />
+                    <PanelIcon icon={LucideQrCode} />
                     {showQr ? "Ocultar QR Code" : "Gerar QR Code"}
                 </button>
 
