@@ -17,7 +17,7 @@ import { metaCommerceData, type TrackMetaFunnelEvent } from "@/lib/analytics/met
 
 import SearchModal from "./SearchModal";
 import ItemMediaGallery from "./ItemMediaGallery";
-import { StartingPriceLabel } from "./StartingPriceLabels";
+import { MenuDisplayPrice } from "./StartingPriceLabels";
 import { isPizzaItem, parsePizzaSettings, pricePizza } from "@/lib/pizza/pricing";
 
 type Props = {
@@ -660,8 +660,8 @@ export default function ItemModal({
                         )}
 
                         <p className="text-[18px] font-semibold 2xl:text-lg">
-                            {pizzaQuote ? <><span className="block text-xs font-normal text-[var(--im-menu-muted,#6b7280)]">Preço Final</span>{formatPrice(unitTotal)}</> : (item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><StartingPriceLabel itemId={shownItem.id} />{formatPrice(promotionPrice(item) || item.price_cents)}</span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}>{formatPrice(item.price_cents)}</span></>
-                                : <><StartingPriceLabel itemId={shownItem.id} />{formatPrice(item.price_cents)}</>
+                            {pizzaQuote ? <><span className="block text-xs font-normal text-[var(--im-menu-muted,#6b7280)]">Preço Final</span>{formatPrice(unitTotal)}</> : (item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><MenuDisplayPrice item={item} /></span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}><MenuDisplayPrice item={item} original /></span></>
+                                : <><MenuDisplayPrice item={item} /></>
                             }
                         </p>
                     </div>

@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import MenuClientPage from "./menu-client";
 import StartingPriceLabels from "./StartingPriceLabels";
+import { calculateMenuStartingPrices, type MandatoryPriceGroup } from "@/lib/menu/startingPrice";
 import {
   Category,
   Item,
@@ -227,21 +228,18 @@ export default async function Page({
     preorder_min_days: restaurantData.preorder_min_days ?? 0,
   };
 
-  // A mandatory group with more than one available price requires a starting-price label.
-  const startingPrices = query<{ id: string }>(
-    `SELECT item.id
+  // Read required groups in a single query, without changing item/cart base prices.
+  const startingPrices = query<MandatoryPriceGroup>(
+    `SELECT item.id, item.price_cents, addon_group.min_select, addon_group.max_select,
+            addon_group.allow_multiple_units, addon_group.max_per_option,
+            COALESCE(array_agg(option.price_cents) FILTER (WHERE option.id IS NOT NULL), ARRAY[]::integer[]) AS prices
      FROM public.items AS item
-     WHERE item.restaurant_id = $1 AND item.is_available IS TRUE
-       AND EXISTS (
-         SELECT 1
-         FROM public.item_subcategories AS addon_group
-         JOIN public.subitems AS option ON option.item_subcategory_id = addon_group.id
-         WHERE addon_group.item_id = item.id AND addon_group.min_select > 0 AND option.is_available IS TRUE
-         GROUP BY addon_group.id
-         HAVING MIN(COALESCE(option.price_cents, 0)) <> MAX(COALESCE(option.price_cents, 0))
-       )`,
+     JOIN public.item_subcategories AS addon_group ON addon_group.item_id = item.id
+     LEFT JOIN public.subitems AS option ON option.item_subcategory_id = addon_group.id AND option.is_available IS TRUE
+     WHERE item.restaurant_id = $1 AND item.is_available IS TRUE AND addon_group.min_select > 0
+     GROUP BY item.id, addon_group.id`,
     [restaurant.id],
-  ).then(({ rows }) => rows.map(row => row.id)).catch(error => {
+  ).then(({ rows }) => calculateMenuStartingPrices(rows)).catch(error => {
     console.error("Erro ao verificar preços dos complementos obrigatórios:", error);
     return [];
   });
@@ -272,7 +270,7 @@ export default async function Page({
     categoriesResult,
     { itemsRaw, plusActive },
     promotionsResult,
-    startingPriceItemIds,
+    startingPriceItems,
     deliveryCpfRequired,
   ] = await Promise.all([
     supabase
@@ -385,7 +383,7 @@ export default async function Page({
           `}</style>
         )}
 
-        <StartingPriceLabels items={startingPriceItemIds}>
+        <StartingPriceLabels items={startingPriceItems}>
         <MenuClientPage
           slug={slug}
           metaPixelId={metaPixelId}
