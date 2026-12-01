@@ -198,7 +198,7 @@ const reportTools = [
   ...assistantTools.filter(({ name }) => name !== "search_imenu_knowledge" && name !== "open_panel_tab"),
   tool(
     "read_report",
-    "Consultar uma seção do relatório em discussão. Use field para um campo da seção, id para um registro específico e next_offset para ler mais registros.",
+    "Consultar uma seção do relatório em discussão. Use a section indicada no resumo para cada registro. Use field para um campo da seção, id para um registro específico e next_offset para ler mais registros.",
     { section: { type: "string", enum: reportSections }, field: text, id: text, offset: { type: "integer", minimum: 0 } },
     ["section"],
   ),
@@ -367,7 +367,10 @@ function toolPage(rows: Data[], offset: number, hasMore = false) {
 }
 
 function reportSummary(report: Data, opportunityId?: string) {
-  const entries: Data[] = [...(report.opportunities || []), ...(report.review_items || [])];
+  const entries: Data[] = [
+    ...(report.opportunities || []).map((entry: Data) => ({ ...entry, section: "opportunities" })),
+    ...(report.review_items || []).map((entry: Data) => ({ ...entry, section: "review_items" })),
+  ];
   const selected = entries.find(entry => entry.id === opportunityId);
   return {
     headline: shortText(report.headline, 180),
@@ -377,12 +380,13 @@ function reportSummary(report: Data, opportunityId?: string) {
     ...(selected ? {
       selected: {
         id: selected.id,
+        section: selected.section,
         title: shortText(selected.title, 180),
         explanation: shortText(selected.explanation, 600),
         action_ids: selected.action_ids,
       },
     } : {
-      opportunities: entries.slice(0, 12).map(({ id, title }) => ({ id, title: shortText(title, 180) })),
+      opportunities: entries.slice(0, 12).map(({ id, title, section }) => ({ id, section, title: shortText(title, 180) })),
     }),
   };
 }
@@ -402,7 +406,12 @@ function reportSection(report: Data, { section, field, id, offset = 0 }: Data) {
   }
   if (Array.isArray(value)) {
     if (id !== undefined) {
-      const entry = value.find(row => id === (row.id ?? row.item_id));
+      let entry = value.find(row => id === (row.id ?? row.item_id));
+      // Opportunity discussions also include review items; recover exact IDs from the sibling section.
+      if (!entry && (section === "opportunities" || section === "review_items")) {
+        const sibling = section === "opportunities" ? "review_items" : "opportunities";
+        entry = (report[sibling] || []).find((row: Data) => row.id === id);
+      }
       if (!entry) throw new SalesError("Registro não encontrado no relatório.");
       return toolPage([entry], 0);
     }
