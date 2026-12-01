@@ -200,7 +200,8 @@ test.each([
         ]);
         expect(listSql).toContain("feedback_blast.status AS feedback_blast_status");
         expect(listSql).toContain("campaign.sender = 'support' AND campaign.message = ANY($8::text[])");
-        expect(listSql).toContain("(churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 7");
+        expect(listSql).toContain("campaign.created_at <= churn.event_at");
+        expect(listSql).not.toContain("(churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 7");
         expect(listSql).toContain("'support:bulk:support:'");
     } else {
         expect(listSql).not.toContain("feedback_blast");

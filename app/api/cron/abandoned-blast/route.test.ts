@@ -124,7 +124,7 @@ test("recovery selects only the 20 highest-GMV accounts across Plus and iMenu", 
     expect(allMessages.some(message => message.includes("Loja 1."))).toBe(false);
 });
 
-test("recovery prioritizes unblasted contacts for 60 days, then GMV within each group", async () => {
+test("activation ranks unblasted contacts for 60 days, then GMV within each group", async () => {
     const candidates = [
         { account_id: "high-blasted", restaurant_name: "High Blasted", owner_phone: "5511999990001" },
         { account_id: "low-fresh", restaurant_name: "Low Fresh", owner_phone: "5511999990002" },
@@ -136,7 +136,7 @@ test("recovery prioritizes unblasted contacts for 60 days, then GMV within each 
     };
     mockQuery.mockImplementation(async (sql: string, params: unknown[] = []) => {
         if (sql.includes("WITH first_month AS")) return { rows: [] };
-        if (sql.includes("completed AS (")) return { rows: candidates };
+        if (sql.includes("per_restaurant AS (")) return { rows: candidates };
         if (sql.includes("AS gmv_cents")) {
             return { rows: candidates.map(row => ({
                 account_id: row.account_id, gmv_cents: amounts[row.account_id],
@@ -169,6 +169,28 @@ test("recovery prioritizes unblasted contacts for 60 days, then GMV within each 
         expect.stringContaining("High Blasted"),
         expect.stringContaining("Low Blasted"),
     ]);
+});
+
+test("both churn cohorts outrank activation regardless of 60-day history or GMV", async () => {
+    const plus = { account_id: "plus", restaurant_name: "Expired Plus", owner_phone: "5511999990001" };
+    const free = { account_id: "free", restaurant_name: "Churned Free", owner_phone: "5511999990002", has_plus: false };
+    const activation = { account_id: "activation", restaurant_name: "Fresh Activation", owner_phone: "5511999990003" };
+    mockQuery.mockImplementation(async (sql: string) => {
+        if (sql.includes("WITH churn_bounds AS")) return { rows: [plus] };
+        if (sql.includes("completed AS (")) return { rows: [free] };
+        if (sql.includes("per_restaurant AS (")) return { rows: [activation] };
+        if (sql.includes("AS gmv_cents")) return { rows: [
+            { account_id: plus.account_id, gmv_cents: 100 },
+            { account_id: free.account_id, gmv_cents: 200 },
+            { account_id: activation.account_id, gmv_cents: 100000 },
+        ] };
+        if (sql.includes("FROM blast_contacts")) return { rows: [{ phone: plus.owner_phone }, { phone: free.owner_phone }] };
+        if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: 18 }] };
+        return { rows: [] };
+    });
+    expect(await (await GET(request())).json()).toMatchObject({ queued: 2, eligible: 3 });
+    expect(mockBlast.mock.calls.flatMap(([arg]) => arg.recipients.map((row: { phone: string }) => row.phone)).sort())
+        .toEqual([plus.owner_phone, free.owner_phone].sort());
 });
 
 test("Plus forecast and enqueue use expiry eligibility even if feedback is also queued for the phone", async () => {

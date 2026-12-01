@@ -263,7 +263,7 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
            AND orders.created_at >= NOW() - INTERVAL '30 days'
          GROUP BY 1`, [accounts]
         ) : { rows: [] },
-        // Mirror the shared recovery history, but use 60 days for ranking only.
+        // Use the 60-day ranking preference only for activation blasts.
         // First-month Plus feedback does not count as a recovery blast.
         candidatePhones.length ? query<{ phone: string }>(
             `WITH feedback_campaigns AS (
@@ -295,9 +295,11 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
     const ranked = plans.flatMap((plan, priority) => plan.rows.map(row => ({
         ...row, kind: plan.kind, priority, template: plan.message,
         gmv: gmvByAccount.get(row.account_id) || 0,
+        activation: plan.kind === "single_day" || plan.kind === "no_first_order",
         blastedWithin60d: blastedRecently.has(normalizeBlastPhone(row.owner_phone || "") || ""),
     }))).sort((a, b) =>
-        Number(a.blastedWithin60d) - Number(b.blastedWithin60d) ||
+        Number(a.activation) - Number(b.activation) ||
+        Number(a.activation && a.blastedWithin60d) - Number(b.activation && b.blastedWithin60d) ||
         b.gmv - a.gmv || a.priority - b.priority || a.account_id.localeCompare(b.account_id)
     );
     const seenAccounts = new Set<string>();

@@ -225,8 +225,7 @@ function churnBlastJoin(templatesParam: number, patternsParam?: number): string 
         FROM support_blast_campaigns campaign
         WHERE ${feedback
             ? `campaign.sender = 'support' AND campaign.message = ANY($${templatesParam}::text[])
-              AND (campaign.created_at AT TIME ZONE 'America/Sao_Paulo')::date =
-                  (churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 7`
+              AND campaign.created_at <= churn.event_at`
             : `campaign.sender = 'blast'
               AND regexp_replace(BTRIM(campaign.message), '\\s+', ' ', 'g') = ANY($${templatesParam}::text[])`}
     ), history AS (
