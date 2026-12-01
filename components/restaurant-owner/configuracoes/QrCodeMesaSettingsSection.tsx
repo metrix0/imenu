@@ -25,7 +25,7 @@ import Loader from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
 import { captureQrTableEvent } from "@/lib/qr-table/analytics";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
-import { isPromoQrDate, PROMO_QR_CODE, PROMO_QR_PRICE_CENTS, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
+import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
 type Addon = {
     id: string;
     restaurant_id: string;
@@ -194,6 +194,21 @@ export default function QrCodeMesaSettingsSection({
 }) {
     const [billing, setBilling] = useState<BillingPayload | null>(null);
     const [loading, setLoading] = useState(true);
+    const normalizedCoupon = coupon?.trim().toUpperCase() || "";
+    const supportCoupon = normalizedCoupon.startsWith("SUPPORT-");
+    const verificationKey = restaurantId + ":" + normalizedCoupon;
+    const [couponVerification, setCouponVerification] = useState<{ key: string; valid: boolean } | null>(null);
+
+    useEffect(() => {
+        if (!supportCoupon || !restaurantId) return;
+        const controller = new AbortController();
+        const params = new URLSearchParams({ restaurantId, coupon: normalizedCoupon });
+        void qrTableAuthenticatedFetch("/api/ia-plus/coupon?" + params, { cache: "no-store", signal: controller.signal })
+            .then(async response => response.ok && (await response.json()).valid === true)
+            .catch(() => false)
+            .then(valid => { if (!controller.signal.aborted) setCouponVerification({ key: verificationKey, valid }); });
+        return () => controller.abort();
+    }, [supportCoupon, restaurantId, normalizedCoupon, verificationKey]);
     const plusPageExposureRef = usePlusExposure("plus_page", presentation === "plans" && !loading);
     const [salesOpen, setSalesOpen] = useState(false);
     const [iaPlusOpen, setIaPlusOpen] = useState(false);
@@ -323,16 +338,19 @@ export default function QrCodeMesaSettingsSection({
     const addon = qrBilling?.addon || null;
     const active = true;
     const iaPlusActive = billing?.addons.some(item => item.addon.product_key === "ia_plus" && item.active) === true;
-    const promoQr = coupon?.trim().toUpperCase() === PROMO_QR_CODE;
+    const promoQr = normalizedCoupon === PROMO_QR_CODE;
+    const supportIssuedAt = parseSupportCoupon(normalizedCoupon)?.issuedAt;
+    const checkingCoupon = supportCoupon && couponVerification?.key !== verificationKey;
+    const verifiedSupport = supportCoupon && couponVerification?.key === verificationKey && couponVerification.valid;
     const plusHistory = billing?.addons.find(item => item.addon.product_key === "ia_plus");
-    const eligiblePromo = promoQr && isPromoQrDate() && !loading && billing !== null &&
-        !plusHistory?.active && !plusHistory?.payments.some(p => p.amount_cents === PROMO_QR_PRICE_CENTS && ["APPROVED", "COMPLETED", "CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(p.status.toUpperCase()));
-    const appliedCoupon = eligiblePromo ? PROMO_QR_CODE : undefined;
+    const eligiblePromo = ((promoQr && isPromoQrDate()) || verifiedSupport) && !loading && billing !== null &&
+        !plusHistory?.active && !plusHistory?.payments.some(p => p.amount_cents === getCouponPriceCents(normalizedCoupon) && (supportIssuedAt === undefined || Date.parse(p.paid_at || p.created_at) >= supportIssuedAt) && ["APPROVED", "COMPLETED", "CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(p.status.toUpperCase()));
+    const appliedCoupon = eligiblePromo ? normalizedCoupon : undefined;
     const cancelBilling =
         billing?.addons.find((item) => item.addon.id === cancelAddonId) || null;
     const cancelAddon = cancelBilling?.addon || null;
     const BillingContainer = presentation === "plans" ? "section" : Card;
-    const productCards = loading ? (
+    const productCards = loading || checkingCoupon ? (
         <div className="flex justify-center py-10">
             <Loader />
         </div>
@@ -343,7 +361,7 @@ export default function QrCodeMesaSettingsSection({
             qrActive={active}
             qrIncluded={iaPlusActive}
             onLearnMore={openSales}
-            extraCard={<IaPlusProductCard presentation={presentation} active={iaPlusActive} promo={Boolean(appliedCoupon)} onLearnMore={() => setIaPlusOpen(true)} />}
+            extraCard={<IaPlusProductCard presentation={presentation} active={iaPlusActive} coupon={appliedCoupon} onLearnMore={() => setIaPlusOpen(true)} />}
         />
     );
 
@@ -364,6 +382,11 @@ export default function QrCodeMesaSettingsSection({
                     ) : (
                         <>O cupom PROMOQR é válido até 27/11/2026</>
                     )}
+                </div>
+            )}
+            {supportCoupon && !loading && couponVerification?.key === verificationKey && (
+                <div role="status" className="mb-5 rounded-xl border border-brand/20 bg-brand/5 px-4 py-3 text-sm text-gray-700">
+                    {eligiblePromo ? <><strong className="text-brand">Cupom aplicado!</strong> Primeiro mês do iMenu Plus por <strong>{getCouponPriceLabel(appliedCoupon)}</strong> ({getCouponDiscount(appliedCoupon)}% de desconto), via Pix.</> : "Este cupom não está disponível para seu restaurante."}
                 </div>
             )}
             <QrCodeMesaSalesModal

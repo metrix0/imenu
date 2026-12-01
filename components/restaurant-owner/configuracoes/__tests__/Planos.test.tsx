@@ -65,7 +65,7 @@ const fixtures = {
 };
 afterEach(() => jest.restoreAllMocks());
 
-function renderBilling(payload: typeof fixtures[keyof typeof fixtures], wholePage = false, coupon?: string) {
+function renderBilling(payload: typeof fixtures[keyof typeof fixtures], wholePage = false, coupon?: string, verified?: boolean) {
     const state = jest.spyOn(React, "useState");
     // SSR does not run the authenticated load effect; seed only its existing state.
     if (wholePage) {
@@ -74,6 +74,7 @@ function renderBilling(payload: typeof fixtures[keyof typeof fixtures], wholePag
     }
     state.mockImplementationOnce(() => [payload, jest.fn()] as never);
     state.mockImplementationOnce(() => [false, jest.fn()] as never);
+    if (verified !== undefined) state.mockImplementationOnce(() => [{ key: "fixture:" + coupon, valid: verified }, jest.fn()] as never);
     return renderToStaticMarkup(<PanelAppearance>{wholePage ? <PlanosPage /> :
         <QrCodeMesaSettingsSection restaurantId="fixture" showHeader={false} presentation="plans" coupon={coupon} />}</PanelAppearance>);
 }
@@ -186,4 +187,15 @@ test.each(Object.entries(fixtures))("render the actual plans page for visual QA:
         mkdirSync(process.env.PLANS_VISUAL_DIR, { recursive: true });
         writeFileSync(join(process.env.PLANS_VISUAL_DIR, name + ".html"), html);
     }
+});
+
+test("verified support coupon displays the signed discount and invalid coupons do not", () => {
+    const coupon = "SUPPORT-20-1798747200-" + "A".repeat(64);
+    const valid = renderBilling(fixtures.empty, false, coupon, true);
+    expect(valid).toContain("Cupom aplicado!");
+    expect(valid).toContain("39,99");
+    expect(valid).toContain("20% de desconto");
+    expect(renderBilling(fixtures.empty, false, coupon, false)).toContain("Este cupom não está disponível para seu restaurante.");
+    expect(renderBilling(fixtures.empty, false, coupon, false)).not.toContain("39,99");
+    expect(renderBilling(fixtures.active, false, coupon, true)).not.toContain("Cupom aplicado!");
 });

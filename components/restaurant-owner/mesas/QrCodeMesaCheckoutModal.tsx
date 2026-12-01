@@ -1,6 +1,6 @@
 "use client";
 import { IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
-import { PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
+import { getCouponDiscount, getCouponPriceLabel, PROMO_QR_CODE } from "@/lib/addons/promoQr";
 
 import { useCallback, useEffect } from "react";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
@@ -147,16 +147,18 @@ export default function QrCodeMesaCheckoutModal({
         [renewal, restaurantId, productKey]
     );
 
-    const discounted = coupon === PROMO_QR_CODE && !renewal;
+    const discount = getCouponDiscount(coupon);
+    const discounted = discount !== null && !renewal;
+    const couponLabel = coupon === PROMO_QR_CODE ? "Cupom PROMOQR" : "Cupom";
     const checkoutProps = {
         onClose,
         product: discounted ? {
             ...PLUS_PAYMENT_PRODUCT,
-            priceLabel: PROMO_QR_PRICE_LABEL,
-            pixNotice: "Cupom PROMOQR: 50% de desconto no primeiro mês. O Pix não renova automaticamente; próximas compras custam R$ 49,99.",
+            priceLabel: getCouponPriceLabel(coupon)!,
+            pixNotice: `${couponLabel}: ${discount}% de desconto no primeiro mês. O Pix não renova automaticamente; próximas compras custam ${IA_PLUS_PRICE_LABEL}.`,
         } : PLUS_PAYMENT_PRODUCT,
         originalPriceLabel: discounted ? IA_PLUS_PRICE_LABEL : undefined,
-        promoLabel: discounted ? "Cupom PROMOQR (-50%) · somente Pix" : undefined,
+        promoLabel: discounted ? `${couponLabel} (-${discount}%) · somente Pix` : undefined,
         pixOnly: discounted,
         onBack,
         startPayment,

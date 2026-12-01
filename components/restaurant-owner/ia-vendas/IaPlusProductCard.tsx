@@ -2,9 +2,10 @@
 
 import MenuProductCard from "@/components/restaurant-owner/mesas/MenuProductCard";
 import { IA_PLUS_PRICE_LABEL, IA_PLUS_BENEFITS, IA_PLUS_BONUSES } from "@/lib/addons/products";
-import { PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
+import { getCouponPriceLabel } from "@/lib/addons/promoQr";
 
-export default function IaPlusProductCard({ active, onLearnMore, presentation = "default", promo = false, actionLabel }: { active: boolean; onLearnMore: () => void; presentation?: "default" | "plans"; promo?: boolean; actionLabel?: string }) {
+export default function IaPlusProductCard({ active, onLearnMore, presentation = "default", coupon, actionLabel }: { active: boolean; onLearnMore: () => void; presentation?: "default" | "plans"; coupon?: string; actionLabel?: string }) {
+    const promoPrice = getCouponPriceLabel(coupon);
     return (
         <MenuProductCard
             presentation={presentation}
@@ -14,9 +15,9 @@ export default function IaPlusProductCard({ active, onLearnMore, presentation = 
             name="iMenu Plus"
             logo="/logos/PlusCombinationMarkLogo_Brand.png"
             description="Venda mais com iMenu Plus."
-            priceLabel={promo ? PROMO_QR_PRICE_LABEL : IA_PLUS_PRICE_LABEL}
-            originalPriceLabel={promo ? IA_PLUS_PRICE_LABEL : undefined}
-            priceSuffix={promo ? "1º mês via Pix" : undefined}
+            priceLabel={promoPrice ?? IA_PLUS_PRICE_LABEL}
+            originalPriceLabel={promoPrice ? IA_PLUS_PRICE_LABEL : undefined}
+            priceSuffix={promoPrice ? "1º mês via Pix" : undefined}
             features={IA_PLUS_BENEFITS.map((benefit) => benefit.title)}
             featureDetails={presentation === "plans" ? IA_PLUS_BENEFITS : undefined}
             bonuses={IA_PLUS_BONUSES.map((bonus) => bonus.title)}

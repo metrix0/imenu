@@ -25,6 +25,7 @@ import Input from "@/components/ui/Input";
 import { PageLoader } from "@/components/ui/Loader";
 import DevDialog from "./DevDialog";
 import SupportBlacklistDialog from "./SupportBlacklistDialog";
+import SupportCouponDialog from "./SupportCouponDialog";
 import DevPage from "./DevPage";
 import Badge from "@/components/ui/Badge";
 import styles from "./dashboard.module.css";
@@ -210,6 +211,7 @@ function WhatsAppConnectionCard({
 const ALLOWED_DEV_EMAIL = "joaovralmeida@hotmail.com";
 export default function SupportSection({ section = "support" }: { section?: "support" | "blast" | "legacy" }) {
     const router = useRouter();
+    const [couponOpen, setCouponOpen] = useState(false);
     const { openProfile, openConversation } = useDevProfile();
     const [accessState, setAccessState] =
         useState<AccessState>("checking");
@@ -696,7 +698,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
     const selectedBulkConnection =
         bulkSender === "blast" ? blastConnection : connection;
 
-    return (<DevPage title={section === "blast" ? "Blast" : "Support"} compactActions={section !== "support"} actions={section !== "support" ? <Button onClick={()=>setComposeOpen(true)}><Send size={16} aria-hidden="true" className="mr-2"/>Envio em massa</Button> : undefined}>
+    return (<DevPage title={section === "blast" ? "Blast" : "Support"} compactActions={section !== "support"} actions={section !== "support" ? <Button onClick={()=>setComposeOpen(true)}><Send size={16} aria-hidden="true" className="mr-2"/>Envio em massa</Button> : <Button onClick={() => setCouponOpen(true)}>Gerar cupom</Button>}>
+                {couponOpen && <SupportCouponDialog onClose={() => setCouponOpen(false)} />}
                 {error && (
                     <Card className="border-red-200 bg-red-50">
                         <p className="text-sm text-red-700">{error}</p>

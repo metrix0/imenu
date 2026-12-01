@@ -1,6 +1,7 @@
 import type { AddonProduct } from "@/lib/addons/products";
 import { rememberAffiliateReferral } from "@/lib/analytics/affiliateAttribution";
-import { isPromoQrDate, PROMO_QR_CODE, PROMO_QR_PRICE_CENTS } from "@/lib/addons/promoQr";
+import { getCouponDiscount, getCouponPriceCents, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE } from "@/lib/addons/promoQr";
+import { verifySupportCoupon } from "@/lib/addons/supportCoupon";
 import { createMercadoPagoPixCharge, getMercadoPagoPixPayment, isMercadoPagoPixFailureStatus, MercadoPagoPixApiError } from "@/lib/payments/mercadoPagoPix";
 import { activateMercadoPagoQrTablePrepaid, saveMercadoPagoQrTablePayment, setMercadoPagoQrTablePending } from "@/lib/qr-table/mercadoPagoBilling";
 import { createHash } from "node:crypto";
@@ -279,7 +280,11 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
         const paymentMethod = body.paymentMethod;
         const renew = body.renew === true;
         const coupon = String(body.coupon || "").trim().toUpperCase();
-        const wantsPromo = coupon === PROMO_QR_CODE;
+        const wantsPromo = getCouponDiscount(coupon) !== null;
+        const matchesCouponReference = (reference?: string | null) => {
+            const code = reference?.split(":")[2];
+            return wantsPromo ? code === coupon : getCouponDiscount(code) === null;
+        };
         if (coupon && !wantsPromo) {
             return NextResponse.json({ error: "Cupom inválido." }, { status: 400 });
         }
@@ -310,12 +315,13 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
 
         const owner = await requireRestaurantOwner(request, restaurantId);
         if (wantsPromo) {
-            if (product.key !== "ia_plus" || renew || !isPromoQrDate()) {
+            if (product.key !== "ia_plus" || renew || !(coupon === PROMO_QR_CODE ? isPromoQrDate() : verifySupportCoupon(coupon, restaurantId))) {
                 return NextResponse.json({ error: "Este cupom não está disponível." }, { status: 400 });
             }
             if (paymentMethod !== "pix") {
-                return NextResponse.json({ error: "A promoção PROMOQR é válida somente para pagamento via Pix." }, { status: 400 });
+                return NextResponse.json({ error: "O cupom é válido somente para pagamento via Pix." }, { status: 400 });
             }
+            const supportIssuedAt = parseSupportCoupon(coupon)?.issuedAt;
             const eligible = await query<{ eligible: boolean }>(`
                 SELECT NOT EXISTS (
                     SELECT 1 FROM public.restaurant_addons plus
@@ -327,16 +333,17 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
                             SELECT 1 FROM public.restaurant_addon_payments payment
                             WHERE payment.addon_id = plus.id
                               AND payment.amount_cents = $2
+                              ${supportIssuedAt !== undefined ? "AND COALESCE(payment.paid_at, payment.created_at) >= $3::timestamptz" : ""}
                               AND UPPER(payment.status) IN ('APPROVED','COMPLETED','CONFIRMED','RECEIVED','RECEIVED_IN_CASH')
                         )
                       )
                 ) AS eligible
-            `, [restaurantId, PROMO_QR_PRICE_CENTS]);
+            `, [restaurantId, getCouponPriceCents(coupon), ...(supportIssuedAt !== undefined ? [new Date(supportIssuedAt).toISOString()] : [])]);
             if (eligible.rows[0]?.eligible !== true) {
                 return NextResponse.json({ error: "Este cupom só pode ser usado uma vez e exige que o iMenu Plus esteja inativo." }, { status: 403 });
             }
         }
-        const expectedPriceCents = wantsPromo ? PROMO_QR_PRICE_CENTS : product.priceCents;
+        const expectedPriceCents = wantsPromo ? getCouponPriceCents(coupon)! : product.priceCents;
         if (product.key === "ia_plus" && !renew) await rememberAffiliateReferral(request, owner.user.id);
         const addon = await prepareAddon(restaurantId, source, product);
         const hasAccess = hasQrTableAccess(addon);
@@ -373,17 +380,17 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
             if (payment && (isMercadoPagoPixFailureStatus(payment.status) ||
                 (payment.status === "approved" && addon.mercadopago_order_status === "APPROVED") ||
                 Math.round(payment.amount * 100) !== expectedPriceCents ||
-                Boolean(payment.externalReference?.includes(`:${PROMO_QR_CODE}:`)) !== wantsPromo)) payment = null;
+                !matchesCouponReference(payment.externalReference))) payment = null;
             if (!payment) {
                 // Retrying the same billing cycle must recover the same charge,
                 // including when the API succeeded but saving its ID failed.
                 const cycle = createHash("sha256").update(`${addon.id}:${addon.mercadopago_order_id || addon.payzu_payment_id || "initial"}`).digest("hex").slice(0, 16);
-                const reference = `${product.referencePrefix}:${addon.id}:${wantsPromo ? `${PROMO_QR_CODE}:` : ""}${cycle}`;
+                const reference = `${product.referencePrefix}:${addon.id}:${wantsPromo ? `${coupon}:` : ""}${cycle}`;
                 payment = await createMercadoPagoPixCharge({
                     amount: expectedPriceCents / 100,
                     notificationUrl: `${origin}/api/webhooks/mercadopago`,
                     externalReference: reference,
-                    idempotencyKey: reference,
+                    idempotencyKey: coupon.startsWith("SUPPORT-") ? createHash("sha256").update(reference).digest("hex") : reference,
                     payerEmail:
                         owner.user.email?.trim() ||
                         `qr_table_${addon.id}@fake.com`,
@@ -392,7 +399,7 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
             }
             if (payment.paymentMethodId !== "pix" || Math.round(payment.amount * 100) !== expectedPriceCents ||
                 !payment.externalReference?.startsWith(`${product.referencePrefix}:${addon.id}:`) ||
-                Boolean(payment.externalReference?.includes(`:${PROMO_QR_CODE}:`)) !== wantsPromo) {
+                !matchesCouponReference(payment.externalReference)) {
                 throw new Error("Cobrança Mercado Pago divergente do pagamento solicitado.");
             }
             await setMercadoPagoQrTablePending({ addonId: addon.id, paymentId: payment.id,
