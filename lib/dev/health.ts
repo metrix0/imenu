@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { query } from "@/lib/database/sql";
+import { hasIMenuPlusAccess } from "@/lib/addons/access";
 
 export const INTEGRATIONS = [
     { id: "asaas", name: "Asaas", priority: 1 },
@@ -133,6 +134,64 @@ export async function resolveDevIncident(incidentKey: string) {
             [incidentKey]
         );
     } catch { /* Monitoring must be non-disruptive. */ }
+}
+
+
+export const IMAGE_GENERATION_FAILURE_OPERATION = "Vendas IA: falha na geração de imagem";
+export const IMAGE_GENERATION_FAILURE_THRESHOLD = 3;
+
+// Record every real generation failure, including failures in otherwise successful chats.
+// Plus alarms are per restaurant; platform alarms count all failures over a rolling hour.
+export async function recordImageGenerationFailure(restaurant: string, error: unknown): Promise<void> {
+    if (!isProductionAlertRuntime()) return;
+    try {
+        const reason = (error instanceof Error ? error.message : String(error)).slice(0, 500);
+        const detail = `Restaurante ID: ${restaurant}\nErro: ${reason}`;
+        const hour = Math.floor(Date.now() / 3_600_000);
+        await recordDevAlert({
+            source: "openai",
+            title: "Falha na geração de imagem",
+            message: detail,
+            severity: "info",
+            trigger: "none",
+            operation: IMAGE_GENERATION_FAILURE_OPERATION,
+        });
+        const results = await Promise.allSettled([
+            (async () => {
+                if (!await hasIMenuPlusAccess(restaurant)) return;
+                await recordDevAlert({
+                    source: "openai",
+                    title: "ALARM TRIGGER - iMenu Plus: falha na geração de imagem",
+                    message: detail,
+                    severity: "critical",
+                    trigger: "alarm",
+                    operation: "Vendas IA: imagem Plus",
+                    deliveryKey: `openai:image:plus:${restaurant}:${hour}`,
+                });
+            })(),
+            (async () => {
+                const result = await query<{ total: number }>(
+                    "SELECT COUNT(*)::int AS total FROM public.dev_alerts WHERE source='openai' AND operation=$1 AND severity='info' AND created_at >= NOW() - INTERVAL '1 hour'",
+                    [IMAGE_GENERATION_FAILURE_OPERATION]
+                );
+                const total = Number(result.rows[0]?.total || 0);
+                if (total < IMAGE_GENERATION_FAILURE_THRESHOLD) return;
+                await recordDevAlert({
+                    source: "openai",
+                    title: "ALARM TRIGGER - iMenu: falhas recorrentes na geração de imagens",
+                    message: `${total} falhas na geração de imagens na última hora.\n${detail}`,
+                    severity: "critical",
+                    trigger: "alarm",
+                    operation: "Vendas IA: falhas acumuladas de imagem",
+                    deliveryKey: `openai:image:aggregate:${hour}`,
+                });
+            })(),
+        ]);
+        if (results.some(result => result.status === "rejected"))
+            console.error("[IMAGE_GENERATION_MONITOR] Falha ao verificar alarmes.");
+    } catch {
+        console.error("[IMAGE_GENERATION_MONITOR] Não foi possível registrar a falha.");
+    }
 }
 
 export const GEMINI_FALLBACK_OPERATION = "Importação de cardápio: fallback OpenAI";

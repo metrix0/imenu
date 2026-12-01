@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { query } from "@/lib/database/sql";
-import { recordDevAlert, recordGeminiMenuFallback, recordIntegrationProbe, resolveDevIncident } from "../health";
+import { recordDevAlert, recordGeminiMenuFallback, recordImageGenerationFailure, recordIntegrationProbe, resolveDevIncident, IMAGE_GENERATION_FAILURE_OPERATION } from "../health";
 
 jest.mock("@/lib/database/sql", () => ({
     query: jest.fn().mockResolvedValue({rows:[{id:"unit-alert"}],rowCount:1}),
@@ -151,4 +151,77 @@ test("CNEFE recovery closes the critical incident", async () => {
     });
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("resolved_at=NOW()"), ["integration:ibge"]);
     expect(global.fetch).not.toHaveBeenCalled();
+});
+
+function imageMonitoringQueries(total: number, plus: boolean, suppressAlarm = false) {
+    mockQuery.mockImplementation(async (sql: string, params: unknown[]) => {
+        if (sql.includes("COUNT(*)::int AS total")) return { rows: [{ total }] };
+        if (sql.includes("FROM public.restaurant_addons")) return { rows: plus ? [{ status: "active" }] : [] };
+        if (suppressAlarm && sql.includes("INSERT INTO public.dev_alerts") && params[4] === "alarm") return { rows: [] };
+        return { rows: [{ id: "unit-alert" }], rowCount: 1 };
+    });
+}
+
+test("first free image failure is recorded without ringing", async () => {
+    imageMonitoringQueries(1, false);
+    await recordImageGenerationFailure("free-restaurant", new Error("HTTP 400 unsupported input_fidelity"));
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"),
+        expect.arrayContaining(["openai", "info", "none", IMAGE_GENERATION_FAILURE_OPERATION]));
+    expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test("third failure across restaurants raises a platform alarm", async () => {
+    imageMonitoringQueries(3, false);
+    await recordImageGenerationFailure("free-restaurant", new Error("HTTP 400"));
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INTERVAL '1 hour'"), [IMAGE_GENERATION_FAILURE_OPERATION]);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect((global.fetch as jest.Mock).mock.calls[0][1]).toMatchObject({
+        headers: { Priority: "5", Title: expect.stringContaining("ALARM TRIGGER") },
+        body: expect.stringContaining("3 falhas"),
+    });
+});
+
+test("first Plus image failure raises a restaurant-specific alarm", async () => {
+    imageMonitoringQueries(1, true);
+    await recordImageGenerationFailure("plus-restaurant", new Error("HTTP 400"));
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect((global.fetch as jest.Mock).mock.calls[0][1]).toMatchObject({
+        headers: { Priority: "5", Title: expect.stringContaining("iMenu Plus") },
+        body: expect.stringContaining("plus-restaurant"),
+    });
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (fingerprint)"),
+        expect.arrayContaining([expect.stringMatching(/^openai:image:plus:plus-restaurant:/)]));
+});
+
+test("Plus and aggregate image alarms have independent persistent deduplication keys", async () => {
+    imageMonitoringQueries(3, true);
+    await recordImageGenerationFailure("plus-restaurant", new Error("HTTP 400"));
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    const keys = mockQuery.mock.calls.filter(([sql, params]) =>
+        sql.includes("INSERT INTO public.dev_alerts") && params[4] === "alarm").map(([, params]) => params[8]);
+    expect(keys).toEqual(expect.arrayContaining([
+        expect.stringMatching(/^openai:image:plus:plus-restaurant:/),
+        expect.stringMatching(/^openai:image:aggregate:/),
+    ]));
+    imageMonitoringQueries(4, true, true);
+    (global.fetch as jest.Mock).mockClear();
+    await recordImageGenerationFailure("plus-restaurant", new Error("HTTP 400"));
+    expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test("preview image failures do not touch production alert state or send alarms", async () => {
+    deploymentEnvironment = "preview\n";
+    await recordImageGenerationFailure("plus-restaurant", new Error("HTTP 400"));
+    expect(mockQuery).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test("failure to look up Plus entitlement does not prevent the accumulated alarm", async () => {
+    imageMonitoringQueries(3, false);
+    const implementation = mockQuery.getMockImplementation()!;
+    mockQuery.mockImplementation((sql: string, params: unknown[]) => sql.includes("FROM public.restaurant_addons")
+        ? Promise.reject(new Error("DB lookup unavailable")) : implementation(sql, params));
+    await recordImageGenerationFailure("restaurant", new Error("HTTP 400"));
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect((global.fetch as jest.Mock).mock.calls[0][1].body).toContain("3 falhas");
 });
