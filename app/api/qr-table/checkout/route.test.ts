@@ -157,7 +157,7 @@ describe("restaurant-bound support coupons", () => {
     it("rejects another restaurant, tampering, expiry and recurring card", async () => {
         const coupon = createSupportCoupon("restaurant", 50, now);
         expect((await pay(coupon, { restaurantId: "other" })).status).toBe(400);
-        expect((await pay(coupon.replace(/^SC50/, "SC80"))).status).toBe(400);
+        expect((await pay(coupon.replace(/^SD50/, "SD80"))).status).toBe(400);
         expect((await pay(createSupportCoupon("restaurant", 50, now - 30 * 86400000))).status).toBe(400);
         expect((await pay(coupon, { paymentMethod: "credit_card", card: {} })).status).toBe(400);
         expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();

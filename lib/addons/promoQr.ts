@@ -13,22 +13,25 @@ export function isPromoQrDate(now = Date.now()): boolean {
     return now < END;
 }
 
-export const SUPPORT_COUPON_VALID_SECONDS = 30 * 86400;
+export const SUPPORT_COUPON_DEFAULT_DAYS = 7;
+export const SUPPORT_COUPON_MAX_DAYS = 30;
 
 // Shared display helpers. Server checkout separately verifies support coupon signatures.
 export function isSupportCoupon(coupon?: string | null): boolean {
-    return Boolean(coupon && (coupon.startsWith("SUPPORT-") || coupon.startsWith("SC")));
+    return Boolean(coupon && (coupon.startsWith("SUPPORT-") || coupon.startsWith("SC") || coupon.startsWith("SD")));
 }
 
 export function parseSupportCoupon(coupon?: string | null) {
+    const current = /^SD(\d{2})([0-9A-Z]{6})([1-9A-U])([A-F0-9]{24})$/.exec(coupon || "");
     const compact = /^SC(\d{2})([0-9A-Z]{6})([A-F0-9]{24})$/.exec(coupon || "");
     const legacy = /^SUPPORT-([1-9][0-9]?)-(\d{10})-([A-F0-9]{64})$/.exec(coupon || "");
-    const match = compact || legacy;
+    const match = current || compact || legacy;
     if (!match) return null;
     const discount = Number(match[1]);
-    const expiry = compact ? parseInt(match[2], 36) : Number(match[2]);
+    const expiry = current || compact ? parseInt(match[2], 36) : Number(match[2]);
+    const validityDays = current ? parseInt(current[3], 36) : 30;
     if (discount < 1 || discount > 98 || !Number.isSafeInteger(expiry)) return null;
-    return { discount, expiresAt: expiry * 1000, issuedAt: (expiry - SUPPORT_COUPON_VALID_SECONDS) * 1000, signature: match[3], legacy: !compact };
+    return { discount, expiresAt: expiry * 1000, issuedAt: (expiry - validityDays * 86400) * 1000, signature: current ? current[4] : match[3], version: current ? 3 : compact ? 2 : 1, validityDays };
 }
 
 export function getCouponDiscount(coupon?: string | null): number | null {

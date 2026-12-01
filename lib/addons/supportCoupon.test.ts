@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { createSupportCoupon, getPlusPixExpectedCents, verifySupportCoupon } from "./supportCoupon";
-import { getCouponDiscount, getCouponPriceCents } from "./promoQr";
+import { getCouponDiscount, getCouponPriceCents, parseSupportCoupon } from "./promoQr";
 
 const now = Date.parse("2026-12-01T12:00:00Z");
 const restaurant = "10000000-0000-4000-8000-000000000001";
@@ -15,13 +15,16 @@ afterEach(() => {
 
 test("default discount, restaurant binding and expiry", () => {
     const coupon = createSupportCoupon(restaurant, 50, now);
-    expect(coupon).toHaveLength(34);
+    expect(coupon).toHaveLength(35);
+    expect(parseSupportCoupon(coupon)?.issuedAt).toBe(now);
+    expect(parseSupportCoupon(coupon)?.expiresAt).toBe(now + 7 * 86400000);
     expect(getCouponDiscount(coupon)).toBe(50);
     expect(getCouponPriceCents(coupon)).toBe(2500);
     expect(verifySupportCoupon(coupon, restaurant, now)).toBe(true);
     expect(verifySupportCoupon(coupon, other, now)).toBe(false);
-    expect(verifySupportCoupon(coupon.replace(/^SC50/, "SC80"), restaurant, now)).toBe(false);
-    expect(verifySupportCoupon(coupon, restaurant, now + 30 * 86400000)).toBe(false);
+    expect(verifySupportCoupon(coupon.replace(/^SD50/, "SD80"), restaurant, now)).toBe(false);
+    expect(verifySupportCoupon(coupon, restaurant, now + 7 * 86400000 - 1)).toBe(true);
+    expect(verifySupportCoupon(coupon, restaurant, now + 7 * 86400000)).toBe(false);
     expect(getPlusPixExpectedCents("ia-plus:addon:" + coupon + ":cycle", restaurant)).toBe(2500);
     expect(getPlusPixExpectedCents("ia-plus:addon:" + coupon + ":cycle", other)).toBeNaN();
 });
@@ -50,4 +53,20 @@ test("old coupons and linked payments remain verifiable with their original cron
     const coupon = `SUPPORT-50-${expiry}-${sig}`;
     expect(verifySupportCoupon(coupon, restaurant, now)).toBe(true);
     expect(getPlusPixExpectedCents("ia-plus:addon:" + coupon + ":cycle", restaurant)).toBe(2500);
+});
+
+test("custom validity is signed and legacy compact coupons retain their original issuance date", () => {
+    const coupon = createSupportCoupon(restaurant, 50, now, 14);
+    expect(parseSupportCoupon(coupon)?.issuedAt).toBe(now);
+    expect(parseSupportCoupon(coupon)?.expiresAt).toBe(now + 14 * 86400000);
+    expect(verifySupportCoupon(coupon.slice(0, 10) + "7" + coupon.slice(11), restaurant, now)).toBe(false);
+    expect(() => createSupportCoupon(restaurant, 50, now, 0)).toThrow();
+    expect(() => createSupportCoupon(restaurant, 50, now, 31)).toThrow();
+    const expiry = Math.floor(now / 1000) + 30 * 86400;
+    const sig = createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY!)
+        .update(`imenu-plus-support-v2:${restaurant}:50:${expiry}`).digest("hex").slice(0, 24).toUpperCase();
+    const old = `SC50${expiry.toString(36).toUpperCase()}${sig}`;
+    expect(parseSupportCoupon(old)?.issuedAt).toBe(now);
+    expect(verifySupportCoupon(old, restaurant, now + 8 * 86400000)).toBe(true);
+    expect(getPlusPixExpectedCents("ia-plus:addon:" + old + ":cycle", restaurant)).toBe(2500);
 });
