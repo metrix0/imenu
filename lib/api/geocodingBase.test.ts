@@ -1,4 +1,4 @@
-import { fetchCoordinates, fetchAddressByCEP } from "./geocodingBase";
+import { fetchCoordinates, fetchAddressByCEP, calculateDistanceKm } from "./geocodingBase";
 import { cities, states } from "./brazilianMunicipalities";
 
 const cases = [
@@ -354,5 +354,42 @@ describe("Barretos delivery fee regressions", () => {
     ] as const)("accepts the verified house despite an empty neighborhood: %s", async (input, street, number, score, lat, lon) => {
         arcgisOnly([{ score, attributes: { Addr_type: "PointAddress", StName: street, AddNum: number, City: "Barretos", RegionAbbr: "SP", Nbrhd: "", District: "Barretos" }, location: { y: lat, x: lon } }]);
         expect(await fetchCoordinates(input)).toEqual({ latitude: lat, longitude: lon });
+    });
+});
+
+
+describe("Erechim conflicting postal fallbacks", () => {
+    const input = "Rua Reno Duvílio Viero, 660, Atlântico, Erechim - RS, 99705570, Brasil";
+    const local = { latitude: -27.6426585, longitude: -52.235901 };
+    const wrong = { latitude: -27.63461, longitude: -52.2754 };
+    const nearby = { latitude: -27.6427, longitude: -52.2358 };
+    function mockPostal(point: typeof local, district = "Atlântico") {
+        providers(url => {
+            if (url.hostname.includes("arcgis.com")) return reply({ candidates: [{
+                score: 83.35, attributes: { Addr_type: "Postal", Postal: "99705", City: "Erechim",
+                    RegionAbbr: "RS", Nbrhd: "", District: district }, location: { y: local.latitude, x: local.longitude },
+            }] });
+            if (url.hostname === "brasilapi.com.br") return reply({
+                city: "Erechim", state: "RS", street: "Rua Reno Duvílio Viero", neighborhood: "Atlântico",
+                location: { coordinates: point },
+            });
+            return reply([]);
+        });
+    }
+    it("rejects the misleading CEP point when ArcGIS confirms the neighborhood", async () => {
+        mockPostal(wrong);
+        const result = await fetchCoordinates(input);
+        expect(result).toEqual(local);
+        const distance = calculateDistanceKm(-27.6402584, -52.2972858, result.latitude, result.longitude);
+        expect(distance).toBeGreaterThan(6);
+        expect(distance).toBeLessThanOrEqual(7);
+    });
+    it("retains a CEP point agreeing with the neighborhood estimate", async () => {
+        mockPostal(nearby);
+        expect(await fetchCoordinates(input)).toEqual(nearby);
+    });
+    it("does not replace CEP coordinates with an unconfirmed neighborhood", async () => {
+        mockPostal(wrong, "Outro Bairro");
+        expect(await fetchCoordinates(input)).toEqual(wrong);
     });
 });

@@ -204,7 +204,8 @@ export async function fetchCoordinates(
         }
     };
 
-    let postalCandidate: { latitude: number; longitude: number } | null = null;
+    let postalCandidate: Coordinates | null = null;
+    let neighborhoodPostalCandidate: Coordinates | null = null;
     const arcgisInterpolation: { location?: NumberedLocation } = {};
     let requireNeighborhoodMatch = false;
     let exactNeighborhoodMismatch = false;
@@ -237,6 +238,14 @@ export async function fetchCoordinates(
                 wantedCEP && String(candidate.attributes.Postal).replace(/\D/g, "").startsWith(wantedCEP.slice(0, 5)) &&
                 position(candidate.location?.y, candidate.location?.x));
             if (postal) postalCandidate = position(postal.location.y, postal.location.x);
+            // Prefer a postal estimate that independently confirms the requested neighborhood.
+            const localPostal = candidates.find((candidate: any) =>
+                candidate.attributes?.Addr_type === "Postal" && candidate.score >= 70 &&
+                cityMatches(candidate.attributes.City) && stateMatches(candidate.attributes.RegionAbbr) &&
+                wantedCEP && String(candidate.attributes.Postal).replace(/\D/g, "").startsWith(wantedCEP.slice(0, 5)) &&
+                neighborhoodStatus(candidate.attributes.Nbrhd, candidate.attributes.District) === "match" &&
+                position(candidate.location?.y, candidate.location?.x));
+            if (localPostal) neighborhoodPostalCandidate = position(localPostal.location.y, localPostal.location.x);
             const exact = [...candidates].sort((a, b) => b.score - a.score).find((candidate: any) => {
                 const details = candidate.attributes || {};
                 const type = details.Addr_type;
@@ -397,10 +406,21 @@ export async function fetchCoordinates(
         const postal = await requestJson(`https://brasilapi.com.br/api/cep/v2/${wantedCEP}`);
         if (postal && cityMatches(postal.city) && stateMatches(postal.state)) {
             const coords = position(postal.location?.coordinates?.latitude, postal.location?.coordinates?.longitude);
-            if (coords) return coords;
+            if (coords) {
+                const local = neighborhoodPostalCandidate as Coordinates | null;
+                // Correct CEP metadata does not guarantee correct coordinates. Only override
+                // when independent neighborhood evidence disagrees substantially or metadata conflicts.
+                if (local && (neighborhoodStatus(postal.neighborhood) === "mismatch" ||
+                    (postal.street && !streetMatches(postal.street)) ||
+                    calculateDistanceKm(coords.latitude, coords.longitude, local.latitude, local.longitude) > 2)) {
+                    return local;
+                }
+                return coords;
+            }
         }
     }
 
+    if (neighborhoodPostalCandidate) return neighborhoodPostalCandidate;
     if (postalCandidate) return postalCandidate;
 
     // This final reference is bundled with the app: outages, rejected credentials,
