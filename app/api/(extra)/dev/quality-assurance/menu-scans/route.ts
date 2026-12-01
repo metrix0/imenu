@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { query } from "@/lib/database/sql";
+import { parseQualityAssuranceRange } from "@/lib/dev/qualityAssuranceRange";
 import { devPage, paged } from "@/lib/dev/pagination";
 import { MENU_SCAN_BUCKET, MENU_SCAN_BUCKET_PATH } from "@/lib/menu/scanDiagnostics";
 
@@ -29,7 +30,7 @@ const scansSql = `
                 ELSE 'awaiting_review'
             END AS status
         FROM public.menu_scan_events
-        WHERE created_at >= NOW() - INTERVAL '14 days'
+        WHERE created_at >= $3::timestamptz AND created_at < $4::timestamptz
     ), summary AS (
         SELECT COUNT(*)::int AS total,
             COUNT(*) FILTER (WHERE gemini_error IS NOT NULL AND (openai_items IS NOT NULL OR openai_error IS NOT NULL))::int AS fallback_attempts,
@@ -115,14 +116,14 @@ const scanDetailsSql = `
             LEFT JOIN storage.objects object ON object.bucket_id = '${MENU_SCAN_BUCKET}' AND object.name = file.path
         ), '[]'::jsonb) AS files
     FROM public.menu_scan_events scan
-    WHERE scan.id = $1::bigint AND scan.created_at >= NOW() - INTERVAL '14 days'
+    WHERE scan.id = $1::bigint AND scan.created_at >= $2::timestamptz AND scan.created_at < $3::timestamptz
 `;
 
-async function getScanDetails(scanId: string) {
+async function getScanDetails(scanId: string, startAt: string, endAt: string) {
     if (!/^\d{1,19}$/.test(scanId) || BigInt(scanId) > BigInt("9223372036854775807")) {
         return NextResponse.json({ error: "Scan inválido." }, { status: 400 });
     }
-    const { rows: [scan] } = await query<ScanDetails>(scanDetailsSql, [scanId]);
+    const { rows: [scan] } = await query<ScanDetails>(scanDetailsSql, [scanId, startAt, endAt]);
     if (!scan) return NextResponse.json({ error: "Scan indisponível." }, { status: 404 });
 
     const storageUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -154,11 +155,13 @@ export async function GET(request: Request) {
         if (denied) return denied;
 
         const params = new URL(request.url).searchParams;
+        const range = parseQualityAssuranceRange(params);
+        if (!range) return NextResponse.json({ error: "Período inválido." }, { status: 400 });
         const scanId = params.get("scanId");
-        if (scanId !== null) return await getScanDetails(scanId);
+        if (scanId !== null) return await getScanDetails(scanId, range.startAt, range.endAt);
 
         const page = devPage(params);
-        const { rows: [result] } = await query<ScanHistoryResult>(scansSql, [PAGE_SIZE, page * PAGE_SIZE]);
+        const { rows: [result] } = await query<ScanHistoryResult>(scansSql, [PAGE_SIZE, page * PAGE_SIZE, range.startAt, range.endAt]);
         return NextResponse.json({
             restaurantsTried: result.restaurants_tried,
             restaurantsTracked: result.restaurants_tracked,

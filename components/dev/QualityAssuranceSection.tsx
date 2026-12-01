@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { DateRange } from "@/lib/utils/dateRange";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip } from "chart.js";
 import { Line } from "react-chartjs-2";
 import { faCircleInfo, faCopy, faArrowRightArrowLeft } from "@fortawesome/free-solid-svg-icons";
@@ -113,7 +114,7 @@ type OpenAiCosts =
     | {
         status: "ok";
         period: { start: string; end: string; days: number };
-        averageDaily7dUsd: number;
+        averageDailyUsd: number;
         usdBrlRate: number;
         totalUsd: number;
         daily: { date: string; usd: number }[];
@@ -158,7 +159,8 @@ const attemptLabel: Record<string, string> = {
     completed: "Sem relatório válido", running: "Em andamento", failed: "Falhou", pending: "Pendente",
 };
 
-export default function QualityAssuranceSection() {
+export default function QualityAssuranceSection({ range }: { range: DateRange }) {
+    const rangeQuery = new URLSearchParams(range).toString();
     const [page, setPage] = useState(0);
     const [missingPage, setMissingPage] = useState(0);
     const [scanPage, setScanPage] = useState(0);
@@ -176,32 +178,33 @@ export default function QualityAssuranceSection() {
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true);
-        void devJson<QualityAssurance>("/api/dev/quality-assurance?page=" + page, { signal: controller.signal })
+        void devJson<QualityAssurance>("/api/dev/quality-assurance?page=" + page + "&" + rangeQuery, { signal: controller.signal })
             .then(result => { setData(result); setError(""); })
             .catch(caught => { if (!controller.signal.aborted) setError(caught.message); })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
-    }, [page]);
+    }, [page, rangeQuery]);
 
     useEffect(() => {
         const controller = new AbortController();
         setScanLoading(true);
         setScanError(false);
-        void devJson<MenuScans>("/api/dev/quality-assurance/menu-scans?page=" + scanPage, { signal: controller.signal })
+        void devJson<MenuScans>("/api/dev/quality-assurance/menu-scans?page=" + scanPage + "&" + rangeQuery, { signal: controller.signal })
             .then(result => { if (!controller.signal.aborted) setScans(result); })
             .catch(() => { if (!controller.signal.aborted) setScanError(true); })
             .finally(() => { if (!controller.signal.aborted) setScanLoading(false); });
         return () => controller.abort();
-    }, [scanPage]);
+    }, [scanPage, rangeQuery]);
 
     useEffect(() => {
         const controller = new AbortController();
-        void devJson<OpenAiCosts>("/api/dev/quality-assurance/costs", { signal: controller.signal })
+        void devJson<OpenAiCosts>("/api/dev/quality-assurance/costs?" + rangeQuery, { signal: controller.signal })
             .then(result => {
+                if (controller.signal.aborted) return;
                 // A partial/stale API response must not display R$ NaN.
                 if (result.status === "ok" &&
                     (!Number.isFinite(result.usdBrlRate) || result.usdBrlRate <= 0 ||
-                     !Number.isFinite(result.averageDaily7dUsd) || !Number.isFinite(result.totalUsd))) {
+                     !Number.isFinite(result.averageDailyUsd) || !Number.isFinite(result.totalUsd))) {
                     setCosts({ status: "unavailable" });
                     return;
                 }
@@ -211,7 +214,7 @@ export default function QualityAssuranceSection() {
                 if (!controller.signal.aborted) setCosts({ status: "unavailable" });
             });
         return () => controller.abort();
-    }, []);
+    }, [rangeQuery]);
 
     const openRestaurant = (restaurantId: string, restaurantName: string) =>
         openProfile({ id: restaurantId, name: restaurantName });
@@ -228,7 +231,7 @@ export default function QualityAssuranceSection() {
                 <div>
                     <dt>Potencial médio (não zero)</dt>
                     <dd>{data.summary.averagePotentialCents === null ? "—" : formatCurrencyFromCents(data.summary.averagePotentialCents)}</dd>
-                    <p>Último relatório de {formatCount(data.summary.restaurantsWithPotential)} restaurantes · 30 dias</p>
+                    <p>Último relatório de {formatCount(data.summary.restaurantsWithPotential)} restaurantes · Período selecionado</p>
                 </div>
                 <div>
                     <dt>Tempo médio até a primeira análise após o Plus</dt>
@@ -237,15 +240,15 @@ export default function QualityAssuranceSection() {
                 </div>
                 <div>
                     <dt>Gasto médio diário OpenAI</dt>
-                    <dd>{costs?.status === "ok" ? formatBrl(costs.averageDaily7dUsd * costs.usdBrlRate) : "—"}</dd>
+                    <dd>{costs?.status === "ok" ? formatBrl(costs.averageDailyUsd * costs.usdBrlRate) : "—"}</dd>
                     <p>
-                        7 dias completos ({costs?.status === "ok" ? formatBrl(costs.averageDaily7dUsd * 7 * costs.usdBrlRate) : "—"}) · 1 USD = {costs?.status === "ok" ? formatBrl(costs.usdBrlRate) : "—"}
+                        {costs?.status === "ok" ? costs.period.days : "—"} dias (UTC) ({costs?.status === "ok" ? formatBrl(costs.totalUsd * costs.usdBrlRate) : "—"}) · 1 USD = {costs?.status === "ok" ? formatBrl(costs.usdBrlRate) : "—"}
                     </p>
                 </div>
             </dl>
             <section className={`${styles.tableSection} ${styles.fitTable}`}>
                 <h2>Análises Vendas IA <span className="font-normal text-gray-500">({data.analyses.total})</span></h2>
-                <p className="mb-4 text-xs text-gray-500">Últimos 90 dias · GMV registrado no relatório, sem frete. Uma linha por análise concluída.</p>
+                <p className="mb-4 text-xs text-gray-500">GMV registrado no relatório, sem frete. Uma linha por análise concluída.</p>
                 <div>
                     <PagedTable data={data.analyses} loading={loading} onPage={setPage}
                         rowKey={row => row.id}
@@ -293,7 +296,7 @@ export default function QualityAssuranceSection() {
                                 <dt className="flex items-center gap-1">
                                     Taxa de sucesso por restaurante
                                     <InfoTooltip size="medium" showOnClick portal
-                                        text="Entre os restaurantes com scan rastreado nos últimos 14 dias, conta quem visualizou o resultado e adicionou pelo menos um produto na mesma tentativa. Cada restaurante conta uma vez.">
+                                        text="Entre os restaurantes com scan rastreado no período selecionado, conta quem visualizou o resultado e adicionou pelo menos um produto na mesma tentativa. Cada restaurante conta uma vez.">
                                         <button type="button" aria-label="Informações sobre a taxa de sucesso"
                                             className="inline-flex h-6 w-6 items-center justify-center text-gray-400 hover:text-brand">
                                             <PanelIcon icon={faCircleInfo} className="h-3.5 w-3.5" />
@@ -310,7 +313,7 @@ export default function QualityAssuranceSection() {
                             <div>
                                 <dt>Tempo médio de análise da IA</dt>
                                 <dd>{scans.averageAnalysisMs == null ? "Sem dados" : formatAverage(scans.averageAnalysisMs / 1000) + " s"}</dd>
-                                <p>Últimos 14 dias · inclui preparo e fallback</p>
+                                <p>Inclui preparo e fallback</p>
                             </div>
                         </dl>
                         <PagedTable data={scans.history} loading={scanLoading} onPage={setScanPage}
@@ -345,7 +348,7 @@ export default function QualityAssuranceSection() {
                             ]} />
                     </>}
             </section>
-            {selectedScan && <MenuScanDialog key={selectedScan.id} scan={selectedScan} onClose={() => setSelectedScan(null)} />}
+            {selectedScan && <MenuScanDialog key={selectedScan.id} rangeQuery={rangeQuery} scan={selectedScan} onClose={() => setSelectedScan(null)} />}
             <section className={`${styles.tableSection} ${styles.fitTable}`}>
                 <h2>Gastos de IA</h2>
                 {costs === null ? <div className={styles.section}><div className="p-6"><DevLoading /></div></div>
@@ -491,13 +494,13 @@ function CostSources({ costs }: { costs: OpenAiCosts }) {
     </div>;
 }
 
-function MenuScanDialog({ scan, onClose }: { scan: MenuScanRow; onClose: () => void }) {
+function MenuScanDialog({ scan, onClose, rangeQuery }: { scan: MenuScanRow; onClose: () => void; rangeQuery: string }) {
     const [details, setDetails] = useState<MenuScanDetails | null>(null);
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
         const controller = new AbortController();
-        void devJson<MenuScanDetails>("/api/dev/quality-assurance/menu-scans?scanId=" + encodeURIComponent(scan.id), {
+        void devJson<MenuScanDetails>("/api/dev/quality-assurance/menu-scans?scanId=" + encodeURIComponent(scan.id) + "&" + rangeQuery, {
             signal: controller.signal,
         }).then(result => {
             if (!controller.signal.aborted) setDetails(result);
@@ -505,7 +508,7 @@ function MenuScanDialog({ scan, onClose }: { scan: MenuScanRow; onClose: () => v
             if (!controller.signal.aborted) setFailed(true);
         });
         return () => controller.abort();
-    }, [scan.id]);
+    }, [scan.id, rangeQuery]);
 
     const sourceText = details?.sourceInput ?? details?.sourceUrl;
 

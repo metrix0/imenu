@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { query } from "@/lib/database/sql";
+import { parseQualityAssuranceRange } from "@/lib/dev/qualityAssuranceRange";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ const analysesSql = `
     WHERE run.kind = 'analysis' AND run.status = 'completed'
         AND run.result->'report'->>'status' = 'complete'
         AND run.result->>'detached_at' IS NULL
-        AND run.finished_at >= NOW() - INTERVAL '90 days'
+        AND run.finished_at >= $3::timestamptz AND run.finished_at < $4::timestamptz
     ORDER BY run.finished_at DESC, run.id DESC
     LIMIT $1 OFFSET $2
 `;
@@ -92,6 +93,7 @@ const missingSql = `
     ) alarms ON TRUE
     WHERE addon.product_key = 'ia_plus' AND addon.status IN ('active', 'past_due')
         AND addon.activated_at IS NOT NULL
+        AND addon.activated_at >= $1::timestamptz AND addon.activated_at < $2::timestamptz
         AND NOT EXISTS (
             SELECT 1 FROM public.ia_vendas_runs run
             WHERE run.restaurant_id = addon.restaurant_id AND run.kind = 'analysis'
@@ -113,7 +115,7 @@ const summarySql = `
         WHERE run.kind = 'analysis' AND run.status = 'completed'
             AND run.result->'report'->>'status' = 'complete'
             AND run.result->>'detached_at' IS NULL
-            AND run.finished_at >= NOW() - INTERVAL '30 days'
+            AND run.finished_at >= $1::timestamptz AND run.finished_at < $2::timestamptz
         ORDER BY run.restaurant_id, run.finished_at DESC
     ), potential_values AS (
         SELECT CASE WHEN potential->>'available' = 'true'
@@ -131,11 +133,11 @@ const summarySql = `
                 AND run.result->'report'->>'status' = 'complete'
                 AND run.result->>'detached_at' IS NULL
                 AND run.finished_at >= addon.activated_at
-                AND run.finished_at >= NOW() - INTERVAL '90 days'
                 AND (run.result->>'purchase_addon_id' IS NULL
                     OR run.result->>'purchase_addon_id' = addon.id::text)
         ) first_run ON first_run.finished_at IS NOT NULL
         WHERE addon.product_key = 'ia_plus' AND addon.activated_at IS NOT NULL
+            AND first_run.finished_at >= $1::timestamptz AND first_run.finished_at < $2::timestamptz
     )
     SELECT (SELECT AVG(cents) FROM potential_values WHERE cents > 0) AS average_potential_cents,
         (SELECT COUNT(*)::int FROM potential_values WHERE cents > 0) AS restaurants_with_potential,
@@ -148,15 +150,18 @@ export async function GET(request: Request) {
         const authError = await authorize(request);
         if (authError) return authError;
 
-        const pageParam = new URL(request.url).searchParams.get("page") || "0";
+        const params = new URL(request.url).searchParams;
+        const range = parseQualityAssuranceRange(params);
+        if (!range) return NextResponse.json({ error: "Período inválido." }, { status: 400 });
+        const pageParam = params.get("page") || "0";
         if (!/^\d+$/.test(pageParam) || Number(pageParam) > 10000) {
             return NextResponse.json({ error: "Página inválida." }, { status: 400 });
         }
         const page = Number(pageParam);
         const [analyses, missing, summary] = await Promise.all([
-            query<AnalysisRow>(analysesSql, [PAGE_SIZE, page * PAGE_SIZE]),
-            query<MissingRow>(missingSql),
-            query<SummaryRow>(summarySql),
+            query<AnalysisRow>(analysesSql, [PAGE_SIZE, page * PAGE_SIZE, range.startAt, range.endAt]),
+            query<MissingRow>(missingSql, [range.startAt, range.endAt]),
+            query<SummaryRow>(summarySql, [range.startAt, range.endAt]),
         ]);
         const total = Number(analyses.rows[0]?.total || 0);
         const metrics = summary.rows[0];
