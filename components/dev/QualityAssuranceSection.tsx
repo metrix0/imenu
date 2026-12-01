@@ -471,9 +471,9 @@ function CostSources({ costs }: { costs: OpenAiCosts }) {
                 : <span className="break-words">{row.label}</span>,
         },
         { key: "usage", label: "Uso no iMenu", render: row => <span title={row.usage}>{row.usage}</span> },
-        { key: "cost", label: "Gasto (R$)", className: "whitespace-nowrap", render: row => row.cost },
-        { key: "daily", label: "Média diária (R$)", className: "whitespace-nowrap", render: row => row.daily },
-        { key: "share", label: "% dos gastos OpenAI", className: "whitespace-nowrap", render: row => row.share },
+        { key: "cost", label: "Gasto (R$)", className: "whitespace-nowrap! [overflow-wrap:normal]! before:whitespace-normal before:[overflow-wrap:anywhere]", render: row => row.id === "gemini" ? <span>{row.cost}</span> : row.cost },
+        { key: "daily", label: "Média diária (R$)", className: "whitespace-nowrap! [overflow-wrap:normal]! before:whitespace-normal before:[overflow-wrap:anywhere]", render: row => row.daily },
+        { key: "share", label: "% dos gastos OpenAI", className: "whitespace-nowrap! [overflow-wrap:normal]! before:whitespace-normal before:[overflow-wrap:anywhere]", render: row => row.share },
     ];
 
     return <div className="mt-5">
