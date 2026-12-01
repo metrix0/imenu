@@ -124,6 +124,66 @@ test.each([
   expect(asksAboutWholeMenu(message)).toBe(false);
 });
 
+test.each([
+  { message: "o q vc modificaria no cardapio", reply: "Recomendo abrir a Vendas IA.", decision: true, calls: 2, card: true },
+  { message: "simm", reply: "Acesse a Vendas IA para analisar o cardápio.", decision: true, calls: 2, card: true },
+  { message: "quais recursos existem?", reply: "O Plus inclui Vendas IA.", decision: false, calls: 2, card: false },
+  { message: "oi", reply: "Olá! Como posso ajudar?", decision: true, calls: 1, card: false },
+  { message: "analise meu cardápio", reply: "Recomendo a Vendas IA.", decision: true, calls: 1, card: true },
+  { message: "simm", reply: "Abra a Vendas IA.", decision: "error", calls: 2, card: false },
+  { message: "simm", reply: "Abra a Vendas IA.", decision: "malformed", calls: 2, card: false },
+])("optional Vendas IA validator: $message / $decision / $calls", async ({ message, reply, decision, calls, card }) => {
+  (query as jest.Mock).mockImplementation(async (sql: string) => ({
+    rows: sql.includes("SELECT * FROM public.ia_vendas_conversations")
+      ? [{ kind: "chat", summary: "" }]
+      : sql.includes("RETURNING id") ? [{ id: "user" }] : [],
+  }));
+  const transactionQuery = jest.fn().mockResolvedValue({ rows: [] });
+  (withTransaction as jest.Mock).mockImplementation(fn => fn({ query: transactionQuery }));
+  create.mockResolvedValueOnce({
+    status: "completed", output: [], output_text: JSON.stringify({ reply, summary: "" }),
+    usage: { input_tokens: 100, output_tokens: 20 },
+  });
+  if (decision === "error") create.mockRejectedValueOnce(new Error("timeout"));
+  else create.mockResolvedValueOnce({
+    status: "completed", output: [],
+    output_text: decision === "malformed" ? "invalid" : JSON.stringify({ attach: decision }),
+    usage: { input_tokens: 80, output_tokens: 8 },
+  });
+  await runChat({ ...args, deep: false, text: message });
+  expect(create).toHaveBeenCalledTimes(calls);
+  const saved = transactionQuery.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO public.ia_vendas_messages"));
+  expect(saved?.[1][3]).toBe(reply);
+  expect(JSON.parse(saved![1][4])).toEqual(card ? [{ type: "sales_analysis_cta" }] : []);
+  if (calls === 2 && typeof decision === "boolean") {
+    expect(create.mock.calls[1][0]).not.toHaveProperty("tools");
+    expect(recordTokens).toHaveBeenCalledWith("owner", "run", 80, 8,
+      expect.objectContaining({ phase: "sales_analysis_cta_validation" }));
+  }
+});
+
+test("existing Vendas IA tab skips the optional validator", async () => {
+  (query as jest.Mock).mockImplementation(async (sql: string) => ({
+    rows: sql.includes("SELECT * FROM public.ia_vendas_conversations")
+      ? [{ kind: "chat", summary: "" }]
+      : sql.includes("RETURNING id") ? [{ id: "user" }] : [],
+  }));
+  const transactionQuery = jest.fn().mockResolvedValue({ rows: [] });
+  (withTransaction as jest.Mock).mockImplementation(fn => fn({ query: transactionQuery }));
+  create.mockResolvedValueOnce({
+    status: "completed", output: [{ type: "function_call", name: "open_panel_tab", call_id: "tab", arguments: '{"tab":"vendas-ia"}' }],
+    usage: { input_tokens: 100, output_tokens: 20 },
+  }).mockResolvedValueOnce({
+    status: "completed", output: [],
+    output_text: JSON.stringify({ reply: "Abra a Vendas IA.", summary: "" }),
+    usage: { input_tokens: 100, output_tokens: 20 },
+  });
+  await runChat({ ...args, deep: false, text: "onde fica?" });
+  expect(create).toHaveBeenCalledTimes(2);
+  const saved = transactionQuery.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO public.ia_vendas_messages"));
+  expect(JSON.parse(saved![1][4])).toEqual([{ type: "panel_tab", tab: "vendas-ia" }]);
+});
+
 test("Vendas IA CTA always has a textual bridge", () => {
   const cards = [{ type: "sales_analysis_cta" }];
 
@@ -260,13 +320,18 @@ test("text chat keeps its own memory and defers approved styles to image generat
     sql.includes("a.image->'explicit_style'"))).toBe(false);
 });
 
-test("sales analysis chat sends a summary and reads selected report details on demand", async () => {
+test.each([
+  ["drinks", "opportunities", "opportunities"],
+  ["combo", "review_items", "opportunities"],
+  ["combo", "review_items", "review_items"],
+])("sales analysis chat reads selected %s from %s using %s", async (selectedId, correctSection, requestedSection) => {
   const report = {
     headline: "Venda de bebidas",
     opportunities: [
       { id: "drinks", title: "Bebidas", evidence: [{ detail: "Evidência das bebidas" }] },
       { id: "food", title: "Lanches", evidence: [{ detail: "Evidência dos lanches" }] },
     ],
+    review_items: [{ id: "combo", title: "Configurar escolhas reais nos combos", evidence: [{ detail: "Evidência do combo" }] }],
     sales_snapshot: { products: [{ description: "snapshot-volume".repeat(6_000) }] },
   };
   (query as jest.Mock).mockImplementation(async (sql: string) => ({
@@ -279,7 +344,7 @@ test("sales analysis chat sends a summary and reads selected report details on d
   create.mockResolvedValueOnce({
     status: "completed", output: [{
       type: "function_call", name: "read_report", call_id: "report-read",
-      arguments: JSON.stringify({ section: "opportunities", id: "drinks" }),
+      arguments: JSON.stringify({ section: requestedSection, id: selectedId }),
     }],
     usage: { input_tokens: 100, output_tokens: 10 },
   }).mockResolvedValueOnce({
@@ -288,7 +353,7 @@ test("sales analysis chat sends a summary and reads selected report details on d
     usage: { input_tokens: 100, output_tokens: 10 },
   });
 
-  await runChat({ ...args, deep: false, report_id: "report", opportunity_id: "drinks" });
+  await runChat({ ...args, deep: false, report_id: "report", opportunity_id: selectedId });
 
   const request = create.mock.calls[0][0];
   const [rules, turn] = request.input[0].content;
@@ -296,12 +361,13 @@ test("sales analysis chat sends a summary and reads selected report details on d
   expect(rules.prompt_cache_breakpoint).toEqual({ mode: "explicit" });
   expect(rules.text).not.toContain("Venda de bebidas");
   expect(turn.text).toContain("Venda de bebidas");
-  expect(turn.text).toContain("Oportunidade selecionada: drinks");
+  expect(turn.text).toContain("Oportunidade selecionada: " + selectedId);
+  expect(turn.text).toContain('"section":"' + correctSection + '"');
   expect(turn.prompt_cache_breakpoint).toBeUndefined();
   expect(turn.text).not.toMatch(/snapshot-volume|Evidência|Lanches/);
   const next = create.mock.calls[1][0].input;
   const toolResult = next.find((item: any) => item.call_id === "report-read" && item.type === "function_call_output");
-  expect(JSON.parse(toolResult.output).rows).toEqual([report.opportunities[0]]);
+  expect(JSON.parse(toolResult.output).rows).toEqual([correctSection === "opportunities" ? report.opportunities[0] : report.review_items[0]]);
   expect(JSON.stringify(next)).not.toMatch(/snapshot-volume|Evidência dos lanches/);
 });
 

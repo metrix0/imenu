@@ -27,7 +27,7 @@ import CartModal from "./CartModal"
 import WarningBox from "@/components/ui/WarningBox";
 import Tabs from "@/components/ui/Tabs";
 import SearchModal from "./SearchModal";
-import { StartingPriceLabel } from "./StartingPriceLabels";
+import { MenuDisplayPrice } from "./StartingPriceLabels";
 import HistoryModal from "@/components/costumer/HistoryModal";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
 import type { LoyaltyOffer } from "@/lib/types/types";
@@ -914,8 +914,8 @@ export default function MenuClientPage({
 
                                 <div className="mt-3 flex flex-col h-[55px] justify-start ">
                                     <p className="font-semibold text-sm 2xl:text-lg">
-                                        {(item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><StartingPriceLabel itemId={item.id} />{formatPrice(promotionPrice(item) || item.price_cents)}</span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}>{formatPrice(item.price_cents)}</span></>
-                                            : <><StartingPriceLabel itemId={item.id} />{formatPrice(item.price_cents)}</>
+                                        {(item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><MenuDisplayPrice item={item} /></span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}><MenuDisplayPrice item={item} original /></span></>
+                                            : <><MenuDisplayPrice item={item} /></>
                                         }
                                     </p>
 
@@ -952,8 +952,8 @@ export default function MenuClientPage({
                                     </p>
 
                                     <p className="text-sm 2xl:text-lg font-bold mt-2">
-                                        {(item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><StartingPriceLabel itemId={item.id} />{formatPrice(promotionPrice(item) || item.price_cents)}</span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}>{formatPrice(item.price_cents)}</span></>
-                                            : <><StartingPriceLabel itemId={item.id} />{formatPrice(item.price_cents)}</>
+                                        {(item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><MenuDisplayPrice item={item} /></span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}><MenuDisplayPrice item={item} original /></span></>
+                                            : <><MenuDisplayPrice item={item} /></>
                                             }
                                     </p>
                                 </div>

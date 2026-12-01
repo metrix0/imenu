@@ -1,5 +1,6 @@
 import { OPENAI_FEATURES, openAiFeatureKey, type OpenAIFeature } from "@/lib/api/openAiFeatureKeys";
 import { loadFeatureKeys } from "@/lib/api/openAiCostKeys";
+import { readAiFunctionalFailures } from "@/lib/dev/aiFunctionalHealth";
 import { query } from "@/lib/database/sql";
 import { checkCnefe } from "@/lib/delivery/cnefe";
 import { getPostHogConfig, postHogApiHost } from "@/lib/analytics/posthogQuery";
@@ -157,21 +158,30 @@ async function openai(): Promise<ProbeResult> {
         await checkOpenAiDailySpend();
         return missing("openai", "Modelos");
     }
-    const [checks] = await Promise.all([
+    const [checks, , functionalFailures] = await Promise.all([
         Promise.all(Array.from(groups, async ([key, names]) => ({
             names, ...await httpCheck("Modelos", "https://api.openai.com/v1/models", { Authorization: `Bearer ${key}` }),
         }))),
         checkOpenAiDailySpend(),
+        readAiFunctionalFailures().catch(() => null),
     ]);
     const failures = checks.filter(check => !check.ok);
     const detail = [
+        ...(functionalFailures === null ? ["Falhas funcionais não verificadas"] :
+            functionalFailures.length ? functionalFailures.map(failure =>
+                `${failure.label}: ${failure.lastHour} falhas/1h, ${failure.lastDay}/24h`) :
+                ["Sem falhas funcionais recorrentes"]),
         ...failures.map(check => `${check.names.join(",")}: ${check.detail}`),
         ...(absent.length ? [`Sem chave: ${absent.join(",")}`] : []),
         `${checks.length - failures.length}/${checks.length} chaves verificadas`,
     ].join(" · ");
-    // Keep the existing outage/notification debounce in recordIntegrationProbe.
-    return { id: "openai", operation: "Modelos", state: failures.length || absent.length ? "failed" : "connected",
-        status: failures[0]?.status ?? (absent.length ? null : 200), detail };
+    // Functional failures are already debounced by the rolling counts.
+    const functionalOutage = Boolean(functionalFailures?.length);
+    return { id: "openai", operation: "Modelos e funcionalidades",
+        state: failures.length || absent.length || functionalOutage ? "failed" : functionalFailures === null ? "unverified" : "connected",
+        status: failures[0]?.status ?? (absent.length || functionalOutage || functionalFailures === null ? null : 200), detail,
+        ...(functionalFailures !== null ? { functionalFailures } : {}),
+    };
 }
 
 const GEMINI_COST_ALERT_USD = 2;

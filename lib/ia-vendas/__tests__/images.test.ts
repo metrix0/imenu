@@ -1,5 +1,10 @@
 import sharp from "sharp";
-import { analysisPhotos } from "../images";
+import { analysisPhotos, previewImage } from "../images";
+import OpenAI from "openai";
+import { query } from "@/lib/database/sql";
+import { recordImageGenerationFailure } from "@/lib/dev/health";
+import { reserveImage, releaseImage } from "../runs";
+import { IaImageLimitReached } from "../access";
 import { LIMITS } from "../config";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import type { Data } from "../types";
@@ -8,7 +13,11 @@ jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest
 jest.mock("@/lib/database/supabaseServerClient", () => ({ createSupabaseServerClient: jest.fn() }));
 jest.mock("../data", () => ({ imageUrl: jest.fn() }));
 jest.mock("../files", () => ({}));
-jest.mock("../runs", () => ({}));
+jest.mock("../runs", () => ({ reserveImage: jest.fn(), releaseImage: jest.fn() }));
+jest.mock("../imagePolicy", () => ({ imageAllowed: jest.fn().mockResolvedValue(true), approvedImageStyles: jest.fn().mockResolvedValue({}), resolveImageStyle: jest.fn().mockReturnValue({}) }));
+jest.mock("@/lib/dev/health", () => ({ recordImageGenerationFailure: jest.fn().mockResolvedValue(undefined) }));
+jest.mock("@/lib/api/openAiFeatureKeys", () => ({ openAiFeatureKey: jest.fn().mockReturnValue("test-key") }));
+jest.mock("openai", () => ({ __esModule: true, default: jest.fn(), toFile: jest.fn() }));
 jest.mock("../actions", () => ({}));
 const download = jest.fn();
 let png: Buffer;
@@ -84,4 +93,30 @@ test("corrupt image bytes are not marked as visually loaded", async () => {
   const ctx = context([{ id: "broken", image_path: "owner/corrupt.png" }]);
   expect(await analysisPhotos(ctx)).toEqual([]);
   expect(ctx.coverage.image_photos).toMatchObject({ loaded: 0, unavailable: 1, complete: false });
+});
+
+const imageRequest = { target: "logo", prompt: "Uma imagem comercial" };
+function mockGeneration(error: Error) {
+  (query as jest.Mock).mockResolvedValue({ rows: [{ id: "restaurant", name: "QA", logo_url: null }] });
+  (reserveImage as jest.Mock).mockResolvedValue(false);
+  (releaseImage as jest.Mock).mockResolvedValue(undefined);
+  (recordImageGenerationFailure as jest.Mock).mockClear();
+  (OpenAI as unknown as jest.Mock).mockImplementation(() => ({
+    images: { generate: jest.fn().mockRejectedValue(error) },
+  }));
+}
+
+test("provider failure refunds the image credit and records the failure without hiding the original error", async () => {
+  const error = new Error("HTTP 400 unsupported input_fidelity");
+  mockGeneration(error);
+  await expect(previewImage("restaurant", "conversation", "run", imageRequest)).rejects.toBe(error);
+  expect(releaseImage).toHaveBeenCalledWith("restaurant", "run", false);
+  expect(recordImageGenerationFailure).toHaveBeenCalledWith("restaurant", error);
+});
+
+test("expected image allowance exhaustion does not record a generation failure", async () => {
+  mockGeneration(new Error("not called"));
+  (reserveImage as jest.Mock).mockRejectedValueOnce(new IaImageLimitReached(true));
+  await expect(previewImage("restaurant", "conversation", "run", imageRequest)).rejects.toBeInstanceOf(IaImageLimitReached);
+  expect(recordImageGenerationFailure).not.toHaveBeenCalled();
 });

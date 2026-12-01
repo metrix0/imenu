@@ -18,6 +18,8 @@ jest.mock("@/lib/dev/health", () => ({
     GEMINI_FALLBACK_INCIDENT: "integration:gemini:menu-fallback",
     GEMINI_FALLBACK_OPERATION: "Importação de cardápio: fallback OpenAI",
     GEMINI_FALLBACK_THRESHOLD: 3,
+    IMAGE_GENERATION_FAILURE_OPERATION: "Vendas IA: falha na geração de imagem",
+    AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX: "OpenAI: falha funcional:",
 }));
 
 const mockQuery = query as jest.Mock;
@@ -29,6 +31,8 @@ const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
 let previousCheck: string | null = null;
 let lastDeliveryError: string | null = null;
 let posthogStatus = 200;
+let functionalRows: { feature: string; last_hour: number; last_day: number }[] = [];
+let functionalQueryFails = false;
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -39,8 +43,14 @@ beforeEach(() => {
     previousCheck = null;
     lastDeliveryError = null;
     posthogStatus = 200;
+    functionalRows = [];
+    functionalQueryFails = false;
 
     mockQuery.mockImplementation(async (sql: string, params?: unknown[]) => {
+        if (sql.includes("WITH recent_events AS")) {
+            if (functionalQueryFails) throw new Error("DB unavailable");
+            return { rows: functionalRows };
+        }
         if (sql.includes("FROM public.dev_integration_status")) return {
             rows: previousCheck ? [{
                 checked_at: previousCheck, operation: params?.[0] === "arcgis"
@@ -158,4 +168,35 @@ test("checks dedicated OpenAI keys and shared fallback once each, reporting fail
     expect(observed("openai")).toMatchObject({ state: "failed", status: 401 });
     expect(observed("openai").detail).toContain("support");
     expect(observed("openai").detail).not.toContain("support-key");
+});
+
+
+test("functional failures override HTTP 200; isolated and old failures do not", async () => {
+    process.env.OPENAI_API_KEY = "shared-key";
+    functionalRows = [
+        { feature: "images", last_hour: 3, last_day: 3 },
+        { feature: "tool:read_report", last_hour: 1, last_day: 5 },
+        { feature: "support", last_hour: 2, last_day: 2 },
+        { feature: "supportAudio", last_hour: 0, last_day: 20 },
+    ];
+    await runIntegrationChecks();
+    expect(observed("openai")).toMatchObject({ state: "failed", status: null, functionalFailures: [
+        { feature: "images", lastHour: 3, lastDay: 3 },
+        { feature: "tool:read_report", lastHour: 1, lastDay: 5 },
+    ] });
+    expect(observed("openai").detail).toContain("Geração de imagens");
+    expect(observed("openai").detail).toContain("Leitura de relatório");
+    expect(observed("openai").detail).not.toContain("Transcrição de áudio");
+});
+test("functional health recovers when the recent failure window clears", async () => {
+    process.env.OPENAI_API_KEY = "shared-key";
+    functionalRows = [{ feature: "images", last_hour: 0, last_day: 12 }];
+    await runIntegrationChecks();
+    expect(observed("openai")).toMatchObject({ state: "connected", functionalFailures: [] });
+});
+test("an unavailable telemetry query cannot yield a healthy OpenAI status", async () => {
+    process.env.OPENAI_API_KEY = "shared-key";
+    functionalQueryFails = true;
+    await runIntegrationChecks();
+    expect(observed("openai")).toMatchObject({ state: "unverified", status: null });
 });

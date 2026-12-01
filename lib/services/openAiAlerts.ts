@@ -1,4 +1,6 @@
 import { sendNtfyNotification } from "./ntfy";
+import { recordAiRequestFailure } from "@/lib/dev/health";
+import type { OpenAIFeature } from "@/lib/api/openAiFeatureKeys";
 
 export type OpenAiLimit = "credits" | "tokens" | "analysis_budget";
 
@@ -40,9 +42,31 @@ export async function notifyOpenAiLimit(error: unknown, source: string): Promise
     await sending;
 }
 
-export function openAiAlertFetch(source: string): typeof fetch {
+export function openAiAlertFetch(source: string, feature?: OpenAIFeature | "analysis"): typeof fetch {
     return async (input, init) => {
-        const response = await fetch(input, init);
+        // Images already have a dedicated recorder around the complete generation.
+        const monitor = feature && feature !== "images" ? feature : undefined;
+        const report = async (detail: string, status: number | null) => {
+            if (!monitor) return;
+            try { await recordAiRequestFailure(monitor, detail, status); } catch { /* Observability must not interrupt the request. */ }
+        };
+        let response: Response;
+        try { response = await fetch(input, init); }
+        catch (error) {
+            await report("Falha de rede ou tempo limite.", null);
+            throw error;
+        }
+        if (!response.ok) await report(`HTTP ${response.status}`, response.status);
+        else if (monitor) {
+            // Responses may fail even when the HTTP transport succeeds.
+            const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+            if (/\/responses(?:\?|$)/.test(url) && response.headers.get("content-type")?.includes("application/json")) {
+                try {
+                    const payload = await response.clone().json();
+                    if (payload?.status === "failed") await report("Resposta da OpenAI com status failed.", response.status);
+                } catch { /* The SDK still receives the original response. */ }
+            }
+        }
         if ([400, 402, 403, 429].includes(response.status)) {
             try {
                 await notifyOpenAiLimit(await response.clone().json(), source);

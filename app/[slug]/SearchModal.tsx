@@ -5,11 +5,10 @@ import Image from "next/image";
 import type { Category, ItemsByCategory, Item } from "@/lib/types/types";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
-import { formatPrice, promotionPrice } from "@/lib/utils/formatPrice";
 import { SAME_CATEGORY_PIZZA_ERROR } from "@/lib/pizza/pricing";
 import Input from "@/components/ui/Input";
 import DraggableModal from "@/components/ui/HybridModal";
-import { StartingPriceLabel } from "./StartingPriceLabels";
+import { MenuDisplayPrice } from "./StartingPriceLabels";
 
 interface SearchModalProps {
     categories: Category[];
@@ -72,7 +71,7 @@ export default function SearchModal({ categories, itemsByCategory, onClose, onSe
                     <button disabled={Boolean(quote?.error)} className={`flex w-full cursor-pointer items-center gap-3 py-3 text-left transition-colors hover:bg-[var(--im-menu-raised,#f9fafb)] active:bg-[var(--im-menu-soft,#f3f4f6)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent ${flavorStep ? "mb-1 rounded-xl px-3" : "border-b border-[var(--im-menu-border,#e5e7eb)]"}`} onClick={() => onSelect(item)}>
                         <Image src={item.image_public_url || "/placeholders/item.png"} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded object-cover" />
                         <div className="min-w-0 flex-1"><p className="font-semibold">{item.name}</p>{item.description && <p className="line-clamp-2 text-sm text-[var(--im-menu-muted,#4b5563)]">{item.description}</p>}{quote?.error && <p className="mt-1 text-xs text-[var(--im-menu-muted,#4b5563)]">{quote.error}</p>}</div>
-                        <div className="shrink-0 text-right">{getFinalPrice && <p className="text-xs text-[var(--im-menu-muted,#6b7280)]">Preço Final</p>}<p className="font-semibold">{quote?.error ? "Indisponível" : <><StartingPriceLabel itemId={item.id} />{formatPrice(quote?.price ?? promotionPrice(item) ?? item.price_cents)}</>}</p></div>
+                        <div className="shrink-0 text-right">{getFinalPrice && <p className="text-xs text-[var(--im-menu-muted,#6b7280)]">Preço Final</p>}<p className="font-semibold">{quote?.error ? "Indisponível" : <MenuDisplayPrice item={item} quotePrice={quote?.price} search />}</p></div>
                     </button>
                 </div>;
             })}

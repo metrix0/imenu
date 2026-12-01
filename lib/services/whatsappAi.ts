@@ -111,7 +111,7 @@ export async function getWhatsAppAiReply({
         input.push({ role: "user", content: body.slice(0, 2_000) });
         const { default: OpenAI } = await import("openai");
         const { openAiAlertFetch } = await import("@/lib/services/openAiAlerts");
-        const client = new OpenAI({ apiKey, maxRetries: 0, fetch: openAiAlertFetch("Robô WhatsApp") });
+        const client = new OpenAI({ apiKey, maxRetries: 0, fetch: openAiAlertFetch("Robô WhatsApp", "whatsapp") });
         const signal = AbortSignal.timeout(18_000);
         const openingHours = buildWhatsAppOpeningContext(restaurantHours);
         const maxRounds = checkout ? 6 : 3;

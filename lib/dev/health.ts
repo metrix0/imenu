@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { query } from "@/lib/database/sql";
+import { hasIMenuPlusAccess } from "@/lib/addons/access";
 
 export const INTEGRATIONS = [
     { id: "asaas", name: "Asaas", priority: 1 },
@@ -135,6 +136,111 @@ export async function resolveDevIncident(incidentKey: string) {
     } catch { /* Monitoring must be non-disruptive. */ }
 }
 
+
+export const AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX = "OpenAI: falha funcional:";
+
+// Record failures only; never persist prompts, response bodies or credentials.
+export async function recordAiRequestFailure(feature: string, detail: string, status: number | null): Promise<void> {
+    if (!isProductionAlertRuntime()) return;
+    try {
+        await recordDevAlert({
+            source: "openai", title: "Falha funcional de IA", message: detail,
+            severity: "info", trigger: "none",
+            operation: AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX + feature, httpStatus: status,
+        });
+    } catch {
+        console.error("[AI_FUNCTIONAL_HEALTH] Não foi possível registrar a falha.");
+    }
+}
+
+export type AiFunctionalFailure = { feature: string; label: string; lastHour: number; lastDay: number };
+
+async function syncAiFunctionalIncidents(failures: AiFunctionalFailure[]): Promise<void> {
+    const prefix = "integration:openai:feature:";
+    const previous = await query<{ incident_key: string; fingerprint: string | null }>(
+        "SELECT incident_key,fingerprint FROM public.dev_alerts WHERE source='openai' AND incident_key LIKE $1 AND resolved_at IS NULL",
+        [prefix + "%"]
+    );
+    const keys = new Set(failures.map(failure => prefix + failure.feature));
+    const results = await Promise.allSettled([
+        ...failures.map(async failure => {
+            const key = prefix + failure.feature;
+            const existing = previous.rows.find(row => row.incident_key === key);
+            // Reuse the immediate aggregate image alarm key to avoid a duplicate.
+            const deliveryKey = existing?.fingerprint || (failure.feature === "images"
+                ? `openai:image:aggregate:${Math.floor(Date.now() / 3_600_000)}`
+                : `${key}:${Date.now()}`);
+            await recordDevAlert({
+                source: "openai",
+                title: `ALARM TRIGGER - IA: ${failure.label} indisponível`,
+                message: `${failure.label}: ${failure.lastHour} falhas na última hora, ${failure.lastDay} nas últimas 24 horas. Consulte /dev/health.`,
+                operation: failure.label, severity: "critical", trigger: "alarm",
+                incidentKey: key, deliveryKey,
+            });
+        }),
+        ...previous.rows.filter(row => !keys.has(row.incident_key)).map(row => resolveDevIncident(row.incident_key)),
+    ]);
+    if (results.some(result => result.status === "rejected"))
+        console.error("[AI_FUNCTIONAL_HEALTH] Falha ao atualizar incidentes.");
+}
+
+export const IMAGE_GENERATION_FAILURE_OPERATION = "Vendas IA: falha na geração de imagem";
+export const IMAGE_GENERATION_FAILURE_THRESHOLD = 3;
+
+// Record every real generation failure, including failures in otherwise successful chats.
+// Plus alarms are per restaurant; platform alarms count all failures over a rolling hour.
+export async function recordImageGenerationFailure(restaurant: string, error: unknown): Promise<void> {
+    if (!isProductionAlertRuntime()) return;
+    try {
+        const reason = (error instanceof Error ? error.message : String(error)).slice(0, 500);
+        const detail = `Restaurante ID: ${restaurant}\nErro: ${reason}`;
+        const hour = Math.floor(Date.now() / 3_600_000);
+        await recordDevAlert({
+            source: "openai",
+            title: "Falha na geração de imagem",
+            message: detail,
+            severity: "info",
+            trigger: "none",
+            operation: IMAGE_GENERATION_FAILURE_OPERATION,
+        });
+        const results = await Promise.allSettled([
+            (async () => {
+                if (!await hasIMenuPlusAccess(restaurant)) return;
+                await recordDevAlert({
+                    source: "openai",
+                    title: "ALARM TRIGGER - iMenu Plus: falha na geração de imagem",
+                    message: detail,
+                    severity: "critical",
+                    trigger: "alarm",
+                    operation: "Vendas IA: imagem Plus",
+                    deliveryKey: `openai:image:plus:${restaurant}:${hour}`,
+                });
+            })(),
+            (async () => {
+                const result = await query<{ total: number }>(
+                    "SELECT COUNT(*)::int AS total FROM public.dev_alerts WHERE source='openai' AND operation=$1 AND severity='info' AND created_at >= NOW() - INTERVAL '1 hour'",
+                    [IMAGE_GENERATION_FAILURE_OPERATION]
+                );
+                const total = Number(result.rows[0]?.total || 0);
+                if (total < IMAGE_GENERATION_FAILURE_THRESHOLD) return;
+                await recordDevAlert({
+                    source: "openai",
+                    title: "ALARM TRIGGER - iMenu: falhas recorrentes na geração de imagens",
+                    message: `${total} falhas na geração de imagens na última hora.\n${detail}`,
+                    severity: "critical",
+                    trigger: "alarm",
+                    operation: "Vendas IA: falhas acumuladas de imagem",
+                    deliveryKey: `openai:image:aggregate:${hour}`,
+                });
+            })(),
+        ]);
+        if (results.some(result => result.status === "rejected"))
+            console.error("[IMAGE_GENERATION_MONITOR] Falha ao verificar alarmes.");
+    } catch {
+        console.error("[IMAGE_GENERATION_MONITOR] Não foi possível registrar a falha.");
+    }
+}
+
 export const GEMINI_FALLBACK_OPERATION = "Importação de cardápio: fallback OpenAI";
 export const GEMINI_FALLBACK_INCIDENT = "integration:gemini:menu-fallback";
 export const GEMINI_FALLBACK_THRESHOLD = 3;
@@ -179,6 +285,8 @@ export type ProbeResult = {
     operation: string;
     detail: string;
     status: number | null;
+    // Undefined means telemetry was unavailable; [] means no threshold exceeded.
+    functionalFailures?: AiFunctionalFailure[];
 };
 
 export async function recordIntegrationProbe(result: ProbeResult) {
@@ -189,7 +297,8 @@ export async function recordIntegrationProbe(result: ProbeResult) {
         );
         const last = previous.rows[0];
         // A single failing check is degraded; only repeated full failures become an outage.
-        const state = result.id !== "ibge" && result.state === "failed" && !(last?.check_kind === "probe" && ["degraded", "failed"].includes(last.state || ""))
+        const functionalOutage = Boolean(result.functionalFailures?.length);
+        const state = !functionalOutage && result.id !== "ibge" && result.state === "failed" && !(last?.check_kind === "probe" && ["degraded", "failed"].includes(last.state || ""))
             ? "degraded" : result.state;
         await query(
             `INSERT INTO public.dev_integration_status(source,ok,http_status,checked_at,check_kind,state,operation,detail)
@@ -200,7 +309,11 @@ export async function recordIntegrationProbe(result: ProbeResult) {
             [result.id, state === "connected", result.status, state, result.operation, result.detail.slice(0, 250)]
         );
         const key = `integration:${result.id}`;
-        if (state === "failed") {
+        if (result.functionalFailures !== undefined) {
+            try { await syncAiFunctionalIncidents(result.functionalFailures); }
+            catch { console.error("[AI_FUNCTIONAL_HEALTH] Falha ao consultar incidentes."); }
+        }
+        if (state === "failed" && !functionalOutage) {
             await recordDevAlert({
                 source: result.id,
                 operation: result.operation,
