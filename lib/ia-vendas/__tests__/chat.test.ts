@@ -124,6 +124,66 @@ test.each([
   expect(asksAboutWholeMenu(message)).toBe(false);
 });
 
+test.each([
+  { message: "o q vc modificaria no cardapio", reply: "Recomendo abrir a Vendas IA.", decision: true, calls: 2, card: true },
+  { message: "simm", reply: "Acesse a Vendas IA para analisar o cardápio.", decision: true, calls: 2, card: true },
+  { message: "quais recursos existem?", reply: "O Plus inclui Vendas IA.", decision: false, calls: 2, card: false },
+  { message: "oi", reply: "Olá! Como posso ajudar?", decision: true, calls: 1, card: false },
+  { message: "analise meu cardápio", reply: "Recomendo a Vendas IA.", decision: true, calls: 1, card: true },
+  { message: "simm", reply: "Abra a Vendas IA.", decision: "error", calls: 2, card: false },
+  { message: "simm", reply: "Abra a Vendas IA.", decision: "malformed", calls: 2, card: false },
+])("optional Vendas IA validator: $message / $decision / $calls", async ({ message, reply, decision, calls, card }) => {
+  (query as jest.Mock).mockImplementation(async (sql: string) => ({
+    rows: sql.includes("SELECT * FROM public.ia_vendas_conversations")
+      ? [{ kind: "chat", summary: "" }]
+      : sql.includes("RETURNING id") ? [{ id: "user" }] : [],
+  }));
+  const transactionQuery = jest.fn().mockResolvedValue({ rows: [] });
+  (withTransaction as jest.Mock).mockImplementation(fn => fn({ query: transactionQuery }));
+  create.mockResolvedValueOnce({
+    status: "completed", output: [], output_text: JSON.stringify({ reply, summary: "" }),
+    usage: { input_tokens: 100, output_tokens: 20 },
+  });
+  if (decision === "error") create.mockRejectedValueOnce(new Error("timeout"));
+  else create.mockResolvedValueOnce({
+    status: "completed", output: [],
+    output_text: decision === "malformed" ? "invalid" : JSON.stringify({ attach: decision }),
+    usage: { input_tokens: 80, output_tokens: 8 },
+  });
+  await runChat({ ...args, deep: false, text: message });
+  expect(create).toHaveBeenCalledTimes(calls);
+  const saved = transactionQuery.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO public.ia_vendas_messages"));
+  expect(saved?.[1][3]).toBe(reply);
+  expect(JSON.parse(saved![1][4])).toEqual(card ? [{ type: "sales_analysis_cta" }] : []);
+  if (calls === 2 && typeof decision === "boolean") {
+    expect(create.mock.calls[1][0]).not.toHaveProperty("tools");
+    expect(recordTokens).toHaveBeenCalledWith("owner", "run", 80, 8,
+      expect.objectContaining({ phase: "sales_analysis_cta_validation" }));
+  }
+});
+
+test("existing Vendas IA tab skips the optional validator", async () => {
+  (query as jest.Mock).mockImplementation(async (sql: string) => ({
+    rows: sql.includes("SELECT * FROM public.ia_vendas_conversations")
+      ? [{ kind: "chat", summary: "" }]
+      : sql.includes("RETURNING id") ? [{ id: "user" }] : [],
+  }));
+  const transactionQuery = jest.fn().mockResolvedValue({ rows: [] });
+  (withTransaction as jest.Mock).mockImplementation(fn => fn({ query: transactionQuery }));
+  create.mockResolvedValueOnce({
+    status: "completed", output: [{ type: "function_call", name: "open_panel_tab", call_id: "tab", arguments: '{"tab":"vendas-ia"}' }],
+    usage: { input_tokens: 100, output_tokens: 20 },
+  }).mockResolvedValueOnce({
+    status: "completed", output: [],
+    output_text: JSON.stringify({ reply: "Abra a Vendas IA.", summary: "" }),
+    usage: { input_tokens: 100, output_tokens: 20 },
+  });
+  await runChat({ ...args, deep: false, text: "onde fica?" });
+  expect(create).toHaveBeenCalledTimes(2);
+  const saved = transactionQuery.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO public.ia_vendas_messages"));
+  expect(JSON.parse(saved![1][4])).toEqual([{ type: "panel_tab", tab: "vendas-ia" }]);
+});
+
 test("Vendas IA CTA always has a textual bridge", () => {
   const cards = [{ type: "sales_analysis_cta" }];
 
