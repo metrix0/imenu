@@ -838,7 +838,7 @@ async function scanWithOpenAI(
     existingMenuContext?: string,
     extractRestaurantName = false
 ): Promise<ParsedMenu> {
-    const client = new OpenAI({ apiKey, fetch: openAiAlertFetch("Importação de cardápio") });
+    const client = new OpenAI({ apiKey, fetch: openAiAlertFetch("Importação de cardápio", "menuScan") });
 
     const fileContent = pageText
         ? [{ type: "input_text" as const, text: pageText }]

@@ -387,7 +387,7 @@ const SUPPORT_AUDIO_SAMPLE_RATE = 16_000;
 function getSupportOpenAIClient(feature: OpenAIFeature = "support"): OpenAI {
     const apiKey = openAiFeatureKey(feature);
     if (!apiKey) throw new Error("OPENAI_API_KEY is not configured.");
-    return new OpenAI({ apiKey, fetch: openAiAlertFetch("Suporte IA") });
+    return new OpenAI({ apiKey, fetch: openAiAlertFetch("Suporte IA", feature) });
 }
 
 function limitMediaContext(value: string, maxCharacters = 1_600): string {
@@ -701,7 +701,7 @@ export async function generateSupportReply(
     const model =
         process.env.OPENAI_SUPPORT_MODEL?.trim() || "gpt-6-luna";
     const cacheSupport = supportsExplicitPromptCache(model);
-    const client = new OpenAI({ apiKey, fetch: openAiAlertFetch("Suporte IA") });
+    const client = new OpenAI({ apiKey, fetch: openAiAlertFetch("Suporte IA", "support") });
     const serverUrl =
         getSupportMcpBaseUrl() +
         "/api/support/mcp?conversationId=" +

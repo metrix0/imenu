@@ -593,7 +593,7 @@ export async function runChat(args: {
       if (!access.plus && Number(access.images_remaining) <= 0)
         throw new IaImageLimitReached(false, access.images_reset_at);
     }
-    const ai = new OpenAI({ apiKey: deep ? process.env.OPENAI_API_KEY?.trim() : openAiFeatureKey(conv.kind === "analysis" || args.report_id ? "salesChat" : "assistant"), maxRetries: 0, timeout: 60000, fetch: openAiAlertFetch("Vendas IA") });
+    const ai = new OpenAI({ apiKey: deep ? process.env.OPENAI_API_KEY?.trim() : openAiFeatureKey(conv.kind === "analysis" || args.report_id ? "salesChat" : "assistant"), maxRetries: 0, timeout: 60000, fetch: openAiAlertFetch("Vendas IA", deep ? "analysis" : conv.kind === "analysis" || args.report_id ? "salesChat" : "assistant") });
     let ctx: Data,
       input: any[],
       freeAssistant = false;

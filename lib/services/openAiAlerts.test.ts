@@ -1,7 +1,9 @@
 import { classifyOpenAiLimit, notifyOpenAiLimit, openAiAlertFetch, notifyOpenAiBatchLimit } from "./openAiAlerts";
 import { sendNtfyNotification } from "./ntfy";
+import { recordAiRequestFailure } from "@/lib/dev/health";
 
 jest.mock("./ntfy", () => ({ sendNtfyNotification: jest.fn().mockResolvedValue(undefined) }));
+jest.mock("@/lib/dev/health", () => ({ recordAiRequestFailure: jest.fn().mockResolvedValue(undefined) }));
 
 test.each([
     [{ error: { code: "insufficient_quota", message: "You exceeded your current quota" } }, "credits"],
@@ -39,4 +41,49 @@ test("detects quota errors inside asynchronous Batch JSONL", async () => {
         custom_id: "run:1", error: { code: "insufficient_quota" },
     }), "run:1");
     expect(classifyOpenAiLimit({ code: "insufficient_quota" })).toBe("credits");
+});
+
+
+test.each([400, 401, 404, 429, 500, 503])("monitors HTTP %s without changing the provider response", async status => {
+    const original = global.fetch;
+    (recordAiRequestFailure as jest.Mock).mockClear();
+    global.fetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code: "unsupported_parameter" } }), {
+        status, headers: { "content-type": "application/json" },
+    }));
+    try {
+        const response = await openAiAlertFetch("Suporte IA", "supportAudio")("https://api.openai.com/v1/audio/transcriptions");
+        expect(response.status).toBe(status);
+        expect(await response.json()).toEqual({ error: { code: "unsupported_parameter" } });
+        expect(recordAiRequestFailure).toHaveBeenCalledWith("supportAudio", "HTTP " + status, status);
+    } finally { global.fetch = original; }
+});
+test("monitors network failure and preserves the original error", async () => {
+    const original = global.fetch, error = new Error("timeout");
+    (recordAiRequestFailure as jest.Mock).mockClear();
+    global.fetch = jest.fn().mockRejectedValue(error);
+    try {
+        await expect(openAiAlertFetch("Robô WhatsApp", "whatsapp")("https://api.openai.com/v1/responses")).rejects.toBe(error);
+        expect(recordAiRequestFailure).toHaveBeenCalledWith("whatsapp", expect.any(String), null);
+    } finally { global.fetch = original; }
+});
+test.each(["failed", "completed", "incomplete"])("monitors logical response status %s without consuming the body", async status => {
+    const original = global.fetch;
+    (recordAiRequestFailure as jest.Mock).mockClear();
+    global.fetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({ status }), {
+        status: 200, headers: { "content-type": "application/json" },
+    }));
+    try {
+        const response = await openAiAlertFetch("Vendas IA", "salesChat")("https://api.openai.com/v1/responses");
+        expect(await response.json()).toEqual({ status });
+        expect(recordAiRequestFailure).toHaveBeenCalledTimes(status === "failed" ? 1 : 0);
+    } finally { global.fetch = original; }
+});
+test("existing image recorder is not duplicated", async () => {
+    const original = global.fetch;
+    (recordAiRequestFailure as jest.Mock).mockClear();
+    global.fetch = jest.fn().mockResolvedValue(new Response("{}", { status: 400 }));
+    try {
+        expect((await openAiAlertFetch("Vendas IA (imagens)", "images")("https://api.openai.com/v1/images/edits")).status).toBe(400);
+        expect(recordAiRequestFailure).not.toHaveBeenCalled();
+    } finally { global.fetch = original; }
 });
