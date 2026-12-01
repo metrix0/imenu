@@ -217,7 +217,8 @@ export async function previewImage(
     const result = reference
     ? await ai.images.edit({
         ...args,
-        ...(/^gpt-image-2\.[56]-(?:flare|sunburst)(?:-|$)/.test(MODELS.image) ? { input_fidelity: "high" as const } : {}),
+        // GPT Image 2.5 Flare rejects input_fidelity with HTTP 400.
+        ...(/^gpt-image-2\.(?:5-sunburst|6-(?:flare|sunburst))(?:-|$)/.test(MODELS.image) ? { input_fidelity: "high" as const } : {}),
         image: await toFile(
           await sharp(reference, { limitInputPixels: 40_000_000 })
             .rotate()
