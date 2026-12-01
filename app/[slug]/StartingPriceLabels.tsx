@@ -18,11 +18,12 @@ export default function StartingPriceLabels({
   return <StartingPriceContext.Provider value={prices}>{children}</StartingPriceContext.Provider>;
 }
 
-export function MenuDisplayPrice({ item, original = false, quotePrice, search = false }: {
+export function MenuDisplayPrice({ item, original = false, quotePrice, search = false, undiscounted = false }: {
   item: Item;
   original?: boolean;
   quotePrice?: number;
   search?: boolean;
+  undiscounted?: boolean;
 }) {
   const starting = useContext(StartingPriceContext).get(item.id);
   const calculated = starting?.minimumCents !== undefined;
@@ -31,7 +32,7 @@ export function MenuDisplayPrice({ item, original = false, quotePrice, search = 
     ? promotionPrice({ ...item, unit_price_cents: base })
     : promotionPrice(item);
   const discounted = calculated || search ? discount ?? base : discount || base;
-  const price = quotePrice ?? (original ? base : discounted);
+  const price = quotePrice ?? (original || undiscounted ? base : discounted);
   const label = !original && starting?.variable && (!calculated || quotePrice === undefined);
   return <>{label ? "A partir de " : null}{formatPrice(price)}</>;
 }

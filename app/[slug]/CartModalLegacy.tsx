@@ -32,7 +32,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import { Item, type ItemsByCategory } from "@/lib/types/types";
 import { rankAutomaticUpsells, type AutomaticUpsellRecommendations } from "@/lib/upsell/recommendations";
-import { StartingPriceLabel } from "./StartingPriceLabels";
+import { MenuDisplayPrice } from "./StartingPriceLabels";
 import type { QrTableMenuContext } from "@/lib/qr-table/types";
 import { findCheckoutDeliveryTier, getCheckoutDeliveryDistanceKm, getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import {
@@ -1162,7 +1162,7 @@ export default function CartModal({
                                         </div>
                                     </div>
                                     <p className="text-sm font-semibold mt-2 ">
-                                        <StartingPriceLabel itemId={item.id} />{formatPrice(item.price_cents)}
+                                        <MenuDisplayPrice item={item} undiscounted />
                                     </p>
                                     <p className="text-sm mt-1 leading-tight line-clamp-2">
                                         {item.name}
