@@ -45,7 +45,7 @@ export default function SupportCouponDialog({ onClose }: { onClose: () => void }
             const { coupon } = await devJson<{ coupon: string }>("/api/dev/support/coupon", {
                 method: "POST", body: JSON.stringify({ restaurantId, discount: percent }),
             });
-            const url = new URL("/painel/planos", window.location.origin);
+            const url = new URL("/painel/planos", "https://www.imenuapp.com.br");
             url.searchParams.set("cupom", coupon);
             setLink(url.toString());
         } catch (cause) {

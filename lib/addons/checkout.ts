@@ -1,6 +1,6 @@
 import type { AddonProduct } from "@/lib/addons/products";
 import { rememberAffiliateReferral } from "@/lib/analytics/affiliateAttribution";
-import { getCouponDiscount, getCouponPriceCents, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE } from "@/lib/addons/promoQr";
+import { getCouponDiscount, getCouponPriceCents, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE } from "@/lib/addons/promoQr";
 import { verifySupportCoupon } from "@/lib/addons/supportCoupon";
 import { createMercadoPagoPixCharge, getMercadoPagoPixPayment, isMercadoPagoPixFailureStatus, MercadoPagoPixApiError } from "@/lib/payments/mercadoPagoPix";
 import { activateMercadoPagoQrTablePrepaid, saveMercadoPagoQrTablePayment, setMercadoPagoQrTablePending } from "@/lib/qr-table/mercadoPagoBilling";
@@ -390,7 +390,7 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
                     amount: expectedPriceCents / 100,
                     notificationUrl: `${origin}/api/webhooks/mercadopago`,
                     externalReference: reference,
-                    idempotencyKey: coupon.startsWith("SUPPORT-") ? createHash("sha256").update(reference).digest("hex") : reference,
+                    idempotencyKey: isSupportCoupon(coupon) ? createHash("sha256").update(reference).digest("hex") : reference,
                     payerEmail:
                         owner.user.email?.trim() ||
                         `qr_table_${addon.id}@fake.com`,

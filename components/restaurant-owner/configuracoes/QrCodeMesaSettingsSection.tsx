@@ -25,7 +25,7 @@ import Loader from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
 import { captureQrTableEvent } from "@/lib/qr-table/analytics";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
-import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
+import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
 type Addon = {
     id: string;
     restaurant_id: string;
@@ -195,18 +195,21 @@ export default function QrCodeMesaSettingsSection({
     const [billing, setBilling] = useState<BillingPayload | null>(null);
     const [loading, setLoading] = useState(true);
     const normalizedCoupon = coupon?.trim().toUpperCase() || "";
-    const supportCoupon = normalizedCoupon.startsWith("SUPPORT-");
+    const supportCoupon = isSupportCoupon(normalizedCoupon);
     const verificationKey = restaurantId + ":" + normalizedCoupon;
-    const [couponVerification, setCouponVerification] = useState<{ key: string; valid: boolean } | null>(null);
+    const [couponVerification, setCouponVerification] = useState<{ key: string; valid: boolean; failed?: boolean } | null>(null);
 
     useEffect(() => {
         if (!supportCoupon || !restaurantId) return;
         const controller = new AbortController();
         const params = new URLSearchParams({ restaurantId, coupon: normalizedCoupon });
         void qrTableAuthenticatedFetch("/api/ia-plus/coupon?" + params, { cache: "no-store", signal: controller.signal })
-            .then(async response => response.ok && (await response.json()).valid === true)
-            .catch(() => false)
-            .then(valid => { if (!controller.signal.aborted) setCouponVerification({ key: verificationKey, valid }); });
+            .then(async response => {
+                if (!response.ok) throw new Error("Coupon verification failed");
+                return (await response.json()).valid === true;
+            })
+            .then(valid => { if (!controller.signal.aborted) setCouponVerification({ key: verificationKey, valid }); })
+            .catch(() => { if (!controller.signal.aborted) setCouponVerification({ key: verificationKey, valid: false, failed: true }); });
         return () => controller.abort();
     }, [supportCoupon, restaurantId, normalizedCoupon, verificationKey]);
     const plusPageExposureRef = usePlusExposure("plus_page", presentation === "plans" && !loading);
@@ -386,7 +389,7 @@ export default function QrCodeMesaSettingsSection({
             )}
             {supportCoupon && !loading && couponVerification?.key === verificationKey && (
                 <div role="status" className="mb-5 rounded-xl border border-brand/20 bg-brand/5 px-4 py-3 text-sm text-gray-700">
-                    {eligiblePromo ? <><strong className="text-brand">Cupom aplicado!</strong> Primeiro mês do iMenu Plus por <strong>{getCouponPriceLabel(appliedCoupon)}</strong> ({getCouponDiscount(appliedCoupon)}% de desconto), via Pix.</> : "Este cupom não está disponível para seu restaurante."}
+                    {eligiblePromo ? <><strong className="text-brand">Cupom aplicado!</strong> Primeiro mês do iMenu Plus por <strong>{getCouponPriceLabel(appliedCoupon)}</strong> ({getCouponDiscount(appliedCoupon)}% de desconto), via Pix.</> : couponVerification.failed || !billing ? "Não foi possível verificar o cupom. Recarregue a página." : !verifiedSupport ? "Este cupom não está disponível para seu restaurante." : plusHistory?.active ? "O cupom pode ser usado após o vencimento do iMenu Plus." : "Este cupom já foi utilizado."}
                 </div>
             )}
             <QrCodeMesaSalesModal

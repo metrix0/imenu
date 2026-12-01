@@ -124,10 +124,10 @@ it("never uses PROMOQR for a recurring credit-card subscription", async () => {
 });
 
 describe("restaurant-bound support coupons", () => {
-    const originalSecret = process.env.CRON_SECRET;
+    const originalSecret = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const now = Date.parse("2026-12-01T12:00:00Z");
     beforeEach(() => {
-        process.env.CRON_SECRET = "support-test-secret";
+        process.env.SUPABASE_SERVICE_ROLE_KEY = "support-test-secret";
         jest.spyOn(Date, "now").mockReturnValue(now);
         (createMercadoPagoPixCharge as jest.Mock).mockImplementation(async input => ({
             id: "support-pix", status: "pending", amount: input.amount, paymentMethodId: "pix",
@@ -135,8 +135,8 @@ describe("restaurant-bound support coupons", () => {
         }));
     });
     afterEach(() => {
-        if (originalSecret === undefined) delete process.env.CRON_SECRET;
-        else process.env.CRON_SECRET = originalSecret;
+        if (originalSecret === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+        else process.env.SUPABASE_SERVICE_ROLE_KEY = originalSecret;
     });
     const pay = (coupon: string, extra = {}) => iaPlusCheckout(new Request("https://example.com/api/ia-plus/checkout", {
         method: "POST",
@@ -157,7 +157,7 @@ describe("restaurant-bound support coupons", () => {
     it("rejects another restaurant, tampering, expiry and recurring card", async () => {
         const coupon = createSupportCoupon("restaurant", 50, now);
         expect((await pay(coupon, { restaurantId: "other" })).status).toBe(400);
-        expect((await pay(coupon.replace("SUPPORT-50-", "SUPPORT-80-"))).status).toBe(400);
+        expect((await pay(coupon.replace(/^SC50/, "SC80"))).status).toBe(400);
         expect((await pay(createSupportCoupon("restaurant", 50, now - 30 * 86400000))).status).toBe(400);
         expect((await pay(coupon, { paymentMethod: "credit_card", card: {} })).status).toBe(400);
         expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
