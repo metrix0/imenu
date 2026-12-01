@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { query } from "@/lib/database/sql";
+import { PLUS_CHURN_EVENTS } from "@/lib/dev/plusChurn";
+import { PLUS_EXPIRY_BLAST_MESSAGES } from "@/lib/dev/abandonedBlast";
+import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "@/lib/dev/plusFeedbackBlast";
+import { normalizedBlastMessage, blastMessagePattern, churnBlastJoin } from "@/lib/dev/crm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,6 +64,10 @@ type PurchaseRow = {
     total: number | string;
     purchase_rank: number | string;
     notification_status: string | null;
+    is_cancellation: boolean;
+    purchase_total: number | string;
+    churn_status: string | null;
+    feedback_status: string | null;
 };
 
 export async function GET(request: Request) {
@@ -86,21 +94,48 @@ export async function GET(request: Request) {
                     COUNT(*) FILTER (WHERE paid_at >= NOW() - INTERVAL '30 days' AND method = 'Outro')::int AS other30
                 FROM paid
             `),
-            query<PurchaseRow>(`${confirmedPurchases}
-                SELECT id, restaurant_id, restaurant_name, paid_at, amount_cents,
-                    CASE WHEN paid_at >= restaurant_created_at
-                        THEN EXTRACT(EPOCH FROM paid_at - restaurant_created_at)::double precision
+            query<PurchaseRow>(`${confirmedPurchases},
+                churn_bounds AS (
+                    SELECT '-infinity'::timestamptz AS start_at, NOW() AS end_at
+                ), events AS (
+                    SELECT paid.*, FALSE AS is_cancellation FROM paid
+                    UNION ALL
+                    SELECT 'churn:' || churn.restaurant_id::text || ':' || churn.event_at::text AS id,
+                        NULL::uuid AS addon_id, r.id::text AS restaurant_id, r.name AS restaurant_name,
+                        r.created_at AS restaurant_created_at, churn.event_at AS paid_at,
+                        NULL::integer AS amount_cents, NULL::text AS payment_provider, NULL::text AS origin,
+                        NULL::text AS method, NULL::bigint AS purchase_rank, TRUE AS is_cancellation
+                    FROM (${PLUS_CHURN_EVENTS}) churn
+                    JOIN restaurants r ON r.id = churn.restaurant_id
+                ), page_rows AS (
+                    SELECT *, COUNT(*) OVER()::int AS total,
+                        COUNT(*) FILTER (WHERE NOT is_cancellation) OVER()::int AS purchase_total
+                    FROM events
+                    ORDER BY paid_at DESC, id DESC
+                    LIMIT $1 OFFSET $2
+                )
+                SELECT p.*,
+                    CASE WHEN NOT p.is_cancellation AND p.paid_at >= p.restaurant_created_at
+                        THEN EXTRACT(EPOCH FROM p.paid_at - p.restaurant_created_at)::double precision
                     END AS purchase_elapsed_seconds,
-                    method, payment_provider, origin, purchase_rank, COUNT(*) OVER()::int AS total,
-                    CASE WHEN purchase_rank = 1 THEN (
+                    CASE WHEN p.purchase_rank = 1 THEN (
                         SELECT outbound.status
                         FROM public.whatsapp_outbound_messages outbound
-                        WHERE outbound.dedupe_key = 'support:addon-purchase:' || paid.addon_id::text
-                    ) END AS notification_status
-                FROM paid
-                ORDER BY paid_at DESC, id DESC
-                LIMIT $1 OFFSET $2
-            `, [PAGE_SIZE, page * PAGE_SIZE]),
+                        WHERE outbound.dedupe_key = 'support:addon-purchase:' || p.addon_id::text
+                    ) END AS notification_status,
+                    churn_blast.status AS churn_status,
+                    feedback_blast.status AS feedback_status
+                FROM page_rows p
+                LEFT JOIN restaurants r ON p.is_cancellation AND r.id::text = p.restaurant_id
+                LEFT JOIN auth.users u ON u.id = r.user_id
+                LEFT JOIN LATERAL (SELECT p.paid_at AS event_at) churn ON p.is_cancellation
+                ${churnBlastJoin(3, 4)}
+                ${churnBlastJoin(5)}
+                ORDER BY p.paid_at DESC, p.id DESC
+            `, [PAGE_SIZE, page * PAGE_SIZE,
+                PLUS_EXPIRY_BLAST_MESSAGES.map(normalizedBlastMessage),
+                PLUS_EXPIRY_BLAST_MESSAGES.map(message => blastMessagePattern(normalizedBlastMessage(message))),
+                [...PLUS_FIRST_MONTH_FEEDBACK_MESSAGES]]),
         ]);
         const summary = summaryResult.rows[0];
         const total = Number(purchasesResult.rows[0]?.total || 0);
@@ -124,12 +159,16 @@ export async function GET(request: Request) {
                     paidAt: row.paid_at,
                     purchaseElapsedSeconds: row.purchase_elapsed_seconds,
                     amountCents: Number(row.amount_cents),
-                    method: row.method,
+                    method: row.method || "—",
                     provider: row.payment_provider,
                     origin: row.origin,
                     isRenewal: Number(row.purchase_rank) > 1,
                     notificationStatus: row.notification_status,
+                    isCancellation: row.is_cancellation,
+                    churnNotificationSent: row.churn_status === "sent",
+                    feedbackNotificationSent: row.feedback_status === "sent",
                 })),
+                purchaseTotal: Number(purchasesResult.rows[0]?.purchase_total || 0),
                 total, page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
             },
         }, { headers: { "Cache-Control": "no-store" } });

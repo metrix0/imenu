@@ -197,16 +197,16 @@ const CHURN_BLAST_TEMPLATES = {
     not_activated: [NO_FIRST_ORDER_RECOVERY_MESSAGE],
 };
 
-function normalizedBlastMessage(message: string): string {
+export function normalizedBlastMessage(message: string): string {
     return message.trim().replace(/\s+/g, " ");
 }
 
-function blastMessagePattern(message: string): string {
+export function blastMessagePattern(message: string): string {
     return "^" + message.split("{{Nome Restaurante}}")
         .map(part => part.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&")).join(".{1,200}") + "$";
 }
 
-function churnBlastJoin(templatesParam: number, patternsParam?: number): string {
+export function churnBlastJoin(templatesParam: number, patternsParam?: number): string {
     const feedback = patternsParam === undefined;
     return `LEFT JOIN LATERAL (
     WITH contact_phones AS (
