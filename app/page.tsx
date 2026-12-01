@@ -404,10 +404,10 @@ export default function LandingPage() {
                         </div>
                     </div>
 
-                    <h1 className="mt-6 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]" style={{ containerType: "inline-size" }}>
-                        Cardápio Digital Grátis
+                    <h1 className="mt-6 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]">
+                        O novo Cardápio Digital
                         <br />
-                        <span className="text-brand" style={{ fontSize: "min(0.85em, 7.5cqw)" }}>com Inteligência Artificial</span>
+                        <span className="text-brand">100% Gratuito</span>
                     </h1>
                     <h2 className="mt-4 leading-normal text-gray-500 md:mt-0 md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
                         Cardápio digital para Restaurantes e Delivery. Pronto em 3
