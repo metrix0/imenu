@@ -891,7 +891,7 @@ async function processIncomingWhatsAppMessageUnlocked({
     const phone = await resolveWahaChatPhone(sessionName, chatId);
     if (phone === "5519997235394" || phone === "19997235394") return;
 
-    const crmReply = await getCrmReply(restaurantId, phone, body);
+    const crmReply = await getCrmReply(restaurantId, phone, body, chatId);
     const prepared = await prepareConversation(restaurantId, chatId, customerName);
 
     if (await handleOrderNotificationReply(restaurantId, sessionName, chatId, body, phone)) return;

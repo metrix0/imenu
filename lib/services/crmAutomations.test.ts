@@ -4,6 +4,7 @@ jest.mock("@/lib/database/sql", () => ({
 }));
 jest.mock("@/lib/services/wahaClient", () => ({
   getIMenuPublicUrl: () => "https://test.invalid",
+  checkWahaPhoneExists: jest.fn(),
   sendWahaText: jest.fn(),
   sendWahaList: jest.fn(),
   sendWahaImage: jest.fn(),
@@ -20,11 +21,12 @@ jest.mock("@/lib/database/supabaseServerClient", () => ({
   }),
 }));
 import { query, withTransaction } from "@/lib/database/sql";
-import { sendWahaText, sendWahaList } from "./wahaClient";
+import { checkWahaPhoneExists, sendWahaText, sendWahaList } from "./wahaClient";
 import { processCustomerAutomations, getCrmReply } from "./crmAutomations";
 const id = "30000000-0000-4000-8000-000000000001";
 beforeEach(() => {
   jest.resetAllMocks();
+  (checkWahaPhoneExists as jest.Mock).mockImplementation(async (_session, phone) => ({ numberExists: true, chatId: `${phone}@c.us` }));
 });
 test("a rejected database claim sends nothing", async () => {
   (query as jest.Mock).mockImplementation(async (sql: string) => ({
@@ -152,4 +154,54 @@ test("SAIR persists opt-out without requiring campaign context", async () => {
   expect((query as jest.Mock).mock.calls[0][0]).toContain("opted_out_at=now()");
   expect((query as jest.Mock).mock.calls).toHaveLength(1);
   expect((query as jest.Mock).mock.calls[0][0]).not.toContain("marketing_consent");
+});
+
+describe("CRM recipient resolution", () => {
+  const phone = "5519999991234";
+  const lid = "123456789@lid";
+  function setup() {
+    (query as jest.Mock).mockImplementation(async (sql: string) => ({
+      rows: sql.includes("s.automations,r.name")
+        ? [{ restaurant_id: id, name: "Test", automations: { reactivation: { enabled: true } }, session_name: "test" }]
+        : sql.includes("FROM customers c JOIN orders")
+          ? [{ phone, name: "Cliente", identity: "purchase" }] : [],
+    }));
+    const client = { query: jest.fn(async (sql: string, args?: unknown[]) => ({
+      rows: sql.includes("INSERT INTO whatsapp_outbound_messages") ? [{ dedupe_key: String(args?.[0]) }] : [],
+    })) };
+    (withTransaction as jest.Mock).mockImplementation(fn => fn(client));
+    return client;
+  }
+  test("uses the canonical LID for the claim and both sends, retaining the original CRM phone", async () => {
+    const client = setup();
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: true, chatId: lid });
+    expect(await processCustomerAutomations()).toEqual({ sent: 1, failed: 0 });
+    expect(checkWahaPhoneExists).toHaveBeenCalledWith("test", phone);
+    expect(client.query.mock.calls[1][1]?.[2]).toBe(lid);
+    expect(client.query.mock.calls[1][1]?.[4]).toBe(phone);
+    expect(sendWahaText).toHaveBeenCalledWith("test", lid, expect.any(String));
+    expect(sendWahaList).toHaveBeenCalledWith("test", lid, expect.any(Array), expect.any(Object));
+  });
+  test("records a nonexistent number separately and sends nothing", async () => {
+    setup();
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: false, chatId: null });
+    expect(await processCustomerAutomations()).toEqual({ sent: 0, failed: 1 });
+    expect(sendWahaText).not.toHaveBeenCalled();
+    expect(sendWahaList).not.toHaveBeenCalled();
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("last_error=$3"), [expect.any(String), "failed", "Número não existe no WhatsApp."]);
+  });
+  test("does not send when lookup fails or has no canonical ID", async () => {
+    setup();
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: true, chatId: null });
+    expect(await processCustomerAutomations()).toEqual({ sent: 0, failed: 1 });
+    expect(sendWahaText).not.toHaveBeenCalled();
+    expect(sendWahaList).not.toHaveBeenCalled();
+  });
+  test("CRM reply and opt-out match the canonical chat even when the phone differs", async () => {
+    (query as jest.Mock).mockResolvedValue({ rows: [] });
+    await getCrmReply(id, "551999991234", "SAIR", lid);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("UNION SELECT customer_phone"), [id, "551999991234", lid]);
+    await getCrmReply(id, "551999991234", "Olá", lid);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("customer_phone=$2 OR chat_id=$3"), [id, "551999991234", lid]);
+  });
 });
