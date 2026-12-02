@@ -1,5 +1,7 @@
 "use client";
 
+import { menuImageVariantUrl } from "@/lib/menu/itemImages";
+
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -257,7 +259,7 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                                     </button>
 
                                     <img
-                                        src={item.image_url || "/placeholders/item.png"}
+                                        src={menuImageVariantUrl(item.image_url, 160) || "/placeholders/item.png"}
                                         alt={item.name}
                                         className={`w-full h-[86%] object-cover rounded-t-xl panel-radius-top mb-2 pointer-events-none ${
                                             item.is_available === false ? "grayscale" : ""
@@ -323,7 +325,7 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                                 className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow rounded-xl panel-radius-card cursor-pointer overflow-hidden pb-4 aspect-square text-left hover:bg-gray-50"
                             >
                                 <img
-                                    src={item.image_url || "/placeholders/item.png"}
+                                    src={menuImageVariantUrl(item.image_url, 160) || "/placeholders/item.png"}
                                     alt={item.name}
                                     className="w-full h-[86%] object-cover rounded-t-xl panel-radius-top mb-2"
                                 />

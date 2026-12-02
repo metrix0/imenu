@@ -1,5 +1,7 @@
 import { openAiFeatureKey } from "@/lib/api/openAiFeatureKeys";
 import sharp from "sharp";
+import { productImageVariants } from "@/lib/menu/compressProductImage";
+import { hasMenuImageVariants, menuImageVariantPath } from "@/lib/menu/itemImages";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isMenuExampleImage } from "@/lib/menu/itemImages";
@@ -254,7 +256,7 @@ export async function previewImage(
     }
     throw error;
   }
-  const after = `${restaurant}/ia-vendas/${saved.id}.webp`,
+  const after = `${restaurant}/ia-vendas/${saved.id}${t.profile === "item" ? "-v3" : ""}.webp`,
     before = t.row[t.field] || null;
   const current = await target(restaurant, input);
   if ((current.row[t.field] || null) !== before)
@@ -312,13 +314,19 @@ export async function publishImage(restaurant: string, action: Action) {
     !action.image.path.startsWith(`${restaurant}/ia-vendas/`)
   )
     throw new SalesError("Destino inválido.");
-  const { error } = await createSupabaseServerClient()
-    .storage.from(action.image.bucket)
-    .upload(action.image.path, bytes, {
+  const bucket = createSupabaseServerClient().storage.from(action.image.bucket);
+  async function upload(path: string, data: Buffer) {
+    const { error } = await bucket.upload(path, data, {
       contentType: "image/webp",
       upsert: true,
     });
-  if (error) throw new SalesError("Não foi possível publicar a imagem.");
+    if (error) throw new SalesError("Não foi possível publicar a imagem.");
+  }
+  if (action.image.bucket === "menu-images" && hasMenuImageVariants(action.image.path)) {
+    const variants = await productImageVariants(bytes);
+    await Promise.all(variants.map(({ size, bytes }) => upload(menuImageVariantPath(action.image!.path, size), bytes)));
+  }
+  await upload(action.image.path, bytes);
 }
 export async function applyImages(restaurant: string, id: string, existingRun?: string) {
   const action = await claim(restaurant, id);

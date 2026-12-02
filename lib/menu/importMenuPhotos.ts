@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { MENU_IMAGE_MAX_DIMENSION } from "@/lib/menu/itemImages";
-import { compressProductImage } from "@/lib/menu/compressProductImage";
+import { MENU_IMAGE_MAX_DIMENSION, menuImageVariantPath } from "@/lib/menu/itemImages";
+import { compressProductImage, productImageVariants } from "@/lib/menu/compressProductImage";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { downloadPublicMenuPhoto, type MenuPhoto } from "@/lib/menu/readPublicMenuLink";
 
@@ -22,14 +22,19 @@ async function storeMenuPhoto(
     storage: ReturnType<typeof menuPhotoStorage>, restaurantId: string, image: Buffer,
 ): Promise<string> {
     const hash = createHash("sha256").update(image).digest("hex");
-    const path = `menu-images/${restaurantId}/${hash}.webp`;
-    const { error } = await storage.upload(path, image, {
-        upsert: false,
-        contentType: "image/webp",
-        cacheControl: "31536000",
-    });
-    if (error && !("statusCode" in error && String(error.statusCode) === "409") &&
-        !("status" in error && error.status === 409)) throw error;
+    const path = `menu-images/${restaurantId}/${hash}-v3.webp`;
+    async function upload(key: string, bytes: Buffer) {
+        const { error } = await storage.upload(key, bytes, {
+            upsert: false,
+            contentType: "image/webp",
+            cacheControl: "31536000",
+        });
+        if (error && !("statusCode" in error && String(error.statusCode) === "409") &&
+            !("status" in error && error.status === 409)) throw error;
+    }
+    const variants = await productImageVariants(image);
+    await Promise.all(variants.map(({ size, bytes }) => upload(menuImageVariantPath(path, size), bytes)));
+    await upload(path, image);
     return path;
 }
 

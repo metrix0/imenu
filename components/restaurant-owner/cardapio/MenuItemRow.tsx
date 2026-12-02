@@ -11,7 +11,7 @@ import {
     faLayerGroup,
 } from "@fortawesome/free-solid-svg-icons";
 import { icons } from "@/lib/utils/fontawesome";
-import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
+import { getMenuItemImageUrl, menuImageVariantUrl } from "@/lib/menu/itemImages";
 import type { ItemMedia } from "@/lib/menu/itemMedia";
 import type { CategorySchedule } from "@/lib/menu/categorySchedule";
 import { uploadMenuImage } from "@/lib/database/uploadMenuImage";
@@ -377,7 +377,8 @@ export default function MenuItemRow({
             ) : imageUrl ? (
                 <>
                     <img
-                        src={imageUrl}
+                        src={menuImageVariantUrl(imageUrl, 160) || imageUrl}
+                        onError={event => { if (event.currentTarget.src !== imageUrl) event.currentTarget.src = imageUrl; }}
                         alt={name}
                         className={`w-full h-full object-cover ${
                             !isAvailable ? "grayscale" : ""

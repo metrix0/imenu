@@ -42,6 +42,7 @@ import { hasOrderHours } from "@/lib/menu/orderAvailability";
 
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
 import { useMenuBackNavigation } from "@/lib/menu/useMenuBackNavigation";
+import { preloadMenuDetailImage, scheduleMenuDetailPreload } from "@/lib/menu/preloadMenuDetailImage";
 import type { MenuBackLayer } from "@/lib/menu/navigationHistory";
 
 const loadItemOptions = createMenuRequestCache(async (itemId: string): Promise<Subcategory[]> => {
@@ -159,6 +160,9 @@ export default function MenuClientPage({
             document.removeEventListener("visibilitychange", refresh);
         };
     }, []);
+
+    useEffect(() => scheduleMenuDetailPreload(categories.flatMap(category =>
+        itemsByCategory[category.id] ?? []).slice(0, 10).map(item => item.image_public_url)), [categories, itemsByCategory]);
 
     const [historyOpen, setHistoryOpen] = useState(false);
     const [restaurantInfoOpen, setRestaurantInfoOpen] = useState(false);
@@ -907,6 +911,8 @@ export default function MenuClientPage({
                         {filteredItemsByCat[cat.id]?.map((item) => (
                             <button
                                 key={item.id}
+                                onPointerEnter={event => { if (event.pointerType === "mouse") void preloadMenuDetailImage(item.image_public_url); }}
+                                onPointerDown={() => void preloadMenuDetailImage(item.image_public_url)}
                                 onClick={() => handleItemClick(item)}
                                 className="text-left cursor-pointer"
                             >
@@ -939,6 +945,8 @@ export default function MenuClientPage({
                         {filteredItemsByCat[cat.id]?.map((item) => (
                             <button
                                 key={item.id}
+                                onPointerEnter={event => { if (event.pointerType === "mouse") void preloadMenuDetailImage(item.image_public_url); }}
+                                onPointerDown={() => void preloadMenuDetailImage(item.image_public_url)}
                                 onClick={() => handleItemClick(item)}
                                 className="cursor-pointer w-full flex justify-between items-start text-left border-b-1 pb-4 border-[var(--im-menu-border,#e5e7eb)]"
                             >
