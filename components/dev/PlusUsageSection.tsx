@@ -92,14 +92,14 @@ export default function PlusUsageSection() {
         </dl>
         <h3 className="mt-5 mb-3 text-sm font-medium">Adoção por recurso</h3>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {features.map(feature => {
+            {features.filter(feature => !untracked.has(feature.id)).map(feature => {
                 const measured = scored.filter(row => row.usage[feature.id] != null);
                 const used = measured.filter(row => (row.usage[feature.id] ?? 0) > 0).length;
                 const rate = measured.length ? used / measured.length * 100 : null;
                 return <div key={feature.id} className="rounded-[10px] border border-[#e2e5e9] p-3">
                     <div className="flex items-center justify-between gap-2 text-sm"><span>{feature.title}</span><strong className="whitespace-nowrap tabular-nums">{percent(rate)}</strong></div>
                     <div className="my-2 h-1.5 overflow-hidden rounded-full bg-gray-100" aria-hidden="true"><div className="h-full rounded-full bg-[#d93d00]" style={{ width: (rate ?? 0) + "%" }} /></div>
-                    <p className="text-xs text-gray-500">{untracked.has(feature.id) ? "Sem medição" : formatCount(used) + " / " + formatCount(measured.length) + " restaurantes"} · {measures[feature.id]}</p>
+                    <p className="text-xs text-gray-500">{formatCount(used) + " / " + formatCount(measured.length) + " restaurantes"} · {measures[feature.id]}</p>
                 </div>;
             })}
         </div>

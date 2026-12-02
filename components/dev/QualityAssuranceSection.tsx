@@ -228,25 +228,28 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
     return <div className="space-y-6">
         {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         {data && <>
-            <dl className={styles.metricStrip}>
-                <div>
-                    <dt>Potencial médio (não zero)</dt>
-                    <dd>{data.summary.averagePotentialCents === null ? "—" : formatCurrencyFromCents(data.summary.averagePotentialCents)}</dd>
-                    <p>Último relatório de {formatCount(data.summary.restaurantsWithPotential)} restaurantes · Período selecionado</p>
-                </div>
-                <div>
-                    <dt>Tempo médio até a primeira análise após o Plus</dt>
-                    <dd>{duration(data.summary.averageFirstAnalysisMinutes)}</dd>
-                    <p>{formatCount(data.summary.measuredActivations)} ativações com análise concluída</p>
-                </div>
-                <div>
-                    <dt>Gasto médio diário OpenAI</dt>
-                    <dd>{costs?.status === "ok" ? formatBrl(costs.averageDailyUsd * costs.usdBrlRate) : "—"}</dd>
-                    <p>
-                        {costs?.status === "ok" ? costs.period.days : "—"} dias (UTC) ({costs?.status === "ok" ? formatBrl(costs.totalUsd * costs.usdBrlRate) : "—"}) · 1 USD = {costs?.status === "ok" ? formatBrl(costs.usdBrlRate) : "—"}
-                    </p>
-                </div>
-            </dl>
+            <section className={styles.tableSection}>
+                <h2>Análises e IA</h2>
+                <dl className={styles.metricStrip}>
+                    <div>
+                        <dt>Potencial médio (não zero)</dt>
+                        <dd>{data.summary.averagePotentialCents === null ? "—" : formatCurrencyFromCents(data.summary.averagePotentialCents)}</dd>
+                        <p>Último relatório de {formatCount(data.summary.restaurantsWithPotential)} restaurantes · Período selecionado</p>
+                    </div>
+                    <div>
+                        <dt>Tempo médio até a primeira análise após o Plus</dt>
+                        <dd>{duration(data.summary.averageFirstAnalysisMinutes)}</dd>
+                        <p>{formatCount(data.summary.measuredActivations)} ativações com análise concluída</p>
+                    </div>
+                    <div>
+                        <dt>Gasto médio diário OpenAI</dt>
+                        <dd>{costs?.status === "ok" ? formatBrl(costs.averageDailyUsd * costs.usdBrlRate) : "—"}</dd>
+                        <p>
+                            {costs?.status === "ok" ? costs.period.days : "—"} dias (UTC) ({costs?.status === "ok" ? formatBrl(costs.totalUsd * costs.usdBrlRate) : "—"}) · 1 USD = {costs?.status === "ok" ? formatBrl(costs.usdBrlRate) : "—"}
+                        </p>
+                    </div>
+                </dl>
+            </section>
             <section className={`${styles.tableSection} ${styles.fitTable}`}>
                 <h2>Análises Vendas IA <span className="font-normal text-gray-500 panel-text-secondary">({data.analyses.total})</span></h2>
                 <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">GMV registrado no relatório, sem frete. Uma linha por análise concluída.</p>
