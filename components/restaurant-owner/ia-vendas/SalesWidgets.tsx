@@ -790,7 +790,7 @@ export function ActionPreview({
     const copy = operationCopy(op, refs);
     if (op.kind === "delete" || copy.hideDetails) return null;
     return (
-      <dl className="mt-2 space-y-1.5 text-xs panel-type-xs">
+      <dl className={individual ? "mt-1 space-y-1 text-sm panel-type-sm" : "mt-2 space-y-1.5 text-xs panel-type-xs"}>
         {Object.entries(op.values)
           .filter(
             ([k]) =>
@@ -841,7 +841,7 @@ export function ActionPreview({
           const index = action.operations.indexOf(op), state = operationReviewStatus(action, op);
           return <div key={index} className={styles.batchRow} data-operation-index={index}>
             <div className={styles.batchRowHeader}>
-              <p className="min-w-0 text-sm panel-type-sm text-gray-700">{operationCopy(op, refs).summary}</p>
+              <p className="min-w-0 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">{operationCopy(op, refs).summary}</p>
               {review ? review(op, index) : state !== "pending" && <span className={styles.batchRowStatus}>{state === "applied" ? "Aplicado" : state === "rejected" ? "Ignorado" : "Desfeito"}</span>}
             </div>
             {details(op)}
@@ -1096,8 +1096,10 @@ export function ActionCard({
       if (locked && onUpgrade) onUpgrade([action.id]);
       else onAction("apply", [action.id], index);
     };
-    const bulkApply = canApplyAll ? gateApply(<Button
-      type="button" className="!min-h-8 !px-3 !py-1.5" disabled={!locked && disabled}
+    const bulkApply = (quiet = false) => canApplyAll ? gateApply(<Button
+      type="button" variant={quiet ? "secondary" : "primary"}
+      className={quiet ? styles.batchTopApply : "!min-h-8 !px-3 !py-1.5"}
+      disabled={!locked && disabled}
       data-ia-apply-id={action.id} onClick={() => approve()}>
       Aplicar todos{locked && <Lock size={13} className="ml-1" aria-hidden="true" />}
     </Button>) : null;
@@ -1106,29 +1108,29 @@ export function ActionCard({
       if (state !== "pending") return <span className={`${styles.batchRowStatus} ${state === "applied" ? styles.applied : ""}`}>{state === "applied" ? "Aplicado" : state === "rejected" ? "Ignorado" : "Desfeito"}</span>;
       if (!canReview) return null;
       return <div className={styles.batchRowActions}>
-        {(op.review_attempts ?? 0) < 2 && gateApply(<button
-          type="button" className={styles.rowApprove} disabled={!locked && disabled}
+        {(op.review_attempts ?? 0) < 2 && gateApply(<Button
+          type="button" className={styles.batchRowButton} disabled={!locked && disabled}
           data-ia-apply-id={action.id} aria-label={`Aplicar: ${op.label}`}
-          onClick={() => approve(index)}>Aplicar{locked && <Lock size={11} aria-hidden="true" />}</button>)}
-        <button type="button" disabled={disabled} aria-label={`Ignorar: ${op.label}`} onClick={() => onAction("reject", [action.id], index)}>Ignorar</button>
+          onClick={() => approve(index)}>Aplicar{locked && <Lock size={11} aria-hidden="true" />}</Button>)}
+        <Button type="button" variant="secondary" className={styles.batchRowButton} disabled={disabled} aria-label={`Ignorar: ${op.label}`} onClick={() => onAction("reject", [action.id], index)}>Ignorar</Button>
       </div>;
     };
     return <article className={`${styles.action} ${styles.batchProposal}${compact ? "" : " my-4"}`} aria-label={action.title}>
       <header className={styles.batchHeader}>
         <div className="min-w-0">
           <h3 className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">{action.title}</h3>
-          <p className={styles.actionCount}>{pendingCount} pendentes · {actionState(action)}</p>
+          <p className={styles.actionCount}>{pendingCount > 0 && action.status === "pending" ? `${pendingCount} ${pendingCount === 1 ? "alteração pendente" : "alterações pendentes"}` : actionState(action)}</p>
         </div>
-        {bulkApply}
+        {bulkApply(true)}
       </header>
-      <p className="mt-1 mb-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">{action.reason}</p>
+      <p className="mt-1 mb-2 text-sm panel-type-sm font-normal leading-7 text-gray-700">{action.reason}</p>
       <ActionPreview action={action} refs={refs} flat review={reviewRow} to={compact ? 2 : action.operations.length} />
       {compact && action.operations.length > 2 && <SalesDisclosure label={`Ver outras ${action.operations.length - 2} alterações`}>
         <ActionPreview action={action} refs={refs} flat review={reviewRow} from={2} />
       </SalesDisclosure>}
       {action.error && <p role="status" className="mt-2 text-xs panel-type-xs text-red-700">{action.error}</p>}
       {(canApplyAll || canReview || appliedCount > 0) && <footer className={styles.batchFooter}>
-        {bulkApply}
+        {bulkApply()}
         {canReview && <Button type="button" variant="secondary" className="!min-h-8 !px-3 !py-1.5" disabled={disabled} onClick={() => onAction("reject", [action.id])}>Rejeitar todos</Button>}
         {appliedCount > 0 && <Button type="button" variant="secondary" className="!min-h-8 !px-3 !py-1.5" disabled={disabled || action.status === "applying"} onClick={() => onAction("undo", [action.id])}>Desfazer aplicadas</Button>}
         {freeApply && pendingCount > 0 && <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Primeira aplicação grátis</span>}

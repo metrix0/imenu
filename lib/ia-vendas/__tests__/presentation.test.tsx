@@ -613,6 +613,9 @@ test.each([false, true])("multi-operation proposals offer individual review and 
   expect(html).toContain(">Rejeitar todos</button>");
   expect(html).toContain('aria-label="Aplicar: Item A"');
   expect(html).toContain('aria-label="Ignorar: Item B"');
+  expect(html).toMatch(/<button[^>]*data-variant="secondary"[^>]*batchTopApply[^>]*>Aplicar todos/);
+  expect(html).toMatch(/<button[^>]*data-variant="primary"[^>]*batchRowButton[^>]*aria-label="Aplicar: Item A"/);
+  expect(html).toMatch(/<button[^>]*data-variant="secondary"[^>]*batchRowButton[^>]*aria-label="Ignorar: Item B"/);
   expect(html).not.toContain("Editar Itens (2)");
   const reviewed = { ...batch, operations: [{ ...batch.operations[0], review_status: "applied" as const }, batch.operations[1]] };
   const partial = renderToStaticMarkup(<ActionCard action={reviewed} refs={{}} disabled={false} onAction={jest.fn()} compact={compact} />);
