@@ -236,6 +236,8 @@ test("recovery ignores stale and out-of-hours campaigns even when daily_limit is
     expect(claim![0]).toContain("TIME '21:00'");
     expect(claim![0]).toContain("c.daily_limit IS NULL OR c.message = ANY($3::text[])");
     expect(claim![1][2]).toContain(PLUS_FIRST_MONTH_FEEDBACK_MESSAGES[0]);
+    expect(claim![1][2]).toContain(SALES_POTENTIAL_BLAST_MESSAGE);
+    expect(claim![0]).toContain("ORDER BY CASE WHEN c.sender='support' AND c.message=$4 THEN 0 WHEN c.sender='support' AND c.message=$6 THEN 1 ELSE 2 END");
     expect(claim![1][1]).toBe(20);
     expect(claim![0]).toContain("WHEN c.message = ANY($8::text[])");
     expect(claim![0]).toContain("WHERE counted.message = ANY($8::text[])");
@@ -298,4 +300,14 @@ test("manual support blast cadence remains unchanged", async () => {
     });
     expect(write.mock.calls[0][1][3]).toBe(5);
     expect(write.mock.calls[1][1][2]).toBe(5);
+});
+
+test("Plus sales potential inherits the unlimited lifecycle cadence", async () => {
+    const write = jest.fn().mockResolvedValue({ rowCount: 1 });
+    (withTransaction as jest.Mock).mockImplementation(async (fn) => fn({ query: write }));
+    (query as jest.Mock).mockResolvedValue({ rows: [{ desired_state: "connected", status: "WORKING" }] });
+    await createSupportBlast({ sender: "support", message: SALES_POTENTIAL_BLAST_MESSAGE,
+        dailyLimit: 5, skipRecent: false, recipients: [{ phone: "5511999999999", message: "Oi, Loja!" }] });
+    expect(write.mock.calls[0][1][3]).toBeNull();
+    expect(write.mock.calls[1][1][2]).toBeNull();
 });

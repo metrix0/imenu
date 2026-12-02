@@ -351,7 +351,7 @@ async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRe
                   ELSE TRUE
                 END
               )
-            ORDER BY CASE WHEN c.sender='support' AND c.message=$9 THEN 0 WHEN c.sender='support' AND c.message=$4 THEN 1 WHEN c.sender='support' AND c.message=$6 THEN 2 ELSE 3 END, r.scheduled_at, r.id
+            ORDER BY CASE WHEN c.sender='support' AND c.message=$4 THEN 0 WHEN c.sender='support' AND c.message=$6 THEN 1 ELSE 2 END, r.scheduled_at, r.id
             LIMIT 1
             FOR UPDATE OF r, c SKIP LOCKED
         )
