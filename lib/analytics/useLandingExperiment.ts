@@ -9,7 +9,7 @@ export function useLandingExperiment() {
     const [assignment, setAssignment] = useState<LandingAssignment | null>(null);
     const [element, setElement] = useState<HTMLElement | null>(null);
     const recorded = useRef(false);
-    const attach = useCallback((node: HTMLDivElement | null) => setElement(node), []);
+    const attach = useCallback((node: HTMLHeadingElement | null) => setElement(node), []);
     useEffect(() => {
         const environment = landingExperimentEnvironment(window.location.hostname);
         if (!environment || !landingExperimentEnabled(environment)) return;

@@ -386,7 +386,7 @@ export default function LandingPage() {
                         <Button
                             onClick={() => router.push("/restaurante/registrar")}
                         >
-                            Registrar Grátis
+                            {LANDING_EXPERIMENT.variants[heroVariant]}
                         </Button>
                     </div>
                 </nav>
@@ -407,11 +407,19 @@ export default function LandingPage() {
                         </div>
                     </div>
 
-                    <h1 className="mt-6 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]">
+                    {heroVariant === "B" ? (
+                    <h1 ref={heroExperimentRef} className="mt-6 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]" style={{ containerType: "inline-size" }}>
+                        {LANDING_EXPERIMENT.headlines.B[0]}
+                        <br />
+                        <span className="text-brand" style={{ fontSize: "min(0.85em, 7.5cqw)" }}>{LANDING_EXPERIMENT.headlines.B[1]}</span>
+                    </h1>
+                    ) : (
+                    <h1 ref={heroExperimentRef} className="mt-6 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]">
                         O novo Cardápio Digital
                         <br />
                         <span className="text-brand">100% Gratuito</span>
                     </h1>
+                    )}
                     <h2 className="mt-4 leading-normal text-gray-500 md:mt-0 md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
                         Cardápio digital para Restaurantes e Delivery. Pronto em 3
                         minutos com{" "}
@@ -435,7 +443,7 @@ export default function LandingPage() {
                     </div>
 
                     <div className="mt-6 flex flex-col items-center md:items-start min-[1400px]:mt-8 2xl:mt-9">
-                        <div ref={heroExperimentRef} className={`flex flex-row items-center justify-center gap-4 md:justify-start min-[1400px]:gap-5 2xl:gap-6 ${heroVariant === "B" ? "flex-wrap" : "flex-nowrap"}`}>
+                        <div className={`flex flex-row items-center justify-center gap-4 md:justify-start min-[1400px]:gap-5 2xl:gap-6 ${heroVariant === "B" ? "flex-wrap" : "flex-nowrap"}`}>
                             <Button
                                 onClick={() => router.push("/restaurante/registrar")}
                                 className={LANDING_HERO_PRIMARY_BUTTON}
@@ -599,7 +607,7 @@ export default function LandingPage() {
                                     onClick={() => router.push("/restaurante/registrar")}
                                     className="mb-3"
                                 >
-                                    Registrar Grátis
+                                    {LANDING_EXPERIMENT.variants[heroVariant]}
                                 </Button>
                             </div>
                         </div>

@@ -1,11 +1,12 @@
 export const LANDING_EXPERIMENT = {
-    id: "landing-hero-cta-v1",
-    cookie: "imenu_landing_ab_v1",
+    id: "landing-headline-cta-v2",
+    cookie: "imenu_landing_ab_v2",
     exclusionCookie: "imenu_ab_internal",
     exposureEvent: "imenu_ab_exposure",
     registrationEvent: "imenu_ab_registration",
     windowDays: 7,
-    variants: { A: "Registrar Grátis", B: "Criar meu cardápio grátis" },
+    variants: { A: "Registrar Grátis", B: "Criar Cardápio Grátis" },
+    headlines: { A: ["O novo Cardápio Digital", "100% Gratuito"], B: ["Cardápio Digital Grátis", "com Inteligência Artificial"] },
 } as const;
 
 export type LandingVariant = keyof typeof LANDING_EXPERIMENT.variants;
