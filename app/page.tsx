@@ -22,6 +22,8 @@ import SupportButton, {
 import BestSellers from "@/components/landing/BestSellers";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import SignupConfirmationHandler from "@/components/auth/SignupConfirmationHandler";
+import { useLandingExperiment } from "@/lib/analytics/useLandingExperiment";
+import { LANDING_EXPERIMENT } from "@/lib/analytics/landingExperiment";
 import "@/app/reveal.css";
 
 const LOGOS = [
@@ -215,6 +217,7 @@ function ResourceCompetitorValue({ value }: { value?: string }) {
 export default function LandingPage() {
     const router = useRouter();
     const supportBtnRef = useRef<SupportButtonRef>(null);
+    const { variant: heroVariant, attach: heroExperimentRef } = useLandingExperiment();
     const [selected, setSelected] = useState(1);
     const [autoRotate, setAutoRotate] = useState(true);
     const [loading, setLoading] = useState(true);
@@ -432,12 +435,12 @@ export default function LandingPage() {
                     </div>
 
                     <div className="mt-6 flex flex-col items-center md:items-start min-[1400px]:mt-8 2xl:mt-9">
-                        <div className="flex flex-row flex-nowrap items-center justify-center gap-4 md:justify-start min-[1400px]:gap-5 2xl:gap-6">
+                        <div ref={heroExperimentRef} className={`flex flex-row items-center justify-center gap-4 md:justify-start min-[1400px]:gap-5 2xl:gap-6 ${heroVariant === "B" ? "flex-wrap" : "flex-nowrap"}`}>
                             <Button
                                 onClick={() => router.push("/restaurante/registrar")}
                                 className={LANDING_HERO_PRIMARY_BUTTON}
                             >
-                                Registrar Grátis
+                                {LANDING_EXPERIMENT.variants[heroVariant]}
                             </Button>
                             <div className="relative">
                                 <Button

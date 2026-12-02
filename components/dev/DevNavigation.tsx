@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import PanelNavigation, { type PanelMenuItem } from "@/components/common/PanelNavigation";
 import { supabase } from "@/lib/database/supabaseClient";
-import { House as LucideHouse, HeartPulse as LucideHeartPulse, Users as LucideUsers, Megaphone as LucideMegaphone, DollarSign as LucideDollarSign, Banknote as LucideBanknote, Headset as LucideHeadset, ChartNoAxesCombined as LucideChartNoAxesCombined, ShieldCheck as LucideShieldCheck, TrendingDown as LucideTrendingDown, Handshake as LucideHandshake, LogOut as LucideLogOut } from "lucide-react";
+import { House as LucideHouse, HeartPulse as LucideHeartPulse, Users as LucideUsers, Megaphone as LucideMegaphone, DollarSign as LucideDollarSign, Banknote as LucideBanknote, Headset as LucideHeadset, ChartNoAxesCombined as LucideChartNoAxesCombined, ShieldCheck as LucideShieldCheck, TrendingDown as LucideTrendingDown, Handshake as LucideHandshake, FlaskConical as LucideFlaskConical, LogOut as LucideLogOut } from "lucide-react";
 
 const sections: PanelMenuItem[] = [
     { label: "Dashboard", href: "/dev", icon: LucideHouse },
@@ -15,6 +15,7 @@ const sections: PanelMenuItem[] = [
     { label: "Payouts", href: "/dev/payouts", icon: LucideBanknote },
     { label: "Support", href: "/dev/support", icon: LucideHeadset },
     { label: "Analytics", href: "/dev/analytics", icon: LucideChartNoAxesCombined },
+    { label: "A/B Testing", href: "/dev/ab", icon: LucideFlaskConical },
     { label: "Quality Assurance", href: "/dev/quality-assurance", icon: LucideShieldCheck },
     { label: "Churn", href: "/dev/churn", icon: LucideTrendingDown },
     { label: "Affiliates", href: "/dev/affiliates", icon: LucideHandshake },
