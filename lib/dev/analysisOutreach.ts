@@ -5,8 +5,8 @@ import { ACTIVE_PLUS_FOR_ACCOUNT } from "./plusChurn";
 // Customer-facing copy approved; automatic outreach must not run in staging.
 export const ANALYSIS_OUTREACH_APPROVED = true;
 export const ANALYSIS_OUTREACH_MIN_CENTS = 15_000;
-// Rollout boundary: exclude analyses initiated before the approved outreach commit.
-export const ANALYSIS_OUTREACH_START_AT = "2026-12-02T16:26:31Z";
+// Rollout boundary: exclude analyses initiated before 03/12/2026 00:00 in São Paulo.
+export const ANALYSIS_OUTREACH_START_AT = "2026-12-03T03:00:00Z";
 const LOW_POTENTIAL_ALERT_PREFIX = "analysis-outreach:low-potential:";
 
 export function isAnalysisOutreachEnabled() {
