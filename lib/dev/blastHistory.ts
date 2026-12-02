@@ -1,22 +1,48 @@
 import { ANALYSIS_OUTREACH_MESSAGE } from "./analysisOutreach";
 import {buildExpiryMessage} from "@/lib/services/addonExpiryMessage";
 import { PAYOUT_BLAST_AUTOMATIONS } from "@/lib/services/payoutAutomation";
-import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, CHURN_BLASTS } from "./abandonedBlast";
+import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, CHURN_BLASTS, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS } from "./abandonedBlast";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "./plusFeedbackBlast";
 import { DID_NOT_ACTIVATE_BLAST_MESSAGE } from "./didNotActivateBlast";
 import { MESSAGE_ROWS_SQL } from "./messageHistory";
 import { query } from "@/lib/database/sql";
 import { DEV_BLAST_PAGE_SIZE, devPage, paged } from "./pagination";
 
-// Existing campaign and send logs are the source of truth; no additional registry/table.
+// Read-only catalog for the developer dashboard. Sending paths remain independent.
 export const AUTOMATED_BLASTS = [
-    ...CHURN_BLASTS,
-    {id:"analysis-outreach",name:"Potencial de vendas · Vendas IA",sender:"support",message:ANALYSIS_OUTREACH_MESSAGE,criteria:"Sem Plus · mais de 100 pedidos concluídos em 30 dias · análise auditada",trigger:"Após análise concluída · prioridade alta",limit:1},
-    {id:"expiry",name:"Vencimento iMenu Plus · Pix",sender:"support",message:buildExpiryMessage({pix:["ia_plus"],card:[]}),criteria:"Plus Pix · 1 dia antes do fim do período pago",trigger:"Cron diário às 15:00 (São Paulo)",limit:null},
-    {id:"expiry-card",name:"Cancelamento iMenu Plus · Cartão",sender:"support",message:buildExpiryMessage({pix:[],card:["ia_plus"]}),criteria:"Cartão cancelado · 1 dia antes do fim do período pago",trigger:"Cron diário às 15:00 (São Paulo)",limit:null},
-    ...Object.values(PAYOUT_BLAST_AUTOMATIONS),
-    {id:"followup",name:"Follow-ups",sender:"support",message:null,criteria:"Suporte aguardando resposta há 1h ou mais",trigger:"Cron de processamento dos blasts",limit:null},
-    {id:"congratulations",name:"Boas-vindas iMenu Plus",sender:"support",message:null,criteria:"Compra iMenu Plus confirmada",trigger:"Webhook de confirmação do pagamento",limit:null},
+    ...CHURN_BLASTS.filter(row => row.id !== "plus-feedback").map(row => {
+        const activation = row.id === "single-order" || row.id === "first-order";
+        return {
+            ...row,
+            category: "recovery",
+            criteria: row.id === "recovery-plus" ? "Plus venceu desde o último corte diário; conta sem outro Plus ativo"
+                : row.id === "recovery" ? "Sem Plus ativo · pedidos concluídos fora de mesas em 2+ dias nos últimos 30 dias · último pedido há 14–15 dias"
+                : row.id === "single-order" ? "Cadastro completo · pedidos fora de mesas em apenas 1 dia nos últimos 14 dias"
+                : "Cadastro completo há 24–48h · nenhum pedido na conta",
+            trigger: "Diário às 19:00 · fila de campanhas",
+            priority: activation
+                ? (row.id === "single-order" ? "2 · Ativação (desempate 1)" : "2 · Ativação (desempate 2)")
+                : (row.id === "recovery-plus" ? "1 · Churn (desempate 1)" : "1 · Churn (desempate 2)"),
+            cooldown: activation
+                ? `${RECOVERY_COOLDOWN_DAYS}d entre blasts; ${RECOVERY_SHARED_COOLDOWN_DAYS}d após envios da fila Blast ou histórico de recuperação aplicável`
+                : `${RECOVERY_COOLDOWN_DAYS}d entre blasts; pendentes também bloqueiam`,
+        };
+    }),
+    ...CHURN_BLASTS.filter(row => row.id === "plus-feedback").map(row => ({
+        ...row, category: "plus", priority: "Pix primeiro; depois vencimento e ativação mais antigos",
+        trigger: "Diário às 19:00 · fila de campanhas",
+        criteria: "Primeiro período pago (até 35 dias) · 7 dias antes do vencimento/renovação",
+        cooldown: "Uma vez por telefone (inclusive tentativas anteriores); bloqueio de blast recente de 7d",
+    })),
+    {id:"expiry",name:"Vencimento iMenu Plus · Pix",sender:"support",message:buildExpiryMessage({pix:["ia_plus"],card:[]}),criteria:"Plus Pix · 1 dia antes do fim do período pago",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus",priority:"Fora da fila de campanhas",cooldown:"Uma tentativa por loja/dia; aviso Pix e cartão compartilhado"},
+    {id:"expiry-card",name:"Cancelamento iMenu Plus · Cartão",sender:"support",message:buildExpiryMessage({pix:[],card:["ia_plus"]}),criteria:"Cartão cancelado · 1 dia antes do fim do período pago",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus",priority:"Fora da fila de campanhas",cooldown:"Uma tentativa por loja/dia; aviso Pix e cartão compartilhado"},
+    {id:"congratulations",name:"Boas-vindas iMenu Plus",sender:"support",message:null,criteria:"Primeiro pagamento do Plus confirmado",trigger:"Confirmação do pagamento · envio direto",limit:null,category:"plus",priority:"Fora da fila de campanhas",cooldown:"Uma tentativa por assinatura"},
+    ...Object.values(PAYOUT_BLAST_AUTOMATIONS).map(row => ({
+        ...row, trigger: row.trigger + " · envio direto", priority: "Fora da fila de campanhas",
+        cooldown: row.id === "payout-pix-warning" ? "Uma tentativa por loja/dia (aviso preventivo)" : "Uma tentativa por loja/dia, compartilhada entre os 3 tipos de falha",
+    })),
+    {id:"followup",name:"Follow-ups",sender:"support",message:null,criteria:"Conversa em modo IA, sem resposta há 1h–4 dias, sem intervenção humana ou bloqueio",trigger:"A cada 10 min · seg–sex, 09:00–18:00",limit:null,limitLabel:"1 por execução",category:"support",priority:"Resposta da IA mais antiga primeiro; fila independente",cooldown:"Uma tentativa por mensagem recebida"},
+    {id:"manual",name:"Envio em massa manual",sender:"both",message:null,criteria:"Lista de destinatários e mensagem/imagem informadas pelo operador",trigger:"Ao confirmar · texto sem cadência: direto; com cadência ou imagem: fila",limit:null,limitLabel:"Configurável: 1–10.000/dia ou sem limite diário",category:"manual",priority:"Ordem da lista; na fila, horário agendado",cooldown:"Opcional: ignorar contatos com blast nos últimos 7d"},
 ] as const;
 const patterns = [ABANDONED_BLAST_MESSAGE,...PLUS_EXPIRY_BLAST_MESSAGES,LEGACY_PLUS_ABANDONED_BLAST_MESSAGE,SINGLE_ORDER_DAY_RECOVERY_MESSAGE,NO_FIRST_ORDER_RECOVERY_MESSAGE,DID_NOT_ACTIVATE_BLAST_MESSAGE].map(message=>"^"+message.replace(/\s+/g," ").trim().split("{{Nome Restaurante}}").map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join(".{1,200}")+"$");
 const campaignGroup = `CASE WHEN c.message IN (${PLUS_FIRST_MONTH_FEEDBACK_MESSAGES.map(message => "'" + message.replaceAll("'", "''") + "'").join(", ")}) THEN 'automation:plus-feedback' WHEN regexp_replace(trim(c.message),'\\s+',' ','g') ~ANY($1::text[]) THEN 'automation:recovery' ELSE 'campaign:'||c.id::text END`;
@@ -125,7 +151,7 @@ async function withDestinations<T extends {id?:string;phone?:string|null;restaur
 }
 async function automatedMessages(){
  const messages=await query<{kind:string;message:string;sender:string}>(`${EVENTS} SELECT DISTINCT ON(kind) kind,message,sender FROM (SELECT *,CASE WHEN group_id LIKE 'expiry:%' THEN 'expiry' WHEN group_id LIKE 'payout:%' THEN 'payout' WHEN group_id LIKE 'followup:%' THEN 'followup' WHEN group_id LIKE 'congratulations:%' THEN 'congratulations' WHEN group_id LIKE 'customer:%' THEN 'customer' END kind FROM events) e WHERE kind IS NOT NULL ORDER BY kind,created_at DESC`,[patterns]);
- return AUTOMATED_BLASTS.map(row=>{const actual=messages.rows.find(m=>m.kind===row.id);return {...row,message:row.message||actual?.message||null,sender:actual?.sender||row.sender};}).filter(row=>Boolean(row.message));
+ return AUTOMATED_BLASTS.map(row=>{const actual=messages.rows.find(m=>m.kind===row.id);return {...row,message:row.message||actual?.message||null};});
 }
 
 export async function getBlastHistory(params:URLSearchParams) {

@@ -13,8 +13,8 @@ import { devJson } from "@/lib/dev/client";
 import { formatDateTime } from "@/lib/dev/dashboardFormat";
 import { formatPhone } from "@/lib/dev/supportView";
 import BlastAutomation, { BlastSender, type Automation, type Connections } from "./BlastAutomation";
-import { PAYOUT_BLAST_AUTOMATIONS } from "@/lib/services/payoutAutomation";
-import { CHURN_BLASTS } from "@/lib/dev/abandonedBlast";
+import { RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS, RECOVERY_PRIORITY_LOOKBACK_DAYS } from "@/lib/dev/abandonedBlast";
+import { PLUS_FEEDBACK_DAILY_LIMIT } from "@/lib/dev/plusFeedbackBlast";
 
 type Target = { restaurant_id: string; name: string; kind: string };
 type Destination = { phone?: string | null; profiles?: Target[] };
@@ -23,17 +23,25 @@ type Recipient = Destination & { id: string; message: string; status: string; er
 type Data = PageData<Group> & { automations: Automation[] };
 const empty = <T,>(): PageData<T> => ({ rows: [], total: 0, page: 0, pageCount: 1 });
 const compactButton = "!min-h-8 !px-3 !py-1.5 whitespace-nowrap";
+const automationGroups = [
+    { id: "recovery", label: "Recuperação e ativação", description: `${RECOVERY_DAILY_LIMIT}/dia compartilhados · churn antes de ativação · GMV de 30 dias` },
+    { id: "plus", label: "iMenu Plus", description: `Feedback: ${PLUS_FEEDBACK_DAILY_LIMIT}/dia independentes · avisos e boas-vindas diretos` },
+    { id: "payouts", label: "Repasses", description: "Avisos diretos pelo Blast · deduplicação por loja/dia" },
+    { id: "support", label: "Suporte", description: "Follow-up em processamento independente" },
+    { id: "manual", label: "Campanhas manuais", description: "Envio direto ou pela fila de campanhas" },
+] as const;
+
 function groupLabel(row: Group) {
     if (row.id.startsWith("payout-pix-warning:")) return "Aviso preventivo de Pix";
     return row.id.startsWith("automation:recovery:") ? "Recuperação e ativação" : row.id === "automation:plus-feedback" ? "Feedback · 1º mês Plus" : row.id.startsWith("congratulations:") ? "Boas-vindas iMenu Plus" : row.id.startsWith("followup:") ? "Follow-up" : row.id.startsWith("customer:") ? "Automação de clientes" : row.id.startsWith("payout:") ? "Problemas com repasse" : row.id.startsWith("expiry:") ? "Vencimento iMenu Plus" : null;
 }
 function SendProgress({ row }: { row: Group }) {
-    return <span className="whitespace-nowrap tabular-nums">{row.sent} / {row.total}</span>;
+    return <div className="tabular-nums"><span className="whitespace-nowrap">{row.sent} / {row.total}</span>{row.failed > 0 && <p className="text-xs text-red-700">{row.failed} falha(s)</p>}</div>;
 }
 export default function BlastHistorySection({ refreshKey = 0, connections }: { refreshKey?: number; connections: Connections }) {
     const { openProfile } = useDevProfile();
     const [page, setPage] = useState(0);
-    const [openAutomationGroup, setOpenAutomationGroup] = useState<"payouts" | "churn" | "other" | null>("payouts");
+    const [openAutomationGroups, setOpenAutomationGroups] = useState<string[]>(["recovery"]);
     const [recipientPage, setRecipientPage] = useState(0);
     const [revision, setRevision] = useState(0);
     const [data, setData] = useState<Data | null>(null);
@@ -77,11 +85,30 @@ export default function BlastHistorySection({ refreshKey = 0, connections }: { r
             ]} />
         </section>
         <section className={styles.tableSection}>
-            <h2>Blasts automáticos</h2>
+            <h2>Regras, grupos e prioridades</h2>
+            <div className={`${styles.section} mb-4`}>
+                <div className={styles.sectionHeader}>
+                    <div><h2>Como os envios são ordenados</h2><p>Não existe uma prioridade global entre envios diretos, follow-ups e campanhas.</p></div>
+                </div>
+                <div className="grid gap-5 px-5 py-4 text-sm sm:grid-cols-2">
+                    <div className="space-y-2"><h3 className="font-medium">Seleção · recuperação e ativação</h3>
+                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">1. Churn antes de ativação.</p>
+                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">2. Na ativação, preferência por quem não recebeu blast em {RECOVERY_PRIORITY_LOOKBACK_DAYS} dias.</p>
+                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">3. Maior GMV de pedidos concluídos fora de mesas nos últimos 30 dias; empate pelo tipo de blast e ID da conta.</p>
+                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">Deduplica conta e telefone; {RECOVERY_COOLDOWN_DAYS} dias de intervalo geral, {RECOVERY_SHARED_COOLDOWN_DAYS} dias para ativação; feedback do Plus não entra no histórico geral de recuperação.</p>
+                    </div>
+                    <div className="space-y-2"><h3 className="font-medium">Despacho · fila de campanhas</h3>
+                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">A cada 10 min: até 3 destinatários por execução, com pausa de 3–5 s entre processamentos. Ordem por horário agendado e ID, não por grupo.</p>
+                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">Com limite diário: 08:00–21:00. Sem cadência: slots a cada 25 s. Todos os horários em São Paulo.</p>
+                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">Recuperação expira no fim do dia; limites contam tentativas e as condições de elegibilidade são rechecadas antes do envio.</p>
+                    </div>
+                </div>
+            </div>
             <div className="space-y-3">
-                <BlastAutomation automations={Object.values(PAYOUT_BLAST_AUTOMATIONS)} connections={connections} group={{ label: "Payouts", open: openAutomationGroup === "payouts", onOpenChange: open => setOpenAutomationGroup(open ? "payouts" : null) }} />
-                <BlastAutomation automations={CHURN_BLASTS} connections={connections} group={{ label: "Churn", open: openAutomationGroup === "churn", onOpenChange: open => setOpenAutomationGroup(open ? "churn" : null) }} />
-                <BlastAutomation automations={(data?.automations ?? []).filter(row => !row.category)} connections={connections} loading={loading && !data} group={{ label: "Outros", open: openAutomationGroup === "other", onOpenChange: open => setOpenAutomationGroup(open ? "other" : null) }} />
+                {automationGroups.map(group => <BlastAutomation key={group.id} automations={(data?.automations ?? []).filter(row => row.category === group.id)} connections={connections} loading={loading && !data} group={{
+                    label: group.label, description: group.description, open: openAutomationGroups.includes(group.id),
+                    onOpenChange: open => setOpenAutomationGroups(current => open ? [...current.filter(id => id !== group.id), group.id] : current.filter(id => id !== group.id)),
+                }} />)}
             </div>
         </section>
         <DevDialog title={selected ? groupLabel(selected) || "Detalhes do blast" : "Detalhes do blast"} open={Boolean(selected)} onClose={() => setSelected(null)}>
