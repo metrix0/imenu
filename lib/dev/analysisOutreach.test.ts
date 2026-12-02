@@ -10,17 +10,17 @@ test("approved outreach is production-only", () => {
     (isProductionAlertRuntime as jest.Mock).mockReturnValue(true);
     expect(isAnalysisOutreachEnabled()).toBe(true);
 });
-test.each([7, 28])("requires at least R$150 at the lower end for a %i-day report", days => {
-    expect(meetsAnalysisOutreachMinimum({available:true,min_cents:14999,max_cents:50000,days})).toBe(false);
-    expect(meetsAnalysisOutreachMinimum({available:true,min_cents:15000,max_cents:50000,days})).toBe(true);
-    expect(meetsAnalysisOutreachMinimum({available:true,min_cents:15000,max_cents:14999,days})).toBe(false);
+test.each([7, 28])("requires at least R$300 at the upper end for a %i-day report", days => {
+    expect(meetsAnalysisOutreachMinimum({available:true,min_cents:10000,max_cents:29999,days})).toBe(false);
+    expect(meetsAnalysisOutreachMinimum({available:true,min_cents:10000,max_cents:30000,days})).toBe(true);
+    expect(meetsAnalysisOutreachMinimum({available:true,min_cents:30001,max_cents:30000,days})).toBe(false);
     expect(meetsAnalysisOutreachMinimum(null)).toBe(false);
 });
 test("blocked estimate records a deduplicated notification, never an alarm", async () => {
-    await alertAnalysisOutreachBlocked({run_id:"run",restaurant_id:"restaurant",restaurant_name:"Loja",owner_phone:null,store_phone:null,potential:{available:true,min_cents:14999,max_cents:50000,days:28}});
+    await alertAnalysisOutreachBlocked({run_id:"run",restaurant_id:"restaurant",restaurant_name:"Loja",owner_phone:null,store_phone:null,potential:{available:true,min_cents:10000,max_cents:29999,days:28}});
     expect(recordDevAlert).toHaveBeenCalledWith(expect.objectContaining({
         trigger:"notification", severity:"info", deliveryKey:"analysis-outreach:low-potential:run",
-        message:expect.stringContaining("149,99"),
+        message:expect.stringContaining("299,99"),
     }));
 });
 test("outreach uses the persisted estimate and actual period", () => {
@@ -40,17 +40,18 @@ test("outreach omits invalid or unavailable estimates", () => {
 });
 
 
-test("sales potential uses R$400 lower bound and only the upper amount in copy", () => {
-    expect(meetsSalesPotentialBlastMinimum({available:true,min_cents:39999,max_cents:193600,days:28})).toBe(false);
-    expect(meetsSalesPotentialBlastMinimum({available:true,min_cents:40000,max_cents:193600,days:28})).toBe(true);
-    const text = buildSalesPotentialBlastMessage({restaurant_name:"Ideal Pizzaria",potential:{available:true,min_cents:40000,max_cents:193600,days:28}});
+test("sales potential uses R$500 upper bound and only the upper amount in copy", () => {
+    expect(meetsSalesPotentialBlastMinimum({available:true,min_cents:10000,max_cents:49999,days:28})).toBe(false);
+    expect(meetsSalesPotentialBlastMinimum({available:true,min_cents:10000,max_cents:50000,days:28})).toBe(true);
+    const text = buildSalesPotentialBlastMessage({restaurant_name:"Ideal Pizzaria",potential:{available:true,min_cents:10000,max_cents:193600,days:28}});
     expect(text).toContain("*R$ 1.936 adicionais em faturamento nos próximos 28 dias*");
-    expect(text).not.toContain("R$ 400");
+    expect(text).not.toContain("R$ 100");
     expect(text).not.toContain("{{");
 });
 test("sales potential rejects unavailable and inverted estimates", () => {
     expect(meetsSalesPotentialBlastMinimum(null)).toBe(false);
-    expect(meetsSalesPotentialBlastMinimum({available:true,min_cents:40000,max_cents:39999,days:28})).toBe(false);
+    expect(meetsSalesPotentialBlastMinimum({available:true,min_cents:50001,max_cents:50000,days:28})).toBe(false);
+    expect(meetsSalesPotentialBlastMinimum({available:true,min_cents:0,max_cents:50000,days:28})).toBe(false);
 });
 
 test("Plus potential reminders require current Plus access and use the 72-hour trigger, not conversion cooldown", async () => {
@@ -62,7 +63,9 @@ test("Plus potential reminders require current Plus access and use the 72-hour t
     expect(sql).toContain("AND owned.id=r.id");
     expect(sql).toContain("GREATEST(q.finished_at, h.last_type) <= NOW()-INTERVAL '72 hours'");
     expect(sql).not.toContain("last_group");
-    expect(params).toEqual([SALES_POTENTIAL_BLAST_MESSAGE, 40000, null, ANALYSIS_OUTREACH_START_AT]);
+    expect(params).toEqual([SALES_POTENTIAL_BLAST_MESSAGE, 50000, null, ANALYSIS_OUTREACH_START_AT]);
+    expect(sql).toContain("(potential->>'max_cents')::numeric >= $2::int");
+    expect(sql).toContain("(potential->>'min_cents')::numeric > 0");
     expect(sql).toContain("v.created_at > $4::timestamptz");
     expect(sql).toContain("v.finished_at > $4::timestamptz");
 });

@@ -4,7 +4,7 @@ import { ACTIVE_PLUS_FOR_ACCOUNT } from "./plusChurn";
 
 // Customer-facing copy approved; automatic outreach must not run in staging.
 export const ANALYSIS_OUTREACH_APPROVED = true;
-export const ANALYSIS_OUTREACH_MIN_CENTS = 15_000;
+export const ANALYSIS_OUTREACH_MIN_CENTS = 30_000;
 // Rollout boundary: exclude analyses initiated before 03/12/2026 00:00 in São Paulo.
 export const ANALYSIS_OUTREACH_START_AT = "2026-12-03T03:00:00Z";
 const LOW_POTENTIAL_ALERT_PREFIX = "analysis-outreach:low-potential:";
@@ -86,19 +86,19 @@ function hasValidPotential(p: AnalysisOutreachCandidate["potential"]): p is { av
 }
 
 export function meetsAnalysisOutreachMinimum(p: AnalysisOutreachCandidate["potential"]): boolean {
-    return hasValidPotential(p) && p.min_cents >= ANALYSIS_OUTREACH_MIN_CENTS;
+    return hasValidPotential(p) && p.max_cents >= ANALYSIS_OUTREACH_MIN_CENTS;
 }
 
 export async function alertAnalysisOutreachBlocked(row: AnalysisOutreachCandidate) {
     const p = row.potential;
     const detail = hasValidPotential(p)
-        ? "Limite inferior: " + new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(p.min_cents / 100) + " em " + p.days + " dias."
+        ? "Limite superior: " + new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(p.max_cents / 100) + " em " + p.days + " dias."
         : "Estimativa indisponível ou inválida.";
     await recordDevAlert({
         source: "ia-vendas",
         operation: "Blast de potencial de vendas",
         title: "Vendas IA · Blast não enviado",
-        message: row.restaurant_name + "\n" + detail + "\nMínimo para envio: R$ 150,00.\nAnálise: " + row.run_id,
+        message: row.restaurant_name + "\n" + detail + "\nMínimo para envio (limite superior): R$ 300,00.\nAnálise: " + row.run_id,
         severity: "info",
         trigger: "notification",
         deliveryKey: LOW_POTENTIAL_ALERT_PREFIX + row.run_id,
@@ -119,7 +119,7 @@ export function buildAnalysisOutreachMessage(row: Pick<AnalysisOutreachCandidate
 }
 
 // Separate potential reminder; the existing high-volume analysis outreach remains unchanged.
-export const SALES_POTENTIAL_BLAST_MIN_CENTS = 40_000;
+export const SALES_POTENTIAL_BLAST_MIN_CENTS = 50_000;
 export const SALES_POTENTIAL_BLAST_MESSAGE = `Olá! Aqui é a Júlia do iMenu! 🧡
 
 Concluímos uma nova análise personalizada da {{Nome Restaurante}} e identificamos oportunidades com potencial de gerar até *{{Potencial máximo}} adicionais em faturamento nos próximos {{Dias}} dias*.
@@ -130,7 +130,7 @@ Estamos à disposição para ajudar! 😊`;
 export type SalesPotentialBlastCandidate = AnalysisOutreachCandidate & { campaign_id: string; first_contact: boolean };
 
 export function meetsSalesPotentialBlastMinimum(p: AnalysisOutreachCandidate["potential"]): boolean {
-    return hasValidPotential(p) && p.min_cents >= SALES_POTENTIAL_BLAST_MIN_CENTS;
+    return hasValidPotential(p) && p.max_cents >= SALES_POTENTIAL_BLAST_MIN_CENTS;
 }
 
 export function buildSalesPotentialBlastMessage(row: Pick<AnalysisOutreachCandidate, "restaurant_name" | "potential">): string {
@@ -177,7 +177,8 @@ WITH latest AS (
     SELECT * FROM contacts
     WHERE phone IS NOT NULL AND potential->'available'='true'::jsonb
       AND CASE WHEN jsonb_typeof(potential->'min_cents')='number' AND jsonb_typeof(potential->'max_cents')='number' THEN
-          (potential->>'min_cents')::numeric >= $2::int
+          (potential->>'max_cents')::numeric >= $2::int
+          AND (potential->>'min_cents')::numeric > 0
           AND (potential->>'max_cents')::numeric >= (potential->>'min_cents')::numeric
           ELSE false END
       AND potential->'days' IN ('7'::jsonb,'28'::jsonb)
