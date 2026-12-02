@@ -711,7 +711,7 @@ function DescriptionDiff({ before, after }: { before: unknown; after: unknown })
   return <span className="whitespace-pre-wrap break-words" data-description-diff>
     {parts.map((part, index) => {
       if (part.kind === "removed") return <del key={index} className="text-red-700 line-through">{part.text}</del>;
-      if (part.kind === "added") return <span key={index}>{parts[index - 1]?.kind === "removed" && !/\s$/.test(parts[index - 1].text) && !/^\s/.test(part.text) ? " " : null}<ins className="text-green-700 no-underline">{part.text}</ins></span>;
+      if (part.kind === "added") return <span key={index}>{parts[index - 1]?.kind === "removed" && !/\s$/.test(parts[index - 1].text) && !/^\s/.test(part.text) ? " " : null}<ins className="rounded-sm box-decoration-clone bg-green-100 px-0.5 py-px text-inherit no-underline">{part.text}</ins></span>;
       return part.text;
     })}
   </span>;
