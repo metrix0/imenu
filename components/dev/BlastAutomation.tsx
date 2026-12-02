@@ -42,11 +42,11 @@ export default function BlastAutomation({ automations, connections, loading, gro
         rows: ordered.slice(currentPage * pageSize, (currentPage + 1) * pageSize),
         total: automations.length, page: currentPage, pageCount,
     }} loading={loading} onPage={setPage} rowKey={row => row.id} columns={[
-        { key: "priority", label: "Prioridade", className: "align-top tabular-nums", render: row => row.priority ?? "—" },
+        { key: "priority", label: "Prioridade", className: "align-top tabular-nums", render: row => row.priority ?? <span title="Sem prioridade na fila">∞</span> },
         { key: "name", label: "Blast", className: "min-w-[180px] align-top", render: row => <p className="font-medium">{row.name}</p> },
         { key: "criteria", label: "Critérios", className: "min-w-[210px] align-top", render: row => <p className="max-w-80 text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.criteria}</p> },
         { key: "trigger", label: "Gatilho / envio", className: "min-w-[160px] align-top", render: row => <span className="text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.trigger}</span> },
-        { key: "limit", label: "Limites / intervalo", className: "min-w-[180px] align-top", render: row => <div className="space-y-1"><p className="font-medium">{row.limitLabel ?? (row.limit === null ? "Sem teto diário global" : `${row.limit}/dia${row.sharedLimit ? " (compartilhado)" : ""}`)}</p><p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">{row.cooldown}</p></div> },
+        { key: "limit", label: "Limites / intervalo", className: "min-w-[180px] align-top", render: row => <div className="space-y-1"><p className="font-medium">{row.limitLabel ?? (row.limit === null ? <span title="Sem teto diário global">∞</span> : `${row.limit}/dia${row.sharedLimit ? " (compartilhado)" : ""}`)}</p><p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">{row.cooldown}</p></div> },
         { key: "message", label: "Mensagem", className: "min-w-[130px] align-top", render: row => row.message ? <details><summary className="cursor-pointer text-xs font-medium text-gray-600">Ver mensagem</summary><p className={`${styles.blastMessage} mt-2 min-w-[180px] text-xs leading-5`}>{row.message}</p></details> : <span className="text-xs text-gray-600">{row.id === "manual" ? "Definida no envio" : row.id === "followup" ? "Gerada pela IA" : "Sem histórico disponível"}</span> },
         { key: "sender", label: "Remetente", className: "min-w-[110px] align-top", render: row => <BlastSender sender={row.sender} connections={connections} /> },
     ]} />;
