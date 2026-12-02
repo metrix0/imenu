@@ -1,7 +1,8 @@
 "use client";
 
 import ScrollLoading, { countGroupedItems, visibleGroups } from "@/components/ui/ScrollLoading";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { supabase } from "@/lib/database/supabaseClient";
@@ -37,6 +38,9 @@ export default function CardapioTab({
     onNewCategory,
     onAIScanMenu,
 }: CardapioTabProps) {
+    const router = useRouter();
+    const aiMenuId = useId();
+    const aiMenuRef = useRef<HTMLDivElement>(null);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedCategoryId, setSelectedCategoryId] = useState("");
     const [localCategories, setLocalCategories] = useState<Category[]>(categories);
@@ -365,16 +369,60 @@ export default function CardapioTab({
 
     const groupedCategories = displayCategories.map(category => ({ category, items: matchingItems(category) }));
 
+    const openAssistant = (draft: string) => {
+        aiMenuRef.current?.hidePopover();
+        const url = `/painel/assistente-ia?draft=${encodeURIComponent(draft)}`;
+        try {
+            const token = crypto.randomUUID();
+            sessionStorage.setItem("imenu:assistant-auto-send", JSON.stringify([restaurantId, draft, token]));
+            router.push(`${url}&send=${token}`);
+        } catch {
+            router.push(url);
+        }
+    };
+
     const scanAction = (className = "") => (
         <Button
             type="button"
-            onClick={() => onAIScanMenu?.(true)}
+            popoverTarget={aiMenuId}
+            onClick={(event) => {
+                const menu = aiMenuRef.current;
+                if (!menu) return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                const width = Math.min(Math.max(rect.width, 200), window.innerWidth - 16);
+                const below = window.innerHeight - rect.bottom - 12;
+                const above = rect.top - 12;
+                const upwards = below < 140 && above > below;
+                Object.assign(menu.style, {
+                    width: `${width}px`,
+                    left: `${Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))}px`,
+                    top: upwards ? "auto" : `${rect.bottom + 6}px`,
+                    bottom: upwards ? `${window.innerHeight - rect.top + 6}px` : "auto",
+                    maxHeight: `${Math.max(44, upwards ? above : below)}px`,
+                });
+            }}
             variant="primary"
             className={`gap-2 !border-violet-600 !bg-violet-600 hover:!border-violet-700 hover:!bg-violet-700 focus-visible:!outline-violet-600 ${className}`}
         >
             <PanelIcon icon={LucideSparkles} />
-            Scanear com IA
+            Inteligência Artificial
         </Button>
+    );
+
+    const aiMenu = (
+        <div ref={aiMenuRef} id={aiMenuId} popover="auto" aria-label="Inteligência Artificial"
+            className="panel-essencial fixed inset-auto m-0 overflow-y-auto overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12]">
+            {[
+                { label: "Scanear cardápio", onClick: () => { aiMenuRef.current?.hidePopover(); onAIScanMenu?.(true); }, disabled: false },
+                { label: "Melhorar descrições", onClick: () => openAssistant("Melhorar descrições dos meus produtos"), disabled: categories.length === 0 },
+                { label: "Melhorar imagens", onClick: () => openAssistant("Melhore as imagens dos meus produtos"), disabled: items.length === 0 },
+            ].map(({ label, onClick, disabled }) => (
+                <button key={label} type="button" onClick={onClick} disabled={disabled}
+                    className="flex min-h-10 w-full cursor-pointer items-center rounded-[5px] px-2.5 py-[9px] text-left text-sm panel-type-sm text-[#1d1d1d] hover:bg-[#f1f3f5] focus-visible:bg-[#f1f3f5] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45">
+                    {label}
+                </button>
+            ))}
+        </div>
     );
 
     if (categories.length === 0) {
@@ -404,6 +452,7 @@ export default function CardapioTab({
                     </Button>
                     {scanAction()}
                 </div>
+                {aiMenu}
             </div>
         );
     }
@@ -505,6 +554,7 @@ export default function CardapioTab({
                     </Button>
                     {scanAction("shrink-0 whitespace-nowrap px-3")}
                 </div>
+                {aiMenu}
             </div>
 
             <div className="min-w-0 max-w-full space-y-4 overflow-x-clip">
