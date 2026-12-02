@@ -20,6 +20,8 @@ jest.mock("@/lib/database/supabaseServerClient", () => ({
     },
   }),
 }));
+import { NextRequest } from "next/server";
+import { POST as saveCart } from "@/app/api/checkout/session/route";
 import { query, withTransaction } from "@/lib/database/sql";
 import { checkWahaPhoneExists, sendWahaText, sendWahaList } from "./wahaClient";
 import { processCustomerAutomations, getCrmReply } from "./crmAutomations";
@@ -70,6 +72,51 @@ test("a rejected database claim sends nothing", async () => {
   expect(cartSql).not.toContain("marketing_consent");
   expect(client.query.mock.calls[1][0]).toContain("opted_out_at IS NOT NULL");
   expect(client.query.mock.calls[1][0]).not.toContain("marketing_consent");
+});
+test("a cart saved through the proxied checkout can reach the recovery sender", async () => {
+  const itemId = "10000000-0000-4000-8000-000000000001";
+  const phone = "5519999991234";
+  let saved: { phone: string; identity: string; session_id: string } | undefined;
+  (query as jest.Mock).mockImplementation(async (sql: string, args: string[] = []) => {
+    if (sql.startsWith("SELECT 1 FROM restaurants")) return { rowCount: 1, rows: [{}] };
+    if (sql.startsWith("SELECT id FROM items")) return { rows: [{ id: itemId }] };
+    if (sql.includes("INSERT INTO checkout_sessions")) {
+      expect(args.slice(1, 3)).toEqual([id, phone]);
+      expect(JSON.parse(args[3])).toEqual([{ item_id: itemId, quantity: 1, unit_price_cents: 2500 }]);
+      saved = { phone: args[2], identity: args[0], session_id: args[0] };
+      return { rowCount: 1, rows: [] };
+    }
+    if (sql.includes("s.automations,r.name")) return { rows: [{
+      restaurant_id: id, name: "Test", automations: { cart: { enabled: true } }, session_name: "test",
+    }] };
+    // Simulate the database returning the saved cart after its inactivity window.
+    if (sql.includes("FROM checkout_sessions s")) {
+      expect(sql).toContain("s.updated_at<now()-interval '30 minutes'");
+      expect(sql).toContain("s.completed_at IS NULL");
+      expect(sql).toContain("s.expires_at>now()");
+      return { rows: saved ? [saved] : [] };
+    }
+    return { rowCount: 0, rows: [] };
+  });
+  const client = { query: jest.fn(async (sql: string, args?: unknown[]) => ({
+    rows: sql.includes("INSERT INTO whatsapp_outbound_messages") ? [{ dedupe_key: args?.[0] }] : [],
+  })) };
+  (withTransaction as jest.Mock).mockImplementation(fn => fn(client));
+
+  const response = await saveCart(new NextRequest("http://0.0.0.0:3000/api/checkout/session", {
+    method: "POST",
+    headers: { host: "www.imenuapp.com.br", origin: "https://www.imenuapp.com.br", "x-forwarded-proto": "https", "content-type": "application/json" },
+    body: JSON.stringify({ restaurantId: id, phone: "19999991234", items: [{ base_item_id: itemId, qty: 1, unit_price_cents: 2500 }] }),
+  }));
+  expect(response.status).toBe(200);
+  expect(saved).toBeDefined();
+  expect(response.cookies.get("imenu_cart_" + id)?.value).toBe(saved!.session_id);
+  expect(await processCustomerAutomations()).toEqual({ sent: 1, failed: 0 });
+  expect(client.query.mock.calls[1][1]?.slice(1, 6)).toEqual([id, phone + "@c.us", "cart", phone, saved!.session_id]);
+  expect(sendWahaText).toHaveBeenCalledTimes(1);
+  expect(sendWahaText).toHaveBeenCalledWith("test", phone + "@c.us", expect.any(String));
+  expect(sendWahaList).toHaveBeenCalledTimes(1);
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("SET status='sent'"), [expect.any(String)]);
 });
 test("a full restaurant daily budget avoids candidate scanning", async () => {
   (query as jest.Mock).mockImplementation(async (sql: string) => ({
