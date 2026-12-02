@@ -30,12 +30,12 @@ export default function AbTestingSection() {
     return <DevPage title="A/B Testing">
         <section className={styles.section}>
             <header className={styles.sectionHeader}>
-                <div><h2>Landing page — Título e botões</h2><p>Divisão 50/50 · Cadastro confirmado em até {LANDING_EXPERIMENT.windowDays} dias</p></div>
+                <div><h2>Landing page — Título, botões e recursos de IA</h2><p>Divisão 50/50 · Cadastro confirmado em até {LANDING_EXPERIMENT.windowDays} dias</p></div>
                 {data && data.environment !== "preview" && <Badge variant={data.enabled ? "success" : "neutral"}>{data.enabled ? "Ativo" : "Inativo"}</Badge>}
             </header>
             {error ? <p role="alert" className="p-5 text-sm text-red-700">{error}</p> : !data ? <DevLoading /> : <>
                 <DataTable rows={data.rows} rowKey={row => row.variant} columns={[
-                    { key: "variant", label: "Variante", render: row => <div><strong>{row.variant === "A" ? "A · Controle" : "B · Alternativa"}</strong><p className="text-gray-500">{LANDING_EXPERIMENT.headlines[row.variant].join(" · ")}</p><p className="text-gray-500">{LANDING_EXPERIMENT.variants[row.variant]}</p></div> },
+                    { key: "variant", label: "Variante", render: row => <div><strong>{row.variant === "A" ? "A · Controle" : "B · Alternativa"}</strong><p className="text-gray-500">{LANDING_EXPERIMENT.headlines[row.variant].join(" · ")}</p><p className="text-gray-500">{LANDING_EXPERIMENT.variants[row.variant]}</p>{row.variant === "B" && <p className="text-gray-500">Seção de recursos de IA</p>}</div> },
                     { key: "visitors", label: "Visitantes", render: row => formatCount(row.visitors) },
                     { key: "registrations", label: "Cadastros", render: row => formatCount(row.registrations) },
                     { key: "mature", label: "Amostra completa", render: row => formatCount(row.matureVisitors) },

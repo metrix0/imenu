@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ChevronDown, Crown, ExternalLink, Info } from "lucide-react";
+import { ChevronDown, Crown, ExternalLink, Info, ScanLine } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faArrowRight,
@@ -125,6 +125,17 @@ const RESOURCE_SECTIONS: readonly { title: string; imenu?: string; competitor?: 
         ],
     },
 ];
+
+const LANDING_AI_FEATURES = [
+    { id: "scan", title: "Scan de Cardápio com IA", description: "Envie fotos, PDFs ou o link do seu cardápio e importe os produtos automaticamente.", icon: ScanLine, access: "Grátis" },
+    ...IA_PLUS_BENEFITS.filter(benefit => benefit.id === "assistant" || benefit.id === "sales" || benefit.id === "whatsapp_ai").map(benefit => ({
+        ...benefit,
+        description: benefit.id === "assistant"
+            ? "Converse com a IA, gere fotos dos produtos, melhore descrições e atualize seu cardápio com sua aprovação."
+            : benefit.description,
+        access: benefit.id === "assistant" ? "Grátis com limite" : "iMenu Plus",
+    })),
+] as const;
 
 const FREE_PLAN_FEATURES = [
     "Cardápio digital completo",
@@ -493,6 +504,43 @@ export default function LandingPage() {
                     </div>
                 </div>
             </section>
+
+            {heroVariant === "B" && (
+                <section aria-labelledby="landing-ai-heading" className="bg-[#f7f8fa] px-6 py-14 md:px-20 md:py-16 min-[1400px]:px-24 2xl:px-32">
+                    <div className="mx-auto max-w-6xl min-[1400px]:max-w-7xl">
+                        <div className="mb-9 text-center md:mb-12">
+                            <h2 id="landing-ai-heading" className="text-3xl font-bold text-text md:text-4xl min-[1400px]:text-[2.75rem] 2xl:text-[3.2rem]">
+                                Inteligência Artificial <span className="text-brand">para seu restaurante</span>
+                            </h2>
+                            <p className="mx-auto mt-3 max-w-2xl text-base leading-7 text-gray-500 md:text-lg">
+                                Crie seu cardápio, melhore suas vendas e automatize o atendimento.
+                            </p>
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 min-[1400px]:gap-5">
+                            {LANDING_AI_FEATURES.map(feature => {
+                                const Icon = feature.icon;
+                                return (
+                                    <article key={feature.id} className="flex min-w-0 flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+                                        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                                            <span className="flex size-11 items-center justify-center rounded-xl bg-brand/10 text-brand">
+                                                <Icon size={24} strokeWidth={1.8} aria-hidden="true" />
+                                            </span>
+                                            <Badge variant={feature.access === "iMenu Plus" ? "brand" : "neutral"}>{feature.access}</Badge>
+                                        </div>
+                                        <h3 className="text-lg leading-tight font-bold text-gray-900">{feature.title}</h3>
+                                        <p className="mt-3 text-sm leading-6 text-gray-500">{feature.description}</p>
+                                    </article>
+                                );
+                            })}
+                        </div>
+                        <div className="mt-8 text-center">
+                            <Button onClick={() => router.push("/restaurante/registrar")} className={LANDING_HERO_PRIMARY_BUTTON}>
+                                {LANDING_EXPERIMENT.variants.B}
+                            </Button>
+                        </div>
+                    </div>
+                </section>
+            )}
 
             <section className="mx-auto h-auto max-w-[1920px] px-8 py-16 md:min-h-[100vh] min-[1400px]:py-20 2xl:py-26">
                 <h2 className="reveal fade-up mb-4 text-center text-3xl font-bold text-brand md:mb-13 md:text-4xl min-[1400px]:mb-16 min-[1400px]:text-[2.75rem] 2xl:mb-20 2xl:text-[3.2rem]">

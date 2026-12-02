@@ -1,5 +1,5 @@
 export const LANDING_EXPERIMENT = {
-    id: "landing-headline-cta-v2",
+    id: "landing-ai-features-v3",
     cookie: "imenu_landing_ab_v2",
     exclusionCookie: "imenu_ab_internal",
     exposureEvent: "imenu_ab_exposure",
