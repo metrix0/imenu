@@ -199,10 +199,14 @@ test("Plus forecast and enqueue use expiry eligibility even if feedback is also 
     expect(await (await GET(request())).json()).toMatchObject({ queued: 1, feedbackQueued: 1 });
     expect(mockBlast).toHaveBeenCalledWith(expect.objectContaining({
         message: PLUS_ABANDONED_BLAST_MESSAGE,
-        recipients: [{ phone, message: expect.stringContaining("o iMenu Plus da loja Loja venceu") }],
+        recipients: [{ phone, message: expect.stringContaining("o iMenu Plus da loja Loja vence amanhã") }],
     }));
     const [sql] = mockQuery.mock.calls.find(([sql]) => sql.includes("WITH churn_bounds AS"))!;
+    expect(sql).toContain("(NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 1");
+    expect(sql).toContain("(NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 2");
     expect(sql).toContain("addon.current_period_ends_at >= bounds.start_at");
+    expect(sql).toContain("addon.current_period_ends_at < bounds.end_at");
+    expect(sql).toContain("addon.current_period_ends_at > bounds.end_at");
     expect(sql).toContain("renewed.current_period_ends_at >= bounds.end_at");
     expect(sql).not.toContain("FROM orders");
 });

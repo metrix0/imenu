@@ -4,7 +4,7 @@ import { CHURN_BLAST_AUTOMATIONS, ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "@/lib/dev/plusFeedbackBlast";
 import { query } from "@/lib/database/sql";
 import { normalizeBlastPhone } from "@/lib/services/supportBlast";
-import { ACTIVE_PLUS_FOR_ACCOUNT, PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "./plusChurn";
+import { PLUS_EXPIRY_REMINDER_BOUNDS, PLUS_EXPIRY_REMINDER_EVENTS, RECOVERY_CUTOFF } from "./plusChurn";
 
 type NewlyAbandoned = {
     account_id: string;
@@ -170,20 +170,16 @@ export async function getRecoveryPlan(day: string) {
     );
 
     const [plusChurnCandidates, singleDayCandidates, noOrderCandidates] = await Promise.all([
-        query<NewlyAbandoned>(`WITH churn_bounds AS (
-            SELECT ${RECOVERY_CUTOFF} - INTERVAL '1 day' AS start_at,
-                   ${RECOVERY_CUTOFF} AS end_at
-        )
+        query<NewlyAbandoned>(`WITH churn_bounds AS (${PLUS_EXPIRY_REMINDER_BOUNDS})
         SELECT COALESCE(r.user_id, r.id)::text AS account_id,
                COALESCE(NULLIF(BTRIM(r.name), ''), 'Restaurante') AS restaurant_name,
                COALESCE(
                    NULLIF(regexp_replace(COALESCE(r.phone, ''), '[^0-9]', '', 'g'), ''),
                    NULLIF(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g'), '')
                ) AS owner_phone
-        FROM (${PLUS_CHURN_EVENTS}) churn
+        FROM (${PLUS_EXPIRY_REMINDER_EVENTS}) churn
         JOIN restaurants r ON r.id = churn.restaurant_id
-        LEFT JOIN auth.users u ON u.id = r.user_id
-        WHERE NOT EXISTS (${ACTIVE_PLUS_FOR_ACCOUNT(RECOVERY_CUTOFF)} AND COALESCE(owned.user_id, owned.id) = COALESCE(r.user_id, r.id))`),
+        LEFT JOIN auth.users u ON u.id = r.user_id`),
         query<NewlyAbandoned>(`WITH clock AS (
 SELECT ${RECOVERY_CUTOFF} AS as_of
 ), per_restaurant AS (

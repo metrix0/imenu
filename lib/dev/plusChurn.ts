@@ -6,6 +6,12 @@ export const ACTIVE_PLUS_FOR_ACCOUNT = (at = "NOW()") => `SELECT 1 FROM restaura
 
 export const RECOVERY_CUTOFF = "((date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') + INTERVAL '19 hours') AT TIME ZONE 'America/Sao_Paulo')";
 
+// Retention reminders are scheduled at 19:00 on the calendar day before expiry.
+export const PLUS_EXPIRY_REMINDER_BOUNDS = `
+    SELECT ((NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo' AS start_at,
+           ((NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 2)::timestamp AT TIME ZONE 'America/Sao_Paulo' AS end_at
+`;
+
 export const PLUS_CHURN_EVENTS = `
     SELECT DISTINCT ON (COALESCE(owned.user_id, owned.id))
            owned.id AS restaurant_id, addon.current_period_ends_at AS event_at, addon.id AS addon_id
@@ -35,4 +41,12 @@ export const PLUS_CHURN_EVENTS = `
                  OR (renewed.status = 'active' AND renewed.current_period_ends_at IS NULL))
       )
     ORDER BY COALESCE(owned.user_id, owned.id), addon.current_period_ends_at DESC, owned.id
+`;
+
+// Reuse paid-period and renewal safeguards without treating the expiring period as a renewal.
+export const PLUS_EXPIRY_REMINDER_EVENTS = `
+    SELECT churn.* FROM (${PLUS_CHURN_EVENTS}) churn
+    JOIN restaurants r ON r.id = churn.restaurant_id
+    CROSS JOIN churn_bounds bounds
+    WHERE NOT EXISTS (${ACTIVE_PLUS_FOR_ACCOUNT("bounds.end_at")} AND COALESCE(owned.user_id, owned.id) = COALESCE(r.user_id, r.id))
 `;

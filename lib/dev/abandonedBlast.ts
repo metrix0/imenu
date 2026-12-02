@@ -21,14 +21,21 @@ Vi que o iMenu Plus da loja {{Nome Restaurante}} venceu. Se você quiser voltar,
 
 Posso te ajudar a colocar o robô do WhatsApp no ar, ativar os avisos de pedido pros clientes ou montar sugestões de adicionais no cardápio. Qual desses você quer deixar pronto primeiro?`;
 
-export const PLUS_ABANDONED_BLAST_MESSAGE = `Oi! Aqui é o João, do iMenu 🍔
+const LAST_PLUS_EXPIRY_BLAST_MESSAGE = `Oi! Aqui é o João, do iMenu 🍔
 
 Vi que o iMenu Plus da loja {{Nome Restaurante}} venceu! Somos gratos pelo período em que confiou em nós!
 
 Gostaria de frisar o bônus de atendimento especial, do qual seu restaurante pode requisitar modificações e melhorias. Queria saber, há algo que podemos melhorar para trazê-los de volta ao Plus?`;
 
+export const PLUS_ABANDONED_BLAST_MESSAGE = `Oi! Aqui é o João, do iMenu 🍔
+
+Vi que o iMenu Plus da loja {{Nome Restaurante}} vence amanhã! Somos gratos pela confiança em nós!
+
+Gostaria de frisar o bônus de atendimento especial, do qual seu restaurante pode requisitar modificações e melhorias. Queria saber, há algo que podemos melhorar para que continuem com o Plus?`;
+
 export const PLUS_EXPIRY_BLAST_MESSAGES = [
     PLUS_ABANDONED_BLAST_MESSAGE,
+    LAST_PLUS_EXPIRY_BLAST_MESSAGE,
     PRIOR_PLUS_EXPIRY_BLAST_MESSAGE,
     PREVIOUS_PLUS_EXPIRY_BLAST_MESSAGE,
 ];
@@ -59,7 +66,7 @@ export const CHURN_BLAST_AUTOMATIONS = {
         priority: null,
         name: "Churned iMenu Plus",
         message: PLUS_ABANDONED_BLAST_MESSAGE,
-        criteria: "Plus acabou",
+        criteria: "Plus vence amanhã · sem renovação",
     },
     abandoned_imenu: {
         id: "recovery",

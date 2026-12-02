@@ -125,7 +125,13 @@ test.each(PLUS_EXPIRY_BLAST_MESSAGES.flatMap((message, version) => [
         if (sql.includes("SELECT DISTINCT r.id AS restaurant_id")) {
             return { rows: [{ restaurant_id: "restaurant", account_id: "account" }], rowCount: 1 };
         }
-        if (sql.includes("WITH churn_bounds AS")) return { rows: [], rowCount: Number(stillChurned) };
+        if (sql.includes("WITH churn_bounds AS")) {
+            expect(sql).toContain("(NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 1");
+            expect(sql).toContain("(NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 2");
+            expect(sql).toContain("addon.current_period_ends_at > bounds.end_at");
+            expect(sql).toContain("renewed.current_period_ends_at >= bounds.end_at");
+            return { rows: [], rowCount: Number(stillChurned) };
+        }
         if (sql.includes("SELECT 1 FROM whatsapp_outbound_messages")) return { rows: [], rowCount: 0 };
         return { rows: [], rowCount: 1 };
     });

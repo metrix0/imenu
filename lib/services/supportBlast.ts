@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutRecoveryCampaignId, getCheckoutRecoveryCandidates, getFreeCheckoutRestaurants, isCheckoutRecoveryEnabled, isCheckoutRecoveryReady, type CheckoutRecoveryCandidate } from "@/lib/dev/plusCheckoutRecovery";
 import { SALES_POTENTIAL_BLAST_MESSAGE, buildSalesPotentialBlastMessage, getSalesPotentialBlastCandidates, meetsSalesPotentialBlastMinimum, ANALYSIS_OUTREACH_MESSAGE, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES, PLUS_CHURN_MESSAGES, ABANDONED_MESSAGES } from "@/lib/dev/abandonedBlast";
-import { ACTIVE_PLUS_FOR_ACCOUNT, PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "@/lib/dev/plusChurn";
+import { PLUS_EXPIRY_REMINDER_BOUNDS, PLUS_EXPIRY_REMINDER_EVENTS } from "@/lib/dev/plusChurn";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
 import { MANUAL_BLAST_COOLDOWN_DAYS } from "@/lib/dev/supportBulk";
 import { query, withTransaction } from "@/lib/database/sql";
@@ -474,14 +474,10 @@ async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, 
     }
 
     if (PLUS_EXPIRY_BLAST_MESSAGES.includes(item.campaign_message)) {
-        const stillChurned = await query(`WITH churn_bounds AS (
-            SELECT ${RECOVERY_CUTOFF} - INTERVAL '1 day' AS start_at,
-                   ${RECOVERY_CUTOFF} AS end_at
-        )
-        SELECT 1 FROM (${PLUS_CHURN_EVENTS}) churn
+        const stillChurned = await query(`WITH churn_bounds AS (${PLUS_EXPIRY_REMINDER_BOUNDS})
+        SELECT 1 FROM (${PLUS_EXPIRY_REMINDER_EVENTS}) churn
         JOIN restaurants r ON r.id = churn.restaurant_id
         WHERE COALESCE(r.user_id, r.id)::text = ANY($1::text[])
-          AND NOT EXISTS (${ACTIVE_PLUS_FOR_ACCOUNT()} AND COALESCE(owned.user_id, owned.id) = COALESCE(r.user_id, r.id))
         LIMIT 1`, [matched.rows.map(row => row.account_id)]);
         if (!stillChurned.rowCount) {
             await finishRecipient(item.id, "skipped_reactivated");
