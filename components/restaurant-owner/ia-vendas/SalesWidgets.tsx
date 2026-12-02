@@ -10,6 +10,7 @@ import Tooltip from "@/components/ui/Tooltip";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import type { Action, Data, Operation } from "@/lib/ia-vendas/types";
 import { categoryScheduleDetails } from "@/lib/menu/categorySchedule";
+import { descriptionDiff } from "@/lib/ia-vendas/descriptionDiff";
 export function SalesDisclosure({ label, children }: { label: string; children: ReactNode }) {
   const disclosure = useCollapsible();
 
@@ -702,6 +703,20 @@ function operationCopy(
   };
 }
 
+function DescriptionDiff({ before, after }: { before: unknown; after: unknown }) {
+  const original = typeof before === "string" ? before : "";
+  const proposed = typeof after === "string" ? after : "";
+  if (!original && !proposed) return <>Não definido</>;
+  const parts = descriptionDiff(original, proposed);
+  return <span className="whitespace-pre-wrap break-words" data-description-diff>
+    {parts.map((part, index) => {
+      if (part.kind === "removed") return <del key={index} className="text-red-700 line-through">{part.text}</del>;
+      if (part.kind === "added") return <span key={index}>{parts[index - 1]?.kind === "removed" && !/\s$/.test(parts[index - 1].text) && !/^\s/.test(part.text) ? " " : null}<ins className="text-green-700 no-underline">{part.text}</ins></span>;
+      return part.text;
+    })}
+  </span>;
+}
+
 export function ActionPreview({
   action,
   refs = {},
@@ -772,6 +787,10 @@ export function ActionPreview({
               {op.kind === "create" ? (
                 <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-900 panel-text-primary">
                   {display(k, v, refs, op)}
+                </dd>
+              ) : k === "description" ? (
+                <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-700">
+                  <DescriptionDiff before={op.before?.[k]} after={v} />
                 </dd>
               ) : (
                 <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-700">
@@ -919,10 +938,12 @@ function ActionPeek({ action, refs }: { action: Action; refs: Record<string, str
       {op.kind === "update" && ["availability_json", "delivery_fee_json", "delivery_neighborhood_fee_json", "automatic_promotions", "pizza_settings"].some((field) => Object.hasOwn(op.values, field)) ? (
         <p className={styles.previewSentence}>{operationCopy(op, refs).summary}</p>
       ) : op.kind === "update" ? <dl className={styles.previewFields}>{Object.entries(op.values).slice(0, 2).map(([field, value]) => <div key={field}>
-        <dt>{labels[field] || field}</dt><dd className={styles.changeValues}>
-          <span className="sr-only">Antes: </span><span className={styles.before}>{previewValue(field, op.before?.[field], op)}</span>
-          <span aria-hidden="true">→</span><span className="sr-only">Depois: </span><span className={styles.after}>{previewValue(field, value, op)}</span>
-        </dd>
+        <dt>{labels[field] || field}</dt>
+        {field === "description" ? <dd className="min-w-0 whitespace-pre-wrap break-words"><DescriptionDiff before={op.before?.[field]} after={value} /></dd> :
+          <dd className={styles.changeValues}>
+            <span className="sr-only">Antes: </span><span className={styles.before}>{previewValue(field, op.before?.[field], op)}</span>
+            <span aria-hidden="true">→</span><span className="sr-only">Depois: </span><span className={styles.after}>{previewValue(field, value, op)}</span>
+          </dd>}
       </div>)}</dl> : <p className={styles.previewSentence}>{op.entity === "upsell" && op.kind === "create"
         ? `Sugestão no carrinho${op.values.position != null ? ` · posição ${Number(op.values.position) + 1}°` : ""}.`
         : operationCopy(op, refs).summary}</p>}

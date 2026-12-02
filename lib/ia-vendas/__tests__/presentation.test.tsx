@@ -573,3 +573,24 @@ test("support WhatsApp badge shows the support number and opens WhatsApp", () =>
   expect(html).toContain("Abrir WhatsApp do suporte");
 });
 
+
+
+test.each([false, true])("description proposals use inline word diffs (compact=%s)", compact => {
+  const descriptionAction: Action = {
+    ...action,
+    operations: [{
+      entity: "items", kind: "update", id: "item", label: "Combo",
+      before: { description: "Leve 5 unidades grandes pagando 4. Escolha os 5 sabores que deseja e monte seu combo." },
+      values: { description: "Leve 5 hambúrgueres grandes pagando 4. Escolha os 5 sabores e monte seu combo." },
+    }],
+  };
+  const html = renderToStaticMarkup(<ActionCard action={descriptionAction} refs={{}} disabled={false} onAction={jest.fn()} compact={compact} />);
+  expect(html).toContain('data-description-diff');
+  expect(html).toMatch(/<del[^>]*>unidades <\/del>/);
+  expect(html).toMatch(/<ins[^>]*>hambúrgueres <\/ins>/);
+  expect(html).toMatch(/<del[^>]*>que deseja <\/del>/);
+  expect(html).not.toContain("Antes:");
+  expect(html).not.toContain("Depois:");
+  expect(html).not.toContain("→");
+  expect(html).toContain(">Aplicar<");
+});
