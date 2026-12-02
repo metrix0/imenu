@@ -111,9 +111,11 @@
 .operationRows > div { padding-block: 0; }
 .operationRows > div > p { color: var(--panel-text); font-size: 13px; line-height: 1.6; }
 .batchReview + .batchReview { margin-top: 28px; }
-.batchProposal { padding: 22px 24px; }
+.batchProposal { --batch-inset-x: 24px; --batch-inset-y: 22px; padding: 0 0 var(--batch-inset-y); background: var(--panel-surface); }
+.batchProposal > header { padding: var(--batch-inset-y) var(--batch-inset-x) 0; border-radius: 7px 7px 0 0; background: var(--panel-background); }
 .batchProposal .actionCount { margin-top: 4px; }
-.batchProposal > header + p { margin-top: 12px; margin-bottom: 10px; }
+.batchProposal > header + p { margin: 0; padding: 12px var(--batch-inset-x) 10px; background: var(--panel-background); }
+.batchProposal > :not(header):not(header + p) { margin-inline: var(--batch-inset-x); }
 .batchHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; }
 .batchHeader h3 { margin: 0; overflow-wrap: anywhere; }
 .batchHeader .batchTopApply { min-height: 28px !important; padding: 3px 8px !important; }
@@ -204,7 +206,7 @@
   .reviewSummary h2 { font-size: 20px; }
   .opportunityActive::before { left: -8px; }
   .action { padding: 14px; }
-  .batchProposal { padding: 18px; }
+  .batchProposal { --batch-inset-x: 18px; --batch-inset-y: 18px; }
 }
 
 .reportLocked { position: relative; padding-bottom: 0; }
