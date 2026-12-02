@@ -16,6 +16,7 @@ import BlastAutomation, { BlastSender, type Automation, type Connections } from 
 import { RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS } from "@/lib/dev/abandonedBlast";
 import { PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
 
+import { SUPPORT_FOLLOWUP_LIMIT_LABEL } from "@/lib/dev/supportFollowupPolicy";
 import { MANUAL_BLAST_COOLDOWN_DAYS } from "@/lib/dev/supportBulk";
 
 type Target = { restaurant_id: string; name: string; kind: string };
@@ -30,7 +31,7 @@ const automationGroups = [
     { id: "plus-lifecycle", label: "iMenu Plus", sender: "both", description: "Limite: ∞" },
     { id: "plus", label: "Conversão iMenu Plus", sender: "support", description: `Limite: ∞. Intervalo: ${PLUS_OUTREACH_COOLDOWN_DAYS} dias` },
     { id: "payouts", label: "Repasses", sender: "blast", description: "Limite: ∞" },
-    { id: "support", label: "Suporte", sender: "support", description: "Limite: 1/execução" },
+    { id: "support", label: "Suporte", sender: "support", description: `Limite: ${SUPPORT_FOLLOWUP_LIMIT_LABEL}` },
     { id: "manual", label: "Campanhas manuais", sender: "both", description: `Limite: Configurável. Intervalo: ${MANUAL_BLAST_COOLDOWN_DAYS} dias (opcional)` },
 ] as const;
 

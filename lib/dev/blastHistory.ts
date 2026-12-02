@@ -1,3 +1,4 @@
+import { SUPPORT_FOLLOWUP_DAILY_LIMIT, SUPPORT_FOLLOWUP_LIMIT_LABEL } from "./supportFollowupPolicy";
 import { ANALYSIS_OUTREACH_MESSAGE } from "./analysisOutreach";
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE } from "./plusCheckoutRecovery";
 import {buildExpiryMessage} from "@/lib/services/addonExpiryMessage";
@@ -37,7 +38,7 @@ export const AUTOMATED_BLASTS = [
         ...row, trigger: row.trigger + " · envio direto", priority: null,
         cooldown: row.id === "payout-pix-warning" ? "Uma tentativa por loja/dia (aviso preventivo)" : "Uma tentativa por loja/dia, compartilhada entre os 3 tipos de falha",
     })),
-    {id:"followup",name:"Follow-ups",sender:"support",message:null,criteria:"Conversa em modo IA, sem resposta há 1h–4 dias, sem intervenção humana ou bloqueio · resposta mais antiga primeiro",trigger:"A cada 10 min · seg–sex, 09:00–18:00",limit:null,limitLabel:"1 por execução",category:"support",priority:1,cooldown:"Uma tentativa por mensagem recebida"},
+    {id:"followup",name:"Follow-ups",sender:"support",message:null,criteria:"Conversa em modo IA, sem resposta há 1h–4 dias, sem intervenção humana ou bloqueio · resposta mais antiga primeiro",trigger:"A cada 10 min · seg–sex, 09:00–18:00",limit:SUPPORT_FOLLOWUP_DAILY_LIMIT,limitLabel:SUPPORT_FOLLOWUP_LIMIT_LABEL,category:"support",priority:1,cooldown:"Uma tentativa por mensagem recebida"},
     {id:"manual",name:"Envio em massa manual",sender:"both",message:null,criteria:"Destinatários e mensagem definidos pelo operador",trigger:"Ao confirmar · texto sem cadência: direto; com cadência ou imagem: fila",limit:null,limitLabel:"Configurável: 1–10.000/dia ou sem limite diário",category:"manual",priority:null,cooldown:""},
 ] as const;
 const patterns = [ABANDONED_BLAST_MESSAGE,...PLUS_EXPIRY_BLAST_MESSAGES,LEGACY_PLUS_ABANDONED_BLAST_MESSAGE,SINGLE_ORDER_DAY_RECOVERY_MESSAGE,NO_FIRST_ORDER_RECOVERY_MESSAGE,DID_NOT_ACTIVATE_BLAST_MESSAGE].map(message=>"^"+message.replace(/\s+/g," ").trim().split("{{Nome Restaurante}}").map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join(".{1,200}")+"$");

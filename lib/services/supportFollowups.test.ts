@@ -1,5 +1,5 @@
 import { processSupportFollowups } from "./supportFollowups";
-import { query, withAdvisoryLock } from "@/lib/database/sql";
+import { query, withAdvisoryLock, withTransaction } from "@/lib/database/sql";
 import { generateSupportFollowup, SUPPORT_FOLLOWUP_OFFER } from "@/lib/services/supportAgent";
 import { isSupportConversationBlacklisted } from "@/lib/services/supportWhatsApp";
 import { sendWahaText } from "@/lib/services/wahaClient";
@@ -7,6 +7,7 @@ import { sendWahaText } from "@/lib/services/wahaClient";
 jest.mock("@/lib/database/sql", () => ({
     query: jest.fn(),
     withAdvisoryLock: jest.fn(async (_key, fn) => fn()),
+    withTransaction: jest.fn(async fn => fn({ query })),
 }));
 jest.mock("@/lib/services/supportAgent", () => ({
     generateSupportFollowup: jest.fn(),
@@ -44,11 +45,16 @@ test("only unresolved AI replies older than an hour, in business hours, are elig
     expect(sql).toContain("conn.bot_enabled");
     expect(sql).toContain("c.handoff_prompted_at IS NULL");
     expect(sql).toContain("America/Sao_Paulo");
+    expect(sql).toContain("15 - COUNT(*)");
+    expect(sql).toContain("8 - COUNT(*)");
+    expect(sql).toContain("LIMIT (");
+    expect(sql).not.toContain("LIMIT 1");
     expect(generateSupportFollowup).not.toHaveBeenCalled();
 });
 
-test("reserves the single follow-up atomically and records its delivery", async () => {
+test("reserves a follow-up atomically and records its delivery", async () => {
     (query as jest.Mock).mockImplementation(async (sql: string) => {
+        if (sql.includes("AS remaining") && !sql.includes("SELECT c.id, c.chat_id")) return { rows: [{ remaining: 8 }], rowCount: 1 };
         if (sql.includes("SELECT c.id, c.chat_id")) return { rows: [candidate], rowCount: 1 };
         if (sql.includes("SET followup_attempted_at = NOW()")) return { rows: [{ id: candidate.id }], rowCount: 1 };
         if (sql.includes("INSERT INTO support_messages")) return { rows: [{ id: "followup-1" }], rowCount: 1 };
@@ -64,6 +70,8 @@ test("reserves the single follow-up atomically and records its delivery", async 
     expect(claim?.[0]).toContain("c.last_inbound_at = $3::timestamptz");
     expect(claim?.[0]).toContain("c.last_outbound_at = $4::timestamptz");
     expect(claim?.[0]).toContain("c.mode = 'ai'");
+    expect(withTransaction).toHaveBeenCalledTimes(1);
+    expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("pg_advisory_xact_lock"))).toBe(true);
 });
 
 test("retains PostgreSQL microseconds through the atomic reservation", async () => {
@@ -73,6 +81,7 @@ test("retains PostgreSQL microseconds through the atomic reservation", async () 
         followup_last_ai_at: "2026-11-03 10:30:08.197898+00",
     };
     (query as jest.Mock).mockImplementation(async (sql: string) => {
+        if (sql.includes("AS remaining") && !sql.includes("SELECT c.id, c.chat_id")) return { rows: [{ remaining: 8 }], rowCount: 1 };
         if (sql.includes("SELECT c.id, c.chat_id")) return { rows: [preciseCandidate], rowCount: 1 };
         if (sql.includes("SET followup_attempted_at = NOW()")) return { rows: [{ id: preciseCandidate.id }], rowCount: 1 };
         if (sql.includes("INSERT INTO support_messages")) return { rows: [{ id: "followup-1" }], rowCount: 1 };
@@ -94,10 +103,11 @@ test("retains PostgreSQL microseconds through the atomic reservation", async () 
 });
 
 test("no follow-up is sent when a reply or another worker invalidates the claim", async () => {
-    (query as jest.Mock).mockImplementation(async (sql: string) =>
-        sql.includes("SELECT c.id, c.chat_id")
-            ? { rows: [candidate], rowCount: 1 }
-            : { rows: [], rowCount: 0 });
+    (query as jest.Mock).mockImplementation(async (sql: string) => {
+        if (sql.includes("SELECT c.id, c.chat_id")) return { rows: [candidate], rowCount: 1 };
+        if (sql.includes("AS remaining")) return { rows: [{ remaining: 8 }], rowCount: 1 };
+        return { rows: [], rowCount: 0 };
+    });
     expect(await processSupportFollowups()).toBe(0);
     expect(sendWahaText).not.toHaveBeenCalled();
 });
@@ -105,6 +115,7 @@ test("no follow-up is sent when a reply or another worker invalidates the claim"
 test("WAHA timeout does not cause a second send attempt", async () => {
     (sendWahaText as jest.Mock).mockRejectedValue(new Error("timeout"));
     (query as jest.Mock).mockImplementation(async (sql: string) => {
+        if (sql.includes("AS remaining") && !sql.includes("SELECT c.id, c.chat_id")) return { rows: [{ remaining: 8 }], rowCount: 1 };
         if (sql.includes("SELECT c.id, c.chat_id")) return { rows: [candidate], rowCount: 1 };
         if (sql.includes("SET followup_attempted_at = NOW()")) return { rows: [{ id: candidate.id }], rowCount: 1 };
         if (sql.includes("INSERT INTO support_messages")) return { rows: [{ id: "followup-1" }], rowCount: 1 };
@@ -114,4 +125,33 @@ test("WAHA timeout does not cause a second send attempt", async () => {
     expect(sendWahaText).toHaveBeenCalledTimes(1);
     expect((query as jest.Mock).mock.calls.some(([sql]) =>
         String(sql).includes("SET send_status = 'failed'"))).toBe(true);
+});
+
+test("processes multiple candidates per execution and rechecks the shared quota before each reservation", async () => {
+    const candidates = Array.from({ length: 3 }, (_, i) => ({
+        ...candidate, id: "candidate-" + i, chat_id: "551199999000" + i + "@c.us",
+    }));
+    let reservations = 0;
+    (query as jest.Mock).mockImplementation(async (sql: string) => {
+        if (sql.includes("SELECT c.id, c.chat_id")) return { rows: candidates, rowCount: 3 };
+        if (sql.includes("AS remaining")) return { rows: [{ remaining: Math.max(0, 2 - reservations) }], rowCount: 1 };
+        if (sql.includes("SET followup_attempted_at = NOW()")) return { rows: [{ id: "candidate" }], rowCount: 1 };
+        if (sql.includes("INSERT INTO support_messages")) return { rows: [{ id: "msg-" + ++reservations }], rowCount: 1 };
+        return { rows: [], rowCount: 1 };
+    });
+    expect(await processSupportFollowups()).toBe(2);
+    expect(sendWahaText).toHaveBeenCalledTimes(2);
+    expect(reservations).toBe(2);
+    expect((query as jest.Mock).mock.calls.filter(([sql]) => sql.includes("pg_advisory_xact_lock"))).toHaveLength(3);
+});
+
+test("does not reserve or send if another worker exhausted the quota", async () => {
+    (query as jest.Mock).mockImplementation(async (sql: string) => {
+        if (sql.includes("SELECT c.id, c.chat_id")) return { rows: [candidate], rowCount: 1 };
+        if (sql.includes("AS remaining")) return { rows: [{ remaining: 0 }], rowCount: 1 };
+        return { rows: [], rowCount: 1 };
+    });
+    expect(await processSupportFollowups()).toBe(0);
+    expect(sendWahaText).not.toHaveBeenCalled();
+    expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("SET followup_attempted_at = NOW()"))).toBe(false);
 });
