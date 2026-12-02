@@ -387,7 +387,7 @@ export default function CardapioTab({
             onClick={() => router.push(`/painel/assistente-ia?draft=${encodeURIComponent("Melhorar descrições dos meus produtos")}`)}
             className={className}
         >
-            Melhorar descrições com IA
+            Descrições com IA
         </Button>
     );
 
@@ -482,8 +482,8 @@ export default function CardapioTab({
                     >
                         Organizar categ.
                     </Button>
-                    {descriptionsAction("col-span-2 w-full")}
-                    {scanAction("col-span-2 w-full")}
+                    {descriptionsAction("w-full min-w-0 whitespace-nowrap px-1")}
+                    {scanAction("w-full min-w-0 whitespace-nowrap px-1")}
                 </div>
 
                 <div className="hidden min-w-0 max-w-full flex-wrap gap-4 md:flex md:flex-row">
@@ -518,8 +518,10 @@ export default function CardapioTab({
                     >
                         Organizar categorias
                     </Button>
-                    {descriptionsAction("whitespace-nowrap")}
-                    {scanAction("whitespace-nowrap")}
+                    <div className="flex shrink-0 gap-4">
+                        {descriptionsAction("whitespace-nowrap px-3")}
+                        {scanAction("whitespace-nowrap")}
+                    </div>
                 </div>
             </div>
 

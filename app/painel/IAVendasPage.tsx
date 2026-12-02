@@ -153,7 +153,7 @@ export default function SalesPage() {
   }, []);
   useEffect(() => {
     if (!sales.conversations.length || sales.loading) return;
-    if (!isAnalysisRoute && newConversation) return;
+    if (!isAnalysisRoute && (newConversation || new URLSearchParams(window.location.search).has("draft"))) return;
 
     const desiredKind = isAnalysisRoute ? "analysis" : "chat",
       current = sales.conversations.find(
@@ -264,16 +264,22 @@ export default function SalesPage() {
           )
         : sales.messages;
   useEffect(() => {
-    if (pathname !== "/painel/assistente-ia" || !modeReady || useSalesStore.getState().loading) return;
+    if (pathname !== "/painel/assistente-ia" || !restaurant || sales.restaurant_id !== restaurant || useSalesStore.getState().loading) return;
 
     const url = new URL(window.location.href);
     const draft = url.searchParams.get("draft")?.trim();
     if (!draft) return;
 
+    setNewConversation(true);
+    setAttachments([]);
+    setSelectedReportId("");
+    setOpportunity(null);
+    setLocalError("");
+    sales.clearError();
     setText(draft.slice(0, 8000));
     url.searchParams.delete("draft");
     window.history.replaceState(null, "", url);
-  }, [pathname, modeReady, sales.loading, sales.conversation_id]);
+  }, [pathname, restaurant, sales.restaurant_id, sales.loading, sales.conversation_id, sales.clearError]);
 
   const visibleReportId = isAnalysis && modeReady && plus === true && !sales.loading &&
     sales.restaurant_id === restaurant && selectedReport?.result?.report?.status === "complete" &&
