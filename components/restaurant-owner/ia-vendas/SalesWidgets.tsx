@@ -1097,7 +1097,7 @@ export function ActionCard({
       else onAction("apply", [action.id], index);
     };
     const bulkApply = (quiet = false) => canApplyAll ? gateApply(<Button
-      type="button" variant={quiet ? "secondary" : "primary"}
+      type="button" variant="primary"
       className={quiet ? styles.batchTopApply : undefined}
       disabled={!locked && disabled}
       data-ia-apply-id={action.id} onClick={() => approve()}>

@@ -616,7 +616,7 @@ test.each([false, true])("multi-operation proposals offer individual review and 
   expect(html).toContain("mt-2 space-y-1.5 text-xs panel-type-xs");
   expect(html).toContain('aria-label="Aplicar: Item A"');
   expect(html).toContain('aria-label="Ignorar: Item B"');
-  expect(html).toMatch(/<button[^>]*data-variant="secondary"[^>]*batchTopApply[^>]*>Aplicar todos/);
+  expect(html).toMatch(/<button[^>]*data-variant="primary"[^>]*batchTopApply[^>]*>Aplicar todos/);
   expect(html).toMatch(/<button[^>]*data-variant="primary"[^>]*batchRowButton[^>]*aria-label="Aplicar: Item A"/);
   expect(html).toMatch(/<button[^>]*data-variant="secondary"[^>]*batchRowButton[^>]*aria-label="Ignorar: Item B"/);
   expect(html).not.toContain("Editar Itens (2)");
