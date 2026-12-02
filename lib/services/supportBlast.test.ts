@@ -4,7 +4,7 @@ import { query, withTransaction } from "@/lib/database/sql";
 import { checkWahaPhoneExists, sendWahaImage, sendWahaText } from "@/lib/services/wahaClient";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_MESSAGES } from "@/lib/dev/abandonedBlast";
-import { ANALYSIS_OUTREACH_MESSAGE } from '@/lib/dev/analysisOutreach';
+import { ANALYSIS_OUTREACH_MESSAGE, SALES_POTENTIAL_BLAST_MESSAGE } from '@/lib/dev/analysisOutreach';
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE } from '@/lib/dev/plusCheckoutRecovery';
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
 
@@ -79,7 +79,7 @@ test("Plus outreach shares a seven-day cooldown and ignores recovery and manual 
     (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 0 });
     expect(await hasRecentGroupBlast("plus", "5511999999999", [])).toBe(false);
     const [sql, params] = (query as jest.Mock).mock.calls[0];
-    expect(params.slice(3)).toEqual(["plus", [ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE], PLUS_OUTREACH_COOLDOWN_DAYS]);
+    expect(params.slice(3)).toEqual(["plus", [ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE, SALES_POTENTIAL_BLAST_MESSAGE], PLUS_OUTREACH_COOLDOWN_DAYS]);
     expect(sql).toContain("ELSE campaign_id IN (SELECT id FROM group_campaigns)");
     expect(params[4]).not.toContain(SINGLE_ORDER_DAY_RECOVERY_MESSAGE);
     expect(params[4]).not.toContain(PLUS_FIRST_MONTH_FEEDBACK_MESSAGES[0]);

@@ -309,7 +309,7 @@ export default function SalesPage() {
     if (autoSend) void sendNewConversation(initialText, []);
   }, [pathname, restaurant, sales.restaurant_id, sales.loading, sales.conversation_id, sales.clearError, sales.busy, sales.acting, sales.running, sendNewConversation]);
 
-  const visibleReportId = isAnalysis && modeReady && plus === true && !sales.loading &&
+  const visibleReportId = isAnalysis && modeReady && plus !== null && !sales.loading &&
     sales.restaurant_id === restaurant && selectedReport?.result?.report?.status === "complete" &&
     selectedReport?.status === "completed" && !(analysisChatOpen && !wideAnalysis)
     ? selectedReport.id as string : null;

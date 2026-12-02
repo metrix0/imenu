@@ -1,7 +1,7 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { randomUUID } from "node:crypto";
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutRecoveryCampaignId, getCheckoutRecoveryCandidates, getFreeCheckoutRestaurants, isCheckoutRecoveryEnabled, isCheckoutRecoveryReady, type CheckoutRecoveryCandidate } from "@/lib/dev/plusCheckoutRecovery";
-import { ANALYSIS_OUTREACH_MESSAGE, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
+import { SALES_POTENTIAL_BLAST_MESSAGE, buildSalesPotentialBlastMessage, getSalesPotentialBlastCandidates, meetsSalesPotentialBlastMinimum, ANALYSIS_OUTREACH_MESSAGE, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES, PLUS_CHURN_MESSAGES, ABANDONED_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { ACTIVE_PLUS_FOR_ACCOUNT, PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "@/lib/dev/plusChurn";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
@@ -18,7 +18,7 @@ import {
 export type BlastRecipientInput = { phone: string; message: string };
 
 const PLUS_OUTREACH_MESSAGES = [
-    ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE,
+    ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE, SALES_POTENTIAL_BLAST_MESSAGE,
 ];
 const PLUS_LIFECYCLE_MESSAGES = [...PLUS_CHURN_MESSAGES, ...PLUS_FIRST_MONTH_FEEDBACK_MESSAGES];
 const AUTOMATIC_GROUP_MESSAGES = [...RECOVERY_MESSAGES, ...PLUS_OUTREACH_MESSAGES, ...PLUS_LIFECYCLE_MESSAGES];
@@ -302,6 +302,7 @@ async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRe
               AND r.scheduled_at <= NOW()
               AND (c.message <> $4 OR $5::boolean)
               AND (c.message <> $6 OR (c.sender = 'support' AND c.id = ANY($7::uuid[])))
+              AND (c.message <> $9 OR ($5::boolean AND c.sender = 'support'))
               AND (
                 c.sender <> 'blast' OR c.message <> ALL($1::text[])
                 OR (
@@ -344,7 +345,7 @@ async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRe
                   ELSE TRUE
                 END
               )
-            ORDER BY CASE WHEN c.sender='support' AND c.message=$4 THEN 0 WHEN c.sender='support' AND c.message=$6 THEN 1 ELSE 2 END, r.scheduled_at, r.id
+            ORDER BY CASE WHEN c.sender='support' AND c.message=$9 THEN 0 WHEN c.sender='support' AND c.message=$4 THEN 1 WHEN c.sender='support' AND c.message=$6 THEN 2 ELSE 3 END, r.scheduled_at, r.id
             LIMIT 1
             FOR UPDATE OF r, c SKIP LOCKED
         )
@@ -356,7 +357,7 @@ async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRe
         `,
         [ABANDONED_MESSAGES, RECOVERY_DAILY_LIMIT,
          PLUS_LIFECYCLE_MESSAGES,
-         ANALYSIS_OUTREACH_MESSAGE, isAnalysisOutreachEnabled(), PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutReadyIds, RECOVERY_MESSAGES]
+         ANALYSIS_OUTREACH_MESSAGE, isAnalysisOutreachEnabled(), PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutReadyIds, RECOVERY_MESSAGES, SALES_POTENTIAL_BLAST_MESSAGE]
     );
     return result.rows[0] || null;
 }
@@ -421,6 +422,18 @@ async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, 
             return "skipped";
         }
         restaurantId = candidate.restaurant_id;
+    }
+
+    const isSalesPotential = item.campaign_message === SALES_POTENTIAL_BLAST_MESSAGE;
+    if (isSalesPotential) {
+        const [candidate] = isAnalysisOutreachEnabled() ? await getSalesPotentialBlastCandidates(PLUS_OUTREACH_MESSAGES, PLUS_OUTREACH_COOLDOWN_DAYS, item.campaign_id) : [];
+        const currentPhone = normalizeBlastPhone(candidate?.owner_phone || "") ?? normalizeBlastPhone(candidate?.store_phone || "");
+        if (item.sender !== "support" || !candidate || !meetsSalesPotentialBlastMinimum(candidate.potential) || currentPhone !== phone || buildSalesPotentialBlastMessage(candidate) !== item.message) {
+            await finishRecipient(item.id, "skipped_reactivated", "Análise ou destinatário não está mais elegível.");
+            return "skipped";
+        }
+        restaurantId = candidate.restaurant_id;
+        if (!restaurantIds.includes(restaurantId)) restaurantIds.push(restaurantId);
     }
 
     const isCheckoutRecovery = item.campaign_message === PLUS_CHECKOUT_RECOVERY_MESSAGE;
@@ -583,7 +596,7 @@ LIMIT 1`, [accountIds]);
             } catch (firstError) {
                 // A 500 response may still mean WhatsApp delivered the message.
                 // Never retry abandonment outreach: at-most-once is more important.
-                if (isAbandonedBlast || isAnalysisOutreach || isCheckoutRecovery || !isWahaHttpErrorStatus(firstError, 500)) {
+                if (isAbandonedBlast || isAnalysisOutreach || isSalesPotential || isCheckoutRecovery || !isWahaHttpErrorStatus(firstError, 500)) {
                     throw firstError;
                 }
                 await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -654,6 +667,22 @@ async function queueAnalysisOutreach() {
     }
 }
 
+async function queueSalesPotentialBlast() {
+    if (!isAnalysisOutreachEnabled()) return;
+    const candidates = await getSalesPotentialBlastCandidates(PLUS_OUTREACH_MESSAGES, PLUS_OUTREACH_COOLDOWN_DAYS);
+    for (const candidate of candidates) {
+        if (!meetsSalesPotentialBlastMinimum(candidate.potential)) continue;
+        const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
+        if (!phone || await isSupportContactExcluded({ phone }) ||
+            await hasRecentGroupBlast("plus", phone, [candidate.restaurant_id])) continue;
+        await createSupportBlast({
+            campaignId: candidate.campaign_id, sender: "support", message: SALES_POTENTIAL_BLAST_MESSAGE,
+            dailyLimit: 1, skipRecent: true,
+            recipients: [{ phone, message: buildSalesPotentialBlastMessage(candidate) }],
+        });
+    }
+}
+
 async function queueCheckoutRecovery(): Promise<Map<string, CheckoutRecoveryCandidate>> {
     const ready = new Map<string, CheckoutRecoveryCandidate>();
     if (!isCheckoutRecoveryEnabled()) return ready;
@@ -711,6 +740,11 @@ export async function processSupportBlastQueue(): Promise<{
          WHERE status='processing' AND attempted_at < NOW() - INTERVAL '20 minutes'`
     );
     await expireStaleRecoveryRecipients();
+    try {
+        await queueSalesPotentialBlast();
+    } catch (error) {
+        console.error("[SALES_POTENTIAL_BLAST] Failed to queue:", error);
+    }
     try {
         await queueAnalysisOutreach();
     } catch (error) {

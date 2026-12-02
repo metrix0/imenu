@@ -1,4 +1,4 @@
-import { alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "./analysisOutreach";
+import { meetsSalesPotentialBlastMinimum, buildSalesPotentialBlastMessage, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "./analysisOutreach";
 import { isProductionAlertRuntime, recordDevAlert } from "./health";
 jest.mock("./health", () => ({ isProductionAlertRuntime: jest.fn(), recordDevAlert: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
@@ -36,4 +36,18 @@ test("outreach omits invalid or unavailable estimates", () => {
         expect(message).not.toContain("R$");
         expect(message).toContain("pontos de melhoria");
     }
+});
+
+
+test("sales potential uses R$400 lower bound and only the upper amount in copy", () => {
+    expect(meetsSalesPotentialBlastMinimum({available:true,min_cents:39999,max_cents:193600,days:28})).toBe(false);
+    expect(meetsSalesPotentialBlastMinimum({available:true,min_cents:40000,max_cents:193600,days:28})).toBe(true);
+    const text = buildSalesPotentialBlastMessage({restaurant_name:"Ideal Pizzaria",potential:{available:true,min_cents:40000,max_cents:193600,days:28}});
+    expect(text).toContain("*R$ 1.936 adicionais em faturamento nos próximos 28 dias*");
+    expect(text).not.toContain("R$ 400");
+    expect(text).not.toContain("{{");
+});
+test("sales potential rejects unavailable and inverted estimates", () => {
+    expect(meetsSalesPotentialBlastMinimum(null)).toBe(false);
+    expect(meetsSalesPotentialBlastMinimum({available:true,min_cents:40000,max_cents:39999,days:28})).toBe(false);
 });

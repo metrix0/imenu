@@ -108,3 +108,103 @@ export function buildAnalysisOutreachMessage(row: Pick<AnalysisOutreachCandidate
     return ANALYSIS_OUTREACH_MESSAGE.replace("{{Nome Restaurante}}", () => row.restaurant_name || "seu restaurante")
         .replace("{{Potencial}}", () => potential);
 }
+
+// Separate potential reminder; the existing high-volume analysis outreach remains unchanged.
+export const SALES_POTENTIAL_BLAST_MIN_CENTS = 40_000;
+export const SALES_POTENTIAL_BLAST_MESSAGE = `Olá! Aqui é a Júlia do iMenu! 🧡
+
+Concluímos uma nova análise personalizada da {{Nome Restaurante}} e identificamos oportunidades com potencial de gerar até *{{Potencial máximo}} adicionais em faturamento nos próximos {{Dias}} dias*.
+
+As melhorias já estão disponíveis na aba Vendas IA, prontas para sua aprovação!
+
+Estamos à disposição para ajudar! 😊`;
+export type SalesPotentialBlastCandidate = AnalysisOutreachCandidate & { campaign_id: string; first_contact: boolean };
+
+export function meetsSalesPotentialBlastMinimum(p: AnalysisOutreachCandidate["potential"]): boolean {
+    return hasValidPotential(p) && p.min_cents >= SALES_POTENTIAL_BLAST_MIN_CENTS;
+}
+
+export function buildSalesPotentialBlastMessage(row: Pick<AnalysisOutreachCandidate, "restaurant_name" | "potential">): string {
+    const p = row.potential;
+    if (!hasValidPotential(p) || !meetsSalesPotentialBlastMinimum(p)) throw new Error("Potencial abaixo do mínimo ou indisponível.");
+    const upper = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: p.max_cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(p.max_cents / 100).replace(/\s/g, " ");
+    return SALES_POTENTIAL_BLAST_MESSAGE.replace("{{Nome Restaurante}}", () => row.restaurant_name || "seu restaurante")
+        .replace("{{Potencial máximo}}", () => upper).replace("{{Dias}}", () => String(p.days));
+}
+
+// The last successful group send changes the campaign ID, so the same report
+// may be contacted again when the existing group interval allows it. A cron
+// retry never creates a second campaign for the same account/report/slot.
+export async function getSalesPotentialBlastCandidates(groupMessages: readonly string[], groupDays: number, campaignId: string | null = null) {
+    const { rows } = await query<SalesPotentialBlastCandidate>(`
+WITH latest AS (
+    SELECT DISTINCT ON (v.restaurant_id) v.id AS run_id, v.restaurant_id, v.finished_at, v.result
+    FROM public.ia_vendas_runs v
+    WHERE v.kind='analysis' AND v.status='completed'
+      AND v.finished_at IS NOT NULL AND v.finished_at <= NOW()
+      AND v.result->>'detached_at' IS NULL AND v.result->'report'->>'status'='complete'
+    ORDER BY v.restaurant_id, v.finished_at DESC, v.id DESC
+), contacts AS (
+    SELECT v.*, r.user_id AS owner_id, r.name AS restaurant_name,
+           u.raw_user_meta_data->>'phone' AS owner_phone, r.phone AS store_phone,
+           v.result->'report'->'potential_estimate' AS potential,
+           COALESCE(
+             CASE WHEN normalized.owner_digits ~ '^55[0-9]{10,11}$' THEN normalized.owner_digits
+                  WHEN normalized.owner_digits ~ '^[0-9]{10,11}$' AND normalized.owner_digits NOT LIKE '55%' THEN '55'||normalized.owner_digits END,
+             CASE WHEN normalized.store_digits ~ '^55[0-9]{10,11}$' THEN normalized.store_digits
+                  WHEN normalized.store_digits ~ '^[0-9]{10,11}$' AND normalized.store_digits NOT LIKE '55%' THEN '55'||normalized.store_digits END
+           ) AS phone
+    FROM latest v JOIN public.restaurants r ON r.id=v.restaurant_id
+    JOIN auth.users u ON u.id=r.user_id
+    CROSS JOIN LATERAL (
+      SELECT regexp_replace(regexp_replace(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone',''),'[^0-9]','','g'),'^0055','55'),'^055([0-9]{10,11})$','55'||chr(92)||'1') AS owner_digits,
+             regexp_replace(regexp_replace(regexp_replace(COALESCE(r.phone,''),'[^0-9]','','g'),'^0055','55'),'^055([0-9]{10,11})$','55'||chr(92)||'1') AS store_digits
+    ) normalized
+    WHERE NULLIF(TRIM(u.email),'') IS NOT NULL
+      AND LOWER(SPLIT_PART(TRIM(u.email),'@',2)) NOT IN ('johnvitor.com','imenuapp.com.br')
+), qualified AS (
+    SELECT * FROM contacts
+    WHERE phone IS NOT NULL AND potential->'available'='true'::jsonb
+      AND CASE WHEN jsonb_typeof(potential->'min_cents')='number' AND jsonb_typeof(potential->'max_cents')='number' THEN
+          (potential->>'min_cents')::numeric >= $3::int
+          AND (potential->>'max_cents')::numeric >= (potential->>'min_cents')::numeric
+          ELSE false END
+      AND potential->'days' IN ('7'::jsonb,'28'::jsonb)
+), sent AS (
+    SELECT c.id, c.message, recipient.phone, recipient.sent_at, owned.user_id AS owner_id
+    FROM public.support_blast_campaigns c
+    JOIN public.support_blast_recipients recipient ON recipient.campaign_id=c.id
+    LEFT JOIN public.whatsapp_outbound_messages outbound
+      ON outbound.dedupe_key LIKE 'support:bulk:%' AND split_part(outbound.dedupe_key,':',4)=c.id::text
+      AND outbound.status='sent'
+    LEFT JOIN public.restaurants owned ON owned.id=outbound.restaurant_id
+    WHERE c.message=ANY($2::text[]) AND recipient.status='sent' AND recipient.sent_at IS NOT NULL
+), eligible AS (
+    SELECT q.*, h.last_type, h.last_group,
+       md5('imenu:sales-potential:'||q.owner_id::text||':'||q.run_id::text||':'||
+           COALESCE(EXTRACT(EPOCH FROM h.last_group)::text,'first'))::uuid AS campaign_id
+    FROM qualified q
+    LEFT JOIN LATERAL (
+        SELECT MAX(s.sent_at) FILTER(WHERE s.message=$1) AS last_type, MAX(s.sent_at) AS last_group
+        FROM sent s WHERE s.owner_id=q.owner_id OR s.phone=q.phone
+    ) h ON TRUE
+    WHERE (h.last_group IS NULL OR h.last_group <= NOW()-$4::int*INTERVAL '1 day')
+      AND (h.last_type IS NULL OR (
+          q.finished_at <= NOW()-INTERVAL '72 hours'
+          AND NOT (CASE WHEN jsonb_typeof(q.result->'last_viewed_at_ms')='number'
+              THEN (q.result->>'last_viewed_at_ms')::numeric > 0 ELSE false END)
+      ))
+), ranked AS (
+    SELECT DISTINCT ON (owner_id) * FROM eligible
+    ORDER BY owner_id, finished_at DESC, run_id DESC
+)
+SELECT run_id, restaurant_id, restaurant_name, owner_phone, store_phone, potential, campaign_id,
+       (last_type IS NULL) AS first_contact
+FROM ranked
+WHERE ($5::uuid IS NULL OR campaign_id=$5)
+  AND ($5::uuid IS NOT NULL OR NOT EXISTS(SELECT 1 FROM support_blast_campaigns c WHERE c.id=ranked.campaign_id))
+ORDER BY first_contact DESC, finished_at DESC, run_id DESC
+LIMIT 10
+    `, [SALES_POTENTIAL_BLAST_MESSAGE, groupMessages, SALES_POTENTIAL_BLAST_MIN_CENTS, groupDays, campaignId]);
+    return rows;
+}

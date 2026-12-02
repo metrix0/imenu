@@ -1,5 +1,5 @@
 import { SUPPORT_FOLLOWUP_DAILY_LIMIT, SUPPORT_FOLLOWUP_LIMIT_LABEL } from "./supportFollowupPolicy";
-import { ANALYSIS_OUTREACH_MESSAGE } from "./analysisOutreach";
+import { ANALYSIS_OUTREACH_MESSAGE, SALES_POTENTIAL_BLAST_MESSAGE } from "./analysisOutreach";
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE } from "./plusCheckoutRecovery";
 import {buildExpiryMessage} from "@/lib/services/addonExpiryMessage";
 import { PAYOUT_BLAST_AUTOMATIONS } from "@/lib/services/payoutAutomation";
@@ -29,8 +29,9 @@ export const AUTOMATED_BLASTS = [
         trigger: "Diário às 19:00 · fila de campanhas",
         criteria: "Primeiro período pago (até 35 dias) · 7 dias antes do vencimento · Pix e vencimentos mais antigos primeiro",
     })),
-    {id:"analysis-outreach",name:"Potencial de vendas · Vendas IA",sender:"support",message:ANALYSIS_OUTREACH_MESSAGE,criteria:"Sem Plus · mais de 100 pedidos concluídos em 30 dias · análise auditada · limite inferior ≥ R$ 150 (abaixo: alerta sem alarme)",trigger:"Após análise concluída · fila",limit:1,category:"plus",priority:1,cooldown:"Uma tentativa por análise"},
-    {id:"plus-checkout-recovery",name:"Recuperação de checkout Plus",sender:"support",message:PLUS_CHECKOUT_RECOVERY_MESSAGE,criteria:"Free · nunca pagou Plus · último checkout há 1h–7 dias · mais recentes primeiro",trigger:"A cada 10 min · 08:00–21:00 (São Paulo) · fila de campanhas",limit:1,limitLabel:"1 por loja · fila compartilhada",category:"plus",priority:2,cooldown:"Uma tentativa por loja"},
+    {id:"sales-potential-blast",name:"Vendas IA · Potencial de faturamento",sender:"support",message:SALES_POTENTIAL_BLAST_MESSAGE,criteria:"Plus ou Free · última análise concluída · limite inferior ≥ R$ 400 · primeiro envio por conta imediato; seguintes após 72h sem visualização",trigger:"A cada 10 min · fila de campanhas",limit:null,limitLabel:"Fila compartilhada",category:"plus",priority:1},
+    {id:"analysis-outreach",name:"Potencial de vendas · Vendas IA",sender:"support",message:ANALYSIS_OUTREACH_MESSAGE,criteria:"Sem Plus · mais de 100 pedidos concluídos em 30 dias · análise auditada · limite inferior ≥ R$ 150 (abaixo: alerta sem alarme)",trigger:"Após análise concluída · fila",limit:1,category:"plus",priority:2,cooldown:"Uma tentativa por análise"},
+    {id:"plus-checkout-recovery",name:"Recuperação de checkout Plus",sender:"support",message:PLUS_CHECKOUT_RECOVERY_MESSAGE,criteria:"Free · nunca pagou Plus · último checkout há 1h–7 dias · mais recentes primeiro",trigger:"A cada 10 min · 08:00–21:00 (São Paulo) · fila de campanhas",limit:1,limitLabel:"1 por loja · fila compartilhada",category:"plus",priority:3,cooldown:"Uma tentativa por loja"},
     {id:"expiry",name:"Vencimento iMenu Plus · Pix",sender:"support",message:buildExpiryMessage({pix:["ia_plus"],card:[]}),criteria:"Plus Pix · 1 dia antes do fim do período pago",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus-lifecycle",priority:null},
     {id:"expiry-card",name:"Cancelamento iMenu Plus · Cartão",sender:"support",message:buildExpiryMessage({pix:[],card:["ia_plus"]}),criteria:"Cartão cancelado · 1 dia antes do fim do período pago",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus-lifecycle",priority:null},
     {id:"congratulations",name:"Boas-vindas iMenu Plus",sender:"support",message:null,criteria:"Primeiro pagamento do Plus confirmado",trigger:"Confirmação do pagamento · envio direto",limit:null,category:"plus-lifecycle",priority:null},

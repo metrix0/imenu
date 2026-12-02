@@ -232,7 +232,7 @@ export async function POST(request: Request) {
     const body = await request.json(),
       restaurant = await authorize(request, body.restaurant_id);
     if (body.command === "view_analysis") {
-      await requireIaPlus(restaurant);
+      // Free owners can view their report preview; tracking does not unlock any actions.
       if (!isUuid(body.analysis_id)) throw new SalesError("Análise inválida.");
       // Analytics only: update the report metadata, never its contents or conversation.
       await query(
