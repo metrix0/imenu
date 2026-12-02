@@ -600,7 +600,7 @@ test.each([false, true])("description proposals use inline word diffs (compact=%
 });
 
 
-test.each([false, true])("multi-operation proposals offer individual review and two bulk buttons (compact=%s)", compact => {
+test.each([false, true])("multi-operation proposals offer individual review and one bulk button for short batches (compact=%s)", compact => {
   const batch: Action = {
     ...action, title: "Melhorar descrições",
     operations: [
@@ -609,16 +609,14 @@ test.each([false, true])("multi-operation proposals offer individual review and 
     ],
   };
   const html = renderToStaticMarkup(<ActionCard action={batch} refs={{}} disabled={false} onAction={jest.fn()} compact={compact} />);
-  expect(html.match(/>Aplicar todos</g)).toHaveLength(2);
+  expect(html.match(/>Aplicar todos</g)).toHaveLength(1);
   expect(html).toContain(">Rejeitar todos</button>");
   expect(html).toMatch(/<\/div><footer[^>]*>.*>Aplicar todos<.*>Rejeitar todos<\/button><\/footer><\/article>/);
-  expect(html).toMatch(/<h3[^>]*>Melhorar descrições<\/h3><button[^>]*data-variant="primary"/);
-  expect(html).toContain("mt-2 space-y-1.5 text-xs panel-type-xs");
+  expect(html).not.toContain("batchTopApply");
+  expect(html).toContain("mt-1 space-y-0.5 text-xs panel-type-xs");
   expect(html).toContain('aria-label="Aplicar: Item A"');
   expect(html).toContain('aria-label="Ignorar: Item B"');
-  const bulkButtons = [...html.matchAll(/<button[^>]*class="([^"]*)"[^>]*>Aplicar todos<\/button>/g)];
-  expect(bulkButtons).toHaveLength(2);
-  expect(bulkButtons[0][1]).toBe(bulkButtons[1][1]);
+  expect(html).toContain("batchReview");
   expect(html).toMatch(/<button[^>]*data-variant="primary"[^>]*batchRowButton[^>]*aria-label="Aplicar: Item A"/);
   expect(html).toMatch(/<button[^>]*data-variant="secondary"[^>]*batchRowButton[^>]*aria-label="Ignorar: Item B"/);
   expect(html).not.toContain("Editar Itens (2)");
@@ -652,4 +650,13 @@ test("only multiple independently reviewable batches suppress message-wide contr
   expect(hasNestedReviewBatches([batch,{...batch,id:"other"}])).toBe(true);
   expect(hasNestedReviewBatches([batch,action])).toBe(false);
   expect(hasNestedReviewBatches([action,action,undefined])).toBe(false);
+});
+
+test.each([false, true])("header bulk approval appears only above four operations (compact=%s)", compact => {
+  const render = (length: number) => renderToStaticMarkup(<ActionCard action={{...action, operations: Array.from({length}, (_,i) => ({...action.operations[0],id:String(i)}))}} refs={{}} disabled={false} onAction={jest.fn()} compact={compact} />);
+  expect(render(4)).not.toContain("batchTopApply");
+  expect(render(4).match(/>Aplicar todos</g)).toHaveLength(1);
+  const long = render(5);
+  expect(long.match(/>Aplicar todos</g)).toHaveLength(2);
+  expect(long).toMatch(/<h3[^>]*>Ajustar as escolhas<\/h3><button[^>]*data-variant="primary"[^>]*batchTopApply/);
 });

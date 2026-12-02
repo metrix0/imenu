@@ -110,13 +110,15 @@
 .operationRows { display: grid; gap: 14px; }
 .operationRows > div { padding-block: 0; }
 .operationRows > div > p { color: var(--panel-text); font-size: 13px; line-height: 1.6; }
-.batchProposal { padding: 12px; }
+.batchReview + .batchReview { margin-top: 28px; }
+.batchProposal { padding: 14px; }
 .batchHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; }
 .batchHeader h3 { margin: 0; overflow-wrap: anywhere; }
+.batchHeader .batchTopApply { min-height: 28px !important; padding: 3px 8px !important; }
 .batchRows { min-width: 0; display: grid; gap: 12px; }
-.batchGroup { display: grid; gap: 12px; min-width: 0; }
+.batchGroup { display: grid; gap: 16px; min-width: 0; }
 .batchGroupLabel { margin: 8px 0 2px; color: var(--panel-muted); font-size: 12px; font-weight: 500; }
-.batchRow { padding: 10px 12px; border-radius: var(--panel-radius, 10px); background: var(--panel-surface); min-width: 0; }
+.batchRow { padding: 3px 0; min-width: 0; }
 .batchRowHeader { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 28px; }
 .batchRowHeader > p { flex: 0 1 auto; overflow-wrap: anywhere; margin: 0; }
 .batchRow > dl { margin-top: 4px; }

@@ -795,7 +795,7 @@ export function ActionPreview({
     const copy = operationCopy(op, refs);
     if (op.kind === "delete" || copy.hideDetails) return null;
     return (
-      <dl className="mt-2 space-y-1.5 text-xs panel-type-xs">
+      <dl className={individual ? "mt-1 space-y-0.5 text-xs panel-type-xs" : "mt-2 space-y-1.5 text-xs panel-type-xs"}>
         {Object.entries(op.values)
           .filter(
             ([k]) =>
@@ -803,7 +803,7 @@ export function ActionPreview({
               !["image_path", "logo_url", "banner_url"].includes(k),
           )
           .map(([k, v]) => (
-            <div key={k} className="flex min-w-0 flex-wrap gap-x-1 py-0.5">
+            <div key={k} className={`flex min-w-0 flex-wrap gap-x-1${individual ? "" : " py-0.5"}`}>
               <dt className={individual && k === "description" && Object.keys(op.values).length === 1 ? "sr-only" : "font-medium text-gray-700"}>
                 {labels[k] || k}:
               </dt>
@@ -1096,8 +1096,9 @@ export function ActionCard({
       if (locked && onUpgrade) onUpgrade([action.id]);
       else onAction("apply", [action.id], index);
     };
-    const bulkApply = () => canApplyAll ? gateApply(<Button
+    const bulkApply = (header = false) => canApplyAll ? gateApply(<Button
       type="button" variant="primary"
+      className={header ? styles.batchTopApply : undefined}
       disabled={!locked && disabled}
       data-ia-apply-id={action.id} onClick={() => approve()}>
       Aplicar todos{locked && <Lock size={13} className="ml-1" aria-hidden="true" />}
@@ -1114,16 +1115,16 @@ export function ActionCard({
         <Button type="button" variant="secondary" className={styles.batchRowButton} disabled={disabled} aria-label={`Ignorar: ${op.label}`} onClick={() => onAction("reject", [action.id], index)}>Ignorar</Button>
       </div>;
     };
-    return <article className={compact ? "min-w-0" : "my-4 min-w-0"} aria-label={action.title}>
+    return <article className={`${styles.batchReview} ${compact ? "min-w-0" : "my-4 min-w-0"}`} aria-label={action.title}>
       <div className={`${styles.action} ${styles.batchProposal}`}>
       <header>
         <div className={styles.batchHeader}>
           <h3 className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">{action.title}</h3>
-          {bulkApply()}
+          {action.operations.length > 4 && bulkApply(true)}
         </div>
         <p className={styles.actionCount}>{pendingCount > 0 && action.status === "pending" ? `${pendingCount} ${pendingCount === 1 ? "alteração pendente" : "alterações pendentes"}` : actionState(action)}</p>
       </header>
-      <p className="mt-1 mb-2 text-sm panel-type-sm font-normal leading-7 text-gray-700">{action.reason}</p>
+      <p className="mt-2 mb-3 text-sm panel-type-sm font-normal leading-5 text-gray-700">{action.reason}</p>
       <ActionPreview action={action} refs={refs} flat review={reviewRow} to={compact ? 2 : action.operations.length} />
       {compact && action.operations.length > 2 && <SalesDisclosure label={`Ver outras ${action.operations.length - 2} alterações`}>
         <ActionPreview action={action} refs={refs} flat review={reviewRow} from={2} />
