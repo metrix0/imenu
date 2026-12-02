@@ -2,7 +2,6 @@
 
 import ScrollLoading, { countGroupedItems, visibleGroups } from "@/components/ui/ScrollLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { supabase } from "@/lib/database/supabaseClient";
@@ -13,7 +12,7 @@ import CategorySection from "@/components/restaurant-owner/cardapio/CategorySect
 import OrganizeCategoriesModal from "@/components/restaurant-owner/cardapio/OrganizeCategoriesModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import type { Category } from "@/lib/types/types";
-import { Sparkles as LucideSparkles, Layers as LucideLayers, Plus as LucidePlus, GripVertical as LucideGripVertical, Search as LucideSearch, Pencil as LucidePencil } from "lucide-react";
+import { Sparkles as LucideSparkles, Layers as LucideLayers, Plus as LucidePlus, GripVertical as LucideGripVertical, Search as LucideSearch } from "lucide-react";
 
 interface CardapioTabProps {
     categories: Category[];
@@ -38,7 +37,6 @@ export default function CardapioTab({
     onNewCategory,
     onAIScanMenu,
 }: CardapioTabProps) {
-    const router = useRouter();
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedCategoryId, setSelectedCategoryId] = useState("");
     const [localCategories, setLocalCategories] = useState<Category[]>(categories);
@@ -379,28 +377,6 @@ export default function CardapioTab({
         </Button>
     );
 
-    const descriptionsAction = (className = "") => (
-        <Button
-            type="button"
-            variant="secondary"
-            leftIcon={<PanelIcon icon={LucidePencil} aria-hidden="true" />}
-            onClick={() => {
-                const draft = "Melhorar descrições dos meus produtos";
-                const url = `/painel/assistente-ia?draft=${encodeURIComponent(draft)}`;
-                try {
-                    const token = crypto.randomUUID();
-                    sessionStorage.setItem("imenu:assistant-auto-send", JSON.stringify([restaurantId, draft, token]));
-                    router.push(`${url}&send=${token}`);
-                } catch {
-                    router.push(url);
-                }
-            }}
-            className={className}
-        >
-            Descrições com IA
-        </Button>
-    );
-
     if (categories.length === 0) {
         return (
             <div className="flex flex-col items-center justify-center p-6 bg-white rounded-lg panel-radius-card border panel-control-border border-dashed border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
@@ -492,11 +468,10 @@ export default function CardapioTab({
                     >
                         Organizar categ.
                     </Button>
-                    {descriptionsAction("w-full min-w-0 whitespace-nowrap px-1")}
-                    {scanAction("w-full min-w-0 whitespace-nowrap px-1")}
+                    {scanAction("col-span-2 w-full")}
                 </div>
 
-                <div className="hidden min-w-0 max-w-full flex-nowrap gap-2 @min-[960px]:flex">
+                <div className="hidden min-w-0 max-w-full flex-nowrap gap-4 @min-[960px]:flex">
                     <div className="min-w-0 flex-1">
                         <Input
                             placeholder="Buscar item ou categoria"
@@ -505,7 +480,7 @@ export default function CardapioTab({
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
-                    <div className="min-w-[140px] flex-[0_1_180px]">
+                    <div className="min-w-[140px] flex-[0_1_256px]">
                         <Dropdown
                             options={categoryOptions}
                             value={selectedCategoryId}
@@ -528,7 +503,6 @@ export default function CardapioTab({
                     >
                         Organizar categorias
                     </Button>
-                    {descriptionsAction("shrink-0 whitespace-nowrap px-3")}
                     {scanAction("shrink-0 whitespace-nowrap px-3")}
                 </div>
             </div>
