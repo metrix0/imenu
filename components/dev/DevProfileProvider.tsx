@@ -10,6 +10,8 @@ import styles from "./dashboard.module.css";
 import Badge from "@/components/ui/Badge";
 import { formatPhone, getWhatsappUrl } from "@/lib/dev/supportView";
 import Tooltip from "@/components/ui/Tooltip";
+import Loader from "@/components/ui/Loader";
+import { adoption, PlusAdoptionBadge, type PlusUsageRestaurant } from "./PlusAdoptionBadge";
 import DevLoading from "./DevLoading";
 import PagedTable, { type PageData } from "./PagedTable";
 import dynamic from "next/dynamic";
@@ -86,6 +88,30 @@ function RestaurantActions({ restaurant }: { restaurant: Restaurant }) {
     </div>;
 }
 
+function RestaurantPlusAdoption({ restaurant }: { restaurant: Restaurant }) {
+    const [usage, setUsage] = useState<PlusUsageRestaurant | null>(null);
+    const [loading, setLoading] = useState(Boolean(restaurant.plus));
+    const [error, setError] = useState(false);
+    useEffect(() => {
+        if (!restaurant.plus) return;
+        const controller = new AbortController();
+        setLoading(true);
+        setError(false);
+        void devJson<{ restaurants: PlusUsageRestaurant[] }>(`/api/dev/quality-assurance/plus-usage?restaurant_id=${encodeURIComponent(restaurant.id)}`, { signal: controller.signal })
+            .then(result => { if (!controller.signal.aborted) setUsage(result.restaurants[0] ?? null); })
+            .catch(() => { if (!controller.signal.aborted) setError(true); })
+            .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+        return () => controller.abort();
+    }, [restaurant.id, restaurant.plus]);
+    const score = usage && adoption(usage);
+    return <div className="shrink-0">
+        <p className="mb-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">Adoção iMenu Plus</p>
+        <div className="flex items-center gap-2 text-sm panel-type-sm">
+            {!restaurant.plus ? <span>—</span> : loading ? <span role="status" aria-label="Carregando"><Loader className="!h-4 !w-4 !border-2" /></span> : error ? <span role="alert" className="text-red-700">Indisponível</span> : usage && score ? <><PlusAdoptionBadge restaurant={usage} showOnClick /><span className="tabular-nums">{score.used} / {score.total} recursos</span></> : <span>—</span>}
+        </div>
+    </div>;
+}
+
 function RestaurantDetails({ restaurant: initialRestaurant, onLoaded }: { restaurant: Restaurant; onLoaded:(restaurant:Restaurant)=>void }) {
     const [data, setData] = useState<Details | null>(null);
     const restaurant=data?.restaurant || initialRestaurant;
@@ -142,7 +168,10 @@ function RestaurantDetails({ restaurant: initialRestaurant, onLoaded }: { restau
                             {pixKey && <dd><span className="block break-all whitespace-normal">{pixKey}</span></dd>}
                         </div>
                     </dl>
-                    <div><p className="mb-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">Etapas do cadastro · {completedSteps}/5</p><div className="flex flex-wrap gap-2" aria-label="Etapas do cadastro">{["Cardápio","Disponibilidade","Loja","Localização","iMenu Plus (opcional)"].map((step,index)=><Badge key={step} variant={index < completedSteps ? "success" : "neutral"}>{index < completedSteps && <Check size={12} aria-hidden="true" className="mr-1" />}{step}</Badge>)}</div></div>
+                    <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+                        <div><p className="mb-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">Etapas do cadastro · {completedSteps}/5</p><div className="flex flex-wrap gap-2" aria-label="Etapas do cadastro">{["Cardápio","Disponibilidade","Loja","Localização","iMenu Plus (opcional)"].map((step,index)=><Badge key={step} variant={index < completedSteps ? "success" : "neutral"}>{index < completedSteps && <Check size={12} aria-hidden="true" className="mr-1" />}{step}</Badge>)}</div></div>
+                        <RestaurantPlusAdoption restaurant={restaurant} />
+                    </div>
                 </div>
             </>}
         </section>

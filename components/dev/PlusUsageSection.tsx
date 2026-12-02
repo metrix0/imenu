@@ -1,28 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES } from "@/lib/addons/products";
+import { features, adoption, percent, PlusAdoptionBadge, type Feature, type PlusUsageRestaurant as Restaurant } from "./PlusAdoptionBadge";
 import { devJson } from "@/lib/dev/client";
 import { formatCurrencyFromCents, formatCount, formatDateTime } from "@/lib/dev/dashboardFormat";
-import Badge from "@/components/ui/Badge";
-import Tooltip from "@/components/ui/Tooltip";
 import { PageLoader } from "@/components/ui/Loader";
 import PagedTable from "./PagedTable";
 import { useDevProfile } from "./DevProfileProvider";
 import styles from "./dashboard.module.css";
 
-const features = [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES];
-type Feature = typeof features[number]["id"];
-type Restaurant = {
-    id: string;
-    name: string;
-    activatedAt: string | null;
-    gmvCents: number;
-    previousGmvCents: number;
-    usage: Partial<Record<Feature, number | null>>;
-    ready?: Partial<Record<Feature, boolean>>;
-    salesEngagement?: { views: number; messages: number; applied: number };
-};
 
 const measures: Record<Feature, string> = {
     marketing: "Mensagens de marketing enviadas",
@@ -37,14 +23,7 @@ const measures: Record<Feature, string> = {
     menu_pdf: "Downloads não registrados",
     dark_menu: "Ativado na configuração",
 };
-const settings = new Set<Feature>(["automatic_upsell", "dark_menu"]);
 const untracked = new Set<Feature>(["exclusive_support", "menu_pdf"]);
-const percent = (value: number | null) => value === null ? "—" : value.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
-function adoption(restaurant: Restaurant) {
-    const applicable = features.filter(feature => restaurant.usage[feature.id] != null);
-    const used = applicable.filter(feature => (restaurant.usage[feature.id] ?? 0) > 0);
-    return { used: used.length, total: applicable.length, rate: applicable.length ? used.length / applicable.length * 100 : null };
-}
 function growth(row: Restaurant) {
     return row.previousGmvCents > 0 ? (row.gmvCents / row.previousGmvCents - 1) * 100 : null;
 }
@@ -118,11 +97,7 @@ export default function PlusUsageSection() {
             sortKey={sort.key} sortDirection={sort.direction} onSort={onSort}
             columns={[
                 { key: "restaurant", label: "Restaurante", render: row => <span className="font-medium">{row.name}</span> },
-                { key: "usage", label: "Adoção", sortable: true, render: row => <Tooltip size="medium" position="top" text={
-                    row.used > 0 ? <ul className="space-y-1 text-left">
-                        {features.filter(feature => (row.usage[feature.id] ?? 0) > 0).map(feature => <li key={feature.id}>{feature.title}{settings.has(feature.id) ? "" : " · " + formatCount(row.usage[feature.id] ?? 0)}</li>)}
-                    </ul> : "Nenhum recurso utilizado"
-                }><Badge variant={row.rate !== null && row.rate < 30 ? "danger" : "neutral"}>{percent(row.rate)}</Badge></Tooltip> },
+                { key: "usage", label: "Adoção", sortable: true, render: row => <PlusAdoptionBadge restaurant={row} /> },
                 { key: "features", label: "Recursos", render: row => row.used + " / " + row.total },
                 { key: "gmv", label: "GMV 30d", sortable: true, className: "whitespace-nowrap", render: row => formatCurrencyFromCents(row.gmvCents) },
                 { key: "growth", label: "GMV vs. 30d anteriores", sortable: true, render: row => percent(growth(row)) },

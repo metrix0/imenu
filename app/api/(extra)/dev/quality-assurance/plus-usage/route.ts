@@ -24,6 +24,7 @@ WITH plus AS (
     JOIN public.restaurants r ON r.id = a.restaurant_id
     JOIN auth.users owner_account ON owner_account.id = r.user_id
     WHERE a.product_key = 'ia_plus'
+      AND ($1::uuid IS NULL OR a.restaurant_id = $1::uuid)
       AND NULLIF(TRIM(owner_account.email), '') IS NOT NULL
       AND LOWER(SPLIT_PART(TRIM(owner_account.email), '@', 2)) NOT IN ('johnvitor.com', 'imenuapp.com.br')
       AND (a.status = 'active' OR (a.status IN ('canceled', 'past_due') AND a.current_period_ends_at > NOW()))
@@ -106,7 +107,11 @@ export async function GET(request: Request) {
     try {
         const authError = await authorize(request);
         if (authError) return authError;
-        const { rows } = await query<UsageRow>(usageSql);
+        const restaurantId = new URL(request.url).searchParams.get("restaurant_id");
+        if (restaurantId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(restaurantId)) {
+            return NextResponse.json({ error: "Restaurante inválido." }, { status: 400 });
+        }
+        const { rows } = await query<UsageRow>(usageSql, [restaurantId]);
         return NextResponse.json({ restaurants: rows.map(row => ({
             id: row.id,
             name: row.name,
