@@ -442,11 +442,25 @@ async function arcgis(): Promise<ProbeResult | null> {
     }
 }
 
+async function brasilapi(): Promise<ProbeResult> {
+    const operation = "Consulta CEP pública";
+    const primary = await httpCheck(operation, "https://brasilapi.com.br/api/cep/v1/01001000");
+    if (primary.ok) return { id: "brasilapi", operation, state: "connected", status: primary.status, detail: primary.detail };
+
+    // A single CEP can fail even while the service handles other valid CEPs.
+    const fallback = await httpCheck(operation, "https://brasilapi.com.br/api/cep/v1/01310100");
+    return {
+        id: "brasilapi", operation, state: fallback.ok ? "connected" : "failed",
+        status: fallback.status,
+        detail: `CEP 01001-000: ${primary.status === null ? "falha de rede ou tempo limite" : "HTTP " + primary.status} · CEP 01310-100: ${fallback.status === null ? "falha de rede ou tempo limite" : "HTTP " + fallback.status}`,
+    };
+}
+
 async function publicServices(): Promise<ProbeResult[]> {
     const [nominatim, brasilapi] = await Promise.all([
         remote("nominatim", "Status público", "https://nominatim.openstreetmap.org/status",
             { "User-Agent": "iMenu-health/1.0 (https://www.imenuapp.com.br)" }),
-        remote("brasilapi", "Consulta CEP pública", "https://brasilapi.com.br/api/cep/v1/01001000"),
+        brasilapi(),
     ]);
     return [nominatim, brasilapi,
         missing("google", "Geocodificação", "Consulta de chave não executada para evitar cobrança.")];
