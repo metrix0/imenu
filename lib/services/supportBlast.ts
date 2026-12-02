@@ -1,5 +1,6 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { randomUUID } from "node:crypto";
+import { ANALYSIS_OUTREACH_APPROVED, ANALYSIS_OUTREACH_MESSAGE, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates } from "@/lib/dev/analysisOutreach";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { ACTIVE_PLUS_FOR_ACCOUNT, PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "@/lib/dev/plusChurn";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT } from "@/lib/dev/plusFeedbackBlast";
@@ -251,6 +252,7 @@ async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
             WHERE c.status = 'running'
               AND r.status = 'pending'
               AND r.scheduled_at <= NOW()
+              AND (c.message <> $5 OR $6::boolean)
               AND (
                 c.sender <> 'blast' OR c.message <> ALL($1::text[])
                 OR (
@@ -298,7 +300,7 @@ async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
                   ELSE TRUE
                 END
               )
-            ORDER BY r.scheduled_at, r.id
+            ORDER BY CASE WHEN c.sender='support' AND c.message=$5 THEN 0 ELSE 1 END, r.scheduled_at, r.id
             LIMIT 1
             FOR UPDATE OF r, c SKIP LOCKED
         )
@@ -309,7 +311,8 @@ async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
         RETURNING r.id, r.campaign_id, r.phone, r.message, c.sender, c.skip_recent, c.message AS campaign_message, c.image_path AS campaign_image_path
         `,
         [RECOVERY_MESSAGES, RECOVERY_DAILY_LIMIT,
-         PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT]
+         PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT,
+         ANALYSIS_OUTREACH_MESSAGE, ANALYSIS_OUTREACH_APPROVED]
     );
     return result.rows[0] || null;
 }
@@ -359,7 +362,17 @@ async function sendRecipient(item: ClaimedRecipient): Promise<"sent" | "skipped"
         [[phone, localPhone]]
     );
     const restaurantIds = matched.rows.map((row) => row.restaurant_id);
-    const restaurantId = restaurantIds[0] || null;
+    let restaurantId = restaurantIds[0] || null;
+    const isAnalysisOutreach = item.campaign_message === ANALYSIS_OUTREACH_MESSAGE;
+    if (isAnalysisOutreach) {
+        const [candidate] = ANALYSIS_OUTREACH_APPROVED ? await getAnalysisOutreachCandidates(item.campaign_id) : [];
+        const currentPhone = normalizeBlastPhone(candidate?.owner_phone || "") ?? normalizeBlastPhone(candidate?.store_phone || "");
+        if (item.sender !== "support" || !candidate || currentPhone !== phone || buildAnalysisOutreachMessage(candidate) !== item.message) {
+            await finishRecipient(item.id, "skipped_reactivated", "Análise ou destinatário não está mais elegível.");
+            return "skipped";
+        }
+        restaurantId = candidate.restaurant_id;
+    }
 
     // A restaurant that resumed ordering after scheduling must not be contacted.
     if (item.campaign_message === ABANDONED_BLAST_MESSAGE ||
@@ -571,7 +584,7 @@ LIMIT 1`, [accountIds]);
             } catch (firstError) {
                 // A 500 response may still mean WhatsApp delivered the message.
                 // Never retry abandonment outreach: at-most-once is more important.
-                if (isAbandonedBlast || !isWahaHttpErrorStatus(firstError, 500)) {
+                if (isAbandonedBlast || isAnalysisOutreach || !isWahaHttpErrorStatus(firstError, 500)) {
                     throw firstError;
                 }
                 await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -620,6 +633,24 @@ LIMIT 1`, [accountIds]);
     }
 }
 
+async function queueAnalysisOutreach() {
+    if (!ANALYSIS_OUTREACH_APPROVED) return;
+    const candidates = await getAnalysisOutreachCandidates();
+    for (const candidate of candidates) {
+        const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
+        if (!phone || await isSupportContactExcluded({ phone })) continue;
+        // Run UUID is the stable campaign ID; campaign creation is atomic and idempotent.
+        await createSupportBlast({
+            campaignId: candidate.run_id,
+            sender: "support",
+            message: ANALYSIS_OUTREACH_MESSAGE,
+            dailyLimit: 1,
+            skipRecent: true,
+            recipients: [{ phone, message: buildAnalysisOutreachMessage(candidate) }],
+        });
+    }
+}
+
 export async function processSupportBlastQueue(): Promise<{
     sent: number; failed: number; skipped: number; disconnected: boolean;
 }> {
@@ -631,6 +662,11 @@ export async function processSupportBlastQueue(): Promise<{
          WHERE status='processing' AND attempted_at < NOW() - INTERVAL '20 minutes'`
     );
     await expireStaleRecoveryRecipients();
+    try {
+        await queueAnalysisOutreach();
+    } catch (error) {
+        console.error("[ANALYSIS_OUTREACH] Failed to queue:", error);
+    }
     const result = { sent: 0, failed: 0, skipped: 0, disconnected: false };
     const stopAt = Date.now() + 45_000; // Leave headroom for the route's 60s limit.
     for (let i = 0; i < 3; i++) {

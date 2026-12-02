@@ -1,3 +1,4 @@
+import { ANALYSIS_OUTREACH_MESSAGE } from "./analysisOutreach";
 import {buildExpiryMessage} from "@/lib/services/addonExpiryMessage";
 import { PAYOUT_BLAST_AUTOMATIONS } from "@/lib/services/payoutAutomation";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, CHURN_BLASTS } from "./abandonedBlast";
@@ -10,6 +11,7 @@ import { DEV_BLAST_PAGE_SIZE, devPage, paged } from "./pagination";
 // Existing campaign and send logs are the source of truth; no additional registry/table.
 export const AUTOMATED_BLASTS = [
     ...CHURN_BLASTS,
+    {id:"analysis-outreach",name:"Potencial de vendas · Vendas IA",sender:"support",message:ANALYSIS_OUTREACH_MESSAGE,criteria:"Sem Plus · mais de 100 pedidos concluídos em 30 dias · análise auditada",trigger:"Após análise concluída · prioridade alta",limit:1},
     {id:"expiry",name:"Vencimento iMenu Plus · Pix",sender:"support",message:buildExpiryMessage({pix:["ia_plus"],card:[]}),criteria:"Plus Pix · 1 dia antes do fim do período pago",trigger:"Cron diário às 15:00 (São Paulo)",limit:null},
     {id:"expiry-card",name:"Cancelamento iMenu Plus · Cartão",sender:"support",message:buildExpiryMessage({pix:[],card:["ia_plus"]}),criteria:"Cartão cancelado · 1 dia antes do fim do período pago",trigger:"Cron diário às 15:00 (São Paulo)",limit:null},
     ...Object.values(PAYOUT_BLAST_AUTOMATIONS),
