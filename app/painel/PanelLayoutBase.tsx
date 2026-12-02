@@ -403,14 +403,14 @@ export default function PainelLayout({
 
     if (isChecking) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-gray-50">
+            <div className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas">
                 <Loader />
             </div>
         );
     }
 
     if (isPasswordRecoveryFlow) {
-        return <main className="min-h-screen bg-gray-50">{children}</main>;
+        return <main className="min-h-screen bg-gray-50 panel-bg-canvas">{children}</main>;
     }
 
     const manuallyOpen = isManualOpeningActive(storeOverride?.manual_open_until, scheduleNow);
@@ -428,14 +428,14 @@ export default function PainelLayout({
             type="button"
             onClick={() => setShowStoreModal(true)}
             disabled={isTogglingStore}
-            className={`panel-store-status flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+            className={`panel-store-status flex cursor-pointer items-center justify-center gap-2 rounded-lg panel-radius-card border panel-control-border px-3 py-2 text-sm panel-type-sm font-medium transition-colors ${
                 fullWidth ? "w-full whitespace-normal" : "whitespace-nowrap"
             } ${
                 storeStatus === "manual"
                     ? "border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
                     : storeStatus === "open"
                       ? "border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
-                      : "border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100"
+                      : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary hover:bg-gray-100"
             }`}
         >
             <PanelIcon
@@ -513,12 +513,12 @@ export default function PainelLayout({
                         onClick={() => setShowStoreModal(true)}
                         disabled={isTogglingStore}
                         title={storeStatusLabel}
-                        className={`flex h-10 items-center gap-2 rounded-lg border px-3 text-xs font-medium ${
+                        className={`flex h-10 items-center gap-2 rounded-lg panel-radius-card border panel-control-border px-3 text-xs panel-type-xs font-medium ${
                             storeStatus === "manual"
                                 ? "border-red-200 bg-red-50 text-red-600"
                                 : storeStatus === "open"
                                   ? "border-green-200 bg-green-50 text-green-700"
-                                  : "border-gray-200 bg-gray-50 text-gray-600"
+                                  : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary"
                         }`}
                     >
                         <span

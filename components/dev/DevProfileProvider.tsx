@@ -34,7 +34,7 @@ export function PhoneLink({ phone }: { phone?: string | null }) {
 }
 
 export function CustomerBadge({ restaurant: r }: { restaurant: Restaurant }) {
-    return <span className="inline-flex items-center gap-2 whitespace-nowrap"><Badge className="whitespace-nowrap" variant={r.plus ? "brand" : "neutral"}>{r.plus ? "iMenu Plus" : r.has_paid ? "Pagante histórico" : "Gratuito"}</Badge>{r.plus && r.plus_since && <span className="text-xs font-normal text-gray-500">há {accountAge(r.plus_since)}</span>}</span>;
+    return <span className="inline-flex items-center gap-2 whitespace-nowrap"><Badge className="whitespace-nowrap" variant={r.plus ? "brand" : "neutral"}>{r.plus ? "iMenu Plus" : r.has_paid ? "Pagante histórico" : "Gratuito"}</Badge>{r.plus && r.plus_since && <span className="text-xs panel-type-xs font-normal text-gray-500 panel-text-secondary">há {accountAge(r.plus_since)}</span>}</span>;
 }
 
 function PaymentHistory({ id, kind }: { id: string; kind: "payments" | "payouts" }) {
@@ -82,7 +82,7 @@ function RestaurantActions({ restaurant }: { restaurant: Restaurant }) {
             <Button variant="secondary" leftIcon={<MessageCircle size={16} aria-hidden="true" />} onClick={() => openConversation(restaurant.support_conversation_id ? { id: restaurant.support_conversation_id, mode: restaurant.support_mode === "human" ? "human" : "ai", restaurant_name: restaurant.name } : null, restaurant.name)}>Abrir conversa</Button>
             <Button leftIcon={<LogIn size={16} aria-hidden="true" />} loading={entering} onClick={() => void enter()}>Entrar no restaurante</Button>
         </div>
-        {error && <div role="alert" className="mt-2 text-sm text-red-700">{error}</div>}
+        {error && <div role="alert" className="mt-2 text-sm panel-type-sm text-red-700">{error}</div>}
     </div>;
 }
 
@@ -121,14 +121,14 @@ function RestaurantDetails({ restaurant: initialRestaurant, onLoaded }: { restau
             <div><dt>Conta há</dt><dd>{accountAge(restaurant.created_at)}</dd></div>
             <div><dt>Origem</dt><dd>{data?.restaurant?.origin || "—"}</dd></div>
         </dl>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         <section className={styles.crmDetailBlock}>
             <h3>Visão geral</h3>
             {!data ? <div className="flex min-h-32 items-center justify-center"><DevLoading /></div> : <>
                 <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                    {([["GMV", formatCurrencyFromCents(data.metrics.gmv_cents)], ["GMV online", formatCurrencyFromCents(data.metrics.online_cents)], ["GMV do mês", formatCurrencyFromCents(data.metrics.monthly_gmv_cents)], ["A repassar", due === null ? "—" : formatCurrencyFromCents(due)]] as const).map(([label, value]) => <Card key={label} className="min-w-0"><p className="text-xs text-gray-500">{label}</p><p className="mt-2 break-words text-lg font-semibold tabular-nums xl:text-xl">{value}</p></Card>)}
+                    {([["GMV", formatCurrencyFromCents(data.metrics.gmv_cents)], ["GMV online", formatCurrencyFromCents(data.metrics.online_cents)], ["GMV do mês", formatCurrencyFromCents(data.metrics.monthly_gmv_cents)], ["A repassar", due === null ? "—" : formatCurrencyFromCents(due)]] as const).map(([label, value]) => <Card key={label} className="min-w-0"><p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">{label}</p><p className="mt-2 break-words text-lg panel-type-lg font-semibold panel-weight-medium tabular-nums xl:text-xl">{value}</p></Card>)}
                 </div>
-                <p className="mt-5 text-sm leading-6"><span className="font-medium">Potencial Vendas IA</span>{" · "}{data.analysis?.potential?.available && data.analysis.potential.cents != null ? formatCurrencyFromCents(data.analysis.potential.cents) : "Sem estimativa disponível"}{(data.analysis?.potential?.assumptions || data.analysis?.potential?.reason || data.analysis?.summary) && <span className="text-gray-500">{" · "}{data.analysis?.potential?.assumptions || data.analysis?.potential?.reason || data.analysis?.summary}</span>}</p>
+                <p className="mt-5 text-sm panel-type-sm leading-6"><span className="font-medium">Potencial Vendas IA</span>{" · "}{data.analysis?.potential?.available && data.analysis.potential.cents != null ? formatCurrencyFromCents(data.analysis.potential.cents) : "Sem estimativa disponível"}{(data.analysis?.potential?.assumptions || data.analysis?.potential?.reason || data.analysis?.summary) && <span className="text-gray-500 panel-text-secondary">{" · "}{data.analysis?.potential?.assumptions || data.analysis?.potential?.reason || data.analysis?.summary}</span>}</p>
                 <div className="mt-5 space-y-4">
                     <dl className={styles.crmDetails}>
                         <div><dt>Data de criação</dt><dd>{formatDateTime(restaurant.created_at || null)}</dd></div>
@@ -136,13 +136,13 @@ function RestaurantDetails({ restaurant: initialRestaurant, onLoaded }: { restau
                         <div><dt>Cardápio</dt><dd>{restaurant.url_slug ? <a className={styles.profileLink} href={`/${restaurant.url_slug}`} target="_blank" rel="noopener noreferrer" title={`/${restaurant.url_slug}`}>/{restaurant.url_slug}</a> : "—"}</dd></div>
                         <div>
                             <dt>Chave PIX</dt>
-                            <dd className="text-gray-500">{pixKey
+                            <dd className="text-gray-500 panel-text-secondary">{pixKey
                                 ? (pixKeyType && PIX_KEY_TYPE_LABELS[pixKeyType]) || "Tipo não cadastrado"
                                 : "Não cadastrada"}</dd>
                             {pixKey && <dd><span className="block break-all whitespace-normal">{pixKey}</span></dd>}
                         </div>
                     </dl>
-                    <div><p className="mb-2 text-xs text-gray-500">Etapas do cadastro · {completedSteps}/5</p><div className="flex flex-wrap gap-2" aria-label="Etapas do cadastro">{["Cardápio","Disponibilidade","Loja","Localização","iMenu Plus (opcional)"].map((step,index)=><Badge key={step} variant={index < completedSteps ? "success" : "neutral"}>{index < completedSteps && <Check size={12} aria-hidden="true" className="mr-1" />}{step}</Badge>)}</div></div>
+                    <div><p className="mb-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">Etapas do cadastro · {completedSteps}/5</p><div className="flex flex-wrap gap-2" aria-label="Etapas do cadastro">{["Cardápio","Disponibilidade","Loja","Localização","iMenu Plus (opcional)"].map((step,index)=><Badge key={step} variant={index < completedSteps ? "success" : "neutral"}>{index < completedSteps && <Check size={12} aria-hidden="true" className="mr-1" />}{step}</Badge>)}</div></div>
                 </div>
             </>}
         </section>

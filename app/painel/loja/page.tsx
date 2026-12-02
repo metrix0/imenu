@@ -70,12 +70,12 @@ export default function LojaPage() {
     }
 
     return (
-        <div className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-20 pt-8 sm:px-6">
+        <div className="mx-auto w-full max-w-6xl space-y-8 panel-section-spacing px-4 pb-20 pt-8 sm:px-6">
             <PageSaveHeader>
 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1>Perfil da Loja</h1>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Como seu restaurante aparece para os clientes.
                     </p>
                 </div>

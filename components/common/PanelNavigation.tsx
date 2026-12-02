@@ -181,7 +181,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
     }, [mobileMenuOpen]);
 
     return (
-            <div className="min-h-screen bg-gray-50 md:flex">
+            <div className="min-h-screen bg-gray-50 panel-bg-canvas md:flex">
             <style jsx global>{`
                 @media (min-width: 768px) {
                     .panel-essencial .panel-sidebar .panel-nav-link {
@@ -195,16 +195,16 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
             `}</style>
                 {overlay}
 
-                <header className="panel-mobile-header sticky top-0 z-30 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-4 md:hidden">
+                <header className="panel-mobile-header sticky top-0 z-30 flex h-16 items-center justify-between border-b border-gray-200 panel-border-standard bg-white px-4 md:hidden">
                     <button
                         ref={menuButtonRef}
                         type="button"
                         aria-expanded={mobileMenuOpen}
                         onClick={() => setMobileMenuOpen(true)}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-700 transition-colors hover:bg-gray-100"
+                        className="flex h-10 w-10 items-center justify-center rounded-lg panel-radius-card text-gray-700 transition-colors hover:bg-gray-100"
                         aria-label="Abrir menu"
                     >
-                        <PanelIcon icon={LucideMenu} className="text-xl" />
+                        <PanelIcon icon={LucideMenu} className="text-xl panel-type-xl" />
                     </button>
 
                     <Link href={base} aria-label="Ir para o painel">
@@ -230,7 +230,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                 />
 
                 <aside
-                    className={`fixed inset-y-0 left-0 z-50 flex w-[min(84vw,20rem)] flex-col border-r border-gray-200 bg-white shadow-xl transition-transform duration-200 md:hidden ${
+                    className={`fixed inset-y-0 left-0 z-50 flex w-[min(84vw,20rem)] flex-col border-r border-gray-200 panel-border-standard bg-white shadow-xl transition-transform duration-200 md:hidden ${
                         mobileMenuOpen
                             ? "translate-x-0"
                             : "-translate-x-full"
@@ -241,7 +241,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                     inert={!mobileMenuOpen}
                     aria-hidden={!mobileMenuOpen}
                 >
-                    <div className="flex h-16 items-center justify-between border-b border-gray-100 px-4">
+                    <div className="flex h-16 items-center justify-between border-b border-gray-100 panel-border-standard px-4">
                         <Link href={base} aria-label="Ir para o painel">
                             <Image
                                 src="/logos/CombinationMarkLogo_Brand.png"
@@ -253,10 +253,10 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                         <button
                             type="button"
                             onClick={() => setMobileMenuOpen(false)}
-                            className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100"
+                            className="flex h-10 w-10 items-center justify-center rounded-lg panel-radius-card text-gray-600 panel-text-secondary hover:bg-gray-100"
                             aria-label="Fechar menu"
                         >
-                            <PanelIcon icon={LucideX} className="text-xl" />
+                            <PanelIcon icon={LucideX} className="text-xl panel-type-xl" />
                         </button>
                     </div>
 
@@ -268,7 +268,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                 return (
                                     <hr
                                         key={`mobile-divider-${index}`}
-                                        className="my-2 border-gray-100"
+                                        className="my-2 border-gray-100 panel-border-standard"
                                     />
                                 );
                             }
@@ -286,10 +286,10 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                         trackPanelTabOpen(item);
                                     }}
                                     aria-current={active ? "page" : undefined}
-                                    className={`panel-nav-link flex items-center gap-3 rounded-lg px-4 py-3 text-sm transition-colors ${
+                                    className={`panel-nav-link flex items-center gap-3 rounded-lg panel-radius-card px-4 py-3 text-sm panel-type-sm transition-colors ${
                                         active
-                                            ? "bg-brand/10 font-medium text-brand"
-                                            : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                                            ? "bg-brand/10 font-medium text-brand panel-accent"
+                                            : "text-gray-600 panel-text-secondary hover:bg-gray-50 hover:text-gray-900"
                                     }`}
                                 >
                                     <span className="flex h-6 w-6 items-center justify-center">
@@ -297,7 +297,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                             icon={item.icon}
                                             className={
                                                 active
-                                                    ? "text-brand"
+                                                    ? "text-brand panel-accent"
                                                     : "text-gray-400"
                                             }
                                         />
@@ -321,7 +321,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                 setMobileMenuOpen(false);
                                 footerAction.onClick();
                             }}
-                            className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                            className="flex w-full items-center gap-3 rounded-lg panel-radius-card px-4 py-3 text-left text-sm panel-type-sm text-gray-600 panel-text-secondary hover:bg-gray-50 hover:text-gray-900"
                         >
                             <span className="flex h-6 w-6 items-center justify-center">
                                 <PanelIcon
@@ -331,14 +331,14 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                             </span>
                             {footerAction.label}
                         </button>
-                        {footerAction.error && <p role="alert" className="px-4 text-xs text-red-700">{footerAction.error}</p>}
+                        {footerAction.error && <p role="alert" className="px-4 text-xs panel-type-xs text-red-700">{footerAction.error}</p>}
                         </>}
                     </nav>
                 </aside>
 
                 <aside
                     data-expanded={expanded}
-                    className={`panel-sidebar fixed z-20 hidden h-full flex-col border-r border-gray-200 bg-white transition-[width] duration-300 md:flex ${
+                    className={`panel-sidebar fixed z-20 hidden h-full flex-col border-r border-gray-200 panel-border-standard bg-white transition-[width] duration-300 md:flex ${
                         expanded ? "w-60 2xl:w-70" : "w-[4.5rem] 2xl:w-20"
                     }`}
                 >
@@ -402,7 +402,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                 return (
                                     <hr
                                         key={`desktop-divider-${index}`}
-                                        className="mx-4 my-3 border-gray-100"
+                                        className="mx-4 my-3 border-gray-100 panel-border-standard"
                                     />
                                 );
                             }
@@ -424,24 +424,24 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     <div className="relative flex h-6 w-6 shrink-0 items-center justify-center 2xl:h-10 2xl:w-12">
                                         <PanelIcon
                                             icon={item.icon}
-                                            className={`text-lg transition-colors 2xl:text-2xl ${
+                                            className={`text-lg panel-type-lg transition-colors 2xl:text-2xl ${
                                                 active
-                                                    ? "text-brand"
+                                                    ? "text-brand panel-accent"
                                                     : "text-gray-400 group-hover:text-gray-600"
                                             }`}
                                         />
                                         {item.isNew && !expanded && (
                                             <span
                                                 aria-label="Novo"
-                                                className="absolute bottom-0 right-0 h-1.5 w-1.5 rounded-full bg-brand"
+                                                className="absolute bottom-0 right-0 h-1.5 w-1.5 rounded-full bg-brand panel-primary-action"
                                             />
                                         )}
                                         {item.notification && !expanded && (
-                                            <span role="img" aria-label={item.notificationTitle || item.notification} className="absolute bottom-0 right-0 h-1.5 w-1.5 rounded-full bg-brand" />
+                                            <span role="img" aria-label={item.notificationTitle || item.notification} className="absolute bottom-0 right-0 h-1.5 w-1.5 rounded-full bg-brand panel-primary-action" />
                                         )}
                                     </div>
                                     <span
-                                        className={`overflow-hidden whitespace-nowrap text-sm transition-[width,opacity] duration-300 2xl:text-lg ${
+                                        className={`overflow-hidden whitespace-nowrap text-sm panel-type-sm transition-[width,opacity] duration-300 2xl:text-lg ${
                                             expanded
                                                 ? `ml-0 w-auto opacity-100 ${item.isNew ? "shrink-0" : ""}`
                                                 : "ml-0 w-0 opacity-0"
@@ -470,11 +470,11 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                             <div className="flex h-6 w-6 shrink-0 items-center justify-center 2xl:h-10 2xl:w-12">
                                 <PanelIcon
                                     icon={footerAction.icon}
-                                    className="text-lg text-gray-400 transition-colors group-hover:text-gray-600 2xl:text-2xl"
+                                    className="text-lg panel-type-lg text-gray-400 transition-colors group-hover:text-gray-600 2xl:text-2xl"
                                 />
                             </div>
                             <span
-                                className={`overflow-hidden whitespace-nowrap text-sm transition-[width,opacity] duration-300 2xl:text-lg ${
+                                className={`overflow-hidden whitespace-nowrap text-sm panel-type-sm transition-[width,opacity] duration-300 2xl:text-lg ${
                                     expanded
                                         ? "w-auto opacity-100"
                                         : "w-0 opacity-0"
@@ -483,7 +483,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                 {footerAction.label}
                             </span>
                         </button>
-                        {footerAction.error && expanded && <p role="alert" className="px-4 text-xs text-red-700">{footerAction.error}</p>}
+                        {footerAction.error && expanded && <p role="alert" className="px-4 text-xs panel-type-xs text-red-700">{footerAction.error}</p>}
                         </>}
                     </nav>
                 </aside>
@@ -491,7 +491,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                 <Content
                     data-panel-path={pathname || base}
                     data-sidebar-expanded={expanded}
-                    className={`panel-mobile-content relative min-h-screen min-w-0 bg-gray-50 transition-[margin-left] duration-300 md:flex-1 md:p-8 ${
+                    className={`panel-mobile-content relative min-h-screen min-w-0 bg-gray-50 panel-bg-canvas transition-[margin-left] duration-300 md:flex-1 md:p-8 ${
                         expanded
                             ? "md:ml-60 2xl:ml-70"
                             : "md:ml-[4.5rem] 2xl:ml-20"

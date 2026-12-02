@@ -137,7 +137,7 @@ export default function AvailabilityScheduleEditor({
     } = editor;
 
     return (
-        <div className="rounded-lg border border-gray-200">
+        <div className="rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard">
             <button
                 type="button"
                 aria-expanded={scheduleOpen}
@@ -146,15 +146,15 @@ export default function AvailabilityScheduleEditor({
                 className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50"
             >
                 <span className="flex min-w-0 items-center gap-2">
-                    <PanelIcon icon={iconVariants(LucideClock, faClock)} className="shrink-0 text-gray-500" />
+                    <PanelIcon icon={iconVariants(LucideClock, faClock)} className="shrink-0 text-gray-500 panel-text-secondary" />
                     <span className="min-w-0">
-                        <span className="block text-sm font-medium">Disponibilidade {subject}</span>
-                        <span className="block truncate text-xs text-gray-500">
+                        <span className="block text-sm panel-type-sm font-medium">Disponibilidade {subject}</span>
+                        <span className="block truncate text-xs panel-type-xs text-gray-500 panel-text-secondary">
                             {scheduled ? categoryScheduleLabel(editor.schedule) || "Definir horários" : "Sempre disponível"}
                         </span>
                     </span>
                 </span>
-                <PanelIcon icon={iconVariants(LucideChevronDown, faChevronDown)} className={`shrink-0 text-gray-500 transition-transform duration-200 ${scheduleOpen ? "rotate-180" : ""}`} />
+                <PanelIcon icon={iconVariants(LucideChevronDown, faChevronDown)} className={`shrink-0 text-gray-500 panel-text-secondary transition-transform duration-200 ${scheduleOpen ? "rotate-180" : ""}`} />
             </button>
 
             <div
@@ -164,10 +164,10 @@ export default function AvailabilityScheduleEditor({
                 className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out motion-reduce:transition-none ${scheduleOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
             >
                 <div className="min-h-0 overflow-hidden">
-                    <div className="space-y-4 border-t border-gray-200 p-4">
-                        <p className="text-xs leading-5 text-gray-500">
+                    <div className="space-y-4 border-t border-gray-200 panel-border-standard p-4">
+                        <p className="text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">
                             Esta opção controla quando {subject === "da categoria" ? "a categoria aparece" : "o item aparece"} no cardápio. Não altera os horários em que o restaurante aceita pedidos.{" "}
-                            <Link href="/painel/disponibilidade" target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">
+                            <Link href="/painel/disponibilidade" target="_blank" rel="noopener noreferrer" className="font-medium text-brand panel-accent hover:underline">
                                 Ver horários do restaurante
                             </Link>
                         </p>
@@ -196,19 +196,19 @@ export default function AvailabilityScheduleEditor({
                                             className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out motion-reduce:transition-none ${index === closingInterval ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}
                                         >
                                             <div className="min-h-0 overflow-hidden">
-                                                <div className="space-y-3 rounded-lg border border-gray-200 p-3 motion-safe:animate-fadeUp">
+                                                <div className="space-y-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-3 motion-safe:animate-fadeUp">
                                                     <div className="flex items-center justify-between gap-2">
-                                                        <span className="text-xs font-medium text-gray-700">
+                                                        <span className="text-xs panel-type-xs font-medium text-gray-700">
                                                             {rules.length > 1 ? `Intervalo ${index + 1}` : "Dias e horários"}
                                                         </span>
                                                         {rules.length > 1 && index !== closingInterval && (
-                                                            <button type="button" className="cursor-pointer text-xs text-gray-500 transition-colors hover:text-red-600" disabled={closingInterval !== null} onClick={() => removeInterval(index)}>
+                                                            <button type="button" className="cursor-pointer text-xs panel-type-xs text-gray-500 panel-text-secondary transition-colors hover:text-red-600" disabled={closingInterval !== null} onClick={() => removeInterval(index)}>
                                                                 Remover intervalo
                                                             </button>
                                                         )}
                                                     </div>
                                                     <div>
-                                                        <p className="mb-2 text-xs font-medium text-gray-600">Dias da semana</p>
+                                                        <p className="mb-2 text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary">Dias da semana</p>
                                                         <div className="flex flex-wrap gap-1.5">
                                                             {CATEGORY_WEEKDAYS.map(({ day, label }) => (
                                                                 <Button key={day} variant="secondary" aria-pressed={rule.days.includes(day)}
@@ -220,7 +220,7 @@ export default function AvailabilityScheduleEditor({
                                                         </div>
                                                     </div>
                                                     <div className="flex items-center justify-between gap-3">
-                                                        <span id={`${panelId}-time-toggle-${index}`} className="text-xs text-gray-700">Limitar por horário</span>
+                                                        <span id={`${panelId}-time-toggle-${index}`} className="text-xs panel-type-xs text-gray-700">Limitar por horário</span>
                                                         <Switch checked={rule.start !== null} aria-labelledby={`${panelId}-time-toggle-${index}`}
                                                             onClick={() => updateRule(index, rule.start !== null
                                                                 ? { start: null, end: null }
@@ -250,7 +250,7 @@ export default function AvailabilityScheduleEditor({
                                 </div>
                             </div>
                         </div>
-                        {scheduleError && <p role="alert" className="text-xs text-red-600">{scheduleError}</p>}
+                        {scheduleError && <p role="alert" className="text-xs panel-type-xs text-red-600">{scheduleError}</p>}
                     </div>
                 </div>
             </div>

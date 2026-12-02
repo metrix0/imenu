@@ -44,11 +44,11 @@ export default function SupportBlacklistDialog({ onClose }: { onClose: () => voi
 
     return <DevDialog title="Blacklist" open onClose={() => { if (!busy) onClose(); }}>
         <div className="space-y-4 p-5 sm:p-6">
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
             {!data ? (!error && <PageLoader />) : <>
                 <form className="flex items-end gap-2" onSubmit={event => { event.preventDefault(); void update("add_blacklist", phone); }}>
                     <div className="min-w-0 flex-1">
-                        <label htmlFor="blacklist-phone" className="mb-2 block text-sm font-medium">Número de WhatsApp</label>
+                        <label htmlFor="blacklist-phone" className="mb-2 block text-sm panel-type-sm font-medium">Número de WhatsApp</label>
                         <Input id="blacklist-phone" type="tel" placeholder="(11) 99999-9999" value={phone} onChange={event => setPhone(event.target.value)} disabled={busy} />
                     </div>
                     <Button type="submit" disabled={!phone.trim() || busy}>Bloquear</Button>

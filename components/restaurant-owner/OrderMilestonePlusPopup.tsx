@@ -113,16 +113,16 @@ export default function OrderMilestonePlusPopup() {
     return (
         <Modal height={340} open={popup.open} onClose={close} showCloseButton className="max-w-md">
             <div className="p-6 text-center sm:p-7">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand/10 text-brand">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand/10 text-brand panel-accent">
                     <PanelIcon icon={faTrophy} className="text-[28px]" aria-hidden="true" />
                 </div>
-                <h2 className="mt-4 text-xl font-bold text-gray-900">
+                <h2 className="mt-4 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     Parabéns pelos seus {eligible?.orders ?? MIN_COMPLETED_ORDERS} pedidos!
                 </h2>
-                <p className="mt-2 text-sm font-medium leading-6 text-gray-800">
+                <p className="mt-2 text-sm panel-type-sm font-medium leading-6 text-gray-800 panel-text-primary">
                     Que tal testar o iMenu Plus e impulsionar suas vendas?
                 </p>
-                <p className="mt-2 text-sm leading-6 text-gray-600">
+                <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                     {MILESTONE_PLUS_DESCRIPTION}
                 </p>
                 <Button

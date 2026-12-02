@@ -76,10 +76,10 @@ export default function SupportConversationDialog({
         {active && <div className="space-y-5 p-5 sm:p-6">
             {active.conversation
                 ? <SupportConversation key={active.conversation.id + ":" + revision} url={"/api/dev/support/drafts?conversation_id=" + active.conversation.id} scrollToBottomOnLoad />
-                : <p className="py-5 text-center text-sm text-gray-500">Nenhuma conversa registrada.</p>}
+                : <p className="py-5 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">Nenhuma conversa registrada.</p>}
             {active.conversation?.mode === "human" && <>
                 <div>
-                    <label htmlFor="support-human-reply" className="mb-2 block text-sm font-medium">Resposta</label>
+                    <label htmlFor="support-human-reply" className="mb-2 block text-sm panel-type-sm font-medium">Resposta</label>
                     <Textarea
                         id="support-human-reply"
                         value={reply}
@@ -87,11 +87,11 @@ export default function SupportConversationDialog({
                         rows={4}
                         disabled={sending}
                         placeholder="Digite sua resposta..."
-                        className="w-full resize-y rounded-lg border border-[#e2e5e9] bg-white p-3 text-sm focus:border-[#d93d00] focus:outline-none"
+                        className="w-full resize-y rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-white p-3 text-sm panel-type-sm focus:border-[#d93d00] focus:outline-none"
                         onChange={event => { setReply(event.target.value); setRequestId(null); }}
                     />
                 </div>
-                {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
                 <Button leftIcon={<Send size={16} aria-hidden="true" />} loading={sending} disabled={!reply.trim() || sending}
                     onClick={() => void sendReply()}>Enviar mensagem</Button>
             </>}

@@ -94,7 +94,7 @@ export default function RevenueSection() {
 
     if (!data && loading) return <PageLoader />;
     return <div className="space-y-6">
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         {data && <>
             <dl className={styles.metricStrip} aria-label="Receita iMenu Plus nos últimos 30 dias">
                 <div>
@@ -119,7 +119,7 @@ export default function RevenueSection() {
                 </div>
             </dl>
             <section className={`${styles.tableSection} ${styles.revenueTable}`}>
-                <h2>Compras iMenu Plus <span className="font-normal text-gray-500">({formatCount(data.purchases.purchaseTotal)})</span></h2>
+                <h2>Compras iMenu Plus <span className="font-normal text-gray-500 panel-text-secondary">({formatCount(data.purchases.purchaseTotal)})</span></h2>
                 <PagedTable data={data.purchases} loading={loading} onPage={setPage} rowKey={row => row.id}
                     onRowClick={row => openProfile({ id: row.restaurantId, name: row.restaurantName })}
                     columns={[

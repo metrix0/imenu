@@ -16,7 +16,7 @@ export default function RecommendedBadge({
 }: RecommendedBadgeProps) {
     return (
         <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide !text-brand ring-1 ring-inset ring-brand/25 ${className}`}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold panel-weight-medium uppercase tracking-wide !text-brand ring-1 ring-inset ring-brand/25 ${className}`}
         >
             <PanelIcon icon={LucideStar} className="text-[8px]" />
             Recomendado

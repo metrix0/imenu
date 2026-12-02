@@ -70,19 +70,19 @@ export default function FinanceiroPage() {
 
     if (!restaurantId) {
         return (
-            <div className="flex min-h-[50vh] flex-col items-center justify-center text-gray-500">
+            <div className="flex min-h-[50vh] flex-col items-center justify-center text-gray-500 panel-text-secondary">
                 <p>Nenhum restaurante encontrado.</p>
             </div>
         );
     }
 
     return (
-        <div className="mx-auto max-w-7xl space-y-8 px-4 pb-20 pt-8 2xl:max-w-[90rem]">
+        <div className="mx-auto max-w-7xl space-y-8 panel-section-spacing px-4 pb-20 pt-8 2xl:max-w-[90rem]">
             <PageHeader>
 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                     <h1>Repasses</h1>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Acompanhe os valores a receber e o histórico de repasses da sua loja.
                     </p>
                 </div>

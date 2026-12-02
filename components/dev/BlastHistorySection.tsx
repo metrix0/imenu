@@ -65,7 +65,7 @@ export default function BlastHistorySection({ refreshKey = 0, connections }: { r
     const campaignActions = (row: Group) => <div className="flex gap-2" onClick={e => e.stopPropagation()}>{row.status === "running" && <Button variant="secondary" className={compactButton} loading={action === row.id} onClick={() => void changeStatus(row, "pause")}>Pausar</Button>}{row.status === "paused" && <Button variant="secondary" className={compactButton} loading={action === row.id} onClick={() => void changeStatus(row, "resume")}>Retomar</Button>}{["running", "paused"].includes(row.status || "") && <Button variant="secondary" className={compactButton} loading={action === row.id} onClick={() => void changeStatus(row, "cancel")}>Parar</Button>}</div>;
     const destination = (row: Destination, group?: Group) => row.profiles?.length ? <div className="flex flex-wrap gap-x-3 gap-y-1">{row.profiles.map(target => <button key={target.restaurant_id} className={styles.profileLink} title={target.name} onClick={event => { event.stopPropagation(); setSelected(null); openProfile({ id: target.restaurant_id, name: target.name }); }}><span className="max-w-40 truncate">{target.name}</span><Badge variant="neutral" className="shrink-0 whitespace-nowrap">{target.kind === "Dono e loja" ? "Dono/loja" : target.kind}</Badge></button>)}</div> : row.phone ? <span className="whitespace-nowrap">{formatPhone(row.phone)}</span> : group ? <button className={styles.profileLink} onClick={event=>{event.stopPropagation();openDetails(group);}}>{group.total} destinatário(s)</button> : "—";
     return <>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         <section className={`${styles.tableSection} ${styles.blastTable} ${styles.blastMain}`} aria-label="Blasts">
             <PagedTable data={data ?? empty<Group>()} loading={loading && data?.page !== page} onPage={setPage} rowKey={r => r.id} onRowClick={openDetails} columns={[
                 { key: "date", label: "Data", className: styles.dateCell, render: r => formatDateTime(r.created_at) },
@@ -73,7 +73,7 @@ export default function BlastHistorySection({ refreshKey = 0, connections }: { r
                 { key: "destination", label: "Destino", render: r => destination(r, r) },
                 { key: "progress", label: "Envios", render: r => <SendProgress row={r} /> },
                 { key: "sender", label: "Remetente", render: r => <BlastSender sender={r.sender} connections={connections} /> },
-                { key: "details", label: "", render: r => <button type="button" title="Ver detalhes" aria-label="Ver detalhes do blast" className="cursor-pointer rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-brand" onClick={event=>{event.stopPropagation();openDetails(r);}}><Eye size={16} aria-hidden="true"/></button> },
+                { key: "details", label: "", render: r => <button type="button" title="Ver detalhes" aria-label="Ver detalhes do blast" className="cursor-pointer rounded-md panel-control-radius p-2 text-gray-500 panel-text-secondary hover:bg-gray-100 hover:text-brand" onClick={event=>{event.stopPropagation();openDetails(r);}}><Eye size={16} aria-hidden="true"/></button> },
             ]} />
         </section>
         <section className={styles.tableSection}>
@@ -86,14 +86,14 @@ export default function BlastHistorySection({ refreshKey = 0, connections }: { r
         </section>
         <DevDialog title={selected ? groupLabel(selected) || "Detalhes do blast" : "Detalhes do blast"} open={Boolean(selected)} onClose={() => setSelected(null)}>
             <div className={`space-y-5 ${styles.blastTable}`}>
-                {selected && !selected.id.startsWith("automation:") && <p className="whitespace-pre-wrap break-words text-sm leading-6">{selected.message}</p>}
+                {selected && !selected.id.startsWith("automation:") && <p className="whitespace-pre-wrap break-words text-sm panel-type-sm leading-6">{selected.message}</p>}
                 {selected && campaignActions(selected)}
                 {selected?.id?.startsWith("automation:") && <Tabs tabs={["Destinatários", "Campanhas"]} active={view} onChange={value => { setView(value); setRecipientPage(0); }} />}
                 {view === "Campanhas" ? <PagedTable data={campaigns} loading={detailsLoading} rowKey={r => r.id} onPage={setRecipientPage} columns={[
                     { key: "date", label: "Data", render: r => formatDateTime(r.created_at) },
                     { key: "message", label: "Campanha", render: r => <p className={styles.blastPreview}>{r.message}</p> },
                     { key: "progress", label: "Envios", render: r => <SendProgress row={r} /> },
-                    { key: "details", label: "", render: r => <button type="button" title="Ver detalhes" aria-label="Ver detalhes do blast" className="cursor-pointer rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-brand" onClick={event=>{event.stopPropagation();openDetails(r);}}><Eye size={16} aria-hidden="true"/></button> },
+                    { key: "details", label: "", render: r => <button type="button" title="Ver detalhes" aria-label="Ver detalhes do blast" className="cursor-pointer rounded-md panel-control-radius p-2 text-gray-500 panel-text-secondary hover:bg-gray-100 hover:text-brand" onClick={event=>{event.stopPropagation();openDetails(r);}}><Eye size={16} aria-hidden="true"/></button> },
                     { key: "actions", label: "", render: campaignActions },
                 ]} /> : <PagedTable data={recipients} loading={detailsLoading} rowKey={r => r.id} onPage={setRecipientPage} columns={[
                     { key: "destination", label: "Destino", render: r => destination(r) },

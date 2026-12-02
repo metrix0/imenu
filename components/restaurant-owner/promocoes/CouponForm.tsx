@@ -140,7 +140,7 @@ export default function CouponForm({
         <div className="space-y-6">
             <div>
                 <h2>{initialData ? "Editar cupom" : "Novo cupom"}</h2>
-                <p className="mt-1 text-sm text-gray-500">Defina o desconto, a vigência e as condições de uso.</p>
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Defina o desconto, a vigência e as condições de uso.</p>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
@@ -240,13 +240,13 @@ export default function CouponForm({
                     <Switch aria-label="Um cupom por pessoa" checked={form.one_coupon_per_user}
                         onClick={() => setForm({ ...form, one_coupon_per_user: !form.one_coupon_per_user })} />
                     <Tooltip text={<>Rastreado através do dispositivo do usuário</>} position="right">
-                        <span className="text-sm">Um cupom por pessoa <PanelIcon icon={LucideInfo} className="text-xs text-gray-500" /></span>
+                        <span className="text-sm panel-type-sm">Um cupom por pessoa <PanelIcon icon={LucideInfo} className="text-xs panel-type-xs text-gray-500 panel-text-secondary" /></span>
                     </Tooltip>
                 </div>
             </div>
 
             <div>
-                <button {...advanced.triggerProps} className="flex min-h-11 w-full items-center justify-between border-t border-gray-200 pt-3 text-sm font-medium">
+                <button {...advanced.triggerProps} className="flex min-h-11 w-full items-center justify-between border-t border-gray-200 panel-border-standard pt-3 text-sm panel-type-sm font-medium">
                     Opções avançadas
                     <CollapsibleChevron expanded={advanced.expanded} />
                 </button>
@@ -297,11 +297,11 @@ export default function CouponForm({
                                     <Switch aria-label="Quantidade ilimitada" checked={form.unlimited_quantity}
                                         onClick={() => setForm({ ...form, unlimited_quantity: !form.unlimited_quantity,
                                             quantity: !form.unlimited_quantity ? null : form.quantity })} />
-                                    <span className="text-sm">Ilimitado</span>
+                                    <span className="text-sm panel-type-sm">Ilimitado</span>
                                 </label>
                             </div>
                             <div>
-                                <p className="text-xs font-medium text-gray-700 mb-2">
+                                <p className="text-xs panel-type-xs font-medium text-gray-700 mb-2">
                                     Origem
                                 </p>
                                 <div className="mt-4 flex flex-wrap gap-4">
@@ -312,7 +312,7 @@ export default function CouponForm({
                                                 onClick={() => setForm({ ...form, origins: form.origins.includes(origin)
                                                     ? form.origins.filter((o: string) => o !== origin)
                                                     : [...form.origins, origin] })} />
-                                            <span className="text-sm">{origin.charAt(0).toUpperCase() + origin.slice(1)}</span>
+                                            <span className="text-sm panel-type-sm">{origin.charAt(0).toUpperCase() + origin.slice(1)}</span>
                                         </label>
                                     ))}
                                 </div>
@@ -320,7 +320,7 @@ export default function CouponForm({
                         </div>
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div>
-                                <p className="text-sm font-medium text-gray-700 mb-2">
+                                <p className="text-sm panel-type-sm font-medium text-gray-700 mb-2">
                                     Dias em que o cupom está disponível
                                 </p>
 

@@ -79,8 +79,8 @@ function alertHttpStatus(alert: Alert) {
 function OriginalAlertMessage({ alert }: { alert: Alert }) {
     const disclosure = useCollapsible();
     return (
-        <div className="mt-4 border-t border-[#e2e5e9] pt-3 text-sm">
-            <button {...disclosure.triggerProps} className="flex cursor-pointer items-center text-gray-600">
+        <div className="mt-4 border-t border-[#e2e5e9] pt-3 text-sm panel-type-sm">
+            <button {...disclosure.triggerProps} className="flex cursor-pointer items-center text-gray-600 panel-text-secondary">
                 <span className="relative flex h-5 w-4 shrink-0 items-center justify-center">
                     <CollapsibleChevron expanded={disclosure.expanded} className="absolute" />
                 </span>
@@ -190,7 +190,7 @@ export default function AlertsSection({range, mode = "unread", refresh = 0, onMa
                 Marcar todos como lidos
             </Button>}
         </div>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         <div className={`${styles.alertsTable} ${mode === "unread" ? styles.alertsUnread : styles.alertsHistory}`}>
         <PagedTable pageSize={10} onRowClick={setSelected} data={data} onPage={setPage} rowKey={row => String(row.id)} loading={loading} columns={[
             { key: "date", label: "Data", render: row => formatDateTime(row.last_seen_at||row.created_at), className: "whitespace-nowrap" },
@@ -215,8 +215,8 @@ export default function AlertsSection({range, mode = "unread", refresh = 0, onMa
         <DevDialog open={Boolean(selected)} onClose={()=>{ if (!markingId) setSelected(null); }} title={selected ? presentAlert(selected).headline : "Alerta"}
             footer={mode === "unread" && selected ? <Button loading={markingId === selected.id}
                 disabled={Boolean(markingId) || markingAll} onClick={() => void markAsRead(selected)}>Marcar como lido</Button> : undefined}><>
-            {selected && <p className="mb-4 whitespace-pre-wrap text-sm leading-6">{presentAlert(selected).explanation}</p>}
-            <div className="mb-3 space-y-1 text-sm text-gray-600">
+            {selected && <p className="mb-4 whitespace-pre-wrap text-sm panel-type-sm leading-6">{presentAlert(selected).explanation}</p>}
+            <div className="mb-3 space-y-1 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                 <p>Origem: {selected?.source === "vps-monitor" ? "Monitor VPS" : selected?.source || "—"} · Operação: {selected ? presentAlert(selected).operation || "—" : "—"}</p>
                 <p>HTTP: {selected ? alertHttpStatus(selected) ?? "—" : "—"} · Ocorrências: {selected?.occurrences ?? 1}</p>
                 <p>Primeira ocorrência: {formatDateTime(selected?.created_at||null)}</p>

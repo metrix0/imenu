@@ -53,7 +53,7 @@ export default function Page(){
 
 function SectionDivider({title}:{title:string}){
     return <div className="flex min-w-0 items-center gap-4 pt-2">
-        <h2 className="shrink-0 text-base font-semibold text-gray-900">{title}</h2>
+        <h2 className="shrink-0 text-base panel-type-base font-semibold panel-weight-medium text-gray-900 panel-text-primary">{title}</h2>
         <hr className="min-w-0 flex-1 border-0 border-t border-[#e2e5e9]"/>
     </div>;
 }

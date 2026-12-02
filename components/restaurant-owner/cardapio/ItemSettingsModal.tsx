@@ -85,41 +85,41 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
             <div className="space-y-5 p-6">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pr-10">
                     <div className="min-w-0 flex-[1_1_7.5rem]">
-                        <h2 className="text-xl font-semibold text-gray-900">Configurações do item</h2>
-                        <p className="mt-1 break-words text-sm text-gray-500">{item.name}</p>
+                        <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Configurações do item</h2>
+                        <p className="mt-1 break-words text-sm panel-type-sm text-gray-500 panel-text-secondary">{item.name}</p>
                     </div>
                     <Button variant="secondary" onClick={() => void copyLink()} className="shrink-0 gap-2 whitespace-nowrap">
                         <PanelIcon icon={copied ? iconVariants(LucideCheck, icons.faCheck) : iconVariants(LucideLink, icons.faLink)} />
                         {copied ? "Link copiado" : "Copiar link do item"}
                     </Button>
-                    {copyError && <p role="alert" className="w-full text-sm text-red-600">{copyError}</p>}
+                    {copyError && <p role="alert" className="w-full text-sm panel-type-sm text-red-600">{copyError}</p>}
                 </div>
                 <ItemMediaSettings item={item} restaurantId={restaurantId} onUpdated={onUpdated} onBusyChange={setMediaBusy}
                     plusActive={plusActive} onOpenPlus={() => setPlusSalesOpen(true)} />
                 <section className="space-y-2">
-                    <h3 className="text-sm font-medium text-gray-900">Disponibilidade</h3>
+                    <h3 className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Disponibilidade</h3>
                     <div className="grid gap-2 md:grid-cols-2">
                         <ConfigurationCard compact
                             title="Disponível para delivery"
                             ariaLabel="Disponível para delivery"
                             checked={availability.available_for_delivery}
                             onChange={(checked) => updateAvailability({ available_for_delivery: checked })}
-                            className="text-sm"
+                            className="text-sm panel-type-sm"
                         />
                         <ConfigurationCard compact
                             title="Disponível para salão"
                             ariaLabel="Disponível para salão"
                             checked={availability.available_for_salao}
                             onChange={(checked) => updateAvailability({ available_for_salao: checked })}
-                            className="text-sm"
+                            className="text-sm panel-type-sm"
                         />
                     </div>
                     <AvailabilityScheduleEditor editor={scheduleEditor} subject="do item" />
                 </section>
-                {save.error && <p role="alert" className="text-sm text-red-600">{save.error}</p>}
-                <p className="text-sm text-gray-500">
+                {save.error && <p role="alert" className="text-sm panel-type-sm text-red-600">{save.error}</p>}
+                <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Quer adicionar opções ao produto?{" "}
-                    <button type="button" disabled={isBusy} onClick={() => { onClose(); onOpenComplements?.(); }} className="cursor-pointer font-medium text-brand hover:underline disabled:opacity-50">Acesse Complementos.</button>
+                    <button type="button" disabled={isBusy} onClick={() => { onClose(); onOpenComplements?.(); }} className="cursor-pointer font-medium text-brand panel-accent hover:underline disabled:opacity-50">Acesse Complementos.</button>
                 </p>
             </div>
         </Modal>

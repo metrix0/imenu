@@ -133,7 +133,7 @@ export default function ClientesPage() {
         />
       </div>
       {error ? (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm panel-type-sm text-red-600">
           {error}
         </p>
       ) : null}
@@ -161,10 +161,10 @@ export default function ClientesPage() {
               <div className="flex items-center gap-3">
                 <InitialsAvatar name={r.name} colorKey={r.phone} />
                 <div className="min-w-0 max-w-[160px]">
-                  <p className="truncate font-medium text-gray-900" title={r.name || "Sem nome"}>
+                  <p className="truncate font-medium text-gray-900 panel-text-primary" title={r.name || "Sem nome"}>
                     {r.name || "Sem nome"}
                   </p>
-                  <p className="mt-1 whitespace-nowrap text-gray-500">{formatPhone(r.phone)}</p>
+                  <p className="mt-1 whitespace-nowrap text-gray-500 panel-text-secondary">{formatPhone(r.phone)}</p>
                 </div>
               </div>
             ),

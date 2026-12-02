@@ -315,10 +315,10 @@ export default function HistoricoPage() {
     };
 
     return (
-        <div className="max-w-7xl 2xl:max-w-9xl mx-auto pb-20 space-y-8 px-4 sm:px-6 pt-8">
+        <div className="max-w-7xl 2xl:max-w-9xl mx-auto pb-20 space-y-8 panel-section-spacing px-4 sm:px-6 pt-8">
             <PageHeader>
 <div className="flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
-                <h1 ref={historyTitleRef} aria-label="Histórico de Pedidos" className="relative min-w-0 flex-1 overflow-hidden whitespace-nowrap text-3xl font-bold text-gray-900">
+                <h1 ref={historyTitleRef} aria-label="Histórico de Pedidos" className="relative min-w-0 flex-1 overflow-hidden whitespace-nowrap text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     <span ref={fullTitleRef} aria-hidden="true" className="invisible absolute left-0 top-0 w-max whitespace-nowrap">Histórico de Pedidos</span>
                     {shortHistoryTitle ? "Histórico" : "Histórico de Pedidos"}
                 </h1>
@@ -394,13 +394,13 @@ export default function HistoricoPage() {
                             hasDeliveryCpf={fiscal.identifiedDeliveryOrders?.includes(selectedOrder.id) === true}
                             focus={focusFiscal} onChange={() => setNfceRefresh(value => value + 1)} /> : (
                             <section className="space-y-1.5">
-                                <h4 className="text-base 2xl:text-lg font-medium text-gray-900">Nota fiscal (NFC-e)</h4>
-                                <p className="text-xs text-gray-600">{fiscal.error ? "Não foi possível carregar a nota fiscal." : "Carregando nota fiscal…"}</p>
+                                <h4 className="text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">Nota fiscal (NFC-e)</h4>
+                                <p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">{fiscal.error ? "Não foi possível carregar a nota fiscal." : "Carregando nota fiscal…"}</p>
                             </section>
                         )
                     ) : fiscal.plus === false ? (
                         <section className="space-y-1.5">
-                            <h4 className="text-base 2xl:text-lg font-medium text-gray-900">Nota fiscal (NFC-e)</h4>
+                            <h4 className="text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">Nota fiscal (NFC-e)</h4>
                             <NfceUpgradeButton compact restaurant={restaurantId} onPaid={() => setNfceRefresh(value => value + 1)} />
                         </section>
                     ) : null

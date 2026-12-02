@@ -193,10 +193,10 @@ export default function DisponibilidadePage() {
     }
 
     const orderSchedulingCard = (
-        <Card className="mt-6 border border-gray-200 shadow-sm">
+        <Card className="mt-6 border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
             <div className="mb-5">
-                <h2 className="text-lg font-medium text-gray-900">Agendamento de pedidos</h2>
-                <p className="mt-2 text-sm text-gray-500">
+                <h2 className="text-lg panel-type-lg font-medium text-gray-900 panel-text-primary">Agendamento de pedidos</h2>
+                <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Defina quando os clientes podem agendar pedidos, inclusive enquanto a loja estiver fechada.
                 </p>
             </div>
@@ -210,7 +210,7 @@ export default function DisponibilidadePage() {
                     { value: "future", label: "Dias futuros", description: "Permite agendar para hoje e dias futuros, escolhendo a data e o horário disponível." },
                 ]}
             />
-            {preorderOnly && <p className="mt-3 text-sm text-gray-500">Dias futuros está ativado automaticamente pelo modo Encomendas. Para alterar, desative o modo acima.</p>}
+            {preorderOnly && <p className="mt-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">Dias futuros está ativado automaticamente pelo modo Encomendas. Para alterar, desative o modo acima.</p>}
         </Card>
     );
 
@@ -225,7 +225,7 @@ export default function DisponibilidadePage() {
                                     document.getElementById("preorder-mode")?.scrollIntoView({ behavior: "smooth", block: "center" });
                                     if (!preorderOnly) window.setTimeout(() => setOpenPreorderConfirmationSignal((value) => value + 1), 400);
                                 }}
-                                className="cursor-pointer font-medium text-brand underline hover:underline"
+                                className="cursor-pointer font-medium text-brand panel-accent underline hover:underline"
                             >
                                 Clique aqui
                             </button>
@@ -234,7 +234,7 @@ export default function DisponibilidadePage() {
                  </PageHeader>
             </div>
 
-            {!preorderOnly && <div role="region" aria-label="Horários da semana" className="bg-white border border-gray-200 rounded-xl p-5 sm:py-6 sm:pr-6">
+            {!preorderOnly && <div role="region" aria-label="Horários da semana" className="bg-white border panel-control-border border-gray-200 panel-border-standard rounded-xl panel-radius-card p-5 sm:py-6 sm:pr-6">
                 <WeeklyScheduleClick value={availability} onChange={handleScheduleChange} />
             </div>}
             {!preorderOnly && orderSchedulingCard}

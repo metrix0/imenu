@@ -129,7 +129,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                 onKeyDown={handleKeyDown} onInput={handleInput}
                 {...(isControlled ? { value } : { defaultValue })}
                 className={panel
-                    ? `min-h-11 !rounded-[8px] border-[#e2e5e9] bg-white !py-[11px] text-sm leading-5 text-[#1d1d1d] outline-none shadow-none transition-[border-color,background-color,color] focus-visible:!border-[#d93d00] focus-visible:!outline-none ${type === "date" ? "focus-visible:!outline-none" : ""} ${className}`
+                    ? `min-h-11 !rounded-[8px] border-[#e2e5e9] bg-white !py-[11px] text-sm panel-type-sm leading-5 text-[#1d1d1d] outline-none shadow-none transition-[border-color,background-color,color] focus-visible:!border-[#d93d00] focus-visible:!outline-none ${type === "date" ? "focus-visible:!outline-none" : ""} ${className}`
                     : className} />;
         }
 
@@ -137,14 +137,14 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             ? "flex min-w-0 flex-col gap-1.5"
             : "flex flex-col gap-1 2xl:gap-2";
         const labelClassName = panel
-            ? "text-xs font-medium leading-[18px] text-[#1d1d1d]"
-            : "text-sm font-medium md:text-xs 2xl:text-base";
+            ? "text-xs panel-type-xs font-medium leading-[18px] text-[#1d1d1d]"
+            : "text-sm panel-type-sm font-medium md:text-xs 2xl:text-base";
         const inputClassName = panel
-            ? `min-h-11 w-full rounded-[8px] border border-[#e2e5e9] px-3 py-[11px] text-sm leading-5 text-[#1d1d1d] outline-none shadow-none transition-[border-color,background-color,color] focus-visible:!border-[#d93d00] focus-visible:!outline-none placeholder:text-[#818994] disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#626973] aria-[invalid=true]:border-[#be2626]
+            ? `min-h-11 w-full rounded-[8px] border panel-control-border border-[#e2e5e9] px-3 py-[11px] text-sm panel-type-sm leading-5 text-[#1d1d1d] outline-none shadow-none transition-[border-color,background-color,color] focus-visible:!border-[#d93d00] focus-visible:!outline-none placeholder:text-[#818994] disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#626973] aria-[invalid=true]:border-[#be2626]
                 ${withIcon ? isLeft ? "pl-10" : "pr-10" : ""}
                 ${className}
                 ${locked ? "cursor-not-allowed bg-[#f1f3f5] text-[#626973]" : "bg-white"}`
-            : `w-full border border-[var(--im-menu-border,#d1d5db)] rounded-md px-3 py-3 text-[var(--im-menu-text,#1d1d1d)]
+            : `w-full border panel-control-border border-[var(--im-menu-border,#d1d5db)] rounded-md panel-control-radius px-3 py-3 text-[var(--im-menu-text,#1d1d1d)]
                 focus:border-[var(--im-menu-link,#f14400)] focus:outline-none focus:ring-0 2xl:text-lg
                 ${withIcon ? isLeft ? "pl-10" : "pr-10" : ""}
                 ${className}

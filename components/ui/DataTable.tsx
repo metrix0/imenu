@@ -6,10 +6,10 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Inbox } from "lucide-react";
 
 export function DataTableEmptyState({ message }: { message: ReactNode }) {
     return <div className="flex min-h-[184px] flex-col items-center justify-center gap-4 px-4 py-8 sm:min-h-[200px]">
-        <div className="flex h-14 w-14 items-center justify-center rounded-[12px] border border-[#e2e5e9] bg-[#f7f8fa]">
+        <div className="flex h-14 w-14 items-center justify-center rounded-[12px] border panel-control-border border-[#e2e5e9] bg-[#f7f8fa]">
             <Inbox size={26} strokeWidth={1.5} className="text-[#818994]" aria-hidden="true" />
         </div>
-        <div className="max-w-lg text-sm font-normal leading-6 text-[#626973]">{message}</div>
+        <div className="max-w-lg text-sm panel-type-sm font-normal leading-6 text-[#626973]">{message}</div>
     </div>;
 }
 
@@ -20,7 +20,7 @@ export default function DataTable<T>({ columns, rows, rowKey, onRowClick, loadin
     onRowClick?: (row: T) => void; loading?: boolean; emptyMessage?: ReactNode;
     sortKey?: string; sortDirection?: "asc" | "desc"; onSort?: (key: string) => void;
 }) {
-    return <div data-ui="table" className="overflow-x-auto rounded-[10px] border border-[#e2e5e9] bg-white">
+    return <div data-ui="table" className="overflow-x-auto rounded-[10px] border panel-control-border border-[#e2e5e9] bg-white">
         <table className="w-full text-left text-[13px] tabular-nums [&_tbody_tr:last-child_td]:border-b-0"><thead className="bg-[#f7f8fa] text-[#626973]"><tr>{columns.map(column => (
             <th key={column.key}
                 aria-sort={column.sortable && onSort && sortKey === column.key ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}

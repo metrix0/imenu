@@ -354,17 +354,17 @@ export default function ComplementosTab({
 
     if (groups.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-full bg-gray-50">
+            <div className="flex flex-col items-center justify-center rounded-lg panel-radius-card border panel-control-border border-dashed border-gray-200 panel-border-standard bg-white p-6 shadow-sm panel-surface-shadow">
+                <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 panel-bg-canvas">
                     <PanelIcon
                         icon={LucideLayers}
-                        className="text-2xl text-gray-500"
+                        className="text-2xl panel-type-2xl text-gray-500 panel-text-secondary"
                     />
                 </div>
-                <h3 className="mb-2 text-center text-lg font-bold text-gray-900">
+                <h3 className="mb-2 text-center text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     Nenhum grupo de complementos encontrado
                 </h3>
-                <p className="mx-4 mb-8 max-w-md text-center text-sm text-gray-500">
+                <p className="mx-4 mb-8 max-w-md text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Para criar complementos (como &quot;Escolha o
                     Molho&quot;), vá na aba <strong>Produtos</strong>, clique em
                     &quot;Opções&quot; de um item e adicione lá.
@@ -377,7 +377,7 @@ export default function ComplementosTab({
         <div className="space-y-6">
             <div>
                 <h2>Complementos</h2>
-                <p className="mt-1 text-sm text-gray-500">Edite os grupos compartilhados por vários produtos de uma só vez. Dentro de cada grupo, selecione opções para alterar preços, ativar ou desativar em lote.</p>
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Edite os grupos compartilhados por vários produtos de uma só vez. Dentro de cada grupo, selecione opções para alterar preços, ativar ou desativar em lote.</p>
             </div>
             <div className="flex flex-col items-center gap-4 md:flex-row">
                 <div className="w-full flex-1">
@@ -404,22 +404,22 @@ export default function ComplementosTab({
                     return (
                         <div
                             key={group.id}
-                            className="flex flex-col justify-between rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition-colors hover:border-brand/30 sm:flex-row sm:items-center 2xl:p-6"
+                            className="flex flex-col justify-between rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4 shadow-sm panel-surface-shadow transition-colors hover:border-brand/30 sm:flex-row sm:items-center 2xl:p-6"
                         >
                             <div className="mb-3 min-w-0 sm:mb-0 sm:pr-6">
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <h4 className="text-lg font-bold text-gray-900">
+                                    <h4 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                         {group.name}
                                     </h4>
                                     {productsCount > 1 && (
-                                        <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand 2xl:text-sm">
+                                        <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs panel-type-xs font-semibold panel-weight-medium text-brand panel-accent 2xl:text-sm">
                                             {productsCount} produtos
                                         </span>
                                     )}
                                 </div>
 
-                                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500 2xl:mt-2 2xl:text-base">
-                                    <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 2xl:text-sm">
+                                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm panel-type-sm text-gray-500 panel-text-secondary 2xl:mt-2 2xl:text-base">
+                                    <span className="rounded bg-gray-100 panel-bg-soft px-2 py-0.5 text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary 2xl:text-sm">
                                         {group.min_select > 0
                                             ? "Obrigatório"
                                             : "Opcional"}
@@ -438,7 +438,7 @@ export default function ComplementosTab({
                                     >
                                         <PanelIcon
                                             icon={LucideUtensils}
-                                            className="mr-1 text-xs 2xl:text-base"
+                                            className="mr-1 text-xs panel-type-xs 2xl:text-base"
                                         />
                                         {productsPreview}
                                         {remainingProducts > 0
@@ -452,7 +452,7 @@ export default function ComplementosTab({
                                 <Button
                                     variant="secondary"
                                     onClick={() => setGroupToEdit(group)}
-                                    className="h-8 px-3 text-xs 2xl:h-10"
+                                    className="h-8 px-3 text-xs panel-type-xs 2xl:h-10"
                                 >
                                     <PanelIcon
                                         icon={LucidePencil}
@@ -475,7 +475,7 @@ export default function ComplementosTab({
                 })}</ScrollLoading>
 
                 {filteredGroups.length === 0 && searchTerm && (
-                    <p className="py-10 text-center text-gray-500">
+                    <p className="py-10 text-center text-gray-500 panel-text-secondary">
                         Nenhum grupo encontrado para &quot;{searchTerm}&quot;
                     </p>
                 )}

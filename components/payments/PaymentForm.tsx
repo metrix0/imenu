@@ -269,7 +269,7 @@ export default function PaymentForm({
             </div>
 
             {error && (
-                <p className="mt-5 rounded-[8px] bg-red-50 px-4 py-3 text-sm text-red-700">
+                <p className="mt-5 rounded-[8px] bg-red-50 px-4 py-3 text-sm panel-type-sm text-red-700">
                     {error}
                 </p>
             )}

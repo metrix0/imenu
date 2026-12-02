@@ -123,11 +123,11 @@ export default function SupportDraftsSection() {
             <h2>Respostas IA para revisão</h2>
             <Tabs<Tab> tabs={["Pendentes", "Aprovadas", "Rejeitadas"]} active={tab}
                 onChange={(value) => { setTab(value); setPage(0); }} />
-            {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
+            {error && <p role="alert" className="mt-4 text-sm panel-type-sm text-red-700">{error}</p>}
             <div>
                 <PagedTable data={data} loading={loading} onPage={setPage}
                     rowKey={(draft) => draft.id} onRowClick={open} columns={[
-                    { key: "contact", label: "Pessoa", render: draft => <div className="min-w-0"><p className="truncate font-medium">{draft.customer_name || "—"}</p><span className="text-xs text-gray-500">{formatPhone(draft.phone)}</span></div> },
+                    { key: "contact", label: "Pessoa", render: draft => <div className="min-w-0"><p className="truncate font-medium">{draft.customer_name || "—"}</p><span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">{formatPhone(draft.phone)}</span></div> },
                     { key: "restaurant", label: "Restaurante", render: draft => <div className="flex min-w-0 items-center gap-2">{draft.restaurant_id ? <button type="button" className={styles.profileLink} onClick={event=>{event.stopPropagation();setSelected(null);openProfile({id:draft.restaurant_id!,name:draft.restaurant_name || "Restaurante"});}}>{draft.restaurant_name || "Restaurante"}</button> : <span>—</span>}{draft.plus && <Badge variant="brand" className="shrink-0 whitespace-nowrap">iMenu Plus</Badge>}</div> },
                     { key: "attended", label: "Situação", render: draft => <Badge variant={draft.attended ? "success" : "danger"}>{draft.attended ? "Atendido" : "Aguardando"}</Badge> },
                     { key: "reply", label: "Resposta sugerida", render: draft => <p className="truncate" title={draft.reply_text}>{draft.reply_text}</p> },
@@ -148,11 +148,11 @@ export default function SupportDraftsSection() {
             {selected && <div className="space-y-5 p-5 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3 pr-8">
                     <div>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             {selected.customer_name || selected.restaurant_name || "Contato sem nome"}
                             {selected.phone ? " · " + formatPhone(selected.phone) : ""}
                         </p>
-                        <p className="mt-1 text-xs text-gray-500">{formatDateTime(selected.created_at)} · {selected.session_name === "imenu-blast" ? "WhatsApp Blast" : "WhatsApp Suporte"}</p>
+                        <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">{formatDateTime(selected.created_at)} · {selected.session_name === "imenu-blast" ? "WhatsApp Blast" : "WhatsApp Suporte"}</p>
                     </div>
                     {selected.review_status === "pending" ? <SaveStatus status={saveStatus} />
                         : <Badge variant={selected.review_status === "approved" ? "success" : "neutral"}>
@@ -160,18 +160,18 @@ export default function SupportDraftsSection() {
                         </Badge>}
                 </div>
                 <section className="space-y-3" aria-label="Conversa">
-                    <h3 className="text-sm font-medium">Conversa</h3>
+                    <h3 className="text-sm panel-type-sm font-medium">Conversa</h3>
                     <SupportConversation url={"/api/dev/support/drafts?id="+selected.id} fallback={selected.inbound_message}/>
                 </section>
                 <div>
-                    <label htmlFor="support-draft-reply" className="mb-2 block text-sm font-medium">Resposta</label>
+                    <label htmlFor="support-draft-reply" className="mb-2 block text-sm panel-type-sm font-medium">Resposta</label>
                     <Textarea id="support-draft-reply" value={reply} maxLength={8000} rows={7}
                         readOnly={selected.review_status !== "pending"}
-                        className="w-full resize-y rounded-lg border border-[#e2e5e9] bg-white p-3 text-sm focus:border-[#d93d00] focus:outline-none"
+                        className="w-full resize-y rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-white p-3 text-sm panel-type-sm focus:border-[#d93d00] focus:outline-none"
                         onChange={(event) => { setReply(event.target.value); schedule(event.target.value); }} />
-                    {saveError && <p role="alert" className="mt-2 text-sm text-red-700">{saveError}</p>}
+                    {saveError && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-700">{saveError}</p>}
                 </div>
-                {modalError && <p role="alert" className="text-sm text-red-700">{modalError}</p>}
+                {modalError && <p role="alert" className="text-sm panel-type-sm text-red-700">{modalError}</p>}
                 <div className="flex flex-wrap items-center gap-2">
                     {selected.review_status === "pending" && <>
                         <Button leftIcon={<Send size={16} aria-hidden="true" />} loading={action === "approve"} disabled={Boolean(action) || saveStatus === "saving" || saveStatus === "error" || !reply.trim()}

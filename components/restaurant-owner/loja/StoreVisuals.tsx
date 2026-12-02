@@ -111,12 +111,12 @@ export default function StoreVisuals({
             {/* --- MODAL DE RECORTE --- */}
             <Modal height={640} open={!!cropImage} onClose={handleCloseCrop} className="max-w-2xl w-full">
                 <div className="p-6">
-                    <h3 className="text-xl font-bold text-gray-900 mb-4">
+                    <h3 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary mb-4">
                         Ajustar {cropType === "logo" ? "Logotipo" : "Capa"}
                     </h3>
                     
                     {/* Área do Cropper */}
-                    <div className="relative w-full h-[400px] bg-gray-900 rounded-lg overflow-hidden mb-6">
+                    <div className="relative w-full h-[400px] bg-gray-900 rounded-lg panel-radius-card overflow-hidden mb-6">
                         {cropImage && (
                             <Cropper
                                 image={cropImage}
@@ -143,13 +143,13 @@ export default function StoreVisuals({
                             step={0.1}
                             aria-label="Zoom da imagem"
                             onChange={(e) => setZoom(Number(e.target.value))}
-                            className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand"
+                            className="w-full h-2 bg-gray-200 rounded-lg panel-radius-card appearance-none cursor-pointer accent-brand"
                         />
                         <PanelIcon icon={LucideZoomIn} className="text-gray-400" />
                     </div>
 
                     <div className="flex justify-between items-center">
-                        <span className="text-xs text-gray-500">
+                        <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
                              {cropType === "logo" ? "Logos quadrados ficam melhores." : "Arraste para centralizar o banner."}
                         </span>
                         <div className="flex gap-3">
@@ -168,7 +168,7 @@ export default function StoreVisuals({
             {/* --- UI PRINCIPAL (BANNER) --- */}
             <div className="relative group">
                 <div 
-                    className="relative h-40 rounded-lg border border-gray-200 bg-gray-100 sm:h-48"
+                    className="relative h-40 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-100 panel-bg-soft sm:h-48"
                 >
                     <input 
                         type="file" 
@@ -191,7 +191,7 @@ export default function StoreVisuals({
                 </div>
                 
                 {/* Dica de Resolução Banner */}
-                <div className="absolute top-3 right-3 rounded bg-black/60 px-2 py-1 text-xs text-white pointer-events-none">
+                <div className="absolute top-3 right-3 rounded bg-black/60 px-2 py-1 text-xs panel-type-xs text-white pointer-events-none">
                     Recomendado: 1920x480px
                 </div>
             </div>
@@ -212,16 +212,16 @@ export default function StoreVisuals({
                     {logoUrl ? (
                         <img src={logoUrl} alt="Logo" className="w-full h-full rounded-full object-cover" />
                     ) : (
-                        <PanelIcon icon={LucideStore} className="text-2xl text-gray-300" />
+                        <PanelIcon icon={LucideStore} className="text-2xl panel-type-2xl text-gray-300" />
                     )}
 
                     {/* Overlay Logo */}
-                    <button type="button" aria-label="Alterar logo" title="Alterar logo" onClick={() => logoInputRef.current?.click()} className="absolute -bottom-1 -right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50"><PanelIcon icon={LucidePencil} className="text-sm" /></button>
+                    <button type="button" aria-label="Alterar logo" title="Alterar logo" onClick={() => logoInputRef.current?.click()} className="absolute -bottom-1 -right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border panel-control-border border-gray-200 panel-border-standard bg-white text-gray-600 panel-text-secondary shadow-sm panel-surface-shadow hover:bg-gray-50"><PanelIcon icon={LucidePencil} className="text-sm panel-type-sm" /></button>
                 </div>
 
                 {/* Dica de Resolução Logo (Aparece ao lado da logo quando hover nela) */}
                 <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 pl-28 pt-3">
-                    <span className="text-xs text-gray-500">500 × 500 px</span>
+                    <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">500 × 500 px</span>
                 </div>
             </div>
         </div>

@@ -226,7 +226,7 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
     if (!data && loading) return <PageLoader />;
 
     return <div className="space-y-6">
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         {data && <>
             <dl className={styles.metricStrip}>
                 <div>
@@ -248,8 +248,8 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                 </div>
             </dl>
             <section className={`${styles.tableSection} ${styles.fitTable}`}>
-                <h2>Análises Vendas IA <span className="font-normal text-gray-500">({data.analyses.total})</span></h2>
-                <p className="mb-4 text-xs text-gray-500">GMV registrado no relatório, sem frete. Uma linha por análise concluída.</p>
+                <h2>Análises Vendas IA <span className="font-normal text-gray-500 panel-text-secondary">({data.analyses.total})</span></h2>
+                <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">GMV registrado no relatório, sem frete. Uma linha por análise concluída.</p>
                 <div>
                     <PagedTable data={data.analyses} loading={loading} onPage={setPage}
                         rowKey={row => row.id}
@@ -266,7 +266,7 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                 </div>
             </section>
             <section className={`${styles.tableSection} ${styles.fitTable}`}>
-                <h2>Restaurantes Plus sem análise <span className="font-normal text-gray-500">({data.missing.length})</span></h2>
+                <h2>Restaurantes Plus sem análise <span className="font-normal text-gray-500 panel-text-secondary">({data.missing.length})</span></h2>
                 <div>
                     <PagedTable data={{ rows: data.missing.slice(missingPage * 10, (missingPage + 1) * 10), total: data.missing.length, page: missingPage, pageCount: Math.max(1, Math.ceil(data.missing.length / 10)) }}
                         rowKey={row => row.addonId}
@@ -286,7 +286,7 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
             </section>
             <section className={`${styles.tableSection} ${styles.fitTable}`}>
                 <h2>Scans de cardápio</h2>
-                {scanError ? <p role="alert" className="my-4 text-sm text-red-700">Não foi possível carregar os scans.</p>
+                {scanError ? <p role="alert" className="my-4 text-sm panel-type-sm text-red-700">Não foi possível carregar os scans.</p>
                     : scans === null ? <DevLoading /> : <>
                         <dl className={styles.metricStrip}>
                             <div>
@@ -354,15 +354,15 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                 <h2>Gastos de IA</h2>
                 {costs === null ? <div className={styles.section}><div className="p-6"><DevLoading /></div></div>
                     : costs.status !== "ok" ? <div className={styles.section}>
-                        <p className="p-6 text-sm text-gray-500">{costs.status === "unconfigured"
+                        <p className="p-6 text-sm panel-type-sm text-gray-500 panel-text-secondary">{costs.status === "unconfigured"
                             ? "Consulta de custos OpenAI não configurada."
                             : "Não foi possível consultar os gastos OpenAI."}</p>
                     </div> : (
                         <div className={styles.chart}>
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <h3 className="text-sm font-semibold text-[#1d1d1d]">Gasto OpenAI por dia</h3>
+                                <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-[#1d1d1d]">Gasto OpenAI por dia</h3>
                                 <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-                                    <span className="text-sm font-medium tabular-nums">
+                                    <span className="text-sm panel-type-sm font-medium tabular-nums">
                                         {formatBrl((featureTotalUsd ?? costs.totalUsd) * costs.usdBrlRate)} no período
                                     </span>
                                     <div className="w-56 max-w-full">
@@ -481,7 +481,7 @@ function CostSources({ costs }: { costs: OpenAiCosts }) {
     ];
 
     return <div className="mt-5">
-        <h3 className="mb-3 text-sm font-semibold">Fontes de custo</h3>
+        <h3 className="mb-3 text-sm panel-type-sm font-semibold panel-weight-medium">Fontes de custo</h3>
         <div className={styles.section}>
             <DataTable rows={rows} rowKey={row => row.id} columns={columns} />
             {otherRows.length > 0 && (
@@ -515,7 +515,7 @@ function MenuScanDialog({ scan, onClose, rangeQuery }: { scan: MenuScanRow; onCl
 
     return <DevDialog open onClose={onClose} title="Detalhes do scan"
         description={scan.restaurant_name + " · " + formatDateTime(scan.created_at)}>
-        <div className="space-y-4 text-sm">
+        <div className="space-y-4 text-sm panel-type-sm">
             <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={scanOutcomes[scan.outcome].variant}>{scanOutcomes[scan.outcome].label}</Badge>
                 <span>{scan.input_type === "link" ? "Link" : "Foto / PDF"}</span>
@@ -533,23 +533,23 @@ function MenuScanDialog({ scan, onClose, rangeQuery }: { scan: MenuScanRow; onCl
                         {details.interruptionReason && " · " + interruptionReasons[details.interruptionReason]}
                     </p>}
                     <section className="space-y-2">
-                        <h3 className="font-semibold">Fonte do scan</h3>
+                        <h3 className="font-semibold panel-weight-medium">Fonte do scan</h3>
                         {details.sourceUrl && scan.outcome !== "invalid_link" ? <a href={details.sourceUrl} target="_blank" rel="noopener noreferrer"
-                            className="whitespace-pre-wrap break-all text-brand underline">{sourceText}</a>
+                            className="whitespace-pre-wrap break-all text-brand panel-accent underline">{sourceText}</a>
                             : sourceText != null ? <p className="whitespace-pre-wrap break-all">{sourceText}</p>
                             : details.files.length > 0 ? <ul className="space-y-2">{details.files.map((file, index) =>
                                 <li key={index} className="break-all">
                                     {file.url ? <a href={file.url} target="_blank" rel="noopener noreferrer"
-                                        className="text-brand underline">{file.name}</a>
-                                        : <span className="text-gray-500">{file.name} · Arquivo indisponível</span>}
+                                        className="text-brand panel-accent underline">{file.name}</a>
+                                        : <span className="text-gray-500 panel-text-secondary">{file.name} · Arquivo indisponível</span>}
                                 </li>)}</ul>
-                                : <p className="text-gray-500">Fonte original indisponível{details.linkDomain ? " · " + details.linkDomain : ""}.</p>}
+                                : <p className="text-gray-500 panel-text-secondary">Fonte original indisponível{details.linkDomain ? " · " + details.linkDomain : ""}.</p>}
                     </section>
                     {details.geminiError && <p className="break-words"><strong>Gemini</strong> · {details.geminiError}</p>}
                     {details.openAiError && <p className="break-words"><strong>OpenAI</strong> · {details.openAiError}</p>}
                     {details.excerpt && <section className="space-y-2">
-                        <h3 className="font-semibold">Trecho extraído</h3>
-                        <p className="break-words text-gray-600">{details.excerpt}</p>
+                        <h3 className="font-semibold panel-weight-medium">Trecho extraído</h3>
+                        <p className="break-words text-gray-600 panel-text-secondary">{details.excerpt}</p>
                     </section>}
                 </>}
         </div>

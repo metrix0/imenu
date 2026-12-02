@@ -149,43 +149,43 @@ export default function MotoboyPage() {
     ) : (
         <div className="panel-empty text-center flex flex-col items-center bg-white">
             <Inbox className="panel-empty-icon" strokeWidth={1.75} aria-hidden="true" />
-            <h3 className="text-xl font-bold text-gray-900 2xl:text-3xl">Nenhum pedido.</h3>
-            <p className="text-gray-500 mt-2 2xl:text-lg">
+            <h3 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-3xl">Nenhum pedido.</h3>
+            <p className="text-gray-500 panel-text-secondary mt-2 2xl:text-lg">
                 Esta página recebe pedidos automaticamente, não é necessário atualizar.
             </p>
         </div>
     );
 
-    if (loading) return <div className="flex min-h-screen items-center justify-center bg-gray-50"><Loader /></div>;
+    if (loading) return <div className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas"><Loader /></div>;
 
     return (
-        <main className="min-h-screen bg-gray-50 px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
+        <main className="min-h-screen bg-gray-50 panel-bg-canvas px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
             <div className="mx-auto max-w-6xl [container-type:inline-size]">
-                <Link href="/painel/motoboy-garcom" className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-brand">
+                <Link href="/painel/motoboy-garcom" className="inline-flex items-center gap-2 text-sm panel-type-sm text-gray-600 panel-text-secondary hover:text-brand">
                     <PanelIcon icon={LucideArrowLeft} />Voltar para painel
                 </Link>
                 <div className="mb-6 mt-5">
                     <div className="flex flex-wrap items-center gap-3">
-                        <h1 className="flex items-center gap-3 text-3xl font-bold text-gray-900"><PanelIcon icon={MotorRacingHelmet} className="text-brand" />Motoboy</h1>
-                        <button type="button" onClick={() => void copyLink()} aria-label="Copiar link do painel motoboy" title="Copiar link" className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand"><PanelIcon icon={LucideLink} /></button>
-                        {linkCopied && <span className="text-sm font-medium text-brand">Link copiado</span>}
+                        <h1 className="flex items-center gap-3 text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary"><PanelIcon icon={MotorRacingHelmet} className="text-brand panel-accent" />Motoboy</h1>
+                        <button type="button" onClick={() => void copyLink()} aria-label="Copiar link do painel motoboy" title="Copiar link" className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand"><PanelIcon icon={LucideLink} /></button>
+                        {linkCopied && <span className="text-sm panel-type-sm font-medium text-brand panel-accent">Link copiado</span>}
                     </div>
-                    <p className="mt-1 text-sm text-gray-500">{restaurant?.name || "Restaurante"}</p>
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{restaurant?.name || "Restaurante"}</p>
                 </div>
-                {error && <div role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+                {error && <div role="alert" className="mb-5 rounded-lg panel-radius-card border panel-control-border border-red-200 bg-red-50 px-4 py-3 text-sm panel-type-sm text-red-700">{error}</div>}
                 {restaurant && ordersLoading && <div className="flex h-64 items-center justify-center"><Loader /></div>}
                 {restaurant && !ordersLoading && <>
                     <section className="mb-8">
-                        <h2 className="mb-4 text-xl font-bold text-gray-900">Pedidos para entrega</h2>
+                        <h2 className="mb-4 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Pedidos para entrega</h2>
                         {renderOrderCards(pending)}
                     </section>
                     <section className="mb-8">
-                        <h2 className="mb-4 text-xl font-bold text-gray-900">Entregues</h2>
+                        <h2 className="mb-4 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Entregues</h2>
                         {recentDeliveryDays().map((day) => {
                             const dayOrders = delivered.filter((order) => deliveryDateKey(order.updated_at) === day.dateKey);
                             return (
                                 <section key={day.dateKey} className="mb-6">
-                                    <h3 className="mb-3 text-base font-semibold text-gray-700">{day.title}</h3>
+                                    <h3 className="mb-3 text-base panel-type-base font-semibold panel-weight-medium text-gray-700">{day.title}</h3>
                                     {dayOrders.length > 0 && renderOrderCards(dayOrders)}
                                 </section>
                             );

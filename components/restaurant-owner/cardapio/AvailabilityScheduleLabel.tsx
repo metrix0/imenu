@@ -19,7 +19,7 @@ export default function AvailabilityScheduleLabel({
 
     return (
         <span
-            className={`min-w-0 max-w-[220px] items-center gap-1.5 text-xs text-gray-500 ${className}`}
+            className={`min-w-0 max-w-[220px] items-center gap-1.5 text-xs panel-type-xs text-gray-500 panel-text-secondary ${className}`}
             title={categoryScheduleDetails(schedule) ?? undefined}
         >
             <span className={iconOnly ? "sr-only" : "truncate"}>{label}</span>

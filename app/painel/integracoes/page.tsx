@@ -218,12 +218,12 @@ function IntegracoesContent() {
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-xl font-semibold text-gray-900">
+                            <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 Solicitar integrações
                             </h2>
                             {hasLoadedPlusAccess && <Badge preset={iaPlusActive ? "featureAvailable" : "plusIncluded"} />}
                         </div>
-                        <p className="mt-2 text-sm text-gray-600">
+                        <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                             Com o iMenu Plus, solicite integrações e novas funcionalidades
                             para serem adicionadas em até 3 dias úteis.
                         </p>
@@ -245,11 +245,11 @@ function IntegracoesContent() {
             {restaurantId && <DeliveryIntegrations key={restaurantId} restaurantId={restaurantId} onSaveState={setDeliverySaveState} />}
 
             <Card className="space-y-6 !p-5 sm:!p-7">
-                <h2 className="text-xl font-semibold text-gray-900">Rastreamento de anúncios</h2>
+                <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Rastreamento de anúncios</h2>
                 {trackingLoadError && (
-                    <p role="alert" className="text-sm text-red-600">Não foi possível carregar o rastreamento de anúncios.</p>
+                    <p role="alert" className="text-sm panel-type-sm text-red-600">Não foi possível carregar o rastreamento de anúncios.</p>
                 )}
-                {autosave.error && <p role="alert" className="text-sm text-red-600">{autosave.error}</p>}
+                {autosave.error && <p role="alert" className="text-sm panel-type-sm text-red-600">{autosave.error}</p>}
                 {!trackingLoadError && TRACKING_PROVIDERS.map(({ id, enabled, title, description, logo, label, placeholder, help, clean }, index) => {
                     const configured = Boolean(clean(tracking[id]));
                     const active = tracking[enabled];
@@ -260,7 +260,7 @@ function IntegracoesContent() {
                             embedded
                             collapse={{}}
                             key={id}
-                            className={index > 0 ? "border-t border-gray-200 pt-6" : undefined}
+                            className={index > 0 ? "border-t border-gray-200 panel-border-standard pt-6" : undefined}
                             title={title}
                             description={description}
                             icon={<Image src={logo} alt="" width={36} height={36} className="h-9 w-9 object-contain" />}
@@ -281,16 +281,16 @@ function IntegracoesContent() {
                                     aria-describedby={`${id}-help`}
                                     onChange={event => changeTracking({ [id]: event.target.value })}
                                 />
-                                <p id={`${id}-help`} className="text-sm text-gray-500">{help}</p>
+                                <p id={`${id}-help`} className="text-sm panel-type-sm text-gray-500 panel-text-secondary">{help}</p>
                             </div>
                             {isMeta && (
-                                <div className="space-y-3 text-sm text-gray-600">
+                                <div className="space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                     <p>O Pixel registra eventos no navegador. Com a API de Conversões configurada, o iMenu também envia eventos pelo servidor. Quando um evento é enviado pelos dois canais, o mesmo ID ajuda a Meta a contar uma única vez.</p>
                                     <CollapsibleSection title="Eventos enviados pela API de Conversões" chevronSize="md" inlineChevron>
                                         <dl className="space-y-2">
                                             {META_CAPI_EVENTS.map(([event, when]) => (
                                                 <div key={event} className="grid gap-0.5 sm:grid-cols-[9rem_1fr] sm:gap-3">
-                                                    <dt className="font-medium text-gray-900">{event}</dt>
+                                                    <dt className="font-medium text-gray-900 panel-text-primary">{event}</dt>
                                                     <dd>{when}</dd>
                                                 </div>
                                             ))}

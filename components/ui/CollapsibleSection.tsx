@@ -103,7 +103,7 @@ type CollapsibleSectionProps = {
 
 export default function CollapsibleSection({
     title,
-    titleClassName = "text-sm font-medium",
+    titleClassName = "text-sm panel-type-sm font-medium",
     description,
     icon,
     badge,
@@ -147,7 +147,7 @@ export default function CollapsibleSection({
                     <span className="min-w-0 flex-1">
                         <span
                             id={titleId}
-                            className={`${inlineChevron || titleBadge ? "flex flex-wrap items-center gap-2" : "block"} ${titleClassName} text-gray-900`}
+                            className={`${inlineChevron || titleBadge ? "flex flex-wrap items-center gap-2" : "block"} ${titleClassName} text-gray-900 panel-text-primary`}
                         >
                             {inlineChevron ? (
                                 <>
@@ -157,7 +157,7 @@ export default function CollapsibleSection({
                                 </>
                             ) : <>{title}{titleBadge}</>}
                         </span>
-                        {description && <span id={descriptionId} className="mt-1 block text-sm text-gray-500">{description}</span>}
+                        {description && <span id={descriptionId} className="mt-1 block text-sm panel-type-sm text-gray-500 panel-text-secondary">{description}</span>}
                     </span>
                 </button>
                 {(!inlineChevron || toggle || badge) && (
@@ -176,7 +176,7 @@ export default function CollapsibleSection({
                                     <button
                                         {...triggerProps}
                                         aria-label={`${expanded ? "Recolher" : "Expandir"} ${title}`}
-                                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-50"
+                                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-500 panel-text-secondary hover:bg-gray-50"
                                     >
                                         <CollapsibleChevron expanded={expanded} size={chevronSize} />
                                     </button>

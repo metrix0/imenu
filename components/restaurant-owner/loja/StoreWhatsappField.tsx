@@ -89,7 +89,7 @@ function RestaurantPhoneField({ restaurantId, initialValue, onSaveStatusChange, 
                 aria-invalid={showInvalid || undefined}
                 aria-describedby={feedback ? feedbackId : undefined}
             />
-            {feedback && <p id={feedbackId} className="mt-1 text-sm text-red-600">{feedback}</p>}
+            {feedback && <p id={feedbackId} className="mt-1 text-sm panel-type-sm text-red-600">{feedback}</p>}
             {!onSaveStatusChange && <SaveStatus status={status} />}
         </div>
     );

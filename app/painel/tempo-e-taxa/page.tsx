@@ -121,7 +121,7 @@ export default function PainelTempoETaxaPage() {
     }
 
     if (!restaurantId) {
-        return <div className="p-8 text-center text-gray-500">Restaurante não encontrado.</div>;
+        return <div className="p-8 text-center text-gray-500 panel-text-secondary">Restaurante não encontrado.</div>;
     }
 
     const addressLine = [
@@ -136,8 +136,8 @@ export default function PainelTempoETaxaPage() {
         <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 [&_h2>div.relative]:ml-2 [&_.panel-neighborhood-fields_button]:!text-red">
             <PageSaveHeader>
 <div className="mb-8 flex flex-col gap-1">
-                <h1 className="text-3xl font-bold text-gray-900">Configurações de Entrega</h1>
-                <p className="mt-1 text-gray-500 2xl:text-lg">Defina suas faixas de entrega e o valor mínimo de pedido.</p>
+                <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Configurações de Entrega</h1>
+                <p className="mt-1 text-gray-500 panel-text-secondary 2xl:text-lg">Defina suas faixas de entrega e o valor mínimo de pedido.</p>
             </div>
 </PageSaveHeader>
 
@@ -147,11 +147,11 @@ export default function PainelTempoETaxaPage() {
                 isNew={false}
             />
 
-            <section className="mx-auto mt-10 max-w-2xl border-t border-gray-200 pt-8 2xl:max-w-3xl">
+            <section className="mx-auto mt-10 max-w-2xl border-t border-gray-200 panel-border-standard pt-8 2xl:max-w-3xl">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                        <h2 className="text-xl font-semibold text-gray-900">Endereço do restaurante</h2>
-                        <p className="mt-1 text-sm text-gray-500">Este endereço é usado como origem para as regras de entrega.</p>
+                        <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Endereço do restaurante</h2>
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Este endereço é usado como origem para as regras de entrega.</p>
                     </div>
 
                     {!editingAddress && (
@@ -166,11 +166,11 @@ export default function PainelTempoETaxaPage() {
                 </div>
 
                 {!editingAddress ? (
-                    <div className="mt-5 rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+                    <div className="mt-5 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-4 py-3 text-sm panel-type-sm text-gray-700">
                         {addressLine || "Endereço não cadastrado."}
                     </div>
                 ) : (
-                    <div className="mt-6 rounded-md border border-gray-200 bg-white p-4 sm:p-6">
+                    <div className="mt-6 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard bg-white p-4 sm:p-6">
                         <AddressForm
                             embedded
                             restaurantId={restaurantId}
@@ -200,7 +200,7 @@ export default function PainelTempoETaxaPage() {
                         else void toggleDeliveryDisabled();
                     }}
                 />
-                {deliveryError && <p role="alert" className="mt-3 text-sm text-red-600">{deliveryError}</p>}
+                {deliveryError && <p role="alert" className="mt-3 text-sm panel-type-sm text-red-600">{deliveryError}</p>}
             </section>
             <ConfirmModal
                 open={confirmDisableOpen}

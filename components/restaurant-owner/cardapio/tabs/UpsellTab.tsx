@@ -184,20 +184,20 @@ export default function UpsellTab({ restaurantId, items }: Props) {
 
     return (
         <div className="space-y-6">
-            <Card className="border border-gray-200 shadow-sm">
+            <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-xl font-medium text-gray-900">Upsell Automático</h2>
+                            <h2 className="text-xl panel-type-xl font-medium text-gray-900 panel-text-primary">Upsell Automático</h2>
                             {plusActive !== null && (
                                 <Badge preset={plusActive ? "featureAvailable" : "plusIncluded"} />
                             )}
                         </div>
-                        <p id="automatic-upsell-description" className="mt-2 text-sm text-gray-500">
+                        <p id="automatic-upsell-description" className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Analisa periodicamente os itens e categorias mais comprados juntos para sugerir produtos relacionados ao carrinho.
                             Sem histórico suficiente, mantém as sugestões manuais abaixo.
                         </p>
-                        {automaticError && <p className="mt-2 text-xs text-red-600" role="alert">{automaticError}</p>}
+                        {automaticError && <p className="mt-2 text-xs panel-type-xs text-red-600" role="alert">{automaticError}</p>}
                     </div>
                     <div className="flex shrink-0 items-start gap-3">
                         <SaveStatus status={automaticError ? "error" : automaticSaving ? "saving" : "saved"} />
@@ -214,10 +214,10 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                 </div>
             </Card>
             <div>
-                <h2 className="text-xl font-semibold">
+                <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
                     Upsells {selected.length}/5
                 </h2>
-                <p className="text-sm text-gray-600 mt-1">
+                <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary mt-1">
                     Estes itens ficarão em destaque no Carrinho, em "Adicione também".{" "}
                     <b>Recomendação: Bebidas e sobremesas</b>
                 </p>
@@ -240,7 +240,7 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                                         e.preventDefault();
                                         onDragOver(index);
                                     }}
-                                    className="relative border border-gray-200 shadow-sm rounded-xl cursor-move overflow-hidden pb-4 aspect-square w-40"
+                                    className="relative border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow rounded-xl panel-radius-card cursor-move overflow-hidden pb-4 aspect-square w-40"
                                 >
                                     {/* Delete (NO DRAG) */}
                                     <button
@@ -252,28 +252,28 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                                     >
                                         <PanelIcon
                                             icon={LucideTrash2}
-                                            className="text-gray-600 text-xs"
+                                            className="text-gray-600 panel-text-secondary text-xs panel-type-xs"
                                         />
                                     </button>
 
                                     <img
                                         src={item.image_url || "/placeholders/item.png"}
                                         alt={item.name}
-                                        className={`w-full h-[86%] object-cover rounded-t-xl mb-2 pointer-events-none ${
+                                        className={`w-full h-[86%] object-cover rounded-t-xl panel-radius-top mb-2 pointer-events-none ${
                                             item.is_available === false ? "grayscale" : ""
                                         }`}
                                     />
 
                                     {item.is_available === false && (
                                         <div className="absolute inset-0 bg-gradient-to-b from-black/16 to-transparent flex items-center justify-center">
-            <span className="text-white text-xs font-semibold uppercase tracking-wide bg-black/60 px-2 py-1 rounded">
+            <span className="text-white text-xs panel-type-xs font-semibold panel-weight-medium uppercase tracking-wide bg-black/60 px-2 py-1 rounded">
                 ITEM DESATIVADO
             </span>
                                         </div>
                                     )}
 
                                     <div className="h-[14%] flex justify-start items-center pointer-events-none">
-                                        <p className="text-sm font-medium pl-3 pr-4 truncate">
+                                        <p className="text-sm panel-type-sm font-medium pl-3 pr-4 truncate">
                                             {item.name}
                                         </p>
                                     </div>
@@ -283,7 +283,7 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                             {selected.length < 5 && (
                                 <button
                                     onClick={() => setOpen(true)}
-                                    className="border-2 border-dashed rounded-xl w-40 aspect-square flex items-center justify-center text-gray-400 hover:text-gray-500 duration-100 text-xl cursor-pointer hover:bg-gray-50"
+                                    className="border-2 border-dashed rounded-xl panel-radius-card w-40 aspect-square flex items-center justify-center text-gray-400 hover:text-gray-500 duration-100 text-xl panel-type-xl cursor-pointer hover:bg-gray-50"
                                 >
                                     <PanelIcon icon={LucidePlus} />
                                 </button>
@@ -306,13 +306,13 @@ export default function UpsellTab({ restaurantId, items }: Props) {
             {/* Modal */}
             <Modal height={660} open={open} onClose={() => setOpen(false)}>
                 <div className="p-6 space-y-4 h-[70vh]">
-                    <h3 className="text-lg font-semibold">Adicionar Upsell</h3>
+                    <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium">Adicionar Upsell</h3>
 
                     <Input
                         value={search}
                         onChange={e => setSearch(e.target.value)}
                         placeholder="Buscar produto..."
-                        className="w-full border rounded-lg px-3 py-2 text-sm"
+                        className="w-full border panel-control-border rounded-lg panel-radius-card px-3 py-2 text-sm panel-type-sm"
                     />
 
                     <div className="grid px-4 grid-cols-2 sm:grid-cols-3 gap-3 max-h-[58vh] overflow-y-auto">
@@ -320,16 +320,16 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                             <button
                                 key={item.id}
                                 onClick={() => addItem(item)}
-                                className="border border-gray-200 shadow-sm rounded-xl cursor-pointer overflow-hidden pb-4 aspect-square text-left hover:bg-gray-50"
+                                className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow rounded-xl panel-radius-card cursor-pointer overflow-hidden pb-4 aspect-square text-left hover:bg-gray-50"
                             >
                                 <img
                                     src={item.image_url || "/placeholders/item.png"}
                                     alt={item.name}
-                                    className="w-full h-[86%] object-cover rounded-t-xl mb-2"
+                                    className="w-full h-[86%] object-cover rounded-t-xl panel-radius-top mb-2"
                                 />
 
                                 <div className="h-[14%] flex justify-start items-center">
-                                    <p className="text-sm font-medium pl-3 pr-4 truncate">
+                                    <p className="text-sm panel-type-sm font-medium pl-3 pr-4 truncate">
                                         {item.name}
                                     </p>
                                 </div>
@@ -337,7 +337,7 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                         ))}</ScrollLoading>
 
                         {filteredItems.length === 0 && (
-                            <p className="col-span-full text-sm text-gray-400 text-center py-6">
+                            <p className="col-span-full text-sm panel-type-sm text-gray-400 text-center py-6">
                                 Nenhum item encontrado
                             </p>
                         )}

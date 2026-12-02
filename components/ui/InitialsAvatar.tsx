@@ -28,7 +28,7 @@ export default function InitialsAvatar({
     return (
         <span
             aria-hidden="true"
-            className={`inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold ${size === "lg" ? "size-12 text-lg" : "size-9 text-sm"} ${palette[colorIndex]}`}
+            className={`inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold panel-weight-medium ${size === "lg" ? "size-12 text-lg panel-type-lg" : "size-9 text-sm panel-type-sm"} ${palette[colorIndex]}`}
         >
             {initials}
         </span>

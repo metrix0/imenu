@@ -247,7 +247,7 @@ export default function CategorySection({
         <div className="mb-10 animate-fadeUp">
             {mobileDragPreview && (
                 <div
-                    className="pointer-events-none fixed z-[9999] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 font-medium text-gray-900 shadow-xl opacity-95 md:hidden"
+                    className="pointer-events-none fixed z-[9999] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 font-medium text-gray-900 panel-text-primary shadow-xl opacity-95 md:hidden"
                     style={{ left: mobileDragPreview.x + 12, top: mobileDragPreview.y + 12 }}
                 >
                     <PanelIcon icon={LucideGripVertical} className="text-gray-400" />
@@ -262,24 +262,24 @@ export default function CategorySection({
                             {dragHandle}
                         </div>
                     )}
-                    <h3 className="min-w-0 truncate text-xl font-bold text-gray-800 tracking-tight md:overflow-visible md:whitespace-normal md:text-clip md:break-words" title={category.name}>{category.name}</h3>
+                    <h3 className="min-w-0 truncate text-xl panel-type-xl font-bold panel-weight-medium text-gray-800 panel-text-primary tracking-tight md:overflow-visible md:whitespace-normal md:text-clip md:break-words" title={category.name}>{category.name}</h3>
                     {isFeatured && (
                         <Tooltip text="A primeira categoria é destacada no cardápio." position="right" parentClassName="!flex shrink-0 items-center" showOnClick>
-                            <PanelIcon icon={LucideStar} className="text-brand text-sm cursor-help" />
+                            <PanelIcon icon={LucideStar} className="text-brand panel-accent text-sm panel-type-sm cursor-help" />
                         </Tooltip>
                     )}
                 </div>
 
                 <div className="flex shrink-0 items-center justify-end gap-3">
                     <AvailabilityScheduleLabel schedule={category.availability_schedule} className="hidden md:inline-flex" />
-                    <button onClick={onEditCategory} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs 2xl:text-base font-medium text-gray-400 hover:text-brand transition-colors cursor-pointer">
+                    <button onClick={onEditCategory} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs panel-type-xs 2xl:text-base font-medium text-gray-400 hover:text-brand transition-colors cursor-pointer">
                         <span>Editar categoria</span>
                         <AvailabilityScheduleLabel schedule={category.availability_schedule} iconOnly className="inline-flex md:hidden" />
                     </button>
                 </div>
             </div>
 
-            <div className="bg-white border border-gray-200 rounded-xl 2xl:mt-4 overflow-hidden shadow-sm 2xl:shadow-lg">
+            <div className="bg-white border panel-control-border border-gray-200 panel-border-standard rounded-xl panel-radius-card 2xl:mt-4 overflow-hidden shadow-sm panel-surface-shadow 2xl:shadow-lg">
                 {localItems.slice(0, visibleCount ?? localItems.length).map((item) => (
                     <div
                         key={item.id}
@@ -318,7 +318,7 @@ export default function CategorySection({
                                     className="inline-flex touch-none"
                                     onPointerDown={(e) => handlePointerStart(e, item.id)}
                                 >
-                                    <PanelIcon icon={LucideGripVertical} className="text-sm" />
+                                    <PanelIcon icon={LucideGripVertical} className="text-sm panel-type-sm" />
                                 </span>
                             ) : null}
                         />
@@ -335,8 +335,8 @@ export default function CategorySection({
                 )}
 
                 {!isCreating && (
-                    <button onClick={() => setIsCreating(true)} className="cursor-pointer 2xl:text-base w-full py-4 px-4 2xl:px-6 2xl:py-6 text-left text-brand text-sm font-semibold hover:bg-orange-50/50 transition-colors flex items-center gap-3 group">
-                        <PanelIcon icon={LucidePlus} className="text-base" />
+                    <button onClick={() => setIsCreating(true)} className="cursor-pointer 2xl:text-base w-full py-4 px-4 2xl:px-6 2xl:py-6 text-left text-brand panel-accent text-sm panel-type-sm font-semibold panel-weight-medium hover:bg-orange-50/50 transition-colors flex items-center gap-3 group">
+                        <PanelIcon icon={LucidePlus} className="text-base panel-type-base" />
                         <div>
                             Adicionar item em <span className="ml-1">{category.name}</span>
                         </div>

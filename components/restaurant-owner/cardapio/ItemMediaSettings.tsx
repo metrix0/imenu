@@ -154,12 +154,12 @@ export default function ItemMediaSettings({ item, restaurantId, onUpdated, onBus
     return (
         <section aria-label="Fotos e Vídeo do item" className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-medium text-gray-900">Fotos e Vídeo <span className="ml-1 font-normal text-gray-500">{displayedMedia.filter(Boolean).length}/{MAX_ITEM_MEDIA}</span></h3>
+                <h3 className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Fotos e Vídeo <span className="ml-1 font-normal text-gray-500 panel-text-secondary">{displayedMedia.filter(Boolean).length}/{MAX_ITEM_MEDIA}</span></h3>
                 {plusActive !== null && (
                     <Badge preset={plusActive ? "featureAvailable" : "plusIncluded"} />
                 )}
             </div>
-            <p className="text-xs text-gray-500">A primeira mídia é a foto principal, o vídeo toca automaticamente ao visualizar o item.</p>
+            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">A primeira mídia é a foto principal, o vídeo toca automaticamente ao visualizar o item.</p>
             <input
                 ref={fileInput}
                 type="file"
@@ -194,7 +194,7 @@ export default function ItemMediaSettings({ item, restaurantId, onUpdated, onBus
                                     if (dragged.current !== null && !uploading) move(dragged.current, index);
                                     dragged.current = null;
                                 }}
-                                className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-100 text-gray-500 ${galleryEnabled && entry && !uploading ? "cursor-grab active:cursor-grabbing" : ""}`}
+                                className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-100 panel-bg-soft text-gray-500 panel-text-secondary ${galleryEnabled && entry && !uploading ? "cursor-grab active:cursor-grabbing" : ""}`}
                             >
                                 {entry?.type === "image" && <img src={getMenuItemImageUrl(supabase, entry.path) ?? undefined} alt={label} draggable={false} className="h-full w-full object-cover" />}
                                 {entry?.type === "video" && (
@@ -237,7 +237,7 @@ export default function ItemMediaSettings({ item, restaurantId, onUpdated, onBus
                                                 onClick={() => move(index, index + direction)}
                                                 className="grid h-8 w-8 cursor-pointer place-items-center rounded text-[var(--panel-muted,#626973)] hover:text-[#414853]"
                                             >
-                                                <PanelIcon icon={direction < 0 ? iconVariants(LucideChevronLeft, faChevronLeft) : iconVariants(LucideChevronRight, faChevronRight)} className="pointer-events-none text-sm" />
+                                                <PanelIcon icon={direction < 0 ? iconVariants(LucideChevronLeft, faChevronLeft) : iconVariants(LucideChevronRight, faChevronRight)} className="pointer-events-none text-sm panel-type-sm" />
                                             </button>
                                         );
                                     })}

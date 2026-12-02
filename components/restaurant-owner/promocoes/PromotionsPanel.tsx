@@ -57,8 +57,8 @@ function BulkEditBar({
     };
 
     return (
-        <div className="space-y-3 border-b border-gray-200 bg-gray-50 px-5 py-4">
-            <p className="text-sm font-medium">{items.length} {items.length === 1 ? "produto selecionado" : "produtos selecionados"}</p>
+        <div className="space-y-3 border-b border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-5 py-4">
+            <p className="text-sm panel-type-sm font-medium">{items.length} {items.length === 1 ? "produto selecionado" : "produtos selecionados"}</p>
             <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] items-end gap-3 lg:grid-cols-[minmax(0,1fr)_100px_minmax(0,1.5fr)_auto]">
                 <Dropdown
                     label="Desconto"
@@ -102,7 +102,7 @@ function BulkEditBar({
                 <Button
                     onClick={apply}
                     disabled={value <= 0}
-                    className="text-sm"
+                    className="text-sm panel-type-sm"
                 >
                     Aplicar
                 </Button>
@@ -145,7 +145,7 @@ function CategoryCheckbox({
                 items.forEach(i => (next[i.id] = !allSelected));
                 setSelected(next);
             }}
-            className="h-5 w-5 shrink-0 cursor-pointer rounded border border-gray-200/70 accent-brand"
+            className="h-5 w-5 shrink-0 cursor-pointer rounded border panel-control-border border-gray-200/70 accent-brand"
         />
     );
 }
@@ -308,17 +308,17 @@ export default function PromotionsPanel({
     return (
         <div className="mt-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-gray-500">Ajuste o desconto de cada produto ou selecione vários para editar em lote.</p>
+                <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Ajuste o desconto de cada produto ou selecione vários para editar em lote.</p>
                 <SaveStatus status={saveStatus} />
             </div>
-            {data.length === 0 && <Card><p className="py-8 text-center text-sm text-gray-500">Nenhum produto disponível para criar promoções.</p></Card>}
+            {data.length === 0 && <Card><p className="py-8 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">Nenhum produto disponível para criar promoções.</p></Card>}
 
             <ScrollLoading key={restaurantId} total={countGroupedItems(data, group => group.items.length)} batchSize={10}>{limit => visibleGroups(data, group => group.items.length, limit).map(({ group: { category, items }, count }) => {
                 const anySelected = items.some(i => selected[i.id]);
 
                 return (
                     <Card key={category.id} className="!p-0">
-                        <div className="flex items-center gap-3 border-b border-gray-200 px-5 py-4">
+                        <div className="flex items-center gap-3 border-b border-gray-200 panel-border-standard px-5 py-4">
                             <CategoryCheckbox
                                 items={items}
                                 selected={selected}
@@ -327,7 +327,7 @@ export default function PromotionsPanel({
                             <h3 className="min-w-0 flex-1 break-words font-medium">
                                 {category.name}
                             </h3>
-                            <span className="text-xs text-gray-500">{items.length} {items.length === 1 ? "produto" : "produtos"}</span>
+                            <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">{items.length} {items.length === 1 ? "produto" : "produtos"}</span>
                         </div>
 
                         {anySelected && <div>

@@ -61,20 +61,20 @@ export default function MobilePrintSettingsSection({ restaurantId }: { restauran
         disabled={!loaded} collapse={{ defaultOpen: false }}
         footer={<>
             {!loaded && !loadError && <ListLoader lines={2} />}
-            {loadError && <p role="alert" className="mt-2 text-sm text-red-700">{loadError}</p>}
-            {autosave.error && <p role="alert" className="mt-2 text-sm text-red-700">{autosave.error} <button type="button" className="underline" onClick={autosave.retry}>Tentar novamente</button></p>}
+            {loadError && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-700">{loadError}</p>}
+            {autosave.error && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-700">{autosave.error} <button type="button" className="underline" onClick={autosave.retry}>Tentar novamente</button></p>}
             <SaveStatus status={autosave.status} />
         </>}
     >
-        <p className="text-sm text-gray-600">
-            Após ativar, toque no botão <span className="inline-flex items-center justify-center rounded-[6px] border border-[#e2e5e9] bg-white px-1.5 py-0.5 align-middle text-gray-900" aria-label="Imprimir"><PanelIcon icon={LucidePrinter} /></span> do pedido para baixar a comanda em PDF. Abra o PDF no aplicativo da sua impressora e imprima manualmente.
+        <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">
+            Após ativar, toque no botão <span className="inline-flex items-center justify-center rounded-[6px] border panel-control-border border-[#e2e5e9] bg-white px-1.5 py-0.5 align-middle text-gray-900 panel-text-primary" aria-label="Imprimir"><PanelIcon icon={LucidePrinter} /></span> do pedido para baixar a comanda em PDF. Abra o PDF no aplicativo da sua impressora e imprima manualmente.
         </p>
         {loaded && <div className="grid min-w-0 items-start gap-4 lg:gap-x-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1fr)_minmax(240px,0.65fr)]">
-        <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 rounded-xl border border-gray-200 bg-gray-50 p-4" data-mobile-receipt-preview>
-            <p className="mb-3 text-center text-sm font-medium text-gray-700">Prévia da comanda</p>
+        <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4" data-mobile-receipt-preview>
+            <p className="mb-3 text-center text-sm panel-type-sm font-medium text-gray-700">Prévia da comanda</p>
             <div className="flex flex-col items-center gap-3">
                 {preview.map((page, index) => <svg key={index} viewBox={`0 0 ${page.width} ${page.height}`} role="img"
-                    aria-label={`Prévia da comanda, página ${index + 1}`} className="h-auto w-full border border-gray-200 bg-white shadow-sm"
+                    aria-label={`Prévia da comanda, página ${index + 1}`} className="h-auto w-full border panel-control-border border-gray-200 panel-border-standard bg-white shadow-sm panel-surface-shadow"
                     style={{ maxWidth: settings.paper === "58" ? 232 : settings.paper === "80" ? 320 : 360 }}>
                     {page.lines.filter(line => line.text).map((line, lineIndex) => <text key={lineIndex}
                         x={line.x} y={line.y} fontSize={line.size} fontWeight={line.bold ? 700 : 400}
@@ -96,7 +96,7 @@ export default function MobilePrintSettingsSection({ restaurantId }: { restauran
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
                 {(Object.keys(RECEIPT_FIELDS) as (keyof typeof RECEIPT_FIELDS)[]).map(field =>
-                    <label key={field} className="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 p-3 text-sm">
+                    <label key={field} className="flex cursor-pointer items-center gap-3 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-3 text-sm panel-type-sm">
                         <input type="checkbox" className="h-4 w-4 accent-brand" checked={settings[field]} onChange={e => update({ ...settings, [field]: e.target.checked })} />
                         {RECEIPT_FIELDS[field]}
                     </label>

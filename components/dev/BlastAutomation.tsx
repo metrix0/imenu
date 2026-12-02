@@ -41,8 +41,8 @@ export default function BlastAutomation({ automations, connections, loading, gro
         total: automations.length, page: currentPage, pageCount,
     }} loading={loading} onPage={setPage} rowKey={row => row.id} columns={[
         { key: "name", label: "Título", render: row => <span className="font-medium">{row.name}</span> },
-        { key: "criteria", label: "Critérios", render: row => <p className="max-w-80 text-xs leading-5 text-gray-600">{row.criteria}</p> },
-        { key: "trigger", label: "Trigger", render: row => <span className="text-xs leading-5 text-gray-600">{row.trigger}</span> },
+        { key: "criteria", label: "Critérios", render: row => <p className="max-w-80 text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.criteria}</p> },
+        { key: "trigger", label: "Trigger", render: row => <span className="text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.trigger}</span> },
         { key: "limit", label: "Limite/dia", className: "whitespace-nowrap", render: row => row.limit === null ? "Sem limite" : `${row.limit} envios${row.sharedLimit ? " (compart.)" : ""}` },
         { key: "message", label: "Mensagem", render: row => <p className={styles.blastMessage}>{row.message || "—"}</p> },
         { key: "sender", label: "Remetente", render: row => <BlastSender sender={row.sender} connections={connections} /> },
@@ -50,7 +50,7 @@ export default function BlastAutomation({ automations, connections, loading, gro
     const className = `${styles.tableSection} ${styles.blastTable} ${styles.blastAutomations}`;
     if (group) {
         return <section className={className} aria-label={group.label}>
-            <button {...disclosure.triggerProps} className="mb-3 flex w-full cursor-pointer items-center gap-2 rounded-lg border border-[#e2e5e9] bg-white px-4 py-3 text-left text-sm font-semibold">
+            <button {...disclosure.triggerProps} className="mb-3 flex w-full cursor-pointer items-center gap-2 rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-white px-4 py-3 text-left text-sm panel-type-sm font-semibold panel-weight-medium">
                 <CollapsibleChevron expanded={disclosure.expanded} size="sm" />
                 {group.label}
             </button>

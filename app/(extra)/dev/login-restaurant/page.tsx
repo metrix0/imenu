@@ -255,26 +255,26 @@ export default function DevRestaurantAccessPage() {
 
     if (accessState === "checking") {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
-                <p className="text-sm text-gray-500">Verificando acesso…</p>
+            <main className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas p-6">
+                <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Verificando acesso…</p>
             </main>
         );
     }
 
     if (accessState === "signed-out") {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
-                <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-                    <h1 className="text-xl font-semibold text-gray-900">
+            <main className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas p-6">
+                <div className="w-full max-w-md rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-8 text-center shadow-sm panel-surface-shadow">
+                    <h1 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                         Faça login primeiro
                     </h1>
-                    <p className="mt-2 text-sm text-gray-500">
+                    <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Entre com {ALLOWED_DEV_EMAIL} para acessar esta ferramenta.
                     </p>
                     <button
                         type="button"
                         onClick={() => router.push("/restaurante/login")}
-                        className="mt-6 rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white"
+                        className="mt-6 rounded-lg panel-radius-card bg-brand panel-primary-action px-5 py-2.5 text-sm panel-type-sm font-medium text-white"
                     >
                         Ir para o login
                     </button>
@@ -285,12 +285,12 @@ export default function DevRestaurantAccessPage() {
 
     if (accessState === "forbidden") {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
-                <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center shadow-sm">
-                    <h1 className="text-xl font-semibold text-red-700">
+            <main className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas p-6">
+                <div className="w-full max-w-md rounded-2xl panel-radius-card border panel-control-border border-red-200 bg-white p-8 text-center shadow-sm panel-surface-shadow">
+                    <h1 className="text-xl panel-type-xl font-semibold panel-weight-medium text-red-700">
                         Acesso negado
                     </h1>
-                    <p className="mt-2 text-sm text-gray-500">
+                    <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Esta página está disponível somente para {ALLOWED_DEV_EMAIL}.
                     </p>
                 </div>
@@ -299,21 +299,21 @@ export default function DevRestaurantAccessPage() {
     }
 
     return (
-        <main className="min-h-screen bg-gray-50 px-4 py-10 sm:px-6">
+        <main className="min-h-screen bg-gray-50 panel-bg-canvas px-4 py-10 sm:px-6">
             <div className="mx-auto max-w-5xl space-y-6">
                 <header>
-                    <p className="text-sm font-medium text-brand">/dev</p>
-                    <h1 className="mt-1 text-3xl font-bold text-gray-900">
+                    <p className="text-sm panel-type-sm font-medium text-brand panel-accent">/dev</p>
+                    <h1 className="mt-1 text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Entrar em um restaurante
                     </h1>
-                    <p className="mt-2 text-sm text-gray-600">
+                    <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                         Busque por nome, e-mail, ID, celular do responsável ou WhatsApp da loja.
                     </p>
                 </header>
 
                 <form
                     onSubmit={runSearch}
-                    className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+                    className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5 shadow-sm panel-surface-shadow"
                 >
                     <div className="flex flex-col gap-3 sm:flex-row">
                         <input
@@ -325,24 +325,24 @@ export default function DevRestaurantAccessPage() {
                             placeholder="Nome, e-mail, telefone ou UUID"
                             autoComplete="off"
                             autoFocus
-                            className="min-w-0 flex-1 rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                            className="min-w-0 flex-1 rounded-lg panel-radius-card border panel-control-border border-gray-300 panel-border-standard px-4 py-3 text-sm panel-type-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
                         />
                         <button
                             type="submit"
                             disabled={isSearching}
-                            className="rounded-lg bg-brand px-6 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="rounded-lg panel-radius-card bg-brand panel-primary-action px-6 py-3 text-sm panel-type-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {isSearching ? "Buscando…" : "Buscar"}
                         </button>
                     </div>
 
                     {error && (
-                        <p className="mt-3 text-sm text-red-600">{error}</p>
+                        <p className="mt-3 text-sm panel-type-sm text-red-600">{error}</p>
                     )}
                 </form>
 
                 {!isSearching && restaurants.length === 0 && !error && (
-                    <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
+                    <div className="rounded-2xl panel-radius-card border panel-control-border border-dashed border-gray-300 panel-border-standard bg-white p-10 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Os resultados aparecerão aqui.
                     </div>
                 )}
@@ -351,61 +351,61 @@ export default function DevRestaurantAccessPage() {
                     {restaurants.map((restaurant) => (
                         <article
                             key={restaurant.id}
-                            className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+                            className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5 shadow-sm panel-surface-shadow"
                         >
                             <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
                                 <div className="min-w-0">
-                                    <h2 className="truncate text-lg font-semibold text-gray-900">
+                                    <h2 className="truncate text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                         {restaurant.name}
                                     </h2>
-                                    <p className="mt-1 break-all font-mono text-xs text-gray-500">
+                                    <p className="mt-1 break-all font-mono text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                         {restaurant.id}
                                     </p>
 
-                                    <dl className="mt-4 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+                                    <dl className="mt-4 grid gap-x-8 gap-y-3 text-sm panel-type-sm sm:grid-cols-2">
                                         <div>
-                                            <dt className="text-xs text-gray-500">E-mail do responsável</dt>
-                                            <dd className="break-all font-medium text-gray-800">{restaurant.owner_email || "—"}</dd>
+                                            <dt className="text-xs panel-type-xs text-gray-500 panel-text-secondary">E-mail do responsável</dt>
+                                            <dd className="break-all font-medium text-gray-800 panel-text-primary">{restaurant.owner_email || "—"}</dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs text-gray-500">Nome do responsável</dt>
-                                            <dd className="break-words font-medium text-gray-800">{restaurant.owner_name || "—"}</dd>
+                                            <dt className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Nome do responsável</dt>
+                                            <dd className="break-words font-medium text-gray-800 panel-text-primary">{restaurant.owner_name || "—"}</dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs text-gray-500">Celular do responsável</dt>
-                                            <dd className="font-medium text-gray-800">{displayPhone(restaurant.phone)}</dd>
+                                            <dt className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Celular do responsável</dt>
+                                            <dd className="font-medium text-gray-800 panel-text-primary">{displayPhone(restaurant.phone)}</dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs text-gray-500">WhatsApp da loja</dt>
-                                            <dd className="font-medium text-gray-800">{displayPhone(restaurant.store_whatsapp)}</dd>
+                                            <dt className="text-xs panel-type-xs text-gray-500 panel-text-secondary">WhatsApp da loja</dt>
+                                            <dd className="font-medium text-gray-800 panel-text-primary">{displayPhone(restaurant.store_whatsapp)}</dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs text-gray-500">Domínio personalizado</dt>
-                                            <dd className="break-all font-medium text-gray-800">{restaurant.custom_domain || "—"}</dd>
+                                            <dt className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Domínio personalizado</dt>
+                                            <dd className="break-all font-medium text-gray-800 panel-text-primary">{restaurant.custom_domain || "—"}</dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs text-gray-500">Cadastro</dt>
-                                            <dd className="font-medium text-gray-800">
+                                            <dt className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Cadastro</dt>
+                                            <dd className="font-medium text-gray-800 panel-text-primary">
                                                 {restaurant.created_at
                                                     ? new Date(restaurant.created_at).toLocaleDateString("pt-BR")
                                                     : "—"}
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs text-gray-500">Último acesso do responsável</dt>
-                                            <dd className="font-medium text-gray-800">
+                                            <dt className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Último acesso do responsável</dt>
+                                            <dd className="font-medium text-gray-800 panel-text-primary">
                                                 {restaurant.last_sign_in_at
                                                     ? new Date(restaurant.last_sign_in_at).toLocaleDateString("pt-BR")
                                                     : "—"}
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs text-gray-500">Slug</dt>
-                                            <dd className="break-all font-medium text-gray-800">{restaurant.url_slug || "—"}</dd>
+                                            <dt className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Slug</dt>
+                                            <dd className="break-all font-medium text-gray-800 panel-text-primary">{restaurant.url_slug || "—"}</dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs text-gray-500">User ID</dt>
-                                            <dd className="break-all font-mono text-xs text-gray-700">{restaurant.user_id || "—"}</dd>
+                                            <dt className="text-xs panel-type-xs text-gray-500 panel-text-secondary">User ID</dt>
+                                            <dd className="break-all font-mono text-xs panel-type-xs text-gray-700">{restaurant.user_id || "—"}</dd>
                                         </div>
                                     </dl>
                                 </div>
@@ -414,7 +414,7 @@ export default function DevRestaurantAccessPage() {
                                     type="button"
                                     onClick={() => void enterRestaurant(restaurant)}
                                     disabled={enteringRestaurantId !== null}
-                                    className="shrink-0 rounded-lg bg-brand px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                                    className="shrink-0 rounded-lg panel-radius-card bg-brand panel-primary-action px-5 py-3 text-sm panel-type-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                     {enteringRestaurantId === restaurant.id
                                         ? "Entrando…"

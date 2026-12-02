@@ -51,7 +51,7 @@ function Toggle({
   label: string;
 }) {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-4 text-sm">
+    <div className="flex min-h-11 items-center justify-between gap-4 text-sm panel-type-sm">
       <span>{label}</span>
       <Switch checked={checked} onClick={() => onChange(!checked)} aria-label={label} />
     </div>
@@ -261,7 +261,7 @@ export default function AutomaticPromotionsPanel({
     );
   if (loadError)
     return (
-      <div className="mt-6 text-sm">
+      <div className="mt-6 text-sm panel-type-sm">
         <p>Não foi possível carregar as promoções.</p>
         <Button className="mt-3" onClick={load}>
           Tentar novamente
@@ -280,7 +280,7 @@ export default function AutomaticPromotionsPanel({
       >
         <fieldset disabled={saving} className="min-w-0 space-y-5">
           <div className="flex items-center justify-between gap-4">
-            <h2 className="text-xl font-semibold">
+            <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
               {promotions.some((p) => p.id === editing.id)
                 ? "Editar promoção"
                 : "Nova promoção"}
@@ -296,7 +296,7 @@ export default function AutomaticPromotionsPanel({
           <Card className="flex items-center justify-between gap-4">
             <div>
               <h3>Status da promoção</h3>
-              <p className="mt-1 text-sm text-gray-500">{editing.active ? "Disponível quando as regras forem atendidas." : "Pausada para todos os clientes."}</p>
+              <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{editing.active ? "Disponível quando as regras forem atendidas." : "Pausada para todos os clientes."}</p>
             </div>
             <Switch checked={editing.active} aria-label="Promoção ativa" onClick={() => setEditing({ ...editing, active: !editing.active })} />
           </Card>
@@ -310,9 +310,9 @@ export default function AutomaticPromotionsPanel({
             onChange={(e) => setEditing({ ...editing, name: e.target.value })}
             className={controlClass}
           />
-          <Card className="!p-4 sm:!p-5 border border-gray-200 !shadow-sm">
-            <h3 className="font-semibold">Regra da promoção</h3>
-            <p className="mt-1 mb-4 text-sm text-gray-500">
+          <Card className="!p-4 sm:!p-5 border panel-control-border border-gray-200 panel-border-standard !shadow-sm">
+            <h3 className="font-semibold panel-weight-medium">Regra da promoção</h3>
+            <p className="mt-1 mb-4 text-sm panel-type-sm text-gray-500 panel-text-secondary">
               Os clientes devem cumprir todas as regras adicionadas para
               receberem a promoção.
             </p>
@@ -320,7 +320,7 @@ export default function AutomaticPromotionsPanel({
               {editing.rules.map((rule, index) => (
                 <div
                   key={index}
-                  className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3"
+                  className="space-y-3 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-3"
                 >
                   <div className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2">
                     <Dropdown
@@ -355,7 +355,7 @@ export default function AutomaticPromotionsPanel({
                           rules: editing.rules.filter((_, i) => i !== index),
                         })
                       }
-                      className="min-h-11 cursor-pointer rounded-lg text-gray-500 hover:bg-gray-200"
+                      className="min-h-11 cursor-pointer rounded-lg panel-radius-card text-gray-500 panel-text-secondary hover:bg-gray-200"
                     >
                       <PanelIcon icon={LucideTrash2} />
                     </button>
@@ -376,7 +376,7 @@ export default function AutomaticPromotionsPanel({
                                 : [...rule.days, d],
                             })
                           }
-                          className={`min-h-11 min-w-11 cursor-pointer rounded-lg border px-3 text-sm capitalize ${rule.days.includes(d) ? "border-brand bg-brand text-white" : "border-gray-200 bg-white text-gray-600"}`}
+                          className={`min-h-11 min-w-11 cursor-pointer rounded-lg panel-radius-card border panel-control-border px-3 text-sm panel-type-sm capitalize ${rule.days.includes(d) ? "border-brand bg-brand panel-primary-action text-white" : "border-gray-200 panel-border-standard bg-white text-gray-600 panel-text-secondary"}`}
                         >
                           {day.slice(0, 3)}
                         </button>
@@ -449,16 +449,16 @@ export default function AutomaticPromotionsPanel({
               Adicionar regra
             </Button>
           </Card>
-          <Card className="!p-4 sm:!p-5 border border-gray-200 !shadow-sm">
-            <h3 className="font-semibold">O cliente ganha</h3>
-            <p className="mt-1 mb-4 text-sm text-gray-500">
+          <Card className="!p-4 sm:!p-5 border panel-control-border border-gray-200 panel-border-standard !shadow-sm">
+            <h3 className="font-semibold panel-weight-medium">O cliente ganha</h3>
+            <p className="mt-1 mb-4 text-sm panel-type-sm text-gray-500 panel-text-secondary">
               O(s) benefício(s) são aplicados uma vez por pedido.
             </p>
             <div className="space-y-3">
               {editing.benefits.map((benefit, index) => (
                 <div
                   key={index}
-                  className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3"
+                  className="space-y-3 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-3"
                 >
                   <div className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2">
                     <Dropdown
@@ -491,7 +491,7 @@ export default function AutomaticPromotionsPanel({
                           ),
                         })
                       }
-                      className="min-h-11 cursor-pointer rounded-lg text-gray-500 hover:bg-gray-200"
+                      className="min-h-11 cursor-pointer rounded-lg panel-radius-card text-gray-500 panel-text-secondary hover:bg-gray-200"
                     >
                       <PanelIcon icon={LucideTrash2} />
                     </button>
@@ -538,7 +538,7 @@ export default function AutomaticPromotionsPanel({
                       {productPicker(benefit, (value) =>
                         updateBenefit(index, { type: "product", ...value }),
                       )}
-                      <p className="text-xs leading-relaxed text-gray-500">
+                      <p className="text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
                         O cliente adiciona o produto à sacola. Complementos são
                         cobrados à parte. Na compra do mesmo produto, as
                         unidades grátis são adicionais às exigidas pela regra.
@@ -564,7 +564,7 @@ export default function AutomaticPromotionsPanel({
               Adicionar benefício
             </Button>
           </Card>
-          <Card className="!p-4 sm:!p-5 border border-gray-200 !shadow-sm space-y-2">
+          <Card className="!p-4 sm:!p-5 border panel-control-border border-gray-200 panel-border-standard !shadow-sm space-y-2">
             <Toggle
               label="Mostrar promoção no cardápio"
               checked={editing.show_on_menu}
@@ -579,10 +579,10 @@ export default function AutomaticPromotionsPanel({
             )}
             <button
               {...advanced.triggerProps}
-              className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left font-semibold"
+              className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left font-semibold panel-weight-medium"
             >
               <span className="flex items-center gap-2">
-                <PanelIcon icon={LucideSettings} className="text-gray-500" />
+                <PanelIcon icon={LucideSettings} className="text-gray-500 panel-text-secondary" />
                 Configurações avançadas
               </span>
               <CollapsibleChevron expanded={advanced.expanded} />
@@ -596,13 +596,13 @@ export default function AutomaticPromotionsPanel({
                     setEditing({ ...editing, allow_coupon: value })
                   }
                 />
-                <p className="text-xs leading-relaxed text-gray-500">
+                <p className="text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
                   Entre promoções automáticas, vale a de maior desconto. Se o
                   cupom for melhor, ele é mantido. Percentuais são calculados
                   sobre o saldo após os outros descontos. Horário de Brasília.
                 </p>
-                <div className="mt-4 border-t border-gray-200 pt-3">
-                  <h3 className="mb-2 font-semibold">Ativar para</h3>
+                <div className="mt-4 border-t border-gray-200 panel-border-standard pt-3">
+                  <h3 className="mb-2 font-semibold panel-weight-medium">Ativar para</h3>
                   <Toggle
                     label="Delivery e Retirada"
                     checked={editing.delivery}
@@ -622,7 +622,7 @@ export default function AutomaticPromotionsPanel({
             </CollapsibleContent>
           </Card>
           {error && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm panel-type-sm text-red-600">
               {error}
             </p>
           )}
@@ -646,12 +646,12 @@ export default function AutomaticPromotionsPanel({
         </Button>
       </div>
       {!promotions.length && (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-white p-6 text-center">
-          <PanelIcon icon={faTag} className="mb-3 text-2xl text-gray-500" />
-          <p className="font-medium text-gray-500">
+        <div className="flex flex-col items-center justify-center rounded-lg panel-radius-card border panel-control-border border-dashed border-gray-200 panel-border-standard bg-white p-6 text-center">
+          <PanelIcon icon={faTag} className="mb-3 text-2xl panel-type-2xl text-gray-500 panel-text-secondary" />
+          <p className="font-medium text-gray-500 panel-text-secondary">
             Nenhuma promoção criada ainda.
           </p>
-          <p className="mt-1 max-w-sm text-sm text-gray-500">
+          <p className="mt-1 max-w-sm text-sm panel-type-sm text-gray-500 panel-text-secondary">
             Crie regras e escolha os benefícios da sua primeira promoção.
           </p>
         </div>
@@ -673,9 +673,9 @@ export default function AutomaticPromotionsPanel({
               <Button variant="secondary" aria-label={`Excluir ${p.name}`} onClick={() => setDeleting(p)} className="!w-10 !px-0"><PanelIcon icon={LucideTrash2} /></Button>
             </>}
           >
-            {p.delivery && <span className="rounded-full bg-gray-100 px-2 py-1">Delivery e Retirada</span>}
-            {p.mesa && <span className="rounded-full bg-gray-100 px-2 py-1">Mesa</span>}
-            {p.show_on_menu && <span className="rounded-full bg-brand/5 px-2 py-1 text-brand">Banner no cardápio</span>}
+            {p.delivery && <span className="rounded-full bg-gray-100 panel-bg-soft px-2 py-1">Delivery e Retirada</span>}
+            {p.mesa && <span className="rounded-full bg-gray-100 panel-bg-soft px-2 py-1">Mesa</span>}
+            {p.show_on_menu && <span className="rounded-full bg-brand/5 px-2 py-1 text-brand panel-accent">Banner no cardápio</span>}
           </PromotionCard>
         );
       })}</ScrollLoading>

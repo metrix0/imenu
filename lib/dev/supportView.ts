@@ -42,12 +42,12 @@ export function statusPresentation(connection: Connection | null) {
     if (!connection || connection.desired_state === "disconnected") {
         return {
             label: "Não conectado",
-            className: "bg-gray-100 text-gray-600",
+            className: "bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary",
         };
     }
 
-    if (connection.status === "UNKNOWN") return {label:"Não verificado",className:"bg-gray-100 text-gray-600"};
-    if (connection.status === "STOPPED") return {label:"Desconectado",className:"bg-gray-100 text-gray-600"};
+    if (connection.status === "UNKNOWN") return {label:"Não verificado",className:"bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary"};
+    if (connection.status === "STOPPED") return {label:"Desconectado",className:"bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary"};
 
     if (connection.status === "WORKING") {
         return {

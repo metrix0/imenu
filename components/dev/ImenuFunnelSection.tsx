@@ -109,7 +109,7 @@ export default function ImenuFunnelSection({ range }: { range: DateRange }) {
     return <section aria-label="Funil iMenu" className="min-w-0">
         <FunnelMaturationHeader title="Funil iMenu" active={matured} range={analyzedRange}
             onToggle={() => setMatured(value => !value)} />
-        {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="mb-3 text-sm panel-type-sm text-red-700">{error}</p>}
         {loading ? <DevLoading /> : !error && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {STEPS.map(step => {
                 const current = data?.[step.key] ?? null;

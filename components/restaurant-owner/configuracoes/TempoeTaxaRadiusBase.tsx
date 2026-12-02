@@ -426,28 +426,28 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
         return (
             <div className="max-w-2xl 2xl:max-w-3xl mx-auto">
                 {!isNew && (
-                    <div className="flex justify-end text-sm 2xl:text-lg font-medium">
+                    <div className="flex justify-end text-sm panel-type-sm 2xl:text-lg font-medium">
                         <SaveStatus status={status} />
                     </div>
                 )}
 
-                <div className="p-6 bg-white 2xl:p-10 border border-gray-200 rounded-lg shadow-sm mb-8">
+                <div className="p-6 bg-white 2xl:p-10 border panel-control-border border-gray-200 panel-border-standard rounded-lg panel-radius-card shadow-sm panel-surface-shadow mb-8">
                     <div className="flex items-center gap-4 mb-2 2xl:mb-4 px-2">
-                        <span className="w-1/3 flex items-center gap-2 text-sm 2xl:text-lg font-medium text-gray-700">
+                        <span className="w-1/3 flex items-center gap-2 text-sm panel-type-sm 2xl:text-lg font-medium text-gray-700">
                             <PanelIcon
                                 icon={LucideTarget}
                             />
                             Raio
                         </span>
 
-                        <span className="w-1/3 flex items-center gap-2 text-sm 2xl:text-lg font-medium text-gray-700">
+                        <span className="w-1/3 flex items-center gap-2 text-sm panel-type-sm 2xl:text-lg font-medium text-gray-700">
                             <PanelIcon
                                 icon={LucideClock}
                             />
                             Tempo
                         </span>
 
-                        <span className="w-1/3 flex items-center gap-2 text-sm 2xl:text-lg font-medium text-gray-700">
+                        <span className="w-1/3 flex items-center gap-2 text-sm panel-type-sm 2xl:text-lg font-medium text-gray-700">
                             <PanelIcon
                                 icon={
                                     LucideDollarSign
@@ -588,13 +588,13 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                     </Button>
                 </div>
 
-                <div className="p-6 bg-white border border-gray-200 rounded-lg shadow-sm mb-8">
-                    <h2 className="text-xl font-semibold mb-3">
+                <div className="p-6 bg-white border panel-control-border border-gray-200 panel-border-standard rounded-lg panel-radius-card shadow-sm panel-surface-shadow mb-8">
+                    <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium mb-3">
                         Pedido Mínimo
                         <Tooltip text="O valor mínimo para alguém pedir no seu restaurante.">
                             <PanelIcon
                                 icon={LucideInfo}
-                                className="text-gray-700 text-sm"
+                                className="text-gray-700 text-sm panel-type-sm"
                             />
                         </Tooltip>
                     </h2>
@@ -613,13 +613,13 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                     />
                 </div>
 
-                <div className="p-6 bg-white border border-gray-200 rounded-lg shadow-sm mb-8">
+                <div className="p-6 bg-white border panel-control-border border-gray-200 panel-border-standard rounded-lg panel-radius-card shadow-sm panel-surface-shadow mb-8">
                     <div className="flex items-center justify-between gap-6">
                         <div>
-                            <h2 className="text-xl font-semibold">
+                            <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
                                 Retirada no balcão
                             </h2>
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                 Permita que o cliente escolha retirar o
                                 pedido diretamente no restaurante.
                             </p>

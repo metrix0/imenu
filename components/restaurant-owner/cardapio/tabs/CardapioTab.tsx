@@ -379,17 +379,17 @@ export default function CardapioTab({
 
     if (categories.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center p-6 bg-white rounded-lg border border-dashed border-gray-200 shadow-sm">
+            <div className="flex flex-col items-center justify-center p-6 bg-white rounded-lg panel-radius-card border panel-control-border border-dashed border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
                 <div className="w-10 h-10 bg-red-50 rounded-full flex items-center justify-center mb-6">
                     <PanelIcon
                         icon={LucideLayers}
-                        className="text-2xl text-gray-500"
+                        className="text-2xl panel-type-2xl text-gray-500 panel-text-secondary"
                     />
                 </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-2 2xl:text-xl">
+                <h3 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary mb-2 2xl:text-xl">
                     Você ainda não possui nenhuma categoria criada
                 </h3>
-                <p className="text-gray-500 text-sm mb-8 text-center max-w-md 2xl:text-base">
+                <p className="text-gray-500 panel-text-secondary text-sm panel-type-sm mb-8 text-center max-w-md 2xl:text-base">
                     Adicione uma categoria agora mesmo clicando no botão
                     &quot;Adicionar categoria&quot;
                 </p>
@@ -397,7 +397,7 @@ export default function CardapioTab({
                     <Button
                         variant="secondary"
                         onClick={onNewCategory}
-                        className="text-brand border-brand/20 hover:bg-brand/5"
+                        className="text-brand panel-accent border-brand/20 hover:bg-brand/5"
                     >
                         <PanelIcon icon={LucidePlus} className="mr-2" />
                         Adicionar categoria
@@ -420,7 +420,7 @@ export default function CardapioTab({
         <div className="w-full min-w-0 max-w-full space-y-6 overflow-x-clip">
             {mobileDragPreview && mobileDidMoveRef.current && (
                 <div
-                    className="pointer-events-none fixed z-[9999] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 font-bold text-gray-800 shadow-xl opacity-95 md:hidden"
+                    className="pointer-events-none fixed z-[9999] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 font-bold panel-weight-medium text-gray-800 panel-text-primary shadow-xl opacity-95 md:hidden"
                     style={{
                         left: mobileDragPreview.x + 12,
                         top: mobileDragPreview.y + 12,
@@ -567,7 +567,7 @@ export default function CardapioTab({
                 ))}</ScrollLoading>
 
                 {displayCategories.length === 0 && (
-                    <p className="py-10 text-center text-gray-500">
+                    <p className="py-10 text-center text-gray-500 panel-text-secondary">
                         Nenhum item ou categoria encontrado.
                     </p>
                 )}

@@ -1,6 +1,5 @@
 "use client";
 
-import { LegacyModalClose } from "@/components/ui/ModalCloseButton";
 import Switch from "@/components/ui/Switch";
 import Input from "@/components/ui/Input";
 import { useEffect, useRef, useState, type DragEvent } from "react";
@@ -12,7 +11,7 @@ import Toast from "@/components/ui/Toast";
 import Tooltip from "@/components/ui/Tooltip";
 import { supabase } from "@/lib/database/supabaseClient";
 
-import { X as LucideX, GripVertical as LucideGripVertical, Trash2 as LucideTrash2, Plus as LucidePlus } from "lucide-react";
+import { GripVertical as LucideGripVertical, Trash2 as LucideTrash2, Plus as LucidePlus } from "lucide-react";
 
 export type SharedComplementAvailability =
     | "available"
@@ -149,7 +148,7 @@ function ComplementPriceInput({
             onKeyDown={(event) => {
                 if (event.key === "Enter") event.currentTarget.blur();
             }}
-            className="w-full rounded border border-gray-200 py-1 pl-6 pr-1 text-right text-sm text-gray-700 focus:border-brand focus:outline-none disabled:opacity-60 2xl:text-base"
+            className="w-full rounded border panel-control-border border-gray-200 panel-border-standard py-1 pl-6 pr-1 text-right text-sm panel-type-sm text-gray-700 focus:border-brand focus:outline-none disabled:opacity-60 2xl:text-base"
         />
     );
 }
@@ -520,35 +519,23 @@ export default function ManageComplementGroupModal({
     return (
         <>
             <Modal height={760} open={open} onClose={handleClose}>
-                <div className="panel-complements flex max-h-[85vh] w-full flex-col rounded-lg bg-white">
-                    <div className="flex shrink-0 items-center justify-between border-b border-gray-100 p-6">
+                <div className="panel-complements flex max-h-[85vh] w-full flex-col rounded-lg panel-radius-card bg-white">
+                    <div className="flex shrink-0 items-center justify-between border-b border-gray-100 panel-border-standard p-6">
                         <div className="min-w-0 pr-4">
-                            <h2 className="text-xl font-bold text-gray-900 2xl:text-2xl">
+                            <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-2xl">
                                 Editar complemento
                             </h2>
                             <p
-                                className="mt-1 truncate text-sm text-gray-500 2xl:text-base"
+                                className="mt-1 truncate text-sm panel-type-sm text-gray-500 panel-text-secondary 2xl:text-base"
                                 title={draft.itemNames.join(", ")}
                             >
                                 {productLabel}
                             </p>
                         </div>
-                        <LegacyModalClose><button
-                            type="button"
-                            onClick={handleClose}
-                            disabled={isSaving}
-                            aria-label="Fechar"
-                            className="cursor-pointer text-gray-400 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            <PanelIcon
-                                icon={LucideX}
-                                className="text-xl"
-                            />
-                        </button></LegacyModalClose>
                     </div>
 
                     <div className="flex-1 space-y-5 overflow-y-auto p-6">
-                        <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                        <div className="rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4">
                             <Input inline
                                 value={draft.name}
                                 disabled={isSaving}
@@ -568,10 +555,10 @@ export default function ManageComplementGroupModal({
                                         void updateGroup({ name });
                                     }
                                 }}
-                                className="w-full !bg-transparent pl-3 text-lg font-bold text-gray-800 focus:border-b focus:border-brand focus:outline-none disabled:opacity-60 2xl:text-xl"
+                                className="w-full !bg-transparent pl-3 text-lg panel-type-lg font-bold panel-weight-medium text-gray-800 panel-text-primary focus:border-b focus:border-brand focus:outline-none disabled:opacity-60 2xl:text-xl"
                             />
 
-                            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600 2xl:text-base">
+                            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm panel-type-sm text-gray-600 panel-text-secondary 2xl:text-base">
                                 <label className="flex cursor-pointer select-none items-center gap-2">
                                     <input
                                         type="checkbox"
@@ -587,7 +574,7 @@ export default function ManageComplementGroupModal({
                                             });
                                             void updateGroup({ min_select });
                                         }}
-                                        className="rounded text-brand focus:ring-brand"
+                                        className="rounded text-brand panel-accent focus:ring-brand"
                                     />
                                     Obrigatório
                                 </label>
@@ -619,7 +606,7 @@ export default function ManageComplementGroupModal({
                                                     void updateGroup({ min_select });
                                                 }
                                             }}
-                                            className="w-14 rounded border border-gray-300 p-1 text-center text-sm disabled:opacity-60 2xl:text-base"
+                                            className="w-14 rounded border panel-control-border border-gray-300 panel-border-standard p-1 text-center text-sm panel-type-sm disabled:opacity-60 2xl:text-base"
                                         />
                                     </div>
                                 )}
@@ -658,7 +645,7 @@ export default function ManageComplementGroupModal({
                                                 void updateGroup({ max_select });
                                             }
                                         }}
-                                        className="w-14 rounded border border-gray-300 p-1 text-center text-sm disabled:opacity-60 2xl:text-base"
+                                        className="w-14 rounded border panel-control-border border-gray-300 panel-border-standard p-1 text-center text-sm panel-type-sm disabled:opacity-60 2xl:text-base"
                                     />
                                 </div>
 
@@ -679,7 +666,7 @@ export default function ManageComplementGroupModal({
                                                 allow_multiple_units,
                                             });
                                         }}
-                                        className="shrink-0 rounded text-brand focus:ring-brand"
+                                        className="shrink-0 rounded text-brand panel-accent focus:ring-brand"
                                     />
                                     <Tooltip
                                         text="Mais de uma unidade por complemento"
@@ -717,7 +704,7 @@ export default function ManageComplementGroupModal({
                                                     void updateGroup({ max_per_option });
                                                 }
                                             }}
-                                            className="w-24 rounded border border-gray-300 p-1 text-center text-sm disabled:opacity-60 2xl:text-base"
+                                            className="w-24 rounded border panel-control-border border-gray-300 panel-border-standard p-1 text-center text-sm panel-type-sm disabled:opacity-60 2xl:text-base"
                                         />
                                     </label>
                                 )}
@@ -750,14 +737,14 @@ export default function ManageComplementGroupModal({
                                         onDragEnd={() =>
                                             void handleOptionDragEnd()
                                         }
-                                        className={`flex flex-wrap items-center gap-3 rounded-lg border bg-white p-3 shadow-sm transition-opacity sm:flex-nowrap ${
+                                        className={`flex flex-wrap items-center gap-3 rounded-lg panel-radius-card border panel-control-border bg-white p-3 shadow-sm panel-surface-shadow transition-opacity sm:flex-nowrap ${
                                             draggedOptionId === option.id
                                                 ? "opacity-50"
                                                 : "opacity-100"
                                         } ${
                                             isAvailable
-                                                ? "border-gray-100"
-                                                : "border-gray-200 bg-gray-50"
+                                                ? "border-gray-100 panel-border-standard"
+                                                : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas"
                                         }`}
                                     >
                                         <div
@@ -774,7 +761,7 @@ export default function ManageComplementGroupModal({
                                         >
                                             <PanelIcon
                                                 icon={LucideGripVertical}
-                                                className="text-xs 2xl:text-base"
+                                                className="text-xs panel-type-xs 2xl:text-base"
                                             />
                                         </div>
 
@@ -829,18 +816,18 @@ export default function ManageComplementGroupModal({
                                                             );
                                                         }
                                                     }}
-                                                    className="min-w-0 flex-1 truncate bg-transparent text-sm text-gray-700 focus:outline-none disabled:opacity-60 2xl:text-base"
+                                                    className="min-w-0 flex-1 truncate bg-transparent text-sm panel-type-sm text-gray-700 focus:outline-none disabled:opacity-60 2xl:text-base"
                                                 />
 
                                                 {option.availability ===
                                                     "paused" && (
-                                                    <span className="shrink-0 text-[10px] font-bold uppercase text-red-500">
+                                                    <span className="shrink-0 text-[10px] font-bold panel-weight-medium uppercase text-red-500">
                                                         Pausada
                                                     </span>
                                                 )}
                                                 {option.availability ===
                                                     "mixed" && (
-                                                    <span className="shrink-0 text-[10px] font-bold uppercase text-amber-600">
+                                                    <span className="shrink-0 text-[10px] font-bold panel-weight-medium uppercase text-amber-600">
                                                         Parcial
                                                     </span>
                                                 )}
@@ -849,7 +836,7 @@ export default function ManageComplementGroupModal({
 
                                         <div className="ml-auto flex w-full items-center justify-end gap-3 pl-8 sm:w-auto sm:pl-0">
                                             <div className="relative flex w-24 shrink-0 items-center gap-1 sm:w-28 2xl:w-28">
-                                                <span className="absolute left-2 text-xs text-gray-400 2xl:text-base">
+                                                <span className="absolute left-2 text-xs panel-type-xs text-gray-400 2xl:text-base">
                                                     R$
                                                 </span>
                                                 <ComplementPriceInput
@@ -886,7 +873,7 @@ export default function ManageComplementGroupModal({
                                             >
                                                 <PanelIcon
                                                     icon={LucideTrash2}
-                                                    className="text-xs 2xl:text-lg"
+                                                    className="text-xs panel-type-xs 2xl:text-lg"
                                                 />
                                             </button>
                                         </div>
@@ -898,7 +885,7 @@ export default function ManageComplementGroupModal({
                                 type="button"
                                 onClick={() => void addOption()}
                                 disabled={isSaving}
-                                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded border border-dashed border-brand/20 py-2 text-xs font-medium text-brand transition-colors hover:bg-brand/5 disabled:cursor-not-allowed disabled:opacity-50 2xl:text-base"
+                                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded border panel-control-border border-dashed border-brand/20 py-2 text-xs panel-type-xs font-medium text-brand panel-accent transition-colors hover:bg-brand/5 disabled:cursor-not-allowed disabled:opacity-50 2xl:text-base"
                             >
                                 <PanelIcon icon={LucidePlus} />
                                 Adicionar opção
@@ -906,9 +893,9 @@ export default function ManageComplementGroupModal({
                         </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center justify-end gap-3 border-t border-gray-100 p-6">
+                    <div className="flex shrink-0 items-center justify-end gap-3 border-t border-gray-100 panel-border-standard p-6">
                         {isSaving && (
-                            <span className="text-sm text-gray-400">
+                            <span className="text-sm panel-type-sm text-gray-400">
                                 Salvando...
                             </span>
                         )}
@@ -916,7 +903,7 @@ export default function ManageComplementGroupModal({
                             type="button"
                             onClick={handleClose}
                             disabled={isSaving}
-                            className="cursor-pointer rounded-md bg-brand px-6 py-2 font-medium text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="cursor-pointer rounded-md panel-control-radius bg-brand panel-primary-action px-6 py-2 font-medium text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             Concluir
                         </button>

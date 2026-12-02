@@ -147,8 +147,8 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
         <div className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h2 id="cash-closing-heading" className="text-xl font-semibold text-gray-900">Fechamento de Caixa</h2>
-                    <p className="mt-1 text-sm text-gray-500">Resumo de {dateLabel}</p>
+                    <h2 id="cash-closing-heading" className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Fechamento de Caixa</h2>
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Resumo de {dateLabel}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <Button type="button" variant="secondary" disabled={balance === null}
@@ -161,49 +161,49 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
                 </div>
             </div>
             {reportError ? (
-                <p className="text-sm text-red-600">{reportError}</p>
+                <p className="text-sm panel-type-sm text-red-600">{reportError}</p>
             ) : reportLoading ? (
-                <p className="py-4 text-sm text-gray-500" role="status">Calculando fechamento de caixa...</p>
+                <p className="py-4 text-sm panel-type-sm text-gray-500 panel-text-secondary" role="status">Calculando fechamento de caixa...</p>
             ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     <Card className="min-w-0">
-                        <p className="text-sm font-medium text-gray-500">Caixa atual</p>
+                        <p className="text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary">Caixa atual</p>
                         {balanceError ? (
-                            <p className="mt-3 text-sm text-red-600">{balanceError}</p>
+                            <p className="mt-3 text-sm panel-type-sm text-red-600">{balanceError}</p>
                         ) : balance === null ? (
                             <div className="mt-3"><Loader /></div>
                         ) : (
-                            <p className="mt-3 break-words text-2xl font-semibold tracking-tight tabular-nums text-gray-900 2xl:text-3xl">{formatMoney(balance)}</p>
+                            <p className="mt-3 break-words text-2xl panel-type-2xl font-semibold panel-weight-medium tracking-tight tabular-nums text-gray-900 panel-text-primary 2xl:text-3xl">{formatMoney(balance)}</p>
                         )}
-                        <p className="mt-3 text-xs text-gray-500">Dinheiro recebido e entradas, menos retiradas</p>
+                        <p className="mt-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">Dinheiro recebido e entradas, menos retiradas</p>
                     </Card>
                     <Card className="min-w-0">
-                        <p className="text-sm font-medium text-gray-500">Total de vendas</p>
-                        <p className="mt-3 break-words text-2xl font-semibold tracking-tight tabular-nums text-gray-900 2xl:text-3xl">{formatMoney(report.total)}</p>
-                        <p className="mt-3 text-xs text-gray-500">{report.confirmed} pedidos pagos ou concluídos</p>
+                        <p className="text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary">Total de vendas</p>
+                        <p className="mt-3 break-words text-2xl panel-type-2xl font-semibold panel-weight-medium tracking-tight tabular-nums text-gray-900 panel-text-primary 2xl:text-3xl">{formatMoney(report.total)}</p>
+                        <p className="mt-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">{report.confirmed} pedidos pagos ou concluídos</p>
                     </Card>
                     <Card className="min-w-0">
-                        <p className="text-sm font-medium text-gray-500">Pedidos</p>
-                        <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums text-gray-900 2xl:text-3xl">{report.confirmed}</p>
-                        <p className="mt-3 text-xs text-gray-500">{report.delivery} entregas · {report.pickup} retiradas · {report.salon} no salão</p>
+                        <p className="text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary">Pedidos</p>
+                        <p className="mt-3 text-2xl panel-type-2xl font-semibold panel-weight-medium tracking-tight tabular-nums text-gray-900 panel-text-primary 2xl:text-3xl">{report.confirmed}</p>
+                        <p className="mt-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">{report.delivery} entregas · {report.pickup} retiradas · {report.salon} no salão</p>
                     </Card>
                     <Card className="min-w-0">
-                        <p className="text-sm font-medium text-gray-500">Vendas por pagamento</p>
-                        <div className="mt-3 space-y-1.5 text-xs">
+                        <p className="text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary">Vendas por pagamento</p>
+                        <div className="mt-3 space-y-1.5 text-xs panel-type-xs">
                             {([
                                 { label: "Pix", value: report.pix },
                                 { label: "Cartão", value: report.card },
                                 { label: "Dinheiro", value: report.cash },
                             ] as const).map(item => (
                                 <div key={item.label} className="flex items-baseline justify-between gap-2">
-                                    <span className="text-gray-500">{item.label}</span>
-                                    <span className="font-semibold tabular-nums text-gray-900">{formatMoney(item.value)}</span>
+                                    <span className="text-gray-500 panel-text-secondary">{item.label}</span>
+                                    <span className="font-semibold panel-weight-medium tabular-nums text-gray-900 panel-text-primary">{formatMoney(item.value)}</span>
                                 </div>
                             ))}
                             {report.unspecified > 0 && (
-                                <div className="flex items-baseline justify-between gap-2 border-t border-gray-100 pt-1.5">
-                                    <span className="text-gray-500">Não informado</span>
-                                    <span className="font-semibold tabular-nums text-gray-900">{formatMoney(report.unspecified)}</span>
+                                <div className="flex items-baseline justify-between gap-2 border-t border-gray-100 panel-border-standard pt-1.5">
+                                    <span className="text-gray-500 panel-text-secondary">Não informado</span>
+                                    <span className="font-semibold panel-weight-medium tabular-nums text-gray-900 panel-text-primary">{formatMoney(report.unspecified)}</span>
                                 </div>
                             )}
                         </div>
@@ -213,14 +213,14 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
             {!reportError && !reportLoading && (
                 <div>
                 {movementsError ? (
-                    <p className="text-sm text-red-600">{movementsError}</p>
+                    <p className="text-sm panel-type-sm text-red-600">{movementsError}</p>
                 ) : (
                     <DataTable<CashMovement>
                         columns={[
                             { key: "created_at", label: "Horário", render: row => formatTime(row.created_at) },
                             { key: "label", label: "Movimentação", render: row => row.label },
                             { key: "amount", label: "Valor", className: "text-right", render: row => (
-                                <span className={row.withdrawal ? "font-medium text-red-600" : "font-medium text-gray-900"}>
+                                <span className={row.withdrawal ? "font-medium text-red-600" : "font-medium text-gray-900 panel-text-primary"}>
                                     {row.withdrawal ? "− " : "+ "}{formatMoney(row.amount_cents)}
                                 </span>
                             ) },
@@ -243,8 +243,8 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
                 height={395} className="max-w-md">
                 <form className="space-y-4 p-5 sm:p-6" onSubmit={event => void registerMovement(event)}>
                     <div>
-                        <h3 className="text-lg font-semibold text-gray-900">Movimentação de caixa</h3>
-                        <p className="mt-1 text-sm text-gray-500">Caixa atual: {formatMoney(balance ?? 0)}</p>
+                        <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Movimentação de caixa</h3>
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Caixa atual: {formatMoney(balance ?? 0)}</p>
                     </div>
                     <ChoiceCardGroup
                         aria-label="Tipo de movimentação"
@@ -257,7 +257,7 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
                     <Input label="Valor (R$)" inputMode="numeric" value={amount}
                         onChange={event => setAmount(formatAmountInput(event.target.value))}
                         placeholder="0,00" autoFocus disabled={saving} />
-                    {submitError && <p className="text-sm text-red-600" role="alert">{submitError}</p>}
+                    {submitError && <p className="text-sm panel-type-sm text-red-600" role="alert">{submitError}</p>}
                     <div className="flex justify-end gap-2">
                         <Button type="button" variant="secondary" disabled={saving} onClick={() => setMovementOpen(false)}>Cancelar</Button>
                         <Button type="submit" loading={saving}>Registrar</Button>

@@ -321,11 +321,11 @@ export default function QrDesignModal({
             className="max-w-7xl"
             showCloseButton
         >
-            <div className="border-b border-gray-100 px-5 py-4 sm:px-7 sm:py-5">
-                <h2 className="text-xl font-bold text-gray-900">
+            <div className="border-b border-gray-100 panel-border-standard px-5 py-4 sm:px-7 sm:py-5">
+                <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     Configurar design
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Escolha o modelo e veja exatamente como o arquivo final
                     será baixado.
                 </p>
@@ -335,7 +335,7 @@ export default function QrDesignModal({
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start">
                     <div className="order-2 space-y-6 lg:order-1">
                         <div>
-                            <div className="mb-3 text-sm font-bold text-gray-900">
+                            <div className="mb-3 text-sm panel-type-sm font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                 Template
                             </div>
                             <div className="grid gap-3 sm:grid-cols-2">
@@ -348,23 +348,23 @@ export default function QrDesignModal({
                                             onClick={() =>
                                                 chooseTemplate(item.id)
                                             }
-                                            className={`relative cursor-pointer rounded-2xl border p-4 text-left transition ${
+                                            className={`relative cursor-pointer rounded-2xl panel-radius-card border panel-control-border p-4 text-left transition ${
                                                 selected
                                                     ? "border-brand bg-brand/5 ring-2 ring-brand/15"
-                                                    : "border-gray-200 bg-white hover:border-gray-300"
+                                                    : "border-gray-200 panel-border-standard bg-white hover:border-gray-300"
                                             }`}
                                         >
                                             {selected && (
-                                                <span className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-brand text-[10px] text-white">
+                                                <span className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-brand panel-primary-action text-[10px] text-white">
                                                     <PanelIcon
                                                         icon={LucideCheck}
                                                     />
                                                 </span>
                                             )}
-                                            <div className="pr-8 font-bold text-gray-900">
+                                            <div className="pr-8 font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                                 {item.name}
                                             </div>
-                                            <div className="mt-1 text-xs leading-relaxed text-gray-500">
+                                            <div className="mt-1 text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
                                                 {item.description}
                                             </div>
                                         </button>
@@ -374,25 +374,25 @@ export default function QrDesignModal({
                         </div>
 
                         <div
-                            className={`rounded-2xl border border-gray-200 p-5 ${
+                            className={`rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-5 ${
                                 usesColor
-                                    ? "bg-gray-50"
+                                    ? "bg-gray-50 panel-bg-canvas"
                                     : "bg-white opacity-60"
                             }`}
                         >
                             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                                 <div>
                                     <div
-                                        className={`font-bold ${
+                                        className={`font-bold panel-weight-medium ${
                                             usesColor
-                                                ? "text-gray-900"
-                                                : "text-gray-500"
+                                                ? "text-gray-900 panel-text-primary"
+                                                : "text-gray-500 panel-text-secondary"
                                         }`}
                                     >
                                         Cor do template ·{" "}
                                         {selectedTemplate.name}
                                     </div>
-                                    <div className="mt-1 text-sm text-gray-500">
+                                    <div className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                         {usesColor
                                             ? "Sugestões extraídas da capa e da logo do restaurante."
                                             : "Esse template não usa cor."}
@@ -409,7 +409,7 @@ export default function QrDesignModal({
                                                 }
                                                 aria-label={`Usar cor ${suggested}`}
                                                 title={suggested}
-                                                className={`h-10 w-10 cursor-pointer rounded-full border-4 shadow-sm transition hover:scale-105 ${
+                                                className={`h-10 w-10 cursor-pointer rounded-full border-4 shadow-sm panel-surface-shadow transition hover:scale-105 ${
                                                     color.toLowerCase() ===
                                                     suggested.toLowerCase()
                                                         ? "border-gray-900"
@@ -421,7 +421,7 @@ export default function QrDesignModal({
                                             />
                                         ))}
                                         <label
-                                            className="relative flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-gray-300 bg-white text-gray-500 transition hover:border-brand hover:text-brand"
+                                            className="relative flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-gray-300 panel-border-standard bg-white text-gray-500 panel-text-secondary transition hover:border-brand hover:text-brand"
                                             title="Escolher outra cor"
                                         >
                                             <PanelIcon icon={LucidePlus} />
@@ -441,12 +441,12 @@ export default function QrDesignModal({
                                 )}
                             </div>
                             {usesColor && (
-                                <div className="mt-4 flex items-center gap-3 text-sm text-gray-600">
+                                <div className="mt-4 flex items-center gap-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                     <span
-                                        className="h-6 w-6 rounded-full border border-black/10"
+                                        className="h-6 w-6 rounded-full border panel-control-border border-black/10"
                                         style={{ backgroundColor: color }}
                                     />
-                                    <span className="font-mono font-semibold uppercase">
+                                    <span className="font-mono font-semibold panel-weight-medium uppercase">
                                         {color}
                                     </span>
                                 </div>
@@ -455,22 +455,22 @@ export default function QrDesignModal({
                     </div>
 
                     <div className="order-1 lg:order-2 lg:sticky lg:top-0">
-                        <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 sm:p-5">
+                        <div className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4 sm:p-5">
                             <div className="mb-3 flex items-center justify-between gap-3">
                                 <div>
-                                    <div className="font-bold text-gray-900">
+                                    <div className="font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                         Resultado final
                                     </div>
-                                    <div className="text-xs text-gray-500">
+                                    <div className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                         1080 × 1600 px
                                     </div>
                                 </div>
-                                <div className="text-xs font-semibold text-gray-500">
+                                <div className="text-xs panel-type-xs font-semibold panel-weight-medium text-gray-500 panel-text-secondary">
                                     {selectedTemplate.name}
                                 </div>
                             </div>
 
-                            <div className="mx-auto w-full max-w-[360px] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                            <div className="mx-auto w-full max-w-[360px] overflow-hidden rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white shadow-sm panel-surface-shadow">
                                 {previewUrl ? (
                                     <div className="relative">
                                         <img
@@ -481,13 +481,13 @@ export default function QrDesignModal({
                                             className="block h-auto w-full"
                                         />
                                         {previewLoading && (
-                                            <div className="absolute inset-0 flex items-center justify-center bg-white/55 text-xs font-semibold text-gray-500 backdrop-blur-[1px]">
+                                            <div className="absolute inset-0 flex items-center justify-center bg-white/55 text-xs panel-type-xs font-semibold panel-weight-medium text-gray-500 panel-text-secondary backdrop-blur-[1px]">
                                                 Atualizando…
                                             </div>
                                         )}
                                     </div>
                                 ) : (
-                                    <div className="flex aspect-[27/40] items-center justify-center text-sm text-gray-400">
+                                    <div className="flex aspect-[27/40] items-center justify-center text-sm panel-type-sm text-gray-400">
                                         {previewLoading
                                             ? "Gerando prévia…"
                                             : "Prévia indisponível"}
@@ -499,7 +499,7 @@ export default function QrDesignModal({
                 </div>
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-gray-100 px-5 py-4 sm:px-7 sm:py-5">
+            <div className="flex justify-end gap-3 border-t border-gray-100 panel-border-standard px-5 py-4 sm:px-7 sm:py-5">
                 <Button
                     type="button"
                     variant="secondary"

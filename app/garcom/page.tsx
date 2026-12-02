@@ -311,7 +311,7 @@ export default function GarcomPage() {
 
     if (loading) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-gray-50">
+            <div className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas">
                 <Loader />
             </div>
         );
@@ -319,18 +319,18 @@ export default function GarcomPage() {
 
     if (!restaurant) {
         return (
-            <main className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6">
+            <main className="min-h-screen bg-gray-50 panel-bg-canvas px-4 py-8 sm:px-6">
                 <div className="mx-auto max-w-3xl">
                     <Link
                         href="/painel/mesas"
-                        className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-brand"
+                        className="inline-flex items-center gap-2 text-sm panel-type-sm text-gray-600 panel-text-secondary hover:text-brand"
                     >
                         <PanelIcon icon={LucideArrowLeft} />
                         Voltar para painel
                     </Link>
                     {error && (
-                        <Card className="mt-6 border border-gray-200 text-center shadow-sm">
-                            <p className="text-sm text-gray-600">{error}</p>
+                        <Card className="mt-6 border panel-control-border border-gray-200 panel-border-standard text-center shadow-sm panel-surface-shadow">
+                            <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">{error}</p>
                         </Card>
                     )}
                 </div>
@@ -339,11 +339,11 @@ export default function GarcomPage() {
     }
 
     return (
-        <main className="min-h-screen bg-gray-50 px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
+        <main className="min-h-screen bg-gray-50 panel-bg-canvas px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
             <div className="mx-auto max-w-6xl">
                 <Link
                     href="/painel/mesas"
-                    className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-brand"
+                    className="inline-flex items-center gap-2 text-sm panel-type-sm text-gray-600 panel-text-secondary hover:text-brand"
                 >
                     <PanelIcon icon={LucideArrowLeft} />
                     Voltar para painel
@@ -351,8 +351,8 @@ export default function GarcomPage() {
 
                 <div className="mb-6 mt-5">
                     <div className="flex flex-wrap items-center gap-3">
-                        <h1 className="flex items-center gap-3 text-3xl font-bold text-gray-900">
-                            <PanelIcon icon={LucideConciergeBell} className="text-brand" />
+                        <h1 className="flex items-center gap-3 text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
+                            <PanelIcon icon={LucideConciergeBell} className="text-brand panel-accent" />
                             Garçom
                         </h1>
                         <button
@@ -360,30 +360,30 @@ export default function GarcomPage() {
                             onClick={() => void copyWaiterLink()}
                             aria-label="Copiar link do painel garçom"
                             title="Copiar link"
-                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand"
+                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand"
                         >
                             <PanelIcon icon={LucideLink} />
                         </button>
                         {linkCopied && (
-                            <span className="text-sm font-medium text-brand">
+                            <span className="text-sm panel-type-sm font-medium text-brand panel-accent">
                                 Link copiado
                             </span>
                         )}
                     </div>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         {restaurant.name || "Restaurante"}
                     </p>
                 </div>
 
                 {error && (
-                    <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <div className="mb-5 rounded-lg panel-radius-card border panel-control-border border-red-200 bg-red-50 px-4 py-3 text-sm panel-type-sm text-red-700">
                         {error}
                     </div>
                 )}
 
                 {tables.length === 0 ? (
-                    <Card className="border border-gray-200 text-center shadow-sm">
-                        <div className="py-8 text-sm text-gray-500">
+                    <Card className="border panel-control-border border-gray-200 panel-border-standard text-center shadow-sm panel-surface-shadow">
+                        <div className="py-8 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Nenhuma mesa cadastrada.
                         </div>
                     </Card>
@@ -395,18 +395,18 @@ export default function GarcomPage() {
                             return (
                                 <Card
                                     key={table.id}
-                                    className="flex flex-col border border-gray-200 shadow-sm"
+                                    className="flex flex-col border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow"
                                 >
                                     <div className="flex items-center justify-between gap-3 pb-4">
                                         <div className="flex min-w-0 items-center gap-3">
-                                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+                                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-brand/10 text-brand panel-accent">
                                                 <PanelIcon icon={LucideArmchair} />
                                             </span>
                                             <div className="min-w-0">
-                                                <h2 className="truncate font-bold text-gray-900">
+                                                <h2 className="truncate font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                                     {table.name}
                                                 </h2>
-                                                <p className="text-xs text-gray-500">
+                                                <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                     {tableOrders.length === 0
                                                         ? "Sem pedidos em aberto"
                                                         : `${tableOrders.length} ${
@@ -421,7 +421,7 @@ export default function GarcomPage() {
 
                                     <div className="flex-1 py-4">
                                         {tableOrders.length === 0 ? (
-                                            <p className="py-3 text-center text-sm text-gray-400">
+                                            <p className="py-3 text-center text-sm panel-type-sm text-gray-400">
                                                 Nenhum pedido nesta mesa.
                                             </p>
                                         ) : (
@@ -429,32 +429,32 @@ export default function GarcomPage() {
                                                 {tableOrders.map((order) => (
                                                     <div
                                                         key={order.id}
-                                                        className="rounded-lg border border-gray-200 bg-white p-3"
+                                                        className="rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-3"
                                                     >
                                                         <div className="flex items-start justify-between gap-3">
                                                             <div className="min-w-0">
                                                                 <div className="flex flex-wrap items-center gap-2">
-                                                                    <span className="text-sm font-bold text-gray-900">
+                                                                    <span className="text-sm panel-type-sm font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                                                         #{order.display_id || order.id.slice(0, 4)}
                                                                     </span>
                                                                     <span
-                                                                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusClasses(
+                                                                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold panel-weight-medium ${statusClasses(
                                                                             order.status
                                                                         )}`}
                                                                     >
                                                                         {STATUS_LABELS[order.status] || order.status}
                                                                     </span>
                                                                 </div>
-                                                                <p className="mt-1 truncate text-sm text-gray-700">
+                                                                <p className="mt-1 truncate text-sm panel-type-sm text-gray-700">
                                                                     {order.customer_name || "Cliente"}
                                                                 </p>
                                                             </div>
                                                             <div className="flex shrink-0 items-start gap-2">
                                                                 <div className="text-right">
-                                                                    <p className="text-sm font-semibold text-gray-900">
+                                                                    <p className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                                         {formatMoney(order.total_cents)}
                                                                     </p>
-                                                                    <p className="mt-1 text-xs text-gray-400">
+                                                                    <p className="mt-1 text-xs panel-type-xs text-gray-400">
                                                                         {formatTime(order.created_at)}
                                                                     </p>
                                                                 </div>
@@ -485,21 +485,21 @@ export default function GarcomPage() {
                                                         </div>
 
                                                         {order.order_items?.length > 0 && (
-                                                            <div className="mt-3 space-y-2 border-t border-gray-100 pt-3">
+                                                            <div className="mt-3 space-y-2 border-t border-gray-100 panel-border-standard pt-3">
                                                                 {order.order_items.map((item, index) => (
                                                                     <div
                                                                         key={`${order.id}-item-${index}`}
-                                                                        className="flex min-w-0 items-start justify-between gap-3 text-sm"
+                                                                        className="flex min-w-0 items-start justify-between gap-3 text-sm panel-type-sm"
                                                                     >
                                                                         <div className="flex min-w-0 gap-2">
-                                                                            <span className="shrink-0 font-bold text-gray-900">
+                                                                            <span className="shrink-0 font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                                                                 {item.quantity}x
                                                                             </span>
                                                                             <span className="min-w-0 break-words text-gray-700">
                                                                                 {item.name}
                                                                             </span>
                                                                         </div>
-                                                                        <span className="shrink-0 whitespace-nowrap text-gray-500">
+                                                                        <span className="shrink-0 whitespace-nowrap text-gray-500 panel-text-secondary">
                                                                             {formatMoney(item.price_cents * item.quantity)}
                                                                         </span>
                                                                     </div>

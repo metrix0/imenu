@@ -159,22 +159,22 @@ export default function CreditPurchaseCalculator({
       <ModalFlowStep key="selection" reverse animate={navigated}>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white">
     <header className="shrink-0 border-b border-[#e2e5e9] px-6 py-5 sm:px-8">
-      <h2 className="text-xl font-semibold text-[#1d1d1d]">Recarregar créditos</h2>
+      <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-[#1d1d1d]">Recarregar créditos</h2>
     </header>
 
     {loading ? (
       <div className="flex min-h-0 flex-1 items-center justify-center"><Loader /></div>
     ) : error || calculation.error || !prices || !quote ? (
       <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-        <p role="alert" className="text-sm text-red-600">{error || calculation.error || "Preços indisponíveis."}</p>
+        <p role="alert" className="text-sm panel-type-sm text-red-600">{error || calculation.error || "Preços indisponíveis."}</p>
       </div>
     ) : (
       <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-12 px-6 py-10 sm:px-8 md:py-14">
           <section aria-label="Tokens" className="space-y-4">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-base font-semibold text-[#1d1d1d]">Tokens</h3>
-              <span className="text-lg font-semibold tabular-nums text-[#1d1d1d]">
+              <h3 className="text-base panel-type-base font-semibold panel-weight-medium text-[#1d1d1d]">Tokens</h3>
+              <span className="text-lg panel-type-lg font-semibold panel-weight-medium tabular-nums text-[#1d1d1d]">
                 {count(selectedInput)}
               </span>
             </div>
@@ -189,10 +189,10 @@ export default function CreditPurchaseCalculator({
               className={styles.range}
               style={{ "--range-progress": `${prices.rates.maxInputTokens ? selectedInput / prices.rates.maxInputTokens * 100 : 0}%` } as CSSProperties}
             />
-            <div className="flex items-center justify-between text-xs text-[#626973]">
+            <div className="flex items-center justify-between text-xs panel-type-xs text-[#626973]">
               <span>0</span><span>{count(prices.rates.maxInputTokens)}</span>
             </div>
-            <div className="flex items-center justify-between text-sm text-[#626973]">
+            <div className="flex items-center justify-between text-sm panel-type-sm text-[#626973]">
               <span>Saída incluída</span>
               <span className="font-medium tabular-nums text-[#1d1d1d]">{count(quote.outputAllowanceTokens)}</span>
             </div>
@@ -200,8 +200,8 @@ export default function CreditPurchaseCalculator({
 
           <section aria-label="Imagens" className="space-y-4">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-base font-semibold text-[#1d1d1d]">Imagens</h3>
-              <span className="text-lg font-semibold tabular-nums text-[#1d1d1d]">{count(selectedImages)}</span>
+              <h3 className="text-base panel-type-base font-semibold panel-weight-medium text-[#1d1d1d]">Imagens</h3>
+              <span className="text-lg panel-type-lg font-semibold panel-weight-medium tabular-nums text-[#1d1d1d]">{count(selectedImages)}</span>
             </div>
             <input
               type="range"
@@ -214,23 +214,23 @@ export default function CreditPurchaseCalculator({
               className={styles.range}
               style={{ "--range-progress": `${prices.rates.maxImages ? selectedImages / prices.rates.maxImages * 100 : 0}%` } as CSSProperties}
             />
-            <div className="flex items-center justify-between text-xs text-[#626973]">
+            <div className="flex items-center justify-between text-xs panel-type-xs text-[#626973]">
               <span>0</span><span>{count(prices.rates.maxImages)}</span>
             </div>
           </section>
         </div>
 
         <aside className="border-t border-[#e2e5e9] bg-[#f7f8fa] px-6 py-8 sm:px-8 md:border-l md:border-t-0">
-          <h3 className="text-base font-semibold text-[#1d1d1d]">Resumo</h3>
-          <div className="mt-7 space-y-4 text-sm">
+          <h3 className="text-base panel-type-base font-semibold panel-weight-medium text-[#1d1d1d]">Resumo</h3>
+          <div className="mt-7 space-y-4 text-sm panel-type-sm">
             <div className="flex justify-between gap-3 text-[#626973]">
               <span>Tokens</span><span className="tabular-nums text-[#1d1d1d]">{brl(tokenCents)}</span>
             </div>
             <div className="flex justify-between gap-3 text-[#626973]">
               <span>Imagens</span><span className="tabular-nums text-[#1d1d1d]">{brl(imageCents)}</span>
             </div>
-            <div className="flex items-center justify-between border-t border-[#e2e5e9] pt-4 font-semibold text-[#1d1d1d]">
-              <span>Total</span><span className="text-xl tabular-nums">{brl(priceCents)}</span>
+            <div className="flex items-center justify-between border-t border-[#e2e5e9] pt-4 font-semibold panel-weight-medium text-[#1d1d1d]">
+              <span>Total</span><span className="text-xl panel-type-xl tabular-nums">{brl(priceCents)}</span>
             </div>
           </div>
         </aside>

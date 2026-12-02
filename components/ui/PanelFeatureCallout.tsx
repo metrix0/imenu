@@ -47,24 +47,24 @@ export default function PanelFeatureCallout({ feature }: { feature: keyof typeof
         <Card className="overflow-hidden border-brand/20 bg-brand/5">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-start gap-4">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-xl text-brand shadow-sm">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-white text-xl panel-type-xl text-brand panel-accent shadow-sm panel-surface-shadow">
                         <PanelIcon icon={icon} />
                     </span>
                     <div className="min-w-0 max-w-2xl">
-                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">
+                        <p className="text-xs panel-type-xs font-semibold panel-weight-medium uppercase tracking-[0.16em] text-brand panel-accent">
                             {label}
                         </p>
-                        <h2 className="mt-1 text-lg font-bold text-gray-900 2xl:text-xl">
+                        <h2 className="mt-1 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-xl">
                             {title}
                         </h2>
-                        <p className="mt-1 text-sm leading-6 text-gray-600 2xl:text-base">
+                        <p className="mt-1 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary 2xl:text-base">
                             {description}
                         </p>
                     </div>
                 </div>
                 <Link
                     href={href}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:brightness-95"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl panel-radius-card bg-brand panel-primary-action px-5 py-3 text-sm panel-type-sm font-semibold panel-weight-medium text-white transition hover:brightness-95"
                 >
                     {action}
                     <PanelIcon icon={LucideArrowRight} />

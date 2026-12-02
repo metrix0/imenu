@@ -34,9 +34,9 @@ function CenteredMessage({
     return (
         <main className="flex min-h-screen items-center justify-center bg-[#f7f8fa] p-6 text-center">
             <div className="max-w-md">
-                <h1 className="text-xl font-semibold text-[#1d1d1d]">{title}</h1>
+                <h1 className="text-xl panel-type-xl font-semibold panel-weight-medium text-[#1d1d1d]">{title}</h1>
                 {description && (
-                    <p className="mt-2 text-sm leading-6 text-[#626973]">
+                    <p className="mt-2 text-sm panel-type-sm leading-6 text-[#626973]">
                         {description}
                     </p>
                 )}
@@ -398,13 +398,13 @@ export default function CannonnadePage() {
             <div className="mx-auto max-w-[1800px]">
                 <header className="mb-5 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
                     <div>
-                        <p className="text-sm font-medium text-brand">
+                        <p className="text-sm panel-type-sm font-medium text-brand panel-accent">
                             /dev/cannonnade
                         </p>
-                        <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
+                        <h1 className="mt-1 text-3xl panel-type-3xl font-semibold panel-weight-medium tracking-tight sm:text-4xl">
                             CANNONNADE
                         </h1>
-                        <p className="mt-2 max-w-3xl text-sm leading-6 text-[#626973]">
+                        <p className="mt-2 max-w-3xl text-sm panel-type-sm leading-6 text-[#626973]">
                             Penetração do iMenu por município em{" "}
                             {scope === "br" ? "todo o Brasil" : "Pernambuco"}.
                             Aliança é a cidade de referência para expansão.
@@ -412,7 +412,7 @@ export default function CannonnadePage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex rounded-[10px] border border-[#e2e5e9] bg-white p-1">
+                        <div className="flex rounded-[10px] border panel-control-border border-[#e2e5e9] bg-white p-1">
                             <Button
                                 variant="secondary"
                                 aria-pressed={scope === "pe"}
@@ -438,7 +438,7 @@ export default function CannonnadePage() {
                                 Brasil
                             </Button>
                         </div>
-                        <div className="flex rounded-[10px] border border-[#e2e5e9] bg-white p-1">
+                        <div className="flex rounded-[10px] border panel-control-border border-[#e2e5e9] bg-white p-1">
                             <Button
                                 variant="secondary"
                                 aria-pressed={mode === "absolute"}
@@ -471,10 +471,10 @@ export default function CannonnadePage() {
                     </div>
                 </header>
 
-                <section className="overflow-hidden rounded-[10px] border border-[#e2e5e9] bg-white lg:grid lg:min-h-[calc(100dvh-180px)] lg:grid-cols-[minmax(0,1fr)_360px]">
+                <section className="overflow-hidden rounded-[10px] border panel-control-border border-[#e2e5e9] bg-white lg:grid lg:min-h-[calc(100dvh-180px)] lg:grid-cols-[minmax(0,1fr)_360px]">
                     <div className="relative h-[68dvh] min-h-[520px] overflow-hidden bg-[#f1f3f5] lg:h-auto lg:min-h-0">
-                        <div className="pointer-events-none absolute left-4 top-4 z-10 max-w-[calc(100%-8rem)] rounded-[8px] border border-[#e2e5e9] bg-white/95 px-3 py-2 shadow-sm backdrop-blur">
-                            <p className="text-xs font-medium text-[#1d1d1d]">
+                        <div className="pointer-events-none absolute left-4 top-4 z-10 max-w-[calc(100%-8rem)] rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white/95 px-3 py-2 shadow-sm panel-surface-shadow backdrop-blur">
+                            <p className="text-xs panel-type-xs font-medium text-[#1d1d1d]">
                                 {mode === "absolute"
                                     ? data.metric.absolute
                                     : data.metric.relative}
@@ -491,7 +491,7 @@ export default function CannonnadePage() {
                                 type="button"
                                 aria-label="Aumentar zoom"
                                 onClick={() => zoom(0.78)}
-                                className="grid h-10 w-10 cursor-pointer place-items-center rounded-[8px] border border-[#e2e5e9] bg-white text-[#1d1d1d] shadow-sm transition-colors hover:bg-[#f7f8fa]"
+                                className="grid h-10 w-10 cursor-pointer place-items-center rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white text-[#1d1d1d] shadow-sm panel-surface-shadow transition-colors hover:bg-[#f7f8fa]"
                             >
                                 <Plus size={17} />
                             </button>
@@ -499,7 +499,7 @@ export default function CannonnadePage() {
                                 type="button"
                                 aria-label="Diminuir zoom"
                                 onClick={() => zoom(1.28)}
-                                className="grid h-10 w-10 cursor-pointer place-items-center rounded-[8px] border border-[#e2e5e9] bg-white text-[#1d1d1d] shadow-sm transition-colors hover:bg-[#f7f8fa]"
+                                className="grid h-10 w-10 cursor-pointer place-items-center rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white text-[#1d1d1d] shadow-sm panel-surface-shadow transition-colors hover:bg-[#f7f8fa]"
                             >
                                 <Minus size={17} />
                             </button>
@@ -507,7 +507,7 @@ export default function CannonnadePage() {
                                 type="button"
                                 aria-label="Redefinir mapa"
                                 onClick={() => setViewBox(baseViewBox)}
-                                className="grid h-10 w-10 cursor-pointer place-items-center rounded-[8px] border border-[#e2e5e9] bg-white text-[#1d1d1d] shadow-sm transition-colors hover:bg-[#f7f8fa]"
+                                className="grid h-10 w-10 cursor-pointer place-items-center rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white text-[#1d1d1d] shadow-sm panel-surface-shadow transition-colors hover:bg-[#f7f8fa]"
                             >
                                 <RotateCcw size={16} />
                             </button>
@@ -593,7 +593,7 @@ export default function CannonnadePage() {
 
                         {hoveredCity && hover && (
                             <div
-                                className="pointer-events-none absolute z-30 min-w-44 -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-[8px] border border-[#e2e5e9] bg-white px-3 py-2 text-xs shadow-lg"
+                                className="pointer-events-none absolute z-30 min-w-44 -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white px-3 py-2 text-xs panel-type-xs shadow-lg panel-surface-shadow"
                                 style={{
                                     left: Math.max(90, hover.x),
                                     top: Math.max(80, hover.y),
@@ -612,7 +612,7 @@ export default function CannonnadePage() {
                             </div>
                         )}
 
-                        <div className="absolute bottom-4 left-4 z-10 rounded-[8px] border border-[#e2e5e9] bg-white/95 px-3 py-2 text-[11px] text-[#626973] shadow-sm backdrop-blur">
+                        <div className="absolute bottom-4 left-4 z-10 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white/95 px-3 py-2 text-[11px] text-[#626973] shadow-sm panel-surface-shadow backdrop-blur">
                             <div className="mb-1.5 flex items-center justify-between gap-8">
                                 <span>0</span>
                                 <span>maior densidade</span>
@@ -622,7 +622,7 @@ export default function CannonnadePage() {
                                     (opacity) => (
                                         <span
                                             key={opacity}
-                                            className="flex-1 bg-brand"
+                                            className="flex-1 bg-brand panel-primary-action"
                                             style={{ opacity }}
                                         />
                                     )
@@ -635,7 +635,7 @@ export default function CannonnadePage() {
                         {selectedCity ? (
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <h2 className="text-2xl font-semibold">
+                                    <h2 className="text-2xl panel-type-2xl font-semibold panel-weight-medium">
                                         {selectedCity.name}
                                     </h2>
                                     {selectedCity.code ===
@@ -645,7 +645,7 @@ export default function CannonnadePage() {
                                         </span>
                                     )}
                                 </div>
-                                <p className="mt-1 text-xs text-[#626973]">
+                                <p className="mt-1 text-xs panel-type-xs text-[#626973]">
 {scope === "br" ? `${selectedCity.state} · ` : ""}
                                     {integer(selectedCity.population)} habitantes
                                     {data.populationYear
@@ -659,7 +659,7 @@ export default function CannonnadePage() {
                                             <Store size={13} />
                                             iMenu
                                         </dt>
-                                        <dd className="mt-1 text-2xl font-semibold tabular-nums">
+                                        <dd className="mt-1 text-2xl panel-type-2xl font-semibold panel-weight-medium tabular-nums">
                                             {selectedCity.restaurants}
                                         </dd>
                                     </div>
@@ -668,7 +668,7 @@ export default function CannonnadePage() {
                                             <UsersRound size={13} />
                                             Por 10 mil
                                         </dt>
-                                        <dd className="mt-1 text-2xl font-semibold tabular-nums">
+                                        <dd className="mt-1 text-2xl panel-type-2xl font-semibold panel-weight-medium tabular-nums">
                                             {decimal(
                                                 selectedCity.relativeDensity
                                             )}
@@ -679,7 +679,7 @@ export default function CannonnadePage() {
                                             <Activity size={13} />
                                             Ativos 30d
                                         </dt>
-                                        <dd className="mt-1 text-2xl font-semibold tabular-nums">
+                                        <dd className="mt-1 text-2xl panel-type-2xl font-semibold panel-weight-medium tabular-nums">
                                             {selectedCity.active30d}
                                         </dd>
                                     </div>
@@ -687,7 +687,7 @@ export default function CannonnadePage() {
                                         <dt className="text-[11px] text-[#626973]">
                                             GMV 30d
                                         </dt>
-                                        <dd className="mt-1 text-lg font-semibold tabular-nums">
+                                        <dd className="mt-1 text-lg panel-type-lg font-semibold panel-weight-medium tabular-nums">
                                             {money(
                                                 selectedCity.gmv30dCents
                                             )}
@@ -697,14 +697,14 @@ export default function CannonnadePage() {
 
                                 <div className="mt-6 border-t border-[#e2e5e9] pt-5">
                                     {selectedMerchant && (
-                                        <div className="mb-4 rounded-[8px] border border-green-200 bg-green-50 p-3">
+                                        <div className="mb-4 rounded-[8px] border panel-control-border border-green-200 bg-green-50 p-3">
                                             <p className="text-[11px] font-medium text-green-800">
                                                 Restaurante selecionado
                                             </p>
-                                            <p className="mt-1 text-sm font-medium text-[#1d1d1d]">
+                                            <p className="mt-1 text-sm panel-type-sm font-medium text-[#1d1d1d]">
                                                 {selectedMerchant.name}
                                             </p>
-                                            <p className="mt-1 text-xs text-[#626973]">
+                                            <p className="mt-1 text-xs panel-type-xs text-[#626973]">
                                                 {selectedMerchant.orders30d} pedidos ·{" "}
                                                 {money(selectedMerchant.gmv30dCents)} nos últimos 30 dias
                                             </p>
@@ -713,7 +713,7 @@ export default function CannonnadePage() {
                                                     href={`https://imenuapp.com.br/${selectedMerchant.slug}`}
                                                     target="_blank"
                                                     rel="noreferrer"
-                                                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline"
+                                                    className="mt-3 inline-flex items-center gap-1.5 text-xs panel-type-xs font-medium text-brand panel-accent hover:underline"
                                                 >
                                                     Abrir cardápio
                                                     <ExternalLink size={13} />
@@ -722,10 +722,10 @@ export default function CannonnadePage() {
                                         </div>
                                     )}
                                     <div className="flex items-center justify-between gap-3">
-                                        <h3 className="text-sm font-medium">
+                                        <h3 className="text-sm panel-type-sm font-medium">
                                             Restaurantes iMenu
                                         </h3>
-                                        <span className="text-xs text-[#626973]">
+                                        <span className="text-xs panel-type-xs text-[#626973]">
                                             {selectedCity.orders30d} pedidos /
                                             30d
                                         </span>
@@ -738,7 +738,7 @@ export default function CannonnadePage() {
                                                 .map((merchant) => (
                                                     <div
                                                         key={merchant.id}
-                                                        className={`flex items-center gap-2 rounded-[8px] border transition-colors ${
+                                                        className={`flex items-center gap-2 rounded-[8px] border panel-control-border transition-colors ${
                                                             selectedMerchantId === merchant.id
                                                                 ? "border-green-200 bg-green-50"
                                                                 : "border-[#e2e5e9] bg-white hover:bg-[#f7f8fa]"
@@ -753,7 +753,7 @@ export default function CannonnadePage() {
                                                             }
                                                             className="min-w-0 flex-1 cursor-pointer px-3 py-2.5 text-left"
                                                         >
-                                                            <p className="truncate text-sm font-medium">
+                                                            <p className="truncate text-sm panel-type-sm font-medium">
                                                                 {merchant.name}
                                                             </p>
                                                             <p className="mt-0.5 text-[11px] text-[#626973]">
@@ -769,7 +769,7 @@ export default function CannonnadePage() {
                                                                 target="_blank"
                                                                 rel="noreferrer"
                                                                 aria-label={`Abrir cardápio de ${merchant.name}`}
-                                                                className="mr-2 grid h-8 w-8 shrink-0 place-items-center rounded-[8px] text-brand transition-colors hover:bg-orange-50"
+                                                                className="mr-2 grid h-8 w-8 shrink-0 place-items-center rounded-[8px] text-brand panel-accent transition-colors hover:bg-orange-50"
                                                             >
                                                                 <ExternalLink size={14} />
                                                             </a>
@@ -778,7 +778,7 @@ export default function CannonnadePage() {
                                                 ))}
                                         </div>
                                     ) : (
-                                        <p className="mt-3 rounded-[8px] bg-[#f7f8fa] p-4 text-sm leading-6 text-[#626973]">
+                                        <p className="mt-3 rounded-[8px] bg-[#f7f8fa] p-4 text-sm panel-type-sm leading-6 text-[#626973]">
                                             Nenhum restaurante com cadastro
                                             concluído nesta cidade.
                                         </p>
@@ -794,7 +794,7 @@ export default function CannonnadePage() {
                                 </p>
                             </div>
                         ) : (
-                            <p className="text-sm text-[#626973]">
+                            <p className="text-sm panel-type-sm text-[#626973]">
                                 Clique em um município para ver os detalhes.
                             </p>
                         )}

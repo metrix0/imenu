@@ -258,16 +258,6 @@
 }
 
 @media (min-width: 1536px) {
-    /* Let every dashboard page use the extra Full HD width while keeping
-       the existing 1366px desktop layout untouched. */
-    .panel-mobile-content {
-        padding: 2.5rem !important;
-    }
-
-    .panel-mobile-content > div {
-        max-width: 100rem !important;
-    }
-
     .panel-mobile-content .max-w-7xl:not([class*="2xl:max-w-"]) {
         max-width: 96rem;
     }

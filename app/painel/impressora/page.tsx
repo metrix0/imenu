@@ -176,18 +176,18 @@ export default function ImpressoraPage() {
                     description="Ative para enviar os pedidos ao iMenu Impressora. Ao baixar o aplicativo, esta opção é ativada automaticamente."
                     className="mb-6"
                 />
-                {settingsError && <p role="alert" className="mb-6 text-sm text-red-700">{settingsError}</p>}
+                {settingsError && <p role="alert" className="mb-6 text-sm panel-type-sm text-red-700">{settingsError}</p>}
 
                 {/* Main Card */}
-                <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+                <div className="bg-white border panel-control-border border-gray-200 panel-border-standard rounded-2xl panel-radius-card shadow-sm panel-surface-shadow overflow-hidden">
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-0">
                         {/* Left */}
                         <div className="p-5 sm:p-8 lg:p-10 flex flex-col justify-center">
-                            <h2 className="text-xl sm:text-2xl font-extrabold text-gray-900 mb-4">
+                            <h2 className="text-xl panel-type-xl sm:text-2xl font-extrabold panel-weight-medium text-gray-900 panel-text-primary mb-4">
                                 Baixe o aplicativo de impressão
                             </h2>
 
-                            <p className="text-gray-500 leading-relaxed mb-6">
+                            <p className="text-gray-500 panel-text-secondary leading-relaxed mb-6">
                                 Instale o programa no computador conectado à impressora do restaurante.
                                 Depois, faça login, selecione a impressora e os pedidos começarão a ser
                                 impressos automaticamente.
@@ -195,17 +195,17 @@ export default function ImpressoraPage() {
 
                             <div className="space-y-3 mb-8">
                                 <div className="flex items-start gap-3 text-gray-700">
-                                    <PanelIcon icon={LucideCircleCheck} className="text-brand mt-1 shrink-0" />
+                                    <PanelIcon icon={LucideCircleCheck} className="text-brand panel-accent mt-1 shrink-0" />
                                     <span>Funciona com impressoras Bluetooth, USB e rede/Wi-Fi.</span>
                                 </div>
 
                                 <div className="flex items-start gap-3 text-gray-700">
-                                    <PanelIcon icon={LucideCircleCheck} className="text-brand mt-1 shrink-0" />
+                                    <PanelIcon icon={LucideCircleCheck} className="text-brand panel-accent mt-1 shrink-0" />
                                     <span>Computador e Laptop.</span>
                                 </div>
 
                                 <div className="flex items-start gap-3 text-gray-700">
-                                    <PanelIcon icon={LucideCircleCheck} className="text-brand mt-1 shrink-0" />
+                                    <PanelIcon icon={LucideCircleCheck} className="text-brand panel-accent mt-1 shrink-0" />
                                     <span>Impressão automática dos novos pedidos.</span>
                                 </div>
                             </div>
@@ -216,7 +216,7 @@ export default function ImpressoraPage() {
                                 download
                                 onClick={(event) => { void downloadPrinter(event); }}
                                 aria-disabled={!selectedRelease || !settingsReady || saving}
-                                className={`inline-flex w-full sm:w-fit items-center justify-center gap-2 bg-brand text-white px-6 py-3 rounded-xl font-semibold hover:bg-brand/90 transition ${
+                                className={`inline-flex w-full sm:w-fit items-center justify-center gap-2 bg-brand panel-primary-action text-white px-6 py-3 rounded-xl panel-radius-card font-semibold panel-weight-medium hover:bg-brand/90 transition ${
                                     selectedRelease && settingsReady && !saving ? "" : "pointer-events-none opacity-60"
                                 }`}
                             >
@@ -224,20 +224,20 @@ export default function ImpressoraPage() {
                                 Baixar iMenu Impressora
                             </a>
 
-                            <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                            <div className="mt-4 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-4 py-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                 <div className="flex flex-wrap gap-x-5 gap-y-1">
                                     <span>
-                                        <span className="font-semibold text-gray-800">Versão:</span>{" "}
+                                        <span className="font-semibold panel-weight-medium text-gray-800 panel-text-primary">Versão:</span>{" "}
                                         {selectedRelease?.version || ""}
                                     </span>
                                     <span>
-                                        <span className="font-semibold text-gray-800">Atualizado em:</span>{" "}
+                                        <span className="font-semibold panel-weight-medium text-gray-800 panel-text-primary">Atualizado em:</span>{" "}
                                         {selectedRelease ? formatUpdatedAt(selectedRelease.updatedAt) : ""}
                                     </span>
                                 </div>
                             </div>
 
-                            <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                            <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs panel-type-xs">
                                 <p className="text-gray-400">
                                     {useLegacyRelease
                                         ? "Compatível com Windows 7, 8 e 8.1."
@@ -249,7 +249,7 @@ export default function ImpressoraPage() {
                                         download
                                         onClick={(event) => { void downloadPrinter(event); }}
                                         aria-disabled={!settingsReady || saving}
-                                        className={`w-fit font-medium text-brand hover:underline ${settingsReady && !saving ? "" : "pointer-events-none opacity-60"}`}
+                                        className={`w-fit font-medium text-brand panel-accent hover:underline ${settingsReady && !saving ? "" : "pointer-events-none opacity-60"}`}
                                     >
                                         Windows 7, 8 ou 8.1? Baixar versão compatível
                                     </a>
@@ -258,8 +258,8 @@ export default function ImpressoraPage() {
                         </div>
 
                         {/* Right */}
-                        <div className="bg-gray-50 border-t lg:border-t-0 lg:border-l border-gray-100 p-5 sm:p-8 lg:p-10 flex items-center justify-center">
-                            <div className="relative w-full max-w-md aspect-[4/3] rounded-2xl overflow-hidden border border-gray-200 bg-white shadow-sm">
+                        <div className="bg-gray-50 panel-bg-canvas border-t lg:border-t-0 lg:border-l border-gray-100 panel-border-standard p-5 sm:p-8 lg:p-10 flex items-center justify-center">
+                            <div className="relative w-full max-w-md aspect-[4/3] rounded-2xl panel-radius-card overflow-hidden border panel-control-border border-gray-200 panel-border-standard bg-white shadow-sm panel-surface-shadow">
                                 <Image
                                     src="/images/printerpreview.png"
                                     alt="Prévia do sistema iMenu Impressora"
@@ -272,12 +272,12 @@ export default function ImpressoraPage() {
                 </div>
 
                 {/* Small instructions */}
-                <div className="mt-6 bg-white border border-gray-200 rounded-2xl p-5 sm:p-6 shadow-sm">
-                    <h3 className="font-bold text-gray-900 mb-3">
+                <div className="mt-6 bg-white border panel-control-border border-gray-200 panel-border-standard rounded-2xl panel-radius-card p-5 sm:p-6 shadow-sm panel-surface-shadow">
+                    <h3 className="font-bold panel-weight-medium text-gray-900 panel-text-primary mb-3">
                         Como usar
                     </h3>
 
-                    <ol className="list-decimal list-inside text-gray-600 space-y-2">
+                    <ol className="list-decimal list-inside text-gray-600 panel-text-secondary space-y-2">
                         <li>Baixe e instale o aplicativo no computador do restaurante.</li>
                         <li>Abra o iMenu Impressora e entre com o login do restaurante.</li>
                         <li>Clique em detectar impressoras e escolha a impressora correta.</li>

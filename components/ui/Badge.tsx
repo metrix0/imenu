@@ -27,7 +27,7 @@ type BadgeProps = React.HTMLAttributes<HTMLSpanElement> & {
 
 const variants: Record<BadgeVariant, string> = {
     brand: "bg-white !text-brand ring-brand/25",
-    neutral: "bg-gray-50 !text-gray-600 ring-gray-200",
+    neutral: "bg-gray-50 panel-bg-canvas !text-gray-600 ring-gray-200",
     success: "bg-green-50 !text-green-700 ring-green-200",
     warning: "bg-yellow-50 !text-yellow-700 ring-yellow-200",
     notRecommended: "bg-yellow-50 !text-yellow-700 ring-yellow-200",
@@ -39,12 +39,12 @@ const variants: Record<BadgeVariant, string> = {
 
 const modes: Record<BadgeMode, string> = {
     default:
-        "inline-flex shrink-0 items-center align-middle rounded-full px-2 py-1 !text-[11px] leading-none font-semibold",
-    pill: "inline-flex shrink-0 items-center justify-center align-middle rounded-full px-1.5 pt-[3px] pb-px !text-[9px] leading-none font-semibold tracking-wide",
-    page: "inline-flex shrink-0 items-center gap-1.5 align-middle rounded-md px-2.5 py-1.5 !text-[12px] leading-none font-medium",
+        "inline-flex shrink-0 items-center align-middle rounded-full px-2 py-1 !text-[11px] leading-none font-semibold panel-weight-medium",
+    pill: "inline-flex shrink-0 items-center justify-center align-middle rounded-full px-1.5 pt-[3px] pb-px !text-[9px] leading-none font-semibold panel-weight-medium tracking-wide",
+    page: "inline-flex shrink-0 items-center gap-1.5 align-middle rounded-md panel-control-radius px-2.5 py-1.5 !text-[12px] leading-none font-medium",
 };
 
-const presetBase = "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium";
+const presetBase = "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs panel-type-xs font-medium";
 
 const presets = {
     plusIncluded: {

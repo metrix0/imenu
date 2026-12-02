@@ -65,13 +65,13 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
         })?.label
         : null;
     return <div data-ui="field" className={iconOnly ? "flex shrink-0" : "flex min-w-0 flex-col gap-1.5"}>
-        <span data-ui="field-label" className={iconOnly || !showLabel ? "sr-only" : "block text-xs font-medium leading-[18px] text-[#1d1d1d]"}>{label}</span>
+        <span data-ui="field-label" className={iconOnly || !showLabel ? "sr-only" : "block text-xs panel-type-xs font-medium leading-[18px] text-[#1d1d1d]"}>{label}</span>
         <button ref={trigger} type="button" data-ui="dropdown-trigger" aria-label={`Selecionar ${label.toLowerCase()}`} aria-haspopup="dialog" aria-expanded={open}
             aria-pressed={iconOnly ? active : undefined}
             className={iconOnly
-                ? `flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-50 ${active ? "bg-[#f1f3f5] text-gray-900" : ""}`
-                : "flex h-11 w-full cursor-pointer items-center gap-3 rounded-[8px] border border-[#e2e5e9] bg-white px-3 text-left text-sm font-normal text-[#1d1d1d] outline-none transition-[border-color,background-color] duration-150 focus-visible:!outline-none"} onClick={toggle}>
-            <CalendarDays size={14} className={iconOnly ? "shrink-0" : "shrink-0 text-gray-500"} />
+                ? `flex h-8 w-8 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary transition-colors hover:bg-gray-50 ${active ? "bg-[#f1f3f5] text-gray-900 panel-text-primary" : ""}`
+                : "flex h-11 w-full cursor-pointer items-center gap-3 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white px-3 text-left text-sm panel-type-sm font-normal text-[#1d1d1d] outline-none transition-[border-color,background-color] duration-150 focus-visible:!outline-none"} onClick={toggle}>
+            <CalendarDays size={14} className={iconOnly ? "shrink-0" : "shrink-0 text-gray-500 panel-text-secondary"} />
             {!iconOnly && <>
                 <span className="min-w-0 flex-1 truncate">{value.startDate && value.endDate ? selectedPreset || `${formatRangeDate(value.startDate)} — ${formatRangeDate(value.endDate)}` : allowOpenEnd && value.startDate ? `A partir de ${formatRangeDate(value.startDate)}` : emptyLabel}</span>
                 <ChevronDown size={14} className={`transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
@@ -79,9 +79,9 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
         </button>
         {mounted && createPortal(<div ref={popup} style={{ ...position, animation: "none", scrollbarWidth: "none", transformOrigin: "top", transition: "opacity 180ms cubic-bezier(0.4, 0, 0.2, 1), transform 180ms cubic-bezier(0.4, 0, 0.2, 1)" }} className={`panel-essencial panel-date-picker [&::-webkit-scrollbar]:hidden ${popupActive ? "scale-100 opacity-100" : "pointer-events-none scale-[0.985] opacity-0"}`} role="dialog" aria-label="Escolher período" aria-hidden={!open} inert={!open}
             onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}>
-            {(presets.length > 0 || allowClear) && <div className="grid grid-cols-2 gap-2 border-b border-gray-200 p-4">
-                {presets.map(preset => <button key={preset.label} type="button" className="rounded-md border border-gray-200 px-3 py-2 text-left text-sm hover:bg-gray-50" onClick={() => apply(preset.getRange())}>{preset.label}</button>)}
-                {allowClear && <button type="button" className="col-span-2 rounded-md px-3 py-2 text-left text-sm text-gray-500 hover:bg-gray-50" onClick={() => apply({ startDate: "", endDate: "" })}>{emptyLabel}</button>}
+            {(presets.length > 0 || allowClear) && <div className="grid grid-cols-2 gap-2 border-b border-gray-200 panel-border-standard p-4">
+                {presets.map(preset => <button key={preset.label} type="button" className="rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard px-3 py-2 text-left text-sm panel-type-sm hover:bg-gray-50" onClick={() => apply(preset.getRange())}>{preset.label}</button>)}
+                {allowClear && <button type="button" className="col-span-2 rounded-md panel-control-radius px-3 py-2 text-left text-sm panel-type-sm text-gray-500 panel-text-secondary hover:bg-gray-50" onClick={() => apply({ startDate: "", endDate: "" })}>{emptyLabel}</button>}
             </div>}
             <div className="p-4">
                 <div className="mb-3 flex items-center justify-between">
@@ -89,7 +89,7 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
                     <span className="font-medium capitalize">{month.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</span>
                     <button type="button" aria-label="Próximo mês" className="calendar-nav" disabled={!allowFuture && month.getFullYear() === new Date().getFullYear() && month.getMonth() === new Date().getMonth()} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={16} /></button>
                 </div>
-                <div className="grid grid-cols-7 text-center text-xs text-gray-500">{["D", "S", "T", "Q", "Q", "S", "S"].map((day, index) => <span key={index} className="py-2">{day}</span>)}</div>
+                <div className="grid grid-cols-7 text-center text-xs panel-type-xs text-gray-500 panel-text-secondary">{["D", "S", "T", "Q", "Q", "S", "S"].map((day, index) => <span key={index} className="py-2">{day}</span>)}</div>
                 <div className="calendar-grid grid grid-cols-7" onMouseLeave={() => setHoverDate("")}>
                     {cells.map(date => { const day = formatDate(date); const selected = day === draft.startDate || day === previewEnd; const between = Boolean(rangeStart && day > rangeStart && day < rangeEnd);
                         return <button key={day} type="button" aria-label={date.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" })} aria-pressed={selected}
@@ -100,7 +100,7 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
                         </button>;
                     })}
                 </div>
-                {allowOpenEnd && <button type="button" className="calendar-preset mt-3 w-full rounded-lg border border-gray-200 px-3 py-2 text-left" disabled={!draft.startDate} aria-pressed={Boolean(draft.startDate && !draft.endDate)} onClick={() => { setDraft({ ...draft, endDate: "" }); setSelectingEnd(false); setHoverDate(""); }}>Sem data final</button>}
+                {allowOpenEnd && <button type="button" className="calendar-preset mt-3 w-full rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard px-3 py-2 text-left" disabled={!draft.startDate} aria-pressed={Boolean(draft.startDate && !draft.endDate)} onClick={() => { setDraft({ ...draft, endDate: "" }); setSelectingEnd(false); setHoverDate(""); }}>Sem data final</button>}
                 <div className="mt-4 flex justify-end gap-2"><Button variant="secondary" onClick={() => { setOpen(false); trigger.current?.focus(); }}>Cancelar</Button><Button disabled={!draft.startDate || (!allowOpenEnd && !draft.endDate) || Boolean(draft.endDate && draft.endDate < draft.startDate) || (!allowFuture && (draft.endDate > today || draft.startDate > today))} onClick={() => apply(draft)}>Aplicar</Button></div>
             </div>
         </div>, document.body)}

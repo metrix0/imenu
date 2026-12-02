@@ -73,11 +73,11 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                                 <h3>{props.name}</h3>
                                 <Badge>{props.priceLabel}</Badge>
                             </div>
-                            <p className="mt-1 text-sm text-gray-500">{props.description}</p>
-                            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-600">
+                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{props.description}</p>
+                            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs panel-type-xs text-gray-600 panel-text-secondary">
                                 {props.features.map((feature) => (
                                     <li key={feature} className="flex items-center gap-1.5">
-                                        <PanelIcon icon={LucideCheck} className="text-brand" />
+                                        <PanelIcon icon={LucideCheck} className="text-brand panel-accent" />
                                         {feature}
                                     </li>
                                 ))}
@@ -86,7 +86,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                     </div>
                     <div className="plans-included-status">
                         <Badge variant="success">Incluído na sua conta</Badge>
-                        <Link href={props.learnMoreLink.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-xs text-gray-500 hover:text-brand">
+                        <Link href={props.learnMoreLink.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-xs panel-type-xs text-gray-500 panel-text-secondary hover:text-brand">
                             {props.learnMoreLink.label}
                             <PanelIcon icon={LucideArrowRight} />
                         </Link>
@@ -173,8 +173,8 @@ export default function MenuProductCard(props: MenuProductCardProps) {
             onClick={cardClickable ? handleAction : undefined}
             data-selected={included ? undefined : selected}
             className={included
-                ? "relative flex min-h-[320px] flex-col overflow-hidden rounded-2xl border border-brand bg-white p-6 shadow-sm ring-2 ring-brand/10"
-                : `relative flex min-h-[320px] flex-col overflow-hidden rounded-2xl border p-6 shadow-sm transition-all duration-200 ${
+                ? "relative flex min-h-[320px] flex-col overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-brand bg-white p-6 shadow-sm panel-surface-shadow ring-2 ring-brand/10"
+                : `relative flex min-h-[320px] flex-col overflow-hidden rounded-2xl panel-radius-card border panel-control-border p-6 shadow-sm panel-surface-shadow transition-all duration-200 ${
                     selected
                         ? "border-brand bg-[#fff1ea] ring-2 ring-brand/10"
                         : cardClickable
@@ -183,7 +183,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                 } ${cardClickable && !active && selected ? "cursor-pointer" : ""}`}
         >
             {props.variant === "included" ? (
-                <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
+                <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-gray-100 panel-bg-soft px-2.5 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-gray-600 panel-text-secondary">
                     <PanelIcon icon={LucideLock} />
                     <span className="sm:hidden">Grátis</span>
                     <span className="hidden sm:inline">Obrigatório Grátis</span>
@@ -195,67 +195,67 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                     aria-pressed={props.onToggle ? selected : undefined}
                     disabled={active}
                     onClick={stopAndHandleAction}
-                    className={`absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-lg border transition-all ${
-                        selected ? "border-brand bg-brand text-white shadow-sm" : "cursor-pointer border-brand/30 bg-white text-transparent hover:border-brand"
+                    className={`absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-lg panel-radius-card border panel-control-border transition-all ${
+                        selected ? "border-brand bg-brand panel-primary-action text-white shadow-sm panel-surface-shadow" : "cursor-pointer border-brand/30 bg-white text-transparent hover:border-brand"
                     } ${active ? "cursor-default" : "cursor-pointer"}`}
                 >
-                    <PanelIcon icon={LucideCheck} className="text-xs" />
+                    <PanelIcon icon={LucideCheck} className="text-xs panel-type-xs" />
                 </button>
             )}
 
             <div className={included ? "relative h-12 w-40" : "relative h-12 w-40 max-w-[75%]"}>
                 <Image src={props.logo} alt={props.name} fill sizes="160px" className="object-contain object-left" />
             </div>
-            <h3 className="mt-6 text-xl font-bold text-gray-900">{props.name}</h3>
+            <h3 className="mt-6 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">{props.name}</h3>
             {included ? (
-                <p className="mt-2 text-sm leading-relaxed text-gray-600">{props.description}</p>
+                <p className="mt-2 text-sm panel-type-sm leading-relaxed text-gray-600 panel-text-secondary">{props.description}</p>
             ) : (
-                <div className="mt-2 text-sm leading-relaxed text-gray-600">
+                <div className="mt-2 text-sm panel-type-sm leading-relaxed text-gray-600 panel-text-secondary">
                     {props.description}
                     {supportBadge}
                 </div>
             )}
 
             {included ? (
-                <p className="mt-5 text-sm font-bold text-brand">{props.priceLabel}</p>
+                <p className="mt-5 text-sm panel-type-sm font-bold panel-weight-medium text-brand panel-accent">{props.priceLabel}</p>
             ) : (
-                <div className="mt-5 flex items-end gap-1 text-gray-900">
-                    <span className="text-2xl font-bold">{props.priceLabel}</span>
-                    <span className="pb-0.5 text-xs text-gray-500">{props.priceSuffix ?? "/mês"}</span>
+                <div className="mt-5 flex items-end gap-1 text-gray-900 panel-text-primary">
+                    <span className="text-2xl panel-type-2xl font-bold panel-weight-medium">{props.priceLabel}</span>
+                    <span className="pb-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">{props.priceSuffix ?? "/mês"}</span>
                 </div>
             )}
-            <ul className={included ? "mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-700" : "mt-4 flex min-w-0 flex-wrap gap-x-4 gap-y-2 text-sm text-gray-700"}>
+            <ul className={included ? "mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm panel-type-sm text-gray-700" : "mt-4 flex min-w-0 flex-wrap gap-x-4 gap-y-2 text-sm panel-type-sm text-gray-700"}>
                 {props.features.map((feature) => (
                     <li key={feature} className={included ? "flex items-center gap-2" : "flex min-w-0 items-center gap-1.5"}>
-                        <PanelIcon icon={LucideCheck} className={included ? "text-xs text-brand" : "shrink-0 text-xs text-brand"} />
+                        <PanelIcon icon={LucideCheck} className={included ? "text-xs panel-type-xs text-brand panel-accent" : "shrink-0 text-xs panel-type-xs text-brand panel-accent"} />
                         {included ? feature : <span title={feature}>{feature}</span>}
                     </li>
                 ))}
             </ul>
 
-            {props.bonuses?.length ? <div className="mt-4"><h4 className="text-sm font-semibold text-gray-900"><Badge>Bônus</Badge></h4><ul className="mt-2 space-y-2 text-sm text-gray-600">{props.bonuses.map((bonus) => <li key={bonus} className="flex items-center gap-2"><PanelIcon icon={LucideCheck} className="text-xs text-brand" /><span>{bonus}</span></li>)}</ul></div> : null}
+            {props.bonuses?.length ? <div className="mt-4"><h4 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary"><Badge>Bônus</Badge></h4><ul className="mt-2 space-y-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">{props.bonuses.map((bonus) => <li key={bonus} className="flex items-center gap-2"><PanelIcon icon={LucideCheck} className="text-xs panel-type-xs text-brand panel-accent" /><span>{bonus}</span></li>)}</ul></div> : null}
             <div className="mt-auto flex flex-col gap-4 pt-7">
                 {props.variant === "included" ? <>
-                    <div className="flex items-center gap-2 text-sm font-semibold text-brand">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand text-[10px] text-white"><PanelIcon icon={LucideCheck} /></span>
+                    <div className="flex items-center gap-2 text-sm panel-type-sm font-semibold panel-weight-medium text-brand panel-accent">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand panel-primary-action text-[10px] text-white"><PanelIcon icon={LucideCheck} /></span>
                         Incluído na sua conta
                     </div>
-                    <Link href={props.learnMoreLink.href} target="_blank" rel="noreferrer" className="inline-flex w-fit cursor-pointer items-center gap-2 text-sm font-semibold text-gray-700 transition-colors hover:text-brand">
+                    <Link href={props.learnMoreLink.href} target="_blank" rel="noreferrer" className="inline-flex w-fit cursor-pointer items-center gap-2 text-sm panel-type-sm font-semibold panel-weight-medium text-gray-700 transition-colors hover:text-brand">
                         {props.learnMoreLink.label}
-                        <PanelIcon icon={LucideArrowRight} className="text-xs" />
+                        <PanelIcon icon={LucideArrowRight} className="text-xs panel-type-xs" />
                     </Link>
                 </> : <>
-                    {active && <div className="flex items-center gap-2 text-sm font-semibold text-green-700">
+                    {active && <div className="flex items-center gap-2 text-sm panel-type-sm font-semibold panel-weight-medium text-green-700">
                         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-green-600 text-[10px] text-white"><PanelIcon icon={LucideCheck} /></span>
                         Sistema ativo
                     </div>}
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <button type="button" onClick={stopAndLearnMore} className="w-fit cursor-pointer text-left text-sm font-semibold text-gray-700 transition-colors hover:text-brand xl:whitespace-nowrap">
+                        <button type="button" onClick={stopAndLearnMore} className="w-fit cursor-pointer text-left text-sm panel-type-sm font-semibold panel-weight-medium text-gray-700 transition-colors hover:text-brand xl:whitespace-nowrap">
                             Ver tudo que o sistema faz
                         </button>
-                        {!active && <button type="button" onClick={stopAndHandleAction} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-dark-brand xl:whitespace-nowrap">
+                        {!active && <button type="button" onClick={stopAndHandleAction} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg panel-radius-card bg-brand panel-primary-action px-4 py-2.5 text-sm panel-type-sm font-semibold panel-weight-medium text-white transition-colors hover:bg-dark-brand xl:whitespace-nowrap">
                             {selected ? "Selecionado" : props.onToggle ? "Adicionar ao meu iMenu" : "Saiba mais"}
-                            <PanelIcon icon={selected ? LucideCheck : LucideArrowRight} className="text-xs" />
+                            <PanelIcon icon={selected ? LucideCheck : LucideArrowRight} className="text-xs panel-type-xs" />
                         </button>}
                     </div>
                 </>}

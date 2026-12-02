@@ -23,7 +23,7 @@ export default function BlastSendsChart({ refreshKey }: { refreshKey: number }) 
         return () => controller.abort();
     }, [refreshKey]);
 
-    if (error) return <p role="alert" className="text-sm text-red-700">Não foi possível carregar os envios por dia.</p>;
+    if (error) return <p role="alert" className="text-sm panel-type-sm text-red-700">Não foi possível carregar os envios por dia.</p>;
     if (!rows) return <DevLoading />;
 
     return <MetricChart

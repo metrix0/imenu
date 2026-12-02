@@ -67,8 +67,8 @@ function SettingsSection({ id, children }: { id: keyof typeof SETTINGS_SECTIONS;
     }, [id]);
     return (
         <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-20 space-y-4">
-            <h2 id={`${id}-heading`} className="flex items-center gap-2.5 text-xl font-semibold text-gray-900">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#fff1ea] text-sm text-[#c43700]" aria-hidden="true">
+            <h2 id={`${id}-heading`} className="flex items-center gap-2.5 text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#fff1ea] text-sm panel-type-sm text-[#c43700]" aria-hidden="true">
                     <PanelIcon icon={icon} />
                 </span>
                 {label}
@@ -120,8 +120,8 @@ function StoreDetails({ restaurant, onSaveAddress, onSmallCityModeActivated }: {
             <div>
                 <div className="flex min-w-0 items-center justify-between gap-3">
                     <div className="min-w-0">
-                        <h3 className="text-xs font-medium leading-[18px] text-gray-900">Endereço do restaurante</h3>
-                        <p className="mt-1 break-words text-sm text-gray-600">{summary || "Endereço não cadastrado."}</p>
+                        <h3 className="text-xs panel-type-xs font-medium leading-[18px] text-gray-900 panel-text-primary">Endereço do restaurante</h3>
+                        <p className="mt-1 break-words text-sm panel-type-sm text-gray-600 panel-text-secondary">{summary || "Endereço não cadastrado."}</p>
                     </div>
                     <Button
                         {...addressEditor.triggerProps}
@@ -179,11 +179,11 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
             </div>
             <div id={qrId} hidden={!showQr}>
                 {showQr && (
-                    <div className="mt-4 flex flex-col items-center rounded-lg border border-gray-200 bg-gray-50 p-6">
+                    <div className="mt-4 flex flex-col items-center rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-6">
                         <img
                             src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`}
                             alt={`QR Code do cardápio ${label}`}
-                            className="mb-4 h-48 w-48 rounded-md border border-gray-200"
+                            className="mb-4 h-48 w-48 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard"
                         />
                         <Button variant="secondary" onClick={() => void onDownload()}>
                             <PanelIcon icon={LucideDownload} className="mr-2" />
@@ -849,12 +849,12 @@ export default function ConfiguracoesPage() {
                 />
             )}
 
-            <div className="min-h-screen bg-gray-50 px-4 pb-20 pt-8 sm:px-6">
-                <div className="mx-auto max-w-6xl space-y-10">
+            <div className="min-h-screen bg-gray-50 panel-bg-canvas px-4 pb-20 pt-8 sm:px-6">
+                <div className="mx-auto max-w-6xl space-y-10 panel-section-spacing">
                     <PageSaveHeader>
                         <div>
-                            <h1 className="text-3xl font-bold text-gray-900 2xl:text-4xl">Configurações</h1>
-                            <p className="mt-1 text-gray-600">Gerencie sua loja, sua conta e as preferências do painel.</p>
+                            <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">Configurações</h1>
+                            <p className="mt-1 text-gray-600 panel-text-secondary">Gerencie sua loja, sua conta e as preferências do painel.</p>
                         </div>
                     </PageSaveHeader>
 
@@ -862,12 +862,12 @@ export default function ConfiguracoesPage() {
                         <div className={`grid gap-4 ${restaurant ? "lg:grid-cols-2" : ""}`}>
                             <Card className="space-y-4">
                                 <div className="flex min-h-7 items-center justify-between gap-3">
-                                    <h2 className="text-lg font-semibold text-gray-900">Conta</h2>
+                                    <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Conta</h2>
                                     <Button
                                         variant="secondary"
                                         onClick={handleLogout}
                                         loading={isLoggingOut}
-                                        className="!min-h-0 !border-0 !bg-transparent !px-0 !py-0 text-sm text-red-600 hover:!bg-transparent hover:text-red-700"
+                                        className="!min-h-0 !border-0 !bg-transparent !px-0 !py-0 text-sm panel-type-sm text-red-600 hover:!bg-transparent hover:text-red-700"
                                     >
                                         <PanelIcon icon={LucideLogOut} className="mr-2" />
                                         Sair da conta
@@ -902,7 +902,7 @@ export default function ConfiguracoesPage() {
                             </Card>
                             {restaurant && (
                                 <Card className="space-y-4">
-                                    <h2 className="flex min-h-7 items-center text-lg font-semibold text-gray-900">Loja</h2>
+                                    <h2 className="flex min-h-7 items-center text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Loja</h2>
                                     <StoreDetails key={restaurant.id} restaurant={restaurant} onSaveAddress={saveAddress} onSmallCityModeActivated={() => setRestaurant(current => current?.id === restaurant.id ? { ...current, small_city_mode_enabled: true, delivery_fee_mode: "neighborhood" } : current)} />
                                 </Card>
                             )}
@@ -914,18 +914,18 @@ export default function ConfiguracoesPage() {
                                 onClick={() => router.push("/painel/planos")}
                                 className="group flex w-full cursor-pointer items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-gray-100"
                             >
-                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-gray-100 text-gray-700">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-gray-100 panel-bg-soft text-gray-700">
                                     <PanelIcon icon={LucideCrown} />
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                    <span className="block font-medium text-gray-900">
+                                    <span className="block font-medium text-gray-900 panel-text-primary">
                                         Planos do iMenu
                                     </span>
-                                    <span className="mt-0.5 block text-sm text-gray-500">
+                                    <span className="mt-0.5 block text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                         Confira seus benefícios e opções disponíveis.
                                     </span>
                                 </span>
-                                <span className="flex shrink-0 items-center gap-2 text-sm font-medium text-gray-600 transition-colors group-hover:text-gray-900">
+                                <span className="flex shrink-0 items-center gap-2 text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary transition-colors group-hover:text-gray-900">
                                     <span className="hidden sm:inline">Ver planos</span>
                                     <PanelIcon icon={LucideChevronRight} />
                                 </span>
@@ -964,7 +964,7 @@ export default function ConfiguracoesPage() {
                                 plus={pdfAccess ?? undefined}
                                 description={<>Exiba seu cardápio com cores escuras, inclusive em Mesas e Vitrine.{" "}
                                     <a href="https://www.imenuapp.com.br/pizzaria-la-grucia-dark" target="_blank" rel="noopener noreferrer"
-                                        className="font-medium text-brand underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">Ver exemplo de Tema Escuro</a>
+                                        className="font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">Ver exemplo de Tema Escuro</a>
                                 </>}
                                 checked={restaurant.dark_menu_enabled === true && pdfAccess === true}
                                 disabled={isSavingDarkMenu || pdfAccess === null}
@@ -988,13 +988,13 @@ export default function ConfiguracoesPage() {
                     )}
 
                     <SettingsSection id="pedidos">
-                        <Card className="border border-gray-200 shadow-sm">
+                        <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
                             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
-                                    <h3 className="mb-2 text-lg font-semibold text-gray-900">
+                                    <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                         Som de novos pedidos
                                     </h3>
-                                    <p className="text-sm text-gray-500">
+                                    <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                         Escolha por quanto tempo o aviso sonoro de chegada de
                                         pedido deve tocar.
                                     </p>
@@ -1046,16 +1046,16 @@ export default function ConfiguracoesPage() {
                         />
 
                         {restaurant && (
-                            <Card className="border border-gray-200 shadow-sm">
+                            <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
                                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                                     <div>
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <h3 className="text-lg font-semibold text-gray-900">
+                                            <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 Exportar Cardápio para Impressão
                                             </h3>
                                             {pdfAccess !== null && <Badge preset={pdfAccess ? "featureAvailable" : "plusIncluded"} />}
                                         </div>
-                                        <p className="mt-2 text-sm text-gray-500">
+                                        <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                             Baixe um PDF pronto para imprimir, com suas categorias, produtos, descrições e preços.
                                         </p>
                                     </div>
@@ -1086,11 +1086,11 @@ export default function ConfiguracoesPage() {
                         )}
 
                         {restaurant && shareableUrl && (
-                            <Card className="border border-gray-200 shadow-sm">
-                                <h3 className="text-lg font-semibold text-gray-900">
+                            <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                                <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                     Compartilhar Cardápio Delivery
                                 </h3>
-                                <p className="mt-2 text-sm text-gray-500">
+                                <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                     Divulgue seu link ou use o QR Code.
                                 </p>
                                 <MenuShareControls
@@ -1108,10 +1108,10 @@ export default function ConfiguracoesPage() {
                     <Card className="border-red-200 bg-red-50/30">
                             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                                 <div>
-                                    <h3 className="mb-2 text-lg font-medium text-red-700">
+                                    <h3 className="mb-2 text-lg panel-type-lg font-medium text-red-700">
                                         Deletar Conta
                                     </h3>
-                                    <p className="text-sm text-red-600/70">
+                                    <p className="text-sm panel-type-sm text-red-600/70">
                                         Ação irreversível. Todos os seus dados serão
                                         apagados.
                                     </p>

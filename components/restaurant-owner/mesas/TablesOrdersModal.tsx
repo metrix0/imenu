@@ -120,9 +120,9 @@ export default function TablesOrdersModal({
             className="max-w-5xl"
             showCloseButton
         >
-            <div className="border-b border-gray-100 px-6 pb-5 pt-6 sm:px-8">
-                <h2 className="text-2xl font-bold text-gray-900">Mesas</h2>
-                <p className="mt-1 text-sm text-gray-500">
+            <div className="border-b border-gray-100 panel-border-standard px-6 pb-5 pt-6 sm:px-8">
+                <h2 className="text-2xl panel-type-2xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Mesas</h2>
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Veja os pedidos ativos de cada mesa.
                 </p>
             </div>
@@ -135,13 +135,13 @@ export default function TablesOrdersModal({
                 )}
 
                 {!loading && error && (
-                    <p className="py-12 text-center text-sm text-red-600">
+                    <p className="py-12 text-center text-sm panel-type-sm text-red-600">
                         Não foi possível carregar as mesas.
                     </p>
                 )}
 
                 {!loading && !error && tables.length === 0 && (
-                    <p className="py-12 text-center text-sm text-gray-500">
+                    <p className="py-12 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Nenhuma mesa cadastrada.
                     </p>
                 )}
@@ -165,19 +165,19 @@ export default function TablesOrdersModal({
                             return (
                                 <Card
                                     key={table.id}
-                                    className="border border-gray-200 shadow-none"
+                                    className="border panel-control-border border-gray-200 panel-border-standard shadow-none"
                                 >
                                     <div className="flex items-center justify-between gap-3">
                                         <div className="flex items-center gap-3">
-                                            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10 text-brand">
+                                            <span className="flex h-10 w-10 items-center justify-center rounded-xl panel-radius-card bg-brand/10 text-brand panel-accent">
                                                 <PanelIcon icon={LucideArmchair} />
                                             </span>
                                             <div>
-                                                <h3 className="font-bold text-gray-900">
+                                                <h3 className="font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                                     {table.name}
                                                 </h3>
                                                 {firstOrderAt !== null && (
-                                                    <p className="mt-0.5 text-xs text-gray-500">
+                                                    <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                         Primeiro pedido {formatElapsedSince(firstOrderAt, now)}
                                                     </p>
                                                 )}
@@ -192,11 +192,11 @@ export default function TablesOrdersModal({
                                     </div>
 
                                     {tableOrders.length === 0 ? (
-                                        <p className="mt-5 rounded-lg bg-gray-50 px-3 py-4 text-center text-sm text-gray-500">
+                                        <p className="mt-5 rounded-lg panel-radius-card bg-gray-50 panel-bg-canvas px-3 py-4 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                             Sem pedidos ativos
                                         </p>
                                     ) : (
-                                        <div className="mt-4 divide-y divide-gray-100 rounded-lg border border-gray-100">
+                                        <div className="mt-4 divide-y divide-gray-100 rounded-lg panel-radius-card border panel-control-border border-gray-100 panel-border-standard">
                                             {tableOrders.map((order) => (
                                                 <div
                                                     key={order.id}
@@ -204,7 +204,7 @@ export default function TablesOrdersModal({
                                                 >
                                                     <div className="min-w-0">
                                                         <div className="flex items-center gap-1.5">
-                                                            <p className="truncate text-sm font-semibold text-gray-900">
+                                                            <p className="truncate text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                                 Pedido #{order.display_id || order.id.slice(0, 8)}
                                                             </p>
                                                             <Tooltip
@@ -215,19 +215,19 @@ export default function TablesOrdersModal({
                                                                     type="button"
                                                                     onClick={() => onViewOrder(order)}
                                                                     aria-label={`Ver detalhes do pedido ${order.display_id || order.id.slice(0, 8)}`}
-                                                                    className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-brand"
+                                                                    className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-brand"
                                                                 >
                                                                     <PanelIcon icon={LucideEye} />
                                                                 </button>
                                                             </Tooltip>
                                                         </div>
-                                                        <p className="truncate text-xs text-gray-500">
+                                                        <p className="truncate text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                             {order.customer_name}
                                                         </p>
                                                     </div>
                                                     <div className="shrink-0 text-right">
                                                         <OrderBadge status={order.status} readyOnSite />
-                                                        <p className="mt-1 text-xs font-semibold text-gray-700">
+                                                        <p className="mt-1 text-xs panel-type-xs font-semibold panel-weight-medium text-gray-700">
                                                             {formatMoney(order.total_cents)}
                                                         </p>
                                                     </div>

@@ -61,7 +61,7 @@ export default function PlusFunnelSection({ range, onDataLoaded }: { range: Date
     return <section aria-label="Funil iMenu Plus" className="min-w-0">
         <FunnelMaturationHeader title="Funil iMenu Plus" active={matured} range={analyzedRange}
             onToggle={() => setMatured(value => !value)} />
-        {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="mb-3 text-sm panel-type-sm text-red-700">{error}</p>}
         {loading ? <DevLoading /> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <MetricCard inlineChange truncateTitle title="Painel"
                 value={raw(data?.panelUsers)}

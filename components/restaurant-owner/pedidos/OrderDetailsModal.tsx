@@ -1,7 +1,6 @@
 "use client";
 
 import { cardAtDeliveryLabel, isCardAtDeliveryMethod } from "@/lib/payments/deliveryMethods";
-import { LegacyModalClose } from "@/components/ui/ModalCloseButton";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -16,7 +15,7 @@ import type { AppliedPromotion } from "@/lib/promotions/automatic";
 import { Order } from "./OrdersTable"; 
 import { withCashChangeAmount } from "./cashChange";
 import OrderBadge from "./OrderBadge";
-import { Check as LucideCheck, Bike as LucideBike, Clock as LucideClock, X as LucideX, User as LucideUser, Phone as LucidePhone, Armchair as LucideArmchair, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, CalendarDays as LucideCalendarDays, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
+import { Check as LucideCheck, Bike as LucideBike, Clock as LucideClock, User as LucideUser, Phone as LucidePhone, Armchair as LucideArmchair, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, CalendarDays as LucideCalendarDays, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
 
 interface OrderDetailsModalProps {
     fiscalSection?: React.ReactNode;
@@ -301,12 +300,12 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
     return (
         <>
             <Modal height={760} open={isOpen} onClose={onClose} bodyClassName="flex flex-col !overflow-hidden">
-                <div className="w-full max-w-2xl min-h-0 bg-white rounded-lg flex flex-col">
+                <div className="w-full max-w-2xl min-h-0 bg-white rounded-lg panel-radius-card flex flex-col">
                     {/* Header */}
-                    <div className="shrink-0 p-4 sm:p-5 border-b border-gray-100 flex justify-between items-start gap-3">
+                    <div className="shrink-0 p-4 sm:p-5 border-b border-gray-100 panel-border-standard flex justify-between items-start gap-3">
                         <div>
                             <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3 mb-1">
-                                <h2 className="text-xl 2xl:text-2xl font-bold text-gray-900 pr-0!">
+                                <h2 className="text-xl panel-type-xl 2xl:text-2xl font-bold panel-weight-medium text-gray-900 panel-text-primary pr-0!">
                                     Pedido #{order?.display_id}
                                 </h2>
                                 {status && <OrderBadge status={status} readyOnSite={isReadyOnSite}>{pendingLabels[status]}</OrderBadge>}
@@ -317,13 +316,10 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                 ) : method === "ifood" ? <OrderBadge kind="ifood" /> : payment && <OrderBadge kind="payment">{(isReadyOnSite ? null : cardLabel) || paymentLabels[payment] || payment}</OrderBadge>)}
                                 {isReadyOnSite && !isTableOrder && cardLabel && <OrderBadge kind="payment">{cardLabel}</OrderBadge>}
                             </div>
-                            <p className="text-xs text-gray-500 flex items-center gap-1 2xl:text-base">
+                            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary flex items-center gap-1 2xl:text-base">
                                 <PanelIcon icon={LucideClock} /> Realizado em {order && fmtDate(order.created_at)}
                             </p>
                         </div>
-                        <LegacyModalClose><button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1 cursor-pointer">
-                            <PanelIcon icon={LucideX} className="text-xl" />
-                        </button></LegacyModalClose>
                     </div>
 
                     {/* Body */}
@@ -335,16 +331,16 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                 <ListLoader lines={4} />
                             </div>
                         ) : (
-                            <div className="space-y-8">
+                            <div className="space-y-8 panel-section-spacing">
                                 {/* Cliente */}
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div className="min-w-0 space-y-2">
-                                        <h4 className="flex items-start gap-2 text-base 2xl:text-lg font-medium text-gray-900">
+                                        <h4 className="flex items-start gap-2 text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">
                                             <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
                                             <span className="min-w-0 break-words">{details.customer_name}</span>
                                         </h4>
                                         {details.customer_phone && (
-                                            <p className="flex items-center gap-2 text-sm 2xl:text-base text-gray-500">
+                                            <p className="flex items-center gap-2 text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
                                                 <PanelIcon icon={LucidePhone} className="w-4 shrink-0 text-gray-400" />
                                                 {details.customer_phone}
                                             </p>
@@ -352,24 +348,24 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                     </div>
                                     <div className="min-w-0 space-y-2">
                                         {isReadyOnSite ? (
-                                            <h4 className="flex items-start gap-2 text-base 2xl:text-lg font-medium text-gray-900">
+                                            <h4 className="flex items-start gap-2 text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">
                                                 <PanelIcon icon={isTableOrder ? LucideArmchair : isCounterOrder ? LucideStore : LucideShoppingBag} className="w-4 shrink-0 text-gray-400 mt-1" />
                                                 <span className="min-w-0 break-words">{isTableOrder ? details.table_name_snapshot || "Mesa" : isCounterOrder ? "Venda no balcão" : "Retirada no balcão"}</span>
                                             </h4>
                                         ) : (
-                                            <p className="flex items-start gap-2 text-sm 2xl:text-base text-gray-900">
+                                            <p className="flex items-start gap-2 text-sm panel-type-sm 2xl:text-base text-gray-900 panel-text-primary">
                                                 <PanelIcon icon={LucideMapPin} className="w-4 shrink-0 text-gray-400 mt-0.5" />
                                                 <span className="min-w-0 break-words">{details.customer_address || "Endereço não informado"}</span>
                                             </p>
                                         )}
-                                        <div className="text-sm 2xl:text-[1.1rem]">
+                                        <div className="text-sm panel-type-sm 2xl:text-[1.1rem]">
                                             {isScheduled && scheduledLabel ? (
                                                 <p className="flex items-center gap-2 font-medium text-green-700">
                                                     <PanelIcon icon={LucideCalendarDays} className="w-4" />
                                                     Agendado para {scheduledLabel}
                                                 </p>
                                             ) : etaRange ? (
-                                                <p className="flex items-center gap-2 text-gray-500">
+                                                <p className="flex items-center gap-2 text-gray-500 panel-text-secondary">
                                                     <PanelIcon icon={LucideClock} className="w-4 text-gray-400" />
                                                     {isPickup ? "Previsão de retirada" : "Previsão de entrega"}: {etaRange}
                                                 </p>
@@ -380,21 +376,21 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
 
                                 {/* Itens */}
                                 <div>
-                                    <h4 className="text-base 2xl:text-lg font-medium text-gray-900 pb-2 mb-3">Pedido</h4>
-                                    <div className="bg-gray-50 rounded-lg border border-gray-200 overflow-hidden">
+                                    <h4 className="text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary pb-2 mb-3">Pedido</h4>
+                                    <div className="bg-gray-50 panel-bg-canvas rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard overflow-hidden">
                                         {details.order_items.map((item, idx) => (
                                             <div
                                                 key={item.id}
                                                 className={`flex justify-between items-start gap-3 p-3 ${
-                                                    idx !== details.order_items.length - 1 ? "border-b border-gray-200" : ""
+                                                    idx !== details.order_items.length - 1 ? "border-b border-gray-200 panel-border-standard" : ""
                                                 }`}
                                             >
                                                 <div className="flex min-w-0 gap-3">
-                                                    <span className="font-bold text-gray-900 w-6 text-right 2xl:text-lg">{item.quantity}x</span>
+                                                    <span className="font-bold panel-weight-medium text-gray-900 panel-text-primary w-6 text-right 2xl:text-lg">{item.quantity}x</span>
                                                     <div className="flex min-w-0 flex-col">
-                                                        <span className="text-gray-800 font-medium 2xl:text-lg">{item.name}</span>
+                                                        <span className="text-gray-800 panel-text-primary font-medium 2xl:text-lg">{item.name}</span>
                                                         {item.observation && item.observation.trim() !== "" && (
-                                                            <span className="mt-1 text-xs 2xl:text-sm text-gray-600 italic">
+                                                            <span className="mt-1 text-xs panel-type-xs 2xl:text-sm text-gray-600 panel-text-secondary italic">
                                                                 Obs: {details.payment_method === "dinheiro"
                                                                     ? withCashChangeAmount(item.observation, details.total_cents)
                                                                     : item.observation}
@@ -404,8 +400,8 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                                             <div className="mt-2 space-y-1">
                                                                 {item.order_item_subitems.map((sub) => (
                                                                     <div key={sub.id} className="flex items-start justify-between gap-3">
-                                                                        <span className="text-xs 2xl:text-sm text-gray-600">• {sub.quantity}x {sub.name}</span>
-                                                                        <span className="text-xs 2xl:text-sm text-gray-600 whitespace-nowrap">{item.pizza ? "Incluído" : fmtMoney(sub.price_cents * sub.quantity)}</span>
+                                                                        <span className="text-xs panel-type-xs 2xl:text-sm text-gray-600 panel-text-secondary">• {sub.quantity}x {sub.name}</span>
+                                                                        <span className="text-xs panel-type-xs 2xl:text-sm text-gray-600 panel-text-secondary whitespace-nowrap">{item.pizza ? "Incluído" : fmtMoney(sub.price_cents * sub.quantity)}</span>
                                                                     </div>
                                                                 ))}
                                                             </div>
@@ -422,29 +418,29 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                 <div className="flex flex-col-reverse gap-4 md:flex-row md:items-start md:justify-end md:gap-6">
                                     {fiscalSection && <div className="min-w-0 flex-1">{fiscalSection}</div>}
                                     <div className="w-full md:w-1/2 md:shrink-0 space-y-2 2xl:space-y-3 sm:mx-4">
-                                        <div className="flex justify-between text-sm 2xl:text-base text-gray-500">
+                                        <div className="flex justify-between text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
                                             <span>Subtotal</span>
                                             <span>{fmtMoney(details.subtotal_cents || 0)}</span>
                                         </div>
                                         {!isTableOrder && !isCounterOrder && (
-                                            <div className="flex justify-between text-sm 2xl:text-base text-gray-500">
+                                            <div className="flex justify-between text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
                                                 <span>{isPickup ? "Retirada" : "Taxa de Entrega"}</span>
                                                 <span>{fmtMoney(details.delivery_cents || 0)}</span>
                                             </div>
                                         )}
                                         <PromotionSummary promotion={details.applied_promotion} />
                                         {!isTableOrder && couponDiscountCents > 0 && (
-                                            <div className="flex justify-between text-sm 2xl:text-base text-gray-500">
+                                            <div className="flex justify-between text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
                                                 <span>{details.coupon_code ? `Cupom: ${details.coupon_code}` : "Desconto"}</span>
                                                 <span>-{fmtMoney(couponDiscountCents)}</span>
                                             </div>
                                         )}
-                                        <div className="flex justify-between text-lg 2xl:text-xl font-bold text-gray-900 border-t border-gray-200 pt-2 mt-2">
+                                        <div className="flex justify-between text-lg panel-type-lg 2xl:text-xl font-bold panel-weight-medium text-gray-900 panel-text-primary border-t border-gray-200 panel-border-standard pt-2 mt-2">
                                             <span>Total</span>
                                             <span>{fmtMoney(details.total_cents)}</span>
                                         </div>
                                         {details.payment_ref && (
-                                            <div className="text-right text-xs text-gray-400 mt-1">
+                                            <div className="text-right text-xs panel-type-xs text-gray-400 mt-1">
                                                 Pagamento: {details.payment_ref}
                                             </div>
                                         )}
@@ -455,7 +451,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                     </div>
 
                     {/* Footer */}
-                    <div className="shrink-0 p-4 sm:p-5 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-gray-50/50">
+                    <div className="shrink-0 p-4 sm:p-5 border-t border-gray-100 panel-border-standard flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-gray-50/50">
                         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:min-w-0 max-sm:[&>button]:px-1 max-sm:[&>button]:whitespace-nowrap max-sm:[&>button]:!text-xs max-sm:[&>button_svg]:!mr-1 max-sm:[&>button_svg]:!text-[12px]">
                             {onEditOrder && order && details && (
                                 <Button variant="secondary" onClick={() => onEditOrder(order)} disabled={isUpdating}>

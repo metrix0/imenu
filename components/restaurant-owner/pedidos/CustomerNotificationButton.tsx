@@ -63,7 +63,7 @@ export default function CustomerNotificationButton({orderId,restaurantId}:{order
             {sent?"Notificação solicitada":"Notificar Cliente (Pedido Chegou)"}
         </Button>
         </Tooltip>
-        {message&&<p role="status" className="text-sm text-gray-600">{message}</p>}
+        {message&&<p role="status" className="text-sm panel-type-sm text-gray-600 panel-text-secondary">{message}</p>}
         <ConfirmModal open={confirm} onClose={()=>{if(!busy)setConfirm(false);}} onConfirm={()=>void notify(true)} isLoading={busy}
             variant="primary" title="Notificar cliente?" confirmLabel="Enviar notificação"
             description="Este cliente não enviou mensagens ao WhatsApp do restaurante nos últimos 7 dias. Enviaremos um aviso de que o entregador chegou e está aguardando no local." />

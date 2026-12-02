@@ -189,19 +189,19 @@ export default function PayoutTestActions() {
     return (
         <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
             <Card>
-                <h2 className="text-lg font-bold text-gray-900">Testes de R$ 1,00</h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <h2 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Testes de R$ 1,00</h2>
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Testes reais de transferência. Não alteram o histórico nem os valores de repasse dos restaurantes.
                 </p>
 
                 {error && (
-                    <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                    <div className="mt-4 rounded-lg panel-radius-card border panel-control-border border-red-200 bg-red-50 px-4 py-3 text-sm panel-type-sm font-medium text-red-700">
                         {error}
                     </div>
                 )}
 
                 {message && (
-                    <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">
+                    <div className="mt-4 rounded-lg panel-radius-card border panel-control-border border-green-200 bg-green-50 px-4 py-3 text-sm panel-type-sm text-green-900">
                         {message}
                     </div>
                 )}
@@ -230,10 +230,10 @@ export default function PayoutTestActions() {
                 onClose={() => !restaurantLoading && setRestaurantModalOpen(false)}
             >
                 <div className="p-6 sm:p-7">
-                    <h2 className="text-xl font-bold text-gray-900">
+                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Testar repasse de R$ 1,00
                     </h2>
-                    <p className="mt-2 text-sm text-gray-500">
+                    <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Escolha o restaurante que receberá o PIX de teste.
                     </p>
 

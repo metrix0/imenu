@@ -9,7 +9,6 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import Modal from "@/components/ui/Modal";
-import { LegacyModalClose } from "@/components/ui/ModalCloseButton";
 import Toast from "@/components/ui/Toast";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import {
@@ -20,7 +19,7 @@ import {
     saveDeviceToken,
     urlBase64ToUint8Array,
 } from "@/lib/push/client";
-import { X as LucideX, Menu as LucideMenu, Smartphone as LucideSmartphone, ChevronUp as LucideChevronUp, CircleCheck as LucideCircleCheck, CloudDownload as LucideCloudDownload, Bell as LucideBell, BellOff as LucideBellOff, TriangleAlert as LucideTriangleAlert, Send as LucideSend, Volume2 as LucideVolume2, ChevronDown as LucideChevronDown } from "lucide-react";
+import { Menu as LucideMenu, Smartphone as LucideSmartphone, ChevronUp as LucideChevronUp, CircleCheck as LucideCircleCheck, CloudDownload as LucideCloudDownload, Bell as LucideBell, BellOff as LucideBellOff, TriangleAlert as LucideTriangleAlert, Send as LucideSend, Volume2 as LucideVolume2, ChevronDown as LucideChevronDown } from "lucide-react";
 
 type BeforeInstallPromptEvent = Event & {
     prompt(): Promise<void>;
@@ -359,21 +358,13 @@ export default function ApplicationSetup() {
                 className="max-w-lg"
             >
                 <div className="relative p-6">
-                    <LegacyModalClose><button
-                        type="button"
-                        onClick={closeInstallInstructions}
-                        className="absolute right-3 top-3 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
-                        aria-label="Fechar instruções"
-                    >
-                        <PanelIcon icon={LucideX} />
-                    </button></LegacyModalClose>
 
-                    <h2 className="pr-10 text-xl font-semibold text-gray-900">
+                    <h2 className="pr-10 text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                         Adicionar aplicativo iMenu
                     </h2>
 
                     {ios ? (
-                        <ol className="mt-5 list-decimal space-y-3 pl-5 text-sm leading-6 text-gray-700">
+                        <ol className="mt-5 list-decimal space-y-3 pl-5 text-sm panel-type-sm leading-6 text-gray-700">
                             <li>Abra esta página no <strong>Safari</strong>.</li>
                             <li>
                                 Toque no menu <PanelIcon icon={LucideMenu} aria-hidden="true" /> à esquerda do endereço
@@ -393,7 +384,7 @@ export default function ApplicationSetup() {
                             Instalar aplicativo
                         </Button>
                     ) : (
-                        <ol className="mt-5 list-decimal space-y-3 pl-5 text-sm leading-6 text-gray-700">
+                        <ol className="mt-5 list-decimal space-y-3 pl-5 text-sm panel-type-sm leading-6 text-gray-700">
                             <li>Abra esta página no <strong>Chrome</strong>.</li>
                             <li>
                                 Toque no menu de três pontos <PanelIcon icon={faEllipsisVertical} aria-hidden="true" />
@@ -427,7 +418,7 @@ export default function ApplicationSetup() {
                                         playsInline
                                         preload="metadata"
                                         aria-label="Como adicionar o iMenu à Tela de Início"
-                                        className="mx-auto mt-3 aspect-[9/16] max-h-[50dvh] w-full rounded-lg bg-black object-contain"
+                                        className="mx-auto mt-3 aspect-[9/16] max-h-[50dvh] w-full rounded-lg panel-radius-card bg-black object-contain"
                                     />
                                 )}
                             </CollapsibleContent>
@@ -438,7 +429,7 @@ export default function ApplicationSetup() {
                         href="https://wa.me/5519997235394?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20para%20instalar%20o%20aplicativo%20do%20iMenu!"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-6 block text-center text-sm font-medium text-brand underline underline-offset-4"
+                        className="mt-6 block text-center text-sm panel-type-sm font-medium text-brand panel-accent underline underline-offset-4"
                     >
                         Não conseguiu? Entre em contato por WhatsApp
                     </a>
@@ -446,26 +437,26 @@ export default function ApplicationSetup() {
             </Modal>
 
             <div className="grid gap-5 lg:grid-cols-2">
-                <Card className="border border-gray-100 shadow-sm">
+                <Card className="border panel-control-border border-gray-100 panel-border-standard shadow-sm panel-surface-shadow">
                     <div className="flex items-start gap-4">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                            <PanelIcon icon={LucideSmartphone} className="text-xl" />
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-brand/10 text-brand panel-accent">
+                            <PanelIcon icon={LucideSmartphone} className="text-xl panel-type-xl" />
                         </div>
                         <div>
-                            <h2 className="text-lg font-semibold text-gray-900">
+                            <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 Adicionar como aplicativo
                             </h2>
-                            <p className="mt-1 text-sm leading-6 text-gray-600">
+                            <p className="mt-1 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                                 Crie um ícone do iMenu na tela inicial e abra o painel
                                 em uma janela própria, sem precisar procurar o site.
                             </p>
                         </div>
                     </div>
 
-                    <div className="mt-5 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+                    <div className="mt-5 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-4 py-3 text-sm panel-type-sm text-gray-700">
                         <PanelIcon
                             icon={installed ? LucideCircleCheck : LucideCloudDownload}
-                            className={installed ? "mr-2 text-green-600" : "mr-2 text-gray-500"}
+                            className={installed ? "mr-2 text-green-600" : "mr-2 text-gray-500 panel-text-secondary"}
                         />
                         {installed
                             ? "O iMenu já está instalado neste aparelho."
@@ -482,16 +473,16 @@ export default function ApplicationSetup() {
                     </Button>
                 </Card>
 
-                <Card className="border border-gray-100 shadow-sm">
+                <Card className="border panel-control-border border-gray-100 panel-border-standard shadow-sm panel-surface-shadow">
                     <div className="flex items-start gap-4">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-600">
-                            <PanelIcon icon={LucideBell} className="text-xl" />
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-green-50 text-green-600">
+                            <PanelIcon icon={LucideBell} className="text-xl panel-type-xl" />
                         </div>
                         <div>
-                            <h2 className="text-lg font-semibold text-gray-900">
+                            <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 Notificações em tempo real
                             </h2>
-                            <p className="mt-1 text-sm leading-6 text-gray-600">
+                            <p className="mt-1 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                                 Receba novos pedidos mesmo com o aplicativo fechado ou
                                 o celular bloqueado.
                             </p>
@@ -499,10 +490,10 @@ export default function ApplicationSetup() {
                     </div>
 
                     <div
-                        className={`mt-5 rounded-lg border px-4 py-3 text-sm ${
+                        className={`mt-5 rounded-lg panel-radius-card border panel-control-border px-4 py-3 text-sm panel-type-sm ${
                             notificationEnabled
                                 ? "border-green-200 bg-green-50 text-green-800"
-                                : "border-gray-200 bg-gray-50 text-gray-700"
+                                : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-700"
                         }`}
                     >
                         <PanelIcon
@@ -510,7 +501,7 @@ export default function ApplicationSetup() {
                             className={
                                 notificationEnabled
                                     ? "mr-2 text-green-600"
-                                    : "mr-2 text-gray-500"
+                                    : "mr-2 text-gray-500 panel-text-secondary"
                             }
                         />
                         {notificationEnabled
@@ -519,7 +510,7 @@ export default function ApplicationSetup() {
                     </div>
 
                     {serverConfigured === false && (
-                        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                        <div className="mt-3 rounded-lg panel-radius-card border panel-control-border border-amber-200 bg-amber-50 px-4 py-3 text-sm panel-type-sm text-amber-900">
                             <PanelIcon
                                 icon={LucideTriangleAlert}
                                 className="mr-2"
@@ -559,8 +550,8 @@ export default function ApplicationSetup() {
                         Aumentar volume
                     </Button>
                     <CollapsibleContent id={volumeHelp.contentId} expanded={volumeHelp.expanded}>
-                        <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-3 sm:p-4">
-                            <p className="mb-3 text-sm font-semibold text-gray-900">
+                        <div className="mt-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-3 sm:p-4">
+                            <p className="mb-3 text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 Ajustar no {ios ? "iPhone" : "Android"}
                             </p>
                             <ul className="space-y-2">
@@ -597,23 +588,23 @@ export default function ApplicationSetup() {
                                         detail: <>Desative <strong>Não Perturbe</strong> e o modo silencioso.</>,
                                     },
                                 ]).map(step => (
-                                    <li key={step.title} className="flex items-start gap-3 rounded-lg border border-gray-100 bg-white p-3">
-                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-brand">
+                                    <li key={step.title} className="flex items-start gap-3 rounded-lg panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-white p-3">
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-orange-50 text-brand panel-accent">
                                             <PanelIcon icon={step.icon} className="!h-4 !w-4" aria-hidden="true" />
                                         </span>
                                         <div className="min-w-0">
-                                            <p className="text-sm font-semibold leading-5 text-gray-900">{step.title}</p>
-                                            <p className="mt-1 text-xs leading-5 text-gray-600">{step.detail}</p>
+                                            <p className="text-sm panel-type-sm font-semibold panel-weight-medium leading-5 text-gray-900 panel-text-primary">{step.title}</p>
+                                            <p className="mt-1 text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{step.detail}</p>
                                         </div>
                                     </li>
                                 ))}
                             </ul>
-                            <div className="mt-3 border-t border-gray-200 pt-3 text-center">
+                            <div className="mt-3 border-t border-gray-200 panel-border-standard pt-3 text-center">
                                 <a
                                     href="https://wa.me/5519997235394?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20som%20das%20notifica%C3%A7%C3%B5es%20do%20iMenu."
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-green-200 bg-green-50 px-4 py-2 text-xs font-semibold text-green-700 transition-colors hover:bg-green-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600"
+                                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border panel-control-border border-green-200 bg-green-50 px-4 py-2 text-xs panel-type-xs font-semibold panel-weight-medium text-green-700 transition-colors hover:bg-green-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600"
                                 >
                                     <PanelIcon icon={faWhatsapp} className="!h-4 !w-4" aria-hidden="true" />
                                     Ainda precisa de ajuda?
@@ -627,12 +618,12 @@ export default function ApplicationSetup() {
                             type="button"
                             onClick={() => void disableNotifications()}
                             disabled={busyAction === "disable"}
-                            className="mt-4 w-full cursor-pointer text-center text-sm font-medium text-red-600 transition-colors hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="mt-4 w-full cursor-pointer text-center text-sm panel-type-sm font-medium text-red-600 transition-colors hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Desativar notificações neste aparelho
                         </button>
                     )}
-                    <p className="mt-4 text-xs leading-5 text-gray-500">
+                    <p className="mt-4 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">
                         Avisos de novos pedidos continuam aparecendo até você abrir o aplicativo.
                     </p>
                 </Card>

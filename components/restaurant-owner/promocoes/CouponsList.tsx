@@ -115,7 +115,7 @@ export default function CouponsList({
 
             {/* Loading */}
             {loading && (
-                <div className="py-2 text-center text-gray-500">
+                <div className="py-2 text-center text-gray-500 panel-text-secondary">
                     <>
                         <div className="mt-0">
                             <ListLoader lines={4}/>
@@ -130,9 +130,9 @@ export default function CouponsList({
 
             {/* Empty */}
             {!loading && coupons.length === 0 && (
-                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-white p-6 text-center">
-                    <PanelIcon icon={faTicket} className="mb-3 text-2xl text-gray-500" />
-                    <p className="text-gray-500 text-md mb-4">Nenhum cupom criado.</p>
+                <div className="flex flex-col items-center justify-center rounded-lg panel-radius-card border panel-control-border border-dashed border-gray-200 panel-border-standard bg-white p-6 text-center">
+                    <PanelIcon icon={faTicket} className="mb-3 text-2xl panel-type-2xl text-gray-500 panel-text-secondary" />
+                    <p className="text-gray-500 panel-text-secondary text-md mb-4">Nenhum cupom criado.</p>
                     <Button variant="primary" onClick={onCreate}>
                         Criar cupom
                     </Button>
@@ -159,11 +159,11 @@ export default function CouponsList({
             {/* Delete modal */}
             <Modal height={240} open={!!deleteTarget} onClose={() => setDeleteTarget(null)}>
                 <div className="p-6">
-                    <h2 className="text-lg font-semibold mb-3">
+                    <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium mb-3">
                         Excluir cupom
                     </h2>
 
-                    <p className="text-gray-600 mb-6">
+                    <p className="text-gray-600 panel-text-secondary mb-6">
                         Tem certeza que deseja excluir o cupom{" "}
                         <strong>{deleteTarget?.code}</strong>?
                     </p>

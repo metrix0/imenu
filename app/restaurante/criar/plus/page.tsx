@@ -121,18 +121,18 @@ export default function OnboardingPlusPage() {
 
     return <main ref={exposureRef} className="plans-page mx-auto w-full max-w-6xl px-4 pb-32 pt-8 sm:px-6">
         <header className="mb-7 max-w-3xl">
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-brand">iMenu Plus · Opcional</p>
-            <h1 className="text-3xl font-bold leading-tight text-gray-900 sm:text-4xl">Seu cardápio está pronto. Agora, venda mais.</h1>
-            <p className="mt-3 text-sm leading-6 text-gray-600">Dê o próximo passo com marketing automático e inteligência artificial para o seu restaurante.</p>
+            <p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">iMenu Plus · Opcional</p>
+            <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary sm:text-4xl">Seu cardápio está pronto. Agora, venda mais.</h1>
+            <p className="mt-3 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">Dê o próximo passo com marketing automático e inteligência artificial para o seu restaurante.</p>
         </header>
         {eligible && restaurant ? <div className="plans-content" style={{ containerType: "inline-size" }}>
             <IaPlusProductCard active={false} presentation="plans" actionLabel="Ativar iMenu Plus" onLearnMore={openCheckout} />
-        </div> : <p className="text-sm text-gray-600">Você já pode continuar para o painel e testar seu cardápio.</p>}
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+        </div> : <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">Você já pode continuar para o painel e testar seu cardápio.</p>}
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
             <div className="mx-auto flex max-w-4xl items-center justify-between">
-                <button type="button" onClick={back} disabled={saving} className="cursor-pointer text-[13px] font-medium text-brand disabled:opacity-50">Voltar</button>
+                <button type="button" onClick={back} disabled={saving} className="cursor-pointer text-[13px] font-medium text-brand panel-accent disabled:opacity-50">Voltar</button>
                 <div className="flex items-center gap-3">
-                    <button type="button" onClick={() => void continueToPanel("skip")} disabled={saving || !restaurant} className="cursor-pointer text-[13px] font-medium text-gray-500 transition-colors hover:text-brand disabled:cursor-not-allowed disabled:opacity-50">{finishing === "skip" ? "Pulando..." : "Pular"}</button>
+                    <button type="button" onClick={() => void continueToPanel("skip")} disabled={saving || !restaurant} className="cursor-pointer text-[13px] font-medium text-gray-500 panel-text-secondary transition-colors hover:text-brand disabled:cursor-not-allowed disabled:opacity-50">{finishing === "skip" ? "Pulando..." : "Pular"}</button>
                     <Button onClick={() => void continueToPanel("continue")} loading={finishing === "continue" || finishing === "paid"} disabled={saving || !restaurant} className="px-8">Continuar</Button>
                 </div>
             </div>

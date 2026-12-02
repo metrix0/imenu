@@ -268,7 +268,7 @@ function subject(op: Operation, refs: Record<string, string>) {
 }
 
 function strong(text: string): ReactNode {
-  return <strong className="font-semibold text-gray-900">{text}</strong>;
+  return <strong className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">{text}</strong>;
 }
 
 const weekdayNames = [
@@ -560,7 +560,7 @@ function operationCopy(
         <>
           Sugerir {strong(name)} como complemento no carrinho
           {Number.isFinite(Number(position)) ? (
-            <span className="text-gray-500">
+            <span className="text-gray-500 panel-text-secondary">
               {" "}
               (Posição: {Number(position) + 1}°)
             </span>
@@ -757,7 +757,7 @@ export function ActionPreview({
     const copy = operationCopy(op, refs);
     if (op.kind === "delete" || copy.hideDetails) return null;
     return (
-      <dl className="mt-2 space-y-1.5 text-xs">
+      <dl className="mt-2 space-y-1.5 text-xs panel-type-xs">
         {Object.entries(op.values)
           .filter(
             ([k]) =>
@@ -770,18 +770,18 @@ export function ActionPreview({
                 {labels[k] || k}:
               </dt>
               {op.kind === "create" ? (
-                <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-900">
+                <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-900 panel-text-primary">
                   {display(k, v, refs, op)}
                 </dd>
               ) : (
                 <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-700">
                   <span className="sr-only">Antes: </span>
-                  <span className="text-gray-500">
+                  <span className="text-gray-500 panel-text-secondary">
                     {display(k, op.before?.[k], refs, op)}
                   </span>
                   <span aria-hidden="true"> → </span>
                   <span className="sr-only">Depois: </span>
-                  <span className="text-gray-900">
+                  <span className="text-gray-900 panel-text-primary">
                     {display(k, v, refs, op)}
                   </span>
                 </dd>
@@ -801,7 +801,7 @@ export function ActionPreview({
             ["Depois", action.image.after],
           ].map(([label, url]) => (
             <figure key={label}>
-              <div className="relative aspect-square overflow-hidden rounded-lg bg-gray-100">
+              <div className="relative aspect-square overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft">
                 {url ? (
                   <Image
                     src={url}
@@ -811,12 +811,12 @@ export function ActionPreview({
                     className="object-contain"
                   />
                 ) : (
-                  <span className="flex h-full items-center justify-center text-xs text-gray-500">
+                  <span className="flex h-full items-center justify-center text-xs panel-type-xs text-gray-500 panel-text-secondary">
                     Sem imagem
                   </span>
                 )}
               </div>
-              <figcaption className="mt-1 text-center text-xs text-gray-500 min-[1920px]:mt-2 min-[1920px]:text-sm">
+              <figcaption className="mt-1 text-center text-xs panel-type-xs text-gray-500 panel-text-secondary min-[1920px]:mt-2 min-[1920px]:text-sm">
                 {label}
               </figcaption>
             </figure>
@@ -824,7 +824,7 @@ export function ActionPreview({
         </div>
       )}
       {action.image_jobs?.map((job, i) => (
-        <div key={i} className="rounded-lg bg-gray-50 p-3 text-sm">
+        <div key={i} className="rounded-lg panel-radius-card bg-gray-50 panel-bg-canvas p-3 text-sm panel-type-sm">
           <strong>
             {job.label} ·{" "}
             {job.target === "item"
@@ -833,7 +833,7 @@ export function ActionPreview({
                 ? "Logo"
                 : "Banner"}
           </strong>
-          <p className="mt-1 whitespace-pre-wrap text-gray-600">{job.prompt}</p>
+          <p className="mt-1 whitespace-pre-wrap text-gray-600 panel-text-secondary">{job.prompt}</p>
         </div>
       ))}
       {operationGroups.map((operations, groupIndex) => {
@@ -844,9 +844,9 @@ export function ActionPreview({
           return (
             <div
               key={`${first.kind}:${first.entity}:${groupIndex}`}
-              className={flat ? styles.operationGroup : "overflow-hidden rounded-lg border border-gray-100 bg-white"}
+              className={flat ? styles.operationGroup : "overflow-hidden rounded-lg panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-white"}
             >
-              <GroupHeading className={flat ? "" : "bg-gray-50 px-3 py-2 text-sm font-medium"}>
+              <GroupHeading className={flat ? "" : "bg-gray-50 panel-bg-canvas px-3 py-2 text-sm panel-type-sm font-medium"}>
                 {groupHeading(first, operations.length)}
               </GroupHeading>
               <div className={flat ? styles.operationRows : "divide-y divide-gray-100"}>
@@ -854,14 +854,14 @@ export function ActionPreview({
                   const copy = operationCopy(op, refs);
                   return (
                     <div key={i} className="px-3 py-3">
-                      <p className="text-sm text-gray-700">{copy.summary}</p>
+                      <p className="text-sm panel-type-sm text-gray-700">{copy.summary}</p>
                       {details(op)}
                     </div>
                   );
                 })}
               </div>
               {first.kind === "delete" && (
-                <p className="border-t border-gray-100 px-3 py-2 text-xs text-gray-500">
+                <p className="border-t border-gray-100 panel-border-standard px-3 py-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                   O histórico será preservado; registros em uso não podem ser
                   excluídos.
                 </p>
@@ -874,19 +874,19 @@ export function ActionPreview({
         return (
           <div
             key={`${op.kind}:${op.entity}:${groupIndex}`}
-            className={flat ? styles.operationGroup : "overflow-hidden rounded-lg border border-gray-100 bg-white"}
+            className={flat ? styles.operationGroup : "overflow-hidden rounded-lg panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-white"}
           >
-            <GroupHeading className={flat ? "" : "bg-gray-50 px-3 py-2 text-sm font-medium"}>
+            <GroupHeading className={flat ? "" : "bg-gray-50 panel-bg-canvas px-3 py-2 text-sm panel-type-sm font-medium"}>
               {showAllDetails
                 ? copy.heading.replace("Upsell", "oferta no carrinho")
                 : copy.heading}
             </GroupHeading>
             <div className={flat ? styles.operationRows : "px-3 pt-3"}>
-              <p className="text-sm text-gray-700">{copy.summary}</p>
+              <p className="text-sm panel-type-sm text-gray-700">{copy.summary}</p>
               {details(op)}
             </div>
             {op.kind === "delete" ? (
-              <p className="px-3 pb-3 pt-1 text-xs text-gray-500">
+              <p className="px-3 pb-3 pt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                 O histórico será preservado; registros em uso não podem ser
                 excluídos.
               </p>
@@ -1050,7 +1050,7 @@ export function ActionCard({
                 {locked && <Lock size={14} className="ml-1" aria-hidden="true" />}
               </Button>,
             )}
-            {freeApply && !imageBatch && <span className={`self-center text-xs text-gray-500${imagePreview ? " min-[1920px]:text-sm" : ""}`}>Primeira aplicação grátis</span>}
+            {freeApply && !imageBatch && <span className={`self-center text-xs panel-type-xs text-gray-500 panel-text-secondary${imagePreview ? " min-[1920px]:text-sm" : ""}`}>Primeira aplicação grátis</span>}
             {gateApply(
               <Button
                 variant="secondary"
@@ -1104,7 +1104,7 @@ export function ActionCard({
             </Button>,
           )}
         {action.status === "conflict" && (
-          <p className="text-xs text-gray-500">
+          <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
             Peça no chat uma proposta atualizada para este registro.
           </p>
         )}
@@ -1112,7 +1112,7 @@ export function ActionCard({
   );
   const generatedPreviewCards = imageBatch && generatedCount > 0 ? (
     <div className="mt-4 grid gap-3 border-t border-[var(--panel-border)] pt-4">
-      <p className="text-xs font-medium text-[var(--panel-muted)]">Revisar imagens</p>
+      <p className="text-xs panel-type-xs font-medium text-[var(--panel-muted)]">Revisar imagens</p>
       {generatedActions.map((generated) => (
         <ActionCard key={generated.id} action={generated} refs={refs} disabled={disabled}
           onAction={onAction} locked={locked} freeApply={freeApply} onUpgrade={onUpgrade} compact />
@@ -1132,39 +1132,39 @@ export function ActionCard({
       {!imagePreview && (
         <SalesDisclosure label={imageBatch ? "Ver detalhes" : action.operations.length > 2 ? `Ver todas as ${action.operations.length} alterações` : "Ver alterações"}>
           <div className={styles.fullPreview}>
-            <h4 className="text-sm font-medium">{action.title}</h4>
+            <h4 className="text-sm panel-type-sm font-medium">{action.title}</h4>
             <p>{action.reason}</p>
             <ActionPreview action={action} refs={refs} showAllDetails flat />
           </div>
         </SalesDisclosure>
       )}
       {generatedPreviewCards}
-      {action.error && <p role="status" className="mt-3 text-xs text-red-700">{action.error}</p>}
+      {action.error && <p role="status" className="mt-3 text-xs panel-type-xs text-red-700">{action.error}</p>}
       {actionButtons}
-      {action.image_jobs && <p className="mt-2 text-xs text-[var(--panel-muted)]">{generatedCount ? publishableGeneratedActions.length ? "Revise cada prévia ou publique todas de uma vez." : "Todas as imagens foram revisadas." : "As imagens serão geradas para revisão antes de serem publicadas."}</p>}
+      {action.image_jobs && <p className="mt-2 text-xs panel-type-xs text-[var(--panel-muted)]">{generatedCount ? publishableGeneratedActions.length ? "Revise cada prévia ou publique todas de uma vez." : "Todas as imagens foram revisadas." : "As imagens serão geradas para revisão antes de serem publicadas."}</p>}
     </article>
   );
   return (
-    <article className={`my-4 rounded-[12px] border border-[var(--panel-border)] bg-[var(--panel-background)] p-3${imagePreview ? " min-[1920px]:px-6 min-[1920px]:py-5" : ""}`}>
+    <article className={`my-4 rounded-[12px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-background)] p-3${imagePreview ? " min-[1920px]:px-6 min-[1920px]:py-5" : ""}`}>
       <div className={`mb-2 flex flex-wrap items-start justify-between gap-2${imagePreview ? " min-[1920px]:mb-3 min-[1920px]:gap-4" : ""}`}>
-        <h3 className={`font-semibold text-gray-900${imagePreview ? " min-[1920px]:text-lg" : ""}`}>{action.title}</h3>
+        <h3 className={`font-semibold panel-weight-medium text-gray-900 panel-text-primary${imagePreview ? " min-[1920px]:text-lg" : ""}`}>{action.title}</h3>
         <span
-          className={`rounded-full px-2 py-1 text-[11px] ${imagePreview ? "min-[1920px]:px-3 min-[1920px]:text-xs" : ""} ${action.status === "applied" ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}
+          className={`rounded-full px-2 py-1 text-[11px] ${imagePreview ? "min-[1920px]:px-3 min-[1920px]:text-xs" : ""} ${action.status === "applied" ? "bg-green-50 text-green-700" : "bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary"}`}
         >
           {actionState(action)}
         </span>
       </div>
-      <p className={`mb-2 text-sm text-gray-600${imagePreview ? " min-[1920px]:mb-4 min-[1920px]:text-base" : ""}`}>{action.reason}</p>
+      <p className={`mb-2 text-sm panel-type-sm text-gray-600 panel-text-secondary${imagePreview ? " min-[1920px]:mb-4 min-[1920px]:text-base" : ""}`}>{action.reason}</p>
       <ActionPreview action={action} refs={refs} />
       {generatedPreviewCards}
       {action.error && (
-        <p role="status" className="mt-3 text-xs text-red-700">
+        <p role="status" className="mt-3 text-xs panel-type-xs text-red-700">
           {action.error}
         </p>
       )}
       {actionButtons}
       {action.image_jobs && (
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
           Gerar não publica. Imagens já publicadas devem ser desfeitas no cartão
           correspondente.
         </p>
@@ -1175,7 +1175,7 @@ export function ActionCard({
 export function DataCard({ card, expanded = false, presentation = "chat" }: { card: Data; expanded?: boolean; presentation?: "chat" | "report" }) {
   if (card.type === "item")
     return (
-      <div className="my-3 flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-3">
+      <div className="my-3 flex items-center gap-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-3">
         {card.image_url && (
           <Image
             src={card.image_url}
@@ -1183,13 +1183,13 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
             width={64}
             height={64}
             unoptimized
-            className="h-16 w-16 rounded-lg object-cover"
+            className="h-16 w-16 rounded-lg panel-radius-card object-cover"
           />
         )}
         <div>
-          <strong className="text-sm">{card.name}</strong>
-          <p className="text-xs text-gray-500">{card.description}</p>
-          <p className="mt-1 text-sm">{money(card.price_cents)}</p>
+          <strong className="text-sm panel-type-sm">{card.name}</strong>
+          <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">{card.description}</p>
+          <p className="mt-1 text-sm panel-type-sm">{money(card.price_cents)}</p>
         </div>
       </div>
     );
@@ -1220,20 +1220,20 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
       </div>
     );
     return (
-      <div className="my-4 rounded-[10px] border border-gray-200 bg-white p-4">
+      <div className="my-4 rounded-[10px] border panel-control-border border-gray-200 panel-border-standard bg-white p-4">
         {card.available ? (
           <>
-            {!card.hide_period_label && <p className="text-sm text-gray-600">
+            {!card.hide_period_label && <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">
               {Number(card.days) === 7
                 ? "Potencial na próxima semana"
                 : "Potencial nas próximas 4 semanas"}
             </p>}
-            <p className="my-2 text-3xl font-semibold text-[#D93D00]">
+            <p className="my-2 text-3xl panel-type-3xl font-semibold panel-weight-medium text-[#D93D00]">
               +{money(minCents)}
               {hasRange ? ` a ${money(maxCents)}` : ""}
             </p>
             {Number.isFinite(minPercent) && Number.isFinite(maxPercent) && (
-              <p className="text-sm font-medium text-[#D93D00]">
+              <p className="text-sm panel-type-sm font-medium text-[#D93D00]">
                 +{minPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}
                 {maxPercent > minPercent
                   ? ` – +${maxPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}`
@@ -1241,8 +1241,8 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
                 de receita estimada
               </p>
             )}
-            {card.floor_applied && <p className="text-sm text-gray-600">Piso de estimativa aplicado.</p>}
-            <details className="mt-2 text-xs text-gray-600">
+            {card.floor_applied && <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">Piso de estimativa aplicado.</p>}
+            <details className="mt-2 text-xs panel-type-xs text-gray-600 panel-text-secondary">
               <summary className="cursor-pointer">Como estimamos</summary>
               {Array.isArray(card.breakdown) && card.breakdown.length > 0 && (
                 <ul className="mt-2 space-y-1">
@@ -1257,7 +1257,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
             </details>
           </>
         ) : (
-          <p className="text-sm">{card.reason}</p>
+          <p className="text-sm panel-type-sm">{card.reason}</p>
         )}
       </div>
     );
@@ -1296,20 +1296,20 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
   }
   if (card.type === "benchmark")
     return (
-      <details open={expanded} className="my-3 rounded-lg border border-gray-200 bg-white p-3 text-sm">
+      <details open={expanded} className="my-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-3 text-sm panel-type-sm">
         <summary className="cursor-pointer font-medium">
           Restaurantes semelhantes{" "}
           {card.available ? `· ${card.count} na comparação` : ""}
         </summary>
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
           {card.available ? card.method : card.reason || card.method}
         </p>
         {card.available && (
           <>
-            <dl className="my-3 grid grid-cols-2 gap-2 text-xs">
+            <dl className="my-3 grid grid-cols-2 gap-2 text-xs panel-type-xs">
               {Object.entries(card.medians).map(([k, v]) => (
                 <div key={k}>
-                  <dt className="text-gray-500">
+                  <dt className="text-gray-500 panel-text-secondary">
                     {
                       {
                         beverage_rate: "Pedidos com bebida",
@@ -1330,7 +1330,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
                 </div>
               ))}
             </dl>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
               Cardápios públicos para referência
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -1340,7 +1340,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
                   href={p.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-xs text-[#D93D00] underline"
+                  className="rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard px-3 py-2 text-xs panel-type-xs text-[#D93D00] underline"
                 >
                   {p.name}
                 </a>
@@ -1352,20 +1352,20 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
     );
   if (card.type === "measurement" && card.results?.length)
     return (
-      <details open={expanded} className="my-3 rounded-lg border border-gray-200 p-3 text-sm">
+      <details open={expanded} className="my-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-3 text-sm panel-type-sm">
         <summary className="cursor-pointer font-medium">
           Resultados das mudanças
         </summary>
-        <p className="my-2 text-xs text-gray-500">{card.note}</p>
+        <p className="my-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">{card.note}</p>
         {card.results.filter((r: Data) => r.before.orders || r.after.orders).map((r: Data) => (
-          <div key={r.id} className="border-t border-gray-100 py-2">
-            <strong className="text-xs">{r.title}</strong>
-            <p className="text-xs">
+          <div key={r.id} className="border-t border-gray-100 panel-border-standard py-2">
+            <strong className="text-xs panel-type-xs">{r.title}</strong>
+            <p className="text-xs panel-type-xs">
               Ticket: {money(r.before.ticket_cents)} →{" "}
               {money(r.after.ticket_cents)} · Pedidos: {r.before.orders} →{" "}
               {r.after.orders}
             </p>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
               {Number(r.after.days).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} dias em cada período.
             </p>
           </div>

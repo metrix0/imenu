@@ -596,35 +596,35 @@ export default function DevDashboardPage() {
     }
 
     return (
-        <main className="min-h-screen bg-gray-50 px-4 py-8 text-gray-900 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-[1500px] space-y-8">
+        <main className="min-h-screen bg-gray-50 panel-bg-canvas px-4 py-8 text-gray-900 panel-text-primary sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-[1500px] space-y-8 panel-section-spacing">
                 <header className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
                     <div>
-                        <p className="text-sm font-medium text-brand">/dev/dashboard</p>
-                        <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
+                        <p className="text-sm panel-type-sm font-medium text-brand panel-accent">/dev/dashboard</p>
+                        <h1 className="mt-1 text-3xl panel-type-3xl font-bold panel-weight-medium tracking-tight sm:text-4xl">
                             Dashboard do iMenu
                         </h1>
-                        <p className="mt-2 text-sm text-gray-600">
+                        <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                             Métricas de ativação, uso, volume financeiro e abandono.
                         </p>
                         {data && (
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                 {formatDateRange(data.range.startAt, data.range.endAt)}
                             </p>
                         )}
                     </div>
 
-                    <div className="flex flex-wrap gap-2 rounded-xl border border-gray-200 bg-white p-2 shadow-sm">
+                    <div className="flex flex-wrap gap-2 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-2 shadow-sm panel-surface-shadow">
                         {RANGE_OPTIONS.map((option) => (
                             <button
                                 key={option.key}
                                 type="button"
                                 onClick={() => setRange(option.key)}
                                 disabled={loading}
-                                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                                className={`rounded-lg panel-radius-card px-4 py-2 text-sm panel-type-sm font-medium transition ${
                                     range === option.key
-                                        ? "bg-brand text-white"
-                                        : "text-gray-600 hover:bg-gray-100"
+                                        ? "bg-brand panel-primary-action text-white"
+                                        : "text-gray-600 panel-text-secondary hover:bg-gray-100"
                                 } disabled:cursor-wait disabled:opacity-60`}
                             >
                                 {option.label}
@@ -634,7 +634,7 @@ export default function DevDashboardPage() {
                 </header>
 
                 {error && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                    <div className="rounded-xl panel-radius-card border panel-control-border border-red-200 bg-red-50 p-4 text-sm panel-type-sm text-red-700">
                         {error}
                     </div>
                 )}
@@ -702,8 +702,8 @@ export default function DevDashboardPage() {
                                             description={`${formatCount(product.payersThisMonth)} restaurantes pagantes · ${formatCount(product.confirmedPaymentsThisMonth)} pagamentos no mês`}
                                             info="Valor efetivamente recebido neste mês, sem pagamentos reembolsados. Abandonos consideram a última tentativa de cobrança do restaurante no mês, cancelada, recusada, vencida ou pendente há mais de 2 horas."
                                         >
-                                            <div className="mt-3 border-t border-gray-100 pt-3">
-                                                <p className="text-xs font-semibold text-gray-700">
+                                            <div className="mt-3 border-t border-gray-100 panel-border-standard pt-3">
+                                                <p className="text-xs panel-type-xs font-semibold panel-weight-medium text-gray-700">
                                                     {formatCount(product.droppedTotal)}{" "}
                                                     {product.droppedTotal === 1 ? "restaurante não concluiu" : "restaurantes não concluíram"}{" "}
                                                     o pagamento
@@ -713,12 +713,12 @@ export default function DevDashboardPage() {
                                                         {product.dropoffs.map((dropoff) => (
                                                             <li
                                                                 key={dropoff.restaurantId}
-                                                                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs"
+                                                                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs panel-type-xs"
                                                             >
-                                                                <span className="font-medium text-gray-800">
+                                                                <span className="font-medium text-gray-800 panel-text-primary">
                                                                     {dropoff.restaurantName}
                                                                 </span>
-                                                                <span className="text-gray-500">
+                                                                <span className="text-gray-500 panel-text-secondary">
                                                                     {dropoff.billingType === "PIX" ? "Pix" : "Cartão"} · {formatDateTime(dropoff.attemptedAt)}
                                                                 </span>
                                                             </li>
@@ -726,7 +726,7 @@ export default function DevDashboardPage() {
                                                     </ul>
                                                 )}
                                                 {product.droppedTotal > product.dropoffs.length && (
-                                                    <p className="mt-2 text-xs text-gray-500">
+                                                    <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                         +{formatCount(product.droppedTotal - product.dropoffs.length)} outros
                                                     </p>
                                                 )}
@@ -768,22 +768,22 @@ export default function DevDashboardPage() {
                                     ))}
                                 </div>
 
-                                <div className="mt-4 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                                <div className="mt-4 overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white shadow-sm panel-surface-shadow">
                                     {details.monthlyRevenue.addons.map((addon) => (
                                         <div
                                             key={addon.productKey}
-                                            className="grid gap-1 border-b border-gray-100 px-5 py-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-6"
+                                            className="grid gap-1 border-b border-gray-100 panel-border-standard px-5 py-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-6"
                                         >
-                                            <span className="font-semibold text-gray-900">
+                                            <span className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 {addonProductLabel(addon.productKey)}
                                             </span>
-                                            <span className="text-sm text-gray-500 sm:text-right">
+                                            <span className="text-sm panel-type-sm text-gray-500 panel-text-secondary sm:text-right">
                                                 {formatCount(addon.subscriptionCount)}{" "}
                                                 {addon.subscriptionCount === 1
                                                     ? "assinatura"
                                                     : "assinaturas"}
                                             </span>
-                                            <span className="font-semibold tabular-nums text-gray-900 sm:min-w-32 sm:text-right">
+                                            <span className="font-semibold panel-weight-medium tabular-nums text-gray-900 panel-text-primary sm:min-w-32 sm:text-right">
                                                 {formatCurrencyFromCents(
                                                     addon.monthlyRevenueCents
                                                 )}
@@ -791,11 +791,11 @@ export default function DevDashboardPage() {
                                             </span>
                                         </div>
                                     ))}
-                                    <div className="flex items-center justify-between gap-6 bg-gray-50 px-5 py-4">
-                                        <span className="font-semibold text-gray-900">
+                                    <div className="flex items-center justify-between gap-6 bg-gray-50 panel-bg-canvas px-5 py-4">
+                                        <span className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                             Total recorrente
                                         </span>
-                                        <span className="text-xl font-bold tabular-nums text-gray-950">
+                                        <span className="text-xl panel-type-xl font-bold panel-weight-medium tabular-nums text-gray-950">
                                             {formatCurrencyFromCents(
                                                 details.monthlyRevenue
                                                     .totalMonthlyRevenueCents
@@ -805,17 +805,17 @@ export default function DevDashboardPage() {
                                     </div>
                                 </div>
 
-                                <div className="mt-4 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                                    <div className="flex flex-col gap-1 border-b border-gray-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="mt-4 overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white shadow-sm panel-surface-shadow">
+                                    <div className="flex flex-col gap-1 border-b border-gray-200 panel-border-standard px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                                         <div>
-                                            <h3 className="font-semibold text-gray-900">
+                                            <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 Restaurantes que pagaram via Pix
                                             </h3>
-                                            <p className="mt-1 text-xs text-gray-500">
+                                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                 Somente pagamentos confirmados no histórico de cobrança.
                                             </p>
                                         </div>
-                                        <span className="text-sm font-semibold tabular-nums text-gray-700">
+                                        <span className="text-sm panel-type-sm font-semibold panel-weight-medium tabular-nums text-gray-700">
                                             {formatCurrencyFromCents(
                                                 details.monthlyRevenue.billing
                                                     .currentPixValueCents
@@ -825,15 +825,15 @@ export default function DevDashboardPage() {
                                     </div>
                                     {details.monthlyRevenue.pixPayers.length ? (
                                         <div className={styles.fitLegacyTable}>
-                                            <table className="w-full text-left text-sm">
-                                                <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                            <table className="w-full text-left text-sm panel-type-sm">
+                                                <thead className="border-b border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-xs panel-type-xs uppercase tracking-wide text-gray-500 panel-text-secondary">
                                                     <tr>
-                                                        <th className="px-5 py-3 font-semibold">Restaurante</th>
-                                                        <th className="px-5 py-3 font-semibold">Add-on</th>
-                                                        <th className="px-5 py-3 font-semibold">Pago em</th>
-                                                        <th className="px-5 py-3 font-semibold">Acesso até</th>
-                                                        <th className="px-5 py-3 text-right font-semibold">Valor</th>
-                                                        <th className="px-5 py-3 font-semibold">Situação</th>
+                                                        <th className="px-5 py-3 font-semibold panel-weight-medium">Restaurante</th>
+                                                        <th className="px-5 py-3 font-semibold panel-weight-medium">Add-on</th>
+                                                        <th className="px-5 py-3 font-semibold panel-weight-medium">Pago em</th>
+                                                        <th className="px-5 py-3 font-semibold panel-weight-medium">Acesso até</th>
+                                                        <th className="px-5 py-3 text-right font-semibold panel-weight-medium">Valor</th>
+                                                        <th className="px-5 py-3 font-semibold panel-weight-medium">Situação</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-gray-100">
@@ -843,7 +843,7 @@ export default function DevDashboardPage() {
                                                                 key={`${payer.restaurantId}-${payer.productKey}`}
                                                                 className="hover:bg-gray-50/70"
                                                             >
-                                                                <td data-label="Restaurante" className="px-5 py-4 font-medium text-gray-900">
+                                                                <td data-label="Restaurante" className="px-5 py-4 font-medium text-gray-900 panel-text-primary">
                                                                     {payer.slug ? (
                                                                         <a
                                                                             href={`https://imenuapp.com.br/${payer.slug}`}
@@ -857,32 +857,32 @@ export default function DevDashboardPage() {
                                                                         payer.restaurantName
                                                                     )}
                                                                 </td>
-                                                                <td data-label="Add-on" className="px-5 py-4 text-gray-600">
+                                                                <td data-label="Add-on" className="px-5 py-4 text-gray-600 panel-text-secondary">
                                                                     {addonProductLabel(
                                                                         payer.productKey
                                                                     )}
                                                                 </td>
-                                                                <td data-label="Pago em" className="px-5 py-4 text-gray-600">
+                                                                <td data-label="Pago em" className="px-5 py-4 text-gray-600 panel-text-secondary">
                                                                     {formatDateTime(
                                                                         payer.paidAt
                                                                     )}
                                                                 </td>
-                                                                <td data-label="Acesso até" className="px-5 py-4 text-gray-600">
+                                                                <td data-label="Acesso até" className="px-5 py-4 text-gray-600 panel-text-secondary">
                                                                     {formatDateTime(
                                                                         payer.currentPeriodEndsAt
                                                                     )}
                                                                 </td>
-                                                                <td data-label="Valor" className="px-5 py-4 text-right font-semibold tabular-nums text-gray-900">
+                                                                <td data-label="Valor" className="px-5 py-4 text-right font-semibold panel-weight-medium tabular-nums text-gray-900 panel-text-primary">
                                                                     {formatCurrencyFromCents(
                                                                         payer.amountCents
                                                                     )}
                                                                 </td>
                                                                 <td data-label="Situação" className="px-5 py-4">
                                                                     <span
-                                                                        className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                                                                        className={`inline-flex rounded-full px-3 py-1 text-xs panel-type-xs font-semibold panel-weight-medium ${
                                                                             payer.active
                                                                                 ? "bg-green-100 text-green-800"
-                                                                                : "bg-gray-100 text-gray-600"
+                                                                                : "bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary"
                                                                         }`}
                                                                     >
                                                                         {payer.active
@@ -897,7 +897,7 @@ export default function DevDashboardPage() {
                                             </table>
                                         </div>
                                     ) : (
-                                        <div className="px-5 py-8 text-center text-sm text-gray-400">
+                                        <div className="px-5 py-8 text-center text-sm panel-type-sm text-gray-400">
                                             Nenhum pagamento Pix confirmado.
                                         </div>
                                     )}
@@ -1083,10 +1083,10 @@ export default function DevDashboardPage() {
                                 description="Valor movimentado por forma de pagamento ao longo do período."
                             />
                             {paymentMethodShares.length > 0 && (
-                                <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
+                                <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                     {paymentMethodShares.map((method) => (
                                         <span key={method.key}>
-                                            <span className="font-medium text-gray-800">
+                                            <span className="font-medium text-gray-800 panel-text-primary">
                                                 {method.label}
                                             </span>{" "}
                                             {formatRatio(method.percentage)}
@@ -1094,7 +1094,7 @@ export default function DevDashboardPage() {
                                     ))}
                                 </div>
                             )}
-                            <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+                            <div className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5 shadow-sm panel-surface-shadow sm:p-6">
                                 <div className="h-[360px]">
                                     {data.paymentMethods.datasets.length ? (
                                         <Bar
@@ -1135,12 +1135,12 @@ export default function DevDashboardPage() {
                                     }
                                 />
                             </div>
-                            <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+                            <div className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5 shadow-sm panel-surface-shadow sm:p-6">
                                 {data.panelTabs.available ? (
                                     data.panelTabs.tabs.length ? (
                                         <>
-                                            <p className="mb-4 text-sm text-gray-600">
-                                                <span className="font-medium text-gray-800">
+                                            <p className="mb-4 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                                                <span className="font-medium text-gray-800 panel-text-primary">
                                                     Total
                                                 </span>{" "}
                                                 {formatCount(data.panelTabs.totalOpens)} aberturas
@@ -1159,7 +1159,7 @@ export default function DevDashboardPage() {
                                         </div>
                                     )
                                 ) : (
-                                    <div className="flex h-[280px] items-center justify-center text-center text-sm text-gray-500">
+                                    <div className="flex h-[280px] items-center justify-center text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                         Dados de uso das abas indisponíveis no PostHog.
                                     </div>
                                 )}
@@ -1171,7 +1171,7 @@ export default function DevDashboardPage() {
                                 title="Pipeline de aquisição e ativação"
                                 description="Os valores e as conversões seguem o período selecionado."
                             />
-                            <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+                            <div className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5 shadow-sm panel-surface-shadow sm:p-6">
                                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                     {data.pipeline.map((step, index) => {
                                         const isRegistrationComplete =
@@ -1213,26 +1213,26 @@ export default function DevDashboardPage() {
                                         return (
                                             <div
                                                 key={step.key}
-                                                className={`rounded-xl border p-4 ${
+                                                className={`rounded-xl panel-radius-card border panel-control-border p-4 ${
                                                     step.available
-                                                        ? "border-gray-200 bg-white"
-                                                        : "border-dashed border-gray-300 bg-gray-50"
+                                                        ? "border-gray-200 panel-border-standard bg-white"
+                                                        : "border-dashed border-gray-300 panel-border-standard bg-gray-50 panel-bg-canvas"
                                                 }`}
                                             >
                                                 <div className="flex items-center gap-3">
-                                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-900 text-xs font-semibold text-white">
+                                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-900 text-xs panel-type-xs font-semibold panel-weight-medium text-white">
                                                         {index + 1}
                                                     </span>
-                                                    <p className="text-sm font-medium text-gray-800">
+                                                    <p className="text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
                                                         {step.label}
                                                     </p>
                                                 </div>
-                                                <p className="mt-4 text-2xl font-bold">
+                                                <p className="mt-4 text-2xl panel-type-2xl font-bold panel-weight-medium">
                                                     {step.value === null
                                                         ? "—"
                                                         : formatCount(step.value)}
                                                 </p>
-                                                <p className="mt-1 text-xs text-gray-500">
+                                                <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                     {sourceDescription}
                                                 </p>
                                             </div>
@@ -1319,12 +1319,12 @@ export default function DevDashboardPage() {
                                             {summary.map((item) => (
                                                 <div
                                                     key={item.label}
-                                                    className="rounded-xl border border-gray-200 bg-gray-50 p-4"
+                                                    className="rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4"
                                                 >
-                                                    <p className="text-xs font-medium leading-5 text-gray-500">
+                                                    <p className="text-xs panel-type-xs font-medium leading-5 text-gray-500 panel-text-secondary">
                                                         {item.label}
                                                     </p>
-                                                    <p className="mt-1 text-xl font-bold tabular-nums text-gray-950">
+                                                    <p className="mt-1 text-xl panel-type-xl font-bold panel-weight-medium tabular-nums text-gray-950">
                                                         {item.value === null
                                                             ? "—"
                                                             : formatRatio(item.value)}
@@ -1336,7 +1336,7 @@ export default function DevDashboardPage() {
                                 })()}
 
                                 {!data.tracking.postHogAvailable && (
-                                    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                                    <div className="mt-3 rounded-xl panel-radius-card border panel-control-border border-amber-200 bg-amber-50 p-4 text-sm panel-type-sm text-amber-900">
                                         Landing page, acesso ao cadastro e Blog precisam das variáveis
                                         do PostHog no cliente e de POSTHOG_PERSONAL_API_KEY e
                                         POSTHOG_PROJECT_ID no servidor.
@@ -1348,10 +1348,10 @@ export default function DevDashboardPage() {
                         <section>
                             <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
                                 <div>
-                                    <h2 className="text-xl font-bold text-gray-900">
+                                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                         Não ativaram
                                     </h2>
-                                    <p className="mt-1 text-sm text-gray-500">
+                                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                         Tiveram pedidos ou tentativas em apenas 1 dia diferente nos últimos 14 dias, independentemente do status.
                                     </p>
                                 </div>
@@ -1381,22 +1381,22 @@ export default function DevDashboardPage() {
                                 />
                             </div>
 
-                            <div className="mt-5 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                                <div className="border-b border-gray-200 px-5 py-4">
-                                    <h3 className="font-semibold text-gray-900">
+                            <div className="mt-5 overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white shadow-sm panel-surface-shadow">
+                                <div className="border-b border-gray-200 panel-border-standard px-5 py-4">
+                                    <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                         Usuários que não ativaram
                                     </h3>
                                 </div>
                                 {details?.didNotActivateUsers.length ? (
                                     <>
                                         <div className={styles.fitLegacyTable}>
-                                            <table className="w-full text-left text-sm">
-                                                <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                            <table className="w-full text-left text-sm panel-type-sm">
+                                                <thead className="border-b border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-xs panel-type-xs uppercase tracking-wide text-gray-500 panel-text-secondary">
                                                     <tr>
-                                                        <th className="px-5 py-4 font-semibold">Restaurante</th>
-                                                        <th className="px-5 py-4 font-semibold">Celular do responsável</th>
-                                                        <th className="px-5 py-4 text-right font-semibold">Tentativas</th>
-                                                        <th className="px-5 py-4 font-semibold">Última tentativa</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Restaurante</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Celular do responsável</th>
+                                                        <th className="px-5 py-4 text-right font-semibold panel-weight-medium">Tentativas</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Última tentativa</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-gray-100">
@@ -1408,16 +1408,16 @@ export default function DevDashboardPage() {
                                                             key={user.restaurantId}
                                                             className="hover:bg-gray-50/70"
                                                         >
-                                                            <td data-label="Restaurante" className="px-5 py-4 font-medium text-gray-900">
+                                                            <td data-label="Restaurante" className="px-5 py-4 font-medium text-gray-900 panel-text-primary">
                                                                 {user.restaurantName}
                                                             </td>
-                                                            <td data-label="Celular do responsável" className="px-5 py-4 text-gray-600">
+                                                            <td data-label="Celular do responsável" className="px-5 py-4 text-gray-600 panel-text-secondary">
                                                                 {formatPhone(user.ownerPhone)}
                                                             </td>
                                                             <td data-label="Tentativas" className="px-5 py-4 text-right tabular-nums text-gray-700">
                                                                 {formatCount(user.orderAttempts)}
                                                             </td>
-                                                            <td data-label="Última tentativa" className="px-5 py-4 text-gray-600">
+                                                            <td data-label="Última tentativa" className="px-5 py-4 text-gray-600 panel-text-secondary">
                                                                 {formatDateTime(user.lastOrderAt)}
                                                             </td>
                                                         </tr>
@@ -1426,7 +1426,7 @@ export default function DevDashboardPage() {
                                             </table>
                                         </div>
                                         {details.didNotActivateUsers.length > 10 && (
-                                            <div className="border-t border-gray-100 p-3 text-center">
+                                            <div className="border-t border-gray-100 panel-border-standard p-3 text-center">
                                                 <button
                                                     type="button"
                                                     onClick={() =>
@@ -1434,7 +1434,7 @@ export default function DevDashboardPage() {
                                                             (value) => !value
                                                         )
                                                     }
-                                                    className="rounded-lg px-4 py-2 text-sm font-semibold text-brand transition hover:bg-brand/5"
+                                                    className="rounded-lg panel-radius-card px-4 py-2 text-sm panel-type-sm font-semibold panel-weight-medium text-brand panel-accent transition hover:bg-brand/5"
                                                 >
                                                     {showAllDidNotActivate
                                                         ? "Mostrar menos"
@@ -1444,7 +1444,7 @@ export default function DevDashboardPage() {
                                         )}
                                     </>
                                 ) : (
-                                    <div className="px-5 py-8 text-center text-sm text-gray-400">
+                                    <div className="px-5 py-8 text-center text-sm panel-type-sm text-gray-400">
                                         Nenhum usuário nessa condição.
                                     </div>
                                 )}
@@ -1454,19 +1454,19 @@ export default function DevDashboardPage() {
                         <section>
                             <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
                                 <div>
-                                    <h2 className="text-xl font-bold text-gray-900">Abandono</h2>
-                                    <p className="mt-1 text-sm text-gray-500">
+                                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Abandono</h2>
+                                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                         Situação calculada em relação ao fim do período selecionado e ao fim de cada intervalo do gráfico.
                                     </p>
                                 </div>
-                                <div className="flex w-fit rounded-xl border border-gray-200 bg-white p-1 shadow-sm">
+                                <div className="flex w-fit rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-1 shadow-sm panel-surface-shadow">
                                     <button
                                         type="button"
                                         onClick={() => setAbandonmentView("percentage")}
-                                        className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                                        className={`rounded-lg panel-radius-card px-4 py-2 text-sm panel-type-sm font-semibold panel-weight-medium transition ${
                                             abandonmentView === "percentage"
                                                 ? "bg-gray-900 text-white"
-                                                : "text-gray-500 hover:bg-gray-100"
+                                                : "text-gray-500 panel-text-secondary hover:bg-gray-100"
                                         }`}
                                     >
                                         %
@@ -1474,10 +1474,10 @@ export default function DevDashboardPage() {
                                     <button
                                         type="button"
                                         onClick={() => setAbandonmentView("absolute")}
-                                        className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                                        className={`rounded-lg panel-radius-card px-4 py-2 text-sm panel-type-sm font-semibold panel-weight-medium transition ${
                                             abandonmentView === "absolute"
                                                 ? "bg-gray-900 text-white"
-                                                : "text-gray-500 hover:bg-gray-100"
+                                                : "text-gray-500 panel-text-secondary hover:bg-gray-100"
                                         }`}
                                     >
                                         Bruto
@@ -1503,26 +1503,26 @@ export default function DevDashboardPage() {
                                 />
                             </div>
 
-                            <div className="mt-5 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                                <div className="border-b border-gray-200 px-5 py-4">
-                                    <h3 className="font-semibold text-gray-900">
+                            <div className="mt-5 overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white shadow-sm panel-surface-shadow">
+                                <div className="border-b border-gray-200 panel-border-standard px-5 py-4">
+                                    <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                         Usuários ativos abandonados
                                     </h3>
                                 </div>
                                 {details?.abandonedUsers.length ? (
                                     <>
                                         <div className={styles.fitLegacyTable}>
-                                            <table className="w-full text-left text-sm">
-                                                <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                            <table className="w-full text-left text-sm panel-type-sm">
+                                                <thead className="border-b border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-xs panel-type-xs uppercase tracking-wide text-gray-500 panel-text-secondary">
                                                     <tr>
-                                                        <th className="px-5 py-4 font-semibold">Restaurante</th>
-                                                        <th className="px-5 py-4 font-semibold">Telefone</th>
-                                                        <th className="px-5 py-4 font-semibold">Telefone loja</th>
-                                                        <th className="px-5 py-4 text-right font-semibold">Pedidos</th>
-                                                        <th className="px-5 py-4 text-right font-semibold">Clientes</th>
-                                                        <th className="px-5 py-4 text-right font-semibold">GMV</th>
-                                                        <th className="px-5 py-4 font-semibold">Último pedido</th>
-                                                        <th className="px-5 py-4 text-right font-semibold">Contato</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Restaurante</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Telefone</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Telefone loja</th>
+                                                        <th className="px-5 py-4 text-right font-semibold panel-weight-medium">Pedidos</th>
+                                                        <th className="px-5 py-4 text-right font-semibold panel-weight-medium">Clientes</th>
+                                                        <th className="px-5 py-4 text-right font-semibold panel-weight-medium">GMV</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Último pedido</th>
+                                                        <th className="px-5 py-4 text-right font-semibold panel-weight-medium">Contato</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-gray-100">
@@ -1538,18 +1538,18 @@ export default function DevDashboardPage() {
                                                                 key={user.accountId}
                                                                 className="hover:bg-gray-50/70"
                                                             >
-                                                                <td data-label="Restaurante" className="px-5 py-4 font-medium text-gray-900">
+                                                                <td data-label="Restaurante" className="px-5 py-4 font-medium text-gray-900 panel-text-primary">
                                                                     <span className="inline-flex items-center gap-2">
                                                                         {user.activeCustomerAbandoned && (
-                                                                            <span className="text-base text-amber-500">★</span>
+                                                                            <span className="text-base panel-type-base text-amber-500">★</span>
                                                                         )}
                                                                         {user.restaurantName}
                                                                     </span>
                                                                 </td>
-                                                                <td data-label="Telefone" className="px-5 py-4 text-gray-600">
+                                                                <td data-label="Telefone" className="px-5 py-4 text-gray-600 panel-text-secondary">
                                                                     {formatPhone(user.phone)}
                                                                 </td>
-                                                                <td data-label="Telefone loja" className="px-5 py-4 text-gray-600">
+                                                                <td data-label="Telefone loja" className="px-5 py-4 text-gray-600 panel-text-secondary">
                                                                     {formatPhone(user.storeWhatsapp)}
                                                                 </td>
                                                                 <td data-label="Pedidos" className="px-5 py-4 text-right tabular-nums text-gray-700">
@@ -1558,10 +1558,10 @@ export default function DevDashboardPage() {
                                                                 <td data-label="Clientes" className="px-5 py-4 text-right tabular-nums text-gray-700">
                                                                     {formatCount(user.last30DaysCustomers)}
                                                                 </td>
-                                                                <td data-label="GMV" className="px-5 py-4 text-right font-semibold tabular-nums text-gray-900">
+                                                                <td data-label="GMV" className="px-5 py-4 text-right font-semibold panel-weight-medium tabular-nums text-gray-900 panel-text-primary">
                                                                     {formatCurrencyFromCents(user.last30DaysGmvCents)}
                                                                 </td>
-                                                                <td data-label="Último pedido" className="px-5 py-4 text-gray-600">
+                                                                <td data-label="Último pedido" className="px-5 py-4 text-gray-600 panel-text-secondary">
                                                                     {formatDateTime(user.lastOrderAt)}
                                                                 </td>
                                                                 <td data-label="Contato" className="px-5 py-4 text-right">
@@ -1577,7 +1577,7 @@ export default function DevDashboardPage() {
                                                                                 "noopener,noreferrer"
                                                                             );
                                                                         }}
-                                                                        className="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
+                                                                        className="rounded-lg panel-radius-card bg-green-600 px-3 py-2 text-xs panel-type-xs font-semibold panel-weight-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
                                                                     >
                                                                         WhatsApp
                                                                     </button>
@@ -1589,11 +1589,11 @@ export default function DevDashboardPage() {
                                             </table>
                                         </div>
                                         {details.abandonedUsers.length > 10 && (
-                                            <div className="border-t border-gray-100 p-3 text-center">
+                                            <div className="border-t border-gray-100 panel-border-standard p-3 text-center">
                                                 <button
                                                     type="button"
                                                     onClick={() => setShowAllAbandoned((value) => !value)}
-                                                    className="rounded-lg px-4 py-2 text-sm font-semibold text-brand transition hover:bg-brand/5"
+                                                    className="rounded-lg panel-radius-card px-4 py-2 text-sm panel-type-sm font-semibold panel-weight-medium text-brand panel-accent transition hover:bg-brand/5"
                                                 >
                                                     {showAllAbandoned
                                                         ? "Mostrar menos"
@@ -1603,7 +1603,7 @@ export default function DevDashboardPage() {
                                         )}
                                     </>
                                 ) : (
-                                    <div className="px-5 py-8 text-center text-sm text-gray-400">
+                                    <div className="px-5 py-8 text-center text-sm panel-type-sm text-gray-400">
                                         Nenhum usuário ativo abandonado.
                                     </div>
                                 )}
@@ -1748,16 +1748,16 @@ export default function DevDashboardPage() {
                                     description="Pageviews da página inicial no período selecionado, registrados pelo PostHog."
                                 />
                             </div>
-                            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                            <div className="overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white shadow-sm panel-surface-shadow">
                                 <div className={styles.fitLegacyTable}>
-                                    <table className="w-full text-left text-sm">
-                                        <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                    <table className="w-full text-left text-sm panel-type-sm">
+                                        <thead className="border-b border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-xs panel-type-xs uppercase tracking-wide text-gray-500 panel-text-secondary">
                                             <tr>
-                                                <th className="px-5 py-4 font-semibold">Página</th>
-                                                <th className="px-5 py-4 font-semibold">Tipo</th>
-                                                <th className="px-5 py-4 text-right font-semibold">Visitantes</th>
-                                                <th className="px-5 py-4 text-right font-semibold">Foram ao index</th>
-                                                <th className="px-5 py-4 text-right font-semibold">Taxa</th>
+                                                <th className="px-5 py-4 font-semibold panel-weight-medium">Página</th>
+                                                <th className="px-5 py-4 font-semibold panel-weight-medium">Tipo</th>
+                                                <th className="px-5 py-4 text-right font-semibold panel-weight-medium">Visitantes</th>
+                                                <th className="px-5 py-4 text-right font-semibold panel-weight-medium">Foram ao index</th>
+                                                <th className="px-5 py-4 text-right font-semibold panel-weight-medium">Taxa</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-gray-100">
@@ -1768,13 +1768,13 @@ export default function DevDashboardPage() {
                                                             href={page.path}
                                                             target="_blank"
                                                             rel="noreferrer"
-                                                            className="font-medium text-gray-900 hover:text-brand hover:underline"
+                                                            className="font-medium text-gray-900 panel-text-primary hover:text-brand hover:underline"
                                                         >
                                                             {page.path}
                                                         </a>
-                                                        <p className="mt-1 text-xs text-gray-500">{page.label}</p>
+                                                        <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">{page.label}</p>
                                                     </td>
-                                                    <td data-label="Tipo" className="px-5 py-4 text-gray-600">{page.kind}</td>
+                                                    <td data-label="Tipo" className="px-5 py-4 text-gray-600 panel-text-secondary">{page.kind}</td>
                                                     <td data-label="Visitantes" className="px-5 py-4 text-right tabular-nums text-gray-700">
                                                         {data.traffic.available ? formatCount(page.visitors) : "—"}
                                                     </td>
@@ -1782,7 +1782,7 @@ export default function DevDashboardPage() {
                                                         {data.traffic.available ? formatCount(page.homeVisitors) : "—"}
                                                     </td>
                                                     <td data-label="Taxa" className="px-5 py-4 text-right">
-                                                        <span className="inline-flex min-w-16 justify-center rounded-full bg-brand/10 px-3 py-1 font-semibold tabular-nums text-brand">
+                                                        <span className="inline-flex min-w-16 justify-center rounded-full bg-brand/10 px-3 py-1 font-semibold panel-weight-medium tabular-nums text-brand panel-accent">
                                                             {data.traffic.available ? formatRatio(page.ratio) : "—"}
                                                         </span>
                                                     </td>
@@ -1792,12 +1792,12 @@ export default function DevDashboardPage() {
                                     </table>
                                 </div>
                                 {!data.traffic.available && (
-                                    <div className="border-t border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                                    <div className="border-t border-amber-200 bg-amber-50 p-4 text-sm panel-type-sm text-amber-900">
                                         A leitura exige POSTHOG_PERSONAL_API_KEY e POSTHOG_PROJECT_ID no servidor.
                                     </div>
                                 )}
                                 {data.traffic.available && (
-                                    <div className="border-t border-gray-200 bg-gray-50 p-4 text-xs leading-5 text-gray-500">
+                                    <div className="border-t border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">
                                         Taxa = visitantes únicos que clicaram para ir ao index ÷ visitantes únicos da página. O histórico começa após a publicação deste rastreamento.
                                     </div>
                                 )}
@@ -1865,45 +1865,45 @@ export default function DevDashboardPage() {
                                     />
                                 </div>
 
-                                <div className="mt-5 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                                    <div className="border-b border-gray-200 px-5 py-4">
-                                        <h3 className="font-semibold text-gray-900">
+                                <div className="mt-5 overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white shadow-sm panel-surface-shadow">
+                                    <div className="border-b border-gray-200 panel-border-standard px-5 py-4">
+                                        <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                             Restaurantes ativos
                                         </h3>
                                     </div>
                                     {details.qrTable.buyers.length ? (
                                         <div className={styles.fitLegacyTable}>
-                                            <table className="w-full text-left text-sm">
-                                                <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                            <table className="w-full text-left text-sm panel-type-sm">
+                                                <thead className="border-b border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-xs panel-type-xs uppercase tracking-wide text-gray-500 panel-text-secondary">
                                                     <tr>
-                                                        <th className="px-5 py-4 font-semibold">Restaurante</th>
-                                                        <th className="px-5 py-4 font-semibold">Cardápio</th>
-                                                        <th className="px-5 py-4 font-semibold">Origem</th>
-                                                        <th className="px-5 py-4 font-semibold">Ativado em</th>
-                                                        <th className="px-5 py-4 text-right font-semibold">Mesas</th>
-                                                        <th className="px-5 py-4 font-semibold">Situação</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Restaurante</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Cardápio</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Origem</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Ativado em</th>
+                                                        <th className="px-5 py-4 text-right font-semibold panel-weight-medium">Mesas</th>
+                                                        <th className="px-5 py-4 font-semibold panel-weight-medium">Situação</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-gray-100">
                                                     {details.qrTable.buyers.map((buyer) => (
                                                         <tr key={buyer.restaurantId} className="hover:bg-gray-50/70">
-                                                            <td data-label="Restaurante" className="px-5 py-4 font-medium text-gray-900">
+                                                            <td data-label="Restaurante" className="px-5 py-4 font-medium text-gray-900 panel-text-primary">
                                                                 {buyer.restaurantName}
                                                             </td>
-                                                            <td data-label="Cardápio" className="px-5 py-4 text-gray-600">
+                                                            <td data-label="Cardápio" className="px-5 py-4 text-gray-600 panel-text-secondary">
                                                                 {buyer.domain || (buyer.slug ? `imenuapp.com.br/${buyer.slug}` : "—")}
                                                             </td>
-                                                            <td data-label="Origem" className="px-5 py-4 text-gray-600">
+                                                            <td data-label="Origem" className="px-5 py-4 text-gray-600 panel-text-secondary">
                                                                 {qrTableSourceLabel(buyer.source)}
                                                             </td>
-                                                            <td data-label="Ativado em" className="px-5 py-4 text-gray-600">
+                                                            <td data-label="Ativado em" className="px-5 py-4 text-gray-600 panel-text-secondary">
                                                                 {formatDateTime(buyer.activatedAt)}
                                                             </td>
                                                             <td data-label="Mesas" className="px-5 py-4 text-right tabular-nums text-gray-700">
                                                                 {formatCount(buyer.tableCount)}
                                                             </td>
                                                             <td data-label="Situação" className="px-5 py-4">
-                                                                <span className="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800">
+                                                                <span className="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-green-800">
                                                                     {qrTableStatusLabel(buyer.status)}
                                                                 </span>
                                                             </td>
@@ -1913,7 +1913,7 @@ export default function DevDashboardPage() {
                                             </table>
                                         </div>
                                     ) : (
-                                        <div className="px-5 py-8 text-center text-sm text-gray-400">
+                                        <div className="px-5 py-8 text-center text-sm panel-type-sm text-gray-400">
                                             Nenhum restaurante ativo.
                                         </div>
                                     )}

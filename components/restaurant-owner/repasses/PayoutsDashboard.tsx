@@ -142,7 +142,7 @@ const getStatusPresentation = (status: string) => {
     return {
         label: status,
         dotClass: "bg-gray-400",
-        textClass: "text-gray-600",
+        textClass: "text-gray-600 panel-text-secondary",
     };
 };
 
@@ -295,7 +295,7 @@ export default function PayoutsDashboard({
                 </div>
                 <Card>
                     <ListLoader lines={4} />
-                    <p className="mt-4 text-center text-gray-500">
+                    <p className="mt-4 text-center text-gray-500 panel-text-secondary">
                         Buscando repasses...
                     </p>
                 </Card>
@@ -306,7 +306,7 @@ export default function PayoutsDashboard({
     if (error) {
         return (
             <Card className="border-red-200 bg-red-50">
-                <p className="text-sm text-red-600">{error}</p>
+                <p className="text-sm panel-type-sm text-red-600">{error}</p>
             </Card>
         );
     }
@@ -315,13 +315,13 @@ export default function PayoutsDashboard({
         <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Card>
-                    <h2 className="!text-sm font-medium text-gray-500">
+                    <h2 className="!text-sm font-medium text-gray-500 panel-text-secondary">
                         Repasse a receber
                     </h2>
-                    <p className="mt-2 text-3xl font-medium tabular-nums tracking-tight text-gray-900">
+                    <p className="mt-2 text-3xl panel-type-3xl font-medium tabular-nums tracking-tight text-gray-900 panel-text-primary">
                         {formatPrice(due.cents)}
                     </p>
-                    <p className="mt-2 text-sm text-gray-500">
+                    <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         {due.orderCount > 0
                             ? `${due.orderCount} ${due.orderCount === 1 ? "pedido via Pix aguardando" : "pedidos via Pix aguardando"} repasse.`
                             : "Nenhum valor pendente para repasse."}
@@ -329,15 +329,15 @@ export default function PayoutsDashboard({
                 </Card>
 
                 <Card>
-                    <h2 className="!text-sm font-medium text-gray-500">
+                    <h2 className="!text-sm font-medium text-gray-500 panel-text-secondary">
                         Último repasse
                     </h2>
-                    <p className="mt-2 text-3xl font-medium tabular-nums tracking-tight text-gray-900">
+                    <p className="mt-2 text-3xl panel-type-3xl font-medium tabular-nums tracking-tight text-gray-900 panel-text-primary">
                         {lastPaidPayout
                             ? formatPrice(lastPaidPayout.amount_cents)
                             : "—"}
                     </p>
-                    <p className="mt-2 text-sm text-gray-500">
+                    <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         {lastPaidPayout
                             ? `Pago em ${formatDateTime(lastPaidPayout.paid_at || lastPaidPayout.created_at)}`
                             : "Nenhum repasse concluído ainda."}
@@ -347,23 +347,23 @@ export default function PayoutsDashboard({
 
             <Card>
                 <div className="mb-6">
-                    <h2 className="text-lg font-bold text-gray-900 2xl:text-xl">
+                    <h2 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-xl">
                         Repasses
                     </h2>
-                    <p className="text-sm text-gray-500 2xl:text-base">
+                    <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary 2xl:text-base">
                         Repasses diários às 12:00. Veja o horário, status e composição de cada repasse.
                     </p>
                 </div>
 
                 {payouts.length === 0 ? (
-                    <div className="rounded-lg border-2 border-dashed border-gray-100 py-8 text-center text-gray-400 2xl:py-15 2xl:text-lg">
+                    <div className="rounded-lg panel-radius-card border-2 border-dashed border-gray-100 panel-border-standard py-8 text-center text-gray-400 2xl:py-15 2xl:text-lg">
                         Nenhum repasse encontrado neste período.
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[860px] text-left text-sm">
+                        <table className="w-full min-w-[860px] text-left text-sm panel-type-sm">
                             <thead>
-                                <tr className="border-b border-gray-200 text-xs font-medium uppercase tracking-wide text-gray-500">
+                                <tr className="border-b border-gray-200 panel-border-standard text-xs panel-type-xs font-medium uppercase tracking-wide text-gray-500 panel-text-secondary">
                                     <th className="px-3 py-3">Status</th>
                                     <th className="px-3 py-3">Data e hora</th>
                                     <th className="px-3 py-3 text-right">Pedidos</th>
@@ -380,7 +380,7 @@ export default function PayoutsDashboard({
                                                 <button
                                                     type="button"
                                                     aria-label="Mais informações sobre a Taxa Pix"
-                                                    className="inline-flex h-4 w-4 items-center justify-center text-gray-500 transition-colors hover:text-gray-700"
+                                                    className="inline-flex h-4 w-4 items-center justify-center text-gray-500 panel-text-secondary transition-colors hover:text-gray-700"
                                                 >
                                                     <PanelIcon
                                                         icon={LucideInfo}
@@ -407,7 +407,7 @@ export default function PayoutsDashboard({
                                     return (
                                         <tr
                                             key={payout.id}
-                                            className="border-b border-gray-100 last:border-b-0 hover:bg-gray-50"
+                                            className="border-b border-gray-100 panel-border-standard last:border-b-0 hover:bg-gray-50"
                                         >
                                             <td className="px-3 py-4">
                                                 <span
@@ -422,24 +422,24 @@ export default function PayoutsDashboard({
                                             <td className="px-3 py-4 font-medium text-gray-700">
                                                 {formatDateTime(eventDate)}
                                             </td>
-                                            <td className="px-3 py-4 text-right tabular-nums text-gray-600">
+                                            <td className="px-3 py-4 text-right tabular-nums text-gray-600 panel-text-secondary">
                                                 {payout.order_count}
                                             </td>
-                                            <td className="px-3 py-4 text-right tabular-nums text-gray-600">
+                                            <td className="px-3 py-4 text-right tabular-nums text-gray-600 panel-text-secondary">
                                                 {payout.gross_cents != null
                                                     ? formatPrice(
                                                           payout.gross_cents
                                                       )
                                                     : "—"}
                                             </td>
-                                            <td className="px-3 py-4 text-right tabular-nums text-gray-600">
+                                            <td className="px-3 py-4 text-right tabular-nums text-gray-600 panel-text-secondary">
                                                 {feesAndDiscounts != null
                                                     ? formatPrice(
                                                           feesAndDiscounts
                                                       )
                                                     : "—"}
                                             </td>
-                                            <td className="px-3 py-4 text-right text-base font-semibold tabular-nums text-gray-900">
+                                            <td className="px-3 py-4 text-right text-base panel-type-base font-semibold panel-weight-medium tabular-nums text-gray-900 panel-text-primary">
                                                 {formatPrice(
                                                     payout.amount_cents
                                                 )}

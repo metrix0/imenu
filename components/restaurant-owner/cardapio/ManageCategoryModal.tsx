@@ -102,7 +102,7 @@ export default function ManageCategoryModal({
         <>
             <Modal height={680} open={isOpen} onClose={onClose}>
                 <div className="w-full space-y-5 p-6">
-                    <h2 className="text-xl font-semibold text-gray-900">
+                    <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                         {categoryToEdit ? "Editar categoria" : "Adicionar categoria"}
                     </h2>
 

@@ -81,8 +81,8 @@ export function SectionHeading({
 }) {
     return (
         <div className="mb-4">
-            <h2 className="text-xl font-bold text-gray-900">{title}</h2>
-            {description && <p className="mt-1 text-sm text-gray-500">{description}</p>}
+            <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">{title}</h2>
+            {description && <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{description}</p>}
         </div>
     );
 }
@@ -96,12 +96,12 @@ export function FunnelMaturationHeader({ title, active, range, onToggle }: {
     onToggle: () => void;
 }) {
     return <div className="mb-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+        <h2 className="text-base panel-type-base font-semibold panel-weight-medium text-gray-900 panel-text-primary">{title}</h2>
         <Button type="button" variant="secondary"
             aria-pressed={active} onClick={onToggle}
             title="Analisa o mesmo intervalo 7 dias antes, mantendo sua duração."
-            className={`!min-h-8 !px-3 !py-1.5 text-xs ${active ? "!bg-[#f1f3f5] !border-[#d1d5db] font-semibold" : ""}`}>Maturação</Button>
-        {active && <span className="text-xs text-gray-500">
+            className={`!min-h-8 !px-3 !py-1.5 text-xs panel-type-xs ${active ? "!bg-[#f1f3f5] !border-[#d1d5db] font-semibold panel-weight-medium" : ""}`}>Maturação</Button>
+        {active && <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
             Período: {formatRangeDate(range.startDate)} – {formatRangeDate(range.endDate)} (7 dias antes)
         </span>}
     </div>;
@@ -123,9 +123,9 @@ export function QrTableFunnelCard({
     }>;
 }) {
     return (
-        <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-            <h3 className="font-semibold text-gray-900">{title}</h3>
-            {description && <p className="mt-1 text-xs leading-5 text-gray-500">{description}</p>}
+        <article className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5 shadow-sm panel-surface-shadow sm:p-6">
+            <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">{title}</h3>
+            {description && <p className="mt-1 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">{description}</p>}
             <div className="mt-4 grid gap-3">
                 {steps.map((step, index) => {
                     const previous =
@@ -142,26 +142,26 @@ export function QrTableFunnelCard({
                     return (
                         <div
                             key={step.label}
-                            className="flex items-center justify-between gap-4 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3"
+                            className="flex items-center justify-between gap-4 rounded-xl panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-gray-50 panel-bg-canvas px-4 py-3"
                         >
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <p className="text-sm font-medium text-gray-700">{step.label}</p>
+                                    <p className="text-sm panel-type-sm font-medium text-gray-700">{step.label}</p>
                                     {step.info && <InfoTooltip text={step.info} showOnClick>
                                         <button type="button" aria-label={"Sobre " + step.label} className="text-gray-400 hover:text-gray-600">
-                                            <PanelIcon icon={LucideInfo} className="text-xs" />
+                                            <PanelIcon icon={LucideInfo} className="text-xs panel-type-xs" />
                                         </button>
                                     </InfoTooltip>}
                                 </div>
                                 {index > 0 && (
-                                    <p className="mt-0.5 text-xs text-gray-500">
+                                    <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                         {stepConversion === null
                                             ? "Conversão indisponível"
                                             : `${formatRatio(stepConversion)} ${conversionText}`}
                                     </p>
                                 )}
                             </div>
-                            <span className="text-2xl font-bold tabular-nums text-gray-950">
+                            <span className="text-2xl panel-type-2xl font-bold panel-weight-medium tabular-nums text-gray-950">
                                 {step.value === null ? "—" : formatCount(step.value)}
                             </span>
                         </div>
@@ -214,7 +214,7 @@ export function ProductOverviewSections({ metrics, previousMetrics, productsOnly
                         : "PostHog · Aberturas de abas; não são visitantes únicos.";
                 const buyerLabel = product.key === "imenu" ? "Usuários ativados" : "Compradores";
                 return <section key={product.key} aria-label={product.name} className="space-y-3">
-                    <h2 className="text-base font-semibold text-gray-900">{product.name}</h2>
+                    <h2 className="text-base panel-type-base font-semibold panel-weight-medium text-gray-900 panel-text-primary">{product.name}</h2>
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         {product.key === "ia_plus" ? <PlusExposureMetricCard title="Exposições ao Plus + Modal"
                             value={metric.pageViews === null ? "—" : formatCount(metric.pageViews)}
@@ -329,19 +329,19 @@ export function MetricCard({
     truncateTitle?: boolean;
 }) {
     const changeColor = change === null
-        ? "text-gray-500"
+        ? "text-gray-500 panel-text-secondary"
         : (reverseChangeColors ? (change ?? 0) <= 0 : (change ?? 0) >= 0)
             ? "text-green-600"
             : "text-red-600";
     return (
         <article
-            className={`relative rounded-2xl border bg-white p-5 shadow-sm ${
-                danger ? "border-red-200" : "border-gray-200"
+            className={`relative rounded-2xl panel-radius-card border panel-control-border bg-white p-5 shadow-sm panel-surface-shadow ${
+                danger ? "border-red-200" : "border-gray-200 panel-border-standard"
             }`}
         >
             {info ? (
                 <div className="flex min-w-0 items-center justify-between gap-2">
-                    <p className={`text-sm font-medium text-gray-600 ${truncateTitle ? "min-w-0 flex-1 truncate whitespace-nowrap" : ""}`} title={truncateTitle ? title : undefined}>{title}</p>
+                    <p className={`text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary ${truncateTitle ? "min-w-0 flex-1 truncate whitespace-nowrap" : ""}`} title={truncateTitle ? title : undefined}>{title}</p>
                     <InfoTooltip text={info} size="medium" showOnClick>
                         <button type="button" aria-label={`Informações sobre ${title}`} className="inline-flex h-6 w-6 items-center justify-center text-gray-400 hover:text-brand">
                             <PanelIcon icon={LucideInfo} className="h-3.5 w-3.5" />
@@ -349,16 +349,16 @@ export function MetricCard({
                     </InfoTooltip>
                 </div>
             ) : (
-                <p className={`text-sm font-medium text-gray-600 ${truncateTitle ? "truncate whitespace-nowrap" : ""}`} title={truncateTitle ? title : undefined}>{title}</p>
+                <p className={`text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary ${truncateTitle ? "truncate whitespace-nowrap" : ""}`} title={truncateTitle ? title : undefined}>{title}</p>
             )}
             {inlineChange ? <div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                <p className={`min-w-0 text-3xl font-bold tracking-tight tabular-nums ${danger ? "text-red-700" : "text-gray-950"}`}>{value}</p>
-                {change != null && <span className={`shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums ${changeColor}`}>
+                <p className={`min-w-0 text-3xl panel-type-3xl font-bold panel-weight-medium tracking-tight tabular-nums ${danger ? "text-red-700" : "text-gray-950"}`}>{value}</p>
+                {change != null && <span className={`shrink-0 whitespace-nowrap text-sm panel-type-sm font-semibold panel-weight-medium tabular-nums ${changeColor}`}>
                     {changeLabel ?? `${change >= 0 ? "+" : ""}${formatRatio(change)}`}
                 </span>}
             </div> : <>
             <p
-                className={`mt-2 text-3xl font-bold tracking-tight ${
+                className={`mt-2 text-3xl panel-type-3xl font-bold panel-weight-medium tracking-tight ${
                     danger ? "text-red-700" : "text-gray-950"
                 }`}
             >
@@ -366,9 +366,9 @@ export function MetricCard({
             </p>
             {change !== undefined && (
                 <p
-                    className={`mt-1 text-sm font-semibold ${
+                    className={`mt-1 text-sm panel-type-sm font-semibold panel-weight-medium ${
                         change === null
-                            ? "text-gray-500"
+                            ? "text-gray-500 panel-text-secondary"
                             : (reverseChangeColors ? change <= 0 : change >= 0)
                               ? "text-green-600"
                               : "text-red-600"
@@ -377,11 +377,11 @@ export function MetricCard({
                     {change === null
                         ? "—"
                         : `${change >= 0 ? "+" : ""}${formatRatio(change)}`} {" "}
-                    <span className="font-normal text-gray-500">vs. período anterior</span>
+                    <span className="font-normal text-gray-500 panel-text-secondary">vs. período anterior</span>
                 </p>
             )}
             </>}
-            {description && <p className={`mt-3 text-xs leading-5 text-gray-500 ${footerAction ? "pr-6" : ""}`}>{description}</p>}
+            {description && <p className={`mt-3 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary ${footerAction ? "pr-6" : ""}`}>{description}</p>}
             {children}
             {footerAction && <div className="absolute bottom-3 right-3">{footerAction}</div>}
         </article>
@@ -418,16 +418,16 @@ export function PlusExposureMetricCard({
         </button>}>
         <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded}>
             <div className="pt-3">
-                <div className="space-y-2 border-t border-gray-100 pt-3 pb-6">
+                <div className="space-y-2 border-t border-gray-100 panel-border-standard pt-3 pb-6">
                     {PLUS_EXPOSURE_SOURCES.filter(({ key }) => {
                         if (key === "sales_modal") return exposureData?.sources?.sales_modal != null;
                         return key !== "legacy_pages" || (exposureData?.sources?.legacy_pages ?? 0) > 0;
                     }).map(source => {
                         const count = exposureData?.sources?.[source.key];
                         const rate = conversion(count ?? null, exposureData?.exposures ?? null);
-                        return <div key={source.key} className="flex min-w-0 items-baseline justify-between gap-2 text-xs">
-                            <span className="min-w-0 text-gray-500">{source.label}</span>
-                            <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-gray-800">
+                        return <div key={source.key} className="flex min-w-0 items-baseline justify-between gap-2 text-xs panel-type-xs">
+                            <span className="min-w-0 text-gray-500 panel-text-secondary">{source.label}</span>
+                            <span className="shrink-0 whitespace-nowrap font-semibold panel-weight-medium tabular-nums text-gray-800 panel-text-primary">
                                 {rate == null ? "—" : formatRatio(rate)} {count == null ? "" : "(" + formatCount(count) + ")"}
                             </span>
                         </div>;
@@ -504,18 +504,18 @@ export function MetricChart({
     return (
         <article className={embedded ? styles.chartEmbedded : styles.chart}>
             <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-medium text-gray-600">{title}</h3>
+                <h3 className="text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary">{title}</h3>
                 {actionLabel && onAction && (
                     <button
                         type="button"
                         onClick={onAction}
-                        className="shrink-0 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 transition hover:bg-gray-50"
+                        className="shrink-0 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard px-3 py-1.5 text-xs panel-type-xs font-semibold panel-weight-medium text-gray-600 panel-text-secondary transition hover:bg-gray-50"
                     >
                         {actionLabel}
                     </button>
                 )}
             </div>
-            {value !== undefined && <div className="mt-3 flex items-baseline gap-3"><p className="text-2xl font-semibold tabular-nums">{value}</p>{change !== undefined && <InfoTooltip text="Variação em relação ao período anterior." showOnClick><span className={`text-xs font-medium ${change == null ? "text-gray-500" : change>=0 ? "text-green-700" : "text-red-700"}`}>{change == null ? "Sem base" : `${change>=0?"+":""}${formatRatio(change)}`}</span></InfoTooltip>}</div>}
+            {value !== undefined && <div className="mt-3 flex items-baseline gap-3"><p className="text-2xl panel-type-2xl font-semibold panel-weight-medium tabular-nums">{value}</p>{change !== undefined && <InfoTooltip text="Variação em relação ao período anterior." showOnClick><span className={`text-xs panel-type-xs font-medium ${change == null ? "text-gray-500 panel-text-secondary" : change>=0 ? "text-green-700" : "text-red-700"}`}>{change == null ? "Sem base" : `${change>=0?"+":""}${formatRatio(change)}`}</span></InfoTooltip>}</div>}
             <div className={styles.chartCanvas}>
                 {series.length || secondarySeries?.length ? (
                     <Line
@@ -538,7 +538,7 @@ export function MetricChart({
 
 export function EmptyChart() {
     return (
-        <div className="flex h-full items-center justify-center text-sm text-gray-400">
+        <div className="flex h-full items-center justify-center text-sm panel-type-sm text-gray-400">
             Nenhum dado no período.
         </div>
     );
@@ -550,7 +550,7 @@ export function DashboardLoading() {
             {Array.from({ length: 6 }, (_, index) => (
                 <div
                     key={index}
-                    className="h-40 animate-pulse rounded-2xl border border-gray-200 bg-white"
+                    className="h-40 animate-pulse rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white"
                 />
             ))}
         </div>
@@ -569,17 +569,17 @@ export function CenteredMessage({
     onAction?: () => void;
 }) {
     return (
-        <main className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
-            <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-                <h1 className="text-xl font-semibold text-gray-900">{title}</h1>
+        <main className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas p-6">
+            <div className="w-full max-w-md rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-8 text-center shadow-sm panel-surface-shadow">
+                <h1 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">{title}</h1>
                 {description && (
-                    <p className="mt-2 text-sm text-gray-500">{description}</p>
+                    <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">{description}</p>
                 )}
                 {actionLabel && onAction && (
                     <button
                         type="button"
                         onClick={onAction}
-                        className="mt-6 rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white"
+                        className="mt-6 rounded-lg panel-radius-card bg-brand panel-primary-action px-5 py-2.5 text-sm panel-type-sm font-medium text-white"
                     >
                         {actionLabel}
                     </button>

@@ -66,28 +66,28 @@ function WhatsAppConnectionCard({
         <Card>
             <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-start gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-xl text-green-600">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-xl panel-type-xl text-green-600">
                         <PanelIcon icon={faWhatsapp} />
                     </div>
                     <div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-lg font-semibold text-gray-900">
+                            <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 {isBlast ? "Blast (remetente)" : "Suporte"}
                             </h2>
-                            <span className={"rounded-full px-2.5 py-1 text-xs font-medium " + currentStatus.className}>
+                            <span className={"rounded-full px-2.5 py-1 text-xs panel-type-xs font-medium " + currentStatus.className}>
                                 {currentStatus.label}
                             </span>
                         </div>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Sessão: {connection?.session_name || (isBlast ? "imenu-blast" : "imenu-support")}
                         </p>
                         {connection?.phone && (
-                            <p className="mt-1 text-sm font-medium text-gray-800">
+                            <p className="mt-1 text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
                                 {connection.push_name || (isBlast ? "Blast iMenu" : "Suporte iMenu")} · {formatPhone(connection.phone)}
                             </p>
                         )}
                         {connection?.last_error && (
-                            <p className="mt-2 text-sm text-red-600">{connection.last_error}</p>
+                            <p className="mt-2 text-sm panel-type-sm text-red-600">{connection.last_error}</p>
                         )}
                     </div>
                 </div>
@@ -138,10 +138,10 @@ function WhatsAppConnectionCard({
                 </div>
             </div>
 
-            <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-gray-200 p-4">
+            <div className="mt-6 flex items-center justify-between gap-4 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-4">
                 <div>
-                    <p className="font-medium text-gray-900">Respostas por IA</p>
-                    <p className="text-sm text-gray-500">
+                    <p className="font-medium text-gray-900 panel-text-primary">Respostas por IA</p>
+                    <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         {isBlast
                             ? "Responde automaticamente pessoas que receberam disparos por este número."
                             : "Notificações automáticas continuam indo direto pelo WAHA."}
@@ -176,8 +176,8 @@ function WhatsAppConnectionCard({
             </div>
 
             {showQrCode && (
-                <div className="mt-6 grid gap-5 rounded-xl border border-blue-100 bg-blue-50/40 p-5 sm:grid-cols-[220px_1fr] sm:items-center">
-                    <div className="flex min-h-[210px] items-center justify-center rounded-xl border border-gray-200 bg-white p-3">
+                <div className="mt-6 grid gap-5 rounded-xl panel-radius-card border panel-control-border border-blue-100 bg-blue-50/40 p-5 sm:grid-cols-[220px_1fr] sm:items-center">
+                    <div className="flex min-h-[210px] items-center justify-center rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-3">
                         {connection?.qr_code_data ? (
                             <img
                                 src={connection.qr_code_data}
@@ -185,14 +185,14 @@ function WhatsAppConnectionCard({
                                 className="h-48 w-48"
                             />
                         ) : (
-                            <p className="text-sm text-gray-500">Preparando QR…</p>
+                            <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Preparando QR…</p>
                         )}
                     </div>
                     <div>
-                        <h3 className="font-semibold text-gray-900">
+                        <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             {isBlast ? "Escaneie com o número secundário" : "Escaneie com o número do suporte iMenu"}
                         </h3>
-                        <p className="mt-2 text-sm text-gray-600">
+                        <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                             WhatsApp → Aparelhos conectados → Conectar um aparelho.
                         </p>
                     </div>
@@ -654,10 +654,10 @@ export default function SupportSection({ section = "support" }: { section?: "sup
 
     if (accessState === "signed-out") {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
+            <main className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas p-6">
                 <Card className="w-full max-w-md text-center">
-                    <h1 className="text-xl font-semibold">Faça login primeiro</h1>
-                    <p className="mt-2 text-sm text-gray-500">
+                    <h1 className="text-xl panel-type-xl font-semibold panel-weight-medium">Faça login primeiro</h1>
+                    <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Entre com {ALLOWED_DEV_EMAIL}.
                     </p>
                     <Button
@@ -673,9 +673,9 @@ export default function SupportSection({ section = "support" }: { section?: "sup
 
     if (accessState === "forbidden") {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
+            <main className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas p-6">
                 <Card className="w-full max-w-md text-center">
-                    <h1 className="text-xl font-semibold text-red-700">
+                    <h1 className="text-xl panel-type-xl font-semibold panel-weight-medium text-red-700">
                         Acesso negado
                     </h1>
                 </Card>
@@ -696,7 +696,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                 {couponOpen && <SupportCouponDialog onClose={() => setCouponOpen(false)} />}
                 {error && (
                     <Card className="border-red-200 bg-red-50">
-                        <p className="text-sm text-red-700">{error}</p>
+                        <p className="text-sm panel-type-sm text-red-700">{error}</p>
                     </Card>
                 )}
 
@@ -717,7 +717,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                 </dl>
                 <section className={`${styles.tableSection} ${styles.supportTable} ${styles.supportHandoffs}`}>
                     <div className="mb-3.5 flex items-center justify-between gap-3">
-                        <h2 className="text-[18px] font-semibold">Atendimento humano</h2>
+                        <h2 className="text-[18px] font-semibold panel-weight-medium">Atendimento humano</h2>
                         {section === "support" && <Button variant="secondary" onClick={() => setBlacklistOpen(true)}>Blacklist</Button>}
                     </div>
                     {blacklistOpen && <SupportBlacklistDialog onClose={() => setBlacklistOpen(false)} />}
@@ -760,34 +760,34 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                 <Card>
                     <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                         <div className="flex items-start gap-4">
-                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-xl text-green-600">
+                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-xl panel-type-xl text-green-600">
                                 <PanelIcon icon={faWhatsapp} />
                             </div>
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <h2 className="text-lg font-semibold text-gray-900">
+                                    <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                         Suporte
                                     </h2>
                                     <span
                                         className={
-                                            "rounded-full px-2.5 py-1 text-xs font-medium " +
+                                            "rounded-full px-2.5 py-1 text-xs panel-type-xs font-medium " +
                                             status.className
                                         }
                                     >
                                         {status.label}
                                     </span>
                                 </div>
-                                <p className="mt-1 text-sm text-gray-500">
+                                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                     Sessão: {connection?.session_name || "imenu-support"}
                                 </p>
                                 {connection?.phone && (
-                                    <p className="mt-1 text-sm font-medium text-gray-800">
+                                    <p className="mt-1 text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
                                         {connection.push_name || "Suporte iMenu"} ·{" "}
                                         {formatPhone(connection.phone)}
                                     </p>
                                 )}
                                 {connection?.last_error && (
-                                    <p className="mt-2 text-sm text-red-600">
+                                    <p className="mt-2 text-sm panel-type-sm text-red-600">
                                         {connection.last_error}
                                     </p>
                                 )}
@@ -863,8 +863,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                     </div>
 
                     {showQr && (
-                        <div className="mt-6 grid gap-5 rounded-xl border border-blue-100 bg-blue-50/40 p-5 sm:grid-cols-[220px_1fr] sm:items-center">
-                            <div className="flex min-h-[210px] items-center justify-center rounded-xl border border-gray-200 bg-white p-3">
+                        <div className="mt-6 grid gap-5 rounded-xl panel-radius-card border panel-control-border border-blue-100 bg-blue-50/40 p-5 sm:grid-cols-[220px_1fr] sm:items-center">
+                            <div className="flex min-h-[210px] items-center justify-center rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-3">
                                 {connection?.qr_code_data ? (
                                     <img
                                         src={connection.qr_code_data}
@@ -872,28 +872,28 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                         className="h-48 w-48"
                                     />
                                 ) : (
-                                    <p className="text-sm text-gray-500">
+                                    <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                         Preparando QR…
                                     </p>
                                 )}
                             </div>
                             <div>
-                                <h3 className="font-semibold text-gray-900">
+                                <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                     Escaneie com o número do suporte iMenu
                                 </h3>
-                                <p className="mt-2 text-sm text-gray-600">
+                                <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                     WhatsApp → Aparelhos conectados → Conectar um aparelho.
                                 </p>
                             </div>
                         </div>
                     )}
 
-                    <div className="mt-6 flex items-center justify-between rounded-xl border border-gray-200 p-4">
+                    <div className="mt-6 flex items-center justify-between rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-4">
                         <div>
-                            <p className="font-medium text-gray-900">
+                            <p className="font-medium text-gray-900 panel-text-primary">
                                 Respostas por IA
                             </p>
-                            <p className="text-sm text-gray-500">
+                            <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                 Notificações automáticas continuam indo direto pelo WAHA.
                             </p>
                         </div>
@@ -920,7 +920,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                 {section !== "support" && <>
                 <BlastHistorySection refreshKey={blastRevision} connections={{support:connection,blast:blastConnection}}/>
                 <DevDialog title="Envio em massa" open={composeOpen && bulkPreview === null} onClose={()=>{if(!bulkSending)setComposeOpen(false);}}>                <Card className={styles.composer}>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Prepare os destinatários e a mensagem. Você poderá conferir tudo antes de enviar.
                     </p>
 
@@ -959,8 +959,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
 
                     <div className={styles.cadence}>
                         <div className="min-w-0 flex-1">
-                            <p className="font-medium text-gray-900">Cadência</p>
-                            <p className="text-sm text-gray-500">
+                            <p className="font-medium text-gray-900 panel-text-primary">Cadência</p>
+                            <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                 Limita este envio a uma quantidade por dia, distribuída das 8h às 21h (horário de Brasília).
                             </p>
                         </div>
@@ -988,7 +988,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                     </div>
                     <div className="mt-5 grid gap-5 md:grid-cols-2">
                         <div>
-                            <label className="mb-1.5 block text-xs font-medium text-gray-800">
+                            <label className="mb-1.5 block text-xs panel-type-xs font-medium text-gray-800 panel-text-primary">
                                 Números
                             </label>
                             <Textarea
@@ -999,15 +999,15 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                 rows={6}
                                 disabled={bulkSending}
                                 placeholder={"19 99999-9999\n19 98888-8888"}
-                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand"
+                                className="w-full rounded-lg panel-radius-card border panel-control-border border-gray-300 panel-border-standard bg-white px-3 py-2 text-sm panel-type-sm outline-none focus:border-brand"
                             />
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                 Um número por linha ou tabela Markdown com coluna WhatsApp/Telefone. {parseBulkPhones(bulkPhones).length} destinatário(s).
                             </p>
                         </div>
 
                         <div>
-                            <label className="mb-1.5 block text-xs font-medium text-gray-800">
+                            <label className="mb-1.5 block text-xs panel-type-xs font-medium text-gray-800 panel-text-primary">
                                 Mensagem
                             </label>
                             <Textarea
@@ -1018,16 +1018,16 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                 rows={6}
                                 disabled={bulkSending}
                                 placeholder="Digite a mensagem..."
-                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand"
+                                className="w-full rounded-lg panel-radius-card border panel-control-border border-gray-300 panel-border-standard bg-white px-3 py-2 text-sm panel-type-sm outline-none focus:border-brand"
                             />
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                 Use colunas da tabela como {"{{Restaurant Name}}"}. Fallback literal: {'{{Restaurant Name||"pessoal"}}'}. Sem aspas, o fallback é outra coluna.
                             </p>
                         </div>
                     </div>
 
                     <div className="mt-4">
-                        <label htmlFor="blast-image" className="mb-1.5 block text-xs font-medium text-gray-800">
+                        <label htmlFor="blast-image" className="mb-1.5 block text-xs panel-type-xs font-medium text-gray-800 panel-text-primary">
                             Imagem (opcional)
                         </label>
                         <input
@@ -1047,13 +1047,13 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                 setBulkPreview(null);
                                 setBulkStatus("");
                             }}
-                            className="block w-full max-w-md rounded-lg border border-gray-200 bg-white p-2 text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-gray-700"
+                            className="block w-full max-w-md rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-2 text-sm panel-type-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-gray-700"
                         />
                         {bulkImage && bulkImageUrl && (
                             <div className="mt-3 flex flex-wrap items-center gap-3">
-                                <img src={bulkImageUrl} alt="Prévia da imagem do envio" className="h-24 w-24 rounded-lg border border-gray-200 object-cover" />
+                                <img src={bulkImageUrl} alt="Prévia da imagem do envio" className="h-24 w-24 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard object-cover" />
                                 <div className="min-w-0">
-                                    <p className="max-w-64 truncate text-sm text-gray-700">{bulkImage.name}</p>
+                                    <p className="max-w-64 truncate text-sm panel-type-sm text-gray-700">{bulkImage.name}</p>
                                     <Button variant="secondary" disabled={bulkSending} onClick={() => setBulkImage(null)}>
                                         Remover imagem
                                     </Button>
@@ -1062,7 +1062,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                         )}
                     </div>
 
-                    <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                    <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm panel-type-sm text-gray-700">
                         <input
                             type="checkbox"
                             checked={bulkSkipRecent}
@@ -1077,7 +1077,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                         </span>
                     </label>
 
-                    <div className="mt-4 text-xs leading-5 text-gray-500">
+                    <div className="mt-4 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">
                         <p>
                             <strong>Atenção:</strong> não é recomendado enviar para mais de 50 destinatários por lote.
                         </p>
@@ -1085,7 +1085,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                             Você pode fechar esta página depois de iniciar: o envio continuará no servidor.
                         </p>
                         {parseBulkPhones(bulkPhones).length > 50 && (
-                            <p className="mt-1 font-semibold">
+                            <p className="mt-1 font-semibold panel-weight-medium">
                                 Este lote tem mais de 50 destinatários.
                             </p>
                         )}
@@ -1106,7 +1106,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                         </Button>
                     </div>
                     {bulkStatus && (
-                        <p className="mt-3 text-sm text-gray-600">{bulkStatus}</p>
+                        <p className="mt-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">{bulkStatus}</p>
                     )}
                 </Card>
                 </DevDialog>
@@ -1116,20 +1116,20 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                     onClose={() => { if (!bulkSending) setBulkPreview(null); }}
                 >
                     <div className="p-5 sm:p-6">
-                        <p className="mt-2 text-sm text-gray-500">
+                        <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Confira se nomes, cidades e estabelecimentos estão corretos.
                             {bulkPreview ? ` ${bulkPreview.length} destinatário(s); prévia dos primeiros ${Math.min(20, bulkPreview.length)}.` : ""}
                         </p>
                         {bulkImageUrl && (
-                            <img src={bulkImageUrl} alt="Imagem que será enviada" className="mt-4 max-h-52 max-w-full rounded-lg border border-gray-200 object-contain" />
+                            <img src={bulkImageUrl} alt="Imagem que será enviada" className="mt-4 max-h-52 max-w-full rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard object-contain" />
                         )}
                         <div className="mt-4 max-h-[48dvh] space-y-3 overflow-y-auto">
                             {bulkPreview?.slice(0, 20).map((recipient, index) => (
-                                <div key={index} className="rounded-lg border border-gray-200 p-3">
-                                    <p className="mb-2 text-xs font-medium text-gray-600">
+                                <div key={index} className="rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-3">
+                                    <p className="mb-2 text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary">
                                         {index + 1}. {formatPhone(recipient.phone)}
                                     </p>
-                                    <p className="whitespace-pre-wrap text-sm text-gray-800">{recipient.message || "Imagem sem legenda"}</p>
+                                    <p className="whitespace-pre-wrap text-sm panel-type-sm text-gray-800 panel-text-primary">{recipient.message || "Imagem sem legenda"}</p>
                                 </div>
                             ))}
                         </div>
@@ -1146,10 +1146,10 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                 <Card>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h2 className="text-lg font-semibold text-gray-900">
+                            <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 Base de conhecimento
                             </h2>
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                 O agente busca aqui antes de responder dúvidas sobre o produto.
                             </p>
                         </div>
@@ -1162,7 +1162,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                     </div>
 
                     {knowledgeEditorOpen && (
-                        <div className="mt-5 space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                        <div className="mt-5 space-y-3 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4">
                             <Input
                                 label="Título"
                                 value={knowledgeTitle}
@@ -1171,7 +1171,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                 }
                             />
                             <div>
-                                <label className="mb-1.5 block text-xs font-medium text-gray-800">
+                                <label className="mb-1.5 block text-xs panel-type-xs font-medium text-gray-800 panel-text-primary">
                                     Conteúdo
                                 </label>
                                 <Textarea
@@ -1180,7 +1180,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                         setKnowledgeContent(event.target.value)
                                     }
                                     rows={5}
-                                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand"
+                                    className="w-full rounded-lg panel-radius-card border panel-control-border border-gray-300 panel-border-standard bg-white px-3 py-2 text-sm panel-type-sm outline-none focus:border-brand"
                                 />
                             </div>
                             <div className="flex gap-2">
@@ -1205,17 +1205,17 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                         </div>
                     )}
 
-                    <div className="mt-5 divide-y divide-gray-100 rounded-xl border border-gray-200">
+                    <div className="mt-5 divide-y divide-gray-100 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard">
                         {data?.knowledge.map((entry) => (
                             <div
                                 key={entry.id}
                                 className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between"
                             >
                                 <div className="min-w-0">
-                                    <p className="font-medium text-gray-900">
+                                    <p className="font-medium text-gray-900 panel-text-primary">
                                         {entry.title}
                                     </p>
-                                    <p className="mt-1 text-sm text-gray-600">
+                                    <p className="mt-1 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                         {entry.content}
                                     </p>
                                 </div>
@@ -1245,14 +1245,14 @@ export default function SupportSection({ section = "support" }: { section?: "sup
 
                 <Pagination page={knowledgePage} pageCount={Math.ceil((data?.stats.total_knowledge || 0) / 25)} onChange={setKnowledgePage} />
                 <Card>
-                    <h2 className="text-lg font-semibold text-gray-900">
+                    <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                         Conversas recentes
                     </h2>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         O restaurante é identificado automaticamente pelo número do WhatsApp quando possível.
                     </p>
 
-                    <div className="mt-5 divide-y divide-gray-100 rounded-xl border border-gray-200">
+                    <div className="mt-5 divide-y divide-gray-100 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard">
                         {data?.conversations.length ? (
                             data.conversations.map((conversation) => (
                                 <div
@@ -1261,13 +1261,13 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                 >
                                     <div className="min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <p className="font-medium text-gray-900">
+                                            <p className="font-medium text-gray-900 panel-text-primary">
                                                 {conversation.customer_name ||
                                                     formatPhone(conversation.phone)}
                                             </p>
                                             <span
                                                 className={
-                                                    "rounded-full px-2 py-0.5 text-xs font-medium " +
+                                                    "rounded-full px-2 py-0.5 text-xs panel-type-xs font-medium " +
                                                     (conversation.mode === "ai"
                                                         ? "bg-green-50 text-green-700"
                                                         : "bg-amber-50 text-amber-700")
@@ -1278,12 +1278,12 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                                     : "Humano"}
                                             </span>
                                         </div>
-                                        <p className="mt-1 text-xs text-gray-500">
+                                        <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                             {conversation.restaurant_name ||
                                                 "Restaurante não identificado"}{" "}
                                             · {formatPhone(conversation.phone)}
                                         </p>
-                                        <p className="mt-2 line-clamp-2 text-sm text-gray-600">
+                                        <p className="mt-2 line-clamp-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                             {conversation.last_message || "—"}
                                         </p>
                                     </div>
@@ -1318,7 +1318,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                 </div>
                             ))
                         ) : (
-                            <p className="p-8 text-center text-sm text-gray-500">
+                            <p className="p-8 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                 Nenhuma conversa ainda.
                             </p>
                         )}

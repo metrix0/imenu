@@ -182,8 +182,8 @@ export default function Modal({
                 }
                 className={`relative flex w-full max-w-2xl flex-col overflow-y-auto transition-all duration-200 ${panel ? "bg-white" : "bg-[var(--im-menu-surface,#fff)]"} ${
                     panel
-                        ? "rounded-[10px] border border-[#e2e5e9] shadow-[0_20px_60px_#1d1d1d26] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1 max-h-[min(var(--modal-requested-height),calc(100dvh-24px))] sm:max-h-[min(var(--modal-requested-height),calc(100dvh-48px))]"
-                        : "max-h-[92dvh] rounded-xl shadow-2xl sm:max-h-[90dvh] sm:rounded-2xl 2xl:max-h-[88dvh]"
+                        ? "rounded-[10px] border panel-control-border border-[#e2e5e9] shadow-[0_20px_60px_#1d1d1d26] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1 max-h-[min(var(--modal-requested-height),calc(100dvh-24px))] sm:max-h-[min(var(--modal-requested-height),calc(100dvh-48px))]"
+                        : "max-h-[92dvh] rounded-xl panel-radius-card shadow-2xl sm:max-h-[90dvh] sm:rounded-2xl 2xl:max-h-[88dvh]"
                 } ${
                     visible
                         ? "translate-y-0 scale-100 opacity-100"
@@ -200,7 +200,7 @@ export default function Modal({
                     >
                         <PanelIcon
                             icon={iconVariants(LucideX, icons.faTimes)}
-                            className="text-xl"
+                            className="text-xl panel-type-xl"
                         />
                     </button>
                 )}

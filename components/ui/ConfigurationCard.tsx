@@ -42,9 +42,9 @@ export default function ConfigurationCard({
     const groupMobileBadges = reserveConfigurationStatus && plus !== undefined && !compact;
     const spaceWrappedPlusBadge = plus !== undefined && !groupMobileBadges && !titleBadge;
     const titleText = <span id={titleId} role={compact ? undefined : "heading"} aria-level={compact ? undefined : 3}
-        className={compact ? "font-medium text-gray-900" : "!text-base !leading-6 !font-bold text-gray-900"}>{mobileTitle ? <><span className="sm:hidden">{mobileTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</span>;
+        className={compact ? "font-medium text-gray-900 panel-text-primary" : "!text-base !leading-6 !font-bold text-gray-900 panel-text-primary"}>{mobileTitle ? <><span className="sm:hidden">{mobileTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</span>;
     const heading = <>
-        {icon && <span className={`mt-0.5 flex shrink-0 items-center justify-center ${compact ? checked ? "text-brand" : "text-gray-500" : ""}`}>{icon}</span>}
+        {icon && <span className={`mt-0.5 flex shrink-0 items-center justify-center ${compact ? checked ? "text-brand panel-accent" : "text-gray-500 panel-text-secondary" : ""}`}>{icon}</span>}
         <span className="min-w-0 flex-1">
             <span className={plus !== undefined ? `block sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1 ${spaceWrappedPlusBadge ? "max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1" : ""}` : "flex flex-wrap items-center gap-x-2 gap-y-1"}>
                 {titleText}
@@ -73,7 +73,7 @@ export default function ConfigurationCard({
                         {toggleTooltip && toggle ? <Tooltip text={toggleTooltip} parentClassName="!block">{toggle}</Tooltip> : toggle}
                         {collapse && <button {...disclosure.triggerProps} disabled={collapse.disabled}
                             aria-label={`${disclosure.expanded ? "Recolher" : "Expandir"} ${title}`}
-                            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">
+                            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-500 panel-text-secondary hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">
                             <CollapsibleChevron expanded={disclosure.expanded} />
                         </button>}
                     </div>}
@@ -100,7 +100,7 @@ export default function ConfigurationCard({
                 </span>
             </span>
         </div>}
-        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 text-xs" : "mt-1 text-sm"} text-gray-500`}>{description}</div>}
+        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 text-xs panel-type-xs" : "mt-1 text-sm panel-type-sm"} text-gray-500 panel-text-secondary`}>{description}</div>}
         {collapse ? <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded} className="[overflow-anchor:none]">
             <div className="min-w-0 space-y-3 pt-3">{children}</div>
         </CollapsibleContent> : children}

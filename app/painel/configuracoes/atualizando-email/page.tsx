@@ -100,14 +100,14 @@ export default function UpdateEmailPage() {
             <div className="flex min-h-[calc(100dvh-4rem)] w-full items-center justify-center px-4 py-6 md:px-0 md:py-0">
                 <Card className="w-full max-w-2xl">
                     <div className="mb-6">
-                        <h1 className="text-2xl font-medium text-gray-900">Atualizar E-mail</h1>
-                        <p className="text-sm text-gray-500 mt-2">
-                            Seu e-mail atual é <span className="font-medium text-gray-900">{currentEmail}</span>
+                        <h1 className="text-2xl panel-type-2xl font-medium text-gray-900 panel-text-primary">Atualizar E-mail</h1>
+                        <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary mt-2">
+                            Seu e-mail atual é <span className="font-medium text-gray-900 panel-text-primary">{currentEmail}</span>
                         </p>
                     </div>
 
                     {message && (
-                        <div className="mb-6 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md">
+                        <div className="mb-6 p-3 bg-red-50 border panel-control-border border-red-200 text-red-700 text-sm panel-type-sm rounded-md panel-control-radius">
                             {message}
                             {needsSignIn && <div className="mt-3"><Button type="button" variant="secondary" onClick={() => router.push("/restaurante/login?next=atualizando-email")}>Entrar novamente</Button></div>}
                         </div>
@@ -155,15 +155,15 @@ export default function UpdateEmailPage() {
                 <Card className="w-full max-w-2xl text-center py-10">
                     <div className="mb-6 flex justify-center">
                         <div className="h-16 w-16 bg-indigo-50 rounded-full flex items-center justify-center">
-                            <PanelIcon icon={LucideMail} className="text-brand text-3xl" />
+                            <PanelIcon icon={LucideMail} className="text-brand panel-accent text-3xl panel-type-3xl" />
                         </div>
                     </div>
 
-                    <h2 className="text-xl font-bold text-gray-900 mb-3">Verifique seu E-mail</h2>
+                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary mb-3">Verifique seu E-mail</h2>
 
-                    <p className="text-gray-600 mb-8 leading-relaxed">
+                    <p className="text-gray-600 panel-text-secondary mb-8 leading-relaxed">
                         Enviamos um link de confirmação para:<br />
-                        <strong className="text-gray-900">{newEmail}</strong>
+                        <strong className="text-gray-900 panel-text-primary">{newEmail}</strong>
                         <br /><br />
                         Por favor, clique no link enviado para confirmar a alteração.
                     </p>
@@ -188,8 +188,8 @@ export default function UpdateEmailPage() {
                     <div className="mb-6 flex justify-center">
                         <PanelIcon icon={LucideCircleCheck} className="text-green-500 text-5xl" />
                     </div>
-                    <h2 className="text-xl font-bold text-gray-900 mb-2">E-mail atualizado!</h2>
-                    <p className="text-gray-500">Redirecionando para configurações...</p>
+                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary mb-2">E-mail atualizado!</h2>
+                    <p className="text-gray-500 panel-text-secondary">Redirecionando para configurações...</p>
                 </Card>
             </div>
         );

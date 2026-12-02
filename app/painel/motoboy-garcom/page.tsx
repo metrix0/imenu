@@ -64,7 +64,7 @@ export default function StaffPanelsPage() {
                     <PanelIcon icon={copyFeedback?.panel === panel && copyFeedback.success ? LucideCheck : LucideCopy} />
                     <span aria-live="polite">{copyFeedback?.panel === panel && copyFeedback.success ? "Link copiado!" : "Copiar link"}</span>
                 </Button>
-                {copyFeedback?.panel === panel && !copyFeedback.success && <p role="alert" className="mt-2 text-xs text-red-700">Não foi possível copiar o link. Tente novamente.</p>}
+                {copyFeedback?.panel === panel && !copyFeedback.success && <p role="alert" className="mt-2 text-xs panel-type-xs text-red-700">Não foi possível copiar o link. Tente novamente.</p>}
             </div>
         );
     };
@@ -74,27 +74,27 @@ export default function StaffPanelsPage() {
     return (
         <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6">
             <PageHeader className="panel-page-heading mb-8" title="Motoboy e Garçom" description="Cada pedido no lugar certo. Escolha o painel para acompanhar as entregas ou atender suas mesas." />
-            {error ? <Card><p role="alert" className="text-sm text-red-700">{error}</p><Button className="mt-4" onClick={() => void loadAccess()}>Tentar novamente</Button></Card> : (
+            {error ? <Card><p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p><Button className="mt-4" onClick={() => void loadAccess()}>Tentar novamente</Button></Card> : (
                 <div className="grid gap-5 lg:grid-cols-2">
                     <Card className="flex min-w-0 flex-col !p-6 sm:!p-7">
                         <div className="mb-6 flex items-center justify-between gap-3">
-                            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand" aria-hidden="true">
-                                <PanelIcon icon={LucideConciergeBell} className="text-xl" />
+                            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-orange-50 text-brand panel-accent" aria-hidden="true">
+                                <PanelIcon icon={LucideConciergeBell} className="text-xl panel-type-xl" />
                             </span>
                             <Badge preset="featureAvailable">Grátis</Badge>
                         </div>
-                        <h2 className="text-xl font-bold text-gray-900">Painel Garçom</h2>
-                        <p className="mt-2 text-sm leading-relaxed text-gray-500">
+                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Painel Garçom</h2>
+                        <p className="mt-2 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">
                             Da chegada do cliente ao fechamento da mesa, organize o atendimento em um só lugar.
                         </p>
-                        <ul className="my-6 flex-1 space-y-3 text-sm text-gray-600">
+                        <ul className="my-6 flex-1 space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                             {[
                                 "Veja suas mesas e os pedidos em aberto",
                                 "Adicione novos pedidos direto na mesa",
                                 "Finalize a mesa ao concluir o atendimento",
                             ].map((feature) => (
                                 <li key={feature} className="flex items-start gap-3">
-                                    <PanelIcon icon={LucideCheck} className="mt-1 shrink-0 text-brand" aria-hidden="true" />
+                                    <PanelIcon icon={LucideCheck} className="mt-1 shrink-0 text-brand panel-accent" aria-hidden="true" />
                                     <span>{feature}</span>
                                 </li>
                             ))}
@@ -106,23 +106,23 @@ export default function StaffPanelsPage() {
                     </Card>
                     <Card className="flex min-w-0 flex-col !p-6 sm:!p-7">
                         <div className="mb-6 flex items-center justify-between gap-3">
-                            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-brand" aria-hidden="true">
-                                <PanelIcon icon={MotorRacingHelmet} className="text-xl" />
+                            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-orange-50 text-brand panel-accent" aria-hidden="true">
+                                <PanelIcon icon={MotorRacingHelmet} className="text-xl panel-type-xl" />
                             </span>
                             <Badge preset="featureAvailable">Grátis</Badge>
                         </div>
-                        <h2 className="text-xl font-bold text-gray-900">Painel Motoboy</h2>
-                        <p className="mt-2 text-sm leading-relaxed text-gray-500">
+                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Painel Motoboy</h2>
+                        <p className="mt-2 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">
                             Saiba o que está pronto para sair e registre cada entrega assim que chegar ao cliente.
                         </p>
-                        <ul className="my-6 flex-1 space-y-3 text-sm text-gray-600">
+                        <ul className="my-6 flex-1 space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                             {[
                                 "Veja somente os pedidos prontos para entrega",
                                 "Endereço, telefone e informações de pagamento",
                                 "Marque como Entregue e consulte os últimos 3 dias",
                             ].map((feature) => (
                                 <li key={feature} className="flex items-start gap-3">
-                                    <PanelIcon icon={LucideCheck} className="mt-1 shrink-0 text-brand" aria-hidden="true" />
+                                    <PanelIcon icon={LucideCheck} className="mt-1 shrink-0 text-brand panel-accent" aria-hidden="true" />
                                     <span>{feature}</span>
                                 </li>
                             ))}
@@ -136,7 +136,7 @@ export default function StaffPanelsPage() {
                     </Card>
                 </div>
             )}
-            {!error && <p className="mt-5 text-center text-xs leading-relaxed text-gray-500">Os painéis dos motoboys e garçons são separados do painel principal.</p>}
+            {!error && <p className="mt-5 text-center text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">Os painéis dos motoboys e garçons são separados do painel principal.</p>}
         </div>
     );
 }

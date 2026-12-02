@@ -187,11 +187,11 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                 ariaLabel="Ativar emissão automática de NFC-e"
             >
                 <div className="@container space-y-5">
-                    {!locked && !environment && <p className="text-sm text-gray-600">A emissão fiscal não está disponível neste ambiente.</p>}
+                    {!locked && !environment && <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">A emissão fiscal não está disponível neste ambiente.</p>}
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-4 py-4">
                         {orderChannels.map(([channel, label]) => (
                             <div key={channel} className="flex items-center gap-2">
-                                <span className="text-sm font-medium text-gray-900">{label}</span>
+                                <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">{label}</span>
                                 <Switch aria-label={label} checked={value.channels[channel]} disabled={locked || !environment}
                                     onClick={() => {
                                         const checked = !value.channels[channel];
@@ -239,7 +239,7 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <p className="text-xs font-medium text-gray-900">Certificado A1</p>
+                            <p className="text-xs panel-type-xs font-medium text-gray-900 panel-text-primary">Certificado A1</p>
                             <input ref={fileRef} type="file" accept=".pfx,.p12" className="sr-only"
                                 aria-label="Selecionar certificado A1"
                                 onChange={event => change({ ...value, file: event.target.files?.[0] ?? null })} />
@@ -248,7 +248,7 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                                     <FileBadge size={16} strokeWidth={1.75} aria-hidden="true" />
                                     {hasCertificate ? "Substituir certificado" : "Selecionar certificado"}
                                 </Button>
-                                <span className="min-w-0 truncate text-sm text-gray-500">
+                                <span className="min-w-0 truncate text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                     {value.file?.name || (hasCertificate ? "Certificado configurado" : "Nenhum certificado selecionado")}
                                 </span>
                             </div>
@@ -268,7 +268,7 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                                         onChange={event => change({ ...value, nextNumber: event.target.value })} />
                         </fieldset>
                     </CollapsibleSection>
-                    {!locked && error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                    {!locked && error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
                 </div>
             </ConfigurationCard>
             <ConfirmModal open={confirmDelivery} onClose={() => setConfirmDelivery(false)}

@@ -22,7 +22,7 @@ export default function SalesMarkdown({
   }
 
   return (
-    <div className={mobileCompact ? "space-y-3 text-sm leading-5 text-gray-700 md:space-y-4 md:leading-7" : "space-y-4 text-sm leading-7 text-gray-700"}>
+    <div className={mobileCompact ? "space-y-3 text-sm panel-type-sm leading-5 text-gray-700 md:space-y-4 md:leading-7" : "space-y-4 text-sm panel-type-sm leading-7 text-gray-700"}>
       {parseBlocks(content, allowedPanelTabs)}
     </div>
   );
@@ -60,10 +60,10 @@ function parseBlocks(source: string, panelTabs: ReadonlySet<PanelTabKey>) {
       output.push(
         <pre
           key={`code-${output.length}`}
-          className="overflow-x-auto rounded-xl border border-gray-200 bg-gray-950 px-4 py-3 text-xs leading-6 text-gray-100"
+          className="overflow-x-auto rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-950 px-4 py-3 text-xs panel-type-xs leading-6 text-gray-100"
         >
           {language ? (
-            <div className="mb-2 border-b border-white/10 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+            <div className="mb-2 border-b border-white/10 pb-2 text-[10px] font-bold panel-weight-medium uppercase tracking-[0.14em] text-gray-400">
               {language}
             </div>
           ) : null}
@@ -79,10 +79,10 @@ function parseBlocks(source: string, panelTabs: ReadonlySet<PanelTabKey>) {
       const text = heading[2];
       const className =
         level === 1
-          ? "text-xl font-bold tracking-tight text-gray-950"
+          ? "text-xl panel-type-xl font-bold panel-weight-medium tracking-tight text-gray-950"
           : level === 2
-            ? "text-base font-bold text-gray-950"
-            : "text-sm font-bold text-gray-900";
+            ? "text-base panel-type-base font-bold panel-weight-medium text-gray-950"
+            : "text-sm panel-type-sm font-bold panel-weight-medium text-gray-900 panel-text-primary";
 
       output.push(
         level === 1 ? (
@@ -105,7 +105,7 @@ function parseBlocks(source: string, panelTabs: ReadonlySet<PanelTabKey>) {
 
     if (/^\s*(?:---+|___+|\*\*\*+)\s*$/.test(line)) {
       output.push(
-        <hr key={`rule-${output.length}`} className="border-gray-200" />,
+        <hr key={`rule-${output.length}`} className="border-gray-200 panel-border-standard" />,
       );
       index += 1;
       continue;
@@ -121,7 +121,7 @@ function parseBlocks(source: string, panelTabs: ReadonlySet<PanelTabKey>) {
       output.push(
         <blockquote
           key={`quote-${output.length}`}
-          className="rounded-r-xl border-l-4 border-brand/35 bg-brand-soft/35 px-4 py-3 text-gray-600"
+          className="rounded-r-xl border-l-4 border-brand/35 bg-brand-soft/35 px-4 py-3 text-gray-600 panel-text-secondary"
         >
           {renderInlineLines(quote, panelTabs)}
         </blockquote>,
@@ -247,15 +247,15 @@ function renderTable(lines: string[], keyIndex: number, panelTabs: ReadonlySet<P
   return (
     <div
       key={`table-${keyIndex}`}
-      className="overflow-x-auto rounded-xl border border-gray-200"
+      className="overflow-x-auto rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard"
     >
-      <table className="min-w-full border-collapse text-left text-xs">
-        <thead className="bg-gray-50 text-gray-700">
+      <table className="min-w-full border-collapse text-left text-xs panel-type-xs">
+        <thead className="bg-gray-50 panel-bg-canvas text-gray-700">
           <tr>
             {header.map((cell, index) => (
               <th
                 key={index}
-                className="border-b border-gray-200 px-3 py-2.5 font-bold"
+                className="border-b border-gray-200 panel-border-standard px-3 py-2.5 font-bold panel-weight-medium"
               >
                 {renderInline(cell, "inline", panelTabs)}
               </th>
@@ -266,12 +266,12 @@ function renderTable(lines: string[], keyIndex: number, panelTabs: ReadonlySet<P
           {rows.map((row, rowIndex) => (
             <tr
               key={rowIndex}
-              className="border-b border-gray-100 last:border-0"
+              className="border-b border-gray-100 panel-border-standard last:border-0"
             >
               {header.map((_, cellIndex) => (
                 <td
                   key={cellIndex}
-                  className="px-3 py-2.5 align-top text-gray-600"
+                  className="px-3 py-2.5 align-top text-gray-600 panel-text-secondary"
                 >
                   {renderInline(row[cellIndex] ?? "", "inline", panelTabs)}
                 </td>
@@ -331,7 +331,7 @@ function renderInline(
       (token.startsWith("__") && token.endsWith("__"))
     ) {
       nodes.push(
-        <strong key={key} className="font-bold text-gray-950">
+        <strong key={key} className="font-bold panel-weight-medium text-gray-950">
           {token.slice(2, -2)}
         </strong>,
       );
@@ -339,7 +339,7 @@ function renderInline(
       nodes.push(
         <code
           key={key}
-          className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[0.9em] font-semibold text-gray-800"
+          className="rounded-md panel-control-radius bg-gray-100 panel-bg-soft px-1.5 py-0.5 text-[0.9em] font-semibold panel-weight-medium text-gray-800 panel-text-primary"
         >
           {token.slice(1, -1)}
         </code>,
@@ -354,7 +354,7 @@ function renderInline(
             href={href}
             target="_blank"
             rel="noreferrer"
-            className="font-semibold text-brand underline decoration-brand/30 underline-offset-2 hover:decoration-brand"
+            className="font-semibold panel-weight-medium text-brand panel-accent underline decoration-brand/30 underline-offset-2 hover:decoration-brand"
           >
             {link![1]}
           </a>

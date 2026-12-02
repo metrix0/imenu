@@ -61,7 +61,7 @@ export default function ScrollLoading({ total, batchSize, children }: {
     return <>
         {children(Math.min(limit, total))}
         {hasMore && <div ref={sentinel} data-ui="scroll-loading" className="col-span-full min-h-px">
-            <button type="button" onClick={loadMore} className={observerUnavailable ? "w-full cursor-pointer py-2 text-center text-sm text-brand" : "sr-only focus:not-sr-only focus:w-full focus:py-2 focus:text-sm focus:text-brand"}>
+            <button type="button" onClick={loadMore} className={observerUnavailable ? "w-full cursor-pointer py-2 text-center text-sm panel-type-sm text-brand panel-accent" : "sr-only focus:not-sr-only focus:w-full focus:py-2 focus:text-sm focus:text-brand"}>
                 Carregar mais
             </button>
         </div>}

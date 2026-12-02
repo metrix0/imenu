@@ -98,38 +98,38 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
           <div className="flex items-center gap-3">
             <InitialsAvatar name={(details?.customer?.name || selected.name)} colorKey={selected.phone} size="lg" />
             <div className="min-w-0">
-              <h2 className="text-xl font-bold">{(details?.customer?.name || selected.name) || "Cliente"}</h2>
-              <p className="mt-1 text-sm text-gray-500">{formatPhone(selected.phone || null)}</p>
+              <h2 className="text-xl panel-type-xl font-bold panel-weight-medium">{(details?.customer?.name || selected.name) || "Cliente"}</h2>
+              <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{formatPhone(selected.phone || null)}</p>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3 text-sm">
+          <div className="grid grid-cols-3 gap-3 text-sm panel-type-sm">
             <Card>
-              <p className="text-gray-500">Pedidos</p>
+              <p className="text-gray-500 panel-text-secondary">Pedidos</p>
               <strong>{metrics ? metrics.order_count : "—"}</strong>
             </Card>
             <Card>
-              <p className="text-gray-500">Total gasto</p>
+              <p className="text-gray-500 panel-text-secondary">Total gasto</p>
               <strong>{metrics ? formatPrice(metrics.spending_cents) : "—"}</strong>
             </Card>
             <Card>
-              <p className="text-gray-500">Ticket médio</p>
+              <p className="text-gray-500 panel-text-secondary">Ticket médio</p>
               <strong>
                 {metrics ? formatPrice(metrics.average_ticket_cents) : "—"}
               </strong>
             </Card>
           </div>
           {detailsError ? (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm panel-type-sm text-red-600">
               {detailsError}
             </p>
           ) : !details ? (
-            <p className="text-sm text-gray-500">Carregando histórico...</p>
+            <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Carregando histórico...</p>
           ) : (
             <>
               {details.customer?.address ? (
                 <Card>
-                  <h3 className="font-semibold">Último endereço</h3>
-                  <p className="mt-2 text-sm text-gray-600">
+                  <h3 className="font-semibold panel-weight-medium">Último endereço</h3>
+                  <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                     {details.customer.address.formatted ||
                       [
                         details.customer.address.rua,
@@ -146,30 +146,30 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
                 </Card>
               ) : null}
               <div>
-                <h3 className="mb-2 font-semibold">Hábitos de consumo</h3>
-                <p className="mb-3 text-xs text-gray-500">
+                <h3 className="mb-2 font-semibold panel-weight-medium">Hábitos de consumo</h3>
+                <p className="mb-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                   Compras em pelo menos 3 datas diferentes, no mesmo dia da semana e horário, nos últimos 90 dias.
                 </p>
                 {details.habits.length ? (
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {details.habits.map((habit) => (
                       <div key={`${habit.weekday}-${habit.hour}`}
-                        className="rounded-lg border border-[#e2e5e9] bg-[#f7f8fa] px-3 py-3">
-                        <p className="text-sm font-medium text-gray-900">
+                        className="rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-[#f7f8fa] px-3 py-3">
+                        <p className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">
                           {weekdays[habit.weekday] || habit.weekday} às {String(habit.hour).padStart(2, "0")}h
                         </p>
-                        <p className="mt-1 text-xs text-gray-500">
+                        <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                           {habit.count} dias com compras
                         </p>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-gray-500">Nenhum hábito recorrente identificado.</p>
+                  <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Nenhum hábito recorrente identificado.</p>
                 )}
               </div>
               <div>
-                <h3 className="mb-3 font-semibold">Produtos favoritos</h3>
+                <h3 className="mb-3 font-semibold panel-weight-medium">Produtos favoritos</h3>
                 <DataTable
                   rows={details.favorites.slice(favoritePage * FAVORITES_PAGE_SIZE, (favoritePage + 1) * FAVORITES_PAGE_SIZE)}
                   rowKey={(r) => r.item_id || r.name}
@@ -192,7 +192,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
                 )}
               </div>
               <div>
-                <h3 className="mb-3 font-semibold">Últimos pedidos</h3>
+                <h3 className="mb-3 font-semibold panel-weight-medium">Últimos pedidos</h3>
                 <DataTable
                   loading={detailsLoading}
                   rows={details.orders}

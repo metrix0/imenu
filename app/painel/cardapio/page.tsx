@@ -196,14 +196,14 @@ export default function MenuManagerPage() {
 
     if (!restaurantId) {
         return (
-            <div className="flex flex-col items-center justify-center min-h-[50vh] text-gray-500">
+            <div className="flex flex-col items-center justify-center min-h-[50vh] text-gray-500 panel-text-secondary">
                 <p>Restaurante não encontrado.</p>
             </div>
         );
     }
 
     return (
-        <div className="mx-auto w-full min-w-0 max-w-full overflow-x-clip px-4 pb-32 pt-8 space-y-8 md:max-w-6xl 2xl:max-w-8xl">
+        <div className="mx-auto w-full min-w-0 max-w-full overflow-x-clip px-4 pb-32 pt-8 space-y-8 panel-section-spacing md:max-w-6xl 2xl:max-w-8xl">
             <style>{`
                 .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor input:focus-visible {
                     outline: none !important;
@@ -263,8 +263,8 @@ export default function MenuManagerPage() {
             <PageSaveHeader>
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:gap-3">
                     <div className="min-w-min flex-1">
-                        <h1 className="text-3xl font-bold text-gray-900">Cardápio</h1>
-                        <p className="text-gray-500 mt-1 2xl:text-lg">
+                        <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Cardápio</h1>
+                        <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg">
                             Defina quais os itens seus clientes podem pedir.
                         </p>
                     </div>
@@ -282,7 +282,7 @@ export default function MenuManagerPage() {
                 </div>
             </PageSaveHeader>
 
-            <div className="max-w-full overflow-hidden border-b border-gray-200">
+            <div className="max-w-full overflow-hidden border-b border-gray-200 panel-border-standard">
                 <Tabs
                     tabs={TABS}
                     active={activeTab}

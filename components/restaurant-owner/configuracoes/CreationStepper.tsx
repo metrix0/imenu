@@ -30,7 +30,7 @@ export default function CreationStepper() {
               className="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden"
             >
               <div
-                className="h-full bg-brand origin-left"
+                className="h-full bg-brand panel-primary-action origin-left"
                 style={{
                   transform: isActive ? "scaleX(1)" : "scaleX(0)",
                   transition: `

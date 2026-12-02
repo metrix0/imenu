@@ -27,7 +27,7 @@ function isWhatsAppVariable(variable: TemplateVariable): boolean {
 function getVariableTone(variable: TemplateVariable): string {
     return isWhatsAppVariable(variable)
         ? "border-green-200 bg-green-50 text-green-700"
-        : "border-brand/20 bg-brand/5 text-brand";
+        : "border-brand/20 bg-brand/5 text-brand panel-accent";
 }
 
 function createVariableBadge(variable: TemplateVariable): HTMLSpanElement {
@@ -35,19 +35,19 @@ function createVariableBadge(variable: TemplateVariable): HTMLSpanElement {
     badge.contentEditable = "false";
     badge.dataset.variableToken = variable.token;
     badge.className =
-        "group relative mx-0.5 inline-grid max-w-full cursor-default gap-0.5 align-middle text-xs";
+        "group relative mx-0.5 inline-grid max-w-full cursor-default gap-0.5 align-middle text-xs panel-type-xs";
     badge.style.fontWeight = "inherit";
 
     for (const line of variable.value.split("\n")) {
         const valueLine = document.createElement("span");
-        valueLine.className = `block max-w-full whitespace-pre-wrap break-words rounded-sm border px-1.5 py-0.5 leading-5 ${getVariableTone(variable)}`;
+        valueLine.className = `block max-w-full whitespace-pre-wrap break-words rounded-sm border panel-control-border px-1.5 py-0.5 leading-5 ${getVariableTone(variable)}`;
         valueLine.textContent = line || "\u00A0";
         badge.append(valueLine);
     }
 
     const tooltip = document.createElement("span");
     tooltip.className =
-        "pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 -translate-x-1/2 whitespace-nowrap rounded bg-gray-900 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100";
+        "pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 -translate-x-1/2 whitespace-nowrap rounded bg-gray-900 px-2 py-1 text-xs panel-type-xs font-medium text-white opacity-0 shadow-sm panel-surface-shadow transition-opacity group-hover:opacity-100";
     tooltip.textContent = variable.token;
 
     badge.append(tooltip);
@@ -61,7 +61,7 @@ function appendNode(parent: HTMLElement, node: Node, bold: boolean) {
     }
 
     const strong = document.createElement("strong");
-    strong.className = "font-bold";
+    strong.className = "font-bold panel-weight-medium";
     strong.append(node);
     parent.append(strong);
 }
@@ -271,7 +271,7 @@ export const TemplateEditor = forwardRef<
                 );
                 window.requestAnimationFrame(syncFromDom);
             }}
-            className="min-h-[148px] w-full whitespace-pre-wrap break-words rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-900 outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/10"
+            className="min-h-[148px] w-full whitespace-pre-wrap break-words rounded-lg panel-radius-card border panel-control-border border-gray-300 panel-border-standard px-3 py-2.5 text-sm panel-type-sm text-gray-900 panel-text-primary outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/10"
         />
     );
 });
@@ -297,8 +297,8 @@ export function VariablePicker({
             aria-hidden={!open}
         >
             <div className="min-h-0 overflow-hidden">
-                <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
-                    <p className="mb-2 text-xs font-medium text-gray-600">
+                <div className="mt-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-3">
+                    <p className="mb-2 text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary">
                         Clique em uma variável para inserir na mensagem:
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -309,16 +309,16 @@ export function VariablePicker({
                                     key={variable.key}
                                     type="button"
                                     onClick={() => onSelect(variable)}
-                                    className={`cursor-pointer border px-3 py-1.5 text-left text-xs transition-colors ${
-                                        variable.value.includes("\n") ? "rounded-md" : "rounded-full"
+                                    className={`cursor-pointer border panel-control-border px-3 py-1.5 text-left text-xs panel-type-xs transition-colors ${
+                                        variable.value.includes("\n") ? "rounded-md panel-control-radius" : "rounded-full"
                                     } ${
                                         isWhatsAppVariable(variable)
                                             ? "border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
-                                            : "border-brand/20 bg-brand/5 text-brand hover:bg-brand/10"
+                                            : "border-brand/20 bg-brand/5 text-brand panel-accent hover:bg-brand/10"
                                     }`}
                                     title={variable.token}
                                 >
-                                    <span className="font-semibold">{variable.label}</span>
+                                    <span className="font-semibold panel-weight-medium">{variable.label}</span>
                                     <span className="ml-1 whitespace-pre-line opacity-75">
                                         ({variable.value})
                                     </span>

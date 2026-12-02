@@ -78,7 +78,7 @@ export default function SupportCouponDialog({ onClose }: { onClose: () => void }
                     try { await navigator.clipboard.writeText(link); setCopied(true); } catch { setError("Não foi possível copiar o link."); }
                 }}>{copied ? "Copiado" : "Copiar"}</Button>
             </div>}
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         </div>
     </DevDialog>;
 }

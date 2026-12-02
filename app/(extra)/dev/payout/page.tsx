@@ -175,10 +175,10 @@ function StatusBadge({ status }: { status: string }) {
               ? "bg-blue-50 text-blue-700"
               : status === "blocked" || status === "failed" || status === "partial"
                 ? "bg-red-50 text-red-700"
-                : "bg-gray-100 text-gray-600";
+                : "bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary";
 
     return (
-        <span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${className}`}>
+        <span className={`inline-flex rounded-full px-2 py-1 text-xs panel-type-xs font-semibold panel-weight-medium ${className}`}>
             {STEP_LABELS[status] || status}
         </span>
     );
@@ -690,8 +690,8 @@ export default function DevPayoutPage() {
         <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold text-gray-900">Repasses</h1>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Repasses</h1>
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Automação diária e envio manual via Asaas para as chaves PIX cadastradas dos restaurantes.
                     </p>
                 </div>
@@ -705,19 +705,19 @@ export default function DevPayoutPage() {
             </div>
 
             {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                <div className="rounded-xl panel-radius-card border panel-control-border border-red-200 bg-red-50 px-4 py-3 text-sm panel-type-sm font-medium text-red-700">
                     {error}
                 </div>
             )}
 
             {lastResult && (
-                <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">
+                <div className="rounded-xl panel-radius-card border panel-control-border border-green-200 bg-green-50 px-4 py-3 text-sm panel-type-sm text-green-900">
                     <b>Último envio:</b> {lastResult.paidCount} concluído(s), {lastResult.processingCount} processando, {lastResult.failedCount} falhou(aram).
                 </div>
             )}
 
             {lastPayzuTransfer && (
-                <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">
+                <div className="rounded-xl panel-radius-card border panel-control-border border-green-200 bg-green-50 px-4 py-3 text-sm panel-type-sm text-green-900">
                     {lastPayzuTransfer.skipped
                         ? "O saldo atual do Asaas já cobre os repasses pendentes."
                         : `Transferidos ${money(lastPayzuTransfer.amountCents || 0)} do Mercado Pago para o Asaas${lastPayzuTransfer.transactionStatus ? ` · ${lastPayzuTransfer.transactionStatus}` : ""}.`}
@@ -725,14 +725,14 @@ export default function DevPayoutPage() {
             )}
 
             <Card>
-                <h2 className="text-lg font-bold text-gray-900">Histórico da automação diária</h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <h2 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Histórico da automação diária</h2>
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Executa todos os dias às 12h. O Mercado Pago envia o valor que falta para os repasses ao Asaas. A transferência e o saldo são confirmados antes de pagar os restaurantes.
                 </p>
 
                 <div className={`mt-5 ${styles.fitLegacyTable}`}>
-                    <table className="w-full text-left text-sm">
-                        <thead className="border-b border-gray-100 text-xs uppercase text-gray-400">
+                    <table className="w-full text-left text-sm panel-type-sm">
+                        <thead className="border-b border-gray-100 panel-border-standard text-xs panel-type-xs uppercase text-gray-400">
                             <tr>
                                 <th className="px-3 py-3.5">Data</th>
                                 <th className="px-3 py-3.5">Transferir saldo</th>
@@ -768,26 +768,26 @@ export default function DevPayoutPage() {
                                 return (
                                     <tr key={run.id}>
                                         <td data-label="Data" className="whitespace-nowrap px-3 py-3.5 align-top">
-                                            <div className="font-semibold text-gray-900">{runDate(run.run_date)}</div>
+                                            <div className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">{runDate(run.run_date)}</div>
                                             <div className="mt-2"><StatusBadge status={run.status} /></div>
                                         </td>
                                         <td data-label="Transferir saldo" className="px-3 py-3.5 align-top">
                                             <StatusBadge status={run.payzu_step_status} />
-                                            <div className="mt-2 font-semibold text-gray-900">
+                                            <div className="mt-2 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 {run.transferred_cents == null ? "—" : money(run.transferred_cents)}
                                             </div>
                                             {run.payzu_balance_before_cents != null && (
-                                                <div className="mt-1 text-xs text-gray-500">
+                                                <div className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                     Saldo {money(run.payzu_balance_before_cents)} · Reserva {money(run.payzu_reserve_cents || 0)}
                                                 </div>
                                             )}
                                             {run.payzu_transaction_status && (
-                                                <div className="mt-1 text-xs text-gray-500">Gateway: {run.payzu_transaction_status}</div>
+                                                <div className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">Gateway: {run.payzu_transaction_status}</div>
                                             )}
                                         </td>
                                         <td data-label="Ajustar p/ 1% líquido" className="px-3 py-3.5 align-top">
                                             <StatusBadge status={run.adjustment_step_status} />
-                                            <div className="mt-2 font-semibold text-gray-900">
+                                            <div className="mt-2 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 {run.payout_cents == null ? "—" : money(run.payout_cents)} para enviar
                                             </div>
                                         </td>
@@ -795,21 +795,21 @@ export default function DevPayoutPage() {
                                             <StatusBadge status={run.comparison_step_status} />
                                             {asaasDifferenceCents == null ? (
                                                 <>
-                                                    <div className={`mt-2 font-semibold ${comparisonSafe ? "text-green-700" : "text-gray-900"}`}>
+                                                    <div className={`mt-2 font-semibold panel-weight-medium ${comparisonSafe ? "text-green-700" : "text-gray-900 panel-text-primary"}`}>
                                                         {run.difference_cents == null
                                                             ? "—"
                                                             : `${money(run.difference_cents)} · ${comparisonSafe ? "Dentro da faixa" : "Fora da faixa"}`}
                                                     </div>
-                                                    <div className="mt-1 text-xs text-gray-500">Transferido − Enviar</div>
+                                                    <div className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">Transferido − Enviar</div>
                                                 </>
                                             ) : (
                                                 <>
-                                                    <div className={`mt-2 font-semibold ${comparisonSafe ? "text-green-700" : "text-gray-900"}`}>
+                                                    <div className={`mt-2 font-semibold panel-weight-medium ${comparisonSafe ? "text-green-700" : "text-gray-900 panel-text-primary"}`}>
                                                         {money(asaasDifferenceCents)} · {comparisonSafe ? "Saldo suficiente" : "Saldo insuficiente"}
                                                     </div>
-                                                    <div className="mt-1 text-xs text-gray-500">Saldo Asaas − Enviar</div>
+                                                    <div className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">Saldo Asaas − Enviar</div>
                                                     {transferDifferenceCents != null && (
-                                                        <div className="mt-1 text-xs text-gray-500">
+                                                        <div className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                             Transferido − Enviar: {money(transferDifferenceCents)}
                                                         </div>
                                                     )}
@@ -818,14 +818,14 @@ export default function DevPayoutPage() {
                                         </td>
                                         <td data-label="Enviar p/ todos" className="px-3 py-3.5 align-top">
                                             <StatusBadge status={run.payout_step_status} />
-                                            <div className="mt-2 font-semibold text-gray-900">
+                                            <div className="mt-2 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 {run.payout_cents == null ? "—" : money(run.payout_cents)} · {run.restaurant_count} restaurante(s)
                                             </div>
-                                            <div className="mt-1 text-xs text-gray-500">
+                                            <div className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                 {run.paid_count} pagos · {run.processing_count} processando · {run.failed_count} falhas
                                             </div>
                                             {run.asaas_balance_before_payout_cents != null && (
-                                                <div className="mt-1 text-xs text-gray-500">
+                                                <div className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                     Saldo Asaas: {money(run.asaas_balance_before_payout_cents)}
                                                 </div>
                                             )}
@@ -833,18 +833,18 @@ export default function DevPayoutPage() {
                                         <td data-label="Bruto" className="whitespace-nowrap px-3 py-3.5 text-right align-top">
                                             {run.gross_cents == null ? "—" : money(run.gross_cents)}
                                         </td>
-                                        <td data-label="Gateway" className="whitespace-nowrap px-3 py-3.5 text-right align-top text-gray-500">
+                                        <td data-label="Gateway" className="whitespace-nowrap px-3 py-3.5 text-right align-top text-gray-500 panel-text-secondary">
                                             {run.payzu_fee_cents == null ? "—" : money(run.payzu_fee_cents)}
                                         </td>
-                                        <td data-label="Desconto" className="whitespace-nowrap px-3 py-3.5 text-right align-top text-gray-500">
+                                        <td data-label="Desconto" className="whitespace-nowrap px-3 py-3.5 text-right align-top text-gray-500 panel-text-secondary">
                                             {run.discount_cents == null ? "—" : money(run.discount_cents)}
                                         </td>
-                                        <td data-label="Lucro líquido" className={`whitespace-nowrap px-3 py-3.5 text-right align-top font-bold ${
+                                        <td data-label="Lucro líquido" className={`whitespace-nowrap px-3 py-3.5 text-right align-top font-bold panel-weight-medium ${
                                             (finalProfitCents || 0) >= 0 ? "text-green-700" : "text-red-700"
                                         }`}>
                                             {finalProfitCents == null ? "—" : money(finalProfitCents)}
                                         </td>
-                                        <td data-label="Erro" className="max-w-72 px-3 py-3.5 align-top text-xs text-red-700">
+                                        <td data-label="Erro" className="max-w-72 px-3 py-3.5 align-top text-xs panel-type-xs text-red-700">
                                             {run.error_message || "—"}
                                         </td>
                                     </tr>
@@ -869,7 +869,7 @@ export default function DevPayoutPage() {
                                 setAutomationHistoryPage((page) => Math.max(1, page - 1))
                             }
                             disabled={currentAutomationHistoryPage === 1}
-                            className="h-9 cursor-pointer rounded-lg border border-gray-200 px-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-default disabled:opacity-40"
+                            className="h-9 cursor-pointer rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard px-3 text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary transition hover:bg-gray-50 disabled:cursor-default disabled:opacity-40"
                         >
                             Anterior
                         </button>
@@ -881,10 +881,10 @@ export default function DevPayoutPage() {
                                 key={page}
                                 type="button"
                                 onClick={() => setAutomationHistoryPage(page)}
-                                className={`h-9 min-w-9 cursor-pointer rounded-lg border px-3 text-sm font-semibold transition ${
+                                className={`h-9 min-w-9 cursor-pointer rounded-lg panel-radius-card border panel-control-border px-3 text-sm panel-type-sm font-semibold panel-weight-medium transition ${
                                     page === currentAutomationHistoryPage
-                                        ? "border-brand bg-brand text-white"
-                                        : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                                        ? "border-brand bg-brand panel-primary-action text-white"
+                                        : "border-gray-200 panel-border-standard text-gray-600 panel-text-secondary hover:bg-gray-50"
                                 }`}
                             >
                                 {page}
@@ -900,7 +900,7 @@ export default function DevPayoutPage() {
                             disabled={
                                 currentAutomationHistoryPage === automationHistoryPageCount
                             }
-                            className="h-9 cursor-pointer rounded-lg border border-gray-200 px-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-default disabled:opacity-40"
+                            className="h-9 cursor-pointer rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard px-3 text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary transition hover:bg-gray-50 disabled:cursor-default disabled:opacity-40"
                         >
                             Próxima
                         </button>
@@ -935,8 +935,8 @@ export default function DevPayoutPage() {
             <Card>
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <h2 className="text-lg font-bold text-gray-900">Saldo Mercado Pago → Asaas</h2>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <h2 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Saldo Mercado Pago → Asaas</h2>
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Transfere do Mercado Pago para o Asaas o valor necessário para cobrir os repasses pendentes (mínimo de R$ 1,00).
                         </p>
                     </div>
@@ -954,14 +954,14 @@ export default function DevPayoutPage() {
             <Card>
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
                     <div className="max-w-2xl">
-                        <h2 className="text-lg font-bold text-gray-900">Enviar repasses</h2>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <h2 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Enviar repasses</h2>
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             O botão só envia quando você confirmar. Um repasse só entra no histórico do restaurante após ser confirmado pelo Asaas.
                         </p>
                     </div>
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                         <label className="block">
-                            <span className="mb-1 block text-xs font-semibold text-gray-600">Desconto (%)</span>
+                            <span className="mb-1 block text-xs panel-type-xs font-semibold panel-weight-medium text-gray-600 panel-text-secondary">Desconto (%)</span>
                             <input
                                 type="text"
                                 inputMode="decimal"
@@ -971,7 +971,7 @@ export default function DevPayoutPage() {
                                     setOnePercentNet(false);
                                     setDiscountPercent(event.target.value);
                                 }}
-                                className="h-10 w-32 rounded-lg border border-gray-200 bg-white px-3 text-sm font-semibold outline-none transition focus:border-brand"
+                                className="h-10 w-32 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-3 text-sm panel-type-sm font-semibold panel-weight-medium outline-none transition focus:border-brand"
                             />
                         </label>
                         <Button
@@ -1005,19 +1005,19 @@ export default function DevPayoutPage() {
                 </div>
 
                 {!data?.asaasConfigured && (
-                    <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    <div className="mt-5 rounded-lg panel-radius-card border panel-control-border border-amber-200 bg-amber-50 px-4 py-3 text-sm panel-type-sm text-amber-900">
                         Configure <b>ASAAS_API_KEY</b> no ambiente antes de enviar.
                     </div>
                 )}
 
                 {ambiguousPix.length > 0 && (
-                    <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    <div className="mt-5 rounded-lg panel-radius-card border panel-control-border border-amber-200 bg-amber-50 px-4 py-3 text-sm panel-type-sm text-amber-900">
                         Será ignorado neste envio até definir o tipo da chave PIX: {ambiguousPix.map((item) => item.restaurantName).join(", ")}.
                     </div>
                 )}
 
                 {invalidManualAmounts && (
-                    <div className="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <div className="mt-5 rounded-lg panel-radius-card border panel-control-border border-red-200 bg-red-50 px-4 py-3 text-sm panel-type-sm text-red-700">
                         O valor manual deve ser maior que R$ 0,00 e não pode ultrapassar o bruto do restaurante.
                     </div>
                 )}
@@ -1026,13 +1026,13 @@ export default function DevPayoutPage() {
             <Card>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                        <h2 className="text-lg font-bold text-gray-900">Valores por restaurante</h2>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <h2 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Valores por restaurante</h2>
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Pedidos PIX Online com pelo menos 1h30 de margem podem ser repassados. Selecione os restaurantes para o envio em lote.
                         </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
-                        <span className="text-sm font-medium text-gray-500">
+                        <span className="text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary">
                             {payables.length} restaurante(s)
                         </span>
                         <Button
@@ -1052,8 +1052,8 @@ export default function DevPayoutPage() {
                 </div>
 
                 <div className={`mt-5 ${styles.fitLegacyTable}`}>
-                    <table className="w-full text-left text-sm">
-                        <thead className="border-b border-gray-100 text-xs uppercase text-gray-400">
+                    <table className="w-full text-left text-sm panel-type-sm">
+                        <thead className="border-b border-gray-100 panel-border-standard text-xs panel-type-xs uppercase text-gray-400">
                             <tr>
                                 <th className="px-3 py-3.5" data-table-select-all>
                                     <input
@@ -1105,13 +1105,13 @@ export default function DevPayoutPage() {
                                                 className="h-4 w-4 cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-40"
                                             />
                                         </td>
-                                        <td data-label="Restaurante" className="px-3 py-3.5 font-semibold text-gray-900">
+                                        <td data-label="Restaurante" className="px-3 py-3.5 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                             {item.restaurantName}
                                         </td>
-                                        <td data-label="Telefone" className="px-3 py-3.5 text-gray-500">
+                                        <td data-label="Telefone" className="px-3 py-3.5 text-gray-500 panel-text-secondary">
                                             {formatPhone(restaurantPhones[item.restaurantId]) || "—"}
                                         </td>
-                                        <td data-label="PIX" className="px-3 py-3.5 text-gray-500">
+                                        <td data-label="PIX" className="px-3 py-3.5 text-gray-500 panel-text-secondary">
                                             {item.pixKey ? (
                                                 item.pixKeyType ? (
                                                     <span>
@@ -1133,7 +1133,7 @@ export default function DevPayoutPage() {
                                                                     void handlePixTypeChange(item.restaurantId, value);
                                                                 }
                                                             }}
-                                                            className="py-2 text-sm"
+                                                            className="py-2 text-sm panel-type-sm"
                                                         />
                                                     </div>
                                                 )
@@ -1142,14 +1142,14 @@ export default function DevPayoutPage() {
                                             )}
                                         </td>
                                         <td data-label="Bruto" className="px-3 py-3.5 text-right">{money(item.grossCents)}</td>
-                                        <td data-label="Gateway" className="px-3 py-3.5 text-right text-gray-500">{money(item.payzuFeeCents)}</td>
-                                        <td data-label="Desconto" className="px-3 py-3.5 text-right text-gray-500">
+                                        <td data-label="Gateway" className="px-3 py-3.5 text-right text-gray-500 panel-text-secondary">{money(item.payzuFeeCents)}</td>
+                                        <td data-label="Desconto" className="px-3 py-3.5 text-right text-gray-500 panel-text-secondary">
                                             {money(discountCents)}
                                         </td>
-                                        <td data-label="Enviar" className="px-3 py-3.5 text-right font-bold">
+                                        <td data-label="Enviar" className="px-3 py-3.5 text-right font-bold panel-weight-medium">
                                             {item.canSend ? (
-                                                <div className="ml-auto flex w-full max-w-32 items-center rounded-lg border border-gray-200 bg-white px-2 focus-within:border-brand">
-                                                    <span className="mr-1 text-xs font-medium text-gray-400">R$</span>
+                                                <div className="ml-auto flex w-full max-w-32 items-center rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-2 focus-within:border-brand">
+                                                    <span className="mr-1 text-xs panel-type-xs font-medium text-gray-400">R$</span>
                                                     <input
                                                         type="text"
                                                         inputMode="decimal"
@@ -1163,7 +1163,7 @@ export default function DevPayoutPage() {
                                                                 [item.restaurantId]: event.target.value,
                                                             }))
                                                         }
-                                                        className="h-9 w-full bg-transparent text-right font-bold outline-none"
+                                                        className="h-9 w-full bg-transparent text-right font-bold panel-weight-medium outline-none"
                                                         aria-label={`Valor a enviar para ${item.restaurantName}`}
                                                     />
                                                 </div>
@@ -1188,7 +1188,7 @@ export default function DevPayoutPage() {
                                                         setSendRestaurantId(item.restaurantId);
                                                         setConfirmOpen(true);
                                                     }}
-                                                    className="px-3 py-1.5 text-xs"
+                                                    className="px-3 py-1.5 text-xs panel-type-xs"
                                                 >
                                                     Enviar
                                                 </Button>
@@ -1209,25 +1209,25 @@ export default function DevPayoutPage() {
                                                         className="h-4 w-4 accent-brand opacity-40"
                                                     />
                                                 </td>
-                                                <td data-label="Restaurante" className="px-3 py-3.5 font-semibold text-gray-900">
+                                                <td data-label="Restaurante" className="px-3 py-3.5 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                     {item.restaurantName}
-                                                    <p className="mt-1 text-xs font-normal text-amber-700">
+                                                    <p className="mt-1 text-xs panel-type-xs font-normal text-amber-700">
                                                         Aguardando 1h30
                                                         {item.nextEligibleAt && ` · até ${new Date(item.nextEligibleAt).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}`}
                                                     </p>
                                                 </td>
-                                                <td data-label="Telefone" className="px-3 py-3.5 text-gray-500">
+                                                <td data-label="Telefone" className="px-3 py-3.5 text-gray-500 panel-text-secondary">
                                                     {formatPhone(restaurantPhones[item.restaurantId]) || "—"}
                                                 </td>
-                                                <td data-label="PIX" className="px-3 py-3.5 text-gray-500">
+                                                <td data-label="PIX" className="px-3 py-3.5 text-gray-500 panel-text-secondary">
                                                     {item.pixKey
                                                         ? `${item.pixKeyType ? `${item.pixKeyType} · ` : ""}${item.pixKey}`
                                                         : "Não cadastrado"}
                                                 </td>
                                                 <td data-label="Bruto" className="px-3 py-3.5 text-right">{money(item.waitingGrossCents)}</td>
-                                                <td data-label="Gateway" className="px-3 py-3.5 text-right text-gray-500">—</td>
-                                                <td data-label="Desconto" className="px-3 py-3.5 text-right text-gray-500">—</td>
-                                                <td data-label="Enviar" className="px-3 py-3.5 text-right font-bold">—</td>
+                                                <td data-label="Gateway" className="px-3 py-3.5 text-right text-gray-500 panel-text-secondary">—</td>
+                                                <td data-label="Desconto" className="px-3 py-3.5 text-right text-gray-500 panel-text-secondary">—</td>
+                                                <td data-label="Enviar" className="px-3 py-3.5 text-right font-bold panel-weight-medium">—</td>
                                                 <td data-label="Ação" className="px-3 py-3.5 text-right">—</td>
                                             </tr>
                                         )}
@@ -1247,10 +1247,10 @@ export default function DevPayoutPage() {
             </Card>
 
             <Card>
-                <h2 className="text-lg font-bold text-gray-900">Repasses com falha</h2>
+                <h2 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Repasses com falha</h2>
                 <div className={`mt-5 ${styles.fitLegacyTable}`}>
-                    <table className="w-full text-left text-sm">
-                        <thead className="border-b border-gray-100 text-xs uppercase text-gray-400">
+                    <table className="w-full text-left text-sm panel-type-sm">
+                        <thead className="border-b border-gray-100 panel-border-standard text-xs panel-type-xs uppercase text-gray-400">
                             <tr>
                                 <th className="px-3 py-3.5">Restaurante</th>
                                 <th className="px-3 py-3.5">Data</th>
@@ -1280,19 +1280,19 @@ export default function DevPayoutPage() {
                                 return (
                                     <tr key={item.id}>
                                         <td data-label="Restaurante"
-                                            className="truncate whitespace-nowrap px-3 py-3.5 font-semibold text-gray-900"
+                                            className="truncate whitespace-nowrap px-3 py-3.5 font-semibold panel-weight-medium text-gray-900 panel-text-primary"
                                             title={item.restaurant_name}
                                         >
                                             {item.restaurant_name}
                                         </td>
-                                        <td data-label="Data" className="whitespace-nowrap px-3 py-3.5 text-gray-500">
+                                        <td data-label="Data" className="whitespace-nowrap px-3 py-3.5 text-gray-500 panel-text-secondary">
                                             {dateTime(item.created_at)}
                                         </td>
-                                        <td data-label="Telefone" className="whitespace-nowrap px-3 py-3.5 text-gray-500">
+                                        <td data-label="Telefone" className="whitespace-nowrap px-3 py-3.5 text-gray-500 panel-text-secondary">
                                             {formatPhone(phone) || "—"}
                                         </td>
                                         <td data-label="PIX atual"
-                                            className="truncate whitespace-nowrap px-3 py-3.5 text-gray-500"
+                                            className="truncate whitespace-nowrap px-3 py-3.5 text-gray-500 panel-text-secondary"
                                             title={pixLabel}
                                         >
                                             {pixLabel}
@@ -1300,17 +1300,17 @@ export default function DevPayoutPage() {
                                         <td data-label="Bruto" className="whitespace-nowrap px-3 py-3.5 text-right">
                                             {item.gross_cents == null ? "—" : money(item.gross_cents)}
                                         </td>
-                                        <td data-label="Gateway" className="whitespace-nowrap px-3 py-3.5 text-right text-gray-500">
+                                        <td data-label="Gateway" className="whitespace-nowrap px-3 py-3.5 text-right text-gray-500 panel-text-secondary">
                                             {item.payzu_fee_cents == null
                                                 ? "—"
                                                 : money(item.payzu_fee_cents)}
                                         </td>
-                                        <td data-label="Desconto" className="whitespace-nowrap px-3 py-3.5 text-right text-gray-500">
+                                        <td data-label="Desconto" className="whitespace-nowrap px-3 py-3.5 text-right text-gray-500 panel-text-secondary">
                                             {effectiveDiscountCents == null
                                                 ? "—"
                                                 : money(effectiveDiscountCents)}
                                         </td>
-                                        <td data-label="Valor" className="whitespace-nowrap px-3 py-3.5 text-right font-bold text-gray-900">
+                                        <td data-label="Valor" className="whitespace-nowrap px-3 py-3.5 text-right font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                             {money(item.amount_cents)}
                                         </td>
                                         <td data-label="Ação" className="whitespace-nowrap px-3 py-3.5 text-right">
@@ -1324,7 +1324,7 @@ export default function DevPayoutPage() {
                                                     !data?.asaasConfigured
                                                 }
                                                 onClick={() => setRetryConfirmation({ payout: item })}
-                                                className="px-3 py-1.5 text-xs"
+                                                className="px-3 py-1.5 text-xs panel-type-xs"
                                             >
                                                 Tentar novamente
                                             </Button>
@@ -1345,10 +1345,10 @@ export default function DevPayoutPage() {
             </Card>
 
             <Card>
-                <h2 className="text-lg font-bold text-gray-900">Histórico de envios</h2>
+                <h2 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Histórico de envios</h2>
                 <div className={`mt-5 ${styles.fitLegacyTable}`}>
-                    <table className="w-full text-left text-sm">
-                        <thead className="border-b border-gray-100 text-xs uppercase text-gray-400">
+                    <table className="w-full text-left text-sm panel-type-sm">
+                        <thead className="border-b border-gray-100 panel-border-standard text-xs panel-type-xs uppercase text-gray-400">
                             <tr>
                                 <th className="px-3 py-3.5">Restaurante</th>
                                 <th className="px-3 py-3.5">Data</th>
@@ -1380,22 +1380,22 @@ export default function DevPayoutPage() {
                                 return (
                                     <tr key={item.id}>
                                         <td data-label="Restaurante"
-                                            className="truncate whitespace-nowrap px-3 py-3.5 font-semibold text-gray-900"
+                                            className="truncate whitespace-nowrap px-3 py-3.5 font-semibold panel-weight-medium text-gray-900 panel-text-primary"
                                             title={item.restaurant_name}
                                         >
                                             {item.restaurant_name}
                                         </td>
-                                        <td data-label="Data" className="truncate whitespace-nowrap px-3 py-3.5 text-gray-500">
+                                        <td data-label="Data" className="truncate whitespace-nowrap px-3 py-3.5 text-gray-500 panel-text-secondary">
                                             {dateTime(item.created_at)}
                                         </td>
                                         <td data-label="Telefone"
-                                            className="truncate whitespace-nowrap px-3 py-3.5 text-gray-500"
+                                            className="truncate whitespace-nowrap px-3 py-3.5 text-gray-500 panel-text-secondary"
                                             title={formatPhone(phone) || "—"}
                                         >
                                             {formatPhone(phone) || "—"}
                                         </td>
                                         <td data-label="PIX"
-                                            className="truncate whitespace-nowrap px-3 py-3.5 text-gray-500"
+                                            className="truncate whitespace-nowrap px-3 py-3.5 text-gray-500 panel-text-secondary"
                                             title={pixLabel}
                                         >
                                             {pixLabel}
@@ -1403,28 +1403,28 @@ export default function DevPayoutPage() {
                                         <td data-label="Bruto" className="whitespace-nowrap px-3 py-3.5 text-right">
                                             {item.gross_cents == null ? "—" : money(item.gross_cents)}
                                         </td>
-                                        <td data-label="Gateway" className="whitespace-nowrap px-3 py-3.5 text-right text-gray-500">
+                                        <td data-label="Gateway" className="whitespace-nowrap px-3 py-3.5 text-right text-gray-500 panel-text-secondary">
                                             {item.payzu_fee_cents == null ? "—" : money(item.payzu_fee_cents)}
                                         </td>
-                                        <td data-label="Desconto" className="whitespace-nowrap px-3 py-3.5 text-right text-gray-500">
+                                        <td data-label="Desconto" className="whitespace-nowrap px-3 py-3.5 text-right text-gray-500 panel-text-secondary">
                                             {effectiveDiscountCents == null
                                                 ? "—"
                                                 : money(effectiveDiscountCents)}
                                         </td>
-                                        <td data-label="Enviado" className="whitespace-nowrap px-3 py-3.5 text-right font-bold text-gray-900">
+                                        <td data-label="Enviado" className="whitespace-nowrap px-3 py-3.5 text-right font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                             {money(item.amount_cents)}
                                         </td>
                                         <td data-label="Status" className="whitespace-nowrap px-3 py-3.5">
                                             {item.status === "processing" ? (
-                                                <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">
+                                                <span className="rounded-full bg-amber-50 px-2 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-amber-700">
                                                     Processando
                                                 </span>
                                             ) : item.status === "paid" ? (
-                                                <span className="rounded-full bg-green-50 px-2 py-1 text-xs font-semibold text-green-700">
+                                                <span className="rounded-full bg-green-50 px-2 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-green-700">
                                                     Pago
                                                 </span>
                                             ) : (
-                                                <span className="text-xs font-semibold text-gray-500">
+                                                <span className="text-xs panel-type-xs font-semibold panel-weight-medium text-gray-500 panel-text-secondary">
                                                     {item.status}
                                                 </span>
                                             )}
@@ -1442,7 +1442,7 @@ export default function DevPayoutPage() {
                                                         "noopener,noreferrer"
                                                     );
                                                 }}
-                                                className="px-3 py-1.5 text-xs"
+                                                className="px-3 py-1.5 text-xs panel-type-xs"
                                             >
                                                 WhatsApp
                                             </Button>
@@ -1467,7 +1467,7 @@ export default function DevPayoutPage() {
                             type="button"
                             onClick={() => setHistoryPage((page) => Math.max(1, page - 1))}
                             disabled={currentHistoryPage === 1}
-                            className="h-9 cursor-pointer rounded-lg border border-gray-200 px-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-default disabled:opacity-40"
+                            className="h-9 cursor-pointer rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard px-3 text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary transition hover:bg-gray-50 disabled:cursor-default disabled:opacity-40"
                         >
                             Anterior
                         </button>
@@ -1476,10 +1476,10 @@ export default function DevPayoutPage() {
                                 key={page}
                                 type="button"
                                 onClick={() => setHistoryPage(page)}
-                                className={`h-9 min-w-9 cursor-pointer rounded-lg border px-3 text-sm font-semibold transition ${
+                                className={`h-9 min-w-9 cursor-pointer rounded-lg panel-radius-card border panel-control-border px-3 text-sm panel-type-sm font-semibold panel-weight-medium transition ${
                                     page === currentHistoryPage
-                                        ? "border-brand bg-brand text-white"
-                                        : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                                        ? "border-brand bg-brand panel-primary-action text-white"
+                                        : "border-gray-200 panel-border-standard text-gray-600 panel-text-secondary hover:bg-gray-50"
                                 }`}
                             >
                                 {page}
@@ -1491,7 +1491,7 @@ export default function DevPayoutPage() {
                                 setHistoryPage((page) => Math.min(historyPageCount, page + 1))
                             }
                             disabled={currentHistoryPage === historyPageCount}
-                            className="h-9 cursor-pointer rounded-lg border border-gray-200 px-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-default disabled:opacity-40"
+                            className="h-9 cursor-pointer rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard px-3 text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary transition hover:bg-gray-50 disabled:cursor-default disabled:opacity-40"
                         >
                             Próxima
                         </button>
@@ -1518,18 +1518,18 @@ export default function DevPayoutPage() {
                 }}
             >
                 <div className="p-6 sm:p-7">
-                    <h2 className="text-xl font-bold text-gray-900">Confirmar envio</h2>
-                    <p className="mt-2 text-sm text-gray-500">
+                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Confirmar envio</h2>
+                    <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         {onePercentNet
                             ? `Serão enviados ${money(confirmNetSendableCents)} para ${confirmSendable.length} restaurante(s). Gateway + Desconto totalizam exatamente 1% do bruto de cada restaurante; valores editados manualmente são respeitados.`
                             : `Serão enviados ${money(confirmNetSendableCents)} para ${confirmSendable.length} restaurante(s). Gateway + Desconto totalizam ${numericDiscount.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}% do bruto; valores editados manualmente são respeitados.`}
                     </p>
 
-                    <div className="mt-5 max-h-64 space-y-2 overflow-y-auto rounded-lg border border-gray-100 p-3">
+                    <div className="mt-5 max-h-64 space-y-2 overflow-y-auto rounded-lg panel-radius-card border panel-control-border border-gray-100 panel-border-standard p-3">
                         {confirmSendable.map((item) => (
-                            <div key={item.restaurantId} className="flex items-center justify-between gap-4 text-sm">
-                                <span className="truncate text-gray-600">{item.restaurantName}</span>
-                                <span className="shrink-0 font-semibold">
+                            <div key={item.restaurantId} className="flex items-center justify-between gap-4 text-sm panel-type-sm">
+                                <span className="truncate text-gray-600 panel-text-secondary">{item.restaurantName}</span>
+                                <span className="shrink-0 font-semibold panel-weight-medium">
                                     {money(getSendCents(item))}
                                 </span>
                             </div>
@@ -1573,9 +1573,9 @@ function MetricCard({
 }) {
     return (
         <Card>
-            <div className="text-xs font-semibold uppercase tracking-wide text-gray-400">{label}</div>
-            <div className="mt-2 text-2xl font-bold text-gray-900">{value}</div>
-            {detail && <div className="mt-1 text-xs text-gray-500">{detail}</div>}
+            <div className="text-xs panel-type-xs font-semibold panel-weight-medium uppercase tracking-wide text-gray-400">{label}</div>
+            <div className="mt-2 text-2xl panel-type-2xl font-bold panel-weight-medium text-gray-900 panel-text-primary">{value}</div>
+            {detail && <div className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">{detail}</div>}
         </Card>
     );
 }
@@ -1594,8 +1594,8 @@ function CenteredMessage({
     return (
         <div className="flex min-h-[70vh] items-center justify-center px-4">
             <Card className="w-full max-w-md text-center">
-                <h1 className="text-xl font-bold text-gray-900">{title}</h1>
-                {description && <p className="mt-2 text-sm text-gray-500">{description}</p>}
+                <h1 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">{title}</h1>
+                {description && <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">{description}</p>}
                 {actionLabel && onAction && (
                     <Button className="mt-5" onClick={onAction}>
                         {actionLabel}

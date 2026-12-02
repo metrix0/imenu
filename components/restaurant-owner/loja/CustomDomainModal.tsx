@@ -206,11 +206,11 @@ export default function CustomDomainModal({
 
     return (
         <Modal height={660} open={open} onClose={onClose} className="max-w-lg">
-            <div className="border-b border-gray-200 px-6 py-5">
-                <h2 className="text-xl font-bold text-gray-900">
+            <div className="border-b border-gray-200 panel-border-standard px-6 py-5">
+                <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     Usar meu domínio
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Use seu próprio domínio para abrir o cardápio.
                 </p>
             </div>
@@ -225,13 +225,13 @@ export default function CustomDomainModal({
                 />
 
                 {error && (
-                    <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    <div className="rounded-md panel-control-radius border panel-control-border border-red-200 bg-red-50 p-3 text-sm panel-type-sm text-red-700">
                         {error}
                     </div>
                 )}
 
                 {savedDomain && (
-                    <div className="space-y-3 rounded-md border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+                    <div className="space-y-3 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4 text-sm panel-type-sm text-gray-700">
                         <div className="flex items-center gap-2">
                             <span
                                 className={`h-2.5 w-2.5 rounded-full ${
@@ -240,7 +240,7 @@ export default function CustomDomainModal({
                                         : "bg-amber-500"
                                 }`}
                             />
-                            <p className="font-medium text-gray-900">
+                            <p className="font-medium text-gray-900 panel-text-primary">
                                 {checking
                                     ? "Verificando domínio..."
                                     : status?.configured
@@ -262,17 +262,17 @@ export default function CustomDomainModal({
                         {!checking && status?.added !== false && !status?.configured && (
                             <>
                                 {status?.dns && (
-                                    <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-2 rounded border border-gray-200 bg-white p-3">
+                                    <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-2 rounded border panel-control-border border-gray-200 panel-border-standard bg-white p-3">
                                         <div>
-                                            <p className="text-xs text-gray-500">Tipo</p>
+                                            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Tipo</p>
                                             <b>{status.dns.type}</b>
                                         </div>
                                         <div>
-                                            <p className="text-xs text-gray-500">Nome</p>
+                                            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Nome</p>
                                             <b>{status.dns.name}</b>
                                         </div>
                                         <div className="min-w-0">
-                                            <p className="text-xs text-gray-500">Valor</p>
+                                            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Valor</p>
                                             <b className="break-all">{status.dns.value}</b>
                                         </div>
                                     </div>
@@ -295,18 +295,18 @@ export default function CustomDomainModal({
                                 {status?.verification?.map((item, index) => (
                                     <div
                                         key={`${item.type}-${item.domain}-${index}`}
-                                        className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-2 rounded border border-gray-200 bg-white p-3"
+                                        className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-2 rounded border panel-control-border border-gray-200 panel-border-standard bg-white p-3"
                                     >
                                         <div>
-                                            <p className="text-xs text-gray-500">Tipo</p>
+                                            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Tipo</p>
                                             <b>{item.type || "TXT"}</b>
                                         </div>
                                         <div>
-                                            <p className="text-xs text-gray-500">Nome</p>
+                                            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Nome</p>
                                             <b>{item.domain || savedDomain}</b>
                                         </div>
                                         <div className="min-w-0">
-                                            <p className="text-xs text-gray-500">Valor</p>
+                                            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Valor</p>
                                             <b className="break-all">{item.value}</b>
                                         </div>
                                     </div>
@@ -323,7 +323,7 @@ export default function CustomDomainModal({
                             variant="secondary"
                             loading={checking}
                             onClick={() => void checkDomainStatus()}
-                            className="py-1.5 text-sm"
+                            className="py-1.5 text-sm panel-type-sm"
                         >
                             Verificar novamente
                         </Button>
@@ -331,7 +331,7 @@ export default function CustomDomainModal({
                 )}
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
+            <div className="flex justify-end gap-3 border-t border-gray-200 panel-border-standard px-6 py-4">
                 <Button type="button" variant="secondary" onClick={onClose}>
                     Fechar
                 </Button>

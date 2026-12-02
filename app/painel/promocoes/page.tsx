@@ -109,8 +109,8 @@ export default function PromocoesPage() {
             `}</style>
 
 <PageSaveHeader>
-            <h1 className="text-3xl font-bold text-gray-900">Promoções</h1>
-            <p className="text-gray-500 mt-1 2xl:text-lg mb-6">Descontos em produtos, promoções automáticas e cupons.</p>
+            <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Promoções</h1>
+            <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg mb-6">Descontos em produtos, promoções automáticas e cupons.</p>
 </PageSaveHeader>
 
 
