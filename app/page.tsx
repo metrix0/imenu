@@ -127,14 +127,14 @@ const RESOURCE_SECTIONS: readonly { title: string; imenu?: string; competitor?: 
 ];
 
 const LANDING_AI_FEATURES = [
-    { id: "scan", title: "Scan de Cardápio com IA", description: "Transforme fotos, PDFs e links em um cardápio digital em segundos.", icon: ScanLine },
+    { id: "scan", title: "Scan de Cardápio com IA", description: "Transforme fotos, PDFs e links no seu cardápio digital em segundos.", icon: ScanLine },
     ...IA_PLUS_BENEFITS.filter(benefit => benefit.id === "assistant" || benefit.id === "sales" || benefit.id === "whatsapp_ai").map(benefit => ({
         ...benefit,
         description: benefit.id === "assistant"
-            ? "Crie fotos, melhore descrições e organize seu cardápio com IA."
+            ? "Crie fotos, melhore descrições e organize qualquer configuração com IA."
             : benefit.id === "sales"
-                ? "Analise suas vendas e descubra oportunidades para vender mais."
-                : "Responda dúvidas e receba pedidos automaticamente pelo WhatsApp.",
+                ? "Analise suas vendas e receba recomendações com aplicação automática."
+                : "Responda dúvidas e finalize pedidos automaticamente pelo WhatsApp com IA.",
     })),
 ] as const;
 
