@@ -87,7 +87,7 @@ export default function PlusUsageSection() {
             <div><dt>Restaurantes Plus</dt><dd>{formatCount(scored.length)}</dd><p>Com acesso vigente</p></div>
             <div><dt>Adoção média</dt><dd>{percent(average)}</dd><p>Recursos mensuráveis utilizados</p></div>
             <div><dt>Baixa adoção</dt><dd>{formatCount(low.length)}</dd><p>Menos de 30% dos recursos</p></div>
-            <div><dt>GMV Plus</dt><dd>{formatCurrencyFromCents(gmv)}</dd><p>Últimos 30 dias</p></div>
+            <div><dt>GMV médio</dt><dd>{scored.length ? formatCurrencyFromCents(gmv / scored.length) : "—"}</dd><p>Por restaurante Plus · Últimos 30 dias</p></div>
             <div><dt>GMV com baixa adoção</dt><dd>{formatCurrencyFromCents(lowGmv)}</dd><p>{percent(gmv > 0 ? lowGmv / gmv * 100 : null)} do GMV Plus</p></div>
         </dl>
         <h3 className="mt-5 mb-3 text-sm font-medium">Adoção por recurso</h3>
