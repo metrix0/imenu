@@ -22,6 +22,10 @@ async function api(path: string, body?: Data) {
   if (!r.ok) throw Object.assign(new Error(data.error || "Não foi possível concluir."), { code: data.code });
   return data;
 }
+export async function recordAnalysisView(restaurant: string, analysisId: string) {
+  await api("/api/ia-vendas", { command: "view_analysis", restaurant_id: restaurant, analysis_id: analysisId });
+}
+
 let version = 0;
 let usageVersion = 0;
 type State = {

@@ -20,13 +20,14 @@ type Restaurant = {
     previousGmvCents: number;
     usage: Partial<Record<Feature, number | null>>;
     ready?: Partial<Record<Feature, boolean>>;
+    salesEngagement?: { views: number; messages: number; applied: number };
 };
 
 const measures: Record<Feature, string> = {
     marketing: "Mensagens de marketing enviadas",
     nfce: "NFC-e autorizadas em produção (emissor identificado)",
     assistant: "Mensagens do restaurante no Assistente",
-    sales: "Mensagens do restaurante em análises (não conta geração automática)",
+    sales: "Análises visualizadas, mensagens ou melhorias aplicadas",
     whatsapp_ai: "Respostas IA enviadas nas últimas 48h",
     menu_media: "Produtos disponíveis com mídia adicional",
     exclusive_support: "Uso exclusivo não mensurável",
@@ -103,6 +104,7 @@ export default function PlusUsageSection() {
                     <div className="flex items-center justify-between gap-2 text-sm"><span>{feature.title}</span><strong className="whitespace-nowrap tabular-nums">{percent(rate)}</strong></div>
                     <div className="my-2 h-1.5 overflow-hidden rounded-full bg-gray-100" aria-hidden="true"><div className="h-full rounded-full bg-[#d93d00]" style={{ width: (rate ?? 0) + "%" }} /></div>
                     <p className="text-xs text-gray-500">{formatCount(used) + " / " + formatCount(measured.length) + " restaurantes"} · {measures[feature.id]}</p>
+                    {feature.id === "sales" && <p className="mt-1 text-xs text-gray-500">{formatCount(scored.filter(row => (row.salesEngagement?.views ?? 0) > 0).length)} visualizaram · {formatCount(scored.filter(row => (row.salesEngagement?.messages ?? 0) > 0).length)} conversaram · {formatCount(scored.filter(row => (row.salesEngagement?.applied ?? 0) > 0).length)} aplicaram</p>}
                     {configured.length > 0 && <p className="mt-1 text-xs text-gray-500">{formatCount(ready)} / {formatCount(configured.length)} conectados e habilitados</p>}
                 </div>;
             })}

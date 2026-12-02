@@ -231,6 +231,22 @@ export async function POST(request: Request) {
   try {
     const body = await request.json(),
       restaurant = await authorize(request, body.restaurant_id);
+    if (body.command === "view_analysis") {
+      await requireIaPlus(restaurant);
+      if (!isUuid(body.analysis_id)) throw new SalesError("Análise inválida.");
+      // Analytics only: update the report metadata, never its contents or conversation.
+      await query(
+        `UPDATE public.ia_vendas_runs
+          SET result = jsonb_set(result, '{last_viewed_at_ms}', to_jsonb(floor(EXTRACT(EPOCH FROM NOW()) * 1000)), true)
+          WHERE restaurant_id=$1 AND id=$2 AND kind='analysis' AND status='completed'
+            AND result->>'detached_at' IS NULL AND result->'report'->>'status'='complete'
+            AND CASE WHEN jsonb_typeof(result->'last_viewed_at_ms')='number'
+              THEN (result->>'last_viewed_at_ms')::numeric < EXTRACT(EPOCH FROM NOW() - INTERVAL '1 hour') * 1000
+              ELSE true END`,
+        [restaurant, body.analysis_id],
+      );
+      return Response.json({ ok: true });
+    }
     if (body.command === "request_analysis") {
       await requireIaPlus(restaurant);
       const conversation = await analysisConversation(restaurant);

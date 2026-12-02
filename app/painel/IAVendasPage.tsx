@@ -27,7 +27,7 @@ import Dropdown from "@/components/ui/Dropdown";
 import Modal from "@/components/ui/Modal";
 import Tooltip from "@/components/ui/Tooltip";
 import Loader from "@/components/ui/Loader";
-import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
+import { recordAnalysisView, useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import AnalysisReport from "@/components/restaurant-owner/ia-vendas/AnalysisReport";
 import SalesMarkdown from "@/components/restaurant-owner/ia-vendas/SalesMarkdown";
@@ -274,6 +274,27 @@ export default function SalesPage() {
     url.searchParams.delete("draft");
     window.history.replaceState(null, "", url);
   }, [pathname, modeReady, sales.loading, sales.conversation_id]);
+
+  const visibleReportId = isAnalysis && modeReady && plus === true && !sales.loading &&
+    sales.restaurant_id === restaurant && selectedReport?.result?.report?.status === "complete" &&
+    selectedReport?.status === "completed" && !(analysisChatOpen && !wideAnalysis)
+    ? selectedReport.id as string : null;
+  useEffect(() => {
+    if (!restaurant || !visibleReportId) return;
+    let recorded = false;
+    let disposed = false;
+    const capture = () => {
+      if (disposed || recorded || document.visibilityState !== "visible") return;
+      recorded = true;
+      void recordAnalysisView(restaurant, visibleReportId).catch(() => { recorded = false; });
+    };
+    capture();
+    document.addEventListener("visibilitychange", capture);
+    return () => {
+      disposed = true;
+      document.removeEventListener("visibilitychange", capture);
+    };
+  }, [restaurant, visibleReportId]);
 
   const locked = plus !== true;
   const freeApply = !isAnalysis && locked && sales.access?.free_applications_remaining === 1;
