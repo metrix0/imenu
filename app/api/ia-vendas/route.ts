@@ -7,10 +7,10 @@ import { runChat } from "@/lib/ia-vendas/chat";
 import { assistantConversationLimit } from "@/lib/ia-vendas/runs";
 import { query, withTransaction } from "@/lib/database/sql";
 import { authorize, failure } from "@/lib/ia-vendas/http";
-import { SalesError, type Action } from "@/lib/ia-vendas/types";
+import { SalesError, supportsIndividualReview, type Action } from "@/lib/ia-vendas/types";
 import { isUuid } from "@/lib/ia-vendas/catalog";
 import { signedAttachment } from "@/lib/ia-vendas/files";
-import { execute } from "@/lib/ia-vendas/actions";
+import { execute, reviewOperation } from "@/lib/ia-vendas/actions";
 import { applyProposal } from "@/lib/ia-vendas/application";
 import { imageUrl } from "@/lib/ia-vendas/data";
 import { LIMITS } from "@/lib/ia-vendas/config";
@@ -366,6 +366,11 @@ export async function POST(request: Request) {
       !body.ids.every(isUuid)
     )
       throw new SalesError("Ação inválida.");
+    const operationIndex = body.operation_index;
+    if (operationIndex !== undefined &&
+        (body.ids.length !== 1 || !["apply", "reject"].includes(body.command) ||
+          !Number.isSafeInteger(operationIndex) || operationIndex < 0))
+      throw new SalesError("Alteração inválida.");
     const selected = (
       await query<Action>(
         "SELECT * FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM public.ia_vendas_runs r WHERE r.restaurant_id=$1 AND r.id=ia_vendas_actions.run_id AND r.result->>'detached_at' IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM public.ia_vendas_runs r WHERE r.restaurant_id=$1 AND r.id=ia_vendas_actions.run_id AND r.kind='analysis' AND (r.status<>'completed' OR r.result->'report'->>'status' IS DISTINCT FROM 'complete'))",
@@ -393,6 +398,11 @@ export async function POST(request: Request) {
     for (const id of [...new Set<string>(body.ids)]) {
       const a = selected.find((x) => x.id === id)!;
       try {
+        if (operationIndex !== undefined || (body.command === "reject" && supportsIndividualReview(a))) {
+          await reviewOperation(restaurant, id, body.command as "apply" | "reject", operationIndex);
+          results.push({ id, ok: true });
+          continue;
+        }
         if (body.command === "reject") {
           await query(
             "UPDATE public.ia_vendas_actions SET status='rejected' WHERE restaurant_id=$1 AND id=$2 AND status IN ('pending','failed','conflict')",

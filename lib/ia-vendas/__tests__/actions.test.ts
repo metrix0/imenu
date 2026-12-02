@@ -334,3 +334,73 @@ test("extra loyalty rewards must belong to the restaurant and their complements 
     });
   });
 });
+
+
+test("individual review persists one applied row and bulk apply skips ignored and applied rows", async () => {
+  const { reviewOperation } = await import("../actions");
+  const other = "33333333-3333-4333-8333-333333333333";
+  action.status = "pending";
+  action.operations = [
+    { ...action.operations[0], id },
+    { ...action.operations[0], id: other, label: "Outro" },
+    { ...action.operations[0], id: "44444444-4444-4444-8444-444444444444", label: "Terceiro" },
+  ];
+  action = await reviewOperation(restaurant, id, "apply", 0);
+  expect(action.status).toBe("pending");
+  expect(action.operations[0].review_status).toBe("applied");
+  expect(action.operations[1].review_status).toBeUndefined();
+  expect(calls.filter(x => x.sql.includes("UPDATE public.items")).map(x => x.params[1])).toEqual([id]);
+  action = await reviewOperation(restaurant, id, "reject", 1);
+  expect(action.operations[1].review_status).toBe("rejected");
+  action.status = "applying";
+  action = await execute(restaurant, id, false);
+  expect(action.status).toBe("applied");
+  expect(action.operations.map((op: any) => op.review_status)).toEqual(["applied", "rejected", "applied"]);
+  expect(calls.filter(x => x.sql.includes("UPDATE public.items")).map(x => x.params[1])).toEqual([id, "44444444-4444-4444-8444-444444444444"]);
+  current.price_cents = 999;
+  action = await execute(restaurant, id, true);
+  expect(action.status).toBe("undone");
+  expect(action.operations.map((op: any) => op.review_status)).toEqual(["undone", "rejected", "undone"]);
+});
+test("individual rejection of all remaining rows preserves applied rows", async () => {
+  const { reviewOperation } = await import("../actions");
+  action.status = "pending";
+  action.operations = [
+    { ...action.operations[0], review_status: "applied", after: { price_cents: 999 } },
+    { ...action.operations[0], id: "33333333-3333-4333-8333-333333333333" },
+  ];
+  action = await reviewOperation(restaurant, id, "reject");
+  expect(action.status).toBe("applied");
+  expect(action.operations.map((op: any) => op.review_status)).toEqual(["applied", "rejected"]);
+  expect(calls.filter(x => x.sql.includes("UPDATE public.items"))).toHaveLength(0);
+});
+test("individual reviews enforce access and reject invalid or image indices", async () => {
+  const { reviewOperation } = await import("../actions");
+  action.status = "pending";
+  action.operations.push({ ...action.operations[0], id: "33333333-3333-4333-8333-333333333333" });
+  plus = false; used = true;
+  await expect(reviewOperation(restaurant, id, "apply", 0)).rejects.toBeInstanceOf(IaPlusRequired);
+  await expect(reviewOperation(restaurant, id, "reject", 2)).rejects.toThrow("Alteração inválida");
+  action.image = { before: "a", after: "b" };
+  await expect(reviewOperation(restaurant, id, "reject", 0)).rejects.toThrow("Alteração inválida");
+  expect(calls.filter(x => x.sql.includes("UPDATE public.items"))).toHaveLength(0);
+});
+
+
+test("one conflicted operation rolls back without blocking another row", async () => {
+  const { reviewOperation } = await import("../actions");
+  action.status = "pending";
+  action.operations.push({ ...action.operations[0], id: "33333333-3333-4333-8333-333333333333" });
+  current.price_cents = 1200;
+  await expect(reviewOperation(restaurant, id, "apply", 0)).rejects.toThrow("registro mudou");
+  expect(calls.some(x => x.sql === "ROLLBACK TO SAVEPOINT ia_operation_review")).toBe(true);
+  const saved = calls.find(x => x.sql.includes("UPDATE public.ia_vendas_actions"))!;
+  expect(saved.params[2]).toBe("pending");
+  action.operations = JSON.parse(saved.params[3]);
+  expect(action.operations[0].review_attempts).toBe(1);
+  expect(action.operations[1].review_attempts).toBeUndefined();
+  current.price_cents = 1000;
+  const result = await reviewOperation(restaurant, id, "apply", 1);
+  expect(result.operations[1].review_status).toBe("applied");
+  expect(result.operations[0].review_status).toBeUndefined();
+});

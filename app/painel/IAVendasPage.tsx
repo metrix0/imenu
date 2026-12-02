@@ -402,14 +402,14 @@ export default function SalesPage() {
       if (file.current) file.current.value = "";
     }
   }
-  const onAction = (command: string, ids: string[]) => {
+  const onAction = (command: string, ids: string[], operationIndex?: number) => {
       if (isAnalysis && locked) {
         if (command === "apply") openLockedApply(ids);
         else openPlus("Esse recurso do Vendas IA exige uma assinatura do iMenu Plus.");
         return;
       }
       if (!isAnalysis && applyLocked && command === "apply") { openLockedApply(ids); return; }
-      void sales.command(command, { ids });
+      void sales.command(command, { ids, ...(operationIndex === undefined ? {} : { operation_index: operationIndex }) });
     },
     selectedBatchActions = sales.actions.filter((action) =>
       selectedBatchIds.includes(action.id),

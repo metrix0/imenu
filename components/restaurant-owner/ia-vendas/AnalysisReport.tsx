@@ -28,7 +28,7 @@ export default function AnalysisReport({
   disabled: boolean; loading: boolean; generating: boolean;
   activeOpportunityId?: string;
   onSelect: (id: string) => void; onDiscuss: (item: Data) => void; onChat: () => void;
-  onHistory: () => void; onAction: (command: string, ids: string[]) => void; onBatch: (ids: string[]) => void;
+  onHistory: () => void; onAction: (command: string, ids: string[], operationIndex?: number) => void; onBatch: (ids: string[]) => void;
 }) {
   const report = selected?.result?.report, legacy = selected && !report;
   const paperRef = useRef<HTMLDivElement>(null);

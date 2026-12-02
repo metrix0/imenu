@@ -597,3 +597,24 @@ test.each([false, true])("description proposals use inline word diffs (compact=%
   expect(html).not.toContain("→");
   expect(html).toContain(">Aplicar<");
 });
+
+
+test.each([false, true])("multi-operation proposals offer individual review and two bulk buttons (compact=%s)", compact => {
+  const batch: Action = {
+    ...action, title: "Melhorar descrições",
+    operations: [
+      { entity: "items", kind: "update", id: "one", label: "Item A", before: {description: "Antigo A"}, values: {description: "Novo A"} },
+      { entity: "items", kind: "update", id: "two", label: "Item B", before: {description: "Antigo B"}, values: {description: "Novo B"} },
+    ],
+  };
+  const html = renderToStaticMarkup(<ActionCard action={batch} refs={{}} disabled={false} onAction={jest.fn()} compact={compact} />);
+  expect(html.match(/>Aplicar todos</g)).toHaveLength(2);
+  expect(html).toContain('aria-label="Aplicar: Item A"');
+  expect(html).toContain('aria-label="Ignorar: Item B"');
+  expect(html).not.toContain("Editar Itens (2)");
+  const reviewed = { ...batch, operations: [{ ...batch.operations[0], review_status: "applied" as const }, batch.operations[1]] };
+  const partial = renderToStaticMarkup(<ActionCard action={reviewed} refs={{}} disabled={false} onAction={jest.fn()} compact={compact} />);
+  expect(partial).not.toContain('aria-label="Aplicar: Item A"');
+  expect(partial).toContain('aria-label="Aplicar: Item B"');
+  expect(partial).toContain("Desfazer aplicadas");
+});

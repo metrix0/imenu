@@ -8,7 +8,7 @@ import styles from "./AnalysisReport.module.css";
 import Button from "@/components/ui/Button";
 import Tooltip from "@/components/ui/Tooltip";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
-import type { Action, Data, Operation } from "@/lib/ia-vendas/types";
+import { operationReviewStatus, supportsIndividualReview, type Action, type Data, type Operation } from "@/lib/ia-vendas/types";
 import { categoryScheduleDetails } from "@/lib/menu/categorySchedule";
 import { descriptionDiff } from "@/lib/ia-vendas/descriptionDiff";
 export function SalesDisclosure({ label, children }: { label: string; children: ReactNode }) {
@@ -733,12 +733,19 @@ export function ActionPreview({
   refs = {},
   showAllDetails = false,
   flat = false,
+  review,
+  from = 0,
+  to = action.operations.length,
 }: {
   action: Action;
   refs?: Record<string, string>;
   showAllDetails?: boolean;
   flat?: boolean;
+  review?: (op: Operation, index: number) => ReactNode;
+  from?: number;
+  to?: number;
 }) {
+  const individual = supportsIndividualReview(action);
   const GroupHeading = flat ? "h4" : "div";
   const visibleOperations = action.operations.filter((op) => {
       const fields = Object.keys(op.values);
@@ -792,7 +799,7 @@ export function ActionPreview({
           )
           .map(([k, v]) => (
             <div key={k} className="flex min-w-0 flex-wrap gap-x-1 py-0.5">
-              <dt className="font-medium text-gray-700">
+              <dt className={individual && k === "description" && Object.keys(op.values).length === 1 ? "sr-only" : "font-medium text-gray-700"}>
                 {labels[k] || k}:
               </dt>
               {op.kind === "create" ? (
@@ -821,6 +828,30 @@ export function ActionPreview({
       </dl>
     );
   };
+
+  if (individual) {
+    const groups = operationGroups.map(group => group.filter(op => {
+      const index = action.operations.indexOf(op);
+      return index >= from && index < to;
+    })).filter(group => group.length);
+    return <div className={styles.batchRows}>
+      {groups.map((group, groupIndex) => <section key={groupIndex} className={styles.batchGroup}>
+        {operationGroups.length > 1 && <h4 className={styles.batchGroupLabel}>{groupHeading(group[0], group.length)}</h4>}
+        {group.map(op => {
+          const index = action.operations.indexOf(op), state = operationReviewStatus(action, op);
+          return <div key={index} className={styles.batchRow} data-operation-index={index}>
+            <div className={styles.batchRowHeader}>
+              <p className="min-w-0 text-sm panel-type-sm text-gray-700">{operationCopy(op, refs).summary}</p>
+              {review ? review(op, index) : state !== "pending" && <span className={styles.batchRowStatus}>{state === "applied" ? "Aplicado" : state === "rejected" ? "Ignorado" : "Desfeito"}</span>}
+            </div>
+            {details(op)}
+            {op.review_error && state === "pending" && <p className="mt-1 text-xs panel-type-xs text-red-700" role="status">{op.review_error}</p>}
+            {op.kind === "delete" && <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">O histórico será preservado; registros em uso não podem ser excluídos.</p>}
+          </div>;
+        })}
+      </section>)}
+    </div>;
+  }
 
   return (
     <div className={flat ? styles.flatOperations : "space-y-2"}>
@@ -1002,7 +1033,7 @@ export function ActionCard({
   action: Action;
   refs: Record<string, string>;
   disabled: boolean;
-  onAction: (command: string, ids: string[]) => void;
+  onAction: (command: string, ids: string[], operationIndex?: number) => void;
   compact?: boolean;
   generatedActions?: Action[];
   locked?: boolean;
@@ -1056,6 +1087,54 @@ export function ActionCard({
       ) : (
         content
       );
+  if (supportsIndividualReview(action)) {
+    const pendingCount = action.operations.filter(op => operationReviewStatus(action, op) === "pending").length;
+    const appliedCount = action.operations.filter(op => operationReviewStatus(action, op) === "applied").length;
+    const canReview = ["pending", "failed", "conflict"].includes(action.status) && pendingCount > 0;
+    const canApplyAll = pendingCount > 0 && (action.status === "pending" || retry);
+    const approve = (index?: number) => {
+      if (locked && onUpgrade) onUpgrade([action.id]);
+      else onAction("apply", [action.id], index);
+    };
+    const bulkApply = canApplyAll ? gateApply(<Button
+      type="button" className="!min-h-8 !px-3 !py-1.5" disabled={!locked && disabled}
+      data-ia-apply-id={action.id} onClick={() => approve()}>
+      Aplicar todos{locked && <Lock size={13} className="ml-1" aria-hidden="true" />}
+    </Button>) : null;
+    const reviewRow = (op: Operation, index: number) => {
+      const state = operationReviewStatus(action, op);
+      if (state !== "pending") return <span className={`${styles.batchRowStatus} ${state === "applied" ? styles.applied : ""}`}>{state === "applied" ? "Aplicado" : state === "rejected" ? "Ignorado" : "Desfeito"}</span>;
+      if (!canReview) return null;
+      return <div className={styles.batchRowActions}>
+        {(op.review_attempts ?? 0) < 2 && gateApply(<button
+          type="button" className={styles.rowApprove} disabled={!locked && disabled}
+          data-ia-apply-id={action.id} aria-label={`Aplicar: ${op.label}`}
+          onClick={() => approve(index)}>Aplicar{locked && <Lock size={11} aria-hidden="true" />}</button>)}
+        <button type="button" disabled={disabled} aria-label={`Ignorar: ${op.label}`} onClick={() => onAction("reject", [action.id], index)}>Ignorar</button>
+      </div>;
+    };
+    return <article className={`${styles.action} ${styles.batchProposal}${compact ? "" : " my-4"}`} aria-label={action.title}>
+      <header className={styles.batchHeader}>
+        <div className="min-w-0">
+          <h3 className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">{action.title}</h3>
+          <p className={styles.actionCount}>{pendingCount} pendentes · {actionState(action)}</p>
+        </div>
+        {bulkApply}
+      </header>
+      <p className="mt-1 mb-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">{action.reason}</p>
+      <ActionPreview action={action} refs={refs} flat review={reviewRow} to={compact ? 2 : action.operations.length} />
+      {compact && action.operations.length > 2 && <SalesDisclosure label={`Ver outras ${action.operations.length - 2} alterações`}>
+        <ActionPreview action={action} refs={refs} flat review={reviewRow} from={2} />
+      </SalesDisclosure>}
+      {action.error && <p role="status" className="mt-2 text-xs panel-type-xs text-red-700">{action.error}</p>}
+      {(canApplyAll || canReview || appliedCount > 0) && <footer className={styles.batchFooter}>
+        {bulkApply}
+        {canReview && <Button type="button" variant="secondary" className="!min-h-8 !px-3 !py-1.5" disabled={disabled} onClick={() => onAction("reject", [action.id])}>Ignorar todos</Button>}
+        {appliedCount > 0 && <Button type="button" variant="secondary" className="!min-h-8 !px-3 !py-1.5" disabled={disabled || action.status === "applying"} onClick={() => onAction("undo", [action.id])}>Desfazer aplicadas</Button>}
+        {freeApply && pendingCount > 0 && <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Primeira aplicação grátis</span>}
+      </footer>}
+    </article>;
+  }
   const actionButtons = (
       <div className={compact ? styles.actionButtons : `mt-3 flex flex-wrap gap-2${imagePreview ? " min-[1920px]:mt-5 min-[1920px]:gap-3" : ""}`}>
         {(action.status === "pending" || retry) && (
