@@ -99,13 +99,26 @@ export default function SalesPage() {
     [newConversation, setNewConversation] = useState(false);
   const plus = useRestaurantPlus(restaurant);
   const analysisExposureRef = usePlusExposure("sales_section", isAnalysisRoute);
-  const end = useRef<HTMLDivElement>(null),
+  const chatScroll = useRef<HTMLDivElement>(null),
+    end = useRef<HTMLDivElement>(null),
     lastMessage = useRef<HTMLElement>(null),
     previousMessages = useRef({ conversationId: "", count: 0 }),
     emptyThreadStart = useRef(Date.now()),
     file = useRef<HTMLInputElement>(null),
     input = useRef<HTMLTextAreaElement>(null),
     focusChat = useRef(false);
+  const scrollChat = useCallback((block: "start" | "end") => {
+    const container = chatScroll.current;
+    const target = block === "start" ? lastMessage.current : end.current;
+    if (!container || !target || !container.contains(target)) return;
+    const viewport = container.getBoundingClientRect();
+    const bounds = target.getBoundingClientRect();
+    // Scroll the conversation only; scrollIntoView can move the panel shell.
+    const top = container.scrollTop + (block === "start"
+      ? bounds.top - viewport.top - container.clientTop
+      : bounds.bottom - viewport.top - container.clientTop - container.clientHeight);
+    container.scrollTo({ top, behavior: "smooth" });
+  }, []);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1280px)");
     const update = () => {
@@ -178,21 +191,18 @@ export default function SalesPage() {
       "analysis"
     ) {
       if (appended && last?.report_id)
-        end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+        scrollChat("end");
     } else if (appended && last?.role === "assistant") {
-      lastMessage.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+      scrollChat("start");
     } else if (!sameConversation || appended) {
-      end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      scrollChat("end");
     }
 
     previousMessages.current = {
       conversationId,
       count: sales.messages.length,
     };
-  }, [sales.messages.length, sales.conversation_id]);
+  }, [sales.messages.length, sales.conversation_id, scrollChat]);
   useEffect(() => {
     emptyThreadStart.current = Date.now();
     setText("");
@@ -294,9 +304,9 @@ export default function SalesPage() {
   useEffect(() => {
     if (sales.upgradeRequired) {
       if (isAnalysis) openPlus("O Vendas IA requer uma assinatura ativa do iMenu Plus.");
-      else end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      else scrollChat("end");
     }
-  }, [sales.upgradeRequired, isAnalysis, openPlus]);
+  }, [sales.upgradeRequired, isAnalysis, openPlus, scrollChat]);
   async function send() {
     if (isAnalysis && locked) { setPlusModal("checkout"); return; }
     if (!text.trim() || disabled || uploading || conversationLimit) return;
@@ -792,7 +802,7 @@ export default function SalesPage() {
       >
         <X size={18} />
       </button>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pt-14" aria-label="Respostas contextuais">
+      <div ref={chatScroll} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pt-14" aria-label="Respostas contextuais">
         {sales.has_more && <Button variant="secondary" disabled={sales.loading} onClick={() => void sales.load(restaurant, sales.conversation_id || undefined, true)}>Conversas anteriores</Button>}
         {!threadMessages.length && <div className="py-6">
           <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--panel-tint)] text-[var(--panel-accent-text)]"><MessageSquare size={20} /></div>
@@ -983,7 +993,7 @@ export default function SalesPage() {
               </Button>
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-8">
+          <div ref={chatScroll} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-8">
             {!modeReady || (sales.loading && !sales.messages.length) ? (
               <div className="flex h-full items-center justify-center">
                 <Loader />
