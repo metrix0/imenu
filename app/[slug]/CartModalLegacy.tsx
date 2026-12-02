@@ -42,15 +42,12 @@ import {
 } from "@/lib/delivery/neighborhood";
 import { CARD_AT_DELIVERY_LABELS, CARD_AT_DELIVERY_METHODS, cardAtDeliveryLabel, isCardAtDeliveryMethod, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
 
-import OrderCreditForm from "@/components/payments/OrderCreditForm";
-
 const PAYMENT_OPTIONS = [
     {
         value: "pix",
         label: "Pix (Online)",
         icon: faPix,
     },
-    { value: "credito-online", label: "Crédito (Online)", icon: icons.faCreditCard },
     {
         value: "pix-entrega",
         label: "Pix (Na entrega)",
@@ -1632,10 +1629,6 @@ export default function CartModal({
                             ))}
                         </div>
 
-                        {step === "checkout" && pagamento === "credito-online" && <OrderCreditForm amount={(promotionResult?.total_cents ?? Math.max(0,
-                            items.reduce((sum, item) => sum + (promotionPrice(item) ?? item.total_cents), 0) +
-                            (effectiveDeliveryFeeCents ?? 0) - Number(coupon_discount_cents || 0)
-                        )) / 100} />}
                         {pagamento === "pix" &&
                             Math.max(
                                 items.reduce((acc, i) => acc + (promotionPrice(i) || i.total_cents), 0) +

@@ -296,7 +296,7 @@ export async function GET(request: Request) {
             const grossCents = Number(row.gross_cents) || 0;
             const orderCount = Number(row.pix_order_count) || 0;
             const { netCents, payzuFeeCents, discountCents } = calculateOnePercentPayout(
-                grossCents, row.provider_fee_cents, row.creditGrossCents, row.creditFeeCents
+                grossCents, row.provider_fee_cents
             );
             const { rows } = await query<{ id: string }>(
                 `INSERT INTO public.payouts (

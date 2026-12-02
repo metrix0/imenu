@@ -16,7 +16,6 @@ export { DEFAULT_ALLOWED_PAYMENT_METHODS } from "@/lib/payments/deliveryMethods"
 
 const PAYMENT_OPTIONS = [
     { value: "pix", label: "Pix (Online)", icon: faPix, recommended: true },
-    { value: "credito-online", label: "Crédito (Online)", icon: LucideCreditCard },
     { value: "pix-entrega", label: "Pix (Na entrega)", icon: faPix },
     { value: "dinheiro", label: "Dinheiro", icon: LucideBanknote },
     ...CARD_AT_DELIVERY_METHODS.map(value => ({
@@ -39,14 +38,9 @@ export default function AllowedPaymentMethods({
     className = "",
 }: Props) {
     const [confirmPixDisableOpen, setConfirmPixDisableOpen] = useState(false);
-    const [confirmCredit, setConfirmCredit] = useState(false);
     const selected = normalizeAllowedPaymentMethods(value);
 
     const toggle = (method: string) => {
-        if (method === "credito-online" && !selected.includes(method)) {
-            setConfirmCredit(true);
-            return;
-        }
         if (method === "pix" && selected.includes("pix")) {
             setConfirmPixDisableOpen(true);
             return;
@@ -96,10 +90,6 @@ export default function AllowedPaymentMethods({
                 })}
             </div>
 
-            <ConfirmModal open={confirmCredit} onClose={() => setConfirmCredit(false)}
-                onConfirm={() => { onChange([...new Set([...selected, "credito-online"])]); setConfirmCredit(false); }}
-                title="Ativar crédito online?" confirmLabel="Ativar crédito" variant="primary"
-                description="O iMenu cobra 5,1% por venda no crédito à vista. O Mercado Pago libera o valor na hora para o iMenu. Seu restaurante recebe no repasse diário, com a mesma margem de segurança do Pix." />
             <ConfirmModal
                 open={confirmPixDisableOpen}
                 onClose={() => setConfirmPixDisableOpen(false)}

@@ -227,7 +227,7 @@ export async function DELETE(
 
             // The first payout after this payment's eligibility cutoff must be settled.
             if (
-                (lockedOrder.payment_method === "pix" || lockedOrder.payment_method === "credito-online") &&
+                lockedOrder.payment_method === "pix" &&
                 lockedOrder.payment_ref &&
                 lockedOrder.first_payout_status !== "paid"
             ) {

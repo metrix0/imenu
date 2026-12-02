@@ -1,18 +1,11 @@
 import {
-    creditOrderFeeCents, calculateOnePercentPayout,
+    calculateOnePercentPayout,
     getMaxPayoutDifferenceCents,
     isSafePayoutDifference,
     summarizeOnePercentPayouts,
 } from "./payoutSafety";
 
 describe("payout safety", () => {
-    it("applies the 5.1% fee once per credit sale in a mixed Pix and credit payout", () => {
-        const creditFees = creditOrderFeeCents(10010) + creditOrderFeeCents(10010);
-        const payout = calculateOnePercentPayout(30020, 1058, 20020, creditFees);
-        expect(creditFees).toBe(1022);
-        expect(payout.netCents).toBe(28898);
-        expect(payout.payzuFeeCents + payout.discountCents).toBe(1122);
-    });
     it("totals only current eligible payables, rounding 1% for each restaurant", () => {
         const rows = [
             { grossCents: 22100, payzuFeeCents: 133 }, { grossCents: 5390, payzuFeeCents: 32 },

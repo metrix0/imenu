@@ -105,10 +105,10 @@ function RestaurantDetails({ restaurant: initialRestaurant, onLoaded }: { restau
     }, [restaurant.id, onLoaded]);
     useEffect(() => {
         let active = true;
-        void devJson<{ payables: { restaurantId: string; grossCents: number; creditGrossCents?: number; creditFeeCents?: number; payzuFeeCents: number }[] }>("/api/dev/payout")
+        void devJson<{ payables: { restaurantId: string; grossCents: number; payzuFeeCents: number }[] }>("/api/dev/payout")
             .then(result => {
                 const row = result.payables.find(r => r.restaurantId === restaurant.id);
-                if (active) setDue(calculateOnePercentPayout(row?.grossCents || 0, row?.payzuFeeCents || 0, row?.creditGrossCents, row?.creditFeeCents).netCents);
+                if (active) setDue(calculateOnePercentPayout(row?.grossCents || 0, row?.payzuFeeCents || 0).netCents);
             }).catch(e => { if (active) setError(e.message); });
         return () => { active = false; };
     }, [restaurant.id]);

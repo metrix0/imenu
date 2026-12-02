@@ -140,7 +140,7 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
             }
             const destination = table ? "mesa" : body.is_delivery === "balcao" ? "balcao" :
                 body.is_delivery === "retirada" ? "retirada" : ["entrega", "delivery"].includes(body.is_delivery) ? body.is_delivery : null;
-            const paidOnline = ["pix", "cartao", "credito-online"].includes(current.payment_method ?? "");
+            const paidOnline = current.payment_method === "pix" || current.payment_method === "cartao";
             if (paidOnline && (destination !== current.is_delivery ||
                 (table?.id || null) !== (current.table_id || null))) {
                 throw new EditOrderError("O destino de pedidos pagos online não pode ser alterado.", 409);

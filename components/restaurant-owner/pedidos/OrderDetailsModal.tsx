@@ -70,14 +70,13 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
     const isPickup = isTableOrder || details?.is_delivery === "retirada" || order?.is_delivery === "retirada";
     const isCounterOrder = details?.is_delivery === "balcao" || order?.is_delivery === "balcao";
     const isReadyOnSite = isPickup || isCounterOrder;
-    const onlinePayment = details?.payment_method === "pix" || details?.payment_method === "credito-online";
-    const isPaidOnline = details?.status === "paid" && onlinePayment;
+    const isPaidOnlinePix = details?.status === "paid" && details?.payment_method === "pix";
     const isPixRefundExpired =
-        isPaidOnline &&
+        isPaidOnlinePix &&
         !!details?.created_at &&
         Date.now() - new Date(details.created_at).getTime() > 60 * 60 * 1000;
 
-    const isPixPostAcceptance = onlinePayment && (details?.status === "preparing" || details?.status === "delivering");
+    const isPixPostAcceptance = details?.payment_method === "pix" && (details?.status === "preparing" || details?.status === "delivering");
     const isPixRejectionBlocked = isPixRefundExpired || isPixPostAcceptance;
 
     const fmtMoney = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -241,7 +240,6 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
     const paymentLabels: Record<string, string> = {
         dinheiro: "Dinheiro",
         "pix-entrega": "Pix Entrega",
-        "credito-online": "Crédito (Online)",
         cartao: "Cartão (Online)",
         pix: "Pix (Online)",
         "trazer-maquininha": "Maquininha",
@@ -257,7 +255,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
     const canReject = showStatusActions && !isUpdating && details && (
         details.status === "pending_online_payment" ||
         details.status === "pending_physical_payment" ||
-        isPaidOnline ||
+        isPaidOnlinePix ||
         details.status === "preparing" ||
         details.status === "delivering"
     );
@@ -268,7 +266,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
         if (
             details.status === "pending_online_payment" ||
             details.status === "pending_physical_payment" ||
-            isPaidOnline
+            isPaidOnlinePix
         ) {
             return (
                 <Button variant="primary" onClick={() => handleStatusUpdate("preparing")}>
@@ -316,7 +314,6 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                         {details?.table_name_snapshot || order.table_name_snapshot || "Mesa"}
                                     </OrderBadge>
                                 ) : method === "ifood" ? <OrderBadge kind="ifood" /> : payment && <OrderBadge kind="payment">{(isReadyOnSite ? null : cardLabel) || paymentLabels[payment] || payment}</OrderBadge>)}
-                                {method === "credito-online" && ["paid", "preparing", "delivering", "done"].includes(status || "") && <OrderBadge kind="paymentConfirmed">Crédito · Já pago</OrderBadge>}
                                 {isReadyOnSite && !isTableOrder && cardLabel && <OrderBadge kind="payment">{cardLabel}</OrderBadge>}
                             </div>
                             <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary flex items-center gap-1 2xl:text-base">
@@ -493,12 +490,12 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                 title={isPixRejectionBlocked ? "Pedido não pode mais ser rejeitado" : "Rejeitar pedido?"}
                 description={isPixRejectionBlocked
                     ? (isPixPostAcceptance
-                        ? "Pedidos pagos online só podem ser rejeitados enquanto estão no status Pago. Qualquer reembolso deve ser feito manualmente."
-                        : "Este pedido online tem mais de 60 minutos e não pode mais ser rejeitado. Se quiser, aceite o pedido normalmente e depois exclua-o na aba Histórico. Qualquer reembolso deve ser feito manualmente.")
-                    : isPaidOnline
-                      ? "O valor total pago online será reembolsado automaticamente ao cliente. O cliente será notificado na página de acompanhamento do pedido."
+                        ? "Pedidos Pix Online só podem ser rejeitados enquanto estão no status Pago. Qualquer reembolso deve ser feito manualmente."
+                        : "Este pedido Pix Online tem mais de 60 minutos e não pode mais ser rejeitado. Se quiser, aceite o pedido normalmente e depois exclua-o na aba Histórico. Qualquer reembolso deve ser feito manualmente.")
+                    : isPaidOnlinePix
+                      ? "O valor total pago via Pix será reembolsado automaticamente ao cliente. O cliente será notificado na página de acompanhamento do pedido."
                       : "O cliente será notificado do cancelamento na página de acompanhamento do pedido."}
-                confirmLabel={isPixRejectionBlocked ? "Entendi" : isPaidOnline ? "Rejeitar e reembolsar" : "Rejeitar pedido"}
+                confirmLabel={isPixRejectionBlocked ? "Entendi" : isPaidOnlinePix ? "Rejeitar e reembolsar" : "Rejeitar pedido"}
                 cancelLabel="Voltar"
                 isLoading={isUpdating}
                 variant="danger"

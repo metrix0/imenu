@@ -140,7 +140,7 @@ function allocate(total: number, weights: number[]) {
 }
 
 export function paymentCode(method: string) {
-    const codes: Record<string, string> = { dinheiro: "01", cartao: "03", "credito-online": "03", "credito-entrega": "03", "debito-entrega": "04", pix: "17", "pix-entrega": "20" };
+    const codes: Record<string, string> = { dinheiro: "01", cartao: "03", "credito-entrega": "03", "debito-entrega": "04", pix: "17", "pix-entrega": "20" };
     return codes[method] ?? null;
 }
 

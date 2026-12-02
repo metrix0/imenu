@@ -1,5 +1,3 @@
-import { confirmOrderPayment } from "@/lib/payments/confirmOrderPayment";
-import { cancelUnpaidOnlineOrder } from "@/lib/payments/cancelUnpaidOrder";
 import { confirmedWhatsAppOrder, finishWhatsAppOrder, lockWhatsAppOrder, WhatsAppOrderError } from "@/lib/services/whatsappOrderDraft";
 import { loadWhatsAppCheckoutRestaurant, quoteWhatsAppOrder } from "@/lib/services/whatsappOrderPricing";
 import { LEGACY_CARD_METHOD, isCardAtDeliveryMethod, isCheckoutCardMethodEnabled, isPhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
@@ -20,7 +18,7 @@ import {
     query,
     withTransaction,
 } from "@/lib/database/sql";
-import { createOrderCreditCharge, MercadoPagoPixApiError, createMercadoPagoPixCharge } from "@/lib/payments/mercadoPagoPix";
+import { createMercadoPagoPixCharge } from "@/lib/payments/mercadoPagoPix";
 import { automaticOrderPricing, PromotionPricingError } from "@/lib/promotions/orderPricing";
 import { pricePizzaOrderItems } from "@/lib/pizza/orderPricing";
 import { PizzaPricingError, pizzaStockItemIds } from "@/lib/pizza/pricing";
@@ -106,6 +104,155 @@ function getSelectedSubitems(item: any): any[] {
     return Array.isArray(item?.selectedSubitems)
         ? item.selectedSubitems
         : [];
+}
+
+async function cancelUnpaidOnlineOrder(
+    orderId: string
+): Promise<void> {
+    await withTransaction(async (client) => {
+        const orderResult = await client.query(
+            `
+                SELECT
+                    id,
+                    restaurant_id,
+                    customer_phone,
+                    status,
+                    payment_ref,
+                    loyalty_points_used
+                FROM orders
+                WHERE id = $1
+                FOR UPDATE
+            `,
+            [orderId]
+        );
+
+        const order = orderResult.rows[0];
+
+        if (
+            !order ||
+            order.status !==
+                "pending_online_payment" ||
+            order.payment_ref
+        ) {
+            return;
+        }
+
+        const orderItemsResult =
+            await client.query(
+                `
+                    SELECT item_id, quantity, pizza
+                    FROM order_items
+                    WHERE order_id = $1
+                `,
+                [orderId]
+            );
+
+        for (const orderItem of orderItemsResult.rows) {
+            for (const stockItemId of pizzaStockItemIds(orderItem)) {
+            await client.query(
+                `
+                    UPDATE items
+                    SET
+                        stock_quantity =
+                            stock_quantity + $1,
+                        is_available = true
+                    WHERE id = $2
+                      AND stock_enabled = true
+                `,
+                [
+                    Number(orderItem.quantity) || 0,
+                    stockItemId,
+                ]
+            );
+            }
+        }
+
+        const pointsUsed =
+            Number(order.loyalty_points_used) || 0;
+        const cleanPhone = normalizePhone(
+            order.customer_phone
+        );
+
+        if (
+            pointsUsed > 0 &&
+            (cleanPhone.length === 10 ||
+                cleanPhone.length === 11)
+        ) {
+            const phoneCandidates = [
+                cleanPhone,
+                `55${cleanPhone}`,
+            ];
+
+            const balanceResult =
+                await client.query(
+                    `
+                        SELECT customer_phone
+                        FROM loyalty_balances
+                        WHERE restaurant_id = $1
+                          AND customer_phone =
+                              ANY($2::text[])
+                        ORDER BY
+                            CASE
+                                WHEN customer_phone = $3
+                                    THEN 0
+                                ELSE 1
+                            END
+                        LIMIT 1
+                        FOR UPDATE
+                    `,
+                    [
+                        order.restaurant_id,
+                        phoneCandidates,
+                        cleanPhone,
+                    ]
+                );
+
+            const storedPhone =
+                balanceResult.rows[0]
+                    ?.customer_phone ||
+                cleanPhone;
+
+            await client.query(
+                `
+                    INSERT INTO loyalty_balances (
+                        restaurant_id,
+                        customer_phone,
+                        current_count,
+                        total_lifetime_count,
+                        last_order_at
+                    )
+                    VALUES ($1, $2, $3, 0, NOW())
+                    ON CONFLICT (
+                        restaurant_id,
+                        customer_phone
+                    )
+                    DO UPDATE SET
+                        current_count =
+                            loyalty_balances.current_count +
+                            EXCLUDED.current_count,
+                        last_order_at = NOW()
+                `,
+                [
+                    order.restaurant_id,
+                    storedPhone,
+                    pointsUsed,
+                ]
+            );
+        }
+
+        await client.query(
+            `
+                UPDATE orders
+                SET
+                    status =
+                        'canceled'::public.order_status,
+                    loyalty_points_used = 0,
+                    updated_at = NOW()
+                WHERE id = $1
+            `,
+            [orderId]
+        );
+    });
 }
 
 export async function POST(request: Request) {
@@ -565,10 +712,10 @@ export async function POST(request: Request) {
             Date.now() +
                 deliveryTime * 60_000
         );
-        let isOnlinePayment = !isTableOrder &&
-            (paymentMethod === "pix" || paymentMethod === "credito-online") &&
+        let isOnlinePix = !isTableOrder &&
+            paymentMethod === "pix" &&
             total > 0;
-        let orderStatus = isOnlinePayment
+        let orderStatus = isOnlinePix
             ? "pending_online_payment"
             : "pending_physical_payment";
 
@@ -634,14 +781,6 @@ export async function POST(request: Request) {
                         [restaurantId]
                     );
                     if (!restaurantResult.rows[0]) throw new OrderRequestError("Restaurante não encontrado.");
-                    if (paymentMethod === "credito-online" && (isTableOrder || panel_order === true || whatsapp ||
-                        !restaurantResult.rows[0].allowed_payment_methods?.includes("credito-online"))) {
-                        throw new OrderRequestError("Crédito online indisponível.", 409);
-                    }
-                    if (paymentMethod === "credito-online" && total > 0 && (!body.card?.token || !body.card?.payer?.email ||
-                        !["visa", "master", "amex", "elo", "hipercard", "diners"].includes(body.card.payment_method_id))) {
-                        throw new OrderRequestError("Confira os dados do cartão.");
-                    }
                     const fiscalEnvironment = process.env.NFCE_ENV && panel_order !== true && !whatsapp && !isTableOrder && !isCounterOrder && !isPickup
                         ? await (await import("@/lib/nfce/service")).deliveryFiscalEnvironment(restaurantId, client) : null;
                     const recipientCpf = fiscalEnvironment ? fiscalCpf(body.recipient_cpf) : null;
@@ -657,8 +796,8 @@ export async function POST(request: Request) {
                         subtotal = items.reduce((sum: number, item: any) => sum + (promotionPrice(item) ?? Number(item.total_cents) ?? 0), 0);
                         safeCouponDiscount = Math.min(safeCouponDiscount, subtotal);
                         total = Math.max(0, subtotal + safeDeliveryFeeCents - safeCouponDiscount);
-                        isOnlinePayment = !isTableOrder && (paymentMethod === "pix" || paymentMethod === "credito-online") && total > 0;
-                        orderStatus = isOnlinePayment ? "pending_online_payment" : "pending_physical_payment";
+                        isOnlinePix = !isTableOrder && paymentMethod === "pix" && total > 0;
+                        orderStatus = isOnlinePix ? "pending_online_payment" : "pending_physical_payment";
                     }
                     // Panel orders use the same active product prices/promotions as the storefront.
                     if (panel_order === true) {
@@ -699,8 +838,8 @@ export async function POST(request: Request) {
                         // applied_promotion keeps the automatic/coupon breakdown.
                         safeCouponDiscount = pricing.result.discount_cents;
                         total = pricing.result.total_cents;
-                        isOnlinePayment = !isTableOrder && (paymentMethod === "pix" || paymentMethod === "credito-online") && total > 0;
-                        orderStatus = isOnlinePayment ? "pending_online_payment" : "pending_physical_payment";
+                        isOnlinePix = !isTableOrder && paymentMethod === "pix" && total > 0;
+                        orderStatus = isOnlinePix ? "pending_online_payment" : "pending_physical_payment";
                     }
 
                     const lockedItems =
@@ -1237,7 +1376,7 @@ export async function POST(request: Request) {
                             !isTableOrder && !isPickup,
                         );
                         const context = metaContext(request, slug, restaurantId, customer);
-                        if (isOnlinePayment) {
+                        if (isOnlinePix) {
                             await saveMetaPixPurchase(orderId, destination.pixelId, metaPurchase, context);
                             savedPixAttribution = true;
                         } else {
@@ -1257,7 +1396,7 @@ export async function POST(request: Request) {
             }
         }
 
-        if (!isOnlinePayment) {
+        if (!isOnlinePix) {
             after(async () => {
                 try {
                     await notifyOrderReady(orderId);
@@ -1276,11 +1415,7 @@ export async function POST(request: Request) {
         let payment;
 
         try {
-            if (paymentMethod === "credito-online") {
-                payment = await createOrderCreditCharge(String(orderId), total / 100,
-                    new URL("/api/webhooks/mercadopago", process.env.NEXT_PUBLIC_BASE_URL || request.url).toString(), body.card);
-                if (["rejected", "cancelled"].includes(payment.status)) throw new OrderRequestError("Pagamento recusado. Confira o cartão ou escolha outra forma de pagamento.", 402);
-            } else payment = await createMercadoPagoPixCharge({
+            payment = await createMercadoPagoPixCharge({
                 amount: total / 100,
                 notificationUrl: new URL(
                     "/api/webhooks/mercadopago",
@@ -1292,11 +1427,6 @@ export async function POST(request: Request) {
                 idempotencyKey: orderId.toString(),
             });
         } catch (paymentError) {
-            if (paymentMethod === "credito-online" && !(paymentError instanceof OrderRequestError) &&
-                !(paymentError instanceof MercadoPagoPixApiError && paymentError.status >= 400 && paymentError.status < 500 && ![408,429].includes(paymentError.status))) {
-                // An ambiguous provider response can still be confirmed by the order webhook.
-                return NextResponse.json({ id: orderId, payment_type: "credit" });
-            }
             if (savedPixAttribution) {
                 await discardMetaPixPurchase(orderId).catch(error => {
                     console.warn("[META] Could not clear failed Pix attribution", error);
@@ -1338,13 +1468,9 @@ export async function POST(request: Request) {
             ]
         );
 
-        if (paymentMethod === "credito-online" && payment.status === "approved") {
-            // The webhook retries this same idempotent confirmation if local processing fails.
-            await confirmOrderPayment(payment, orderId).catch(error => console.error("[ORDERS] Confirmação do crédito pendente", error));
-        }
         return trustCustomer(NextResponse.json({
             id: orderId,
-            payment_type: paymentMethod === "credito-online" ? "credit" : "pix",
+            payment_type: "pix",
             ...(metaPurchase ? { meta_purchase: metaPurchase } : {}),
         }),restaurantId,customer_phone,trustedPhone(request,restaurantId)===normalizeCustomerPhone(customer_phone) ? undefined : {name:String(customer_name || "").slice(0,100),address:structuredAddress(body.customer_address_details)});
     } catch (error) {
