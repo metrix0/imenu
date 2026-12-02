@@ -305,7 +305,6 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
         const timer = window.setTimeout(() => setMounted(false), 200);
         return () => window.clearTimeout(timer);
     }, [open]);
-    const [position, setPosition] = React.useState<React.CSSProperties>({});
     const value = props.value ?? uncontrolledValue;
     const selected = options.find(option => String(option.value) === String(value));
     const searchQuery = query.trim();
@@ -316,7 +315,34 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
     React.useImperativeHandle(ref, () => selectRef.current as HTMLSelectElement);
 
     React.useLayoutEffect(() => {
-        if (!open || !mounted || position.position !== "fixed") return;
+        if (!open || !mounted) return;
+        const updatePosition = () => {
+            const rect = triggerRef.current?.getBoundingClientRect();
+            const menu = menuRef.current;
+            if (!rect || !menu) return;
+            const below = window.innerHeight - rect.bottom - 12;
+            const above = rect.top - 12;
+            const upwards = below < Math.min(264, options.length * 44 + 12) && above > below;
+
+            // Keep the portaled popup attached during scrolling without scheduling a React render.
+            const style = menu.style;
+            style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8))}px`;
+            style.width = `${Math.min(rect.width, window.innerWidth - 16)}px`;
+            style.top = upwards ? "" : `${rect.bottom + 6}px`;
+            style.bottom = upwards ? `${window.innerHeight - rect.top + 6}px` : "";
+            style.maxHeight = `${Math.max(44, Math.min(264, upwards ? above : below))}px`;
+        };
+        updatePosition();
+        window.addEventListener("resize", updatePosition);
+        window.addEventListener("scroll", updatePosition, true);
+        return () => {
+            window.removeEventListener("resize", updatePosition);
+            window.removeEventListener("scroll", updatePosition, true);
+        };
+    }, [open, mounted, options.length]);
+
+    React.useLayoutEffect(() => {
+        if (!open || !mounted) return;
         if (scrollToSelected) {
             const list = searchListRef.current ?? menuRef.current;
             const option = list?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
@@ -326,7 +352,7 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
             }
         }
         searchRef.current?.focus({ preventScroll: true });
-    }, [open, mounted, position.position, scrollToSelected, hasSearch]);
+    }, [open, mounted, scrollToSelected, hasSearch]);
 
     const focusOption = (index: number) => {
         const elements = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)');
@@ -335,29 +361,12 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
 
     React.useEffect(() => {
         if (!open) return;
-        const updatePosition = () => {
-            const rect = triggerRef.current?.getBoundingClientRect();
-            if (!rect) return;
-            const below = window.innerHeight - rect.bottom - 12;
-            const above = rect.top - 12;
-            const upwards = below < Math.min(264, options.length * 44 + 12) && above > below;
-            setPosition({ position: "fixed", left: Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)), width: Math.min(rect.width, window.innerWidth - 16),
-                top: upwards ? undefined : rect.bottom + 6, bottom: upwards ? window.innerHeight - rect.top + 6 : undefined,
-                maxHeight: Math.max(44, Math.min(264, upwards ? above : below)) });
-        };
         const closeOutside = (event: PointerEvent) => {
             if (!triggerRef.current?.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) setOpen(false);
         };
-        updatePosition();
-        window.addEventListener("resize", updatePosition);
-        window.addEventListener("scroll", updatePosition, true);
         document.addEventListener("pointerdown", closeOutside);
-        return () => {
-            window.removeEventListener("resize", updatePosition);
-            window.removeEventListener("scroll", updatePosition, true);
-            document.removeEventListener("pointerdown", closeOutside);
-        };
-    }, [open, options.length]);
+        return () => document.removeEventListener("pointerdown", closeOutside);
+    }, [open]);
 
     const closeOnBlur = (event: React.FocusEvent<HTMLElement>) => {
         if (event.relatedTarget && !triggerRef.current?.contains(event.relatedTarget) && !menuRef.current?.contains(event.relatedTarget)) setOpen(false);
@@ -424,7 +433,7 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
                 style={{ width: 14, height: 14, transition: "transform 180ms ease, rotate 180ms ease" }}
             />
         </button>
-        {mounted && createPortal(<div className={`panel-essencial panel-dropdown-portal z-[1000] overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12] ${search ? "flex flex-col overflow-hidden" : "overflow-y-auto"} ${active ? "scale-100 opacity-100" : "pointer-events-none scale-[0.99] opacity-0"}`} style={{ ...position, transformOrigin: "top", transition: "opacity 200ms cubic-bezier(0.4, 0, 0.2, 1), transform 200ms cubic-bezier(0.4, 0, 0.2, 1)" }}
+        {mounted && createPortal(<div className={`panel-essencial panel-dropdown-portal z-[1000] overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12] ${search ? "flex flex-col overflow-hidden" : "overflow-y-auto"} ${active ? "scale-100 opacity-100" : "pointer-events-none scale-[0.99] opacity-0"}`} style={{ position: "fixed", transformOrigin: "top", transition: "opacity 200ms cubic-bezier(0.4, 0, 0.2, 1), transform 200ms cubic-bezier(0.4, 0, 0.2, 1)" }}
             data-state={active ? "open" : "closed"} aria-hidden={!open} inert={!open}
             ref={menuRef} id={`${id}-popup`} role={search ? "dialog" : "listbox"} aria-label={props["aria-label"] || label}
             data-ui="dropdown-menu" onBlur={closeOnBlur} onKeyDown={event => {
