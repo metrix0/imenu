@@ -611,6 +611,9 @@ test.each([false, true])("multi-operation proposals offer individual review and 
   const html = renderToStaticMarkup(<ActionCard action={batch} refs={{}} disabled={false} onAction={jest.fn()} compact={compact} />);
   expect(html.match(/>Aplicar todos</g)).toHaveLength(2);
   expect(html).toContain(">Rejeitar todos</button>");
+  expect(html).toMatch(/<\/div><footer[^>]*>.*>Aplicar todos<.*>Rejeitar todos<\/button><\/footer><\/article>/);
+  expect(html).toMatch(/<h3[^>]*>Melhorar descrições<\/h3><button[^>]*batchTopApply/);
+  expect(html).toContain("mt-2 space-y-1.5 text-xs panel-type-xs");
   expect(html).toContain('aria-label="Aplicar: Item A"');
   expect(html).toContain('aria-label="Ignorar: Item B"');
   expect(html).toMatch(/<button[^>]*data-variant="secondary"[^>]*batchTopApply[^>]*>Aplicar todos/);

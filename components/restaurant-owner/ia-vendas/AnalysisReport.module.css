@@ -111,21 +111,20 @@
 .operationRows > div { padding-block: 0; }
 .operationRows > div > p { color: var(--panel-text); font-size: 13px; line-height: 1.6; }
 .batchProposal { padding: 12px; }
-.batchHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.batchHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; }
 .batchHeader h3 { margin: 0; overflow-wrap: anywhere; }
 .batchTopApply { min-height: 28px !important; padding: 3px 8px !important; font-size: 12px !important; font-weight: 400 !important; }
 .batchRows { min-width: 0; display: grid; gap: 12px; }
-.batchGroup { display: grid; gap: 3px; min-width: 0; }
+.batchGroup { display: grid; gap: 12px; min-width: 0; }
 .batchGroupLabel { margin: 8px 0 2px; color: var(--panel-muted); font-size: 12px; font-weight: 500; }
-.batchRow { padding: 5px 6px; margin-inline: -6px; border-radius: 6px; min-width: 0; }
+.batchRow { padding: 10px 12px; border-radius: var(--panel-radius, 10px); background: var(--panel-surface); min-width: 0; }
 .batchRowHeader { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 28px; }
-.batchRowHeader > p { flex: 1 1 160px; overflow-wrap: anywhere; margin: 0; }
-.batchRow > dl { margin-top: 1px; }
-.batchRowActions { display: flex; gap: 4px; align-items: center; flex-shrink: 0; margin-inline-start: auto; }
+.batchRowHeader > p { flex: 0 1 auto; overflow-wrap: anywhere; margin: 0; }
+.batchRow > dl { margin-top: 4px; }
+.batchRowActions { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
 .batchRowActions .batchRowButton { min-height: 28px !important; padding: 3px 8px !important; font-size: 12px !important; line-height: 18px !important; gap: 3px; }
 @media (hover: hover) and (pointer: fine) {
   .batchRowActions { opacity: 0; pointer-events: none; }
-  .batchRow:hover, .batchRow:focus-within { background: var(--panel-soft); }
   .batchRow:hover .batchRowActions, .batchRow:focus-within .batchRowActions { opacity: 1; pointer-events: auto; }
 }
 @media (hover: none), (pointer: coarse) {
@@ -133,7 +132,6 @@
 }
 .batchRowStatus { flex-shrink: 0; font-size: 12px; color: var(--panel-muted); }
 .batchRowStatus.applied { color: var(--color-green); }
-.batchFooter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; }
 .secondary { display: grid; gap: 24px; padding: 0; }
 .review { padding: 24px; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-surface); }
 .reviewSummary { display: flex; align-items: center; gap: 12px; }
