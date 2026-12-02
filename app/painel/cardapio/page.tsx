@@ -3,7 +3,6 @@
 import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
 import { PageSaveHeader } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -23,7 +22,7 @@ import ItemDetailsModal from "@/components/restaurant-owner/cardapio/ItemDetails
 import ScanMenuModal from "@/components/restaurant-owner/ScanMenuImageModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import type { Category } from "@/lib/types/types";
-import { ExternalLink as LucideExternalLink, Sparkles as LucideSparkles } from "lucide-react";
+import { ExternalLink as LucideExternalLink } from "lucide-react";
 
 const TABS = [
     "Cardápio",
@@ -34,7 +33,6 @@ const TABS = [
 
 export default function MenuManagerPage() {
     const { restaurantId, setRestaurantId } = useCreationStore();
-    const router = useRouter();
 
     const [activeTab, setActiveTab] = useState("Cardápio");
     const [isLoading, setIsLoading] = useState(true);
@@ -271,27 +269,6 @@ export default function MenuManagerPage() {
                         </p>
                     </div>
                     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:justify-end sm:gap-3">
-                        {activeTab === "Cardápio" && categories.length > 0 && (
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                leftIcon={<PanelIcon icon={LucideSparkles} aria-hidden="true" />}
-                                onClick={() => {
-                                    const draft = "Melhorar descrições dos meus produtos";
-                                    const url = `/painel/assistente-ia?draft=${encodeURIComponent(draft)}`;
-                                    try {
-                                        const token = crypto.randomUUID();
-                                        sessionStorage.setItem("imenu:assistant-auto-send", JSON.stringify([restaurantId, draft, token]));
-                                        router.push(`${url}&send=${token}`);
-                                    } catch {
-                                        router.push(url);
-                                    }
-                                }}
-                                className="shrink-0 whitespace-nowrap"
-                            >
-                                Melhorar Descrições com IA
-                            </Button>
-                        )}
                         {publicMenu?.restaurantId === restaurantId && (
                             <Button
                                 type="button"

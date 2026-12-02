@@ -16,6 +16,7 @@ export type DropdownOption = {
 type DropdownProps = React.SelectHTMLAttributes<HTMLSelectElement> & {
     label?: string;
     options?: DropdownOption[];
+    actionMenu?: { label: string; icon?: React.ReactNode; onSelect: (value: string | number) => void };
     chevronClassName?: string;
     custom?: boolean;
     scrollToSelected?: boolean;
@@ -263,9 +264,9 @@ const LegacyDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functi
     );
 });
 
-const Dropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(function Dropdown({ scrollToSelected, search, ...props }, ref) {
+const Dropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(function Dropdown({ scrollToSelected, search, actionMenu, ...props }, ref) {
     const panel = usePanelAppearance();
-    if (!panel && !props.options) {
+    if (!panel && !actionMenu && !props.options) {
         const { label, custom, chevronClassName, options, className = "", ...nativeProps } = props;
         return <select {...nativeProps} ref={ref} className={`min-h-11 w-full cursor-pointer rounded-lg panel-radius-card border panel-control-border border-[var(--im-menu-border,#e2e5e9)] bg-[var(--im-menu-surface,#fff)] px-3 py-2.5 text-sm panel-type-sm text-[var(--im-menu-text,#1d1d1d)] outline-none transition-colors hover:bg-[var(--im-menu-raised,#f7f8fa)] focus:border-[var(--im-menu-link,#d93d00)] disabled:cursor-not-allowed disabled:bg-[var(--im-menu-soft,#f1f3f5)] disabled:text-[var(--im-menu-muted,#626973)] ${className}`} />;
     }
@@ -274,13 +275,13 @@ const Dropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(function Dro
         const label = String(child.props.children ?? "");
         return [{ value: String(child.props.value ?? label), label, disabled: child.props.disabled }];
     });
-    return panel
-        ? <PanelDropdown {...props} options={options} scrollToSelected={scrollToSelected} search={search} ref={ref} />
+    return panel || actionMenu
+        ? <PanelDropdown {...props} options={options} scrollToSelected={scrollToSelected} search={search} actionMenu={actionMenu} ref={ref} />
         : <LegacyDropdown {...props} options={options} ref={ref} />;
 });
 
 const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(function PanelDropdown(
-    { label, options = [], className = "", chevronClassName, custom, children, scrollToSelected, search, ...props }, ref
+    { label, options = [], className = "", chevronClassName, custom, children, scrollToSelected, search, actionMenu, ...props }, ref
 ) {
     const id = React.useId();
     const selectRef = React.useRef<HTMLSelectElement>(null);
@@ -329,7 +330,7 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
     }, [open, mounted, position.position, scrollToSelected, hasSearch]);
 
     const focusOption = (index: number) => {
-        const elements = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)');
+        const elements = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled), [role="menuitem"]:not(:disabled)');
         if (elements?.length) elements[(index + elements.length) % elements.length]?.focus();
     };
 
@@ -363,7 +364,9 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
         if (event.relatedTarget && !triggerRef.current?.contains(event.relatedTarget) && !menuRef.current?.contains(event.relatedTarget)) setOpen(false);
     };
     const choose = (nextValue: string | number) => {
-        if (selectRef.current) {
+        if (actionMenu) {
+            actionMenu.onSelect(nextValue);
+        } else if (selectRef.current) {
             selectRef.current.value = String(nextValue);
             selectRef.current.dispatchEvent(new Event("change", { bubbles: true }));
         }
@@ -377,15 +380,15 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
     };
 
     const optionButtons = visibleOptions.map(option => {
-        const optionSelected = String(option.value) === String(value);
-        return <button key={option.value} type="button" role="option"
-            aria-selected={optionSelected} disabled={option.disabled} tabIndex={search ? -1 : undefined}
+        const optionSelected = !actionMenu && String(option.value) === String(value);
+        return <button key={option.value} type="button" role={actionMenu ? "menuitem" : "option"}
+            aria-selected={actionMenu ? undefined : optionSelected} disabled={option.disabled} tabIndex={search ? -1 : undefined}
             className={`flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 rounded-[5px] px-2.5 py-[9px] text-left text-sm panel-type-sm hover:bg-[#f1f3f5] focus-visible:bg-[#f1f3f5] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 ${optionSelected ? "bg-[#fff1ea] text-[#c43700]" : "text-[#1d1d1d]"}`}
             onClick={() => choose(option.value)}
             onKeyDown={event => {
                 if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
                     event.preventDefault();
-                    const buttons = Array.from(menuRef.current?.querySelectorAll('[role="option"]:not(:disabled)') || []);
+                    const buttons = Array.from(menuRef.current?.querySelectorAll('[role="option"]:not(:disabled), [role="menuitem"]:not(:disabled)') || []);
                     const index = buttons.indexOf(event.currentTarget);
                     focusOption(event.key === "Home" ? 0 : event.key === "End" ? -1 : index + (event.key === "ArrowDown" ? 1 : -1));
                 }
@@ -397,13 +400,13 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
 
     return <div data-ui="field" className="panel-dropdown-field flex min-w-0 flex-col gap-1.5">
         {label && <label data-ui="field-label" htmlFor={`${id}-trigger`} className="block text-xs panel-type-xs font-medium leading-[18px] text-[#1d1d1d]">{label}</label>}
-        <select {...props} ref={selectRef} className="sr-only" tabIndex={-1} aria-hidden="true"
+        {!actionMenu && <select {...props} ref={selectRef} className="sr-only" tabIndex={-1} aria-hidden="true"
             onChange={event => { setUncontrolledValue(event.target.value); props.onChange?.(event); }}
             onInvalid={event => { props.onInvalid?.(event); triggerRef.current?.focus(); }}>
             {options.map(option => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}
-        </select>
+        </select>}
         <button ref={triggerRef} id={`${id}-trigger`} type="button" data-ui="dropdown-trigger"
-            aria-haspopup={search ? "dialog" : "listbox"} aria-expanded={open} aria-controls={open ? `${id}-popup` : undefined}
+            aria-haspopup={actionMenu ? "menu" : search ? "dialog" : "listbox"} aria-expanded={open} aria-controls={open ? `${id}-popup` : undefined}
             aria-label={props["aria-label"] || label} aria-labelledby={props["aria-labelledby"]}
             aria-invalid={props["aria-invalid"]} disabled={props.disabled}
             className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white text-left text-[#1d1d1d] outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:opacity-[.55] ${className}`}
@@ -417,7 +420,7 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
                     }
                 } else if (event.key === "Escape" && open) { event.stopPropagation(); setOpen(false); }
             }}>
-            <span className="min-w-0 truncate">{selected?.label ?? "Selecione"}</span>
+            {actionMenu ? <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">{actionMenu.icon}{actionMenu.label}</span> : <span className="min-w-0 truncate">{selected?.label ?? "Selecione"}</span>}
             <PanelIcon
                 icon={iconVariants(LucideChevronDown, faChevronDown)}
                 className={`shrink-0 text-[#626973] ${open ? "rotate-180" : ""} ${chevronClassName || ""}`}
@@ -426,7 +429,7 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
         </button>
         {mounted && createPortal(<div className={`panel-essencial panel-dropdown-portal z-[1000] overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12] ${search ? "flex flex-col overflow-hidden" : "overflow-y-auto"} ${active ? "scale-100 opacity-100" : "pointer-events-none scale-[0.99] opacity-0"}`} style={{ ...position, transformOrigin: "top", transition: "opacity 200ms cubic-bezier(0.4, 0, 0.2, 1), transform 200ms cubic-bezier(0.4, 0, 0.2, 1)" }}
             data-state={active ? "open" : "closed"} aria-hidden={!open} inert={!open}
-            ref={menuRef} id={`${id}-popup`} role={search ? "dialog" : "listbox"} aria-label={props["aria-label"] || label}
+            ref={menuRef} id={`${id}-popup`} role={actionMenu ? "menu" : search ? "dialog" : "listbox"} aria-label={props["aria-label"] || label}
             data-ui="dropdown-menu" onBlur={closeOnBlur} onKeyDown={event => {
                 if (event.key === "Escape") {
                     event.preventDefault();

@@ -2,6 +2,7 @@
 
 import ScrollLoading, { countGroupedItems, visibleGroups } from "@/components/ui/ScrollLoading";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { supabase } from "@/lib/database/supabaseClient";
@@ -37,6 +38,7 @@ export default function CardapioTab({
     onNewCategory,
     onAIScanMenu,
 }: CardapioTabProps) {
+    const router = useRouter();
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedCategoryId, setSelectedCategoryId] = useState("");
     const [localCategories, setLocalCategories] = useState<Category[]>(categories);
@@ -365,16 +367,43 @@ export default function CardapioTab({
 
     const groupedCategories = displayCategories.map(category => ({ category, items: matchingItems(category) }));
 
-    const scanAction = (className = "") => (
-        <Button
-            type="button"
-            onClick={() => onAIScanMenu?.(true)}
-            variant="primary"
-            className={`gap-2 !border-violet-600 !bg-violet-600 hover:!border-violet-700 hover:!bg-violet-700 focus-visible:!outline-violet-600 ${className}`}
-        >
-            <PanelIcon icon={LucideSparkles} />
-            Scanear com IA
-        </Button>
+    const openAIAction = (action: string | number) => {
+        if (action === "scan") {
+            onAIScanMenu?.(true);
+            return;
+        }
+        const draft = action === "descriptions"
+            ? "Melhorar descrições dos meus produtos"
+            : action === "images" ? "Melhore as imagens dos meus produtos" : null;
+        if (!draft) return;
+        const url = `/painel/assistente-ia?draft=${encodeURIComponent(draft)}`;
+        try {
+            const token = crypto.randomUUID();
+            sessionStorage.setItem("imenu:assistant-auto-send", JSON.stringify([restaurantId, draft, token]));
+            router.push(`${url}&send=${token}`);
+        } catch {
+            router.push(url);
+        }
+    };
+
+    const aiAction = (className = "") => (
+        <div className={`min-w-0 ${className}`}>
+            <Dropdown
+                aria-label="Inteligência Artificial"
+                actionMenu={{
+                    label: "Inteligência Artificial",
+                    icon: <PanelIcon icon={LucideSparkles} aria-hidden="true" />,
+                    onSelect: openAIAction,
+                }}
+                options={[
+                    { value: "scan", label: "Scanear cardápio" },
+                    { value: "descriptions", label: "Melhorar descrições", disabled: !items.length },
+                    { value: "images", label: "Melhorar imagens", disabled: !items.length },
+                ]}
+                className="!border-violet-600 !bg-violet-600 !text-white !font-semibold !text-[13px] hover:!bg-violet-700 focus-visible:!outline-violet-600"
+                chevronClassName="!text-white"
+            />
+        </div>
     );
 
     if (categories.length === 0) {
@@ -393,7 +422,7 @@ export default function CardapioTab({
                     Adicione uma categoria agora mesmo clicando no botão
                     &quot;Adicionar categoria&quot;
                 </p>
-                <div className="flex gap-4">
+                <div className="flex flex-wrap items-center justify-center gap-4">
                     <Button
                         variant="secondary"
                         onClick={onNewCategory}
@@ -402,7 +431,7 @@ export default function CardapioTab({
                         <PanelIcon icon={LucidePlus} className="mr-2" />
                         Adicionar categoria
                     </Button>
-                    {scanAction()}
+                    {aiAction("w-[220px] max-w-full")}
                 </div>
             </div>
         );
@@ -468,7 +497,7 @@ export default function CardapioTab({
                     >
                         Organizar categ.
                     </Button>
-                    {scanAction("col-span-2 w-full")}
+                    {aiAction("col-span-2 w-full")}
                 </div>
 
                 <div className="hidden min-w-0 max-w-full flex-nowrap gap-4 @min-[960px]:flex">
@@ -503,7 +532,7 @@ export default function CardapioTab({
                     >
                         Organizar categorias
                     </Button>
-                    {scanAction("shrink-0 whitespace-nowrap px-3")}
+                    {aiAction("w-[220px] shrink-0")}
                 </div>
             </div>
 
