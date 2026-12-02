@@ -15,9 +15,9 @@ const sections: PanelMenuItem[] = [
     { label: "Payouts", href: "/dev/payouts", icon: LucideBanknote },
     { label: "Support", href: "/dev/support", icon: LucideHeadset },
     { label: "Analytics", href: "/dev/analytics", icon: LucideChartNoAxesCombined },
-    { label: "A/B Testing", href: "/dev/ab", icon: LucideFlaskConical },
     { label: "Quality Assurance", href: "/dev/quality-assurance", icon: LucideShieldCheck },
     { label: "Churn", href: "/dev/churn", icon: LucideTrendingDown },
+    { label: "A/B Testing", href: "/dev/ab", icon: LucideFlaskConical },
     { label: "Affiliates", href: "/dev/affiliates", icon: LucideHandshake },
 ];
 

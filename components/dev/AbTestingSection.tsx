@@ -31,7 +31,7 @@ export default function AbTestingSection() {
         <section className={styles.section}>
             <header className={styles.sectionHeader}>
                 <div><h2>Landing page — CTA principal</h2><p>Divisão 50/50 · Cadastro confirmado em até {LANDING_EXPERIMENT.windowDays} dias</p></div>
-                {data && <Badge variant={data.enabled ? "success" : "neutral"}>{data.enabled ? (data.environment === "preview" ? "Preview" : "Ativo") : "Inativo"}</Badge>}
+                {data && data.environment !== "preview" && <Badge variant={data.enabled ? "success" : "neutral"}>{data.enabled ? "Ativo" : "Inativo"}</Badge>}
             </header>
             {error ? <p role="alert" className="p-5 text-sm text-red-700">{error}</p> : !data ? <DevLoading /> : <>
                 <DataTable rows={data.rows} rowKey={row => row.variant} columns={[
@@ -43,8 +43,6 @@ export default function AbTestingSection() {
                 ]} />
                 <div className="space-y-2 p-5 text-sm text-gray-600">
                     <p>Diferença B − A: <strong>{rateA === null || rateB === null ? "Aguardando amostra completa" : ((rateB - rateA) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2, signDisplay: "exceptZero" }) + " p.p."}</strong></p>
-                    <p>As taxas usam apenas visitantes com 7 dias completos de acompanhamento. Resultados são descritivos; não há vencedor automático.</p>
-                    {data.environment === "preview" && <p>Dados de preview separados da produção.</p>}
                 </div>
             </>}
         </section>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { LANDING_EXPERIMENT, landingAssignment, landingExperimentEnabled, landingExperimentEnvironment,
-    landingExperimentProperties, readLandingAssignment, type LandingAssignment } from "./landingExperiment";
+    landingExperimentProperties, readLandingAssignment, isLandingExperimentExcluded, type LandingAssignment } from "./landingExperiment";
 
 export function useLandingExperiment() {
     const [assignment, setAssignment] = useState<LandingAssignment | null>(null);
@@ -16,6 +16,7 @@ export function useLandingExperiment() {
         // Do not assign users who only arrive on the signup confirmation callback.
         if (window.location.hash.includes("access_token") || window.location.hash.includes("type=signup")) return;
         try {
+            if (isLandingExperimentExcluded(document.cookie)) return;
             let value = readLandingAssignment(document.cookie);
             if (!value) {
                 value = landingAssignment(crypto.randomUUID());
@@ -33,7 +34,7 @@ export function useLandingExperiment() {
         if (!environment || environment === "local") return;
         let visible = false;
         const capture = () => {
-            if (!visible || recorded.current || document.visibilityState !== "visible") return;
+            if (!visible || recorded.current || document.visibilityState !== "visible" || isLandingExperimentExcluded(document.cookie)) return;
             recorded.current = true;
             capturePosthogLightweight(LANDING_EXPERIMENT.exposureEvent, assignment.id,
                 landingExperimentProperties(assignment, environment));

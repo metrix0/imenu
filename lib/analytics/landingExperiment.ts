@@ -1,6 +1,7 @@
 export const LANDING_EXPERIMENT = {
     id: "landing-hero-cta-v1",
     cookie: "imenu_landing_ab_v1",
+    exclusionCookie: "imenu_ab_internal",
     exposureEvent: "imenu_ab_exposure",
     registrationEvent: "imenu_ab_registration",
     windowDays: 7,
@@ -31,7 +32,22 @@ export function landingAssignment(id: string): LandingAssignment | null {
     return { id, variant: parseInt(id.slice(-1), 16) % 2 === 0 ? "A" : "B" };
 }
 
+export function isLandingExperimentExcluded(cookies: string): boolean {
+    return cookies.split(/;\s*/).some(cookie => cookie === LANDING_EXPERIMENT.exclusionCookie + "=1");
+}
+
+// Share the opt-out across the platform's preview and production hostnames,
+// without storing personal data or affecting other analytics.
+export function excludeInternalLandingTraffic(): void {
+    const environment = landingExperimentEnvironment(window.location.hostname);
+    if (!environment) return;
+    const domain = environment === "local" ? "" : "; Domain=imenuapp.com.br";
+    document.cookie = LANDING_EXPERIMENT.exclusionCookie + "=1; Path=/; Max-Age=31536000; SameSite=Lax" +
+        domain + (window.location.protocol === "https:" ? "; Secure" : "");
+}
+
 export function readLandingAssignment(cookies: string): LandingAssignment | null {
+    if (isLandingExperimentExcluded(cookies)) return null;
     const prefix = LANDING_EXPERIMENT.cookie + "=";
     const cookie = cookies.split(/;\s*/).find(value => value.startsWith(prefix));
     return cookie ? landingAssignment(cookie.slice(prefix.length)) : null;
