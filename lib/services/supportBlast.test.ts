@@ -84,6 +84,8 @@ test("Plus outreach shares a seven-day cooldown and ignores recovery and manual 
     expect(params[4]).not.toContain(SINGLE_ORDER_DAY_RECOVERY_MESSAGE);
     expect(params[4]).not.toContain(PLUS_FIRST_MONTH_FEEDBACK_MESSAGES[0]);
     expect(params[4]).not.toContain(SALES_POTENTIAL_BLAST_MESSAGE);
+    expect(sql).toContain("WHERE $4='plus' AND credited.status='sent'");
+    expect(sql).toContain("credited.context->>'analysis_outreach_credit_run_id' IS NOT NULL");
 });
 
 test("manual cooldown excludes both automated outreach groups", async () => {

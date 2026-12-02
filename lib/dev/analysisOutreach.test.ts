@@ -1,4 +1,4 @@
-import { getSalesPotentialBlastCandidates, SALES_POTENTIAL_BLAST_MESSAGE, meetsSalesPotentialBlastMinimum, buildSalesPotentialBlastMessage, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "./analysisOutreach";
+import { getAnalysisOutreachCandidates, getSalesPotentialBlastCandidates, SALES_POTENTIAL_BLAST_MESSAGE, meetsSalesPotentialBlastMinimum, buildSalesPotentialBlastMessage, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "./analysisOutreach";
 import { isProductionAlertRuntime, recordDevAlert } from "./health";
 import { query } from "@/lib/database/sql";
 jest.mock("./health", () => ({ isProductionAlertRuntime: jest.fn(), recordDevAlert: jest.fn() }));
@@ -63,4 +63,13 @@ test("Plus potential reminders require current Plus access and use the 72-hour t
     expect(sql).toContain("GREATEST(q.finished_at, h.last_type) <= NOW()-INTERVAL '72 hours'");
     expect(sql).not.toContain("last_group");
     expect(params).toEqual([SALES_POTENTIAL_BLAST_MESSAGE, 40000, null]);
+});
+
+test("first Plus delivery fulfills conversion outreach for the same analysis even during send-time revalidation", async () => {
+    (query as jest.Mock).mockResolvedValue({rows: []});
+    await getAnalysisOutreachCandidates("run");
+    const calls = (query as jest.Mock).mock.calls;
+    const [sql] = calls[calls.length - 1];
+    expect(sql).toContain("sent.status='sent'");
+    expect(sql).toContain("sent.context->>'analysis_outreach_credit_run_id'=v.id::text");
 });

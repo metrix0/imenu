@@ -52,6 +52,11 @@ export async function getAnalysisOutreachCandidates(runId: string | null = null)
               LIMIT 101
           ) recent)>100
           AND ($1::uuid IS NULL OR v.id=$1)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.whatsapp_outbound_messages sent
+              WHERE sent.status='sent'
+                AND sent.context->>'analysis_outreach_credit_run_id'=v.id::text
+          )
           AND ($1::uuid IS NOT NULL OR NOT EXISTS (
               SELECT 1 FROM public.support_blast_campaigns c WHERE c.id=v.id
           ))

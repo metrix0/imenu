@@ -33,6 +33,12 @@ export async function hasRecentGroupBlast(group: BlastCooldownGroup, phone: stri
     const recent = await query(
         `WITH group_campaigns AS (
             SELECT id FROM support_blast_campaigns WHERE message = ANY($5::text[])
+            UNION
+            SELECT c.id FROM support_blast_campaigns c
+            JOIN whatsapp_outbound_messages credited
+              ON split_part(credited.dedupe_key, ':', 4)=c.id::text
+            WHERE $4='plus' AND credited.status='sent'
+              AND credited.context->>'analysis_outreach_credit_run_id' IS NOT NULL
         )
         SELECT 1 FROM whatsapp_outbound_messages
         WHERE dedupe_key LIKE 'support:bulk:%'
@@ -424,6 +430,7 @@ async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, 
         restaurantId = candidate.restaurant_id;
     }
 
+    let analysisOutreachCreditRunId: string | null = null;
     const isSalesPotential = item.campaign_message === SALES_POTENTIAL_BLAST_MESSAGE;
     if (isSalesPotential) {
         const [candidate] = isAnalysisOutreachEnabled() ? await getSalesPotentialBlastCandidates(item.campaign_id) : [];
@@ -434,6 +441,7 @@ async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, 
         }
         restaurantId = candidate.restaurant_id;
         if (!restaurantIds.includes(restaurantId)) restaurantIds.push(restaurantId);
+        if (candidate.first_contact) analysisOutreachCreditRunId = candidate.run_id;
     }
 
     const isCheckoutRecovery = item.campaign_message === PLUS_CHECKOUT_RECOVERY_MESSAGE;
@@ -547,8 +555,8 @@ LIMIT 1`, [accountIds]);
         : "support:bulk:" + item.sender + ":" + item.campaign_id +
             ":" + (restaurantId || "phone:" + phone);
     const outbound = await query(
-        "INSERT INTO whatsapp_outbound_messages (dedupe_key, restaurant_id, chat_id, message_type, status, updated_at) VALUES ($1,$2,$3,$4,'sending',NOW()) ON CONFLICT (dedupe_key) DO NOTHING RETURNING dedupe_key",
-        [dedupeKey, restaurantId, chatId, item.campaign_image_path ? "image" : "text"]
+        "INSERT INTO whatsapp_outbound_messages (dedupe_key, restaurant_id, chat_id, message_type, status, updated_at, context) VALUES ($1,$2,$3,$4,'sending',NOW(),$5::jsonb) ON CONFLICT (dedupe_key) DO NOTHING RETURNING dedupe_key",
+        [dedupeKey, restaurantId, chatId, item.campaign_image_path ? "image" : "text", JSON.stringify(analysisOutreachCreditRunId ? { analysis_outreach_credit_run_id: analysisOutreachCreditRunId } : {})]
     );
     if (!outbound.rowCount) {
         await finishRecipient(item.id, "skipped_recent", isAbandonedBlast
