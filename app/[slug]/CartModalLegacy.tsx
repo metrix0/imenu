@@ -1101,6 +1101,12 @@ export default function CartModal({
                     );})}
 
                     <PromotionSummary promotion={promotionResult?.promotion} />
+                    <button
+                        onClick={closeWithAnimation}
+                        className="mt-4 w-full cursor-pointer py-2 text-[14px] font-normal text-[var(--im-menu-text,#111827)] 2xl:text-lg"
+                    >
+                        Adicionar mais itens
+                    </button>
                     {!isTableOrder && items.length > 0 && loyaltyOffer && onOpenLoyalty && (
                         <button type="button" onClick={onOpenLoyalty}
                             className="mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-3 text-left">
@@ -1127,14 +1133,7 @@ export default function CartModal({
                             </span>
                         </button>
                     )}
-                    <div className="mt-6 mb-20">
-                        <button
-                            onClick={closeWithAnimation}
-                            className="cursor-pointer text-[var(--im-menu-link,#f14400)] font-semibold text-[14px] 2xl:text-lg w-full mt-8"
-                        >
-                            Adicionar mais itens
-                        </button>
-                    </div>
+                    <div className="mb-20" />
 
                     {upsells.length > 0 && (
                     <div className="-mt-10 mb-10 md:-mt-13 md:mb-13 relative overflow-hidden">
