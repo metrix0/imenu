@@ -94,7 +94,7 @@ test.each([
     }));
 });
 
-test("recovery selects only the 20 highest-GMV accounts across Plus and iMenu", async () => {
+test("recovery selects Plus churn first, then highest-GMV iMenu churn within the shared quota", async () => {
     mockQuery.mockImplementation(async (sql: string) => {
         if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: 0 }] };
         if (sql.includes("WITH first_month AS")) return { rows: [] };
@@ -119,9 +119,8 @@ test("recovery selects only the 20 highest-GMV accounts across Plus and iMenu", 
     const calls = mockBlast.mock.calls.map(([arg]) => arg);
     expect(calls.reduce((sum, arg) => sum + arg.recipients.length, 0)).toBe(20);
     expect(calls.every(arg => arg.dailyLimit === 20 && arg.skipRecent === true && arg.sender === "blast")).toBe(true);
-    const allMessages = calls.flatMap(arg => arg.recipients.map((row: { message: string }) => row.message));
-    expect(allMessages.some(message => message.includes("Loja 22"))).toBe(true);
-    expect(allMessages.some(message => message.includes("Loja 1."))).toBe(false);
+    const selected = calls.flatMap(arg => arg.recipients.map((row: { phone: string }) => row.phone));
+    expect(selected).toEqual([...Array.from({ length: 12 }, (_, i) => 12 - i), ...Array.from({ length: 8 }, (_, i) => 22 - i)].map(i => `551199999${String(i).padStart(4, "0")}`));
 });
 
 test("activation ranks unblasted contacts for 60 days, then GMV within each group", async () => {
@@ -171,7 +170,7 @@ test("activation ranks unblasted contacts for 60 days, then GMV within each grou
     ]);
 });
 
-test("both churn cohorts outrank activation regardless of 60-day history or GMV", async () => {
+test("higher numbered recovery types cannot outrank lower ranks by GMV", async () => {
     const plus = { account_id: "plus", restaurant_name: "Expired Plus", owner_phone: "5511999990001" };
     const free = { account_id: "free", restaurant_name: "Churned Free", owner_phone: "5511999990002", has_plus: false };
     const activation = { account_id: "activation", restaurant_name: "Fresh Activation", owner_phone: "5511999990003" };
@@ -185,12 +184,12 @@ test("both churn cohorts outrank activation regardless of 60-day history or GMV"
             { account_id: activation.account_id, gmv_cents: 100000 },
         ] };
         if (sql.includes("FROM blast_contacts")) return { rows: [{ phone: plus.owner_phone }, { phone: free.owner_phone }] };
-        if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: 18 }] };
+        if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: 19 }] };
         return { rows: [] };
     });
-    expect(await (await GET(request())).json()).toMatchObject({ queued: 2, eligible: 3 });
+    expect(await (await GET(request())).json()).toMatchObject({ queued: 1, eligible: 3 });
     expect(mockBlast.mock.calls.flatMap(([arg]) => arg.recipients.map((row: { phone: string }) => row.phone)).sort())
-        .toEqual([plus.owner_phone, free.owner_phone].sort());
+        .toEqual([plus.owner_phone]);
 });
 
 test("Plus forecast and enqueue use expiry eligibility even if feedback is also queued for the phone", async () => {

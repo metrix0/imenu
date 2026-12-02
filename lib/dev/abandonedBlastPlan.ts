@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_MESSAGES, RECOVERY_PRIORITY_LOOKBACK_DAYS } from "@/lib/dev/abandonedBlast";
+import { CHURN_BLAST_AUTOMATIONS, ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_MESSAGES, RECOVERY_PRIORITY_LOOKBACK_DAYS } from "@/lib/dev/abandonedBlast";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT } from "@/lib/dev/plusFeedbackBlast";
 import { query } from "@/lib/database/sql";
 import { normalizeBlastPhone } from "@/lib/services/supportBlast";
@@ -292,15 +292,15 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
     ]);
     const gmvByAccount = new Map(gmv.rows.map(row => [row.account_id, Number(row.gmv_cents)]));
     const blastedRecently = new Set(previousBlasts.rows.map(row => row.phone));
-    const ranked = plans.flatMap((plan, priority) => plan.rows.map(row => ({
-        ...row, kind: plan.kind, priority, template: plan.message,
+    const ranked = plans.flatMap(plan => plan.rows.map(row => ({
+        ...row, kind: plan.kind, priority: CHURN_BLAST_AUTOMATIONS[plan.kind].priority, template: plan.message,
         gmv: gmvByAccount.get(row.account_id) || 0,
         activation: plan.kind === "single_day" || plan.kind === "no_first_order",
         blastedWithin60d: blastedRecently.has(normalizeBlastPhone(row.owner_phone || "") || ""),
     }))).sort((a, b) =>
-        Number(a.activation) - Number(b.activation) ||
+        a.priority - b.priority ||
         Number(a.activation && a.blastedWithin60d) - Number(b.activation && b.blastedWithin60d) ||
-        b.gmv - a.gmv || a.priority - b.priority || a.account_id.localeCompare(b.account_id)
+        b.gmv - a.gmv || a.account_id.localeCompare(b.account_id)
     );
     const seenAccounts = new Set<string>();
     const uniquePhones = new Set<string>();

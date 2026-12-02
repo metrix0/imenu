@@ -9,7 +9,7 @@ import { DEV_BLAST_PAGE_SIZE } from "@/lib/dev/pagination";
 import { statusPresentation } from "@/lib/dev/supportView";
 import type { Connection } from "@/lib/dev/supportTypes";
 
-export type Automation = { id: string; name: string; message: string | null; sender: string; criteria: string; trigger: string; limit: number | null; sharedLimit?: boolean; category?: string; priority?: string; cooldown?: string; limitLabel?: string };
+export type Automation = { id: string; name: string; message: string | null; sender: string; criteria: string; trigger: string; limit: number | null; sharedLimit?: boolean; category?: string; priority?: number | null; cooldown?: string; limitLabel?: string };
 export type Connections = { support: Connection | null; blast: Connection | null };
 
 export function BlastSender({ sender, connections }: { sender: string; connections?: Connections }) {
@@ -35,13 +35,15 @@ export default function BlastAutomation({ automations, connections, loading, gro
     const [page, setPage] = useState(0);
     const disclosure = useCollapsible(group);
     const pageSize = DEV_BLAST_PAGE_SIZE;
-    const pageCount = Math.max(1, Math.ceil(automations.length / pageSize));
+    const ordered = [...automations].sort((a, b) => (a.priority ?? Infinity) - (b.priority ?? Infinity));
+    const pageCount = Math.max(1, Math.ceil(ordered.length / pageSize));
     const currentPage = Math.min(page, pageCount - 1);
     const table = <PagedTable data={{
-        rows: automations.slice(currentPage * pageSize, (currentPage + 1) * pageSize),
+        rows: ordered.slice(currentPage * pageSize, (currentPage + 1) * pageSize),
         total: automations.length, page: currentPage, pageCount,
     }} loading={loading} onPage={setPage} rowKey={row => row.id} columns={[
-        { key: "name", label: "Blast / prioridade", className: "min-w-[180px] align-top", render: row => <div className="space-y-1"><p className="font-medium">{row.name}</p><p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">{row.priority}</p></div> },
+        { key: "priority", label: "Prioridade", className: "align-top tabular-nums", render: row => row.priority ?? "—" },
+        { key: "name", label: "Blast", className: "min-w-[180px] align-top", render: row => <p className="font-medium">{row.name}</p> },
         { key: "criteria", label: "Critérios", className: "min-w-[210px] align-top", render: row => <p className="max-w-80 text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.criteria}</p> },
         { key: "trigger", label: "Gatilho / envio", className: "min-w-[160px] align-top", render: row => <span className="text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.trigger}</span> },
         { key: "limit", label: "Limites / intervalo", className: "min-w-[180px] align-top", render: row => <div className="space-y-1"><p className="font-medium">{row.limitLabel ?? (row.limit === null ? "Sem teto diário global" : `${row.limit}/dia${row.sharedLimit ? " (compartilhado)" : ""}`)}</p><p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">{row.cooldown}</p></div> },

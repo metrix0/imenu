@@ -24,11 +24,11 @@ type Data = PageData<Group> & { automations: Automation[] };
 const empty = <T,>(): PageData<T> => ({ rows: [], total: 0, page: 0, pageCount: 1 });
 const compactButton = "!min-h-8 !px-3 !py-1.5 whitespace-nowrap";
 const automationGroups = [
-    { id: "recovery", label: "Recuperação e ativação", description: `${RECOVERY_DAILY_LIMIT}/dia compartilhados · churn antes de ativação · GMV de 30 dias` },
-    { id: "plus", label: "iMenu Plus", description: `Feedback: ${PLUS_FEEDBACK_DAILY_LIMIT}/dia independentes · avisos e boas-vindas diretos` },
-    { id: "payouts", label: "Repasses", description: "Avisos diretos pelo Blast · deduplicação por loja/dia" },
-    { id: "support", label: "Suporte", description: "Follow-up em processamento independente" },
-    { id: "manual", label: "Campanhas manuais", description: "Envio direto ou pela fila de campanhas" },
+    { id: "recovery", label: "Recuperação e ativação", description: `${RECOVERY_DAILY_LIMIT}/dia compartilhados` },
+    { id: "plus", label: "iMenu Plus", description: `Feedback: ${PLUS_FEEDBACK_DAILY_LIMIT}/dia` },
+    { id: "payouts", label: "Repasses" },
+    { id: "support", label: "Suporte" },
+    { id: "manual", label: "Campanhas manuais" },
 ] as const;
 
 function groupLabel(row: Group) {
@@ -88,7 +88,7 @@ export default function BlastHistorySection({ refreshKey = 0, connections }: { r
             <h2>Regras, grupos e prioridades</h2>
             <div className="space-y-3">
                 {automationGroups.map(group => <BlastAutomation key={group.id} automations={(data?.automations ?? []).filter(row => row.category === group.id)} connections={connections} loading={loading && !data} group={{
-                    label: group.label, description: group.description, open: openAutomationGroups.includes(group.id),
+                    label: group.label, description: "description" in group ? group.description : undefined, open: openAutomationGroups.includes(group.id),
                     onOpenChange: open => setOpenAutomationGroups(current => open ? [...current.filter(id => id !== group.id), group.id] : current.filter(id => id !== group.id)),
                 }} />)}
             </div>
