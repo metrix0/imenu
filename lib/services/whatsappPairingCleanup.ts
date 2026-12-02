@@ -1,23 +1,20 @@
 import type { PoolClient } from "pg";
 import { query, withTransaction } from "@/lib/database/sql";
-import { getWahaSession, stopWahaSession } from "@/lib/services/wahaClient";
+import { getWahaSession, restartWahaSession, stopWahaSession } from "@/lib/services/wahaClient";
 
 const PAIRING_MAX_AGE_MS = 5 * 24 * 60 * 60 * 1000;
 
-const AUTOMATIC_RESTART_DELAYS_MS = [
-    60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000,
-    6 * 60 * 60_000, 12 * 60 * 60_000,
-] as const;
+const AUTOMATIC_RESTART_DELAYS_MS = [30_000, 120_000, 600_000] as const;
 
 // Persisted exponential backoff prevents repeated FAILED status events
 // from restarting the same WAHA session continuously.
 export function shouldAutomaticallyRestartWahaSession(
-    lastRestartAt: string | null | undefined,
+    lastRestartAt: string | Date | null | undefined,
     automaticRestartAttempts: number,
     now = Date.now()
 ): boolean {
-    if (!lastRestartAt) return true;
-    const previous = Date.parse(lastRestartAt);
+    if (!lastRestartAt) return false;
+    const previous = new Date(lastRestartAt).getTime();
     if (!Number.isFinite(previous)) return false;
     const attempts = Math.max(0, Math.floor(automaticRestartAttempts || 0));
     const delay = AUTOMATIC_RESTART_DELAYS_MS[
@@ -194,6 +191,103 @@ export async function cleanupExpiredWhatsAppPairing() {
                 restaurantId: candidate.restaurant_id,
                 error,
             });
+        }
+    }
+    return result;
+}
+
+type RecoveryRow = PairingRow & {
+    last_restart_at: string | Date | null;
+    automatic_restart_attempts: number;
+};
+
+export function isWahaRecoveryDue(connection: RecoveryRow, now = Date.now()): boolean {
+    const timestamps = [connection.last_restart_at, connection.last_disconnected_at]
+        .filter((value): value is string | Date => value != null)
+        .map(value => new Date(value).getTime());
+    const anchor = timestamps.length ? new Date(Math.max(...timestamps)) : null;
+    return connection.desired_state === "connected" &&
+        (["FAILED", "STOPPED"].includes(connection.status) ||
+            (connection.status === "STARTING" && connection.automatic_restart_attempts > 0)) &&
+        !shouldCleanupStaleWhatsAppConnection(connection, now) &&
+        shouldAutomaticallyRestartWahaSession(anchor, connection.automatic_restart_attempts, now);
+}
+
+export async function recoverFailedWhatsAppSessions() {
+    const result = { checked: 0, restarted: 0, reconciled: 0, skipped: 0, errors: 0 };
+    const started = Date.now();
+    const candidates = await query<{ restaurant_id: string }>(
+        `SELECT restaurant_id FROM whatsapp_connections
+         WHERE desired_state='connected'
+           AND (status IN ('FAILED','STOPPED') OR (status='STARTING' AND automatic_restart_attempts>0))
+           AND COALESCE(pairing_started_at,last_disconnected_at) > NOW()-INTERVAL '5 days'
+           AND GREATEST(last_restart_at,last_disconnected_at) <= NOW() -
+               CASE WHEN automatic_restart_attempts<=0 THEN INTERVAL '30 seconds'
+                    WHEN automatic_restart_attempts=1 THEN INTERVAL '2 minutes'
+                    ELSE INTERVAL '10 minutes' END
+         ORDER BY hashtextextended(restaurant_id::text,FLOOR(EXTRACT(EPOCH FROM NOW())/10)::bigint),restaurant_id LIMIT 25`
+    );
+    for (const candidate of candidates.rows) {
+        if (Date.now() - started >= 15_000) break;
+        result.checked++;
+        try {
+            const outcome = await withTransaction(async client => {
+                const lock = await client.query<{ locked: boolean }>(
+                    "SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS locked",
+                    ["whatsapp-pairing:" + candidate.restaurant_id.toLowerCase()]
+                );
+                if (!lock.rows[0]?.locked) return "skipped" as const;
+                const rows = await client.query<RecoveryRow>(
+                    `SELECT restaurant_id,session_name,desired_state,status,pairing_started_at,
+                            last_disconnected_at,last_restart_at,automatic_restart_attempts,updated_at
+                     FROM whatsapp_connections WHERE restaurant_id=$1`, [candidate.restaurant_id]
+                );
+                const connection = rows.rows[0];
+                if (!connection || !isWahaRecoveryDue(connection)) return "skipped" as const;
+                const live = await getWahaSession(connection.session_name, 5_000);
+                const reconcile = async () => client.query(
+                    `UPDATE whatsapp_connections SET status='WORKING',last_connected_at=NOW(),
+                     last_error=NULL,automatic_restart_attempts=0,pairing_started_at=NULL,
+                     qr_code_data=NULL,qr_updated_at=NULL,updated_at=NOW()
+                     WHERE restaurant_id=$1`, [connection.restaurant_id]
+                );
+                if (live?.status === "WORKING") {
+                    await reconcile();
+                    return "reconciled" as const;
+                }
+                // Never restart a working, pairing, starting or missing session.
+                if (!live || !["FAILED","STOPPED"].includes(live.status)) return "skipped" as const;
+                await client.query(
+                    `UPDATE whatsapp_connections SET status='STARTING',last_restart_at=clock_timestamp(),
+                     automatic_restart_attempts=automatic_restart_attempts+1,updated_at=clock_timestamp()
+                     WHERE restaurant_id=$1`, [connection.restaurant_id]
+                );
+                try {
+                    const restarted = await restartWahaSession(connection.session_name);
+                    if (restarted?.status === "WORKING") await reconcile();
+                    else if (restarted && ["FAILED","STOPPED"].includes(restarted.status)) {
+                        await client.query(
+                            "UPDATE whatsapp_connections SET status=$2,updated_at=clock_timestamp() WHERE restaurant_id=$1",
+                            [connection.restaurant_id,restarted.status]
+                        );
+                    }
+                    return "restarted" as const;
+                } catch (error) {
+                    // Persist the attempt on timeout; re-read live state before retrying.
+                    console.warn("[waha-recovery] restart failed", { restaurantId: connection.restaurant_id, error });
+                    await client.query(
+                        `UPDATE whatsapp_connections SET status=$2,
+                         last_error='A reconexão automática falhou. Tente novamente sem gerar um novo QR.',
+                         updated_at=clock_timestamp() WHERE restaurant_id=$1`,
+                        [connection.restaurant_id, live.status]
+                    );
+                    return "errors" as const;
+                }
+            });
+            result[outcome]++;
+        } catch (error) {
+            result.errors++;
+            console.warn("[waha-recovery] check failed", { restaurantId: candidate.restaurant_id, error });
         }
     }
     return result;

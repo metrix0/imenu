@@ -209,7 +209,8 @@ def write_timer(name, calendar, snapshot):
         new_timer = old_timer.replace(schedules[0], 'OnCalendar=' + calendar, 1)
     else:
         new_timer = ('[Unit]\nDescription=iMenu ' + name + ' schedule\n'
-                     '[Timer]\nOnCalendar=' + calendar + '\nPersistent=false\n'
+                     '[Timer]\nOnCalendar=' + calendar + '\nPersistent=false\n' +
+                     ('AccuracySec=1s\n' if name == 'waha-recovery' else '') +
                      '[Install]\nWantedBy=timers.target\n')
         service = ('[Unit]\nDescription=iMenu ' + name + '\nAfter=docker.service\n'
                    'ConditionPathExists=/opt/imenu-migration/ops/PRODUCTION_JOBS_ENABLED\n'

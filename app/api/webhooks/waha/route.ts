@@ -8,7 +8,6 @@ import {
     extractWahaPhone,
     getWahaQrCode,
     getWahaWebhookHmacKey,
-    restartWahaSession,
     BLAST_WAHA_SESSION_NAME,
     SUPPORT_WAHA_SESSION_NAME,
 } from "@/lib/services/wahaClient";
@@ -25,7 +24,7 @@ import {
     processSupportIncomingWhatsAppMessage,
 } from "@/lib/services/supportWhatsApp";
 
-import { pairingStartedAtForStatus, shouldAutomaticallyRestartWahaSession, withWhatsAppPairingLock } from "@/lib/services/whatsappPairingCleanup";
+import { pairingStartedAtForStatus, withWhatsAppPairingLock } from "@/lib/services/whatsappPairingCleanup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -340,7 +339,12 @@ async function updateSessionStatus({
             update.last_error = null;
             update.automatic_restart_attempts = 0;
         } else if (status === "FAILED" || status === "STOPPED") {
-            update.last_disconnected_at = now;
+            // Retain the beginning of this failure episode across automatic retries.
+            update.last_disconnected_at =
+                !connection.last_disconnected_at ||
+                (connection.last_connected_at && Date.parse(connection.last_connected_at) >= Date.parse(connection.last_disconnected_at)) ||
+                (connection.pairing_started_at && Date.parse(connection.pairing_started_at) > Date.parse(connection.last_disconnected_at))
+                    ? now : connection.last_disconnected_at;
             update.last_error =
                 status === "FAILED"
                     ? "A sessão não conseguiu se reconectar."
@@ -372,44 +376,7 @@ async function updateSessionStatus({
         if (error) throw error;
     }
 
-    if (
-        (status === "FAILED" || status === "STOPPED") &&
-        connection.desired_state === "connected"
-    ) {
-        if (shouldAutomaticallyRestartWahaSession(
-            connection.last_restart_at, connection.automatic_restart_attempts
-        )) {
-            const { error: restartStateError } = await supabase
-                .from("whatsapp_connections")
-                .update({
-                    status: "STARTING",
-                    last_restart_at: now,
-                    automatic_restart_attempts: connection.automatic_restart_attempts + 1,
-                    updated_at: now,
-                })
-                .eq("restaurant_id", connection.restaurant_id);
-            if (restartStateError) throw restartStateError;
-
-            try {
-                await restartWahaSession(connection.session_name);
-            } catch (restartError) {
-                // Never logout automatically here. Logout deletes saved WhatsApp
-                // authorization and was causing healthy linked devices to return
-                // to QR mode after a transient restart failure.
-                console.warn("[WAHA_WEBHOOK] Session restart failed:", restartError);
-
-                await supabase
-                    .from("whatsapp_connections")
-                    .update({
-                        status,
-                        last_error:
-                            "A reconexão automática falhou. Tente novamente sem gerar um novo QR.",
-                        updated_at: new Date().toISOString(),
-                    })
-                    .eq("restaurant_id", connection.restaurant_id);
-            }
-        }
-    }
+    // Scheduled recovery owns retries; duplicate webhooks cannot accelerate backoff.
 }
 
 export async function POST(request: NextRequest) {

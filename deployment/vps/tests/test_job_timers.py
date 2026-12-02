@@ -114,6 +114,15 @@ class ScheduleTests(unittest.TestCase):
         job_timers.release_schedule(sha)
         self.assertEqual(self.enabled, {"imenu-job-new-cron.timer"})
 
+    def test_recovery_timer_uses_ten_second_calendar_and_one_second_accuracy(self):
+        sha = "a" * 40
+        self.release(sha, {"waha-recovery": "*-*-* *:*:00/10"})
+        job_timers.release_schedule(sha)
+        timer = job_timers.path_for("waha-recovery", ".timer").read_text()
+        self.assertIn("OnCalendar=*-*-* *:*:00/10", timer)
+        self.assertIn("AccuracySec=1s", timer)
+        self.assertEqual(self.enabled, {"imenu-job-waha-recovery.timer"})
+
     def test_preflight_checks_route_without_installing_timer(self):
         sha = "a" * 40
         self.release(sha, {"new-cron": "*-*-* 14:00:00 UTC"})
