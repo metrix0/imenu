@@ -1,4 +1,4 @@
-import { fetchCoordinates, fetchAddressByCEP, calculateDistanceKm } from "./geocodingBase";
+import { fetchCoordinates, fetchAddressByCEP, fetchAddressByCoordinates, calculateDistanceKm } from "./geocodingBase";
 import { cities, states } from "./brazilianMunicipalities";
 
 const cases = [
@@ -440,5 +440,57 @@ describe("CEP lookup fallback — Primicias Forno & Afeto", () => {
     it("does not substitute a municipal reference for a missing IBGE street", async () => {
         providers(url => url.hostname.includes("arcgis.com") ? reply({ candidates: [postal] }) : reply({}, false));
         expect(await fetchAddressByCEP("07179487", async () => null)).toBeNull();
+    });
+});
+
+describe("shared reverse geocoding", () => {
+    const lat = -22.41, lon = -47.56;
+    const arcgis = (overrides = {}, location = { x: lon, y: lat }) => ({
+        address: { CountryCode: "BRA", Addr_type: "PointAddress", Address: "Rua das Flores 123", AddNum: "123",
+            City: "Rio Claro", RegionAbbr: "SP", Neighborhood: "Centro", Postal: "13500-040", ...overrides }, location,
+    });
+    const osm = { lat: String(lat), lon: String(lon), address: { country_code: "br", road: "Rua das Flores",
+        city: "Rio Claro", state: "São Paulo", suburb: "Centro", postcode: "13500-040", house_number: "456" } };
+    it("prefers a nearby ArcGIS point over other numbered matches and retains GPS coordinates", async () => {
+        process.env.NEXT_PUBLIC_TOMTOM_API_KEY = "test";
+        providers(url => reply(url.hostname.includes("arcgis") ? arcgis({}, { x: lon + 0.0001, y: lat }) :
+            url.hostname.includes("tomtom") ? { addresses: [{ position: `${lat},${lon}`, address: {
+                countryCode: "BR", streetName: "Rua das Flores", streetNumber: "789", municipality: "Rio Claro",
+                countrySubdivisionCode: "SP", municipalitySubdivision: "Centro", postalCode: "13500-040",
+            } }] } : osm));
+        expect(await fetchAddressByCoordinates(lat, lon)).toEqual({ street: "Rua das Flores", number: "123",
+            cep: "13500040", city: "Rio Claro", state: "SP", neighborhood: "Centro", latitude: lat, longitude: lon });
+    });
+    it("prefers a nearby numbered Nominatim address over an ArcGIS street interpolation", async () => {
+        providers(url => reply(url.hostname.includes("arcgis") ? arcgis({ Addr_type: "StreetAddress" }) : osm));
+        expect(await fetchAddressByCoordinates(lat, lon)).toMatchObject({ number: "456", state: "SP" });
+    });
+    it("uses TomTom if ArcGIS is unavailable", async () => {
+        process.env.NEXT_PUBLIC_TOMTOM_API_KEY = "test";
+        providers(url => reply(url.hostname.includes("tomtom") ? { addresses: [{ position: `${lat},${lon}`,
+            address: { countryCode: "BR", streetName: "Rua das Flores", streetNumber: "123", municipality: "Rio Claro",
+                countrySubdivisionCode: "BR-SP", municipalitySubdivision: "Centro", postalCode: "13500-040" } }] } : null));
+        expect(await fetchAddressByCoordinates(lat, lon)).toMatchObject({ street: "Rua das Flores", number: "123", state: "SP" });
+    });
+    it("reuses IBGE to fill a missing neighborhood only on a matching street", async () => {
+        global.fetch = jest.fn(async input => {
+            const url = String(input);
+            if (url.startsWith("/api/checkout/geocode-ibge?")) return reply({ street: "Rua das Flores", neighborhood: "Centro" });
+            return reply(url.includes("arcgis") ? arcgis({ Neighborhood: "", District: "Rio Claro" }) : null);
+        }) as typeof fetch;
+        expect(await fetchAddressByCoordinates(lat, lon)).toMatchObject({ neighborhood: "Centro" });
+        expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining("/api/checkout/geocode-ibge?"), expect.anything());
+    });
+    it("rejects distant results and POIs, without inventing an address from city coordinates", async () => {
+        providers(url => reply(url.hostname.includes("arcgis") ? arcgis({ Addr_type: "POI" }) :
+            { ...osm, lat: String(lat + 1) }));
+        expect(await fetchAddressByCoordinates(lat, lon)).toBeNull();
+    });
+    it("returns null after bounded provider failures", async () => {
+        jest.useFakeTimers();
+        global.fetch = jest.fn(() => new Promise(() => {})) as typeof fetch;
+        const result = fetchAddressByCoordinates(lat, lon);
+        await jest.advanceTimersByTimeAsync(4000);
+        await expect(result).resolves.toBeNull();
     });
 });
