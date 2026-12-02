@@ -10,7 +10,7 @@ import {
     useRef,
     useState,
 } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -27,9 +27,7 @@ import Loader from "@/components/ui/Loader";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { faImages } from "@fortawesome/free-solid-svg-icons";
-import { ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Pencil as LucidePencil, Check as LucideCheck } from "lucide-react";
-
-const PRODUCT_DESCRIPTIONS_PROMPT = "Melhorar descrições dos meus produtos";
+import { ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck } from "lucide-react";
 
 type ScannedItem = {
     name: string;
@@ -164,7 +162,6 @@ function ScanModal({
     onRefresh: () => void;
 }) {
     const pathname = usePathname();
-    const router = useRouter();
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const previewUrlsRef = useRef<Set<string>>(new Set());
     const scanAttempt = useRef<ScanAttempt | null>(null);
@@ -962,18 +959,6 @@ function ScanModal({
                                                     <PanelIcon icon={LucideLink} />
                                                     Importar cardápio usando um Link
                                                 </span>
-                                            </Button>
-                                        )}
-                                        {pathname === "/painel/cardapio" && uploads.length === 0 && (
-                                            <Button
-                                                variant="secondary"
-                                                leftIcon={<PanelIcon icon={LucidePencil} />}
-                                                onClick={() => {
-                                                    handleClose();
-                                                    router.push(`/painel/assistente-ia?draft=${encodeURIComponent(PRODUCT_DESCRIPTIONS_PROMPT)}`);
-                                                }}
-                                            >
-                                                {PRODUCT_DESCRIPTIONS_PROMPT}
                                             </Button>
                                         )}
                                     </div>

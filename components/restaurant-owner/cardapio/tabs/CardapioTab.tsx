@@ -13,7 +13,7 @@ import CategorySection from "@/components/restaurant-owner/cardapio/CategorySect
 import OrganizeCategoriesModal from "@/components/restaurant-owner/cardapio/OrganizeCategoriesModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import type { Category } from "@/lib/types/types";
-import { Sparkles as LucideSparkles, Layers as LucideLayers, Plus as LucidePlus, GripVertical as LucideGripVertical, Search as LucideSearch } from "lucide-react";
+import { Sparkles as LucideSparkles, Layers as LucideLayers, Plus as LucidePlus, GripVertical as LucideGripVertical, Search as LucideSearch, ScanLine as LucideScanLine, FileText as LucideFileText, Image as LucideImage } from "lucide-react";
 
 interface CardapioTabProps {
     categories: Category[];
@@ -41,6 +41,38 @@ export default function CardapioTab({
     const router = useRouter();
     const aiMenuId = useId();
     const aiMenuRef = useRef<HTMLDivElement>(null);
+    const aiTriggerRef = useRef<HTMLButtonElement>(null);
+    const positionAIMenu = useCallback(() => {
+        const menu = aiMenuRef.current;
+        const trigger = aiTriggerRef.current;
+        if (!menu || !trigger || !menu.matches(":popover-open")) return;
+        const rect = trigger.getBoundingClientRect();
+        if (!rect.width || rect.bottom <= 0 || rect.top >= window.innerHeight) {
+            menu.hidePopover();
+            return;
+        }
+        const available = window.innerWidth - 16;
+        menu.style.minWidth = `${Math.min(rect.width, available)}px`;
+        menu.style.maxWidth = `${available}px`;
+        const width = menu.getBoundingClientRect().width;
+        const below = window.innerHeight - rect.bottom - 12;
+        const above = rect.top - 12;
+        const upwards = below < menu.scrollHeight && above > below;
+        Object.assign(menu.style, {
+            left: `${Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))}px`,
+            top: upwards ? "auto" : `${rect.bottom + 6}px`,
+            bottom: upwards ? `${window.innerHeight - rect.top + 6}px` : "auto",
+            maxHeight: `${Math.max(44, upwards ? above : below)}px`,
+        });
+    }, []);
+    useEffect(() => {
+        window.addEventListener("resize", positionAIMenu);
+        window.addEventListener("scroll", positionAIMenu, true);
+        return () => {
+            window.removeEventListener("resize", positionAIMenu);
+            window.removeEventListener("scroll", positionAIMenu, true);
+        };
+    }, [positionAIMenu]);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedCategoryId, setSelectedCategoryId] = useState("");
     const [localCategories, setLocalCategories] = useState<Category[]>(categories);
@@ -386,20 +418,8 @@ export default function CardapioTab({
             type="button"
             popoverTarget={aiMenuId}
             onClick={(event) => {
-                const menu = aiMenuRef.current;
-                if (!menu) return;
-                const rect = event.currentTarget.getBoundingClientRect();
-                const width = Math.min(Math.max(rect.width, 200), window.innerWidth - 16);
-                const below = window.innerHeight - rect.bottom - 12;
-                const above = rect.top - 12;
-                const upwards = below < 140 && above > below;
-                Object.assign(menu.style, {
-                    width: `${width}px`,
-                    left: `${Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))}px`,
-                    top: upwards ? "auto" : `${rect.bottom + 6}px`,
-                    bottom: upwards ? `${window.innerHeight - rect.top + 6}px` : "auto",
-                    maxHeight: `${Math.max(44, upwards ? above : below)}px`,
-                });
+                aiTriggerRef.current = event.currentTarget;
+                requestAnimationFrame(positionAIMenu);
             }}
             variant="primary"
             className={`gap-2 !border-violet-600 !bg-violet-600 hover:!border-violet-700 hover:!bg-violet-700 focus-visible:!outline-violet-600 ${className}`}
@@ -410,15 +430,16 @@ export default function CardapioTab({
     );
 
     const aiMenu = (
-        <div ref={aiMenuRef} id={aiMenuId} popover="auto" aria-label="Inteligência Artificial"
-            className="panel-essencial fixed inset-auto m-0 overflow-y-auto overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12]">
+        <div ref={aiMenuRef} id={aiMenuId} popover="auto" onToggle={positionAIMenu} aria-label="Inteligência Artificial"
+            className="panel-essencial panel-dropdown-portal fixed inset-auto m-0 w-max overflow-x-auto overflow-y-auto overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12]">
             {[
-                { label: "Scanear cardápio", onClick: () => { aiMenuRef.current?.hidePopover(); onAIScanMenu?.(true); }, disabled: false },
-                { label: "Melhorar descrições", onClick: () => openAssistant("Melhorar descrições dos meus produtos"), disabled: categories.length === 0 },
-                { label: "Melhorar imagens", onClick: () => openAssistant("Melhore as imagens dos meus produtos"), disabled: items.length === 0 },
-            ].map(({ label, onClick, disabled }) => (
+                { label: "Scanear cardápio", icon: LucideScanLine, onClick: () => { aiMenuRef.current?.hidePopover(); onAIScanMenu?.(true); }, disabled: false },
+                { label: "Melhorar descrições", icon: LucideFileText, onClick: () => openAssistant("Melhorar descrições dos meus produtos"), disabled: categories.length === 0 },
+                { label: "Melhorar imagens", icon: LucideImage, onClick: () => openAssistant("Melhore as imagens dos meus produtos"), disabled: items.length === 0 },
+            ].map(({ label, icon, onClick, disabled }) => (
                 <button key={label} type="button" onClick={onClick} disabled={disabled}
-                    className="flex min-h-10 w-full cursor-pointer items-center rounded-[5px] px-2.5 py-[9px] text-left text-sm panel-type-sm text-[#1d1d1d] hover:bg-[#f1f3f5] focus-visible:bg-[#f1f3f5] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45">
+                    className="flex min-h-10 w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-[5px] px-2.5 py-[9px] text-left text-sm panel-type-sm text-[#1d1d1d] hover:bg-[#f1f3f5] focus-visible:bg-[#f1f3f5] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45">
+                    <PanelIcon icon={icon} className="h-4 w-4 shrink-0 text-[#626973]" aria-hidden="true" />
                     {label}
                 </button>
             ))}
