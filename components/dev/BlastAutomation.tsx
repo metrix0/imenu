@@ -12,8 +12,8 @@ import type { Connection } from "@/lib/dev/supportTypes";
 export type Automation = { id: string; name: string; message: string | null; sender: string; criteria: string; trigger: string; limit: number | null; sharedLimit?: boolean; category?: string; priority?: number | null; cooldown?: string; limitLabel?: string };
 export type Connections = { support: Connection | null; blast: Connection | null };
 
-export function BlastSender({ sender, connections }: { sender: string; connections?: Connections }) {
-    if (sender === "both") return <span className="flex flex-col gap-1"><BlastSender sender="blast" connections={connections} /><BlastSender sender="support" connections={connections} /></span>;
+export function BlastSender({ sender, connections, inline = false }: { sender: string; connections?: Connections; inline?: boolean }) {
+    if (sender === "both") return <span className={inline ? "inline-flex items-center gap-3 whitespace-nowrap" : "flex flex-col gap-1"}><BlastSender sender="blast" connections={connections} /><BlastSender sender="support" connections={connections} /></span>;
     const label = sender === "blast" ? "Blast" : "Suporte";
     if (!connections) return <span className="whitespace-nowrap">{label}</span>;
 
@@ -55,7 +55,8 @@ export default function BlastAutomation({ automations, connections, loading, gro
         return <section className={className} aria-label={group.label}>
             <button {...disclosure.triggerProps} className="mb-3 flex w-full cursor-pointer items-center gap-2 rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-white px-4 py-3 text-left text-sm panel-type-sm font-semibold panel-weight-medium">
                 <CollapsibleChevron expanded={disclosure.expanded} size="sm" />
-                <span className="min-w-0 flex-1"><span className="block">{group.label} <span className="ml-1 text-xs font-normal text-gray-500">({automations.length})</span></span>{(group.description || group.sender) && <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-normal leading-5 text-gray-600 panel-text-secondary">{group.description && <span>{group.description}</span>}{group.sender && <span className="inline-flex items-center gap-1.5">Remetente: <BlastSender sender={group.sender} connections={connections} /></span>}</span>}</span>
+                <span className="min-w-0 flex-1"><span className="block">{group.label} <span className="ml-1 text-xs font-normal text-gray-500">({automations.length})</span></span>{group.description && <span className="mt-1 block text-xs font-normal leading-5 text-gray-600 panel-text-secondary">{group.description}</span>}</span>
+                {group.sender && <span className="ml-auto shrink-0 text-xs font-normal text-gray-600 panel-text-secondary"><BlastSender sender={group.sender} connections={connections} inline /></span>}
             </button>
             <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded}>
                 {table}
