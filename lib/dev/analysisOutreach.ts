@@ -5,6 +5,8 @@ import { ACTIVE_PLUS_FOR_ACCOUNT } from "./plusChurn";
 // Customer-facing copy approved; automatic outreach must not run in staging.
 export const ANALYSIS_OUTREACH_APPROVED = true;
 export const ANALYSIS_OUTREACH_MIN_CENTS = 15_000;
+// Rollout boundary: exclude analyses initiated before the approved outreach commit.
+export const ANALYSIS_OUTREACH_START_AT = "2026-12-02T16:26:31Z";
 const LOW_POTENTIAL_ALERT_PREFIX = "analysis-outreach:low-potential:";
 
 export function isAnalysisOutreachEnabled() {
@@ -39,6 +41,8 @@ export async function getAnalysisOutreachCandidates(runId: string | null = null)
         JOIN public.restaurants r ON r.id=v.restaurant_id
         LEFT JOIN auth.users u ON u.id=r.user_id
         WHERE v.kind='analysis' AND v.status='completed'
+          AND v.created_at > $3::timestamptz
+          AND v.finished_at > $3::timestamptz
           AND v.finished_at >= NOW()-INTERVAL '28 days'
           AND v.result->>'detached_at' IS NULL
           AND v.result->'report'->>'status'='complete'
@@ -71,7 +75,7 @@ export async function getAnalysisOutreachCandidates(runId: string | null = null)
                 AND newer.result->'report'->>'status'='complete' AND newer.finished_at>v.finished_at
           )
         ORDER BY v.finished_at,v.id LIMIT 10
-    `, [runId, LOW_POTENTIAL_ALERT_PREFIX]);
+    `, [runId, LOW_POTENTIAL_ALERT_PREFIX, ANALYSIS_OUTREACH_START_AT]);
     return rows;
 }
 
@@ -146,7 +150,8 @@ WITH latest AS (
     SELECT DISTINCT ON (v.restaurant_id) v.id AS run_id, v.restaurant_id, v.finished_at, v.result
     FROM public.ia_vendas_runs v
     WHERE v.kind='analysis' AND v.status='completed'
-      AND v.finished_at IS NOT NULL AND v.finished_at <= NOW()
+      AND v.created_at > $4::timestamptz
+      AND v.finished_at > $4::timestamptz AND v.finished_at <= NOW()
       AND v.result->>'detached_at' IS NULL AND v.result->'report'->>'status'='complete'
     ORDER BY v.restaurant_id, v.finished_at DESC, v.id DESC
 ), contacts AS (
@@ -210,6 +215,6 @@ WHERE ($3::uuid IS NULL OR campaign_id=$3)
   AND ($3::uuid IS NOT NULL OR NOT EXISTS(SELECT 1 FROM support_blast_campaigns c WHERE c.id=ranked.campaign_id))
 ORDER BY first_contact DESC, finished_at DESC, run_id DESC
 LIMIT 10
-    `, [SALES_POTENTIAL_BLAST_MESSAGE, SALES_POTENTIAL_BLAST_MIN_CENTS, campaignId]);
+    `, [SALES_POTENTIAL_BLAST_MESSAGE, SALES_POTENTIAL_BLAST_MIN_CENTS, campaignId, ANALYSIS_OUTREACH_START_AT]);
     return rows;
 }
