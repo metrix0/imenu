@@ -2,6 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const MENU_IMAGE_MAX_DIMENSION = 800;
 
+export function getCenteredMenuImageCrop(width: number, height: number) {
+    const size = Math.min(width, height);
+    return { left: Math.floor((width - size) / 2), top: Math.floor((height - size) / 2), size };
+}
+
 export const MENU_IMAGE_PREFIX = "menu-images";
 export const MENU_GALLERY_IMAGE_PREFIX = "menu-gallery";
 

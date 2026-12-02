@@ -42,12 +42,12 @@ it("stores a normalized WebP photo once for products sharing the source image", 
     expect(upload).toHaveBeenCalledTimes(1);
     const [key, bytes, options] = upload.mock.calls[0];
     expect(key).toMatch(/^menu-images\/test-restaurant\/[0-9a-f]{64}\.webp$/);
-    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 800, height: 533 });
+    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 533, height: 533 });
     expect(options).toMatchObject({ contentType: "image/webp", upsert: false });
     expect(items.map(product => product.image_path)).toEqual([key, key, null, null, null]);
 });
 
-it.each(["image/jpeg", "application/pdf"])("stores the whole %s as the product photo", async mimeType => {
+it.each(["image/jpeg", "application/pdf"])("stores the centered square of %s as the product photo", async mimeType => {
     const jpeg = await sharp({ create: { width: 900, height: 600, channels: 3, background: "#802808" } })
         .jpeg().toBuffer();
     const { before, after } = menuPhotoPdfParts(900, 600, jpeg.length);
@@ -60,7 +60,7 @@ it.each(["image/jpeg", "application/pdf"])("stores the whole %s as the product p
     expect(upload).toHaveBeenCalledTimes(1);
     const [key, bytes] = upload.mock.calls[0];
     expect(key).toBe(path);
-    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 800, height: mimeType === "application/pdf" ? 532 : 533 });
+    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: mimeType === "application/pdf" ? 532 : 533, height: mimeType === "application/pdf" ? 532 : 533 });
 });
 
 it("keeps an item without a corrupt photo and reuses an existing identical photo", async () => {

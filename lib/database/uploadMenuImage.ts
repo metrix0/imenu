@@ -1,6 +1,6 @@
 // lib/uploadMenuImage.ts
 import { supabase } from "@/lib/database/supabaseClient";
-import { MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_MAX_DIMENSION, MENU_IMAGE_PREFIX } from "@/lib/menu/itemImages";
+import { getCenteredMenuImageCrop, MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_MAX_DIMENSION, MENU_IMAGE_PREFIX } from "@/lib/menu/itemImages";
 
 async function compressMenuImage(file: File): Promise<Blob> {
     const imageBitmap = await createImageBitmap(file);
@@ -12,17 +12,19 @@ async function compressMenuImage(file: File): Promise<Blob> {
         1
     );
 
-    const width = Math.round(imageBitmap.width * scale);
-    const height = Math.round(imageBitmap.height * scale);
+    const width = Math.max(1, Math.round(imageBitmap.width * scale));
+    const height = Math.max(1, Math.round(imageBitmap.height * scale));
+    const { left, top, size } = getCenteredMenuImageCrop(width, height);
 
     const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = size;
+    canvas.height = size;
 
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Could not create canvas context");
 
-    ctx.drawImage(imageBitmap, 0, 0, width, height);
+    ctx.drawImage(imageBitmap, -left, -top, width, height);
+    imageBitmap.close();
 
     return new Promise((resolve, reject) => {
         canvas.toBlob(
@@ -36,7 +38,7 @@ async function compressMenuImage(file: File): Promise<Blob> {
                 // Use JPEG instead, filling transparency with white.
                 ctx.globalCompositeOperation = "destination-over";
                 ctx.fillStyle = "#fff";
-                ctx.fillRect(0, 0, width, height);
+                ctx.fillRect(0, 0, size, size);
 
                 canvas.toBlob(
                     (jpegBlob) => {

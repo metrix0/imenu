@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import sharp from "sharp";
-import { MENU_IMAGE_MAX_DIMENSION } from "@/lib/menu/itemImages";
+import { compressProductImage } from "@/lib/menu/compressProductImage";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { query, withTransaction } from "@/lib/database/sql";
 import { LIMITS, PRIVATE_BUCKET } from "./config";
@@ -9,11 +9,6 @@ import { SalesError } from "./types";
 export type GeneratedImageProfile = "item" | "logo" | "banner";
 
 const generatedProfiles = {
-  item: {
-    maxWidth: MENU_IMAGE_MAX_DIMENSION,
-    maxHeight: MENU_IMAGE_MAX_DIMENSION,
-    quality: 80,
-  },
   logo: {
     maxWidth: 640,
     maxHeight: 640,
@@ -35,17 +30,7 @@ export async function compressGeneratedImage(
   profile: GeneratedImageProfile,
 ) {
   if (profile === "item") {
-    const config = generatedProfiles.item;
-    return sharp(bytes, { limitInputPixels: 40_000_000 })
-      .rotate()
-      .resize({
-        width: config.maxWidth,
-        height: config.maxHeight,
-        fit: "inside",
-        withoutEnlargement: true,
-      })
-      .webp({ quality: config.quality })
-      .toBuffer();
+    return compressProductImage(sharp(bytes, { limitInputPixels: 40_000_000 }));
   }
 
   const config =
