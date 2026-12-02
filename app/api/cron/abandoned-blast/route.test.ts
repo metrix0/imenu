@@ -25,7 +25,7 @@ beforeEach(() => {
         if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: 0 }] };
         if (sql.includes("WITH first_month AS")) return { rows: [] };
         if (sql.includes("SELECT DISTINCT phone FROM support_blast_recipients")) {
-            return { rows: params[3] === 10 ? [{ phone }] : [] };
+            return { rows: params[3] === 60 ? [{ phone }] : [] };
         }
         if (sql.includes("completed AS (")) {
             return { rows: [{ account_id: "account-1", restaurant_name: "Loja", owner_phone: phone, has_plus: false }] };
@@ -41,7 +41,7 @@ afterEach(() => {
     jest.clearAllMocks();
 });
 
-test("recovery checks the 10-day cooldown in both history sources only within the recovery group", async () => {
+test("recovery checks the 60-day cooldown in both history sources only within the recovery group", async () => {
     const response = await GET(request());
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
@@ -66,7 +66,7 @@ test("recovery checks the 10-day cooldown in both history sources only within th
 test.each([
     ["single_day", SINGLE_ORDER_DAY_RECOVERY_MESSAGE, "per_restaurant AS ("],
     ["no_first_order", NO_FIRST_ORDER_RECOVERY_MESSAGE, "r.onboarding_completed_at >= clock.as_of"],
-] as const)("recovery %s shares the 10-day group cooldown", async (_kind, template, candidateSql) => {
+] as const)("recovery %s shares the 60-day group cooldown", async (_kind, template, candidateSql) => {
     let previouslyBlasted = true;
     mockQuery.mockImplementation(async (sql: string, params: unknown[] = []) => {
         if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: 0 }] };

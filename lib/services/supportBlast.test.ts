@@ -3,7 +3,7 @@ import { createSupportBlast, processSupportBlastQueue, hasRecentGroupBlast } fro
 import { query, withTransaction } from "@/lib/database/sql";
 import { checkWahaPhoneExists, sendWahaImage, sendWahaText } from "@/lib/services/wahaClient";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
-import { PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_MESSAGES, RECOVERY_COOLDOWN_DAYS } from "@/lib/dev/abandonedBlast";
+import { PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { ANALYSIS_OUTREACH_MESSAGE } from '@/lib/dev/analysisOutreach';
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE } from '@/lib/dev/plusCheckoutRecovery';
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
@@ -23,7 +23,7 @@ beforeEach(() => {
     jest.clearAllMocks();
 });
 
-test("dispatch applies the 10-day cooldown only within recovery", async () => {
+test("dispatch applies the 60-day cooldown only within recovery", async () => {
     let claimCount = 0;
     (query as jest.Mock).mockImplementation(async (sql: string, params: unknown[] = []) => {
         if (sql.includes("WITH claimed AS")) {
@@ -52,7 +52,7 @@ test("dispatch applies the 10-day cooldown only within recovery", async () => {
             return { rows: [{ eligible: 1 }], rowCount: 1 };
         }
         if (sql.includes("SELECT 1 FROM whatsapp_outbound_messages")) {
-            expect(params.slice(3)).toEqual(["recovery", RECOVERY_MESSAGES, RECOVERY_COOLDOWN_DAYS]);
+            expect(params.slice(3)).toEqual(["recovery", RECOVERY_MESSAGES, 60]);
             expect(sql).toContain("WHERE message = ANY($5::text[])");
             expect(sql).toContain("ELSE campaign_id IN (SELECT id FROM group_campaigns)");
             expect(sql).toContain("OR split_part(dedupe_key, ':', 4) IN (SELECT id::text FROM group_campaigns)");

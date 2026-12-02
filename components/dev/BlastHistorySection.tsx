@@ -14,7 +14,7 @@ import { formatDateTime } from "@/lib/dev/dashboardFormat";
 import { formatPhone } from "@/lib/dev/supportView";
 import BlastAutomation, { BlastSender, type Automation, type Connections } from "./BlastAutomation";
 import { RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS } from "@/lib/dev/abandonedBlast";
-import { PLUS_FEEDBACK_DAILY_LIMIT, PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
+import { PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
 
 import { MANUAL_BLAST_COOLDOWN_DAYS } from "@/lib/dev/supportBulk";
 
@@ -26,11 +26,11 @@ type Data = PageData<Group> & { automations: Automation[] };
 const empty = <T,>(): PageData<T> => ({ rows: [], total: 0, page: 0, pageCount: 1 });
 const compactButton = "!min-h-8 !px-3 !py-1.5 whitespace-nowrap";
 const automationGroups = [
-    { id: "recovery", label: "Recuperação e ativação", description: `${RECOVERY_DAILY_LIMIT}/dia (1–3) · Intervalo do grupo: ${RECOVERY_COOLDOWN_DAYS} dias` },
-    { id: "plus", label: "iMenu Plus", description: `Feedback: ${PLUS_FEEDBACK_DAILY_LIMIT}/dia · Intervalo das campanhas: ${PLUS_OUTREACH_COOLDOWN_DAYS} dias` },
-    { id: "payouts", label: "Repasses" },
-    { id: "support", label: "Suporte" },
-    { id: "manual", label: "Campanhas manuais", description: `Intervalo opcional: ${MANUAL_BLAST_COOLDOWN_DAYS} dias` },
+    { id: "recovery", label: "Recuperação e ativação", description: `Limite: ${RECOVERY_DAILY_LIMIT}/dia. Intervalo: ${RECOVERY_COOLDOWN_DAYS} dias` },
+    { id: "plus", label: "iMenu Plus", description: `Limite: ∞. Intervalo: ${PLUS_OUTREACH_COOLDOWN_DAYS} dias (campanhas)` },
+    { id: "payouts", label: "Repasses", description: "Limite: ∞. Intervalo: —" },
+    { id: "support", label: "Suporte", description: "Limite: 1/execução. Intervalo: —" },
+    { id: "manual", label: "Campanhas manuais", description: `Limite: Configurável. Intervalo: ${MANUAL_BLAST_COOLDOWN_DAYS} dias (opcional)` },
 ] as const;
 
 function groupLabel(row: Group) {
