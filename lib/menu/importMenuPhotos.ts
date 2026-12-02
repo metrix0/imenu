@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
+import { MENU_IMAGE_MAX_DIMENSION } from "@/lib/menu/itemImages";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { downloadPublicMenuPhoto, type MenuPhoto } from "@/lib/menu/readPublicMenuLink";
 
@@ -33,7 +34,7 @@ async function storeMenuPhoto(
 
 function optimizeMenuPhoto(bytes: Buffer) {
     return sharp(bytes, { limitInputPixels: 40_000_000 })
-        .rotate().resize(500, 500, { fit: "inside", withoutEnlargement: true })
+        .rotate().resize(MENU_IMAGE_MAX_DIMENSION, MENU_IMAGE_MAX_DIMENSION, { fit: "inside", withoutEnlargement: true })
         .webp({ quality: 80 }).toBuffer();
 }
 
@@ -48,7 +49,7 @@ async function renderSinglePhotoPdf(bytes: Buffer): Promise<Buffer> {
             const { originalWidth, originalHeight } = page.getOriginalSize();
             const longestSide = Math.max(originalWidth, originalHeight);
             if (!Number.isFinite(longestSide) || longestSide <= 0) throw new Error("Tamanho da página do PDF inválido.");
-            const scale = 500 / longestSide;
+            const scale = MENU_IMAGE_MAX_DIMENSION / longestSide;
             const { data, width, height } = await page.render({ scale, colorSpace: "RGBA" });
             return await sharp(data, { raw: { width, height, channels: 4 } })
                 .webp({ quality: 80 }).toBuffer();

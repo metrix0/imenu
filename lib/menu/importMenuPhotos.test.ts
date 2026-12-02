@@ -42,7 +42,7 @@ it("stores a normalized WebP photo once for products sharing the source image", 
     expect(upload).toHaveBeenCalledTimes(1);
     const [key, bytes, options] = upload.mock.calls[0];
     expect(key).toMatch(/^menu-images\/test-restaurant\/[0-9a-f]{64}\.webp$/);
-    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 500, height: 333 });
+    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 800, height: 533 });
     expect(options).toMatchObject({ contentType: "image/webp", upsert: false });
     expect(items.map(product => product.image_path)).toEqual([key, key, null, null, null]);
 });
@@ -60,7 +60,7 @@ it.each(["image/jpeg", "application/pdf"])("stores the whole %s as the product p
     expect(upload).toHaveBeenCalledTimes(1);
     const [key, bytes] = upload.mock.calls[0];
     expect(key).toBe(path);
-    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 500, height: 333 });
+    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 800, height: mimeType === "application/pdf" ? 532 : 533 });
 });
 
 it("keeps an item without a corrupt photo and reuses an existing identical photo", async () => {

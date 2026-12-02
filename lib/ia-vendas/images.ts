@@ -209,7 +209,7 @@ export async function previewImage(
       n: 1,
       quality: "low" as const,
       // GPT Image supports custom dimensions; 816px is the smallest valid
-      // square that still exceeds the final 500/640px product/logo sizes.
+      // square that still exceeds the final 800/640px product/logo sizes.
       size: generationSize as never,
     };
   let saved: Awaited<ReturnType<typeof saveFile>>;

@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import sharp from "sharp";
+import { MENU_IMAGE_MAX_DIMENSION } from "@/lib/menu/itemImages";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { query, withTransaction } from "@/lib/database/sql";
 import { LIMITS, PRIVATE_BUCKET } from "./config";
@@ -9,8 +10,8 @@ export type GeneratedImageProfile = "item" | "logo" | "banner";
 
 const generatedProfiles = {
   item: {
-    maxWidth: 500,
-    maxHeight: 500,
+    maxWidth: MENU_IMAGE_MAX_DIMENSION,
+    maxHeight: MENU_IMAGE_MAX_DIMENSION,
     quality: 80,
   },
   logo: {

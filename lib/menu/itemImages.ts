@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+export const MENU_IMAGE_MAX_DIMENSION = 800;
+
 export const MENU_IMAGE_PREFIX = "menu-images";
 export const MENU_GALLERY_IMAGE_PREFIX = "menu-gallery";
 

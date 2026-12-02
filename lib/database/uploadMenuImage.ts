@@ -1,11 +1,11 @@
 // lib/uploadMenuImage.ts
 import { supabase } from "@/lib/database/supabaseClient";
-import { MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_PREFIX } from "@/lib/menu/itemImages";
+import { MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_MAX_DIMENSION, MENU_IMAGE_PREFIX } from "@/lib/menu/itemImages";
 
-async function compressMenuImage500(file: File): Promise<Blob> {
+async function compressMenuImage(file: File): Promise<Blob> {
     const imageBitmap = await createImageBitmap(file);
 
-    const maxSize = 500;
+    const maxSize = MENU_IMAGE_MAX_DIMENSION;
     const scale = Math.min(
         maxSize / imageBitmap.width,
         maxSize / imageBitmap.height,
@@ -73,7 +73,7 @@ export async function uploadMenuImage(
     restaurantId?: string | null,
     prefix: typeof MENU_IMAGE_PREFIX | typeof MENU_GALLERY_IMAGE_PREFIX = MENU_IMAGE_PREFIX,
 ): Promise<string> {
-    const imageBlob = await compressMenuImage500(file);
+    const imageBlob = await compressMenuImage(file);
     return storeMenuImage(imageBlob, file.name, restaurantId, prefix);
 }
 
