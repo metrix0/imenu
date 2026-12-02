@@ -30,7 +30,7 @@ export default function BlastAutomation({ automations, connections, loading, gro
     automations: readonly Automation[];
     connections?: Connections;
     loading?: boolean;
-    group?: { label: string; description?: string; open: boolean; onOpenChange: (open: boolean) => void };
+    group?: { label: string; description?: string; sender?: string; open: boolean; onOpenChange: (open: boolean) => void };
 }) {
     const [page, setPage] = useState(0);
     const disclosure = useCollapsible(group);
@@ -46,7 +46,7 @@ export default function BlastAutomation({ automations, connections, loading, gro
         { key: "name", label: "Blast", className: "min-w-[180px] align-top", render: row => <p className="font-medium">{row.name}</p> },
         { key: "criteria", label: "Critérios", className: "min-w-[210px] align-top", render: row => <p className="max-w-80 text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.criteria}</p> },
         { key: "trigger", label: "Gatilho / envio", className: "min-w-[160px] align-top", render: row => <span className="text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.trigger}</span> },
-        { key: "limit", label: "Limites / intervalo", className: "min-w-[180px] align-top", render: row => <div className="space-y-1"><p className="font-medium">{row.limitLabel ?? (row.limit === null ? <span title="Sem teto diário global">∞</span> : `${row.limit}/dia${row.sharedLimit ? " (compartilhado)" : ""}`)}</p><p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">{row.cooldown}</p></div> },
+        { key: "limit", label: "Limite", className: "min-w-[180px] align-top", render: row => <div className="space-y-1"><p className="font-medium">{row.limitLabel ?? (row.limit === null ? <span title="Sem teto diário global">∞</span> : `${row.limit}/dia${row.sharedLimit ? " (compartilhado)" : ""}`)}</p><p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">{row.cooldown}</p></div> },
         { key: "message", label: "Mensagem", className: "min-w-[130px] align-top", render: row => row.message ? <details><summary className="cursor-pointer text-xs font-medium text-gray-600">Ver mensagem</summary><p className={`${styles.blastMessage} mt-2 min-w-[180px] text-xs leading-5`}>{row.message}</p></details> : <span className="text-xs text-gray-600">{row.id === "manual" ? "Definida no envio" : row.id === "followup" ? "Gerada pela IA" : "Sem histórico disponível"}</span> },
         { key: "sender", label: "Remetente", className: "min-w-[110px] align-top", render: row => <BlastSender sender={row.sender} connections={connections} /> },
     ]} />;
@@ -55,7 +55,7 @@ export default function BlastAutomation({ automations, connections, loading, gro
         return <section className={className} aria-label={group.label}>
             <button {...disclosure.triggerProps} className="mb-3 flex w-full cursor-pointer items-center gap-2 rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-white px-4 py-3 text-left text-sm panel-type-sm font-semibold panel-weight-medium">
                 <CollapsibleChevron expanded={disclosure.expanded} size="sm" />
-                <span className="min-w-0 flex-1"><span className="block">{group.label} <span className="ml-1 text-xs font-normal text-gray-500">({automations.length})</span></span>{group.description && <span className="mt-1 block text-xs font-normal leading-5 text-gray-600 panel-text-secondary">{group.description}</span>}</span>
+                <span className="min-w-0 flex-1"><span className="block">{group.label} <span className="ml-1 text-xs font-normal text-gray-500">({automations.length})</span></span>{(group.description || group.sender) && <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-normal leading-5 text-gray-600 panel-text-secondary">{group.description && <span>{group.description}</span>}{group.sender && <span className="inline-flex items-center gap-1.5">Remetente: <BlastSender sender={group.sender} connections={connections} /></span>}</span>}</span>
             </button>
             <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded}>
                 {table}

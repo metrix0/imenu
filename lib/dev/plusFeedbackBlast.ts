@@ -1,4 +1,3 @@
-export const PLUS_FEEDBACK_DAILY_LIMIT = 5;
 export const PLUS_OUTREACH_COOLDOWN_DAYS = 7;
 
 const firstMonthFeedbackBody = `O {{Nome Restaurante}} adquiriu o Plus há algumas semanas, agradecemos a confiança! Queria saber como tem sido sua experiência até agora.
@@ -19,6 +18,6 @@ export const PLUS_FEEDBACK_BLAST = {
     message: PLUS_FIRST_MONTH_FEEDBACK_MESSAGE,
     criteria: "Pede feedback 7 dias antes do vencimento ou da primeira renovação do Plus · Pix primeiro",
     trigger: "Cron diário às 19:00 (São Paulo)",
-    limit: PLUS_FEEDBACK_DAILY_LIMIT,
+    limit: null,
     category: "churn",
 } as const;

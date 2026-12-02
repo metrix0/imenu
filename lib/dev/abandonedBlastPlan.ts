@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { CHURN_BLAST_AUTOMATIONS, ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES } from "@/lib/dev/abandonedBlast";
-import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT } from "@/lib/dev/plusFeedbackBlast";
+import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "@/lib/dev/plusFeedbackBlast";
 import { query } from "@/lib/database/sql";
 import { normalizeBlastPhone } from "@/lib/services/supportBlast";
 import { ACTIVE_PLUS_FOR_ACCOUNT, PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "./plusChurn";
@@ -92,8 +92,8 @@ export async function getFirstMonthFeedbackRecipients(day: string) {
             ORDER BY pix_first DESC, current_period_ends_at, activated_at, addon_id
         `),
     ]);
-    const remaining = Math.max(0, PLUS_FEEDBACK_DAILY_LIMIT - Number(prior.rows[0]?.total || 0));
-    if (!remaining || !candidates.rows.length) return [];
+    // The daily campaign ID is immutable; retries must not recreate its recipients.
+    if (Number(prior.rows[0]?.total || 0) > 0 || !candidates.rows.length) return [];
 
     const unique = new Set<string>();
     const eligible = candidates.rows.flatMap(row => {
@@ -112,7 +112,7 @@ export async function getFirstMonthFeedbackRecipients(day: string) {
         [PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, eligible.map(row => row.phone)]
     );
     const alreadyContacted = new Set(priorFeedback.rows.map(row => row.phone));
-    const selected = eligible.filter(row => !alreadyContacted.has(row.phone)).slice(0, remaining);
+    const selected = eligible.filter(row => !alreadyContacted.has(row.phone));
     return selected;
 }
 
@@ -273,9 +273,12 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
     const uniquePhones = new Set<string>();
     const recipients = ranked.flatMap(row => {
         const phone = normalizeBlastPhone(row.owner_phone || "");
-        if (!phone || seenAccounts.has(row.account_id) || uniquePhones.has(phone)) return [];
-        seenAccounts.add(row.account_id);
-        uniquePhones.add(phone);
+        const group = row.kind === "abandoned_plus" ? "plus-lifecycle" : "recovery";
+        const accountKey = group + ":" + row.account_id;
+        const phoneKey = group + ":" + phone;
+        if (!phone || seenAccounts.has(accountKey) || uniquePhones.has(phoneKey)) return [];
+        seenAccounts.add(accountKey);
+        uniquePhones.add(phoneKey);
         return [{ kind: row.kind, accountId: row.account_id, phone, message: row.template.replaceAll("{{Nome Restaurante}}", row.restaurant_name) }];
     });
     if (!recipients.length) {
@@ -283,7 +286,8 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
     }
 
     // Only recovery-group history blocks recovery campaigns.
-    const existing = await query<{ phone: string }>(
+    const recoveryRecipients = recipients.filter(row => row.kind !== "abandoned_plus");
+    const existing = recoveryRecipients.length ? await query<{ phone: string }>(
         `WITH recovery_campaigns AS (
              SELECT id FROM support_blast_campaigns WHERE message = ANY($3::text[])
          )
@@ -299,13 +303,12 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
          FROM whatsapp_outbound_messages
          WHERE chat_id = ANY($2::text[])
            AND dedupe_key LIKE 'support:bulk:%'
-           AND (dedupe_key LIKE 'support:bulk:abandoned:%'
-                OR split_part(dedupe_key, ':', 4) IN (SELECT id::text FROM recovery_campaigns))
+           AND split_part(dedupe_key, ':', 4) IN (SELECT id::text FROM recovery_campaigns)
            AND status = 'sent'
            AND updated_at >= NOW() - ($4::int * INTERVAL '1 day')`,
-        [recipients.map(r => r.phone), recipients.map(r => r.phone + "@c.us"),
+        [recoveryRecipients.map(r => r.phone), recoveryRecipients.map(r => r.phone + "@c.us"),
             RECOVERY_MESSAGES, RECOVERY_COOLDOWN_DAYS]
-    );
+    ) : { rows: [] };
     const blocked = new Set(existing.rows.map(row => row.phone));
     // Shared daily quota excludes Plus expiry recovery.
     // Include legacy campaign IDs so a mid-day release cannot double the quota.
@@ -315,7 +318,7 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
         [campaignIds]
     );
     const remaining = Math.max(0, RECOVERY_DAILY_LIMIT - Number(prior.rows[0]?.total || 0));
-    const eligibleRecipients = recipients.filter(recipient => !blocked.has(recipient.phone));
+    const eligibleRecipients = recipients.filter(recipient => recipient.kind === "abandoned_plus" || !blocked.has(recipient.phone));
     const sendable = [
         ...eligibleRecipients.filter(recipient => recipient.kind === "abandoned_plus"),
         ...eligibleRecipients.filter(recipient => recipient.kind !== "abandoned_plus").slice(0, remaining),

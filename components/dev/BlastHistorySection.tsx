@@ -26,11 +26,12 @@ type Data = PageData<Group> & { automations: Automation[] };
 const empty = <T,>(): PageData<T> => ({ rows: [], total: 0, page: 0, pageCount: 1 });
 const compactButton = "!min-h-8 !px-3 !py-1.5 whitespace-nowrap";
 const automationGroups = [
-    { id: "recovery", label: "Recuperação e ativação", description: `Limite: ${RECOVERY_DAILY_LIMIT}/dia. Intervalo: ${RECOVERY_COOLDOWN_DAYS} dias` },
-    { id: "plus", label: "iMenu Plus", description: `Limite: ∞. Intervalo: ${PLUS_OUTREACH_COOLDOWN_DAYS} dias (campanhas)` },
-    { id: "payouts", label: "Repasses", description: "Limite: ∞. Intervalo: —" },
-    { id: "support", label: "Suporte", description: "Limite: 1/execução. Intervalo: —" },
-    { id: "manual", label: "Campanhas manuais", description: `Limite: Configurável. Intervalo: ${MANUAL_BLAST_COOLDOWN_DAYS} dias (opcional)` },
+    { id: "recovery", label: "Recuperação e ativação", sender: "blast", description: `Limite: ${RECOVERY_DAILY_LIMIT}/dia. Intervalo: ${RECOVERY_COOLDOWN_DAYS} dias` },
+    { id: "plus-lifecycle", label: "iMenu Plus", sender: "both", description: "Limite: ∞" },
+    { id: "plus", label: "Conversão iMenu Plus", sender: "support", description: `Limite: ∞. Intervalo: ${PLUS_OUTREACH_COOLDOWN_DAYS} dias` },
+    { id: "payouts", label: "Repasses", sender: "blast", description: "Limite: ∞" },
+    { id: "support", label: "Suporte", sender: "support", description: "Limite: 1/execução" },
+    { id: "manual", label: "Campanhas manuais", sender: "both", description: `Limite: Configurável. Intervalo: ${MANUAL_BLAST_COOLDOWN_DAYS} dias (opcional)` },
 ] as const;
 
 function groupLabel(row: Group) {
@@ -90,7 +91,7 @@ export default function BlastHistorySection({ refreshKey = 0, connections }: { r
             <h2>Regras, grupos e prioridades</h2>
             <div className="space-y-3">
                 {automationGroups.map(group => <BlastAutomation key={group.id} automations={(data?.automations ?? []).filter(row => row.category === group.id)} connections={connections} loading={loading && !data} group={{
-                    label: group.label, description: "description" in group ? group.description : undefined, open: openAutomationGroups.includes(group.id),
+                    label: group.label, description: group.description, sender: group.sender, open: openAutomationGroups.includes(group.id),
                     onOpenChange: open => setOpenAutomationGroups(current => open ? [...current.filter(id => id !== group.id), group.id] : current.filter(id => id !== group.id)),
                 }} />)}
             </div>

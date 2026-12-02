@@ -2,9 +2,9 @@ import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { randomUUID } from "node:crypto";
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutRecoveryCampaignId, getCheckoutRecoveryCandidates, getFreeCheckoutRestaurants, isCheckoutRecoveryEnabled, isCheckoutRecoveryReady, type CheckoutRecoveryCandidate } from "@/lib/dev/plusCheckoutRecovery";
 import { ANALYSIS_OUTREACH_MESSAGE, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
-import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES } from "@/lib/dev/abandonedBlast";
+import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES, PLUS_CHURN_MESSAGES, ABANDONED_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { ACTIVE_PLUS_FOR_ACCOUNT, PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "@/lib/dev/plusChurn";
-import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT, PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
+import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
 import { MANUAL_BLAST_COOLDOWN_DAYS } from "@/lib/dev/supportBulk";
 import { query, withTransaction } from "@/lib/database/sql";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
@@ -18,9 +18,10 @@ import {
 export type BlastRecipientInput = { phone: string; message: string };
 
 const PLUS_OUTREACH_MESSAGES = [
-    ...PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE,
+    ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE,
 ];
-const AUTOMATIC_GROUP_MESSAGES = [...RECOVERY_MESSAGES, ...PLUS_OUTREACH_MESSAGES];
+const PLUS_LIFECYCLE_MESSAGES = [...PLUS_CHURN_MESSAGES, ...PLUS_FIRST_MONTH_FEEDBACK_MESSAGES];
+const AUTOMATIC_GROUP_MESSAGES = [...RECOVERY_MESSAGES, ...PLUS_OUTREACH_MESSAGES, ...PLUS_LIFECYCLE_MESSAGES];
 
 export type BlastCooldownGroup = "recovery" | "plus" | "manual";
 
@@ -38,8 +39,7 @@ export async function hasRecentGroupBlast(group: BlastCooldownGroup, phone: stri
           AND CASE WHEN $4 = 'manual' THEN
               dedupe_key NOT LIKE 'support:bulk:abandoned:%'
               AND split_part(dedupe_key, ':', 4) NOT IN (SELECT id::text FROM group_campaigns)
-              ELSE ($4 = 'recovery' AND dedupe_key LIKE 'support:bulk:abandoned:%')
-              OR split_part(dedupe_key, ':', 4) IN (SELECT id::text FROM group_campaigns)
+              ELSE split_part(dedupe_key, ':', 4) IN (SELECT id::text FROM group_campaigns)
           END
           AND status = 'sent'
           AND updated_at >= NOW() - ($6::int * INTERVAL '1 day')
@@ -65,8 +65,7 @@ export async function hasRecentGroupBlast(group: BlastCooldownGroup, phone: stri
     return Boolean(recent.rowCount);
 }
 
-// Plus expiry recovery remains subject to expiry, hours and cooldowns, but not the shared quota.
-const CAPPED_RECOVERY_MESSAGES = RECOVERY_MESSAGES.filter(message => !PLUS_EXPIRY_BLAST_MESSAGES.includes(message));
+// Plus lifecycle events have no campaign cap or cooldown; keep their event eligibility and deduplication.
 
 export function normalizeBlastPhone(value: string): string | null {
     let digits = String(value || "").replace(/\D/g, "");
@@ -91,8 +90,8 @@ export async function createSupportBlast(input: {
         throw new Error("Informe uma mensagem e de 1 a 10.000 destinatários.");
     }
     // Only capped recovery types share the daily quota, regardless of caller cadence.
-    const dailyLimit = input.sender === "blast" && PLUS_EXPIRY_BLAST_MESSAGES.includes(input.message.trim())
-        ? null : input.sender === "blast" && CAPPED_RECOVERY_MESSAGES.includes(input.message.trim())
+    const dailyLimit = PLUS_LIFECYCLE_MESSAGES.includes(input.message.trim())
+        ? null : input.sender === "blast" && RECOVERY_MESSAGES.includes(input.message.trim())
             ? RECOVERY_DAILY_LIMIT : input.dailyLimit;
     if (dailyLimit !== null &&
         (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 10000)) {
@@ -287,7 +286,7 @@ async function expireStaleRecoveryRecipients() {
            AND r.status = 'pending'
            AND (c.created_at AT TIME ZONE 'America/Sao_Paulo')::date
                < (NOW() AT TIME ZONE 'America/Sao_Paulo')::date`,
-        [RECOVERY_MESSAGES]
+        [ABANDONED_MESSAGES]
     );
 }
 
@@ -301,8 +300,8 @@ async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRe
             WHERE c.status = 'running'
               AND r.status = 'pending'
               AND r.scheduled_at <= NOW()
-              AND (c.message <> $5 OR $6::boolean)
-              AND (c.message <> $7 OR (c.sender = 'support' AND c.id = ANY($8::uuid[])))
+              AND (c.message <> $4 OR $5::boolean)
+              AND (c.message <> $6 OR (c.sender = 'support' AND c.id = ANY($7::uuid[])))
               AND (
                 c.sender <> 'blast' OR c.message <> ALL($1::text[])
                 OR (
@@ -312,8 +311,12 @@ async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRe
                     AND (NOW() AT TIME ZONE 'America/Sao_Paulo')::time < TIME '21:00'
                 )
               )
+              AND (c.message <> ALL($3::text[]) OR (
+                (NOW() AT TIME ZONE 'America/Sao_Paulo')::time >= TIME '08:00'
+                AND (NOW() AT TIME ZONE 'America/Sao_Paulo')::time < TIME '21:00'
+              ))
               AND (
-                c.daily_limit IS NULL
+                c.daily_limit IS NULL OR c.message = ANY($3::text[])
                 OR (
                     (NOW() AT TIME ZONE 'America/Sao_Paulo')::time >= TIME '08:00'
                     AND (NOW() AT TIME ZONE 'America/Sao_Paulo')::time < TIME '21:00'
@@ -329,28 +332,19 @@ async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRe
               )
               AND (
                 CASE
-                  WHEN c.message = ANY($9::text[]) THEN (
+                  WHEN c.message = ANY($8::text[]) THEN (
                     SELECT COUNT(*)
                     FROM support_blast_recipients today
                     JOIN support_blast_campaigns counted ON counted.id = today.campaign_id
-                    WHERE counted.message = ANY($9::text[])
+                    WHERE counted.message = ANY($8::text[])
                       AND today.attempted_at >= (
                         (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + TIME '00:00'
                       ) AT TIME ZONE 'America/Sao_Paulo'
                   ) < $2::int
-                  WHEN c.message = ANY($3::text[]) THEN (
-                    SELECT COUNT(*)
-                    FROM support_blast_recipients today
-                    JOIN support_blast_campaigns counted ON counted.id = today.campaign_id
-                    WHERE counted.message = ANY($3::text[])
-                      AND today.attempted_at >= (
-                        (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + TIME '00:00'
-                      ) AT TIME ZONE 'America/Sao_Paulo'
-                  ) < $4::int
                   ELSE TRUE
                 END
               )
-            ORDER BY CASE WHEN c.sender='support' AND c.message=$5 THEN 0 WHEN c.sender='support' AND c.message=$7 THEN 1 ELSE 2 END, r.scheduled_at, r.id
+            ORDER BY CASE WHEN c.sender='support' AND c.message=$4 THEN 0 WHEN c.sender='support' AND c.message=$6 THEN 1 ELSE 2 END, r.scheduled_at, r.id
             LIMIT 1
             FOR UPDATE OF r, c SKIP LOCKED
         )
@@ -360,9 +354,9 @@ async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRe
         WHERE r.id = claimed.id AND c.id = r.campaign_id
         RETURNING r.id, r.campaign_id, r.phone, r.message, c.sender, c.skip_recent, c.message AS campaign_message, c.image_path AS campaign_image_path
         `,
-        [RECOVERY_MESSAGES, RECOVERY_DAILY_LIMIT,
-         PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT,
-         ANALYSIS_OUTREACH_MESSAGE, isAnalysisOutreachEnabled(), PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutReadyIds, CAPPED_RECOVERY_MESSAGES]
+        [ABANDONED_MESSAGES, RECOVERY_DAILY_LIMIT,
+         PLUS_LIFECYCLE_MESSAGES,
+         ANALYSIS_OUTREACH_MESSAGE, isAnalysisOutreachEnabled(), PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutReadyIds, RECOVERY_MESSAGES]
     );
     return result.rows[0] || null;
 }
@@ -501,7 +495,7 @@ LIMIT 1`, [accountIds]);
         }
     }
 
-    const isAbandonedBlast = RECOVERY_MESSAGES.includes(item.campaign_message);
+    const isAbandonedBlast = ABANDONED_MESSAGES.includes(item.campaign_message);
     // Do not send a stale first-month check-in if the subscription has changed.
     if (PLUS_FIRST_MONTH_FEEDBACK_MESSAGES.includes(item.campaign_message)) {
         const stillFirstMonth = await query(
@@ -523,9 +517,10 @@ LIMIT 1`, [accountIds]);
         }
     }
 
-    const cooldownGroup = isAbandonedBlast ? "recovery"
-        : PLUS_OUTREACH_MESSAGES.includes(item.campaign_message) ? "plus" : "manual";
-    if ((cooldownGroup !== "manual" || item.skip_recent) &&
+    const cooldownGroup = RECOVERY_MESSAGES.includes(item.campaign_message) ? "recovery"
+        : PLUS_OUTREACH_MESSAGES.includes(item.campaign_message) ? "plus"
+        : PLUS_LIFECYCLE_MESSAGES.includes(item.campaign_message) ? null : "manual";
+    if (cooldownGroup && (cooldownGroup !== "manual" || item.skip_recent) &&
         await hasRecentGroupBlast(cooldownGroup, phone, restaurantIds)) {
         await finishRecipient(item.id, "skipped_recent", "O contato recebeu um blast recente do mesmo grupo.");
         return "skipped";
