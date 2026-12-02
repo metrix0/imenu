@@ -1,4 +1,5 @@
 import { ANALYSIS_OUTREACH_MESSAGE } from "./analysisOutreach";
+import { PLUS_CHECKOUT_RECOVERY_MESSAGE } from "./plusCheckoutRecovery";
 import {buildExpiryMessage} from "@/lib/services/addonExpiryMessage";
 import { PAYOUT_BLAST_AUTOMATIONS } from "@/lib/services/payoutAutomation";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, CHURN_BLASTS, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS } from "./abandonedBlast";
@@ -35,6 +36,7 @@ export const AUTOMATED_BLASTS = [
         cooldown: "Uma vez por telefone (inclusive tentativas anteriores); bloqueio de blast recente de 7d",
     })),
     {id:"analysis-outreach",name:"Potencial de vendas · Vendas IA",sender:"support",message:ANALYSIS_OUTREACH_MESSAGE,criteria:"Sem Plus · mais de 100 pedidos concluídos em 30 dias · análise auditada · limite inferior ≥ R$ 150 (abaixo: alerta sem alarme)",trigger:"Após análise concluída · fila de campanhas",limit:1,category:"plus",priority:"Alta · antes dos demais envios agendados",cooldown:"Uma tentativa por análise; bloqueio de blast recente de 7d"},
+    {id:"plus-checkout-recovery",name:"Recuperação de checkout Plus",sender:"support",message:PLUS_CHECKOUT_RECOVERY_MESSAGE,criteria:"Free · nunca pagou Plus · último checkout há 1h–7 dias · valida novamente antes do envio",trigger:"A cada 10 min · 08:00–21:00 (São Paulo) · fila de campanhas",limit:1,limitLabel:"1 por loja · fila compartilhada",category:"plus",priority:"Alta · após potencial de vendas; mais recentes primeiro",cooldown:"Uma tentativa por loja; bloqueio de blast recente de 7d"},
     {id:"expiry",name:"Vencimento iMenu Plus · Pix",sender:"support",message:buildExpiryMessage({pix:["ia_plus"],card:[]}),criteria:"Plus Pix · 1 dia antes do fim do período pago",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus",priority:"Fora da fila de campanhas",cooldown:"Uma tentativa por loja/dia; aviso Pix e cartão compartilhado"},
     {id:"expiry-card",name:"Cancelamento iMenu Plus · Cartão",sender:"support",message:buildExpiryMessage({pix:[],card:["ia_plus"]}),criteria:"Cartão cancelado · 1 dia antes do fim do período pago",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus",priority:"Fora da fila de campanhas",cooldown:"Uma tentativa por loja/dia; aviso Pix e cartão compartilhado"},
     {id:"congratulations",name:"Boas-vindas iMenu Plus",sender:"support",message:null,criteria:"Primeiro pagamento do Plus confirmado",trigger:"Confirmação do pagamento · envio direto",limit:null,category:"plus",priority:"Fora da fila de campanhas",cooldown:"Uma tentativa por assinatura"},

@@ -1,5 +1,6 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { randomUUID } from "node:crypto";
+import { PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutRecoveryCampaignId, getCheckoutRecoveryCandidates, getFreeCheckoutRestaurants, isCheckoutRecoveryEnabled, isCheckoutRecoveryReady, type CheckoutRecoveryCandidate } from "@/lib/dev/plusCheckoutRecovery";
 import { ANALYSIS_OUTREACH_MESSAGE, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { ACTIVE_PLUS_FOR_ACCOUNT, PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "@/lib/dev/plusChurn";
@@ -242,7 +243,7 @@ async function expireStaleRecoveryRecipients() {
     );
 }
 
-async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
+async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRecipient | null> {
     const result = await query<ClaimedRecipient>(
         `
         WITH claimed AS (
@@ -253,6 +254,7 @@ async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
               AND r.status = 'pending'
               AND r.scheduled_at <= NOW()
               AND (c.message <> $5 OR $6::boolean)
+              AND (c.message <> $7 OR (c.sender = 'support' AND c.id = ANY($8::uuid[])))
               AND (
                 c.sender <> 'blast' OR c.message <> ALL($1::text[])
                 OR (
@@ -300,7 +302,7 @@ async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
                   ELSE TRUE
                 END
               )
-            ORDER BY CASE WHEN c.sender='support' AND c.message=$5 THEN 0 ELSE 1 END, r.scheduled_at, r.id
+            ORDER BY CASE WHEN c.sender='support' AND c.message=$5 THEN 0 WHEN c.sender='support' AND c.message=$7 THEN 1 ELSE 2 END, r.scheduled_at, r.id
             LIMIT 1
             FOR UPDATE OF r, c SKIP LOCKED
         )
@@ -312,12 +314,12 @@ async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
         `,
         [RECOVERY_MESSAGES, RECOVERY_DAILY_LIMIT,
          PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT,
-         ANALYSIS_OUTREACH_MESSAGE, isAnalysisOutreachEnabled()]
+         ANALYSIS_OUTREACH_MESSAGE, isAnalysisOutreachEnabled(), PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutReadyIds]
     );
     return result.rows[0] || null;
 }
 
-async function sendRecipient(item: ClaimedRecipient): Promise<"sent" | "skipped" | "failed" | "disconnected"> {
+async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, CheckoutRecoveryCandidate>): Promise<"sent" | "skipped" | "failed" | "disconnected"> {
     if (await isSupportContactExcluded({ phone: item.phone })) {
         await finishRecipient(item.id, "skipped_reactivated");
         return "skipped";
@@ -377,6 +379,19 @@ async function sendRecipient(item: ClaimedRecipient): Promise<"sent" | "skipped"
             return "skipped";
         }
         restaurantId = candidate.restaurant_id;
+    }
+
+    const isCheckoutRecovery = item.campaign_message === PLUS_CHECKOUT_RECOVERY_MESSAGE;
+    if (isCheckoutRecovery) {
+        const candidate = checkoutReady.get(item.campaign_id);
+        const [current] = candidate && isCheckoutRecoveryEnabled() && isCheckoutRecoveryReady(candidate.last_open)
+            ? await getFreeCheckoutRestaurants([candidate]) : [];
+        const currentPhone = normalizeBlastPhone(current?.owner_phone || "") ?? normalizeBlastPhone(current?.store_phone || "");
+        if (item.sender !== "support" || !current || currentPhone !== phone || item.message !== PLUS_CHECKOUT_RECOVERY_MESSAGE) {
+            await finishRecipient(item.id, "skipped_reactivated", "Checkout ou destinatário não está mais elegível.");
+            return "skipped";
+        }
+        restaurantId = current.restaurant_id;
     }
 
     // A restaurant that resumed ordering after scheduling must not be contacted.
@@ -589,7 +604,7 @@ LIMIT 1`, [accountIds]);
             } catch (firstError) {
                 // A 500 response may still mean WhatsApp delivered the message.
                 // Never retry abandonment outreach: at-most-once is more important.
-                if (isAbandonedBlast || isAnalysisOutreach || !isWahaHttpErrorStatus(firstError, 500)) {
+                if (isAbandonedBlast || isAnalysisOutreach || isCheckoutRecovery || !isWahaHttpErrorStatus(firstError, 500)) {
                     throw firstError;
                 }
                 await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -660,9 +675,55 @@ async function queueAnalysisOutreach() {
     }
 }
 
+async function queueCheckoutRecovery(): Promise<Map<string, CheckoutRecoveryCandidate>> {
+    const ready = new Map<string, CheckoutRecoveryCandidate>();
+    if (!isCheckoutRecoveryEnabled()) return ready;
+    const candidates = await getCheckoutRecoveryCandidates();
+    const currentIds = candidates.map(candidate => checkoutRecoveryCampaignId(candidate.restaurant_id));
+    // Only clean up after a successful analytics read. Recent reopens are kept
+    // pending until their new one-hour wait expires; paid/expired ones are not.
+    await query(
+        `UPDATE support_blast_recipients r
+         SET status='skipped_reactivated', error='Checkout não está mais elegível.'
+         FROM support_blast_campaigns c
+         WHERE r.campaign_id=c.id AND c.message=$1 AND c.sender='support'
+           AND c.status='running' AND r.status='pending' AND NOT(c.id=ANY($2::uuid[]))`,
+        [PLUS_CHECKOUT_RECOVERY_MESSAGE, currentIds]
+    );
+    for (const candidate of candidates) {
+        if (isCheckoutRecoveryReady(candidate.last_open)) ready.set(checkoutRecoveryCampaignId(candidate.restaurant_id), candidate);
+    }
+    if (!ready.size) return ready;
+    const prior = await query<{ id: string }>(
+        "SELECT id FROM support_blast_campaigns WHERE id=ANY($1::uuid[])",
+        [[...ready.keys()]]
+    );
+    const existing = new Set(prior.rows.map(row => row.id));
+    // Stable per-restaurant IDs prevent duplicate attempts across worker runs.
+    // The existing support queue sends at most three messages per execution.
+    for (const [id, candidate] of [...ready].filter(([id]) => !existing.has(id)).slice(0, 10)) {
+        const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
+        if (!phone || await isSupportContactExcluded({ phone })) continue;
+        try {
+            await createSupportBlast({
+                campaignId: id, sender: "support", message: PLUS_CHECKOUT_RECOVERY_MESSAGE,
+                dailyLimit: 1, skipRecent: true,
+                recipients: [{ phone, message: PLUS_CHECKOUT_RECOVERY_MESSAGE }],
+            });
+        } catch (error) {
+            // Leave already queued recipients eligible; a disconnected sender
+            // or transient insertion failure must not break other Blast groups.
+            console.error("[PLUS_CHECKOUT_RECOVERY] Failed to queue:", error);
+            break;
+        }
+    }
+    return ready;
+}
+
 export async function processSupportBlastQueue(): Promise<{
     sent: number; failed: number; skipped: number; disconnected: boolean;
 }> {
+    const stopAt = Date.now() + 45_000; // Include checkout discovery in the existing route budget.
     // Do not automatically retry ambiguous interrupted sends: WAHA might have
     // delivered the message before a serverless timeout.
     await query(
@@ -677,7 +738,13 @@ export async function processSupportBlastQueue(): Promise<{
         console.error("[ANALYSIS_OUTREACH] Failed to queue:", error);
     }
     const result = { sent: 0, failed: 0, skipped: 0, disconnected: false };
-    const stopAt = Date.now() + 45_000; // Leave headroom for the route's 60s limit.
+    let checkoutReady = new Map<string, CheckoutRecoveryCandidate>();
+    try {
+        checkoutReady = await queueCheckoutRecovery();
+    } catch (error) {
+        // Fail closed for checkout recovery, but keep other Blast groups working.
+        console.error("[PLUS_CHECKOUT_RECOVERY] Failed to discover candidates:", error);
+    }
     for (let i = 0; i < 3; i++) {
         if (i > 0) {
             const pauseMs = 3_000 + Math.floor(Math.random() * 2_001);
@@ -687,10 +754,10 @@ export async function processSupportBlastQueue(): Promise<{
         // Never claim a new message when the worker is out of time.
         // Do not abort an in-flight send: WhatsApp may already have delivered it.
         if (Date.now() >= stopAt) break;
-        const item = await claimNextRecipient();
+        const item = await claimNextRecipient([...checkoutReady.keys()]);
         if (!item) break;
         try {
-            const status = await sendRecipient(item);
+            const status = await sendRecipient(item, checkoutReady);
             if (status === "sent") result.sent += 1;
             if (status === "failed") result.failed += 1;
             if (status === "skipped") result.skipped += 1;
