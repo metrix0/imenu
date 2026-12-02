@@ -13,7 +13,7 @@ import { devJson } from "@/lib/dev/client";
 import { formatDateTime } from "@/lib/dev/dashboardFormat";
 import { formatPhone } from "@/lib/dev/supportView";
 import BlastAutomation, { BlastSender, type Automation, type Connections } from "./BlastAutomation";
-import { RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS, RECOVERY_PRIORITY_LOOKBACK_DAYS } from "@/lib/dev/abandonedBlast";
+import { RECOVERY_DAILY_LIMIT } from "@/lib/dev/abandonedBlast";
 import { PLUS_FEEDBACK_DAILY_LIMIT } from "@/lib/dev/plusFeedbackBlast";
 
 type Target = { restaurant_id: string; name: string; kind: string };
@@ -86,24 +86,6 @@ export default function BlastHistorySection({ refreshKey = 0, connections }: { r
         </section>
         <section className={styles.tableSection}>
             <h2>Regras, grupos e prioridades</h2>
-            <div className={`${styles.section} mb-4`}>
-                <div className={styles.sectionHeader}>
-                    <div><h2>Como os envios são ordenados</h2><p>Não existe uma prioridade global entre envios diretos, follow-ups e campanhas.</p></div>
-                </div>
-                <div className="grid gap-5 px-5 py-4 text-sm sm:grid-cols-2">
-                    <div className="space-y-2"><h3 className="font-medium">Seleção · recuperação e ativação</h3>
-                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">1. Churn antes de ativação.</p>
-                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">2. Na ativação, preferência por quem não recebeu blast em {RECOVERY_PRIORITY_LOOKBACK_DAYS} dias.</p>
-                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">3. Maior GMV de pedidos concluídos fora de mesas nos últimos 30 dias; empate pelo tipo de blast e ID da conta.</p>
-                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">Deduplica conta e telefone; {RECOVERY_COOLDOWN_DAYS} dias de intervalo geral, {RECOVERY_SHARED_COOLDOWN_DAYS} dias para ativação; feedback do Plus não entra no histórico geral de recuperação.</p>
-                    </div>
-                    <div className="space-y-2"><h3 className="font-medium">Despacho · fila de campanhas</h3>
-                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">A cada 10 min: até 3 destinatários por execução, com pausa de 3–5 s entre processamentos. Ordem por horário agendado e ID, não por grupo.</p>
-                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">Com limite diário: 08:00–21:00. Sem cadência: slots a cada 25 s. Todos os horários em São Paulo.</p>
-                        <p className="text-xs leading-5 text-gray-600 panel-text-secondary">Recuperação expira no fim do dia; limites contam tentativas e as condições de elegibilidade são rechecadas antes do envio.</p>
-                    </div>
-                </div>
-            </div>
             <div className="space-y-3">
                 {automationGroups.map(group => <BlastAutomation key={group.id} automations={(data?.automations ?? []).filter(row => row.category === group.id)} connections={connections} loading={loading && !data} group={{
                     label: group.label, description: group.description, open: openAutomationGroups.includes(group.id),
