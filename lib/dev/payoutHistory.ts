@@ -12,7 +12,7 @@ export async function payoutHistory(params: URLSearchParams) {
     ) paid ON TRUE LEFT JOIN LATERAL (
         SELECT COALESCE(json_agg(json_build_object(
             'id', x.id,
-            'restaurant_name', COALESCE(r.name, 'Restaurante'),
+            'restaurant_name', COALESCE(NULLIF(r.name, ''), x.restaurant_name_snapshot, 'Restaurante'),
             'amount_cents', x.amount_cents,
             'status', x.status,
             'failure_reason', x.failure_reason,
@@ -30,7 +30,7 @@ export async function payoutHistory(params: URLSearchParams) {
     const where = section === "failed" ? "WHERE p.status IN ('failed','cancelled')" : "";
     const orderBy = runs ? "p.run_date DESC,p.started_at DESC" : section === "failed" ? "p.created_at ASC,p.id" : "p.created_at DESC,p.id";
     const [rows, count] = await Promise.all([
-        query(`SELECT ${runs ? "p.*,paid.paid_profit_cents,trouble.troubled_payouts" : "p.*,COALESCE(NULLIF(BTRIM(r.name), ''), INITCAP(REPLACE(r.url_slug, '-', ' ')), 'Restaurante') restaurant_name,r.payment_info pix_key,r.payment_info_type pix_key_type,COALESCE(NULLIF(u.raw_user_meta_data->>'phone',''),r.phone) owner_phone"}${alertColumns} FROM ${from} ${alertJoin} ${where} ORDER BY ${orderBy} LIMIT $1 OFFSET $2`, [pageSize, pageSize * page]),
+        query(`SELECT ${runs ? "p.*,paid.paid_profit_cents,trouble.troubled_payouts" : "p.*,COALESCE(NULLIF(BTRIM(r.name), ''), NULLIF(INITCAP(REPLACE(r.url_slug, '-', ' ')), ''), p.restaurant_name_snapshot, 'Restaurante') restaurant_name,r.payment_info pix_key,r.payment_info_type pix_key_type,COALESCE(NULLIF(u.raw_user_meta_data->>'phone',''),r.phone) owner_phone"}${alertColumns} FROM ${from} ${alertJoin} ${where} ORDER BY ${orderBy} LIMIT $1 OFFSET $2`, [pageSize, pageSize * page]),
         query<{ total: number }>(`SELECT COUNT(*)::int total FROM ${runs ? "payout_automation_runs p" : "payouts p"} ${where}`),
     ]);
     return paged(rows.rows, count.rows[0].total, page, pageSize);

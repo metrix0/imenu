@@ -742,7 +742,7 @@ export default function ConfiguracoesPage() {
             if (!restaurantResponse.ok) {
                 const failure = await restaurantResponse.json().catch(() => null);
                 if (failure?.error === "restaurant_has_payouts") {
-                    throw new Error("Há repasses registrados nesta conta. Fale com o suporte para solicitar a exclusão.");
+                    throw new Error("Há repasses ou pagamentos pendentes nesta conta. Regularize as pendências ou fale com o suporte para solicitar a exclusão.");
                 }
                 if (failure?.error === "restaurant_has_linked_records") {
                     throw new Error("Há registros vinculados ao restaurante. Fale com o suporte para solicitar a exclusão.");
