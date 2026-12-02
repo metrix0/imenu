@@ -35,7 +35,7 @@ beforeEach(() => {
       : sql.includes("restaurant_addons") ? (plus ? [{ status: "active" }] : [])
       : sql.includes("FILTER (WHERE kind='chat')") ? [{ tokens: 0, images: 0 }]
       : sql.startsWith("SELECT id,kind,title") ? [{ id: conversation, kind: "analysis" }]
-      : sql.startsWith("SELECT * FROM public.ia_vendas_actions") ? [first, second].filter(id => !sql.includes("AND id=$2 ") || id === params[1]).map(id => ({ id, conversation_id: conversation, status: "pending", attempts: 0, operations: [] }))
+      : sql.startsWith("SELECT * FROM public.ia_vendas_actions") ? [first, second].filter(id => sql.includes("AND id=ANY($2::uuid[])") ? params[1].includes(id) : !sql.includes("AND id=$2 ") || id === params[1]).map(id => ({ id, conversation_id: conversation, status: "pending", attempts: 0, operations: [] }))
       : sql.includes("(result-'batch')") ? [{ id: "run", result: { report, reply: "TRANSCRIÇÃO PRIVADA" } }]
       : sql.startsWith("SELECT m.*") ? [{ id: "msg", content: "CONVERSA PRIVADA", attachment_ids: [], cards: [] }]
       : [],

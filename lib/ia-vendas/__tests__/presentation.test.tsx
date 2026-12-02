@@ -80,6 +80,7 @@ test("report leads with potential actions, then summary, opportunities, comparis
   expect(html).toContain("O que seu restaurante pode ganhar em 4 semanas");
   expect(html).toContain('aria-label="Prioridades" class="opportunitiesCard"');
   expect(html).toContain("Revisar e aplicar tudo");
+  expect(html).toContain("Rejeitar todos");
   expect(html).toContain('data-ia-apply-ids="proposal"');
   expect(html).toContain('data-ia-apply-id="proposal"');
   expect(html).toContain("Conversar com Assistente de IA");
@@ -609,6 +610,7 @@ test.each([false, true])("multi-operation proposals offer individual review and 
   };
   const html = renderToStaticMarkup(<ActionCard action={batch} refs={{}} disabled={false} onAction={jest.fn()} compact={compact} />);
   expect(html.match(/>Aplicar todos</g)).toHaveLength(2);
+  expect(html).toContain(">Rejeitar todos</button>");
   expect(html).toContain('aria-label="Aplicar: Item A"');
   expect(html).toContain('aria-label="Ignorar: Item B"');
   expect(html).not.toContain("Editar Itens (2)");

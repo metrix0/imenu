@@ -64,6 +64,7 @@ export default function AnalysisReport({
   const ids: string[] = report ? [...opportunities, ...reviewItems].flatMap((o) => o.action_ids || [])
     : actions.filter((a) => a.run_id === selected?.id).map((a) => a.id);
   const pending = withGenerated(ids).filter((id) => actionById.get(id)?.status === "pending");
+  const rejectable = withGenerated(ids).filter(id => ["pending", "failed", "conflict"].includes(actionById.get(id)?.status || ""));
   const gate = (content: React.ReactNode) => locked ? <div data-ia-plus-action><Tooltip text={IA_PLUS_FEATURE_MESSAGE} parentClassName="!block">{content}</Tooltip></div> : content;
 
   const analysisSteps = (
@@ -268,6 +269,7 @@ export default function AnalysisReport({
             </div>
             <div className={styles.heroActions}>
               {gate(<Button disabled={!locked && (disabled || !pending.length)} data-ia-apply-ids={pending.join(",")} onClick={() => onBatch(pending)}>Revisar e aplicar tudo</Button>)}
+              {gate(<Button variant="secondary" disabled={!locked && (disabled || !rejectable.length)} onClick={() => onAction("reject", rejectable)}>Rejeitar todos</Button>)}
               {gate(<Button variant="secondary" disabled={!locked && disabled} onClick={onChat}><MessageSquare size={15} aria-hidden="true" />Conversar com Assistente de IA</Button>)}
               <p className={styles.approvalNote}>Você revisa cada mudança antes de confirmar.</p>
             </div>

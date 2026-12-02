@@ -1129,7 +1129,7 @@ export function ActionCard({
       {action.error && <p role="status" className="mt-2 text-xs panel-type-xs text-red-700">{action.error}</p>}
       {(canApplyAll || canReview || appliedCount > 0) && <footer className={styles.batchFooter}>
         {bulkApply}
-        {canReview && <Button type="button" variant="secondary" className="!min-h-8 !px-3 !py-1.5" disabled={disabled} onClick={() => onAction("reject", [action.id])}>Ignorar todos</Button>}
+        {canReview && <Button type="button" variant="secondary" className="!min-h-8 !px-3 !py-1.5" disabled={disabled} onClick={() => onAction("reject", [action.id])}>Rejeitar todos</Button>}
         {appliedCount > 0 && <Button type="button" variant="secondary" className="!min-h-8 !px-3 !py-1.5" disabled={disabled || action.status === "applying"} onClick={() => onAction("undo", [action.id])}>Desfazer aplicadas</Button>}
         {freeApply && pendingCount > 0 && <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Primeira aplicação grátis</span>}
       </footer>}

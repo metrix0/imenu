@@ -525,7 +525,9 @@ export default function SalesPage() {
                         (action) =>
                           action.id === id && action.status === "pending",
                       ),
-                    );
+                    ),
+                  rejectableIds = [...new Set<string>(m.cards.filter(card => card.type === "action").flatMap(card => [card.id, ...(actionById.get(card.id)?.generated_actions || [])]))]
+                    .filter(id => ["pending", "failed", "conflict"].includes(actionById.get(id)?.status || ""));
                 return (
                   <article
                     key={m.id}
@@ -672,8 +674,9 @@ export default function SalesPage() {
                         <DataCard key={i} card={card} />
                       ) : null;
                     })}
-                    {pendingIds.length > 1 && (
-                      <Tooltip
+                    {(pendingIds.length > 1 || rejectableIds.length > 1) && (
+                      <div className="flex flex-wrap items-center gap-2">
+                      {pendingIds.length > 1 && <Tooltip
                         text={locked ? IA_PLUS_FEATURE_MESSAGE : ""}
                         parentClassName="!inline-block"
                       >
@@ -692,7 +695,14 @@ export default function SalesPage() {
                           Revisar e aplicar todos ({pendingIds.length})
                           {locked && <Lock size={14} aria-hidden="true" />}
                         </Button>
-                      </Tooltip>
+                      </Tooltip>}
+                      {rejectableIds.length > 1 && <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={disabled}
+                        onClick={() => onAction("reject", rejectableIds)}
+                      >Rejeitar todos ({rejectableIds.length})</Button>}
+                      </div>
                     )}
                       </div>
                     </div>

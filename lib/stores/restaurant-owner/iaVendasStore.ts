@@ -259,6 +259,17 @@ export const useSalesStore = create<State>((set, get) => ({
           results.push(...r.results);
         }
         data = { results };
+      } else if (command === "reject" && extra.ids?.length > 15) {
+        const results = [];
+        for (let offset = 0; offset < extra.ids.length; offset += 15) {
+          const response = await api("/api/ia-vendas", {
+            restaurant_id: current.restaurant_id,
+            command,
+            ids: extra.ids.slice(offset, offset + 15),
+          });
+          results.push(...response.results);
+        }
+        data = { results };
       } else
         data = await api("/api/ia-vendas", {
           restaurant_id: current.restaurant_id,
