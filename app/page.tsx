@@ -454,10 +454,10 @@ export default function LandingPage() {
                     </div>
 
                     <div className="mt-6 flex flex-col items-center md:items-start min-[1400px]:mt-8 2xl:mt-9">
-                        <div className={`flex flex-row items-center justify-center gap-4 md:justify-start min-[1400px]:gap-5 2xl:gap-6 ${heroVariant === "B" ? "flex-wrap" : "flex-nowrap"}`}>
+                        <div className={`flex flex-row flex-nowrap items-center justify-center md:justify-start min-[1400px]:gap-5 2xl:gap-6 ${heroVariant === "B" ? "gap-2 lg:gap-4" : "gap-4"}`}>
                             <Button
                                 onClick={() => router.push("/restaurante/registrar")}
-                                className={LANDING_HERO_PRIMARY_BUTTON}
+                                className={heroVariant === "B" ? LANDING_HERO_PRIMARY_BUTTON.replace("!px-6", "!px-3 lg:!px-6") : LANDING_HERO_PRIMARY_BUTTON}
                             >
                                 {LANDING_EXPERIMENT.variants[heroVariant]}
                             </Button>
@@ -465,9 +465,10 @@ export default function LandingPage() {
                                 <Button
                                     variant="secondary"
                                     onClick={handlePanelLogin}
-                                    className={LANDING_HERO_SECONDARY_BUTTON}
+                                    className={heroVariant === "B" ? LANDING_HERO_SECONDARY_BUTTON.replace("!px-6", "!px-3 lg:!px-6") : LANDING_HERO_SECONDARY_BUTTON}
+                                    aria-label="Entrar no Painel"
                                 >
-                                    Entrar no Painel
+                                    {heroVariant === "B" ? <><span className="lg:hidden">Entrar</span><span className="hidden lg:inline">Entrar no Painel</span></> : "Entrar no Painel"}
                                 </Button>
                                 <PanelShortcutPrompt
                                     open={showPanelShortcutPrompt}
