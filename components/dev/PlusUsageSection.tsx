@@ -61,8 +61,8 @@ export default function PlusUsageSection() {
         return () => controller.abort();
     }, []);
 
-    if (error) return <section className={styles.tableSection}><h2>Adoção do iMenu Plus</h2><p role="alert" className="text-sm text-red-700">{error}</p></section>;
-    if (!restaurants) return <section className={styles.tableSection}><h2>Adoção do iMenu Plus</h2><PageLoader /></section>;
+    if (error) return <section className={styles.tableSection}><p role="alert" className="text-sm text-red-700">{error}</p></section>;
+    if (!restaurants) return <section className={styles.tableSection}><PageLoader /></section>;
 
     const scored = restaurants.map(row => ({ ...row, ...adoption(row) }));
     const eligible = scored.filter(row => row.rate !== null);
@@ -83,8 +83,6 @@ export default function PlusUsageSection() {
     };
 
     return <section className={styles.tableSection}>
-        <h2>Adoção do iMenu Plus</h2>
-        <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">Assinaturas com acesso vigente · Últimos 30 dias (independente do filtro acima). Atividade desde a ativação; configurações atuais. Recursos sem medição ou com elegibilidade fiscal desconhecida não entram na nota.</p>
         <dl className={styles.metricStrip}>
             <div><dt>Restaurantes Plus</dt><dd>{formatCount(scored.length)}</dd><p>Com acesso vigente</p></div>
             <div><dt>Adoção média</dt><dd>{percent(average)}</dd><p>Recursos mensuráveis utilizados</p></div>
