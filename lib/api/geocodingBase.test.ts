@@ -231,7 +231,7 @@ it("bounds CEP lookups used by neighborhood delivery too", async () => {
     jest.useFakeTimers();
     providers(() => new Promise<Response>(() => {}));
     const result = fetchAddressByCEP("12760142");
-    await jest.advanceTimersByTimeAsync(4000);
+    await jest.advanceTimersByTimeAsync(8000);
     expect(await result).toBeNull();
 });
 
@@ -391,5 +391,54 @@ describe("Erechim conflicting postal fallbacks", () => {
     it("does not replace CEP coordinates with an unconfirmed neighborhood", async () => {
         mockPostal(wrong, "Outro Bairro");
         expect(await fetchCoordinates(input)).toEqual(wrong);
+    });
+});
+
+describe("CEP lookup fallback — Primicias Forno & Afeto", () => {
+    const postal = { score: 100, attributes: {
+        Addr_type: "PostalExt", City: "Guarulhos", RegionAbbr: "SP", Postal: "07179-487"
+    } };
+    const local = { street: "Rua Sergipe", neighborhood: "Jardim Ponte Alta" };
+    const expected = { cep: "07179487", city: "Guarulhos", state: "SP", ...local, latitude: null, longitude: null };
+
+    it("uses the primary provider without calling fallbacks", async () => {
+        providers(() => reply(expected));
+        const lookup = jest.fn();
+        expect(await fetchAddressByCEP("07179-487", lookup)).toEqual(expected);
+        expect(lookup).not.toHaveBeenCalled();
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("falls back from a real BrasilAPI 404 to ArcGIS and the local IBGE route", async () => {
+        global.fetch = jest.fn(async input => {
+            const url = new URL(String(input), "https://imenuapp.com.br");
+            if (url.hostname === "brasilapi.com.br") return reply({}, false);
+            if (url.hostname.includes("arcgis.com")) return reply({ candidates: [postal] });
+            expect(url.pathname).toBe("/api/checkout/geocode-ibge");
+            expect(Object.fromEntries(url.searchParams)).toEqual({ city: "Guarulhos", uf: "SP", cep: "07179487" });
+            return reply(local);
+        });
+        expect(await fetchAddressByCEP("07179-487")).toEqual(expected);
+    });
+
+    it("supports a direct local lookup for server-side callers", async () => {
+        providers(url => url.hostname.includes("arcgis.com") ? reply({ candidates: [postal] }) : reply({}, false));
+        const lookup = jest.fn().mockResolvedValue(local);
+        expect(await fetchAddressByCEP("07179487", lookup)).toEqual(expected);
+        expect(lookup).toHaveBeenCalledWith("Guarulhos", "SP", "07179487");
+    });
+
+    it("rejects a partial postal match and does not invent an address", async () => {
+        providers(url => url.hostname.includes("arcgis.com") ? reply({ candidates: [
+            { ...postal, attributes: { ...postal.attributes, Postal: "07179" } }
+        ] }) : reply({}, false));
+        const lookup = jest.fn();
+        expect(await fetchAddressByCEP("07179487", lookup)).toBeNull();
+        expect(lookup).not.toHaveBeenCalled();
+    });
+
+    it("does not substitute a municipal reference for a missing IBGE street", async () => {
+        providers(url => url.hostname.includes("arcgis.com") ? reply({ candidates: [postal] }) : reply({}, false));
+        expect(await fetchAddressByCEP("07179487", async () => null)).toBeNull();
     });
 });

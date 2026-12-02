@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { fetchAddressByCEP, fetchCoordinates, type Coordinates } from "@/lib/api/geocodingBase";
-import { lookupCnefe } from "@/lib/delivery/cnefe";
+import { lookupCnefe, lookupCnefePostalAddress } from "@/lib/delivery/cnefe";
 import { findNeighborhoodDeliveryRule } from "@/lib/delivery/neighborhood";
 import { findCheckoutDeliveryTier, getCheckoutDeliveryDistanceKm, getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
@@ -83,7 +83,7 @@ export async function resolveWhatsAppAddress(restaurant: CheckoutRestaurant, add
     if (restaurant.delivery_fee_mode === "neighborhood" && restaurant.small_city_mode_enabled) return null;
     if (!/^\d{8}$/.test(address.cep)) throw new WhatsAppOrderError("Informe o CEP de entrega com 8 dígitos.");
 
-    const postal = await fetchAddressByCEP(address.cep);
+    const postal = await fetchAddressByCEP(address.cep, lookupCnefePostalAddress);
     if (!postal) throw new WhatsAppOrderError("Não consegui validar o CEP. Confira o endereço.");
     const origin = { latitude: Number(restaurant.latitude), longitude: Number(restaurant.longitude) };
     const distance = (point: Coordinates) => getCheckoutDeliveryDistanceKm(

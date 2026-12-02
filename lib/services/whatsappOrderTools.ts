@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import type { Tool } from "openai/resources/responses/responses";
 import { POST as createOrder } from "@/app/api/orders/route";
 import { fetchAddressByCEP } from "@/lib/api/geocodingBase";
+import { lookupCnefePostalAddress } from "@/lib/delivery/cnefe";
 import { query, withTransaction } from "@/lib/database/sql";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { parsePizzaSettings, isPizzaItem, PizzaPricingError } from "@/lib/pizza/pricing";
@@ -240,7 +241,7 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext) {
                         const address = { ...next.address } as DraftAddress;
                         if (cep && cep !== address.cep) {
                             if (cep.length !== 8) throw new WhatsAppOrderError("Informe o CEP com 8 dígitos.");
-                            const postal = await fetchAddressByCEP(cep);
+                            const postal = await fetchAddressByCEP(cep, lookupCnefePostalAddress);
                             if (!postal) throw new WhatsAppOrderError("Não encontrei esse CEP. Confira os dígitos.");
                             Object.assign(address, {
                                 cep, rua: postal.street, bairro: postal.neighborhood, cidade: postal.city, estado: postal.state,

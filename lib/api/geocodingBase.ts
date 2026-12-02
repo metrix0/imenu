@@ -39,25 +39,66 @@ const requestJson = async (url: string): Promise<any> => {
     finally { clearTimeout(timer!); }
 };
 
+type PostalStreetLookup = (city: string, uf: string, cep: string) =>
+    Promise<{ street: string; neighborhood: string } | null>;
+
+async function lookupPostalStreet(city: string, uf: string, cep: string) {
+    return requestJson("/api/checkout/geocode-ibge?" + new URLSearchParams({ city, uf, cep }));
+}
+
 /**
- * 1. Busca dados do endereço via CEP (BrasilAPI)
+ * 1. Busca dados do endereço via CEP. BrasilAPI remains the primary source.
+ * If it fails, use an exact ArcGIS postal match to identify the municipality,
+ * then resolve the street using the existing IBGE address index.
  */
-export async function fetchAddressByCEP(cep: string): Promise<GeoAddress | null> {
+export async function fetchAddressByCEP(
+    cep: string,
+    lookupLocal: PostalStreetLookup = lookupPostalStreet,
+): Promise<GeoAddress | null> {
     const cleanCep = cep.replace(/\D/g, "");
     if (cleanCep.length !== 8) return null;
 
     try {
         const data = await requestJson(`https://brasilapi.com.br/api/cep/v1/${cleanCep}`);
-        if (!data?.city || !data?.state) return null;
+        if (data?.city && data?.state) {
+            return {
+                cep: cleanCep,
+                state: data.state,
+                city: data.city,
+                neighborhood: data.neighborhood,
+                street: data.street,
+                latitude: null,
+                longitude: null
+            };
+        }
 
+        const params = new URLSearchParams({
+            SingleLine: cleanCep.slice(0, 5) + "-" + cleanCep.slice(5) + ", Brasil",
+            f: "json", outFields: "Addr_type,City,RegionAbbr,Postal",
+            sourceCountry: "BRA", maxLocations: "10", forStorage: "false",
+        });
+        const result = await requestJson(
+            "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?" + params
+        );
+        const candidates = Array.isArray(result?.candidates) ? result.candidates : [];
+        const matches = candidates.filter((candidate: any) => {
+            const a = candidate.attributes;
+            return candidate.score >= 95 && ["Postal", "PostalExt"].includes(a?.Addr_type) &&
+                String(a.Postal ?? "").replace(/\D/g, "") === cleanCep &&
+                typeof a.City === "string" && a.City.trim() &&
+                states.some(([uf]) => uf === a.RegionAbbr);
+        });
+        const first = matches[0]?.attributes;
+        if (!first || matches.some((candidate: any) =>
+            candidate.attributes.City !== first.City || candidate.attributes.RegionAbbr !== first.RegionAbbr)) return null;
+
+        const local = await lookupLocal(first.City, first.RegionAbbr, cleanCep);
+        if (typeof local?.street !== "string" || !local.street.trim() ||
+            typeof local.neighborhood !== "string" || !local.neighborhood.trim()) return null;
         return {
-            cep: cleanCep,
-            state: data.state,
-            city: data.city,
-            neighborhood: data.neighborhood,
-            street: data.street,
-            latitude: null,
-            longitude: null
+            cep: cleanCep, state: first.RegionAbbr, city: first.City,
+            neighborhood: local.neighborhood, street: local.street,
+            latitude: null, longitude: null,
         };
     } catch {
         return null;

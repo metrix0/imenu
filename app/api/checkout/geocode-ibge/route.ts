@@ -1,7 +1,18 @@
 import { NextResponse } from "next/server";
-import { lookupCnefe } from "@/lib/delivery/cnefe";
+import { lookupCnefe, lookupCnefePostalAddress } from "@/lib/delivery/cnefe";
 
 export const runtime = "nodejs";
+
+export async function GET(request: Request) {
+    const params = new URL(request.url).searchParams;
+    const city = params.get("city") ?? "";
+    const uf = params.get("uf") ?? "";
+    const cep = params.get("cep") ?? "";
+    if (!city.trim() || city.length > 200 || !/^[A-Z]{2}$/.test(uf) || !/^\d{8}$/.test(cep)) {
+        return NextResponse.json(null, { status: 400 });
+    }
+    return NextResponse.json(await lookupCnefePostalAddress(city, uf, cep));
+}
 
 export async function POST(request: Request) {
     const body = await request.json().catch(() => null);
