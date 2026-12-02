@@ -93,7 +93,8 @@
 .changeValues { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; overflow-wrap: anywhere; }
 .before { color: var(--panel-muted); }
 .after { color: var(--panel-text); font-weight: 500; }
-.descriptionDiff { color: var(--panel-text); font-size: 13px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }
+.descriptionDiff { color: var(--panel-text); font: inherit; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }
+.descriptionDiff span, .descriptionDiff del, .descriptionDiff ins { font: inherit; letter-spacing: inherit; font-variant: inherit; }
 .descriptionDiff del, .descriptionDiff ins { border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 1px 3px; }
 .descriptionRemoved { color: var(--panel-muted); background: color-mix(in srgb, var(--color-red) 8%, transparent); text-decoration-line: line-through; text-decoration-color: color-mix(in srgb, var(--color-red) 68%, var(--panel-muted)); text-decoration-thickness: 1px; }
 .descriptionAdded { color: var(--panel-text); background: color-mix(in srgb, var(--color-green) 15%, transparent); text-decoration: none; }
