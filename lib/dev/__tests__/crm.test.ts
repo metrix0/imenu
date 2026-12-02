@@ -186,7 +186,7 @@ test.each([
     const feedback = activity === "churned_plus";
     expect(listArgs).toHaveLength((hasPeriod ? 7 : 5) + Number(feedback));
     const [templates, patterns] = listArgs.slice(hasPeriod ? 5 : 3);
-    const expectedCopy = feedback ? [message, "atendimento exclusivo", "chegou ao fim"] : [message];
+    const expectedCopy = feedback ? ["vence amanhã!", "venceu!", "atendimento exclusivo do Plus", "chegou ao fim"] : [message];
     for (const copy of expectedCopy) {
         expect(templates).toContainEqual(expect.stringContaining(copy));
         expect(patterns).toContainEqual(expect.stringContaining(copy));
