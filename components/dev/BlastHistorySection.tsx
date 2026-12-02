@@ -14,7 +14,6 @@ import { formatDateTime } from "@/lib/dev/dashboardFormat";
 import { formatPhone } from "@/lib/dev/supportView";
 import BlastAutomation, { BlastSender, type Automation, type Connections } from "./BlastAutomation";
 import { RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS } from "@/lib/dev/abandonedBlast";
-import { PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
 
 import { SUPPORT_FOLLOWUP_LIMIT_LABEL } from "@/lib/dev/supportFollowupPolicy";
 import { MANUAL_BLAST_COOLDOWN_DAYS } from "@/lib/dev/supportBulk";
@@ -29,7 +28,7 @@ const compactButton = "!min-h-8 !px-3 !py-1.5 whitespace-nowrap";
 const automationGroups = [
     { id: "recovery", label: "Recuperação e ativação", sender: "blast", description: `Limite: ${RECOVERY_DAILY_LIMIT}/dia. Intervalo: ${RECOVERY_COOLDOWN_DAYS} dias` },
     { id: "plus-lifecycle", label: "iMenu Plus", sender: "both", description: "Limite: ∞" },
-    { id: "plus", label: "Conversão iMenu Plus", sender: "support", description: `Limite: ∞. Intervalo: ${PLUS_OUTREACH_COOLDOWN_DAYS} dias` },
+    { id: "plus", label: "Conversão iMenu Plus", sender: "support", description: "Limite: ∞. Intervalo: Individual" },
     { id: "payouts", label: "Repasses", sender: "blast", description: "Limite: ∞" },
     { id: "support", label: "Suporte", sender: "support", description: `Limite: ${SUPPORT_FOLLOWUP_LIMIT_LABEL}` },
     { id: "manual", label: "Campanhas manuais", sender: "both", description: `Limite: Configurável. Intervalo: ${MANUAL_BLAST_COOLDOWN_DAYS} dias (opcional)` },

@@ -13,8 +13,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type CheckoutOpen = { restaurant_id: string; owner_id: string; last_open: number };
 export type CheckoutRecoveryCandidate = CheckoutOpen & { owner_phone: string | null; store_phone: string | null };
 
-export function checkoutRecoveryCampaignId(restaurantId: string): string {
-    const hash = createHash("sha256").update("imenu:plus-checkout-recovery:" + restaurantId.toLowerCase()).digest("hex");
+export function checkoutRecoveryCampaignId(restaurantId: string, lastOpen: number): string {
+    const hash = createHash("sha256").update("imenu:plus-checkout-recovery:" + restaurantId.toLowerCase() + ":" + lastOpen).digest("hex");
     return [hash.slice(0, 8), hash.slice(8, 12), hash.slice(12, 16), hash.slice(16, 20), hash.slice(20, 32)].join("-");
 }
 

@@ -19,10 +19,12 @@ test("waits one hour from the latest opening and expires after seven days", () =
     expect(isCheckoutRecoveryReady(seconds + 1, now)).toBe(false);
 });
 
-test("campaign identity is stable for each restaurant, regardless of checkout date", () => {
-    expect(checkoutRecoveryCampaignId(restaurant)).toBe(checkoutRecoveryCampaignId(restaurant.toUpperCase()));
-    expect(checkoutRecoveryCampaignId(restaurant)).not.toBe(checkoutRecoveryCampaignId(owner));
-    expect(checkoutRecoveryCampaignId(restaurant)).toMatch(/^[0-9a-f-]{36}$/);
+test("campaign identity is stable for each checkout opening and restaurant", () => {
+    const open = 1796210000;
+    expect(checkoutRecoveryCampaignId(restaurant, open)).toBe(checkoutRecoveryCampaignId(restaurant.toUpperCase(), open));
+    expect(checkoutRecoveryCampaignId(restaurant, open)).not.toBe(checkoutRecoveryCampaignId(owner, open));
+    expect(checkoutRecoveryCampaignId(restaurant, open)).not.toBe(checkoutRecoveryCampaignId(restaurant, open + 60 * 86400));
+    expect(checkoutRecoveryCampaignId(restaurant, open)).toMatch(/^[0-9a-f-]{36}$/);
 });
 
 test("uses latest checkout, validates identifiers and checks lifetime payment in DB", async () => {

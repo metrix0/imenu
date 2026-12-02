@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient"
 import { PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { ANALYSIS_OUTREACH_MESSAGE, SALES_POTENTIAL_BLAST_MESSAGE } from '@/lib/dev/analysisOutreach';
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE } from '@/lib/dev/plusCheckoutRecovery';
-import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
+import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
 
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
@@ -75,16 +75,20 @@ test("dispatch applies the 60-day cooldown only within recovery", async () => {
     expect(skipCall?.[1]).toEqual([7, "skipped_recent", "O contato recebeu um blast recente do mesmo grupo."]);
 });
 
-test("Plus outreach shares a seven-day cooldown and ignores recovery and manual campaigns", async () => {
+test.each([
+    {group: "plus-analysis" as const, message: ANALYSIS_OUTREACH_MESSAGE, other: PLUS_CHECKOUT_RECOVERY_MESSAGE},
+    {group: "plus-checkout" as const, message: PLUS_CHECKOUT_RECOVERY_MESSAGE, other: ANALYSIS_OUTREACH_MESSAGE},
+])("conversion cooldown is 60 days for $group only", async ({group, message, other}) => {
     (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 0 });
-    expect(await hasRecentGroupBlast("plus", "5511999999999", [])).toBe(false);
+    expect(await hasRecentGroupBlast(group, "5511999999999", [])).toBe(false);
     const [sql, params] = (query as jest.Mock).mock.calls[0];
-    expect(params.slice(3)).toEqual(["plus", [ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE], PLUS_OUTREACH_COOLDOWN_DAYS]);
-    expect(sql).toContain("ELSE campaign_id IN (SELECT id FROM group_campaigns)");
+    expect(params.slice(3)).toEqual([group, [message], PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS]);
+    expect(params[5]).toBe(60);
+    expect(params[4]).not.toContain(other);
     expect(params[4]).not.toContain(SINGLE_ORDER_DAY_RECOVERY_MESSAGE);
     expect(params[4]).not.toContain(PLUS_FIRST_MONTH_FEEDBACK_MESSAGES[0]);
     expect(params[4]).not.toContain(SALES_POTENTIAL_BLAST_MESSAGE);
-    expect(sql).toContain("WHERE $4='plus' AND credited.status='sent'");
+    expect(sql).toContain("WHERE $4='plus-analysis' AND credited.status='sent'");
     expect(sql).toContain("credited.context->>'analysis_outreach_credit_run_id' IS NOT NULL");
 });
 
@@ -308,6 +312,16 @@ test("Plus sales potential inherits the unlimited lifecycle cadence", async () =
     (query as jest.Mock).mockResolvedValue({ rows: [{ desired_state: "connected", status: "WORKING" }] });
     await createSupportBlast({ sender: "support", message: SALES_POTENTIAL_BLAST_MESSAGE,
         dailyLimit: 5, skipRecent: false, recipients: [{ phone: "5511999999999", message: "Oi, Loja!" }] });
+    expect(write.mock.calls[0][1][3]).toBeNull();
+    expect(write.mock.calls[1][1][2]).toBeNull();
+});
+
+test.each([ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE])("conversion campaigns ignore an individual daily cap", async message => {
+    const write = jest.fn().mockResolvedValue({ rowCount: 1 });
+    (withTransaction as jest.Mock).mockImplementation(async fn => fn({ query: write }));
+    (query as jest.Mock).mockResolvedValue({ rows: [{ desired_state: "connected", status: "WORKING" }] });
+    await createSupportBlast({ sender: "support", message, dailyLimit: 1, skipRecent: true,
+        recipients: [{ phone: "5511999999999", message: "Oi, Loja!" }] });
     expect(write.mock.calls[0][1][3]).toBeNull();
     expect(write.mock.calls[1][1][2]).toBeNull();
 });

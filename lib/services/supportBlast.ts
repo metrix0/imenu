@@ -4,7 +4,7 @@ import { PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutRecoveryCampaignId, getCheckout
 import { SALES_POTENTIAL_BLAST_MESSAGE, buildSalesPotentialBlastMessage, getSalesPotentialBlastCandidates, meetsSalesPotentialBlastMinimum, ANALYSIS_OUTREACH_MESSAGE, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES, PLUS_CHURN_MESSAGES, ABANDONED_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { ACTIVE_PLUS_FOR_ACCOUNT, PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "@/lib/dev/plusChurn";
-import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
+import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
 import { MANUAL_BLAST_COOLDOWN_DAYS } from "@/lib/dev/supportBulk";
 import { query, withTransaction } from "@/lib/database/sql";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
@@ -23,13 +23,14 @@ const PLUS_OUTREACH_MESSAGES = [
 const PLUS_LIFECYCLE_MESSAGES = [...PLUS_CHURN_MESSAGES, ...PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, SALES_POTENTIAL_BLAST_MESSAGE];
 const AUTOMATIC_GROUP_MESSAGES = [...RECOVERY_MESSAGES, ...PLUS_OUTREACH_MESSAGES, ...PLUS_LIFECYCLE_MESSAGES];
 
-export type BlastCooldownGroup = "recovery" | "plus" | "manual";
+export type BlastCooldownGroup = "recovery" | "plus-analysis" | "plus-checkout" | "manual";
 
 export async function hasRecentGroupBlast(group: BlastCooldownGroup, phone: string, restaurantIds: string[]) {
     const messages = group === "recovery" ? RECOVERY_MESSAGES
-        : group === "plus" ? PLUS_OUTREACH_MESSAGES : AUTOMATIC_GROUP_MESSAGES;
+        : group === "plus-analysis" ? [ANALYSIS_OUTREACH_MESSAGE]
+        : group === "plus-checkout" ? [PLUS_CHECKOUT_RECOVERY_MESSAGE] : AUTOMATIC_GROUP_MESSAGES;
     const days = group === "recovery" ? RECOVERY_COOLDOWN_DAYS
-        : group === "plus" ? PLUS_OUTREACH_COOLDOWN_DAYS : MANUAL_BLAST_COOLDOWN_DAYS;
+        : group === "plus-analysis" || group === "plus-checkout" ? PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS : MANUAL_BLAST_COOLDOWN_DAYS;
     const recent = await query(
         `WITH group_campaigns AS (
             SELECT id FROM support_blast_campaigns WHERE message = ANY($5::text[])
@@ -37,7 +38,7 @@ export async function hasRecentGroupBlast(group: BlastCooldownGroup, phone: stri
             SELECT c.id FROM support_blast_campaigns c
             JOIN whatsapp_outbound_messages credited
               ON split_part(credited.dedupe_key, ':', 4)=c.id::text
-            WHERE $4='plus' AND credited.status='sent'
+            WHERE $4='plus-analysis' AND credited.status='sent'
               AND credited.context->>'analysis_outreach_credit_run_id' IS NOT NULL
         )
         SELECT 1 FROM whatsapp_outbound_messages
@@ -96,7 +97,7 @@ export async function createSupportBlast(input: {
         throw new Error("Informe uma mensagem e de 1 a 10.000 destinatários.");
     }
     // Only capped recovery types share the daily quota, regardless of caller cadence.
-    const dailyLimit = PLUS_LIFECYCLE_MESSAGES.includes(input.message.trim())
+    const dailyLimit = (PLUS_LIFECYCLE_MESSAGES.includes(input.message.trim()) || PLUS_OUTREACH_MESSAGES.includes(input.message.trim()))
         ? null : input.sender === "blast" && RECOVERY_MESSAGES.includes(input.message.trim())
             ? RECOVERY_DAILY_LIMIT : input.dailyLimit;
     if (dailyLimit !== null &&
@@ -323,7 +324,7 @@ async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRe
                 AND (NOW() AT TIME ZONE 'America/Sao_Paulo')::time < TIME '21:00'
               ))
               AND (
-                c.daily_limit IS NULL OR c.message = ANY($3::text[])
+                c.daily_limit IS NULL OR c.message = ANY($3::text[]) OR c.message IN ($4, $6)
                 OR (
                     (NOW() AT TIME ZONE 'America/Sao_Paulo')::time >= TIME '08:00'
                     AND (NOW() AT TIME ZONE 'America/Sao_Paulo')::time < TIME '21:00'
@@ -539,11 +540,15 @@ LIMIT 1`, [accountIds]);
     }
 
     const cooldownGroup = RECOVERY_MESSAGES.includes(item.campaign_message) ? "recovery"
-        : PLUS_OUTREACH_MESSAGES.includes(item.campaign_message) ? "plus"
+        : isAnalysisOutreach ? "plus-analysis"
+        : isCheckoutRecovery ? "plus-checkout"
         : PLUS_LIFECYCLE_MESSAGES.includes(item.campaign_message) ? null : "manual";
+    if ((isAnalysisOutreach || isCheckoutRecovery) && restaurantId && !restaurantIds.includes(restaurantId)) restaurantIds.push(restaurantId);
     if (cooldownGroup && (cooldownGroup !== "manual" || item.skip_recent) &&
         await hasRecentGroupBlast(cooldownGroup, phone, restaurantIds)) {
-        await finishRecipient(item.id, "skipped_recent", "O contato recebeu um blast recente do mesmo grupo.");
+        await finishRecipient(item.id, "skipped_recent", isAnalysisOutreach || isCheckoutRecovery
+            ? "O contato recebeu este tipo de blast nos últimos 60 dias."
+            : "O contato recebeu um blast recente do mesmo grupo.");
         return "skipped";
     }
 
@@ -663,12 +668,13 @@ async function queueAnalysisOutreach() {
         }
         const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
         if (!phone || await isSupportContactExcluded({ phone })) continue;
+        if (await hasRecentGroupBlast("plus-analysis", phone, [candidate.restaurant_id])) continue;
         // Run UUID is the stable campaign ID; campaign creation is atomic and idempotent.
         await createSupportBlast({
             campaignId: candidate.run_id,
             sender: "support",
             message: ANALYSIS_OUTREACH_MESSAGE,
-            dailyLimit: 1,
+            dailyLimit: null,
             skipRecent: true,
             recipients: [{ phone, message: buildAnalysisOutreachMessage(candidate) }],
         });
@@ -694,7 +700,7 @@ async function queueCheckoutRecovery(): Promise<Map<string, CheckoutRecoveryCand
     const ready = new Map<string, CheckoutRecoveryCandidate>();
     if (!isCheckoutRecoveryEnabled()) return ready;
     const candidates = await getCheckoutRecoveryCandidates();
-    const currentIds = candidates.map(candidate => checkoutRecoveryCampaignId(candidate.restaurant_id));
+    const currentIds = candidates.map(candidate => checkoutRecoveryCampaignId(candidate.restaurant_id, candidate.last_open));
     // Only clean up after a successful analytics read. Recent reopens are kept
     // pending until their new one-hour wait expires; paid/expired ones are not.
     await query(
@@ -706,7 +712,7 @@ async function queueCheckoutRecovery(): Promise<Map<string, CheckoutRecoveryCand
         [PLUS_CHECKOUT_RECOVERY_MESSAGE, currentIds]
     );
     for (const candidate of candidates) {
-        if (isCheckoutRecoveryReady(candidate.last_open)) ready.set(checkoutRecoveryCampaignId(candidate.restaurant_id), candidate);
+        if (isCheckoutRecoveryReady(candidate.last_open)) ready.set(checkoutRecoveryCampaignId(candidate.restaurant_id, candidate.last_open), candidate);
     }
     if (!ready.size) return ready;
     const prior = await query<{ id: string }>(
@@ -714,15 +720,16 @@ async function queueCheckoutRecovery(): Promise<Map<string, CheckoutRecoveryCand
         [[...ready.keys()]]
     );
     const existing = new Set(prior.rows.map(row => row.id));
-    // Stable per-restaurant IDs prevent duplicate attempts across worker runs.
+    // One stable ID per checkout opening permits another eligible opening after the interval.
     // The existing support queue sends at most three messages per execution.
     for (const [id, candidate] of [...ready].filter(([id]) => !existing.has(id)).slice(0, 10)) {
         const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
         if (!phone || await isSupportContactExcluded({ phone })) continue;
+        if (await hasRecentGroupBlast("plus-checkout", phone, [candidate.restaurant_id])) continue;
         try {
             await createSupportBlast({
                 campaignId: id, sender: "support", message: PLUS_CHECKOUT_RECOVERY_MESSAGE,
-                dailyLimit: 1, skipRecent: true,
+                dailyLimit: null, skipRecent: true,
                 recipients: [{ phone, message: PLUS_CHECKOUT_RECOVERY_MESSAGE }],
             });
         } catch (error) {
