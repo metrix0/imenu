@@ -21,6 +21,9 @@ const RECOVERY_MESSAGES = [
     SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE,
 ];
 
+// Plus expiry recovery remains subject to expiry, hours and cooldowns, but not the shared quota.
+const CAPPED_RECOVERY_MESSAGES = RECOVERY_MESSAGES.filter(message => !PLUS_EXPIRY_BLAST_MESSAGES.includes(message));
+
 export function normalizeBlastPhone(value: string): string | null {
     let digits = String(value || "").replace(/\D/g, "");
     if (digits.startsWith("0055")) digits = digits.slice(2);
@@ -43,9 +46,10 @@ export async function createSupportBlast(input: {
     if ((!input.message.trim() && !input.imagePath) || !input.recipients.length || input.recipients.length > 10000) {
         throw new Error("Informe uma mensagem e de 1 a 10.000 destinatários.");
     }
-    // Recovery has one shared daily budget, regardless of caller-provided cadence.
-    const dailyLimit = input.sender === "blast" && RECOVERY_MESSAGES.includes(input.message.trim())
-        ? RECOVERY_DAILY_LIMIT : input.dailyLimit;
+    // Only capped recovery types share the daily quota, regardless of caller cadence.
+    const dailyLimit = input.sender === "blast" && PLUS_EXPIRY_BLAST_MESSAGES.includes(input.message.trim())
+        ? null : input.sender === "blast" && CAPPED_RECOVERY_MESSAGES.includes(input.message.trim())
+            ? RECOVERY_DAILY_LIMIT : input.dailyLimit;
     if (dailyLimit !== null &&
         (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 10000)) {
         throw new Error("A cadência deve ser de 1 a 10.000 mensagens por dia.");
@@ -281,11 +285,11 @@ async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRe
               )
               AND (
                 CASE
-                  WHEN c.message = ANY($1::text[]) THEN (
+                  WHEN c.message = ANY($9::text[]) THEN (
                     SELECT COUNT(*)
                     FROM support_blast_recipients today
                     JOIN support_blast_campaigns counted ON counted.id = today.campaign_id
-                    WHERE counted.message = ANY($1::text[])
+                    WHERE counted.message = ANY($9::text[])
                       AND today.attempted_at >= (
                         (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + TIME '00:00'
                       ) AT TIME ZONE 'America/Sao_Paulo'
@@ -314,7 +318,7 @@ async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRe
         `,
         [RECOVERY_MESSAGES, RECOVERY_DAILY_LIMIT,
          PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT,
-         ANALYSIS_OUTREACH_MESSAGE, isAnalysisOutreachEnabled(), PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutReadyIds]
+         ANALYSIS_OUTREACH_MESSAGE, isAnalysisOutreachEnabled(), PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutReadyIds, CAPPED_RECOVERY_MESSAGES]
     );
     return result.rows[0] || null;
 }

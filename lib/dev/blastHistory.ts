@@ -23,8 +23,8 @@ export const AUTOMATED_BLASTS = [
             trigger: "Diário às 19:00 · fila",
             priority: "priority" in row ? row.priority : null,
             cooldown: activation
-                ? `${RECOVERY_COOLDOWN_DAYS}d geral · ${RECOVERY_SHARED_COOLDOWN_DAYS}d após Blast`
-                : `${RECOVERY_COOLDOWN_DAYS}d · pendentes bloqueiam`,
+                ? `${RECOVERY_COOLDOWN_DAYS}d sem blast de campanha · ${RECOVERY_SHARED_COOLDOWN_DAYS}d sem envios pelo número Blast · sem campanha pendente`
+                : `${RECOVERY_COOLDOWN_DAYS}d sem blast de campanha · sem campanha pendente`,
         };
     }),
     ...CHURN_BLASTS.filter(row => row.id === "plus-feedback").map(row => ({

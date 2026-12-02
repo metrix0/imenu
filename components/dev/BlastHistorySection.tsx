@@ -24,7 +24,7 @@ type Data = PageData<Group> & { automations: Automation[] };
 const empty = <T,>(): PageData<T> => ({ rows: [], total: 0, page: 0, pageCount: 1 });
 const compactButton = "!min-h-8 !px-3 !py-1.5 whitespace-nowrap";
 const automationGroups = [
-    { id: "recovery", label: "Recuperação e ativação", description: `${RECOVERY_DAILY_LIMIT}/dia compartilhados` },
+    { id: "recovery", label: "Recuperação e ativação", description: `${RECOVERY_DAILY_LIMIT}/dia compartilhados (ranks 1–3)` },
     { id: "plus", label: "iMenu Plus", description: `Feedback: ${PLUS_FEEDBACK_DAILY_LIMIT}/dia` },
     { id: "payouts", label: "Repasses" },
     { id: "support", label: "Suporte" },

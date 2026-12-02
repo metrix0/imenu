@@ -57,7 +57,7 @@ export async function GET(request: Request) {
                 campaignId: dailyCampaignId(day, plan.kind),
                 sender: "blast",
                 message: plan.message,
-                dailyLimit: RECOVERY_DAILY_LIMIT,
+                dailyLimit: plan.kind === "abandoned_plus" ? null : RECOVERY_DAILY_LIMIT,
                 skipRecent: true,
                 recipients: selected.map(({ phone, message }) => ({ phone, message })),
             });

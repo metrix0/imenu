@@ -298,7 +298,7 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
         activation: plan.kind === "single_day" || plan.kind === "no_first_order",
         blastedWithin60d: blastedRecently.has(normalizeBlastPhone(row.owner_phone || "") || ""),
     }))).sort((a, b) =>
-        a.priority - b.priority ||
+        (a.priority ?? 0) - (b.priority ?? 0) ||
         Number(a.activation && a.blastedWithin60d) - Number(b.activation && b.blastedWithin60d) ||
         b.gmv - a.gmv || a.account_id.localeCompare(b.account_id)
     );
@@ -370,19 +370,23 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
         )
         : { rows: [] };
     const sharedBlocked = new Set(sharedHistory.rows.map(row => row.phone));
-    // Shared daily quota across Plus abandonment, iMenu abandonment and activation.
+    // Shared daily quota excludes Plus expiry recovery.
     // Include legacy campaign IDs so a mid-day release cannot double the quota.
-    const campaignIds = [...plans.map(plan => dailyCampaignId(day, plan.kind)), dailyCampaignId(day, "abandoned")];
+    const campaignIds = [...plans.filter(plan => plan.kind !== "abandoned_plus").map(plan => dailyCampaignId(day, plan.kind)), dailyCampaignId(day, "abandoned")];
     const prior = await query<{ total: number | string }>(
         "SELECT COUNT(*)::int AS total FROM support_blast_recipients WHERE campaign_id = ANY($1::uuid[])",
         [campaignIds]
     );
     const remaining = Math.max(0, RECOVERY_DAILY_LIMIT - Number(prior.rows[0]?.total || 0));
-    const sendable = recipients.filter(recipient =>
+    const eligibleRecipients = recipients.filter(recipient =>
         !blocked.has(recipient.phone) &&
         (!(recipient.kind === "single_day" || recipient.kind === "no_first_order") ||
             !sharedBlocked.has(recipient.phone))
-    ).slice(0, remaining);
+    );
+    const sendable = [
+        ...eligibleRecipients.filter(recipient => recipient.kind === "abandoned_plus"),
+        ...eligibleRecipients.filter(recipient => recipient.kind !== "abandoned_plus").slice(0, remaining),
+    ];
 
     return { plans, eligible, recipients, sendable };
 }

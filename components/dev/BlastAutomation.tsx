@@ -35,7 +35,7 @@ export default function BlastAutomation({ automations, connections, loading, gro
     const [page, setPage] = useState(0);
     const disclosure = useCollapsible(group);
     const pageSize = DEV_BLAST_PAGE_SIZE;
-    const ordered = [...automations].sort((a, b) => (a.priority ?? Infinity) - (b.priority ?? Infinity));
+    const ordered = [...automations].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
     const pageCount = Math.max(1, Math.ceil(ordered.length / pageSize));
     const currentPage = Math.min(page, pageCount - 1);
     const table = <PagedTable data={{

@@ -252,6 +252,13 @@ test("recovery ignores stale and out-of-hours campaigns even when daily_limit is
     expect(claim![0]).toContain("TIME '21:00'");
     expect(claim![0]).toContain("c.daily_limit IS NULL");
     expect(claim![1][1]).toBe(20);
+    expect(claim![0]).toContain("WHEN c.message = ANY($9::text[])");
+    expect(claim![0]).toContain("WHERE counted.message = ANY($9::text[])");
+    expect(claim![1][8]).toContain(SINGLE_ORDER_DAY_RECOVERY_MESSAGE);
+    for (const message of PLUS_EXPIRY_BLAST_MESSAGES) {
+        expect(claim![1][0]).toContain(message);
+        expect(claim![1][8]).not.toContain(message);
+    }
     expect(result).toEqual({ sent: 0, failed: 0, skipped: 0, disconnected: false });
     expect(sendWahaText).not.toHaveBeenCalled();
 });
@@ -271,6 +278,16 @@ test("automatic recovery always uses the shared daily cadence even when a caller
     expect(write).toHaveBeenCalledTimes(2);
     expect(write.mock.calls[0][1][3]).toBe(20);
     expect(write.mock.calls[1][1][2]).toBe(20);
+});
+
+test.each(PLUS_EXPIRY_BLAST_MESSAGES)("Plus expiry recovery bypasses the shared cadence: %s", async message => {
+    const write = jest.fn().mockResolvedValue({ rowCount: 1 });
+    (withTransaction as jest.Mock).mockImplementation(async (fn) => fn({ query: write }));
+    (query as jest.Mock).mockResolvedValue({ rows: [{ desired_state: "connected", status: "WORKING" }] });
+    await createSupportBlast({ sender: "blast", message, dailyLimit: 20, skipRecent: true,
+        recipients: [{ phone: "5511999999999", message: "Oi, Loja!" }] });
+    expect(write.mock.calls[0][1][3]).toBeNull();
+    expect(write.mock.calls[1][1][2]).toBeNull();
 });
 
 test("manual support blast cadence remains unchanged", async () => {
