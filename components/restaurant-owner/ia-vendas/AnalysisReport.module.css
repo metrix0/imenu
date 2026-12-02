@@ -113,7 +113,6 @@
 .batchProposal { padding: 12px; }
 .batchHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; }
 .batchHeader h3 { margin: 0; overflow-wrap: anywhere; }
-.batchTopApply { min-height: 28px !important; padding: 3px 8px !important; font-size: 12px !important; font-weight: 400 !important; }
 .batchRows { min-width: 0; display: grid; gap: 12px; }
 .batchGroup { display: grid; gap: 12px; min-width: 0; }
 .batchGroupLabel { margin: 8px 0 2px; color: var(--panel-muted); font-size: 12px; font-weight: 500; }

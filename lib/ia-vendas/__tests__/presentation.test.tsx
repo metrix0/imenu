@@ -4,7 +4,7 @@ import SalesMarkdown from "@/components/restaurant-owner/ia-vendas/SalesMarkdown
 import { ActionCard, DataCard } from "@/components/restaurant-owner/ia-vendas/SalesWidgets";
 import SalesAnalysisSuggestionCard from "@/components/restaurant-owner/ia-vendas/SalesAnalysisSuggestionCard";
 import { SupportWhatsappBadge } from "@/components/common/SupportButton";
-import type { Action } from "../types";
+import { hasNestedReviewBatches, type Action } from "../types";
 import { analysisPreview } from "../paywall";
 
 jest.mock("@/components/restaurant-owner/ia-vendas/AnalysisReport.module.css", () => ({
@@ -612,11 +612,13 @@ test.each([false, true])("multi-operation proposals offer individual review and 
   expect(html.match(/>Aplicar todos</g)).toHaveLength(2);
   expect(html).toContain(">Rejeitar todos</button>");
   expect(html).toMatch(/<\/div><footer[^>]*>.*>Aplicar todos<.*>Rejeitar todos<\/button><\/footer><\/article>/);
-  expect(html).toMatch(/<h3[^>]*>Melhorar descrições<\/h3><button[^>]*batchTopApply/);
+  expect(html).toMatch(/<h3[^>]*>Melhorar descrições<\/h3><button[^>]*data-variant="primary"/);
   expect(html).toContain("mt-2 space-y-1.5 text-xs panel-type-xs");
   expect(html).toContain('aria-label="Aplicar: Item A"');
   expect(html).toContain('aria-label="Ignorar: Item B"');
-  expect(html).toMatch(/<button[^>]*data-variant="primary"[^>]*batchTopApply[^>]*>Aplicar todos/);
+  const bulkButtons = [...html.matchAll(/<button[^>]*class="([^"]*)"[^>]*>Aplicar todos<\/button>/g)];
+  expect(bulkButtons).toHaveLength(2);
+  expect(bulkButtons[0][1]).toBe(bulkButtons[1][1]);
   expect(html).toMatch(/<button[^>]*data-variant="primary"[^>]*batchRowButton[^>]*aria-label="Aplicar: Item A"/);
   expect(html).toMatch(/<button[^>]*data-variant="secondary"[^>]*batchRowButton[^>]*aria-label="Ignorar: Item B"/);
   expect(html).not.toContain("Editar Itens (2)");
@@ -625,4 +627,29 @@ test.each([false, true])("multi-operation proposals offer individual review and 
   expect(partial).not.toContain('aria-label="Aplicar: Item A"');
   expect(partial).toContain('aria-label="Aplicar: Item B"');
   expect(partial).toContain("Desfazer aplicadas");
+});
+
+
+test("promotion item references prefer actual names, then saved labels, never raw IDs", () => {
+  const id = "dec02602-0000-4000-8000-000000000102";
+  const promotion: Action = {...action, operations: [{entity:"promotions", kind:"create", id:"promotion", label:"Açaí de 700 ml", before:null, values:{item_id:id,type:"fixed",value:300,active:true}}]};
+  const render = (a: Action, refs: Record<string,string>) => renderToStaticMarkup(<ActionCard action={a} refs={refs} disabled={false} onAction={jest.fn()} />);
+  const fallback = render(promotion, {});
+  expect(fallback).toContain("Açaí de 700 ml");
+  expect(fallback).not.toContain(id);
+  expect(render(promotion, {[id]:"Produto cadastrado"})).toContain("Produto cadastrado");
+  const unknown = render({...promotion,operations:[{...promotion.operations[0],label:"promotions"}]}, {});
+  expect(unknown).toContain("Produto não identificado");
+  expect(unknown).not.toContain(id);
+});
+test("product image jobs omit redundant product suffix", () => {
+  const html = renderToStaticMarkup(<ActionCard action={{...action, operations:[], image_jobs:[{target:"item",label:"Açaí de 700 ml",prompt:"Foto nova"}]}} refs={{}} disabled={false} onAction={jest.fn()} />);
+  expect(html).toContain("Açaí de 700 ml");
+  expect(html).not.toContain("· Produto");
+});
+test("only multiple independently reviewable batches suppress message-wide controls", () => {
+  const batch = {...action, operations:[action.operations[0], {...action.operations[0],id:"second"}]};
+  expect(hasNestedReviewBatches([batch,{...batch,id:"other"}])).toBe(true);
+  expect(hasNestedReviewBatches([batch,action])).toBe(false);
+  expect(hasNestedReviewBatches([action,action,undefined])).toBe(false);
 });

@@ -39,6 +39,9 @@ export type Action = {
 export function supportsIndividualReview(action: Action) {
   return !action.image && !action.image_jobs?.length && Array.isArray(action.operations) && action.operations.length > 1;
 }
+export function hasNestedReviewBatches(actions: (Action | undefined)[]) {
+  return actions.filter((action) => action && supportsIndividualReview(action)).length > 1;
+}
 export function operationReviewStatus(action: Action, op: Operation): "pending" | "applied" | "rejected" | "undone" {
   if (op.review_status) return op.review_status;
   if (action.status === "applied" || action.status === "rejected" || action.status === "undone") return action.status;

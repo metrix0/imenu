@@ -38,7 +38,7 @@ import {
   ActionPreview,
   DataCard,
 } from "@/components/restaurant-owner/ia-vendas/SalesWidgets";
-import type { Action, Data } from "@/lib/ia-vendas/types";
+import { hasNestedReviewBatches, type Action, type Data } from "@/lib/ia-vendas/types";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { isPanelTabKey, type PanelTabKey } from "@/lib/ia-vendas/panelTabs";
 import ErrorNoticeContent, { AssistantConversationLimitReply, AssistantQuotaReply } from "@/components/restaurant-owner/ia-vendas/ErrorNoticeContent";
@@ -527,7 +527,8 @@ export default function SalesPage() {
                       ),
                     ),
                   rejectableIds = [...new Set<string>(m.cards.filter(card => card.type === "action").flatMap(card => [card.id, ...(actionById.get(card.id)?.generated_actions || [])]))]
-                    .filter(id => ["pending", "failed", "conflict"].includes(actionById.get(id)?.status || ""));
+                    .filter(id => ["pending", "failed", "conflict"].includes(actionById.get(id)?.status || "")),
+                  nestedReviewBatches = hasNestedReviewBatches([...new Set(m.cards.filter(card => card.type === "action").map(card => card.id))].map(id => actionById.get(id)));
                 return (
                   <article
                     key={m.id}
@@ -674,7 +675,7 @@ export default function SalesPage() {
                         <DataCard key={i} card={card} />
                       ) : null;
                     })}
-                    {(pendingIds.length > 1 || rejectableIds.length > 1) && (
+                    {!nestedReviewBatches && (pendingIds.length > 1 || rejectableIds.length > 1) && (
                       <div className="flex flex-wrap items-center gap-2">
                       {pendingIds.length > 1 && <Tooltip
                         text={locked ? IA_PLUS_FEATURE_MESSAGE : ""}

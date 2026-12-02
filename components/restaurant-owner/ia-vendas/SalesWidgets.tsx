@@ -248,6 +248,11 @@ function display(
   }
   if (["start_time", "end_time"].includes(k))
     return String(v).slice(0, 5);
+  if (k === "item_id") {
+    const label = op?.label;
+    const ownItem = op?.values?.item_id ?? op?.before?.item_id;
+    return refs[String(v)] || (["promotions", "upsell"].includes(op?.entity) && ownItem === v && label && label !== op?.entity && !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(label) ? label : "Produto não identificado");
+  }
   return refs[v] || values[v] || String(v);
 }
 
@@ -887,12 +892,7 @@ export function ActionPreview({
       {action.image_jobs?.map((job, i) => (
         <div key={i} className="rounded-lg panel-radius-card bg-gray-50 panel-bg-canvas p-3 text-sm panel-type-sm">
           <strong>
-            {job.label} ·{" "}
-            {job.target === "item"
-              ? "Produto"
-              : job.target === "logo"
-                ? "Logo"
-                : "Banner"}
+            {job.label}{job.target === "item" ? "" : job.target === "logo" ? " · Logo" : " · Banner"}
           </strong>
           <p className="mt-1 whitespace-pre-wrap text-gray-600 panel-text-secondary">{job.prompt}</p>
         </div>
@@ -1096,9 +1096,8 @@ export function ActionCard({
       if (locked && onUpgrade) onUpgrade([action.id]);
       else onAction("apply", [action.id], index);
     };
-    const bulkApply = (quiet = false) => canApplyAll ? gateApply(<Button
+    const bulkApply = () => canApplyAll ? gateApply(<Button
       type="button" variant="primary"
-      className={quiet ? styles.batchTopApply : undefined}
       disabled={!locked && disabled}
       data-ia-apply-id={action.id} onClick={() => approve()}>
       Aplicar todos{locked && <Lock size={13} className="ml-1" aria-hidden="true" />}
@@ -1120,7 +1119,7 @@ export function ActionCard({
       <header>
         <div className={styles.batchHeader}>
           <h3 className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">{action.title}</h3>
-          {bulkApply(true)}
+          {bulkApply()}
         </div>
         <p className={styles.actionCount}>{pendingCount > 0 && action.status === "pending" ? `${pendingCount} ${pendingCount === 1 ? "alteração pendente" : "alterações pendentes"}` : actionState(action)}</p>
       </header>
