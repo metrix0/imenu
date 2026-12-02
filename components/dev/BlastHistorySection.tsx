@@ -13,8 +13,10 @@ import { devJson } from "@/lib/dev/client";
 import { formatDateTime } from "@/lib/dev/dashboardFormat";
 import { formatPhone } from "@/lib/dev/supportView";
 import BlastAutomation, { BlastSender, type Automation, type Connections } from "./BlastAutomation";
-import { RECOVERY_DAILY_LIMIT } from "@/lib/dev/abandonedBlast";
-import { PLUS_FEEDBACK_DAILY_LIMIT } from "@/lib/dev/plusFeedbackBlast";
+import { RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS } from "@/lib/dev/abandonedBlast";
+import { PLUS_FEEDBACK_DAILY_LIMIT, PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
+
+import { MANUAL_BLAST_COOLDOWN_DAYS } from "@/lib/dev/supportBulk";
 
 type Target = { restaurant_id: string; name: string; kind: string };
 type Destination = { phone?: string | null; profiles?: Target[] };
@@ -24,11 +26,11 @@ type Data = PageData<Group> & { automations: Automation[] };
 const empty = <T,>(): PageData<T> => ({ rows: [], total: 0, page: 0, pageCount: 1 });
 const compactButton = "!min-h-8 !px-3 !py-1.5 whitespace-nowrap";
 const automationGroups = [
-    { id: "recovery", label: "Recuperação e ativação", description: `${RECOVERY_DAILY_LIMIT}/dia compartilhados (ranks 1–3)` },
-    { id: "plus", label: "iMenu Plus", description: `Feedback: ${PLUS_FEEDBACK_DAILY_LIMIT}/dia` },
+    { id: "recovery", label: "Recuperação e ativação", description: `${RECOVERY_DAILY_LIMIT}/dia (1–3) · Intervalo do grupo: ${RECOVERY_COOLDOWN_DAYS} dias` },
+    { id: "plus", label: "iMenu Plus", description: `Feedback: ${PLUS_FEEDBACK_DAILY_LIMIT}/dia · Intervalo das campanhas: ${PLUS_OUTREACH_COOLDOWN_DAYS} dias` },
     { id: "payouts", label: "Repasses" },
     { id: "support", label: "Suporte" },
-    { id: "manual", label: "Campanhas manuais" },
+    { id: "manual", label: "Campanhas manuais", description: `Intervalo opcional: ${MANUAL_BLAST_COOLDOWN_DAYS} dias` },
 ] as const;
 
 function groupLabel(row: Group) {

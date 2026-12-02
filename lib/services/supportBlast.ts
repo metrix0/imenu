@@ -2,9 +2,10 @@ import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { randomUUID } from "node:crypto";
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutRecoveryCampaignId, getCheckoutRecoveryCandidates, getFreeCheckoutRestaurants, isCheckoutRecoveryEnabled, isCheckoutRecoveryReady, type CheckoutRecoveryCandidate } from "@/lib/dev/plusCheckoutRecovery";
 import { ANALYSIS_OUTREACH_MESSAGE, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
-import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_MESSAGES } from "@/lib/dev/abandonedBlast";
+import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { ACTIVE_PLUS_FOR_ACCOUNT, PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "@/lib/dev/plusChurn";
-import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT } from "@/lib/dev/plusFeedbackBlast";
+import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT, PLUS_OUTREACH_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
+import { MANUAL_BLAST_COOLDOWN_DAYS } from "@/lib/dev/supportBulk";
 import { query, withTransaction } from "@/lib/database/sql";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import {
@@ -16,10 +17,53 @@ import {
 
 export type BlastRecipientInput = { phone: string; message: string };
 
-const RECOVERY_MESSAGES = [
-    ABANDONED_BLAST_MESSAGE, ...PLUS_EXPIRY_BLAST_MESSAGES, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE,
-    SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE,
+const PLUS_OUTREACH_MESSAGES = [
+    ...PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE,
 ];
+const AUTOMATIC_GROUP_MESSAGES = [...RECOVERY_MESSAGES, ...PLUS_OUTREACH_MESSAGES];
+
+export type BlastCooldownGroup = "recovery" | "plus" | "manual";
+
+export async function hasRecentGroupBlast(group: BlastCooldownGroup, phone: string, restaurantIds: string[]) {
+    const messages = group === "recovery" ? RECOVERY_MESSAGES
+        : group === "plus" ? PLUS_OUTREACH_MESSAGES : AUTOMATIC_GROUP_MESSAGES;
+    const days = group === "recovery" ? RECOVERY_COOLDOWN_DAYS
+        : group === "plus" ? PLUS_OUTREACH_COOLDOWN_DAYS : MANUAL_BLAST_COOLDOWN_DAYS;
+    const recent = await query(
+        `WITH group_campaigns AS (
+            SELECT id FROM support_blast_campaigns WHERE message = ANY($5::text[])
+        )
+        SELECT 1 FROM whatsapp_outbound_messages
+        WHERE dedupe_key LIKE 'support:bulk:%'
+          AND CASE WHEN $4 = 'manual' THEN
+              dedupe_key NOT LIKE 'support:bulk:abandoned:%'
+              AND split_part(dedupe_key, ':', 4) NOT IN (SELECT id::text FROM group_campaigns)
+              ELSE ($4 = 'recovery' AND dedupe_key LIKE 'support:bulk:abandoned:%')
+              OR split_part(dedupe_key, ':', 4) IN (SELECT id::text FROM group_campaigns)
+          END
+          AND status = 'sent'
+          AND updated_at >= NOW() - ($6::int * INTERVAL '1 day')
+          AND (
+              chat_id = $2
+              OR restaurant_id = ANY($1::uuid[])
+              OR ($4 <> 'manual' AND EXISTS (
+                  SELECT 1 FROM restaurants contacted
+                  JOIN restaurants candidate ON COALESCE(contacted.user_id, contacted.id) = COALESCE(candidate.user_id, candidate.id)
+                  WHERE contacted.id = whatsapp_outbound_messages.restaurant_id
+                    AND candidate.id = ANY($1::uuid[])
+              ))
+          )
+        UNION ALL
+        SELECT 1 FROM support_blast_recipients
+        WHERE phone = $3 AND status = 'sent'
+          AND CASE WHEN $4 = 'manual' THEN campaign_id NOT IN (SELECT id FROM group_campaigns)
+                   ELSE campaign_id IN (SELECT id FROM group_campaigns) END
+          AND sent_at >= NOW() - ($6::int * INTERVAL '1 day')
+        LIMIT 1`,
+        [restaurantIds, phone + "@c.us", phone, group, messages, days]
+    );
+    return Boolean(recent.rowCount);
+}
 
 // Plus expiry recovery remains subject to expiry, hours and cooldowns, but not the shared quota.
 const CAPPED_RECOVERY_MESSAGES = RECOVERY_MESSAGES.filter(message => !PLUS_EXPIRY_BLAST_MESSAGES.includes(message));
@@ -479,80 +523,16 @@ LIMIT 1`, [accountIds]);
         }
     }
 
-    if (item.skip_recent || isAbandonedBlast) {
-        const recent = await query(
-            `
-            WITH feedback_campaigns AS (
-                SELECT id FROM support_blast_campaigns WHERE $4::boolean AND message = ANY($5::text[])
-            )
-            SELECT 1 FROM whatsapp_outbound_messages
-            WHERE dedupe_key LIKE 'support:bulk:%'
-              AND split_part(dedupe_key, ':', 4) NOT IN (SELECT id::text FROM feedback_campaigns)
-              AND status = 'sent'
-              AND updated_at >= NOW() - ($6::int * INTERVAL '1 day')
-              AND (
-                chat_id = $2
-                OR (cardinality($1::uuid[]) > 0 AND restaurant_id = ANY($1::uuid[]))
-                OR (
-                    $4::boolean AND EXISTS (
-                        SELECT 1
-                        FROM restaurants contacted
-                        JOIN restaurants candidate ON
-                            COALESCE(contacted.user_id, contacted.id) =
-                            COALESCE(candidate.user_id, candidate.id)
-                        WHERE contacted.id = whatsapp_outbound_messages.restaurant_id
-                          AND candidate.id = ANY($1::uuid[])
-                    )
-                )
-              )
-            UNION ALL
-            SELECT 1 FROM support_blast_recipients
-            WHERE phone = $3 AND status = 'sent'
-              AND campaign_id NOT IN (SELECT id FROM feedback_campaigns)
-              AND sent_at >= NOW() - ($6::int * INTERVAL '1 day')
-            LIMIT 1
-            `,
-            [restaurantIds, chatId, phone, isAbandonedBlast, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES,
-                isAbandonedBlast ? RECOVERY_COOLDOWN_DAYS : 7]
-        );
-        if (recent.rowCount) {
-            await finishRecipient(item.id, "skipped_recent", isAbandonedBlast
-                ? `O contato recebeu um blast nos últimos ${RECOVERY_COOLDOWN_DAYS} dias.`
-                : null);
-            return "skipped";
-        }
-    }
-
-    // Recheck the shared 60-day recovery history at dispatch so queued activation
-    // blasts cannot follow another recovery blast (including churn).
-    if (item.sender === "blast" && RECOVERY_SHARED_COOLDOWN_MESSAGES.includes(item.campaign_message)) {
-        const sharedRecent = await query(
-            `SELECT 1
-             FROM support_blast_recipients recipient
-             JOIN support_blast_campaigns campaign ON campaign.id = recipient.campaign_id
-             WHERE recipient.phone = $1
-               AND campaign.sender = 'blast'
-               AND recipient.status = 'sent'
-               AND recipient.sent_at >= NOW() - ($3::int * INTERVAL '1 day')
-             UNION ALL
-             SELECT 1
-             FROM whatsapp_outbound_messages outbound
-             WHERE outbound.chat_id = $2
-               AND outbound.dedupe_key LIKE 'support:bulk:abandoned:%'
-               AND outbound.status = 'sent'
-               AND outbound.updated_at >= NOW() - ($3::int * INTERVAL '1 day')
-             LIMIT 1`,
-            [phone, chatId, RECOVERY_SHARED_COOLDOWN_DAYS]
-        );
-        if (sharedRecent.rowCount) {
-            await finishRecipient(item.id, "skipped_recent",
-                `O contato recebeu um blast de recuperação nos últimos ${RECOVERY_SHARED_COOLDOWN_DAYS} dias.`);
-            return "skipped";
-        }
+    const cooldownGroup = isAbandonedBlast ? "recovery"
+        : PLUS_OUTREACH_MESSAGES.includes(item.campaign_message) ? "plus" : "manual";
+    if ((cooldownGroup !== "manual" || item.skip_recent) &&
+        await hasRecentGroupBlast(cooldownGroup, phone, restaurantIds)) {
+        await finishRecipient(item.id, "skipped_recent", "O contato recebeu um blast recente do mesmo grupo.");
+        return "skipped";
     }
 
     // One stable key per account and daily campaign, including cron retries.
-    // The recovery cooldown applies to sent blasts across campaigns.
+    // Cooldowns apply only within the same group.
     const dedupeKey = isAbandonedBlast
         ? "support:bulk:abandoned:" + item.campaign_id + ":" +
             (matched.rows[0]?.account_id || "phone:" + phone)

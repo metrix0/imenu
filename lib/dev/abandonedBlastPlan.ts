@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { CHURN_BLAST_AUTOMATIONS, ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_MESSAGES, RECOVERY_PRIORITY_LOOKBACK_DAYS } from "@/lib/dev/abandonedBlast";
+import { CHURN_BLAST_AUTOMATIONS, ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT } from "@/lib/dev/plusFeedbackBlast";
 import { query } from "@/lib/database/sql";
 import { normalizeBlastPhone } from "@/lib/services/supportBlast";
@@ -249,10 +249,7 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
     ];
     const eligible = plans.reduce((total, plan) => total + plan.rows.length, 0);
     const accounts = [...new Set(plans.flatMap(plan => plan.rows.map(row => row.account_id)))];
-    const candidatePhones = [...new Set(plans.flatMap(plan =>
-        plan.rows.map(row => normalizeBlastPhone(row.owner_phone || "")).filter((phone): phone is string => Boolean(phone))
-    ))];
-    const [gmv, previousBlasts] = await Promise.all([
+    const gmv = await (
         accounts.length ? query<{ account_id: string; gmv_cents: number | string }>(
         `SELECT COALESCE(restaurant.user_id, restaurant.id)::text AS account_id,
                 COALESCE(SUM(GREATEST(COALESCE(orders.subtotal_cents, 0), 0)), 0)::bigint AS gmv_cents
@@ -262,44 +259,14 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
            AND orders.status = 'done' AND orders.table_id IS NULL
            AND orders.created_at >= NOW() - INTERVAL '30 days'
          GROUP BY 1`, [accounts]
-        ) : { rows: [] },
-        // Use the 60-day ranking preference only for activation blasts.
-        // First-month Plus feedback does not count as a recovery blast.
-        candidatePhones.length ? query<{ phone: string }>(
-            `WITH feedback_campaigns AS (
-                 SELECT id FROM support_blast_campaigns WHERE message = ANY($3::text[])
-             ), blast_contacts AS (
-                 SELECT recipient.phone
-                 FROM support_blast_recipients recipient
-                 WHERE recipient.phone = ANY($1::text[])
-                   AND recipient.campaign_id NOT IN (SELECT id FROM feedback_campaigns)
-                   AND recipient.status = 'sent'
-                   AND recipient.sent_at >= NOW() - ($4::int * INTERVAL '1 day')
-                 UNION
-                 SELECT split_part(outbound.chat_id, '@', 1) AS phone
-                 FROM whatsapp_outbound_messages outbound
-                 WHERE outbound.chat_id = ANY($2::text[])
-                   AND outbound.dedupe_key LIKE 'support:bulk:%'
-                   AND split_part(outbound.dedupe_key, ':', 4) NOT IN
-                       (SELECT id::text FROM feedback_campaigns)
-                   AND outbound.status = 'sent'
-                   AND outbound.updated_at >= NOW() - ($4::int * INTERVAL '1 day')
-             )
-             SELECT DISTINCT phone FROM blast_contacts`,
-            [candidatePhones, candidatePhones.map(phone => phone + "@c.us"),
-                PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, RECOVERY_PRIORITY_LOOKBACK_DAYS]
-        ) : { rows: [] },
-    ]);
+        ) : Promise.resolve({ rows: [] })
+    );
     const gmvByAccount = new Map(gmv.rows.map(row => [row.account_id, Number(row.gmv_cents)]));
-    const blastedRecently = new Set(previousBlasts.rows.map(row => row.phone));
     const ranked = plans.flatMap(plan => plan.rows.map(row => ({
         ...row, kind: plan.kind, priority: CHURN_BLAST_AUTOMATIONS[plan.kind].priority, template: plan.message,
         gmv: gmvByAccount.get(row.account_id) || 0,
-        activation: plan.kind === "single_day" || plan.kind === "no_first_order",
-        blastedWithin60d: blastedRecently.has(normalizeBlastPhone(row.owner_phone || "") || ""),
     }))).sort((a, b) =>
         (a.priority ?? 0) - (b.priority ?? 0) ||
-        Number(a.activation && a.blastedWithin60d) - Number(b.activation && b.blastedWithin60d) ||
         b.gmv - a.gmv || a.account_id.localeCompare(b.account_id)
     );
     const seenAccounts = new Set<string>();
@@ -315,15 +282,14 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
         return { plans, eligible, recipients, sendable: [] };
     }
 
-    // Transactional notices use their own outbound keys. Feedback uses the bulk
-    // tables, so exclude its campaigns from both history sources.
+    // Only recovery-group history blocks recovery campaigns.
     const existing = await query<{ phone: string }>(
-        `WITH feedback_campaigns AS (
+        `WITH recovery_campaigns AS (
              SELECT id FROM support_blast_campaigns WHERE message = ANY($3::text[])
          )
          SELECT DISTINCT phone FROM support_blast_recipients
          WHERE phone = ANY($1::text[])
-           AND campaign_id NOT IN (SELECT id FROM feedback_campaigns)
+           AND campaign_id IN (SELECT id FROM recovery_campaigns)
            AND (
                status IN ('pending', 'processing')
                OR (status = 'sent' AND sent_at >= NOW() - ($4::int * INTERVAL '1 day'))
@@ -333,43 +299,14 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
          FROM whatsapp_outbound_messages
          WHERE chat_id = ANY($2::text[])
            AND dedupe_key LIKE 'support:bulk:%'
-           AND split_part(dedupe_key, ':', 4) NOT IN (SELECT id::text FROM feedback_campaigns)
+           AND (dedupe_key LIKE 'support:bulk:abandoned:%'
+                OR split_part(dedupe_key, ':', 4) IN (SELECT id::text FROM recovery_campaigns))
            AND status = 'sent'
            AND updated_at >= NOW() - ($4::int * INTERVAL '1 day')`,
-        [recipients.map((r) => r.phone), recipients.map((r) => r.phone + "@c.us"),
-            PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, RECOVERY_COOLDOWN_DAYS]
+        [recipients.map(r => r.phone), recipients.map(r => r.phone + "@c.us"),
+            RECOVERY_MESSAGES, RECOVERY_COOLDOWN_DAYS]
     );
-    const blocked = new Set(existing.rows.map((row) => row.phone));
-    // Both activation blasts share one 60-day history across all recovery blast
-    // categories, including churn; other blast types retain the 10-day rule.
-    const sharedCooldownCandidates = recipients.filter(({ kind }) =>
-        kind === "single_day" || kind === "no_first_order"
-    );
-    const sharedHistory = sharedCooldownCandidates.length
-        ? await query<{ phone: string }>(
-            `WITH recovery_history AS (
-                 SELECT recipient.phone
-                 FROM support_blast_recipients recipient
-                 JOIN support_blast_campaigns campaign ON campaign.id = recipient.campaign_id
-                 WHERE recipient.phone = ANY($1::text[])
-                   AND campaign.sender = 'blast'
-                   AND recipient.status = 'sent'
-                   AND recipient.sent_at >= NOW() - ($3::int * INTERVAL '1 day')
-                 UNION
-                 SELECT split_part(outbound.chat_id, '@', 1) AS phone
-                 FROM whatsapp_outbound_messages outbound
-                 WHERE outbound.chat_id = ANY($2::text[])
-                   AND outbound.dedupe_key LIKE 'support:bulk:abandoned:%'
-                   AND outbound.status = 'sent'
-                   AND outbound.updated_at >= NOW() - ($3::int * INTERVAL '1 day')
-             )
-             SELECT DISTINCT phone FROM recovery_history`,
-            [sharedCooldownCandidates.map(recipient => recipient.phone),
-                sharedCooldownCandidates.map(recipient => recipient.phone + "@c.us"),
-                RECOVERY_SHARED_COOLDOWN_DAYS]
-        )
-        : { rows: [] };
-    const sharedBlocked = new Set(sharedHistory.rows.map(row => row.phone));
+    const blocked = new Set(existing.rows.map(row => row.phone));
     // Shared daily quota excludes Plus expiry recovery.
     // Include legacy campaign IDs so a mid-day release cannot double the quota.
     const campaignIds = [...plans.filter(plan => plan.kind !== "abandoned_plus").map(plan => dailyCampaignId(day, plan.kind)), dailyCampaignId(day, "abandoned")];
@@ -378,11 +315,7 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
         [campaignIds]
     );
     const remaining = Math.max(0, RECOVERY_DAILY_LIMIT - Number(prior.rows[0]?.total || 0));
-    const eligibleRecipients = recipients.filter(recipient =>
-        !blocked.has(recipient.phone) &&
-        (!(recipient.kind === "single_day" || recipient.kind === "no_first_order") ||
-            !sharedBlocked.has(recipient.phone))
-    );
+    const eligibleRecipients = recipients.filter(recipient => !blocked.has(recipient.phone));
     const sendable = [
         ...eligibleRecipients.filter(recipient => recipient.kind === "abandoned_plus"),
         ...eligibleRecipients.filter(recipient => recipient.kind !== "abandoned_plus").slice(0, remaining),

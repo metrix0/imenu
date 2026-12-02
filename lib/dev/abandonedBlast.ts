@@ -2,8 +2,6 @@ import { PLUS_FEEDBACK_BLAST } from "./plusFeedbackBlast";
 
 export const RECOVERY_DAILY_LIMIT = 20;
 export const RECOVERY_COOLDOWN_DAYS = 10;
-export const RECOVERY_SHARED_COOLDOWN_DAYS = 60;
-export const RECOVERY_PRIORITY_LOOKBACK_DAYS = 60;
 
 export const LEGACY_PLUS_ABANDONED_BLAST_MESSAGE = `Oi! Tudo bem? Sou o João, do iMenu 🍔
 
@@ -47,10 +45,10 @@ export const SINGLE_ORDER_DAY_RECOVERY_MESSAGE = `Oi! Tudo bem? Sou o João, do 
 
 export const NO_FIRST_ORDER_RECOVERY_MESSAGE = `Oi! Tudo bem? Sou o João, do iMenu 🍔\n\nVi que você concluiu o cadastro do {{Nome Restaurante}} no iMenu, mas ainda não chegou a fazer o primeiro pedido.\n\nPosso te ajudar a testar o cardápio e colocar tudo para funcionar?`;
 
-// These activation blasts share a 60-day cooldown against all previously sent recovery blasts.
-export const RECOVERY_SHARED_COOLDOWN_MESSAGES = [
-    SINGLE_ORDER_DAY_RECOVERY_MESSAGE,
-    NO_FIRST_ORDER_RECOVERY_MESSAGE,
+// All recovery and activation campaigns share one cooldown.
+export const RECOVERY_MESSAGES = [
+    ABANDONED_BLAST_MESSAGE, ...PLUS_EXPIRY_BLAST_MESSAGES, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE,
+    SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE,
 ];
 
 export const CHURN_BLAST_AUTOMATIONS = {

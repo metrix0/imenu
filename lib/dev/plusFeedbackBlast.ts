@@ -1,4 +1,5 @@
 export const PLUS_FEEDBACK_DAILY_LIMIT = 5;
+export const PLUS_OUTREACH_COOLDOWN_DAYS = 7;
 
 const firstMonthFeedbackBody = `O {{Nome Restaurante}} adquiriu o Plus há algumas semanas, agradecemos a confiança! Queria saber como tem sido sua experiência até agora.
 

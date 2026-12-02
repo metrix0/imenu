@@ -1,6 +1,6 @@
 import { GET } from "./route";
 import { getTodayRecoveryForecast } from "@/lib/dev/abandonedBlastPlan";
-import { PLUS_ABANDONED_BLAST_MESSAGE, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_SHARED_COOLDOWN_DAYS, RECOVERY_PRIORITY_LOOKBACK_DAYS } from "@/lib/dev/abandonedBlast";
+import { PLUS_ABANDONED_BLAST_MESSAGE, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_MESSAGES, RECOVERY_COOLDOWN_DAYS } from "@/lib/dev/abandonedBlast";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "@/lib/dev/plusFeedbackBlast";
 import { query } from "@/lib/database/sql";
 import { createSupportBlast } from "@/lib/services/supportBlast";
@@ -41,7 +41,7 @@ afterEach(() => {
     jest.clearAllMocks();
 });
 
-test("recovery checks the 10-day cooldown in both history sources and excludes feedback", async () => {
+test("recovery checks the 10-day cooldown in both history sources only within the recovery group", async () => {
     const response = await GET(request());
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
@@ -52,11 +52,11 @@ test("recovery checks the 10-day cooldown in both history sources and excludes f
     const [historySql, historyParams] = mockQuery.mock.calls.find(([sql]) =>
         String(sql).includes("SELECT DISTINCT phone FROM support_blast_recipients")
     )!;
-    expect(historyParams).toEqual([[phone], [phone + "@c.us"], PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, 10]);
+    expect(historyParams).toEqual([[phone], [phone + "@c.us"], RECOVERY_MESSAGES, RECOVERY_COOLDOWN_DAYS]);
     expect(historySql).toContain("sent_at >= NOW() - ($4::int * INTERVAL '1 day')");
     expect(historySql).toContain("updated_at >= NOW() - ($4::int * INTERVAL '1 day')");
-    expect(historySql).toContain("campaign_id NOT IN (SELECT id FROM feedback_campaigns)");
-    expect(historySql).toContain("split_part(dedupe_key, ':', 4) NOT IN (SELECT id::text FROM feedback_campaigns)");
+    expect(historySql).toContain("campaign_id IN (SELECT id FROM recovery_campaigns)");
+    expect(historySql).toContain("split_part(dedupe_key, ':', 4) IN (SELECT id::text FROM recovery_campaigns)");
     expect(historySql).toContain("dedupe_key LIKE 'support:bulk:%'");
     expect(historySql).toContain("status IN ('pending', 'processing')");
     const eligibilitySql = mockQuery.mock.calls.find(([sql]) => String(sql).includes("completed AS ("))?.[0] as string;
@@ -66,7 +66,7 @@ test("recovery checks the 10-day cooldown in both history sources and excludes f
 test.each([
     ["single_day", SINGLE_ORDER_DAY_RECOVERY_MESSAGE, "per_restaurant AS ("],
     ["no_first_order", NO_FIRST_ORDER_RECOVERY_MESSAGE, "r.onboarding_completed_at >= clock.as_of"],
-] as const)("recovery %s shares 60-day cooldown across recovery blasts", async (_kind, template, candidateSql) => {
+] as const)("recovery %s shares the 10-day group cooldown", async (_kind, template, candidateSql) => {
     let previouslyBlasted = true;
     mockQuery.mockImplementation(async (sql: string, params: unknown[] = []) => {
         if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: 0 }] };
@@ -74,11 +74,9 @@ test.each([
         if (sql.includes(candidateSql)) {
             return { rows: [{ account_id: "account-1", restaurant_name: "Loja", owner_phone: phone }] };
         }
-        if (sql.includes("FROM recovery_history")) {
-            expect(params).toEqual([[phone], [phone + "@c.us"], RECOVERY_SHARED_COOLDOWN_DAYS]);
-            expect(sql).toContain("campaign.sender = 'blast'");
-            expect(sql).not.toContain("campaign.message =");
-            expect(sql).toContain("outbound.dedupe_key LIKE 'support:bulk:abandoned:%'");
+        if (sql.includes("SELECT DISTINCT phone FROM support_blast_recipients")) {
+            expect(params).toEqual([[phone], [phone + "@c.us"], RECOVERY_MESSAGES, RECOVERY_COOLDOWN_DAYS]);
+            expect(sql).toContain("campaign_id IN (SELECT id FROM recovery_campaigns)");
             return { rows: previouslyBlasted ? [{ phone }] : [] };
         }
         return { rows: [] };
@@ -124,7 +122,7 @@ test("Plus churn is unlimited while iMenu churn keeps the shared 20/day quota", 
     expect(selected).toEqual([...Array.from({ length: 22 }, (_, i) => 22 - i), ...Array.from({ length: 20 }, (_, i) => 44 - i)].map(i => `551199999${String(i).padStart(4, "0")}`));
 });
 
-test("activation ranks unblasted contacts for 60 days, then GMV within each group", async () => {
+test("activation ranks by GMV without the old 60-day preference", async () => {
     const candidates = [
         { account_id: "high-blasted", restaurant_name: "High Blasted", owner_phone: "5511999990001" },
         { account_id: "low-fresh", restaurant_name: "Low Fresh", owner_phone: "5511999990002" },
@@ -142,18 +140,6 @@ test("activation ranks unblasted contacts for 60 days, then GMV within each grou
                 account_id: row.account_id, gmv_cents: amounts[row.account_id],
             })) };
         }
-        if (sql.includes("FROM blast_contacts")) {
-            expect(params).toEqual([
-                candidates.map(row => row.owner_phone),
-                candidates.map(row => row.owner_phone + "@c.us"),
-                PLUS_FIRST_MONTH_FEEDBACK_MESSAGES,
-                RECOVERY_PRIORITY_LOOKBACK_DAYS,
-            ]);
-            expect(sql).toContain("recipient.status = 'sent'");
-            expect(sql).toContain("outbound.status = 'sent'");
-            expect(sql).toContain("recipient.campaign_id NOT IN (SELECT id FROM feedback_campaigns)");
-            return { rows: [{ phone: candidates[0].owner_phone }, { phone: candidates[3].owner_phone }] };
-        }
         if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: 0 }] };
         return { rows: [] };
     });
@@ -164,10 +150,10 @@ test("activation ranks unblasted contacts for 60 days, then GMV within each grou
         input.recipients.map((r: { message: string }) => r.message)
     ) as string[];
     expect(messages).toEqual([
-        expect.stringContaining("High Fresh"),
-        expect.stringContaining("Low Fresh"),
         expect.stringContaining("High Blasted"),
+        expect.stringContaining("High Fresh"),
         expect.stringContaining("Low Blasted"),
+        expect.stringContaining("Low Fresh"),
     ]);
 });
 
@@ -184,7 +170,6 @@ test("unlimited Plus churn does not consume the last shared slot; iMenu churn ou
             { account_id: free.account_id, gmv_cents: 200 },
             { account_id: activation.account_id, gmv_cents: 100000 },
         ] };
-        if (sql.includes("FROM blast_contacts")) return { rows: [{ phone: plus.owner_phone }, { phone: free.owner_phone }] };
         if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: 19 }] };
         return { rows: [] };
     });
