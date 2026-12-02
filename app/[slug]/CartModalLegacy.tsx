@@ -1,7 +1,7 @@
 // app/[slug]/CartModal.tsx
 "use client";
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
-import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
+import { getMenuItemImageUrl, menuImageVariantUrl } from "@/lib/menu/itemImages";
 import CheckoutCustomerFields from "@/components/costumer/CheckoutCustomerFields";
 import { getOrderScheduleDate, getOrderScheduleOptions, getSameDayOrderEarliestAt } from "@/lib/menu/orderAvailability";
 
@@ -1150,7 +1150,8 @@ export default function CartModal({
                                 >
                                     <div className="relative">
                                         <Image
-                                            src={item.image_public_url || "/placeholders/item.png"}
+                                            src={menuImageVariantUrl(item.image_public_url, 480) || "/placeholders/item.png"}
+                                            onError={event => { const fallback = item.image_public_url; if (fallback && menuImageVariantUrl(fallback, 480) !== fallback && event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback; }}
                                             alt={item.name}
                                             width={320}
                                             height={320}

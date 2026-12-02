@@ -259,7 +259,8 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                                     </button>
 
                                     <img
-                                        src={menuImageVariantUrl(item.image_url, 160) || "/placeholders/item.png"}
+                                        src={menuImageVariantUrl(item.image_url, 480) || "/placeholders/item.png"}
+                                        onError={event => { const fallback = item.image_url; if (fallback && menuImageVariantUrl(fallback, 480) !== fallback && event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback; }}
                                         alt={item.name}
                                         className={`w-full h-[86%] object-cover rounded-t-xl panel-radius-top mb-2 pointer-events-none ${
                                             item.is_available === false ? "grayscale" : ""
@@ -325,7 +326,8 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                                 className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow rounded-xl panel-radius-card cursor-pointer overflow-hidden pb-4 aspect-square text-left hover:bg-gray-50"
                             >
                                 <img
-                                    src={menuImageVariantUrl(item.image_url, 160) || "/placeholders/item.png"}
+                                    src={menuImageVariantUrl(item.image_url, 480) || "/placeholders/item.png"}
+                                    onError={event => { const fallback = item.image_url; if (fallback && menuImageVariantUrl(fallback, 480) !== fallback && event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback; }}
                                     alt={item.name}
                                     className="w-full h-[86%] object-cover rounded-t-xl panel-radius-top mb-2"
                                 />
