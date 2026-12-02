@@ -263,12 +263,37 @@ export default function SalesPage() {
                 ) : Date.parse(m.created_at) >= emptyThreadStart.current),
           )
         : sales.messages;
+  const sendNewConversation = useCallback(async (draft: string, pendingAttachments: Data[]) => {
+    const created = await useSalesStore.getState().command("create_conversation");
+    if (!created?.id || useSalesStore.getState().conversation_id !== created.id) {
+      setText(draft);
+      setAttachments(pendingAttachments);
+      return;
+    }
+    setNewConversation(false);
+    const sent = await useSalesStore.getState().send(draft, pendingAttachments, false);
+    if (!sent) {
+      setText((current) => current ? `${draft}\n${current}` : draft);
+      setAttachments((current) => current.length ? current : pendingAttachments);
+    }
+  }, []);
   useEffect(() => {
     if (pathname !== "/painel/assistente-ia" || !restaurant || sales.restaurant_id !== restaurant || useSalesStore.getState().loading) return;
 
     const url = new URL(window.location.href);
     const draft = url.searchParams.get("draft")?.trim();
     if (!draft) return;
+    const token = url.searchParams.get("send");
+    let autoSend = false;
+    try {
+      autoSend = !!token && sessionStorage.getItem("imenu:assistant-auto-send") === JSON.stringify([restaurant, draft, token]);
+    } catch { /* Storage unavailable: preserve a manual draft. */ }
+    const current = useSalesStore.getState();
+    if (autoSend && (current.busy || current.acting || (current.running && current.running.mode !== "batch"))) return;
+    if (autoSend) {
+      try { sessionStorage.removeItem("imenu:assistant-auto-send"); }
+      catch { autoSend = false; }
+    }
 
     setNewConversation(true);
     setAttachments([]);
@@ -276,10 +301,13 @@ export default function SalesPage() {
     setOpportunity(null);
     setLocalError("");
     sales.clearError();
-    setText(draft.slice(0, 8000));
+    const initialText = draft.slice(0, 8000);
+    setText(autoSend ? "" : initialText);
     url.searchParams.delete("draft");
+    url.searchParams.delete("send");
     window.history.replaceState(null, "", url);
-  }, [pathname, restaurant, sales.restaurant_id, sales.loading, sales.conversation_id, sales.clearError]);
+    if (autoSend) void sendNewConversation(initialText, []);
+  }, [pathname, restaurant, sales.restaurant_id, sales.loading, sales.conversation_id, sales.clearError, sales.busy, sales.acting, sales.running, sendNewConversation]);
 
   const visibleReportId = isAnalysis && modeReady && plus === true && !sales.loading &&
     sales.restaurant_id === restaurant && selectedReport?.result?.report?.status === "complete" &&
@@ -342,20 +370,7 @@ export default function SalesPage() {
     setText("");
     setAttachments([]);
     if (!isAnalysis && newConversation) {
-      const created = await sales.command("create_conversation");
-      if (!created?.id) {
-        setText(draft);
-        setAttachments(pendingAttachments);
-        return;
-      }
-      setNewConversation(false);
-      const sent = await useSalesStore
-        .getState()
-        .send(draft, pendingAttachments, false);
-      if (!sent) {
-        setText((current) => current ? `${draft}\n${current}` : draft);
-        setAttachments((current) => current.length ? current : pendingAttachments);
-      }
+      await sendNewConversation(draft, pendingAttachments);
       return;
     }
     const sent = await sales.send(

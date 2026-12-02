@@ -384,7 +384,17 @@ export default function CardapioTab({
             type="button"
             variant="secondary"
             leftIcon={<PanelIcon icon={LucidePencil} aria-hidden="true" />}
-            onClick={() => router.push(`/painel/assistente-ia?draft=${encodeURIComponent("Melhorar descrições dos meus produtos")}`)}
+            onClick={() => {
+                const draft = "Melhorar descrições dos meus produtos";
+                const url = `/painel/assistente-ia?draft=${encodeURIComponent(draft)}`;
+                try {
+                    const token = crypto.randomUUID();
+                    sessionStorage.setItem("imenu:assistant-auto-send", JSON.stringify([restaurantId, draft, token]));
+                    router.push(`${url}&send=${token}`);
+                } catch {
+                    router.push(url);
+                }
+            }}
             className={className}
         >
             Descrições com IA
@@ -448,8 +458,8 @@ export default function CardapioTab({
                 </div>
             )}
 
-            <div>
-                <div className="grid min-w-0 max-w-full grid-cols-2 gap-x-2 gap-y-4 pb-4 md:hidden">
+            <div className="@container">
+                <div className="grid min-w-0 max-w-full grid-cols-2 gap-x-2 gap-y-4 pb-4 @min-[960px]:hidden">
                     <div className="col-span-2 min-w-0 flex-1">
                         <Input
                             placeholder="Buscar item ou categoria"
@@ -486,8 +496,8 @@ export default function CardapioTab({
                     {scanAction("w-full min-w-0 whitespace-nowrap px-1")}
                 </div>
 
-                <div className="hidden min-w-0 max-w-full flex-wrap gap-4 md:flex md:flex-row">
-                    <div className="min-w-[180px] flex-1">
+                <div className="hidden min-w-0 max-w-full flex-nowrap gap-2 @min-[960px]:flex">
+                    <div className="min-w-0 flex-1">
                         <Input
                             placeholder="Buscar item ou categoria"
                             icon={<PanelIcon icon={LucideSearch} />}
@@ -495,7 +505,7 @@ export default function CardapioTab({
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
-                    <div className="w-full min-w-[180px] md:w-64">
+                    <div className="min-w-[140px] flex-[0_1_180px]">
                         <Dropdown
                             options={categoryOptions}
                             value={selectedCategoryId}
@@ -506,7 +516,7 @@ export default function CardapioTab({
                         variant="secondary"
                         onClick={onNewCategory}
                         leftIcon={<PanelIcon icon={LucidePlus} aria-hidden="true" />}
-                        className="whitespace-nowrap"
+                        className="shrink-0 whitespace-nowrap px-3"
                     >
                         Adicionar categoria
                     </Button>
@@ -514,14 +524,12 @@ export default function CardapioTab({
                         variant="secondary"
                         onClick={openOrganizer}
                         leftIcon={<PanelIcon icon={LucideGripVertical} aria-hidden="true" />}
-                        className="whitespace-nowrap"
+                        className="shrink-0 whitespace-nowrap px-3"
                     >
                         Organizar categorias
                     </Button>
-                    <div className="flex shrink-0 gap-4">
-                        {descriptionsAction("whitespace-nowrap px-3")}
-                        {scanAction("whitespace-nowrap")}
-                    </div>
+                    {descriptionsAction("shrink-0 whitespace-nowrap px-3")}
+                    {scanAction("shrink-0 whitespace-nowrap px-3")}
                 </div>
             </div>
 
