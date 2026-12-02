@@ -5,6 +5,7 @@ import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES } from "@/lib/addons/products";
 import { devJson } from "@/lib/dev/client";
 import { formatCurrencyFromCents, formatCount, formatDateTime } from "@/lib/dev/dashboardFormat";
 import Badge from "@/components/ui/Badge";
+import Tooltip from "@/components/ui/Tooltip";
 import { PageLoader } from "@/components/ui/Loader";
 import PagedTable from "./PagedTable";
 import { useDevProfile } from "./DevProfileProvider";
@@ -110,18 +111,23 @@ export default function PlusUsageSection() {
             })}
         </div>
         <h3 className="mt-5 mb-3 text-sm font-medium">Uso por restaurante</h3>
+        <div className={`${styles.fitTable} ${styles.plusAdoptionTable}`}>
         <PagedTable data={{ rows: sorted.slice(page * 10, page * 10 + 10), total: sorted.length, page, pageCount: Math.max(1, Math.ceil(sorted.length / 10)) }}
             rowKey={row => row.id} onPage={setPage}
             onRowClick={row => openProfile({ id: row.id, name: row.name })}
             sortKey={sort.key} sortDirection={sort.direction} onSort={onSort}
             columns={[
                 { key: "restaurant", label: "Restaurante", render: row => <span className="font-medium">{row.name}</span> },
-                { key: "usage", label: "Adoção", sortable: true, render: row => <Badge variant={row.rate !== null && row.rate < 30 ? "danger" : "neutral"}>{percent(row.rate)}</Badge> },
+                { key: "usage", label: "Adoção", sortable: true, render: row => <Tooltip size="medium" position="top" text={
+                    row.used > 0 ? <ul className="space-y-1 text-left">
+                        {features.filter(feature => (row.usage[feature.id] ?? 0) > 0).map(feature => <li key={feature.id}>{feature.title}{settings.has(feature.id) ? "" : " · " + formatCount(row.usage[feature.id] ?? 0)}</li>)}
+                    </ul> : "Nenhum recurso utilizado"
+                }><Badge variant={row.rate !== null && row.rate < 30 ? "danger" : "neutral"}>{percent(row.rate)}</Badge></Tooltip> },
                 { key: "features", label: "Recursos", render: row => row.used + " / " + row.total },
                 { key: "gmv", label: "GMV 30d", sortable: true, className: "whitespace-nowrap", render: row => formatCurrencyFromCents(row.gmvCents) },
                 { key: "growth", label: "GMV vs. 30d anteriores", sortable: true, render: row => percent(growth(row)) },
                 { key: "activated", label: "Plus ativado em", className: "whitespace-nowrap", render: row => formatDateTime(row.activatedAt) },
-                { key: "details", label: "Recursos utilizados", render: row => <div className="flex min-w-48 flex-wrap gap-1">{features.filter(feature => (row.usage[feature.id] ?? 0) > 0).map(feature => <span key={feature.id} title={measures[feature.id]} className="rounded bg-gray-100 px-2 py-1 text-xs">{feature.title}{settings.has(feature.id) ? "" : " · " + formatCount(row.usage[feature.id] ?? 0)}</span>)}{row.used === 0 && <span className="text-gray-500">Nenhum</span>}</div> },
             ]} />
+        </div>
     </section>;
 }

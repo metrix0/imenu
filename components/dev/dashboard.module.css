@@ -347,3 +347,15 @@
         overflow-wrap: normal;
     }
 }
+
+/* Consistent widths across sorting and pagination; reuse the mobile fit-table layout. */
+@container dev-table (min-width: 641px) {
+    .fitTable.plusAdoptionTable :global(table) { table-layout: fixed; }
+    .fitTable.plusAdoptionTable :global(th:nth-child(1)) { width: 28%; }
+    .fitTable.plusAdoptionTable :global(th:nth-child(2)) { width: 12%; }
+    .fitTable.plusAdoptionTable :global(th:nth-child(3)) { width: 10%; }
+    .fitTable.plusAdoptionTable :global(th:nth-child(4)) { width: 17%; }
+    .fitTable.plusAdoptionTable :global(th:nth-child(5)) { width: 17%; }
+    .fitTable.plusAdoptionTable :global(th:nth-child(6)) { width: 16%; }
+    .fitTable.plusAdoptionTable :global(:is(th, td)) { padding-inline: 10px; }
+}
