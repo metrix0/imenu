@@ -1,8 +1,15 @@
 import { query } from "@/lib/database/sql";
+import { isProductionAlertRuntime, recordDevAlert } from "./health";
 import { ACTIVE_PLUS_FOR_ACCOUNT } from "./plusChurn";
 
-// Enable only after the owner approves the customer-facing copy.
-export const ANALYSIS_OUTREACH_APPROVED = false;
+// Customer-facing copy approved; automatic outreach must not run in staging.
+export const ANALYSIS_OUTREACH_APPROVED = true;
+export const ANALYSIS_OUTREACH_MIN_CENTS = 15_000;
+const LOW_POTENTIAL_ALERT_PREFIX = "analysis-outreach:low-potential:";
+
+export function isAnalysisOutreachEnabled() {
+    return ANALYSIS_OUTREACH_APPROVED && isProductionAlertRuntime();
+}
 export const ANALYSIS_OUTREACH_MESSAGE = `Olá! Aqui é a equipe do iMenu! 🧡
 
 Preparamos uma análise personalizada para *{{Nome Restaurante}}*.
@@ -48,6 +55,10 @@ export async function getAnalysisOutreachCandidates(runId: string | null = null)
           AND ($1::uuid IS NOT NULL OR NOT EXISTS (
               SELECT 1 FROM public.support_blast_campaigns c WHERE c.id=v.id
           ))
+          AND ($1::uuid IS NOT NULL OR NOT EXISTS (
+              SELECT 1 FROM public.dev_alerts a
+              WHERE a.fingerprint=$2 || v.id::text AND a.phone_notified
+          ))
           AND NOT EXISTS (
               SELECT 1 FROM public.ia_vendas_runs newer
               WHERE newer.restaurant_id=v.restaurant_id AND newer.kind='analysis'
@@ -55,15 +66,39 @@ export async function getAnalysisOutreachCandidates(runId: string | null = null)
                 AND newer.result->'report'->>'status'='complete' AND newer.finished_at>v.finished_at
           )
         ORDER BY v.finished_at,v.id LIMIT 10
-    `, [runId]);
+    `, [runId, LOW_POTENTIAL_ALERT_PREFIX]);
     return rows;
+}
+
+function hasValidPotential(p: AnalysisOutreachCandidate["potential"]): p is { available: true; min_cents: number; max_cents: number; days: number } {
+    return p?.available === true && typeof p.min_cents === "number" && typeof p.max_cents === "number"
+        && Number.isFinite(p.min_cents) && Number.isFinite(p.max_cents) && p.min_cents > 0
+        && p.max_cents >= p.min_cents && (p.days === 7 || p.days === 28);
+}
+
+export function meetsAnalysisOutreachMinimum(p: AnalysisOutreachCandidate["potential"]): boolean {
+    return hasValidPotential(p) && p.min_cents >= ANALYSIS_OUTREACH_MIN_CENTS;
+}
+
+export async function alertAnalysisOutreachBlocked(row: AnalysisOutreachCandidate) {
+    const p = row.potential;
+    const detail = hasValidPotential(p)
+        ? "Limite inferior: " + new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(p.min_cents / 100) + " em " + p.days + " dias."
+        : "Estimativa indisponível ou inválida.";
+    await recordDevAlert({
+        source: "ia-vendas",
+        operation: "Blast de potencial de vendas",
+        title: "Vendas IA · Blast não enviado",
+        message: row.restaurant_name + "\n" + detail + "\nMínimo para envio: R$ 150,00.\nAnálise: " + row.run_id,
+        severity: "info",
+        trigger: "notification",
+        deliveryKey: LOW_POTENTIAL_ALERT_PREFIX + row.run_id,
+    });
 }
 
 export function buildAnalysisOutreachMessage(row: Pick<AnalysisOutreachCandidate, "restaurant_name" | "potential">) {
     const p = row.potential;
-    const valid = p?.available === true && typeof p.min_cents === "number" && typeof p.max_cents === "number"
-        && Number.isFinite(p.min_cents) && Number.isFinite(p.max_cents) && p.min_cents > 0
-        && p.max_cents >= p.min_cents && (p.days === 7 || p.days === 28);
+    const valid = hasValidPotential(p);
     const money = (cents: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
     const potential = valid
         ? "Estimamos um potencial de faturamento adicional de *" + money(p.min_cents!) +

@@ -1,6 +1,6 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { randomUUID } from "node:crypto";
-import { ANALYSIS_OUTREACH_APPROVED, ANALYSIS_OUTREACH_MESSAGE, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates } from "@/lib/dev/analysisOutreach";
+import { ANALYSIS_OUTREACH_MESSAGE, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { ACTIVE_PLUS_FOR_ACCOUNT, PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "@/lib/dev/plusChurn";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT } from "@/lib/dev/plusFeedbackBlast";
@@ -312,7 +312,7 @@ async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
         `,
         [RECOVERY_MESSAGES, RECOVERY_DAILY_LIMIT,
          PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT,
-         ANALYSIS_OUTREACH_MESSAGE, ANALYSIS_OUTREACH_APPROVED]
+         ANALYSIS_OUTREACH_MESSAGE, isAnalysisOutreachEnabled()]
     );
     return result.rows[0] || null;
 }
@@ -365,7 +365,12 @@ async function sendRecipient(item: ClaimedRecipient): Promise<"sent" | "skipped"
     let restaurantId = restaurantIds[0] || null;
     const isAnalysisOutreach = item.campaign_message === ANALYSIS_OUTREACH_MESSAGE;
     if (isAnalysisOutreach) {
-        const [candidate] = ANALYSIS_OUTREACH_APPROVED ? await getAnalysisOutreachCandidates(item.campaign_id) : [];
+        const [candidate] = isAnalysisOutreachEnabled() ? await getAnalysisOutreachCandidates(item.campaign_id) : [];
+        if (candidate && !meetsAnalysisOutreachMinimum(candidate.potential)) {
+            await alertAnalysisOutreachBlocked(candidate);
+            await finishRecipient(item.id, "skipped_reactivated", "Potencial abaixo do mínimo ou indisponível.");
+            return "skipped";
+        }
         const currentPhone = normalizeBlastPhone(candidate?.owner_phone || "") ?? normalizeBlastPhone(candidate?.store_phone || "");
         if (item.sender !== "support" || !candidate || currentPhone !== phone || buildAnalysisOutreachMessage(candidate) !== item.message) {
             await finishRecipient(item.id, "skipped_reactivated", "Análise ou destinatário não está mais elegível.");
@@ -634,9 +639,13 @@ LIMIT 1`, [accountIds]);
 }
 
 async function queueAnalysisOutreach() {
-    if (!ANALYSIS_OUTREACH_APPROVED) return;
+    if (!isAnalysisOutreachEnabled()) return;
     const candidates = await getAnalysisOutreachCandidates();
     for (const candidate of candidates) {
+        if (!meetsAnalysisOutreachMinimum(candidate.potential)) {
+            await alertAnalysisOutreachBlocked(candidate);
+            continue;
+        }
         const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
         if (!phone || await isSupportContactExcluded({ phone })) continue;
         // Run UUID is the stable campaign ID; campaign creation is atomic and idempotent.
