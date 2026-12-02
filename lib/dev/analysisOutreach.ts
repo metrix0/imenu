@@ -132,10 +132,10 @@ export function buildSalesPotentialBlastMessage(row: Pick<AnalysisOutreachCandid
         .replace("{{Potencial máximo}}", () => upper).replace("{{Dias}}", () => String(p.days));
 }
 
-// The last successful group send changes the campaign ID, so the same report
-// may be contacted again when the existing group interval allows it. A cron
-// retry never creates a second campaign for the same account/report/slot.
-export async function getSalesPotentialBlastCandidates(groupMessages: readonly string[], groupDays: number, campaignId: string | null = null) {
+// First contact is immediate; subsequent reminders require 72 hours without
+// viewing the report, measured since the later of completion and last reminder.
+// Stable campaign IDs prevent duplicate attempts on cron retries.
+export async function getSalesPotentialBlastCandidates(campaignId: string | null = null) {
     const { rows } = await query<SalesPotentialBlastCandidate>(`
 WITH latest AS (
     SELECT DISTINCT ON (v.restaurant_id) v.id AS run_id, v.restaurant_id, v.finished_at, v.result
@@ -160,13 +160,14 @@ WITH latest AS (
       SELECT regexp_replace(regexp_replace(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone',''),'[^0-9]','','g'),'^0055','55'),'^055([0-9]{10,11})$','55'||chr(92)||'1') AS owner_digits,
              regexp_replace(regexp_replace(regexp_replace(COALESCE(r.phone,''),'[^0-9]','','g'),'^0055','55'),'^055([0-9]{10,11})$','55'||chr(92)||'1') AS store_digits
     ) normalized
-    WHERE NULLIF(TRIM(u.email),'') IS NOT NULL
+    WHERE EXISTS (${ACTIVE_PLUS_FOR_ACCOUNT()} AND owned.id=r.id)
+      AND NULLIF(TRIM(u.email),'') IS NOT NULL
       AND LOWER(SPLIT_PART(TRIM(u.email),'@',2)) NOT IN ('johnvitor.com','imenuapp.com.br')
 ), qualified AS (
     SELECT * FROM contacts
     WHERE phone IS NOT NULL AND potential->'available'='true'::jsonb
       AND CASE WHEN jsonb_typeof(potential->'min_cents')='number' AND jsonb_typeof(potential->'max_cents')='number' THEN
-          (potential->>'min_cents')::numeric >= $3::int
+          (potential->>'min_cents')::numeric >= $2::int
           AND (potential->>'max_cents')::numeric >= (potential->>'min_cents')::numeric
           ELSE false END
       AND potential->'days' IN ('7'::jsonb,'28'::jsonb)
@@ -178,19 +179,18 @@ WITH latest AS (
       ON outbound.dedupe_key LIKE 'support:bulk:%' AND split_part(outbound.dedupe_key,':',4)=c.id::text
       AND outbound.status='sent'
     LEFT JOIN public.restaurants owned ON owned.id=outbound.restaurant_id
-    WHERE c.message=ANY($2::text[]) AND recipient.status='sent' AND recipient.sent_at IS NOT NULL
+    WHERE c.message=$1 AND recipient.status='sent' AND recipient.sent_at IS NOT NULL
 ), eligible AS (
-    SELECT q.*, h.last_type, h.last_group,
+    SELECT q.*, h.last_type,
        md5('imenu:sales-potential:'||q.owner_id::text||':'||q.run_id::text||':'||
-           COALESCE(EXTRACT(EPOCH FROM h.last_group)::text,'first'))::uuid AS campaign_id
+           COALESCE(EXTRACT(EPOCH FROM h.last_type)::text,'first'))::uuid AS campaign_id
     FROM qualified q
     LEFT JOIN LATERAL (
-        SELECT MAX(s.sent_at) FILTER(WHERE s.message=$1) AS last_type, MAX(s.sent_at) AS last_group
+        SELECT MAX(s.sent_at) AS last_type
         FROM sent s WHERE s.owner_id=q.owner_id OR s.phone=q.phone
     ) h ON TRUE
-    WHERE (h.last_group IS NULL OR h.last_group <= NOW()-$4::int*INTERVAL '1 day')
-      AND (h.last_type IS NULL OR (
-          q.finished_at <= NOW()-INTERVAL '72 hours'
+    WHERE (h.last_type IS NULL OR (
+          GREATEST(q.finished_at, h.last_type) <= NOW()-INTERVAL '72 hours'
           AND NOT (CASE WHEN jsonb_typeof(q.result->'last_viewed_at_ms')='number'
               THEN (q.result->>'last_viewed_at_ms')::numeric > 0 ELSE false END)
       ))
@@ -201,10 +201,10 @@ WITH latest AS (
 SELECT run_id, restaurant_id, restaurant_name, owner_phone, store_phone, potential, campaign_id,
        (last_type IS NULL) AS first_contact
 FROM ranked
-WHERE ($5::uuid IS NULL OR campaign_id=$5)
-  AND ($5::uuid IS NOT NULL OR NOT EXISTS(SELECT 1 FROM support_blast_campaigns c WHERE c.id=ranked.campaign_id))
+WHERE ($3::uuid IS NULL OR campaign_id=$3)
+  AND ($3::uuid IS NOT NULL OR NOT EXISTS(SELECT 1 FROM support_blast_campaigns c WHERE c.id=ranked.campaign_id))
 ORDER BY first_contact DESC, finished_at DESC, run_id DESC
 LIMIT 10
-    `, [SALES_POTENTIAL_BLAST_MESSAGE, groupMessages, SALES_POTENTIAL_BLAST_MIN_CENTS, groupDays, campaignId]);
+    `, [SALES_POTENTIAL_BLAST_MESSAGE, SALES_POTENTIAL_BLAST_MIN_CENTS, campaignId]);
     return rows;
 }

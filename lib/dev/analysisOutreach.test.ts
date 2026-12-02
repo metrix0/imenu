@@ -1,5 +1,6 @@
-import { meetsSalesPotentialBlastMinimum, buildSalesPotentialBlastMessage, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "./analysisOutreach";
+import { getSalesPotentialBlastCandidates, SALES_POTENTIAL_BLAST_MESSAGE, meetsSalesPotentialBlastMinimum, buildSalesPotentialBlastMessage, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "./analysisOutreach";
 import { isProductionAlertRuntime, recordDevAlert } from "./health";
+import { query } from "@/lib/database/sql";
 jest.mock("./health", () => ({ isProductionAlertRuntime: jest.fn(), recordDevAlert: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 
@@ -50,4 +51,16 @@ test("sales potential uses R$400 lower bound and only the upper amount in copy",
 test("sales potential rejects unavailable and inverted estimates", () => {
     expect(meetsSalesPotentialBlastMinimum(null)).toBe(false);
     expect(meetsSalesPotentialBlastMinimum({available:true,min_cents:40000,max_cents:39999,days:28})).toBe(false);
+});
+
+test("Plus potential reminders require current Plus access and use the 72-hour trigger, not conversion cooldown", async () => {
+    (query as jest.Mock).mockResolvedValue({rows: []});
+    await getSalesPotentialBlastCandidates();
+    const calls = (query as jest.Mock).mock.calls;
+    const [sql, params] = calls[calls.length - 1];
+    expect(sql).toContain("addon.product_key = 'ia_plus'");
+    expect(sql).toContain("AND owned.id=r.id");
+    expect(sql).toContain("GREATEST(q.finished_at, h.last_type) <= NOW()-INTERVAL '72 hours'");
+    expect(sql).not.toContain("last_group");
+    expect(params).toEqual([SALES_POTENTIAL_BLAST_MESSAGE, 40000, null]);
 });

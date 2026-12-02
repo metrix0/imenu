@@ -18,9 +18,9 @@ import {
 export type BlastRecipientInput = { phone: string; message: string };
 
 const PLUS_OUTREACH_MESSAGES = [
-    ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE, SALES_POTENTIAL_BLAST_MESSAGE,
+    ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE,
 ];
-const PLUS_LIFECYCLE_MESSAGES = [...PLUS_CHURN_MESSAGES, ...PLUS_FIRST_MONTH_FEEDBACK_MESSAGES];
+const PLUS_LIFECYCLE_MESSAGES = [...PLUS_CHURN_MESSAGES, ...PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, SALES_POTENTIAL_BLAST_MESSAGE];
 const AUTOMATIC_GROUP_MESSAGES = [...RECOVERY_MESSAGES, ...PLUS_OUTREACH_MESSAGES, ...PLUS_LIFECYCLE_MESSAGES];
 
 export type BlastCooldownGroup = "recovery" | "plus" | "manual";
@@ -426,7 +426,7 @@ async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, 
 
     const isSalesPotential = item.campaign_message === SALES_POTENTIAL_BLAST_MESSAGE;
     if (isSalesPotential) {
-        const [candidate] = isAnalysisOutreachEnabled() ? await getSalesPotentialBlastCandidates(PLUS_OUTREACH_MESSAGES, PLUS_OUTREACH_COOLDOWN_DAYS, item.campaign_id) : [];
+        const [candidate] = isAnalysisOutreachEnabled() ? await getSalesPotentialBlastCandidates(item.campaign_id) : [];
         const currentPhone = normalizeBlastPhone(candidate?.owner_phone || "") ?? normalizeBlastPhone(candidate?.store_phone || "");
         if (item.sender !== "support" || !candidate || !meetsSalesPotentialBlastMinimum(candidate.potential) || currentPhone !== phone || buildSalesPotentialBlastMessage(candidate) !== item.message) {
             await finishRecipient(item.id, "skipped_reactivated", "Análise ou destinatário não está mais elegível.");
@@ -669,15 +669,14 @@ async function queueAnalysisOutreach() {
 
 async function queueSalesPotentialBlast() {
     if (!isAnalysisOutreachEnabled()) return;
-    const candidates = await getSalesPotentialBlastCandidates(PLUS_OUTREACH_MESSAGES, PLUS_OUTREACH_COOLDOWN_DAYS);
+    const candidates = await getSalesPotentialBlastCandidates();
     for (const candidate of candidates) {
         if (!meetsSalesPotentialBlastMinimum(candidate.potential)) continue;
         const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
-        if (!phone || await isSupportContactExcluded({ phone }) ||
-            await hasRecentGroupBlast("plus", phone, [candidate.restaurant_id])) continue;
+        if (!phone || await isSupportContactExcluded({ phone })) continue;
         await createSupportBlast({
             campaignId: candidate.campaign_id, sender: "support", message: SALES_POTENTIAL_BLAST_MESSAGE,
-            dailyLimit: 1, skipRecent: true,
+            dailyLimit: null, skipRecent: false,
             recipients: [{ phone, message: buildSalesPotentialBlastMessage(candidate) }],
         });
     }
