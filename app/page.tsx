@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ChevronDown, Crown, ExternalLink, Info, ScanLine } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Crown, ExternalLink, FileText, Image as ImageIcon, Info, Link2, ScanLine, ShoppingBag, Sparkles } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faArrowRight,
@@ -127,15 +127,60 @@ const RESOURCE_SECTIONS: readonly { title: string; imenu?: string; competitor?: 
 ];
 
 const LANDING_AI_FEATURES = [
-    { id: "scan", title: "Scan de Cardápio com IA", description: "Envie fotos, PDFs ou o link do seu cardápio e importe os produtos automaticamente.", icon: ScanLine, access: "Grátis" },
+    { id: "scan", title: "Scan de Cardápio com IA", description: "Transforme fotos, PDFs e links em um cardápio digital em segundos. A IA reconhece produtos, preços e categorias para você.", icon: ScanLine },
     ...IA_PLUS_BENEFITS.filter(benefit => benefit.id === "assistant" || benefit.id === "sales" || benefit.id === "whatsapp_ai").map(benefit => ({
         ...benefit,
         description: benefit.id === "assistant"
-            ? "Converse com a IA, gere fotos dos produtos, melhore descrições e atualize seu cardápio com sua aprovação."
-            : benefit.description,
-        access: benefit.id === "assistant" ? "Grátis com limite" : "iMenu Plus",
+            ? "Peça à IA para criar fotos, melhorar descrições e organizar seu cardápio. Revise as sugestões e aplique as mudanças."
+            : benefit.id === "sales"
+                ? "Descubra o que está limitando suas vendas. A IA analisa seu negócio e recomenda melhorias para seu cardápio, com sua aprovação."
+                : "Deixe a IA conversar com seus clientes no WhatsApp, responder dúvidas e montar e finalizar pedidos automaticamente.",
     })),
 ] as const;
+
+function LandingAiIllustration({ feature }: { feature: string }) {
+    const tile = "flex size-9 items-center justify-center rounded-lg border border-white/90 bg-white text-brand shadow-sm";
+    const panel = "rounded-xl border border-[#eadfd9] bg-white p-3 shadow-[0_8px_22px_-12px_rgba(100,45,20,0.28)]";
+    return (
+        <div aria-hidden="true" className="relative flex h-44 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#fff0e7] via-[#fff8f4] to-[#ffe1cf] px-3">
+            {feature === "scan" ? (
+                <div className="flex w-full max-w-64 items-center justify-center gap-3">
+                    <div className="grid shrink-0 grid-cols-1 gap-1.5">
+                        <span className={tile}><ImageIcon size={18} /></span>
+                        <span className={tile}><FileText size={18} /></span>
+                        <span className={tile}><Link2 size={18} /></span>
+                    </div>
+                    <ArrowRight size={21} className="shrink-0 text-brand" />
+                    <div className={panel + " w-36 min-w-0"}>
+                        <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-gray-800"><Check size={13} className="text-green" /> Cardápio</div>
+                        {[0, 1, 2].map(i => <div key={i} className="mb-1.5 flex items-center gap-1.5 last:mb-0"><span className="size-5 shrink-0 rounded bg-[#ffe2d2]" /><span className="h-1.5 flex-1 rounded-full bg-gray-200" /><span className="h-1.5 w-4 rounded-full bg-brand/40" /></div>)}
+                    </div>
+                </div>
+            ) : feature === "assistant" ? (
+                <div className="w-full max-w-60 space-y-2">
+                    <div className="ml-5 rounded-xl rounded-br-sm bg-brand px-3 py-2 text-xs leading-4 font-medium text-white">Melhore a descrição da pizza</div>
+                    <div className={panel + " mr-4 flex items-center gap-2"}>
+                        <Image src="/images/menu-examples/pizza-de-exemplo.webp" alt="" width={48} height={48} className="size-12 shrink-0 rounded-lg object-cover" />
+                        <div className="min-w-0"><div className="mb-1 flex items-center gap-1 text-xs font-bold text-brand"><Sparkles size={13} /> Sugestão IA</div><p className="text-[11px] leading-4 text-gray-700">Massa crocante e queijo derretido...</p></div>
+                    </div>
+                </div>
+            ) : feature === "sales" ? (
+                <div className={panel + " w-full max-w-52"}>
+                    <div className="mb-2 flex items-center gap-2 text-xs font-bold text-gray-800"><span className="text-brand"><Sparkles size={15} /></span> Oportunidades de venda</div>
+                    <div className="space-y-2">
+                        {["Melhorar fotos", "Criar combos", "Revisar preços"].map((label, i) => <div key={label} className="flex items-center gap-2 rounded-md bg-[#fff6f0] px-2 py-1.5"><span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-bold text-brand">{i + 1}</span><span className="text-xs font-medium text-gray-700">{label}</span></div>)}
+                    </div>
+                </div>
+            ) : (
+                <div className="w-full max-w-60 space-y-2">
+                    <div className="mr-5 rounded-xl rounded-bl-sm bg-white px-3 py-2 text-xs text-gray-800 shadow-sm">Quero uma pizza de calabresa!</div>
+                    <div className="ml-6 rounded-xl rounded-br-sm bg-[#dcfce7] px-3 py-2 text-xs leading-4 text-[#166534]">Claro! Qual tamanho você prefere?</div>
+                    <div className={panel + " mx-auto flex w-fit items-center gap-2 !px-3 !py-2 text-xs font-semibold text-gray-700"}><ShoppingBag size={16} className="text-green" /> Pedido pelo WhatsApp <Check size={13} className="text-green" /></div>
+                </div>
+            )}
+        </div>
+    );
+}
 
 const FREE_PLAN_FEATURES = [
     "Cardápio digital completo",
@@ -509,35 +554,23 @@ export default function LandingPage() {
             {heroVariant === "B" && (
                 <section aria-labelledby="landing-ai-heading" className="bg-[#f7f8fa] px-6 py-14 md:px-20 md:py-16 min-[1400px]:px-24 2xl:px-32">
                     <div className="mx-auto max-w-6xl min-[1400px]:max-w-7xl">
-                        <div className="mb-9 text-center md:mb-12">
-                            <h2 id="landing-ai-heading" className="text-3xl font-bold text-text md:text-4xl min-[1400px]:text-[2.75rem] 2xl:text-[3.2rem]">
-                                Inteligência Artificial <span className="text-brand">para seu restaurante</span>
-                            </h2>
-                            <p className="mx-auto mt-3 max-w-2xl text-base leading-7 text-gray-500 md:text-lg">
-                                Crie seu cardápio, melhore suas vendas e automatize o atendimento.
-                            </p>
-                        </div>
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 min-[1400px]:gap-5">
+                        <h2 id="landing-ai-heading" className="mb-8 text-center text-3xl font-bold text-brand md:mb-10 md:text-4xl min-[1400px]:text-[2.75rem] 2xl:text-[3.2rem]">
+                            Inteligência Artificial
+                        </h2>
+                        <div className="grid gap-4 sm:grid-cols-2 min-[1400px]:gap-5">
                             {LANDING_AI_FEATURES.map(feature => {
                                 const Icon = feature.icon;
                                 return (
-                                    <article key={feature.id} className="flex min-w-0 flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-                                        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-                                            <span className="flex size-11 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                                                <Icon size={24} strokeWidth={1.8} aria-hidden="true" />
-                                            </span>
-                                            <Badge variant={feature.access === "iMenu Plus" ? "brand" : "neutral"}>{feature.access}</Badge>
+                                    <article key={feature.id} className="grid min-w-0 gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-[0_8px_24px_-16px_rgba(0,0,0,0.18)] sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-center">
+                                        <LandingAiIllustration feature={feature.id} />
+                                        <div className="min-w-0 px-1 pb-1 xl:px-0">
+                                            <Icon size={24} strokeWidth={1.8} aria-hidden="true" className="mb-3 text-brand" />
+                                            <h3 className="text-lg leading-tight font-bold text-gray-900 min-[1400px]:text-xl">{feature.title}</h3>
+                                            <p className="mt-2 text-sm leading-6 text-gray-500">{feature.description}</p>
                                         </div>
-                                        <h3 className="text-lg leading-tight font-bold text-gray-900">{feature.title}</h3>
-                                        <p className="mt-3 text-sm leading-6 text-gray-500">{feature.description}</p>
                                     </article>
                                 );
                             })}
-                        </div>
-                        <div className="mt-8 text-center">
-                            <Button onClick={() => router.push("/restaurante/registrar")} className={LANDING_HERO_PRIMARY_BUTTON}>
-                                {LANDING_EXPERIMENT.variants.B}
-                            </Button>
                         </div>
                     </div>
                 </section>
