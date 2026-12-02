@@ -708,11 +708,22 @@ function DescriptionDiff({ before, after }: { before: unknown; after: unknown })
   const proposed = typeof after === "string" ? after : "";
   if (!original && !proposed) return <>Não definido</>;
   const parts = descriptionDiff(original, proposed);
-  return <span className="whitespace-pre-wrap break-words" data-description-diff>
+  return <span className={styles.descriptionDiff} data-description-diff>
     {parts.map((part, index) => {
-      if (part.kind === "removed") return <del key={index} className="text-red-700 line-through">{part.text}</del>;
-      if (part.kind === "added") return <span key={index}>{parts[index - 1]?.kind === "removed" && !/\s$/.test(parts[index - 1].text) && !/^\s/.test(part.text) ? " " : null}<ins className="rounded-sm box-decoration-clone bg-green-100 px-0.5 py-px text-inherit no-underline">{part.text}</ins></span>;
-      return part.text;
+      if (part.kind === "equal") return part.text;
+      const content = part.text.trim();
+      if (!content) return part.text;
+      const leading = part.text.slice(0, part.text.length - part.text.trimStart().length);
+      const trailing = part.text.slice(part.text.trimEnd().length);
+      const separate = part.kind === "added" && parts[index - 1]?.kind === "removed" &&
+        !/\s$/.test(parts[index - 1].text) && !leading;
+      return <span key={index}>
+        {separate ? " " : null}{leading}
+        {part.kind === "removed"
+          ? <del className={styles.descriptionRemoved}>{content}</del>
+          : <ins className={styles.descriptionAdded}>{content}</ins>}
+        {trailing}
+      </span>;
     })}
   </span>;
 }

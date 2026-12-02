@@ -586,9 +586,12 @@ test.each([false, true])("description proposals use inline word diffs (compact=%
   };
   const html = renderToStaticMarkup(<ActionCard action={descriptionAction} refs={{}} disabled={false} onAction={jest.fn()} compact={compact} />);
   expect(html).toContain('data-description-diff');
-  expect(html).toMatch(/<del[^>]*>unidades <\/del>/);
-  expect(html).toMatch(/<ins[^>]*>hambúrgueres <\/ins>/);
-  expect(html).toMatch(/<del[^>]*>que deseja <\/del>/);
+  expect(html).toContain('class="descriptionRemoved"');
+  expect(html).toContain('class="descriptionAdded"');
+  expect(html).toMatch(/<\/del> <\/span><span><ins/);
+  expect(html).toMatch(/<del[^>]*>unidades<\/del>/);
+  expect(html).toMatch(/<ins[^>]*>hambúrgueres<\/ins>/);
+  expect(html).toMatch(/<del[^>]*>que deseja<\/del>/);
   expect(html).not.toContain("Antes:");
   expect(html).not.toContain("Depois:");
   expect(html).not.toContain("→");
