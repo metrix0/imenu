@@ -127,14 +127,14 @@ const RESOURCE_SECTIONS: readonly { title: string; imenu?: string; competitor?: 
 ];
 
 const LANDING_AI_FEATURES = [
-    { id: "scan", title: "Scan de Cardápio com IA", description: "Transforme fotos, PDFs e links em um cardápio digital em segundos. A IA reconhece produtos, preços e categorias para você.", icon: ScanLine },
+    { id: "scan", title: "Scan de Cardápio com IA", description: "Transforme fotos, PDFs e links em um cardápio digital em segundos.", icon: ScanLine },
     ...IA_PLUS_BENEFITS.filter(benefit => benefit.id === "assistant" || benefit.id === "sales" || benefit.id === "whatsapp_ai").map(benefit => ({
         ...benefit,
         description: benefit.id === "assistant"
-            ? "Peça à IA para criar fotos, melhorar descrições e organizar seu cardápio. Revise as sugestões e aplique as mudanças."
+            ? "Crie fotos, melhore descrições e organize seu cardápio com IA."
             : benefit.id === "sales"
-                ? "Descubra o que está limitando suas vendas. A IA analisa seu negócio e recomenda melhorias para seu cardápio, com sua aprovação."
-                : "Deixe a IA conversar com seus clientes no WhatsApp, responder dúvidas e montar e finalizar pedidos automaticamente.",
+                ? "Analise suas vendas e descubra oportunidades para vender mais."
+                : "Responda dúvidas e receba pedidos automaticamente pelo WhatsApp.",
     })),
 ] as const;
 
@@ -555,7 +555,7 @@ export default function LandingPage() {
                 <section aria-labelledby="landing-ai-heading" className="bg-[#f7f8fa] px-6 py-14 md:px-20 md:py-16 min-[1400px]:px-24 2xl:px-32">
                     <div className="mx-auto max-w-6xl min-[1400px]:max-w-7xl">
                         <h2 id="landing-ai-heading" className="mb-8 text-center text-3xl font-bold text-brand md:mb-10 md:text-4xl min-[1400px]:text-[2.75rem] 2xl:text-[3.2rem]">
-                            Inteligência Artificial
+                            O poder da IA <span className="text-text">no seu restaurante</span>
                         </h2>
                         <div className="grid gap-4 sm:grid-cols-2 min-[1400px]:gap-5">
                             {LANDING_AI_FEATURES.map(feature => {
