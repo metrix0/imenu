@@ -479,6 +479,7 @@ async function finishOutboundMessage(
             SET status = $2,
                 provider_message_id = $3,
                 last_error = $4,
+                sent_at = CASE WHEN $2 = 'sent' THEN COALESCE(sent_at, NOW()) ELSE sent_at END,
                 updated_at = NOW()
             WHERE dedupe_key = $1
         `,

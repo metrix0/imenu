@@ -12,7 +12,8 @@ const measuredFeatures = [
 
 type Feature = typeof measuredFeatures[number];
 type UsageRow = { id: string; name: string; activated_at: string | null; gmv: string | number; previous_gmv: string | number }
-    & Record<Feature, number | null>;
+    & Record<Feature, number | null>
+    & { marketing_ready: boolean; bot_ready: boolean; notifications_ready: boolean };
 
 const usageSql = `
 WITH plus AS (
@@ -30,6 +31,10 @@ SELECT p.restaurant_id::text AS id, p.name, p.activated_at,
     COALESCE(w.marketing, 0)::int AS marketing,
     COALESCE(w.bot, 0)::int AS whatsapp_ai,
     COALESCE(w.notifications, 0)::int AS order_notifications,
+    COALESCE(wc.status = 'WORKING' AND wc.desired_state = 'connected' AND
+        (ws.automations->'cart'->>'enabled' = 'true' OR ws.automations->'habit'->>'enabled' = 'true' OR ws.automations->'reactivation'->>'enabled' = 'true'), false) AS marketing_ready,
+    COALESCE(wc.status = 'WORKING' AND wc.desired_state = 'connected' AND ws.automations->>'ai_enabled' = 'true', false) AS bot_ready,
+    COALESCE(wc.status = 'WORKING' AND wc.desired_state = 'connected' AND ws.automations->>'order_notifications_enabled' = 'true', false) AS notifications_ready,
     COALESCE(m.assistant, 0)::int AS assistant,
     COALESCE(m.sales, 0)::int AS sales,
     CASE WHEN EXISTS (SELECT 1 FROM public.nfce_issuers i WHERE i.restaurant_id = p.restaurant_id)
@@ -39,6 +44,8 @@ SELECT p.restaurant_id::text AS id, p.name, p.activated_at,
     CASE WHEN EXISTS (SELECT 1 FROM public.automatic_upsell u WHERE u.restaurant_id = p.restaurant_id AND u.enabled IS TRUE) THEN 1 ELSE 0 END AS automatic_upsell,
     CASE WHEN p.dark_menu_enabled IS TRUE THEN 1 ELSE 0 END AS dark_menu
 FROM plus p
+LEFT JOIN public.whatsapp_bot_settings ws ON ws.restaurant_id = p.restaurant_id
+LEFT JOIN public.whatsapp_connections wc ON wc.restaurant_id = p.restaurant_id
 LEFT JOIN LATERAL (
     SELECT SUM(total_cents) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days') AS gmv,
         SUM(total_cents) FILTER (WHERE created_at < NOW() - INTERVAL '30 days') AS previous_gmv
@@ -48,10 +55,11 @@ LEFT JOIN LATERAL (
 ) o ON TRUE
 LEFT JOIN LATERAL (
     SELECT COUNT(*) FILTER (WHERE automation_type IN ('cart','habit','reactivation')) AS marketing,
-        COUNT(*) FILTER (WHERE dedupe_key LIKE '%:ai') AS bot,
+        COUNT(*) FILTER (WHERE dedupe_key LIKE '%:ai' AND COALESCE(sent_at, updated_at, created_at) >= NOW() - INTERVAL '48 hours') AS bot,
         COUNT(*) FILTER (WHERE dedupe_key LIKE 'order:%:ready' OR dedupe_key LIKE 'order:%:arrival') AS notifications
     FROM public.whatsapp_outbound_messages WHERE restaurant_id = p.restaurant_id
-      AND status = 'sent' AND sent_at >= p.usage_start AND sent_at < NOW()
+      AND status = 'sent' AND COALESCE(sent_at, updated_at, created_at) >= p.usage_start
+      AND COALESCE(sent_at, updated_at, created_at) < NOW()
 ) w ON TRUE
 LEFT JOIN LATERAL (
     SELECT COUNT(*) FILTER (WHERE c.kind = 'chat') AS assistant,
@@ -79,6 +87,7 @@ export async function GET(request: Request) {
             activatedAt: row.activated_at,
             gmvCents: Number(row.gmv),
             previousGmvCents: Number(row.previous_gmv),
+            ready: { marketing: row.marketing_ready, whatsapp_ai: row.bot_ready, order_notifications: row.notifications_ready },
             usage: Object.fromEntries(measuredFeatures.map(key => [key, row[key] === null ? null : Number(row[key])])),
         })) });
     } catch (error) {

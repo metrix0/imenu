@@ -19,6 +19,7 @@ type Restaurant = {
     gmvCents: number;
     previousGmvCents: number;
     usage: Partial<Record<Feature, number | null>>;
+    ready?: Partial<Record<Feature, boolean>>;
 };
 
 const measures: Record<Feature, string> = {
@@ -26,7 +27,7 @@ const measures: Record<Feature, string> = {
     nfce: "NFC-e autorizadas em produção (emissor identificado)",
     assistant: "Mensagens do restaurante no Assistente",
     sales: "Mensagens do restaurante em análises (não conta geração automática)",
-    whatsapp_ai: "Respostas IA enviadas",
+    whatsapp_ai: "Respostas IA enviadas nas últimas 48h",
     menu_media: "Produtos disponíveis com mídia adicional",
     exclusive_support: "Uso exclusivo não mensurável",
     automatic_upsell: "Ativado na configuração",
@@ -96,10 +97,13 @@ export default function PlusUsageSection() {
                 const measured = scored.filter(row => row.usage[feature.id] != null);
                 const used = measured.filter(row => (row.usage[feature.id] ?? 0) > 0).length;
                 const rate = measured.length ? used / measured.length * 100 : null;
+                const configured = scored.filter(row => row.ready?.[feature.id] !== undefined);
+                const ready = configured.filter(row => row.ready?.[feature.id] === true).length;
                 return <div key={feature.id} className="rounded-[10px] border border-[#e2e5e9] p-3">
                     <div className="flex items-center justify-between gap-2 text-sm"><span>{feature.title}</span><strong className="whitespace-nowrap tabular-nums">{percent(rate)}</strong></div>
                     <div className="my-2 h-1.5 overflow-hidden rounded-full bg-gray-100" aria-hidden="true"><div className="h-full rounded-full bg-[#d93d00]" style={{ width: (rate ?? 0) + "%" }} /></div>
                     <p className="text-xs text-gray-500">{formatCount(used) + " / " + formatCount(measured.length) + " restaurantes"} · {measures[feature.id]}</p>
+                    {configured.length > 0 && <p className="mt-1 text-xs text-gray-500">{formatCount(ready)} / {formatCount(configured.length)} conectados e habilitados</p>}
                 </div>;
             })}
         </div>
