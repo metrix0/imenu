@@ -8,6 +8,7 @@ import {
 import Button from "@/components/ui/Button";
 import Tooltip from "@/components/ui/Tooltip";
 import HybridModal from "@/components/ui/HybridModal";
+import { readOrderCreditCard } from "@/components/payments/OrderCreditForm";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MenuBackLayer } from "@/lib/menu/navigationHistory";
@@ -381,7 +382,7 @@ export default function CartBar({
             typeof window !== "undefined" &&
             window.matchMedia("(max-width: 767px)").matches;
         const shouldOpenWhatsappHandoff =
-            shouldOpenWhatsapp && checkout.pagamento !== "pix";
+            shouldOpenWhatsapp && checkout.pagamento !== "pix" && checkout.pagamento !== "credito-online";
         const whatsappRedirectKey = shouldOpenWhatsappHandoff
             ? crypto.randomUUID()
             : null;
@@ -534,9 +535,14 @@ export default function CartBar({
             }
         }
 
+        let card;
+        if (!isTableOrder && checkout.pagamento === "credito-online" && total_cents > 0) {
+            try { card = await readOrderCreditCard(); }
+            catch { setOrderWarning({ message: "Confira os dados do cartão e tente novamente." }); return; }
+        }
         const res = await fetch("/api/orders", {
             method: "POST",
-            body: JSON.stringify({ ...body, ...(requiresFiscalCpf ? { recipient_cpf: fiscalCpf(checkout.fiscalCpf) } : {}) }),
+            body: JSON.stringify({ ...body, card, ...(requiresFiscalCpf ? { recipient_cpf: fiscalCpf(checkout.fiscalCpf) } : {}) }),
             headers: { "Content-Type": "application/json" }
         });
 
@@ -596,7 +602,7 @@ export default function CartBar({
 
         const createdOrderId = data.order_id || data.id;
         if (data.meta_purchase && metaPixelId && createdOrderId) {
-            if (data.payment_type === "pix") {
+            if (data.payment_type === "pix" || data.payment_type === "credit") {
                 rememberPixPixelPurchase({ pixelId: metaPixelId, data: data.meta_purchase });
             } else if (data.payment_type === "offline") {
                 trackMetaPixel(metaPixelId, "Purchase", data.meta_purchase, metaPurchaseEventId(createdOrderId));

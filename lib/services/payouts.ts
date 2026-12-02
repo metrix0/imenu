@@ -5,7 +5,7 @@ import * as https from "node:https";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { query, withTransaction } from "@/lib/database/sql";
-import { calculateOnePercentPayout, PAYOUT_MARGIN_MINUTES } from "@/lib/services/payoutSafety";
+import { creditOrderFeeCents, calculateOnePercentPayout, PAYOUT_MARGIN_MINUTES } from "@/lib/services/payoutSafety";
 import { getPayoutPixProblem, PAYOUT_RETRY_CONFIRMATION_REQUIRED } from "@/lib/services/payoutAutomation";
 
 const ASAAS_BASE_URL = (
@@ -23,7 +23,9 @@ type PayableRestaurant = {
     gross_cents: number | string;
     pix_order_count: number | string;
     provider_fee_cents: number;
-    payments: Array<{ id: string; payment_ref: string; total_cents: number }>;
+    creditGrossCents?: number;
+    creditFeeCents?: number;
+    payments: Array<{ payment_method?: string; id: string; payment_ref: string; total_cents: number }>;
 
 };
 
@@ -226,13 +228,13 @@ async function getPayables(
             r.payment_info_type,
             COALESCE(SUM(o.total_cents), 0)::bigint AS gross_cents,
             COUNT(*)::bigint AS pix_order_count,
-            jsonb_agg(jsonb_build_object('id', o.id, 'payment_ref', o.payment_ref, 'total_cents', o.total_cents)) AS payments
+            jsonb_agg(jsonb_build_object('id', o.id, 'payment_ref', o.payment_ref, 'total_cents', o.total_cents, 'payment_method', o.payment_method)) AS payments
         FROM public.restaurants r
         LEFT JOIN last_payout lp ON lp.restaurant_id = r.id
         JOIN public.orders o
           ON o.restaurant_id = r.id
          AND ($3::uuid IS NULL OR o.restaurant_id = $3::uuid)
-         AND o.payment_method = 'pix'
+         AND o.payment_method IN ('pix', 'credito-online')
          AND o.payment_ref IS NOT NULL
          AND o.status IN ('paid', 'preparing', 'delivering', 'done')
          AND GREATEST(o.created_at, COALESCE(o.payment_paid_at, o.created_at)) > COALESCE(lp.last_created_at, '-infinity'::timestamptz)
@@ -250,6 +252,8 @@ async function getPayables(
     for (const row of rows) {
         const verifiedPayments: PayableRestaurant["payments"] = [];
         let grossCents = 0;
+        let creditGrossCents = 0;
+        let creditFeeCents = 0;
         let feeCents = 0;
         for (let offset = 0; offset < row.payments.length; offset += 5) {
             const orders = row.payments.slice(offset, offset + 5);
@@ -265,7 +269,7 @@ async function getPayables(
                 }
                 if (!payment || payment.id !== order.payment_ref ||
                     payment.externalReference !== order.id ||
-                    payment.paymentMethodId !== "pix" ||
+                    (order.payment_method === "credito-online" ? payment.paymentTypeId !== "credit_card" : payment.paymentMethodId !== "pix") ||
                     Math.round(payment.amount * 100) !== Number(order.total_cents)) {
                     throw new Error(`Pagamento Mercado Pago ${order.payment_ref} não corresponde ao pedido.`);
                 }
@@ -281,6 +285,10 @@ async function getPayables(
                 const order = orders[index];
                 const fee = fees[index];
                 if (fee.status === "fulfilled") {
+                    if (order.payment_method === "credito-online") {
+                        creditGrossCents += Number(order.total_cents);
+                        creditFeeCents += creditOrderFeeCents(Number(order.total_cents));
+                    }
                     verifiedPayments.push(order);
                     grossCents += Number(order.total_cents);
                     feeCents += fee.value;
@@ -302,6 +310,7 @@ async function getPayables(
                 gross_cents: grossCents,
                 pix_order_count: verifiedPayments.length,
                 provider_fee_cents: feeCents,
+                creditGrossCents, creditFeeCents,
                 payments: verifiedPayments,
             });
         }
@@ -438,7 +447,7 @@ async function getWaitingPayables(cutoffAt: Date): Promise<WaitingPayableRestaur
         LEFT JOIN last_payout lp ON lp.restaurant_id = r.id
         JOIN public.orders o
           ON o.restaurant_id = r.id
-         AND o.payment_method = 'pix'
+         AND o.payment_method IN ('pix', 'credito-online')
          AND o.payment_ref IS NOT NULL
          AND o.status IN ('paid', 'preparing', 'delivering', 'done')
          AND GREATEST(o.created_at, COALESCE(o.payment_paid_at, o.created_at))
@@ -651,12 +660,12 @@ export async function createPayoutPlan(input: {
             const orderCount = Number(row.pix_order_count) || 0;
             const onePercentValues = calculateOnePercentPayout(
                 grossCents,
-                row.provider_fee_cents
+                row.provider_fee_cents, row.creditGrossCents, row.creditFeeCents
             );
             const payzuFeeCents = onePercentValues.payzuFeeCents;
             const discountCents = input.adjustToOnePercent
                 ? onePercentValues.discountCents
-                : Math.round(grossCents * (discountPercent / 100)) -
+                : Math.round((grossCents - (row.creditGrossCents ?? 0)) * (discountPercent / 100)) + (row.creditFeeCents ?? 0) -
                   payzuFeeCents;
             const calculatedNetCents = input.adjustToOnePercent
                 ? onePercentValues.netCents
@@ -1014,7 +1023,7 @@ export async function markPayoutPaidManually(input:
         "Nenhum pedido elegível e confirmado para este restaurante. Atualize a lista.", 409
     );
     const grossCents = Number(row.gross_cents);
-    const amounts = calculateOnePercentPayout(grossCents, row.provider_fee_cents);
+    const amounts = calculateOnePercentPayout(grossCents, row.provider_fee_cents, row.creditGrossCents, row.creditFeeCents);
     if (amounts.netCents <= 0 || amounts.netCents !== input.expectedAmountCents) {
         throw new PayoutValidationError("O valor do repasse mudou. Atualize a lista.", 409);
     }
@@ -1358,6 +1367,7 @@ export async function getPayoutDashboardData(options: { readOnly?: boolean } = {
                 restaurantName: row.restaurant_name,
                 grossCents: Number(row.gross_cents) || 0,
                 payzuFeeCents: row.provider_fee_cents,
+                creditGrossCents: row.creditGrossCents, creditFeeCents: row.creditFeeCents,
                 pixKey: row.payment_info,
                 pixKeyType: row.payment_info_type,
                 pixKeyTypeStored: row.payment_info_type,

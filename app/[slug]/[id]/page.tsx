@@ -213,7 +213,7 @@ export default function PedidoPage({
         canceled: (
             <>
                 Pedido cancelado pelo restaurante.
-                {paymentMethod === "pix" && (
+                {(paymentMethod === "pix" || (paymentMethod === "credito-online" && order?.online_payment_confirmed)) && (
                     <><br />Seu dinheiro foi reembolsado.</>
                 )}
             </>
@@ -267,13 +267,13 @@ export default function PedidoPage({
 
     const eta = formatEtaFromTimestamp(order.delivery_eta);
     const isDeliveryCard = isCardAtDeliveryMethod(paymentMethod);
-    const paymentIcon = isDeliveryCard ? icons.faCreditCard : iconMap[paymentMethod];
+    const paymentIcon = isDeliveryCard || paymentMethod === "credito-online" ? icons.faCreditCard : iconMap[paymentMethod];
     const paymentText =
         paymentMethod === "pix"
             ? "Pix"
             : paymentMethod === "pix-entrega"
                 ? isCounterOrder ? "Pix no balcão" : isPickup ? "Pix na retirada" : "Pix na entrega"
-                : paymentMethod === "cartao"
+                : paymentMethod === "credito-online" ? "Crédito à vista" : paymentMethod === "cartao"
                     ? "Cartão"
                     : paymentMethod === "dinheiro"
                         ? "Dinheiro"
@@ -402,7 +402,7 @@ export default function PedidoPage({
 
             {!isTableOrder && <section className="bg-white rounded-xl p-5 shadow space-y-3 mt-5">
                 <p className="text-gray-500 text-sm 2xl:text-lg">
-                    {paymentMethod === "pix" || paymentMethod === "cartao"
+                    {paymentMethod === "credito-online" ? (order.online_payment_confirmed || ["paid","preparing","delivering","done"].includes(status) ? "Já pago" : "Pagamento online") : paymentMethod === "pix" || paymentMethod === "cartao"
                         ? "Pago pelo site"
                         : isCounterOrder ? "Pagamento no balcão" : isPickup ? "Pagamento na retirada" : "Pagamento na entrega"}
                 </p>

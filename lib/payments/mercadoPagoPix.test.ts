@@ -1,4 +1,4 @@
-import { createMercadoPagoPixCharge, getMercadoPagoPixPayment, findMercadoPagoPixPaymentByReference } from "./mercadoPagoPix";
+import { createOrderCreditCharge, createMercadoPagoPixCharge, getMercadoPagoPixPayment, findMercadoPagoPixPaymentByReference } from "./mercadoPagoPix";
 const payment = { id: 123, status: "approved", transaction_amount: 20, external_reference: "order1", payment_method_id: "pix", fee_details: [{ amount: 0.2, fee_payer: "collector" }, { amount: 1, fee_payer: "payer" }] };
 afterEach(() => jest.restoreAllMocks());
 it("uses actual collector fees and keeps payer fees separate", async () => {
@@ -61,4 +61,16 @@ it("creates an exact R$1.64 Pix payment and returns its QR code without rounding
     expect(payload.transaction_amount).toBe(1.64);
     expect(payload.payment_method_id).toBe("pix");
     expect(payload.external_reference).toBe(reference);
+});
+
+it("creates a single-installment credit payment and reuses its idempotency key after a lost response", async () => {
+    const fetchPayment = jest.spyOn(global, "fetch").mockRejectedValueOnce(new Error("timeout"))
+        .mockResolvedValueOnce(new Response(JSON.stringify({ ...payment, payment_method_id: "visa", payment_type_id: "credit_card" })));
+    const result = await createOrderCreditCharge("order1", 20, "https://example.com/webhook", {
+        token: "mock-token", payment_method_id: "visa", payer: { email: "test@example.com" },
+    });
+    expect(result.paymentTypeId).toBe("credit_card");
+    expect(fetchPayment.mock.calls[0][1]).toEqual(fetchPayment.mock.calls[1][1]);
+    expect(fetchPayment.mock.calls[0][1]?.headers).toMatchObject({ "X-Idempotency-Key": "order1" });
+    expect(JSON.parse(String(fetchPayment.mock.calls[0][1]?.body))).toMatchObject({ installments: 1, transaction_amount: 20 });
 });

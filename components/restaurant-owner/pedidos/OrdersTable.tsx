@@ -13,7 +13,7 @@ import { NfceUpgradeButton } from "./NfceHistory";
 
 
 export type Order = {
-    payment_method: PhysicalPaymentMethod | "cartao" | "pix" | "ifood" | null;
+    payment_method: PhysicalPaymentMethod | "credito-online" | "cartao" | "pix" | "ifood" | null;
     id: string;
     display_id: number;
     created_at: string;

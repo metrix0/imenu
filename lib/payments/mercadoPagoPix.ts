@@ -8,6 +8,7 @@ export type MercadoPagoPixPayment = {
     amount: number;
     externalReference: string | null;
     paymentMethodId: string | null;
+    paymentTypeId?: string;
     paidAt: string | null;
     feeCents: number | null;
     qrCodeText: string | null;
@@ -22,6 +23,7 @@ type MercadoPagoPaymentResponse = {
     transaction_amount?: number;
     external_reference?: string | null;
     date_approved?: string | null;
+    payment_type_id?: string;
     payment_method_id?: string | null;
     point_of_interaction?: {
         transaction_data?: {
@@ -77,6 +79,7 @@ function normalizePayment(
         paymentMethodId: payment.payment_method_id
             ? String(payment.payment_method_id)
             : null,
+        ...(payment.payment_type_id && { paymentTypeId: payment.payment_type_id }),
         paidAt: payment.date_approved || null,
         feeCents: Array.isArray(payment.fee_details) && payment.fee_details.every(
             fee => Number.isFinite(fee.amount) && Number(fee.amount) >= 0 && ["collector", "payer"].includes(fee.fee_payer || "")
@@ -299,6 +302,31 @@ export async function createMercadoPagoPixCharge(input: {
               "Não foi possível criar a cobrança Pix.",
               502
           );
+}
+
+export async function createOrderCreditCharge(orderId: string, amount: number, notificationUrl: string,
+    card: { token: string; payment_method_id: string; issuer_id?: string; payer: { email: string; identification?: { type: string; number: string } } }) {
+    const request: RequestInit = {
+        method: "POST",
+        headers: { "X-Idempotency-Key": orderId },
+        body: JSON.stringify({
+            transaction_amount: amount, description: "Pedido iMenu", external_reference: orderId,
+            notification_url: notificationUrl, installments: 1, binary_mode: true,
+            token: card.token, payment_method_id: card.payment_method_id, issuer_id: card.issuer_id,
+            payer: { email: card.payer.email, identification: card.payer.identification },
+        }),
+    };
+    let response: MercadoPagoPaymentResponse;
+    try {
+        response = await mercadoPagoRequest("/v1/payments", request);
+    } catch (error) {
+        if (!(error instanceof MercadoPagoPixApiError) || error.status < 500) throw error;
+        response = await mercadoPagoRequest("/v1/payments", request);
+    }
+    const payment = normalizePayment(response);
+    if (!payment || payment.externalReference !== orderId || Math.round(payment.amount * 100) !== Math.round(amount * 100)
+        || payment.paymentTypeId !== "credit_card") throw new Error("Resposta de crédito inválida.");
+    return payment;
 }
 
 export function isMercadoPagoPixFailureStatus(status: string): boolean {

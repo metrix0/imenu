@@ -252,7 +252,7 @@ export default function CreatePanelOrderModal({
                 setSelectedTableId(data.is_delivery === "mesa" ? data.table_id || "" : data.is_delivery === "balcao" ? "balcao" : "");
                 setOriginalDeliveryType(data.is_delivery);
                 setPaymentMethod(isPhysicalPaymentMethod(data.payment_method) ? data.payment_method : "dinheiro");
-                setIsOnlinePayment(data.payment_method === "pix" || data.payment_method === "cartao");
+                setIsOnlinePayment(["pix", "cartao", "credito-online"].includes(data.payment_method ?? ""));
                 setDeliveryFeeInput((Number(data.delivery_cents || 0) / 100).toFixed(2).replace(".", ","));
                 if (data.coupon_code || Number(data.loyalty_points_used) > 0 || data.loyalty_credited) {
                     setEditBlockReason("Pedidos com cupom ou fidelidade não podem ser alterados por este editor.");

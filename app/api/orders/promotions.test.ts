@@ -4,7 +4,7 @@ jest.mock("next/server", () => ({ ...jest.requireActual("next/server"), after: j
 jest.mock("@/lib/push/server", () => ({ notifyOrderReady: jest.fn() }));
 import { POST } from "./route";
 import { query, withTransaction } from "@/lib/database/sql";
-import { createMercadoPagoPixCharge } from "@/lib/payments/mercadoPagoPix";
+import { createOrderCreditCharge, createMercadoPagoPixCharge } from "@/lib/payments/mercadoPagoPix";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { deliveryFiscalEnvironment } from "@/lib/nfce/service";
 import { readFiscalRecipient } from "@/lib/nfce/sefaz";
@@ -14,7 +14,7 @@ jest.mock("@/lib/database/sql", () => ({
   query: jest.fn(),
   withTransaction: jest.fn(),
 }));
-jest.mock("@/lib/payments/mercadoPagoPix", () => ({ createMercadoPagoPixCharge: jest.fn() }));
+jest.mock("@/lib/payments/mercadoPagoPix", () => ({ ...jest.requireActual("@/lib/payments/mercadoPagoPix"), createOrderCreditCharge: jest.fn(), createMercadoPagoPixCharge: jest.fn() }));
 jest.mock("@/lib/nfce/service", () => ({ deliveryFiscalEnvironment: jest.fn() }));
 jest.mock("@/lib/auth/restaurantOwner", () => ({
   ...jest.requireActual("@/lib/auth/restaurantOwner"),
@@ -742,4 +742,20 @@ it.each([[itemId], [itemId, itemId]])("rejects an incomplete or duplicated loyal
   expect(response.status).toBe(400);
   expect((await response.json()).error).toMatch(/recompensa completa/i);
   expect(insert).toBeNull();
+});
+
+it("requires restaurant opt-in before creating a credit order", async () => {
+  const response = await send({ paymentMethod: "credito-online" });
+  expect(response.status).toBe(409);
+  expect(createOrderCreditCharge).not.toHaveBeenCalled();
+});
+it("creates a tokenized credit order with the final online order total", async () => {
+  allowedPaymentMethods.push("credito-online");
+  const card = { token: "token", payment_method_id: "visa", payer: { email: "qa@example.com" } };
+  (createOrderCreditCharge as jest.Mock).mockResolvedValue({ id: "123", status: "approved", amount: 45, paymentTypeId: "credit_card" });
+  const response = await send({ paymentMethod: "credito-online", card });
+  expect(response.status).toBe(200);
+  expect(insert?.[1]).toBe("pending_online_payment");
+  expect(createOrderCreditCharge).toHaveBeenCalledWith(orderId, Number(insert?.[4]) / 100, expect.stringContaining("/api/webhooks/mercadopago"), card);
+  expect(await response.json()).toMatchObject({ id: orderId, payment_type: "credit" });
 });

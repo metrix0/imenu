@@ -132,6 +132,10 @@ export async function PATCH(
                 throw new OrderStatusError("Acesso negado.", 403);
             }
 
+            if (order.payment_method === "credito-online" && order.status === "pending_online_payment" && status === "canceled") {
+                throw new OrderStatusError("Aguarde a confirmação do pagamento antes de rejeitar o pedido.", 409);
+            }
+
             if (order.is_imported) {
                 await requestIfoodStatus(id, order.status, status);
                 return { isTableOrder: false, isCounterOrder: false, statusChanged: false,
@@ -140,47 +144,47 @@ export async function PATCH(
             }
 
             if (
-                order.payment_method === "pix" &&
+                (order.payment_method === "pix" || order.payment_method === "credito-online") &&
                 order.status === "pending_online_payment" &&
                 !["pending_online_payment", "canceled"].includes(status)
             ) {
-                throw new OrderStatusError("Pagamento PIX ainda não confirmado.", 409);
+                throw new OrderStatusError("Pagamento online ainda não confirmado.", 409);
             }
 
             if (
                 status === "canceled" &&
-                order.payment_method === "pix" &&
+                (order.payment_method === "pix" || order.payment_method === "credito-online") &&
                 order.status !== "pending_online_payment" &&
                 order.status !== "canceled" &&
                 order.status !== "paid"
             ) {
                 throw new OrderStatusError(
-                    "Pedidos Pix Online só podem ser rejeitados enquanto estão no status Pago.",
+                    "Pedidos pagos online só podem ser rejeitados enquanto estão no status Pago.",
                     409
                 );
             }
 
             if (
                 status === "canceled" &&
-                order.payment_method === "pix" &&
+                (order.payment_method === "pix" || order.payment_method === "credito-online") &&
                 order.status === "paid" &&
                 Date.now() - new Date(order.created_at).getTime() > 60 * 60 * 1000
             ) {
                 throw new OrderStatusError(
-                    "Pedidos pagos com Pix Online há mais de 60 minutos não podem ser rejeitados. Se quiser, aceite o pedido normalmente e depois exclua-o na aba Histórico. Qualquer reembolso deve ser feito manualmente.",
+                    "Pedidos pagos online há mais de 60 minutos não podem ser rejeitados. Se quiser, aceite o pedido normalmente e depois exclua-o na aba Histórico. Qualquer reembolso deve ser feito manualmente.",
                     409
                 );
             }
 
             if (
                 status === "canceled" &&
-                order.payment_method === "pix" &&
+                (order.payment_method === "pix" || order.payment_method === "credito-online") &&
                 order.status !== "pending_online_payment" &&
                 order.status !== "canceled"
             ) {
                 if (!order.payment_ref) {
                     throw new OrderStatusError(
-                        "Pagamento PIX sem referência para reembolso.",
+                        "Pagamento online sem referência para reembolso.",
                         409
                     );
                 }

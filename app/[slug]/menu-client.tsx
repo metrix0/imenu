@@ -63,6 +63,7 @@ const RESTAURANT_INFO_DAYS = [
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
     pix: "Pix (Online)",
+    "credito-online": "Crédito (Online)",
     "pix-entrega": "Pix (Na entrega)",
     dinheiro: "Dinheiro",
     cartao: "Cartão (Online)",

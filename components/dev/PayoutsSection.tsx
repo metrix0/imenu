@@ -20,7 +20,7 @@ import { formatCurrencyFromCents as money, formatDateTime } from "@/lib/dev/dash
 import { calculateOnePercentPayout, summarizeOnePercentPayouts } from "@/lib/services/payoutSafety";
 import { MISSING_PIX_TYPE_REASON, PAYOUT_BLAST_AUTOMATIONS, PAYOUT_RETRY_CONFIRMATION_REQUIRED } from "@/lib/services/payoutAutomation";
 
-type Payable = { restaurantId: string; restaurantName: string; grossCents: number; payzuFeeCents: number; waitingGrossCents: number; canSend: boolean; pixKey: string | null; pixKeyType: string | null; nextEligibleAt: string | null };
+type Payable = { restaurantId: string; restaurantName: string; grossCents: number; creditGrossCents?: number; creditFeeCents?: number; payzuFeeCents: number; waitingGrossCents: number; canSend: boolean; pixKey: string | null; pixKeyType: string | null; nextEligibleAt: string | null };
 type PayoutRestaurantError = { restaurantId: string; restaurantName: string; orderId: string; paymentRef: string; grossCents: number; message: string };
 type Dashboard = { asaasBalanceCents: number | null; asaasConfigured: boolean; asaasError: string | null; cutoffAt: string; payables: Payable[]; validationErrors: PayoutRestaurantError[] };
 type TroubledPayout = { id: string; restaurant_name: string; amount_cents: number; status: string; failure_reason: string | null; alert_status: string | null };
@@ -194,7 +194,7 @@ export default function PayoutsSection() {
         return () => controller.abort();
     }, [revision]);
     const payables = [...(data?.payables || [])].sort((a,b)=>Number(!b.pixKey)-Number(!a.pixKey)||b.grossCents-a.grossCents);
-    const net = (row: Payable) => calculateOnePercentPayout(row.grossCents, row.payzuFeeCents).netCents;
+    const net = (row: Payable) => calculateOnePercentPayout(row.grossCents, row.payzuFeeCents, row.creditGrossCents, row.creditFeeCents).netCents;
     const totals = summarizeOnePercentPayouts(payables);
     const eligible = payables.filter(row=>row.canSend && row.grossCents > 0);
     const selectedForBatch = eligible.filter(row=>selectedRestaurantIds.includes(row.restaurantId));
@@ -269,14 +269,14 @@ export default function PayoutsSection() {
                     { key: "name", label: "Restaurante", render: r => <button type="button" title={r.restaurantName} className={styles.profileLink} onClick={() => openProfile({ id: r.restaurantId, name: r.restaurantName })}>{r.restaurantName}</button> },
                     { key: "pix", label: "PIX", render: r => <span className="block truncate text-xs panel-type-xs" title={payablePix(r)}>{r.pixKey ? <><span className={r.pixKeyType ? "text-gray-500 panel-text-secondary" : "text-red-700"}>{r.pixKeyType || "Sem tipo de PIX"} · </span>{r.pixKey}</> : <span className="text-red-700">Não cadastrado</span>}</span> },
                     { key: "breakdown", label: "Bruto / Gateway / Desconto / Lucro", render: r => {
-                        const payout = calculateOnePercentPayout(r.grossCents, r.payzuFeeCents);
+                        const payout = calculateOnePercentPayout(r.grossCents, r.payzuFeeCents, r.creditGrossCents, r.creditFeeCents);
                         const figures = `R$ ${payoutFigure(r.grossCents)} / ${payoutFigure(r.payzuFeeCents)} / ${payoutFigure(r.grossCents - payout.netCents)} / ${payoutFigure(payout.discountCents)}`;
                         return <span className={styles.payoutBreakdown} title={figures}>{figures}</span>;
                     } },
                     { key: "net", label: "Repasse líquido", className: styles.numericCell, render: r => <span className="font-semibold panel-weight-medium" title={money(net(r))}>{money(net(r))}</span> },
                     { key: "waiting", label: "A liberar", className: styles.numericCell, render: r => <span title={payableWaiting(r)}>{money(r.waitingGrossCents)}</span> },
                     { key: "send", label: "", render: r => {
-                        const payout = calculateOnePercentPayout(r.grossCents, r.payzuFeeCents);
+                        const payout = calculateOnePercentPayout(r.grossCents, r.payzuFeeCents, r.creditGrossCents, r.creditFeeCents);
                         const details = [
                             `PIX: ${payablePix(r)}`,
                             `Bruto: ${money(r.grossCents)} · Gateway: ${money(r.payzuFeeCents)}`,

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { supabase } from "@/lib/database/supabaseClient";
-import { calculateOnePercentPayout, PAYOUT_MARGIN_MINUTES } from "@/lib/services/payoutSafety";
+import { creditOrderFeeCents, calculateOnePercentPayout, PAYOUT_MARGIN_MINUTES } from "@/lib/services/payoutSafety";
 import cronSchedule from "@/deployment/vps/cron-schedule.json";
 import Card from "@/components/ui/Card";
 import ListLoader from "@/components/ui/ListLoader";
@@ -36,6 +36,7 @@ interface Payout {
 
 type PendingPixOrder = {
     total_cents: number;
+    payment_method?: string;
     created_at: string;
     payment_paid_at: string | null;
 };
@@ -53,7 +54,7 @@ function payoutForecastAt(runAt: number) {
 function forecastPayouts(orders: PendingPixOrder[], restaurantId: string, now: Date): Payout[] {
     const todaysRun = payoutTimeOnUtcDay(now);
     const nextRun = payoutForecastAt(todaysRun).getTime() < now.getTime() ? todaysRun + DAY_MS : todaysRun;
-    const batches = new Map<number, { grossCents: number; orderCount: number }>();
+    const batches = new Map<number, { grossCents: number; orderCount: number; creditGrossCents: number; creditFeeCents: number }>();
 
     for (const order of orders) {
         const createdAt = Date.parse(order.created_at);
@@ -61,14 +62,18 @@ function forecastPayouts(orders: PendingPixOrder[], restaurantId: string, now: D
         const eligibleAt = Math.max(createdAt, paidAt) + MARGIN_MS;
         const eligibleRun = payoutTimeOnUtcDay(new Date(eligibleAt));
         const runAt = Math.max(nextRun, eligibleRun < eligibleAt ? eligibleRun + DAY_MS : eligibleRun);
-        const batch = batches.get(runAt) ?? { grossCents: 0, orderCount: 0 };
+        const batch = batches.get(runAt) ?? { grossCents: 0, orderCount: 0, creditGrossCents: 0, creditFeeCents: 0 };
+        if (order.payment_method === "credito-online") {
+            batch.creditGrossCents += order.total_cents;
+            batch.creditFeeCents += creditOrderFeeCents(order.total_cents);
+        }
         batch.grossCents += order.total_cents;
         batch.orderCount++;
         batches.set(runAt, batch);
     }
 
     return [...batches.entries()].sort(([a], [b]) => a - b).map(([time, batch]) => {
-        const { netCents, discountCents } = calculateOnePercentPayout(batch.grossCents, 0);
+        const { netCents, discountCents } = calculateOnePercentPayout(batch.grossCents, 0, batch.creditGrossCents, batch.creditFeeCents);
         return {
             id: `forecast-${time}`,
             restaurant_id: restaurantId,
@@ -212,9 +217,9 @@ export default function PayoutsDashboard({
 
                 let ordersQuery = supabase
                     .from("orders")
-                    .select("total_cents, created_at, payment_paid_at")
+                    .select("total_cents, created_at, payment_paid_at, payment_method")
                     .eq("restaurant_id", menuId)
-                    .eq("payment_method", "pix")
+                    .in("payment_method", ["pix","credito-online"])
                     .not("payment_ref", "is", null)
                     .in("status", ["paid", "preparing", "delivering", "done"])
                     .order("id")

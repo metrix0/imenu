@@ -23,7 +23,7 @@ interface CheckoutState {
     celular: string;
     fiscalCpf: string;
 
-    pagamento: "pix" | "cartao" | PhysicalPaymentMethod;
+    pagamento: "credito-online" | "pix" | "cartao" | PhysicalPaymentMethod;
 
     delivery_fee_cents: number | null | boolean;
     delivery_time_minutes: number | null;

@@ -356,9 +356,11 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
         dinheiro: "Dinheiro",
         "pix-entrega": "Pix (Entrega)",
         pix: "Pix (Pago)",
+        "credito-online": "Crédito (Online)",
     };
 
     const paymentMethod = order.payment_method || "";
+    const creditPaid = paymentMethod === "credito-online" && ["paid", "preparing", "delivering", "done"].includes(order.status);
     const paymentLabel = isCardAtDeliveryMethod(paymentMethod)
         ? cardAtDeliveryLabel(paymentMethod, order.is_delivery)
         : isCounterOrder && paymentMethod === "pix-entrega" ? "Pix" : paymentLabels[paymentMethod] || paymentMethod || "Pagamento";
@@ -391,12 +393,12 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
     const deliveryEtaTooltip = !isScheduled && !isCounterOrder ? formatEtaRange(order.delivery_eta) : "";
     const paymentBadge = (
         <OrderBadge
-            kind={paymentMethod === "ifood" ? "ifood" : paymentMethod === "pix" ? "paymentConfirmed" : "payment"}
+            kind={paymentMethod === "ifood" ? "ifood" : (paymentMethod === "pix" || creditPaid) ? "paymentConfirmed" : "payment"}
             tabIndex={cashChangeObservation ? 0 : undefined}
             aria-label={cashChangeObservation ? "Informações sobre troco" : undefined}
             className={cashChangeObservation ? "-ml-1 cursor-help" : "-ml-1"}
         >
-            <span>{paymentLabel}</span>
+            <span>{paymentLabel}{creditPaid ? " · Já pago" : ""}</span>
             {cashChangeObservation && (
                 <span className="ml-1.5 inline-flex leading-none text-gray-500 panel-text-secondary">
                     <PanelIcon icon={iconVariants(LucideInfo, faCircleInfo)} />
