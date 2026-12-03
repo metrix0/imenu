@@ -89,7 +89,8 @@ SELECT json_build_object(
   'wa_webhooks_failed', (SELECT count(*) FROM public.whatsapp_webhook_events
     WHERE status='failed' AND received_at > now()-interval '1 hour'),
   'wa_outbound_failed', (SELECT count(*) FROM public.whatsapp_outbound_messages
-    WHERE status='failed' AND created_at > now()-interval '1 hour'),
+    WHERE status='failed' AND created_at > now()-interval '1 hour'
+      AND last_error IS DISTINCT FROM 'Número não existe no WhatsApp.'),
   'billing_webhooks_stuck', (SELECT count(*) FROM public.billing_webhook_events
     WHERE processed_at IS NULL AND received_at < now()-interval '15 minutes'
       AND received_at > now()-interval '4 hours'),

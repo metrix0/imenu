@@ -5,8 +5,9 @@ import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Loader from "@/components/ui/Loader";
 import { icons } from "@/lib/utils/fontawesome";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faCopy, faCheck } from "@fortawesome/free-solid-svg-icons";
+import { Check as LucideCheck, Copy as LucideCopy } from "lucide-react";
 
 const PHONE = "5519997235394";
 const DISPLAY_PHONE = "+55 19 99723-5394";
@@ -27,9 +28,9 @@ export function SupportWhatsappBadge({ compact = false }: { compact?: boolean } 
             aria-label={`Abrir WhatsApp do suporte no número ${DISPLAY_PHONE}`}
             className={compact
                 ? `${SUPPORT_SECONDARY_BUTTON} inline-flex items-center gap-2`
-                : "inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:border-green-200 hover:bg-green-50 hover:text-green-700"}
+                : "inline-flex items-center gap-2 rounded-full border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-3 py-1.5 text-sm panel-type-sm font-medium text-gray-700 transition hover:border-green-200 hover:bg-green-50 hover:text-green-700"}
         >
-            <FontAwesomeIcon icon={icons.faWhatsapp} className="!h-4 !w-4 text-green-600" />
+            <PanelIcon icon={icons.faWhatsapp} className="!h-4 !w-4 text-green-600" />
             <span>{compact ? "Suporte via WhatsApp" : DISPLAY_PHONE}</span>
         </a>
     );
@@ -73,17 +74,17 @@ const SupportButton = forwardRef<SupportButtonRef, SupportButtonProps>(
                     type="button"
                     onClick={openSupport}
                     style={{ right: "calc(1.5rem + var(--modal-scrollbar-width, 0px))" }}
-                    className={`fixed z-[40] md:z-[60] flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[#00A240] text-white shadow-md transition-[filter,box-shadow] duration-200 hover:brightness-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A240] focus-visible:ring-offset-2 ${bottomClassName} ${floatingClassName}`}
+                    className={`fixed z-[40] md:z-[60] flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[#00A240] text-white shadow-md panel-surface-shadow transition-[filter,box-shadow] duration-200 hover:brightness-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A240] focus-visible:ring-offset-2 ${bottomClassName} ${floatingClassName}`}
                     aria-label="Suporte via WhatsApp"
                 >
-                    <FontAwesomeIcon icon={icons.faWhatsapp} className="!h-6 !w-6" />
+                    <PanelIcon icon={icons.faWhatsapp} className="!h-6 !w-6" />
                 </button>}
 
                 <Modal height={modalInstructions ? 550 : 470} open={open} onClose={() => setOpen(false)} className="max-w-sm" showCloseButton>
                     <div className="relative p-6 text-center">
-                        <h3 className="mb-4 text-lg font-semibold text-gray-900">Escaneie o QR Code</h3>
-                        {modalInstructions && <p className="mb-4 text-sm text-gray-600">{modalInstructions}</p>}
-                        <div className="relative mx-auto flex h-[214px] w-[214px] items-center justify-center rounded-lg border border-gray-200 bg-white p-4" aria-busy={!qrLoaded}>
+                        <h3 className="mb-4 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Escaneie o QR Code</h3>
+                        {modalInstructions && <p className="mb-4 text-sm panel-type-sm text-gray-600 panel-text-secondary">{modalInstructions}</p>}
+                        <div className="relative mx-auto flex h-[214px] w-[214px] items-center justify-center rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4" aria-busy={!qrLoaded}>
                             {!qrLoaded && <Loader className="absolute" />}
                             <img
                                 src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(whatsappUrl)}&format=svg`}
@@ -95,13 +96,13 @@ const SupportButton = forwardRef<SupportButtonRef, SupportButtonProps>(
                                 className={`h-[180px] w-[180px] transition-opacity duration-150 ${qrLoaded ? "opacity-100" : "opacity-0"}`}
                             />
                         </div>
-                        <p className="mt-4 text-sm text-gray-600">Ou adicione no WhatsApp:</p>
+                        <p className="mt-4 text-sm panel-type-sm text-gray-600 panel-text-secondary">Ou adicione no WhatsApp:</p>
                         <Button variant="secondary" type="button" onClick={copyPhone} className={`mx-auto mt-2 ${SUPPORT_SECONDARY_BUTTON}`}>
                             {DISPLAY_PHONE}
-                            <FontAwesomeIcon icon={copied ? faCheck : faCopy} className={`ml-2 ${copied ? "text-green-600" : "text-gray-500"}`} />
+                            <PanelIcon icon={copied ? iconVariants(LucideCheck, faCheck) : iconVariants(LucideCopy, faCopy)} className={`ml-2 ${copied ? "text-green-600" : "text-gray-500 panel-text-secondary"}`} />
                         </Button>
                         <Button variant="primary" onClick={() => window.open(whatsappUrl, "_blank", "noopener,noreferrer")} className={`mt-4 w-full ${SUPPORT_PRIMARY_BUTTON}`}>
-                            <FontAwesomeIcon icon={icons.faWhatsapp} className="mr-2" /> Abrir WhatsApp
+                            <PanelIcon icon={icons.faWhatsapp} className="mr-2" /> Abrir WhatsApp
                         </Button>
                     </div>
                 </Modal>

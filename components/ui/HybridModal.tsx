@@ -171,8 +171,8 @@ export default function DraggableModal({
                 onTouchStart={onPanelTouchStart}
                 className={`fixed left-0 right-0 mx-auto overflow-hidden bg-[var(--im-menu-surface,#fff)] ${
                     panel
-                        ? "rounded-t-[10px] border border-[#e2e5e9]"
-                        : "rounded-t-xl"
+                        ? "rounded-t-[10px] border panel-control-border border-[#e2e5e9]"
+                        : "rounded-t-xl panel-radius-top"
                 } ${props.className ?? ""}`}
                 style={{
                     height: `${height * 100}dvh`,

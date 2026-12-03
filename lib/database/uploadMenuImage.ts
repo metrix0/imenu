@@ -1,42 +1,50 @@
 // lib/uploadMenuImage.ts
 import { supabase } from "@/lib/database/supabaseClient";
-import { MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_PREFIX } from "@/lib/menu/itemImages";
+import { getCenteredMenuImageCrop, MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_MAX_DIMENSION, MENU_IMAGE_PREFIX, MENU_IMAGE_VARIANT_SIZES, menuImageVariantPath } from "@/lib/menu/itemImages";
 
-async function compressMenuImage500(file: File): Promise<Blob> {
+async function compressMenuImage(file: File): Promise<HTMLCanvasElement> {
     const imageBitmap = await createImageBitmap(file);
 
-    const maxSize = 500;
+    const maxSize = MENU_IMAGE_MAX_DIMENSION;
     const scale = Math.min(
         maxSize / imageBitmap.width,
         maxSize / imageBitmap.height,
         1
     );
 
-    const width = Math.round(imageBitmap.width * scale);
-    const height = Math.round(imageBitmap.height * scale);
+    const width = Math.max(1, Math.round(imageBitmap.width * scale));
+    const height = Math.max(1, Math.round(imageBitmap.height * scale));
+    const { left, top, size } = getCenteredMenuImageCrop(width, height);
 
     const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = size;
+    canvas.height = size;
 
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Could not create canvas context");
 
-    ctx.drawImage(imageBitmap, 0, 0, width, height);
+    ctx.drawImage(imageBitmap, -left, -top, width, height);
+    imageBitmap.close();
 
+    return canvas;
+}
+
+function encodeMenuImage(canvas: HTMLCanvasElement, mime: string): Promise<Blob> {
     return new Promise((resolve, reject) => {
         canvas.toBlob(
             (blob) => {
-                if (blob?.type === "image/webp") {
+                if (blob?.type === mime) {
                     resolve(blob);
                     return;
                 }
 
                 // Browsers without WebP encoding can silently return PNG.
                 // Use JPEG instead, filling transparency with white.
+                const ctx = canvas.getContext("2d");
+                if (!ctx) { reject(new Error("Could not create canvas context")); return; }
                 ctx.globalCompositeOperation = "destination-over";
                 ctx.fillStyle = "#fff";
-                ctx.fillRect(0, 0, width, height);
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
 
                 canvas.toBlob(
                     (jpegBlob) => {
@@ -51,7 +59,7 @@ async function compressMenuImage500(file: File): Promise<Blob> {
                     0.8
                 );
             },
-            "image/webp",
+            mime,
             0.8
         );
     });
@@ -73,12 +81,24 @@ export async function uploadMenuImage(
     restaurantId?: string | null,
     prefix: typeof MENU_IMAGE_PREFIX | typeof MENU_GALLERY_IMAGE_PREFIX = MENU_IMAGE_PREFIX,
 ): Promise<string> {
-    const imageBlob = await compressMenuImage500(file);
-    return storeMenuImage(imageBlob, file.name, restaurantId, prefix);
+    const canvas = await compressMenuImage(file);
+    const imageBlob = await encodeMenuImage(canvas, "image/webp");
+    const variants = await Promise.all(MENU_IMAGE_VARIANT_SIZES.map(async size => {
+        const small = document.createElement("canvas");
+        small.width = small.height = Math.min(size, canvas.width);
+        const ctx = small.getContext("2d");
+        if (!ctx) throw new Error("Could not create canvas context");
+        ctx.drawImage(canvas, 0, 0, small.width, small.height);
+        const blob = await encodeMenuImage(small, imageBlob.type);
+        if (blob.type !== imageBlob.type) throw new Error("Image variant format mismatch");
+        return { size, blob };
+    }));
+    return storeMenuImage(imageBlob, variants, file.name, restaurantId, prefix);
 }
 
 async function storeMenuImage(
     imageBlob: Blob,
+    variants: { size: typeof MENU_IMAGE_VARIANT_SIZES[number]; blob: Blob }[],
     name: string,
     restaurantId: string | null | undefined,
     prefix: string,
@@ -98,28 +118,22 @@ async function storeMenuImage(
           ).join("")
         : null;
     const key = hash
-        ? `${prefix}/${restaurantId}/${hash}.${extension}`
-        : `${prefix}/${crypto.randomUUID()}-${safeName}.${extension}`;
+        ? `${prefix}/${restaurantId}/${hash}-v3.${extension}`
+        : `${prefix}/${crypto.randomUUID()}-${safeName}-v3.${extension}`;
 
-    const { error } = await supabase.storage
-        .from("menu-images")
-        .upload(key, imageBlob, {
-            upsert: false,
-            contentType: imageBlob.type,
-            cacheControl: "31536000",
-        });
-
-    // A duplicate hash means the identical file was already uploaded.
-    if (
-        error &&
-        !(
-            hash &&
-            "statusCode" in error &&
-            String(error.statusCode) === "409"
-        )
-    ) {
-        throw error;
+    async function upload(path: string, blob: Blob) {
+        const { error } = await supabase.storage
+            .from("menu-images")
+            .upload(path, blob, {
+                upsert: false,
+                contentType: blob.type,
+                cacheControl: "31536000",
+            });
+        if (error && !(hash && "statusCode" in error && String(error.statusCode) === "409")) throw error;
     }
+
+    await Promise.all(variants.map(({ size, blob }) => upload(menuImageVariantPath(key, size), blob)));
+    await upload(key, imageBlob);
 
     return key;
 }

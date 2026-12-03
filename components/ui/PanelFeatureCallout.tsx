@@ -1,7 +1,10 @@
+"use client";
+
 import Link from "next/link";
-import { faArrowRight, faBullhorn, faRocket, faFileInvoice, faUsers } from "@fortawesome/free-solid-svg-icons";
+import { faFileInvoice } from "@fortawesome/free-solid-svg-icons";
 import Card from "@/components/ui/Card";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import { Rocket as LucideRocket, Users as LucideUsers, Megaphone as LucideMegaphone, ArrowRight as LucideArrowRight } from "lucide-react";
 
 const content = {
     nfce: {
@@ -13,7 +16,7 @@ const content = {
         action: "Conhecer o iMenu Plus",
     },
     "vendas-ia": {
-        icon: faRocket,
+        icon: LucideRocket,
         label: "Vendas IA",
         title: "Descubra oportunidades para vender mais",
         description: "O Vendas IA analisa seus pedidos e seu cardápio para recomendar melhorias em produtos, combinações e promoções.",
@@ -21,7 +24,7 @@ const content = {
         action: "Abrir Vendas IA",
     },
     crm: {
-        icon: faUsers,
+        icon: LucideUsers,
         label: "CRM de clientes",
         title: "Conheça melhor seus clientes",
         description: "Acompanhe o histórico de compras, identifique clientes frequentes e descubra seus hábitos de consumo e produtos favoritos.",
@@ -29,7 +32,7 @@ const content = {
         action: "Abrir Clientes",
     },
     marketing: {
-        icon: faBullhorn,
+        icon: LucideMegaphone,
         label: "Automações de Marketing WhatsApp",
         title: "Recuperação de carrinho, mensagens de marketing e mais",
         description: "Com o iMenu Plus, reative clientes, incentive hábitos de compra e recupere carrinhos com mensagens automáticas pelo WhatsApp.",
@@ -44,27 +47,27 @@ export default function PanelFeatureCallout({ feature }: { feature: keyof typeof
         <Card className="overflow-hidden border-brand/20 bg-brand/5">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-start gap-4">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-xl text-brand shadow-sm">
-                        <FontAwesomeIcon icon={icon} />
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-white text-xl panel-type-xl text-brand panel-accent shadow-sm panel-surface-shadow">
+                        <PanelIcon icon={icon} />
                     </span>
                     <div className="min-w-0 max-w-2xl">
-                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">
+                        <p className="text-xs panel-type-xs font-semibold panel-weight-medium uppercase tracking-[0.16em] text-brand panel-accent">
                             {label}
                         </p>
-                        <h2 className="mt-1 text-lg font-bold text-gray-900 2xl:text-xl">
+                        <h2 className="mt-1 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-xl">
                             {title}
                         </h2>
-                        <p className="mt-1 text-sm leading-6 text-gray-600 2xl:text-base">
+                        <p className="mt-1 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary 2xl:text-base">
                             {description}
                         </p>
                     </div>
                 </div>
                 <Link
                     href={href}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:brightness-95"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl panel-radius-card bg-brand panel-primary-action px-5 py-3 text-sm panel-type-sm font-semibold panel-weight-medium text-white transition hover:brightness-95"
                 >
                     {action}
-                    <FontAwesomeIcon icon={faArrowRight} />
+                    <PanelIcon icon={LucideArrowRight} />
                 </Link>
             </div>
         </Card>

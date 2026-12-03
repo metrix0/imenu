@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { RestaurantOwnerAuthError, requireRestaurantOwner } from "@/lib/auth/restaurantOwner";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
-import { MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_PREFIX } from "@/lib/menu/itemImages";
+import { MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_PREFIX, MENU_IMAGE_VARIANT_SIZES, hasMenuImageVariants, menuImageVariantPath } from "@/lib/menu/itemImages";
 import { readItemMedia } from "@/lib/menu/itemMedia";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -43,13 +43,19 @@ export async function POST(request: Request) {
 
         // Legacy cleanup does not track gallery references under the cover prefix.
         const sourceKey = createHash("sha256").update(path).digest("hex");
-        const destination = `${MENU_GALLERY_IMAGE_PREFIX}/${restaurantId}/legacy-${sourceKey}.${extension.toLowerCase()}`;
+        const destination = `${MENU_GALLERY_IMAGE_PREFIX}/${restaurantId}/legacy-${sourceKey}${hasMenuImageVariants(path) ? "-v3" : ""}.${extension.toLowerCase()}`;
         const bucket = supabase.storage.from("menu-images");
-        const { error: copyError } = await bucket.copy(path, destination);
-        if (copyError) {
-            const { data: alreadyCopied } = await bucket.exists(destination);
-            if (!alreadyCopied) throw copyError;
+        async function copy(source: string, target: string) {
+            const { error: copyError } = await bucket.copy(source, target);
+            if (copyError) {
+                const { data: alreadyCopied } = await bucket.exists(target);
+                if (!alreadyCopied) throw copyError;
+            }
         }
+        if (hasMenuImageVariants(path)) {
+            await Promise.all(MENU_IMAGE_VARIANT_SIZES.map(size => copy(menuImageVariantPath(path, size), menuImageVariantPath(destination, size))));
+        }
+        await copy(path, destination);
         return NextResponse.json({ path: destination });
     } catch (error) {
         if (error instanceof RestaurantOwnerAuthError) {

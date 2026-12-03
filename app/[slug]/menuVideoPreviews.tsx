@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { menuImageVariantUrl } from "@/lib/menu/itemImages";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { Item, ItemsByCategory } from "@/lib/types/types";
@@ -249,7 +250,8 @@ export function MenuCardMedia({ item, className }: { item: Item; className: stri
     return (
         <div data-menu-preview={videoUrl} data-preview-item-id={videoUrl ? item.id : undefined} className={`relative ${className}`}>
             <Image
-                src={item.image_public_url || "/placeholders/item.png"}
+                src={menuImageVariantUrl(item.image_public_url, 480) || "/placeholders/item.png"}
+                onError={event => { const fallback = item.image_public_url; if (fallback && event.currentTarget.src !== fallback) event.currentTarget.src = fallback; }}
                 width={320}
                 height={320}
                 className="w-full h-full object-cover"

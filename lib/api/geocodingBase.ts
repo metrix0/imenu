@@ -17,12 +17,15 @@ export type GeoAddress = {
     longitude?: number | null;
 };
 
-const GOOGLE_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-const TOMTOM_API_KEY = process.env.NEXT_PUBLIC_TOMTOM_API_KEY;
+const ARCGIS_GEOCODE_URL = "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer";
+const NOMINATIM_URL = "https://nominatim.openstreetmap.org";
+const normalizeGeocodeText = (value: unknown) => String(value ?? "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
 
 
 // Bound both connection and JSON parsing: one hung provider must not block checkout.
-const requestJson = async (url: string): Promise<any> => {
+const requestJson = async (url: string, timeoutMs = 4000): Promise<any> => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     try {
@@ -32,32 +35,73 @@ const requestJson = async (url: string): Promise<any> => {
                 return response.ok ? await response.json() : null;
             })(),
             new Promise<null>((resolve) => {
-                timer = setTimeout(() => { controller.abort(); resolve(null); }, 4000);
+                timer = setTimeout(() => { controller.abort(); resolve(null); }, timeoutMs);
             }),
         ]);
     } catch { return null; }
     finally { clearTimeout(timer!); }
 };
 
+type PostalStreetLookup = (city: string, uf: string, cep: string) =>
+    Promise<{ street: string; neighborhood: string } | null>;
+
+async function lookupPostalStreet(city: string, uf: string, cep: string, timeoutMs = 4000) {
+    return requestJson("/api/checkout/geocode-ibge?" + new URLSearchParams({ city, uf, cep }), timeoutMs);
+}
+
 /**
- * 1. Busca dados do endereço via CEP (BrasilAPI)
+ * 1. Busca dados do endereço via CEP. BrasilAPI remains the primary source.
+ * If it fails, use an exact ArcGIS postal match to identify the municipality,
+ * then resolve the street using the existing IBGE address index.
  */
-export async function fetchAddressByCEP(cep: string): Promise<GeoAddress | null> {
+export async function fetchAddressByCEP(
+    cep: string,
+    lookupLocal: PostalStreetLookup = lookupPostalStreet,
+): Promise<GeoAddress | null> {
     const cleanCep = cep.replace(/\D/g, "");
     if (cleanCep.length !== 8) return null;
 
     try {
         const data = await requestJson(`https://brasilapi.com.br/api/cep/v1/${cleanCep}`);
-        if (!data?.city || !data?.state) return null;
+        if (data?.city && data?.state) {
+            return {
+                cep: cleanCep,
+                state: data.state,
+                city: data.city,
+                neighborhood: data.neighborhood,
+                street: data.street,
+                latitude: null,
+                longitude: null
+            };
+        }
 
+        const params = new URLSearchParams({
+            SingleLine: cleanCep.slice(0, 5) + "-" + cleanCep.slice(5) + ", Brasil",
+            f: "json", outFields: "Addr_type,City,RegionAbbr,Postal",
+            sourceCountry: "BRA", maxLocations: "10", forStorage: "false",
+        });
+        const result = await requestJson(
+            ARCGIS_GEOCODE_URL + "/findAddressCandidates?" + params
+        );
+        const candidates = Array.isArray(result?.candidates) ? result.candidates : [];
+        const matches = candidates.filter((candidate: any) => {
+            const a = candidate.attributes;
+            return candidate.score >= 95 && ["Postal", "PostalExt"].includes(a?.Addr_type) &&
+                String(a.Postal ?? "").replace(/\D/g, "") === cleanCep &&
+                typeof a.City === "string" && a.City.trim() &&
+                states.some(([uf]) => uf === a.RegionAbbr);
+        });
+        const first = matches[0]?.attributes;
+        if (!first || matches.some((candidate: any) =>
+            candidate.attributes.City !== first.City || candidate.attributes.RegionAbbr !== first.RegionAbbr)) return null;
+
+        const local = await lookupLocal(first.City, first.RegionAbbr, cleanCep);
+        if (typeof local?.street !== "string" || !local.street.trim() ||
+            typeof local.neighborhood !== "string" || !local.neighborhood.trim()) return null;
         return {
-            cep: cleanCep,
-            state: data.state,
-            city: data.city,
-            neighborhood: data.neighborhood,
-            street: data.street,
-            latitude: null,
-            longitude: null
+            cep: cleanCep, state: first.RegionAbbr, city: first.City,
+            neighborhood: local.neighborhood, street: local.street,
+            latitude: null, longitude: null,
         };
     } catch {
         return null;
@@ -146,9 +190,7 @@ export async function fetchCoordinates(
         ? [parts[0], ...parts.slice(2)].join(", ")
         : fullAddress;
 
-    const normalize = (value: unknown) => String(value ?? "")
-        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+    const normalize = normalizeGeocodeText;
 
     const neighborhoodMatches = (actual: unknown) =>
         normalizeNeighborhoodName(actual) === normalizeNeighborhoodName(wantedNeighborhood);
@@ -222,9 +264,8 @@ export async function fetchCoordinates(
                     maxLocations: "5",
                     forStorage: "false",
                 });
-                const host = "https://geocode.arcgis.com";
                 const json = await requestJson(
-                    host + "/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?" + params.toString()
+                    ARCGIS_GEOCODE_URL + "/findAddressCandidates?" + params.toString()
                 );
                 const results = Array.isArray(json?.candidates) ? json.candidates : [];
                 arcgisResponses.set(address, results);
@@ -311,7 +352,7 @@ export async function fetchCoordinates(
     const geocodeNominatim = async (approximate = false): Promise<NumberedLocation[]> => {
         try {
             const results = await requestJson(
-                "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=br&q=" +
+                NOMINATIM_URL + "/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=br&q=" +
                 encodeURIComponent(approximate ? addressWithoutNumber : fullAddress)
             );
             if (!Array.isArray(results)) return [];
@@ -435,65 +476,119 @@ export async function fetchCoordinates(
 
 
 /**
- * 3. Transforma Coordenadas em Endereço (Reverse Geocoding)
- * Tenta Google Maps primeiro (se tiver chave), fallback para Nominatim.
+ * 3. Reverse geocoding uses the same bounded providers and precision hierarchy
+ * as forward geocoding. Never replace the original GPS coordinates with a match.
  */
 export async function fetchAddressByCoordinates(lat: number, lon: number): Promise<GeoAddress | null> {
-    // Tenta Google Maps API primeiro se a chave existir
-    if (GOOGLE_API_KEY) {
-        try {
-            const res = await fetch(
-                `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lon}&key=${GOOGLE_API_KEY}&language=pt-BR`
-            );
-            const json = await res.json();
-            
-            if (json.results && json.results.length > 0) {
-                const result = json.results[0];
-                const components = result.address_components;
-                
-                const getComp = (type: string) => components.find((c: any) => c.types.includes(type))?.long_name || "";
-
-                return {
-                    cep: getComp("postal_code").replace("-", ""),
-                    street: getComp("route"),
-                    number: getComp("street_number"),
-                    neighborhood: getComp("sublocality") || getComp("neighborhood") || getComp("sublocality_level_1"),
-                    city: getComp("administrative_area_level_2") || getComp("locality"),
-                    state: getComp("administrative_area_level_1"),
-                    latitude: lat,
-                    longitude: lon
-                };
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -34 || lat > 6 || lon < -74 || lon > -28) return null;
+    type ReverseCandidate = { address: GeoAddress; precision: number };
+    const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
+    const normalize = normalizeGeocodeText;
+    const candidate = (raw: Partial<GeoAddress>, precision: number): ReverseCandidate | null => {
+        const state = states.find(([uf, name]) => [normalize(uf), normalize(name)].includes(normalize(raw.state).replace(/^br /, "")));
+        const city = text(raw.city), street = text(raw.street);
+        if (!state || !city || !street) return null;
+        const cep = text(raw.cep).replace(/\D/g, "");
+        const neighborhood = text(raw.neighborhood);
+        const number = text(raw.number);
+        return { precision, address: {
+            cep: cep.length === 8 ? cep : "", state: state[0], city, street,
+            neighborhood: normalize(neighborhood) === normalize(city) ? "" : neighborhood,
+            number: /^\d+[a-z]?$/i.test(number) ? number : "",
+            latitude: lat, longitude: lon,
+        } };
+    };
+    // Reverse services may return distant buildings. Keep a street-level result,
+    // but only suggest a house number for a nearby address.
+    const nearby = (latitude: unknown, longitude: unknown, maxKm = 0.05) => {
+        const y = Number(latitude), x = Number(longitude);
+        return latitude != null && longitude != null && Number.isFinite(y) && Number.isFinite(x) &&
+            calculateDistanceKm(lat, lon, y, x) <= maxKm;
+    };
+    const arcgis = async () => {
+        const params = new URLSearchParams({ location: `${lon},${lat}`, f: "json",
+            langCode: "pt-BR", featureTypes: "PointAddress,Subaddress,StreetAddress,StreetName", forStorage: "false" });
+        const result = await requestJson(ARCGIS_GEOCODE_URL + "/reverseGeocode?" + params);
+        const a = result?.address;
+        if (!a || a.CountryCode !== "BRA" || !["PointAddress", "Subaddress", "StreetAddress", "StreetName"].includes(a.Addr_type) ||
+            !nearby(result.location?.y, result.location?.x, 0.15)) return null;
+        const number = text(a.AddNum);
+        const street = number && text(a.Address).endsWith(" " + number)
+            ? text(a.Address).slice(0, -number.length - 1) : text(a.Address);
+        const exact = ["PointAddress", "Subaddress"].includes(a.Addr_type);
+        const hasNumber = nearby(result.location?.y, result.location?.x) && Boolean(number);
+        return candidate({ street, number: hasNumber ? number : "", city: a.City,
+            state: a.RegionAbbr || a.Region, neighborhood: a.Neighborhood || a.District, cep: a.Postal },
+            hasNumber ? (exact ? 3 : 1) : 0);
+    };
+    const tomtom = async () => {
+        const key = process.env.NEXT_PUBLIC_TOMTOM_API_KEY;
+        if (!key) return null;
+        const params = new URLSearchParams({ key, language: "pt-BR", radius: "100" });
+        const result = await requestJson(`https://api.tomtom.com/search/2/reverseGeocode/${lat},${lon}.json?` + params);
+        const match = result?.addresses?.[0], a = match?.address;
+        if (!a || a.countryCode !== "BR") return null;
+        const [y, x] = text(match.position).split(",");
+        const hasNumber = nearby(y, x) && Boolean(a.streetNumber);
+        return candidate({ street: a.streetName, number: hasNumber ? a.streetNumber : "",
+            city: a.municipality, state: a.countrySubdivisionCode || a.countrySubdivision,
+            neighborhood: a.municipalitySubdivision || a.neighbourhood, cep: a.postalCode }, hasNumber ? 2 : 0);
+    };
+    const nominatim = async () => {
+        const result = await requestJson(NOMINATIM_URL + "/reverse?" + new URLSearchParams({
+            format: "jsonv2", lat: String(lat), lon: String(lon), addressdetails: "1",
+        }));
+        const a = result?.address;
+        if (!a || a.country_code !== "br" || !nearby(result.lat, result.lon, 0.15)) return null;
+        const hasNumber = nearby(result.lat, result.lon) && Boolean(a.house_number);
+        return candidate({ street: a.road || a.pedestrian || a.residential,
+            number: hasNumber ? a.house_number : "", city: a.city || a.town || a.village || a.municipality,
+            state: a["ISO3166-2-lvl4"] || a.state, neighborhood: a.suburb || a.neighbourhood || a.city_district || a.quarter,
+            cep: a.postcode }, hasNumber ? 2 : 0);
+    };
+    const matches = (await Promise.all([arcgis(), tomtom(), nominatim()]))
+        .filter((match): match is ReverseCandidate => match !== null)
+        .sort((a, b) => b.precision - a.precision);
+    if (matches.length) {
+        // Only combine missing details from a consistent street, city, state and CEP.
+        for (const { address } of matches) {
+            for (const { address: other } of matches) {
+                if (address.state !== other.state || normalize(address.city) !== normalize(other.city) ||
+                    !streetNamesMatch(address.street, other.street) ||
+                    (address.cep && other.cep && address.cep !== other.cep) ||
+                    (address.number && other.number && address.number !== other.number)) continue;
+                address.cep ||= other.cep;
+                address.neighborhood ||= other.neighborhood;
             }
-        } catch (e) {
-            console.warn("Google Maps falhou, tentando Nominatim...", e);
         }
+        const best = matches[0].address;
+        if (!best.neighborhood && best.cep) {
+            // Reuse the existing IBGE postal lookup, never scan a state's GPS points.
+            const local = await lookupPostalStreet(best.city, best.state, best.cep, 1500);
+            if (local && streetNamesMatch(best.street, local.street)) best.neighborhood = text(local.neighborhood);
+        }
+        return best.neighborhood ? best : matches.find(match => match.address.neighborhood)?.address ?? best;
     }
-
-    // Fallback: Nominatim (OpenStreetMap)
-    try {
-        const response = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`,
-            { headers: { "User-Agent": "AppDelivery/1.0" } }
-        );
-        if (!response.ok) return null;
-        
-        const data = await response.json();
-        const addr = data.address || {};
-
-        return {
-            cep: (addr.postcode || "").replace(/\D/g, ""),
-            street: addr.road || "",
-            neighborhood: addr.suburb || addr.neighbourhood || "",
-            city: addr.city || addr.town || addr.village || "",
-            state: addr.state || "",
-            number: addr.house_number || "",
-            latitude: lat,
-            longitude: lon
-        };
-    } catch (error) {
-        console.error("Erro no Reverse Geocoding:", error);
-        return null;
+    // Preserve the existing optional Google fallback only if the shared providers fail.
+    const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    if (!key) return null;
+    const result = await requestJson("https://maps.googleapis.com/maps/api/geocode/json?" +
+        new URLSearchParams({ latlng: `${lat},${lon}`, key, language: "pt-BR" }));
+    for (const match of Array.isArray(result?.results) ? result.results : []) {
+        const components = match.address_components;
+        if (!Array.isArray(components)) continue;
+        const component = (type: string, field = "long_name") =>
+            components.find((c: any) => c.types?.includes(type))?.[field] || "";
+        if (component("country", "short_name") !== "BR" || !nearby(match.geometry?.location?.lat, match.geometry?.location?.lng, 0.15)) continue;
+        const address = candidate({ street: component("route"),
+            number: nearby(match.geometry?.location?.lat, match.geometry?.location?.lng) ? component("street_number") : "",
+            city: component("administrative_area_level_2") || component("locality"),
+            state: component("administrative_area_level_1", "short_name"),
+            neighborhood: component("sublocality_level_1") || component("sublocality") || component("neighborhood"),
+            cep: component("postal_code") }, 0);
+        if (address) return address.address;
     }
+    return null;
 }
 
 /**

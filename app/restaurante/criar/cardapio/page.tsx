@@ -13,9 +13,10 @@ import ManageCategoryModal from "@/components/restaurant-owner/cardapio/ManageCa
 import ItemDetailsModal from "@/components/restaurant-owner/cardapio/ItemDetailsModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import ScanMenuModal from "@/components/restaurant-owner/ScanMenuImageModal";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faPlus, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Badge from "@/components/ui/Badge";
+import { Sparkles as LucideSparkles, Plus as LucidePlus } from "lucide-react";
 
 type Category = { id: string; name: string; position: number };
 
@@ -120,11 +121,11 @@ export default function CriarCardapioPage() {
         <main className="flex min-h-screen flex-col items-center bg-white px-4 pb-32 pt-4 sm:px-6">
             <div className="mt-4 w-full max-w-4xl">
                 <div className="mb-8 text-center sm:text-left">
-                    <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-brand">
+                    <p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">
                         Etapa 1/4
                     </p>
-                    <h1 className="text-3xl font-bold text-gray-900">Cardápio</h1>
-                    <p className="mt-1 text-gray-500">
+                    <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Cardápio</h1>
+                    <p className="mt-1 text-gray-500 panel-text-secondary">
                         Adicione seus primeiros produtos.
                     </p>
                 </div>
@@ -134,17 +135,17 @@ export default function CriarCardapioPage() {
                         <button
                             type="button"
                             onClick={openScanner}
-                            className="group relative flex w-full min-h-48 cursor-pointer flex-col items-start overflow-hidden rounded-2xl border border-[#7653ff]/35 bg-gradient-to-br from-[#815dff] via-[#6A3AFF] to-[#4d25cc] p-6 text-left text-white shadow-[0_12px_30px_rgba(106,58,255,0.20)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_38px_rgba(106,58,255,0.30)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A3AFF]/35"
+                            className="group relative flex w-full min-h-48 cursor-pointer flex-col items-start overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-[#7653ff]/35 bg-gradient-to-br from-[#815dff] via-[#6A3AFF] to-[#4d25cc] p-6 text-left text-white shadow-[0_12px_30px_rgba(106,58,255,0.20)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_38px_rgba(106,58,255,0.30)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A3AFF]/35"
                         >
                             <span className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-white/10 transition-transform duration-300 group-hover:scale-110" />
                             <span className="pointer-events-none absolute -bottom-16 right-10 h-32 w-32 rounded-full bg-black/10" />
-                            <span className="relative mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 bg-white/15 text-xl shadow-sm backdrop-blur-sm transition-transform duration-200 group-hover:scale-110">
-                                <FontAwesomeIcon icon={faWandMagicSparkles} />
+                            <span className="relative mb-5 flex h-12 w-12 items-center justify-center rounded-xl panel-radius-card border panel-control-border border-white/15 bg-white/15 text-xl panel-type-xl shadow-sm panel-surface-shadow backdrop-blur-sm transition-transform duration-200 group-hover:scale-110">
+                                <PanelIcon icon={LucideSparkles} />
                             </span>
-                            <span className="relative inline-flex items-center gap-2 text-lg font-semibold">
+                            <span className="relative inline-flex items-center gap-2 text-lg panel-type-lg font-semibold panel-weight-medium">
                                 Scanear Cardápio com IA
                             </span>
-                            <span className="relative mt-1 max-w-sm text-sm leading-5 text-white/80">
+                            <span className="relative mt-1 max-w-sm text-sm panel-type-sm leading-5 text-white/80">
                                 <span className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
                                     <span>Envie</span>
                                     {["Fotos", "Imagens", "PDF", "Links"].map((format) => (
@@ -155,7 +156,7 @@ export default function CriarCardapioPage() {
                                     e deixe a IA criar produtos e categorias para você.
                                 </span>
                             </span>
-                            <span className="relative mt-auto pt-5 text-sm font-semibold text-white/95 transition-transform duration-200 group-hover:translate-x-1">
+                            <span className="relative mt-auto pt-5 text-sm panel-type-sm font-semibold panel-weight-medium text-white/95 transition-transform duration-200 group-hover:translate-x-1">
                                 Criar com IA →
                             </span>
                         </button>
@@ -166,22 +167,22 @@ export default function CriarCardapioPage() {
                                 setCatEdit(null);
                                 setCatOpen(true);
                             }}
-                            className="group flex min-h-48 cursor-pointer flex-col items-start rounded-2xl border border-gray-200 bg-white p-6 text-left shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/20"
+                            className="group flex min-h-48 cursor-pointer flex-col items-start rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-6 text-left shadow-sm panel-surface-shadow transition-all duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/20"
                         >
-                            <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-lg text-brand transition-transform duration-200 group-hover:scale-110">
-                                <FontAwesomeIcon icon={faPlus} />
+                            <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl panel-radius-card bg-brand/10 text-lg panel-type-lg text-brand panel-accent transition-transform duration-200 group-hover:scale-110">
+                                <PanelIcon icon={LucidePlus} />
                             </span>
-                            <span className="text-lg font-semibold text-gray-900">
+                            <span className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 Adicionar manualmente
                             </span>
-                            <span className="mt-1 text-sm leading-5 text-gray-500">
+                            <span className="mt-1 text-sm panel-type-sm leading-5 text-gray-500 panel-text-secondary">
                                 Comece criando uma categoria e adicione seus produtos manualmente.
                             </span>
                         </button>
                     </div>
                 </div>
 
-                <div className="rounded-xl border border-gray-100 bg-gray-50/50 p-4">
+                <div className="rounded-xl panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-gray-50/50 p-4">
                     <CardapioTab
                         categories={categories}
                         items={items}
@@ -213,11 +214,11 @@ export default function CriarCardapioPage() {
                 </div>
             </div>
 
-            <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white p-4">
+            <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4">
                 <div className="mx-auto flex max-w-4xl items-center justify-between">
                     <button
                         onClick={() => router.back()}
-                        className="cursor-pointer text-[13px] font-medium text-brand"
+                        className="cursor-pointer text-[13px] font-medium text-brand panel-accent"
                     >
                         Voltar
                     </button>
@@ -226,7 +227,7 @@ export default function CriarCardapioPage() {
                             type="button"
                             onClick={continueOnboarding}
                             disabled={saving}
-                            className="cursor-pointer text-[13px] font-medium text-gray-500 transition-colors hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
+                            className="cursor-pointer text-[13px] font-medium text-gray-500 panel-text-secondary transition-colors hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Pular
                         </button>

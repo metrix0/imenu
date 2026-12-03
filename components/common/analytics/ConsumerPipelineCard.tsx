@@ -24,7 +24,7 @@ export default function ConsumerPipelineCard({
     showTrackingNotice?: boolean;
 }) {
     return (
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5 shadow-sm panel-surface-shadow sm:p-6">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {steps.map((step, index) => {
                     const primaryValue =
@@ -43,27 +43,27 @@ export default function ConsumerPipelineCard({
                     return (
                         <div
                             key={step.key}
-                            className={`rounded-xl border p-4 ${
+                            className={`rounded-xl panel-radius-card border panel-control-border p-4 ${
                                 step.available
-                                    ? "border-gray-200 bg-white"
-                                    : "border-dashed border-gray-300 bg-gray-50"
+                                    ? "border-gray-200 panel-border-standard bg-white"
+                                    : "border-dashed border-gray-300 panel-border-standard bg-gray-50 panel-bg-canvas"
                             }`}
                         >
                             <div className="flex items-center gap-3">
-                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-900 text-xs font-semibold text-white">
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-900 text-xs panel-type-xs font-semibold panel-weight-medium text-white">
                                     {index + 1}
                                 </span>
-                                <p className="text-sm font-medium text-gray-800">
+                                <p className="text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
                                     {step.label}
                                 </p>
                             </div>
 
-                            <p className="mt-4 text-2xl font-bold">
+                            <p className="mt-4 text-2xl panel-type-2xl font-bold panel-weight-medium">
                                 {primaryValue}
                                 {secondaryValue !== null && ` (${secondaryValue})`}
                             </p>
 
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                 {step.conversion !== null
                                     ? `${step.conversion.toLocaleString(
                                           "pt-BR"
@@ -79,7 +79,7 @@ export default function ConsumerPipelineCard({
             </div>
 
             {showTrackingNotice && !postHogAvailable && (
-                <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                <div className="mt-5 rounded-xl panel-radius-card border panel-control-border border-amber-200 bg-amber-50 p-4 text-sm panel-type-sm text-amber-900">
                     Os passos comportamentais começam a aparecer depois que o
                     PostHog estiver configurado e os novos eventos forem
                     recebidos. O total de pedidos continua vindo do Supabase.

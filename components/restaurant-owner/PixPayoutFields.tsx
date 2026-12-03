@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Dropdown from "@/components/ui/Dropdown";
 import Input from "@/components/ui/Input";
 import Tooltip from "@/components/ui/Tooltip";
 
 import { inferPixKeyType } from "@/lib/payments/pixKeyType";
+import { Info as LucideInfo } from "lucide-react";
 
 export { inferPixKeyType, type PixKeyType } from "@/lib/payments/pixKeyType";
 
@@ -95,7 +96,7 @@ export default function PixPayoutFields({
             <div data-ui="field" className="relative flex min-w-0 flex-col gap-1.5">
                 <div
                     data-ui="field-label"
-                    className="text-xs font-medium leading-[18px]"
+                    className="text-xs panel-type-xs font-medium leading-[18px]"
                 >
                     Tipo da chave PIX
                 </div>
@@ -114,7 +115,7 @@ export default function PixPayoutFields({
                     }
                 />
                 {autoDetectionFailed && (
-                    <p className="absolute left-0 top-full mt-1 text-xs font-medium leading-4 text-red-600">
+                    <p className="absolute left-0 top-full mt-1 text-xs panel-type-xs font-medium leading-4 text-red-600">
                         Defina o tipo da chave PIX acima.
                     </p>
                 )}
@@ -123,7 +124,7 @@ export default function PixPayoutFields({
             <div data-ui="field" className="flex min-w-0 flex-col gap-1.5">
                 <div
                     data-ui="field-label"
-                    className="flex items-center gap-1.5 text-xs font-medium leading-[18px]"
+                    className="flex items-center gap-1.5 text-xs panel-type-xs font-medium leading-[18px]"
                     style={{ display: "flex" }}
                 >
                     <span>Chave Pix para Repasses diários às 12:00</span>
@@ -136,10 +137,10 @@ export default function PixPayoutFields({
                         <button
                             type="button"
                             aria-label="Mais informações sobre os repasses Pix"
-                            className="inline-flex h-4 w-4 items-center justify-center text-gray-500 transition-colors hover:text-gray-700"
+                            className="inline-flex h-4 w-4 items-center justify-center text-gray-500 panel-text-secondary transition-colors hover:text-gray-700"
                         >
-                            <FontAwesomeIcon
-                                icon={faCircleInfo}
+                            <PanelIcon
+                                icon={LucideInfo}
                                 className="text-[13px]"
                             />
                         </button>

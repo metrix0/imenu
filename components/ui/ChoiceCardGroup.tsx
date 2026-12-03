@@ -38,7 +38,7 @@ export default function ChoiceCardGroup<T extends string>({
                         aria-pressed={selected}
                         disabled={disabled}
                         onClick={() => onChange(option.value)}
-                        className={`relative cursor-pointer rounded-[8px] border p-4 text-left transition-[background-color,border-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
+                        className={`relative cursor-pointer rounded-[8px] border panel-control-border p-4 text-left transition-[background-color,border-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
                             selected
                                 ? "border-[#d93d00] bg-[#fff1ea]"
                                 : "border-[#e2e5e9] bg-white hover:bg-[#f1f3f5]"
@@ -46,7 +46,7 @@ export default function ChoiceCardGroup<T extends string>({
                     >
                         <span
                             aria-hidden="true"
-                            className={`absolute top-4 right-4 grid size-4 place-items-center rounded-full border ${
+                            className={`absolute top-4 right-4 grid size-4 place-items-center rounded-full border panel-control-border ${
                                 selected ? "border-[#d93d00] bg-[#d93d00]" : "border-[#cbd1d8]"
                             }`}
                         >
@@ -56,7 +56,7 @@ export default function ChoiceCardGroup<T extends string>({
                             {option.label}
                         </span>
                         {option.description != null && (
-                            <span className="mt-1 block text-sm text-[#626973]">
+                            <span className="mt-1 block text-sm panel-type-sm text-[#626973]">
                                 {option.description}
                             </span>
                         )}

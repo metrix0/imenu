@@ -48,21 +48,21 @@ export default function AiUsage({ access, compact = false, onBuyTokens }: {
   const reset = resetDates.length ? formatAiResetAt(new Date(Math.max(...resetDates)).toISOString()) : null;
   return <div aria-label={access.plus ? "Uso mensal de IA" : "Uso gratuito de IA"} className={`space-y-3 ${compact ? "px-2 py-3" : "px-1 pb-2 pt-2"}`}>
     {access.plus
-      ? (reset && <p className="text-[11px] leading-4 text-gray-600">Limites serão reiniciados em {reset}.</p>)
-      : <p className="text-[11px] leading-4 text-gray-600">{reached
+      ? (reset && <p className="text-[11px] leading-4 text-gray-600 panel-text-secondary">Limites serão reiniciados em {reset}.</p>)
+      : <p className="text-[11px] leading-4 text-gray-600 panel-text-secondary">{reached
           ? "Você chegou ao limite Grátis. Adquira iMenu Plus para continuar!"
           : "Você está próximo do limite Grátis. Adquira iMenu Plus para continuar!"}</p>}
     {rows.map(row => <div key={row.label}>
-      <div className={`mb-1 flex items-center gap-1 text-gray-600 ${compact ? "text-[10px]" : "text-xs"}`}>
+      <div className={`mb-1 flex items-center gap-1 text-gray-600 panel-text-secondary ${compact ? "text-[10px]" : "text-xs panel-type-xs"}`}>
         <span aria-label={row.label}>{compact ? row.short : row.label}</span>
         <span className="ml-auto">{Math.floor(Math.min(100, row.percent))}%</span>
         <Tooltip text={row.values.join(" · ")} showOnClick position="top" tooltipClassName="!w-max !max-w-[min(14rem,calc(100vw-1rem))]">
-          <button type="button" aria-label={`Informações de uso de ${row.label}`} className="flex size-5 cursor-help items-center justify-center rounded text-gray-500 hover:text-gray-800">
+          <button type="button" aria-label={`Informações de uso de ${row.label}`} className="flex size-5 cursor-help items-center justify-center rounded text-gray-500 panel-text-secondary hover:text-gray-800">
             <Info size={13} />
           </button>
         </Tooltip>
       </div>
-      <LoadingBar progress={row.percent} size="sm" label={`${row.label}: ${row.values.join(". ")}`} colorClass={row.percent >= 100 ? "bg-red-500" : "bg-brand"} />
+      <LoadingBar progress={row.percent} size="sm" label={`${row.label}: ${row.values.join(". ")}`} colorClass={row.percent >= 100 ? "bg-red-500" : "bg-brand panel-primary-action"} />
     </div>)}
     {reached && access.plus && onBuyTokens && <Button variant="secondary" leftIcon={<Coins size={16} aria-hidden="true" />} className="w-full !min-h-9 !px-2 !py-1.5" onClick={onBuyTokens}>Recarregar créditos</Button>}
   </div>;

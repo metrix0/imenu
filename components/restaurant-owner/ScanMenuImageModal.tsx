@@ -10,7 +10,7 @@ import {
     useRef,
     useState,
 } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -24,11 +24,10 @@ import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
 import { arePizzaFlavorsCompatible, prepareScannedPizza, type ScannedPizzaOption } from "@/lib/menu/scannedPizza";
 import { parsePizzaSettings } from "@/lib/pizza/pricing";
 import Loader from "@/components/ui/Loader";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { icons } from "@/lib/utils/fontawesome";
-import { faCamera, faImages, faPen } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
-const PRODUCT_DESCRIPTIONS_PROMPT = "Melhorar descrições dos meus produtos";
+import { faImages } from "@fortawesome/free-solid-svg-icons";
+import { ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck } from "lucide-react";
 
 type ScannedItem = {
     name: string;
@@ -163,7 +162,6 @@ function ScanModal({
     onRefresh: () => void;
 }) {
     const pathname = usePathname();
-    const router = useRouter();
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const previewUrlsRef = useRef<Set<string>>(new Set());
     const scanAttempt = useRef<ScanAttempt | null>(null);
@@ -846,26 +844,26 @@ function ScanModal({
                 <div className="p-6 w-full max-w-3xl 2xl:max-w-4xl overflow-y-auto">
                     {!access && !accessError && <div className="flex min-h-40 items-center justify-center"><Loader /></div>}
                     {accessError && <div className="space-y-4">
-                        <p role="alert" className="text-sm text-red-700">{accessError}</p>
+                        <p role="alert" className="text-sm panel-type-sm text-red-700">{accessError}</p>
                         <Button variant="secondary" onClick={() => void fetchScanAccess().then(value => {
                             setAccessError("");
                             setAccess(value);
                         }).catch(error => setAccessError(error instanceof Error ? error.message : String(error)))}>Tentar novamente</Button>
                     </div>}
-                    {access?.allowed && <h2 className="mb-4 pr-10 text-xl font-semibold">Scanear Cardápio</h2>}
+                    {access?.allowed && <h2 className="mb-4 pr-10 text-xl panel-type-xl font-semibold panel-weight-medium">Scanear Cardápio</h2>}
                     {access?.allowed && !scanResult && (
                         <div className="space-y-4">
                             {showLinkField ? (
-                                <div className="rounded-lg p-4">
+                                <div className="rounded-lg panel-radius-card p-4">
                                     <button
                                         type="button"
                                         onClick={() => {
                                             setMenuUrl("");
                                             setShowLinkField(false);
                                         }}
-                                        className="mb-5 inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-brand hover:underline"
+                                        className="mb-5 inline-flex cursor-pointer items-center gap-2 text-sm panel-type-sm font-medium text-brand panel-accent hover:underline"
                                     >
-                                        <FontAwesomeIcon icon={icons.faArrowLeft} aria-hidden="true" />
+                                        <PanelIcon icon={LucideArrowLeft} aria-hidden="true" />
                                         Usar fotos ou PDF
                                     </button>
                                     <Input
@@ -887,7 +885,7 @@ function ScanModal({
                                     >
                                         <div className="min-h-0 overflow-hidden">
                                             {blockedLinkProvider && (
-                                                <WarningBox id={linkWarningId} role="alert" icon={icons.faTriangleExclamation} className="mt-3">
+                                                <WarningBox id={linkWarningId} role="alert" icon={LucideTriangleAlert} className="mt-3">
                                                     {blockedLinkProvider === "iFood" ? (
                                                         <>
                                                             <strong>O iFood bloqueia a leitura automática.</strong>{" "}
@@ -910,12 +908,12 @@ function ScanModal({
                                     </div>
                                 </div>
                             ) : (
-                            <div className="rounded-lg p-4 2xl:text-xl">
+                            <div className="rounded-lg panel-radius-card p-4 2xl:text-xl">
                                 <div className="mb-6">
-                                    <p className="font-semibold 2xl:mb-2">
+                                    <p className="font-semibold panel-weight-medium 2xl:mb-2">
                                         Adicione fotos ou PDF do cardápio
                                     </p>
-                                    <p className="text-sm text-gray-500 2xl:text-base">
+                                    <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary 2xl:text-base">
                                         JPG, PNG, PDF. <b>Use os arquivos de imagem do seu cardápio para melhores resultados.</b> Limite: 8 PDFs e/ou imagens.
                                     </p>
                                 </div>
@@ -939,7 +937,7 @@ function ScanModal({
                                             onClick={openFilePicker}
                                         >
                                             <span className="inline-flex items-center gap-2">
-                                                <FontAwesomeIcon icon={faImages} />
+                                                <PanelIcon icon={faImages} />
                                                 Adicionar fotos
                                             </span>
                                         </Button>
@@ -948,7 +946,7 @@ function ScanModal({
                                             onClick={openCamera}
                                         >
                                             <span className="inline-flex items-center gap-2">
-                                                <FontAwesomeIcon icon={faCamera} />
+                                                <PanelIcon icon={LucideCamera} />
                                                 Abrir câmera
                                             </span>
                                         </Button>
@@ -958,21 +956,9 @@ function ScanModal({
                                                 onClick={() => setShowLinkField(true)}
                                             >
                                                 <span className="inline-flex items-center gap-2">
-                                                    <FontAwesomeIcon icon={icons.faLink} />
+                                                    <PanelIcon icon={LucideLink} />
                                                     Importar cardápio usando um Link
                                                 </span>
-                                            </Button>
-                                        )}
-                                        {pathname === "/painel/cardapio" && uploads.length === 0 && (
-                                            <Button
-                                                variant="secondary"
-                                                leftIcon={<FontAwesomeIcon icon={faPen} />}
-                                                onClick={() => {
-                                                    handleClose();
-                                                    router.push(`/painel/assistente-ia?draft=${encodeURIComponent(PRODUCT_DESCRIPTIONS_PROMPT)}`);
-                                                }}
-                                            >
-                                                {PRODUCT_DESCRIPTIONS_PROMPT}
                                             </Button>
                                         )}
                                     </div>
@@ -983,7 +969,7 @@ function ScanModal({
                                         {uploads.map((upload) => (
                                             <div
                                                 key={upload.id}
-                                                className="relative w-28 h-28 2xl:w-36 2xl:h-36 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0"
+                                                className="relative w-28 h-28 2xl:w-36 2xl:h-36 rounded-lg panel-radius-card overflow-hidden bg-gray-100 panel-bg-soft flex-shrink-0"
                                             >
                                                 {upload.status === "uploading" && (
                                                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
@@ -1000,17 +986,17 @@ function ScanModal({
                                                     onClick={() =>
                                                         removeUpload(upload.id)
                                                     }
-                                                    className="cursor-pointer absolute top-1 right-1 2xl:top-2 2xl:right-2 bg-black/50 text-white rounded-full w-6 h-6 2xl:w-8 2xl:h-8 text-xs 2xl:text-sm flex items-center justify-center z-20"
+                                                    className="cursor-pointer absolute top-1 right-1 2xl:top-2 2xl:right-2 bg-black/50 text-white rounded-full w-6 h-6 2xl:w-8 2xl:h-8 text-xs panel-type-xs 2xl:text-sm flex items-center justify-center z-20"
                                                 >
                                                     ✕
                                                 </button>
 
-                                                <div className="absolute left-1 bottom-1 text-xs bg-white/80 px-1 rounded 2xl:text-base z-20">
+                                                <div className="absolute left-1 bottom-1 text-xs panel-type-xs bg-white/80 px-1 rounded 2xl:text-base z-20">
                                                     {upload.status === "uploading"
                                                         ? "..."
                                                         : upload.status === "error"
                                                           ? "ERRO"
-                                                          : <FontAwesomeIcon icon={icons.faCheck} />}
+                                                          : <PanelIcon icon={LucideCheck} />}
                                                 </div>
                                             </div>
                                         ))}
@@ -1032,14 +1018,14 @@ function ScanModal({
                                                         event.dataTransfer.files
                                                     );
                                                 }}
-                                                className={`rounded-lg border-dashed border-2 flex items-center justify-center flex-shrink-0
+                                                className={`rounded-lg panel-radius-card border-dashed border-2 flex items-center justify-center flex-shrink-0
                                                     ${uploads.length === 0 ? "w-full h-28" : "w-28 h-28 2xl:w-36 2xl:h-36"}
-                                                    ${isDraggingImage ? "border-brand text-brand" : "border-gray-300 text-gray-500"}`}
+                                                    ${isDraggingImage ? "border-brand text-brand panel-accent" : "border-gray-300 panel-border-standard text-gray-500 panel-text-secondary"}`}
                                             >
                                                 <button
                                                     type="button"
                                                     onClick={openFilePicker}
-                                                    className="w-full h-full text-sm 2xl:text-lg cursor-pointer"
+                                                    className="w-full h-full text-sm panel-type-sm 2xl:text-lg cursor-pointer"
                                                 >
                                                     + Arraste suas fotos aqui
                                                 </button>
@@ -1052,7 +1038,7 @@ function ScanModal({
 
                             <div className="relative h-16 px-4 pt-6 sm:h-10 sm:pt-0" aria-live="polite">
                                 {isScanning && showSlowScanNotice && (
-                                    <p className="absolute inset-x-4 bottom-10 pb-1 text-xs leading-tight text-gray-600">
+                                    <p className="absolute inset-x-4 bottom-10 pb-1 text-xs panel-type-xs leading-tight text-gray-600 panel-text-secondary">
                                         Essa análise está levando mais tempo que o normal, por favor aguarde alguns minutos
                                     </p>
                                 )}
@@ -1084,7 +1070,7 @@ function ScanModal({
 
                     {access?.allowed && scanResult && (
                         <div className="space-y-6">
-                            <p className="text-sm text-gray-600">
+                            <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                 Revise os itens encontrados. Itens já cadastrados são ignorados por padrão.
                                 Atualizar altera nome, descrição e preço; complementos existentes são mantidos.
                             </p>
@@ -1110,7 +1096,7 @@ function ScanModal({
                                     return (
                                         <div
                                             key={categoryName}
-                                            className="bg-white p-4 rounded-lg shadow-sm"
+                                            className="bg-white p-4 rounded-lg panel-radius-card shadow-sm panel-surface-shadow"
                                         >
                                             <div className="mb-6 w-full sm:max-w-xs">
                                                 <Dropdown
@@ -1145,7 +1131,7 @@ function ScanModal({
 
                                             <div className="space-y-3">
                                                 {items.length === 0 ? (
-                                                    <div className="text-sm text-gray-500">
+                                                    <div className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                                         Nenhum item detectado nesta categoria.
                                                     </div>
                                                 ) : (
@@ -1155,10 +1141,10 @@ function ScanModal({
                                                             className="flex gap-4 items-start"
                                                         >
                                                             <div className="flex-1">
-                                                                <div className="font-medium text-base">
+                                                                <div className="font-medium text-base panel-type-base">
                                                                     {item.name}
                                                                 </div>
-                                                                <div className="text-sm text-gray-600 mt-1">
+                                                                <div className="text-sm panel-type-sm text-gray-600 panel-text-secondary mt-1">
                                                                     {item.description}
                                                                 </div>
                                                                 <div className="mt-2 max-w-56">
@@ -1179,7 +1165,7 @@ function ScanModal({
                                                                     />
                                                                 </div>
                                                                 {item.is_pizza_flavor && (
-                                                                    <div className="mt-1 text-xs text-gray-500">
+                                                                    <div className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                                         Sabor de pizza
                                                                         {item.pizza_sizes?.length ? ` · Tamanhos: ${item.pizza_sizes.map(size => size.name).join(", ")}` : ""}
                                                                         {item.pizza_crusts?.length ? ` · Bordas: ${item.pizza_crusts.map(crust => crust.name).join(", ")}` : ""}
@@ -1188,13 +1174,13 @@ function ScanModal({
                                                                 {(typeof item.price_cents === "number" ||
                                                                     (item.is_pizza_flavor && prepareScannedPizza(item).complements.some(group => group.name === "Tamanho"))) &&
                                                                     prepareScannedPizza(item).price_cents >= 0 && (
-                                                                        <div className="mt-2 text-sm font-semibold">
+                                                                        <div className="mt-2 text-sm panel-type-sm font-semibold panel-weight-medium">
                                                                             {`R$ ${(prepareScannedPizza(item).price_cents / 100).toFixed(2).replace(".", ",")}`}
                                                                         </div>
                                                                     )}
                                                             </div>
 
-                                                            <div className="w-24 h-24 rounded-xl overflow-hidden bg-gray-100 flex items-center justify-center">
+                                                            <div className="w-24 h-24 rounded-xl panel-radius-card overflow-hidden bg-gray-100 panel-bg-soft flex items-center justify-center">
                                                                 {item.image_path ? (
                                                                     <img
                                                                         src={getMenuItemImageUrl(supabase, item.image_path) ?? "/placeholders/item.png"}

@@ -81,7 +81,7 @@ export default function AffiliatesSection() {
     }
 
     return <>
-        {(error || loadError) && <p role="alert" className="text-sm text-red-700">{error || loadError}</p>}
+        {(error || loadError) && <p role="alert" className="text-sm panel-type-sm text-red-700">{error || loadError}</p>}
         <section className={styles.tableSection}>
             <h2>Parceiros</h2>
             <form onSubmit={createPartner} className="mb-4 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">

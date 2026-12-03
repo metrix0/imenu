@@ -200,3 +200,34 @@ test("an unavailable telemetry query cannot yield a healthy OpenAI status", asyn
     await runIntegrationChecks();
     expect(observed("openai")).toMatchObject({ state: "unverified", status: null });
 });
+
+test.each([
+    { primary: 200, fallback: 200, expected: "connected", requests: 1 },
+    { primary: 404, fallback: 200, expected: "connected", requests: 2 },
+    { primary: 404, fallback: 404, expected: "failed", requests: 2 },
+    { primary: 503, fallback: 503, expected: "failed", requests: 2 },
+])("BrasilAPI uses a second CEP before declaring outage ($primary/$fallback)", async ({ primary, fallback, expected, requests }) => {
+    const fetchBefore = global.fetch;
+    global.fetch = jest.fn(async (url, init) => {
+        if (String(url).endsWith("/api/cep/v1/01001000")) return new Response("{}", { status: primary });
+        if (String(url).endsWith("/api/cep/v1/01310100")) return new Response("{}", { status: fallback });
+        return fetchBefore(url, init);
+    }) as typeof fetch;
+    await runIntegrationChecks();
+    expect(observed("brasilapi")).toMatchObject({ state: expected, status: requests === 1 ? primary : fallback });
+    expect(observed("nominatim")).toMatchObject({ state: "connected", status: 200 });
+    expect(observed("google")).toMatchObject({ state: "unverified", status: null });
+    expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).includes("brasilapi.com.br/api/cep/"))).toHaveLength(requests);
+    if (requests === 2) expect(observed("brasilapi").detail).toContain("CEP 01310-100");
+});
+
+test("BrasilAPI fallback also runs when the primary lookup times out", async () => {
+    const fetchBefore = global.fetch;
+    global.fetch = jest.fn(async (url, init) => {
+        if (String(url).endsWith("/api/cep/v1/01001000")) throw new Error("timeout");
+        if (String(url).endsWith("/api/cep/v1/01310100")) return new Response("{}", { status: 200 });
+        return fetchBefore(url, init);
+    }) as typeof fetch;
+    await runIntegrationChecks();
+    expect(observed("brasilapi")).toMatchObject({ state: "connected", status: 200 });
+});

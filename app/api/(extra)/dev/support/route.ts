@@ -11,7 +11,7 @@ import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient"
 import { releaseExpiredSupportHandoffs } from "@/lib/services/supportWhatsApp";
 import {
     createSupportBlast, listSupportBlasts, getSupportBlastRecipients,
-    setSupportBlastStatus, type BlastRecipientInput,
+    setSupportBlastStatus, hasRecentGroupBlast, type BlastRecipientInput,
 } from "@/lib/services/supportBlast";
 import {
     BLAST_WAHA_SESSION_NAME,
@@ -517,32 +517,8 @@ export async function POST(request: Request) {
             const restaurantId = restaurantIds[0] || null;
             const chatId = phone + "@c.us";
 
-            if (skipRecent) {
-                const recentlySent = await query(
-                    `
-                        SELECT 1
-                        FROM whatsapp_outbound_messages
-                        WHERE dedupe_key LIKE 'support:bulk:%'
-                          AND status = 'sent'
-                          AND updated_at >= NOW() - INTERVAL '7 days'
-                          AND (
-                                chat_id = $2
-                                OR (
-                                    cardinality($1::uuid[]) > 0
-                                    AND restaurant_id = ANY($1::uuid[])
-                                )
-                              )
-                        LIMIT 1
-                    `,
-                    [restaurantIds, chatId]
-                );
-
-                if (recentlySent.rowCount > 0) {
-                    return NextResponse.json({
-                        ok: true,
-                        skippedRecent: true,
-                    });
-                }
+            if (skipRecent && await hasRecentGroupBlast("manual", phone, restaurantIds)) {
+                return NextResponse.json({ ok: true, skippedRecent: true });
             }
 
             const dedupeKey =

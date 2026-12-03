@@ -187,16 +187,16 @@ function MetricCard({
 }) {
     return (
         <Card className="min-w-0 p-4 sm:p-5">
-            <p className="text-sm font-medium text-gray-500">{label}</p>
-            <p className="mt-2 text-xl sm:text-2xl font-medium tabular-nums tracking-tight text-gray-900">{value}</p>
-            {helper && <p className="mt-1 text-xs text-gray-400">{helper}</p>}
+            <p className="text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary">{label}</p>
+            <p className="mt-2 text-xl panel-type-xl sm:text-2xl font-medium tabular-nums tracking-tight text-gray-900 panel-text-primary">{value}</p>
+            {helper && <p className="mt-1 text-xs panel-type-xs text-gray-400">{helper}</p>}
         </Card>
     );
 }
 
 function EmptyChart({ text = "Nenhum dado no período." }: { text?: string }) {
     return (
-        <div className="flex h-full items-center justify-center text-center text-sm text-gray-400">
+        <div className="flex h-full items-center justify-center text-center text-sm panel-type-sm text-gray-400">
             {text}
         </div>
     );
@@ -864,7 +864,7 @@ export default function AnalyticsDashboard({
 
     return (
         <div
-            className={`space-y-8 ${
+            className={`space-y-8 panel-section-spacing ${
                 loading ? "opacity-60" : "opacity-100"
             }`}
         >
@@ -917,10 +917,10 @@ export default function AnalyticsDashboard({
 
             <Card className="overflow-hidden">
                 <div className="mb-5">
-                    <h2 className="text-xl font-bold text-gray-900">
+                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Faturamento
                     </h2>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Receita de pedidos concluídos no período selecionado.
                     </p>
                 </div>
@@ -939,22 +939,22 @@ export default function AnalyticsDashboard({
             <section>
                 <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
                     <div>
-                        <h2 className="text-xl font-bold text-gray-900">
+                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                             Comportamento do consumidor
                         </h2>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Evolução diária de acesso, carrinho e criação de pedidos.
                         </p>
                     </div>
                     {consumerIsSynthetic && (
-                        <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-500">
+                        <span className="rounded-full bg-gray-100 panel-bg-soft px-3 py-1 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary">
                             Acesso e carrinho estimados
                         </span>
                     )}
                 </div>
                 <div className="grid gap-4 lg:grid-cols-3">
                     <Card className="min-w-0">
-                        <h3 className="mb-4 font-semibold text-gray-900">
+                        <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Acessos ao cardápio
                         </h3>
                         <div className="h-[240px]">
@@ -965,7 +965,7 @@ export default function AnalyticsDashboard({
                         </div>
                     </Card>
                     <Card className="min-w-0">
-                        <h3 className="mb-4 font-semibold text-gray-900">
+                        <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Carrinho médio
                         </h3>
                         <div className="h-[240px]">
@@ -976,7 +976,7 @@ export default function AnalyticsDashboard({
                         </div>
                     </Card>
                     <Card className="min-w-0">
-                        <h3 className="mb-4 font-semibold text-gray-900">
+                        <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Pedidos criados
                         </h3>
                         <div className="h-[240px]">
@@ -996,10 +996,10 @@ export default function AnalyticsDashboard({
             <Card className="min-w-0">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h2 className="text-xl font-bold text-gray-900">
+                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                             Itens mais pedidos
                         </h2>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Ranking por quantidade vendida em pedidos concluídos.
                         </p>
                     </div>
@@ -1009,8 +1009,8 @@ export default function AnalyticsDashboard({
                 </div>
 
                 {visibleItems && visibleItems.length > 0 ? (
-                    <div className="overflow-hidden rounded-xl border border-gray-200">
-                        <div className="grid grid-cols-[minmax(0,1fr)_5rem_8rem] gap-4 bg-gray-50 px-4 py-3 text-xs font-medium text-gray-500 sm:grid-cols-[minmax(0,1fr)_6rem_9rem]">
+                    <div className="overflow-hidden rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard">
+                        <div className="grid grid-cols-[minmax(0,1fr)_5rem_8rem] gap-4 bg-gray-50 panel-bg-canvas px-4 py-3 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary sm:grid-cols-[minmax(0,1fr)_6rem_9rem]">
                             <span>Item</span>
                             <span className="text-right">Qtd.</span>
                             <span className="text-right">Receita</span>
@@ -1019,15 +1019,15 @@ export default function AnalyticsDashboard({
                             {visibleItems.map((item, index) => (
                                 <div
                                     key={`${item.name}-${itemPage}-${index}`}
-                                    className="grid grid-cols-[minmax(0,1fr)_5rem_8rem] items-center gap-4 px-4 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_6rem_9rem]"
+                                    className="grid grid-cols-[minmax(0,1fr)_5rem_8rem] items-center gap-4 px-4 py-3 text-sm panel-type-sm sm:grid-cols-[minmax(0,1fr)_6rem_9rem]"
                                 >
-                                    <span className="truncate font-medium text-gray-800">
+                                    <span className="truncate font-medium text-gray-800 panel-text-primary">
                                         {item.name}
                                     </span>
-                                    <span className="text-right font-semibold tabular-nums text-gray-900">
+                                    <span className="text-right font-semibold panel-weight-medium tabular-nums text-gray-900 panel-text-primary">
                                         {item.quantity.toLocaleString("pt-BR")}
                                     </span>
-                                    <span className="text-right tabular-nums text-gray-500">
+                                    <span className="text-right tabular-nums text-gray-500 panel-text-secondary">
                                         {formatCurrency(item.revenueCents)}
                                     </span>
                                 </div>
@@ -1035,7 +1035,7 @@ export default function AnalyticsDashboard({
                         </div>
                     </div>
                 ) : (
-                    <p className="rounded-xl bg-gray-50 p-4 text-center text-sm text-gray-500">
+                    <p className="rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Nenhum item vendido no período.
                     </p>
                 )}
@@ -1043,7 +1043,7 @@ export default function AnalyticsDashboard({
 
             <section className="grid gap-4 lg:grid-cols-3">
                 <Card className="min-w-0">
-                    <h2 className="mb-4 text-lg font-bold text-gray-900">
+                    <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Formas de pagamento
                     </h2>
                     <div className="h-[280px]">
@@ -1058,7 +1058,7 @@ export default function AnalyticsDashboard({
                     </div>
                 </Card>
                 <Card className="min-w-0">
-                    <h2 className="mb-4 text-lg font-bold text-gray-900">
+                    <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Entrega x retirada
                     </h2>
                     <div className="h-[280px]">
@@ -1073,7 +1073,7 @@ export default function AnalyticsDashboard({
                     </div>
                 </Card>
                 <Card className="min-w-0">
-                    <h2 className="mb-4 text-lg font-bold text-gray-900">
+                    <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Horários dos pedidos
                     </h2>
                     <div className="h-[280px]">
@@ -1084,16 +1084,16 @@ export default function AnalyticsDashboard({
 
             <section>
                 <div className="mb-4">
-                    <h2 className="text-xl font-bold text-gray-900">
+                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Categorias
                     </h2>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Quais categorias aparecem mais nos pedidos e quais são compradas juntas.
                     </p>
                 </div>
                 <div className="grid gap-4 lg:grid-cols-2">
                     <Card className="min-w-0">
-                        <h3 className="mb-4 font-semibold text-gray-900">
+                        <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Pedidos por categoria
                         </h3>
                         <div className="h-[360px]">
@@ -1108,10 +1108,10 @@ export default function AnalyticsDashboard({
                         </div>
                     </Card>
                     <Card className="min-w-0">
-                        <h3 className="mb-1 font-semibold text-gray-900">
+                        <h3 className="mb-1 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Categorias mais combinadas
                         </h3>
-                        <p className="mb-4 text-xs text-gray-500">
+                        <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                             Percentual dos pedidos concluídos que continham as duas categorias.
                         </p>
                         <div className="h-[360px]">
@@ -1134,7 +1134,7 @@ export default function AnalyticsDashboard({
                 />
             </section>
 
-            {error && <p className="text-sm text-red-600">{error}</p>}
+            {error && <p className="text-sm panel-type-sm text-red-600">{error}</p>}
         </div>
     );
 }

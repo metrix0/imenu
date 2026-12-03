@@ -9,14 +9,8 @@ import {
     useRef,
     useState,
 } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faPlus,
-    faPowerOff,
-    faQrcode,
-    faRotate,
-    faTriangleExclamation,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 
 import OrderNotificationSettings from "@/components/restaurant-owner/pedidos/OrderNotificationSettings";
@@ -39,6 +33,7 @@ import type {
     WhatsAppTemplateKey,
 } from "@/lib/services/whatsappMessageTemplates";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
+import { Plus as LucidePlus, QrCode as LucideQrCode, RotateCw as LucideRotateCw, Power as LucidePower, TriangleAlert as LucideTriangleAlert } from "lucide-react";
 
 type RestaurantInfo = {
     id: string;
@@ -579,11 +574,11 @@ export default function RoboWhatsAppPage() {
                     aria-controls={`template-${field.key}`}
                 >
                     <span>
-                        <span className="block text-sm font-semibold text-gray-900">
+                        <span className="block text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             {field.title}
                         </span>
                         {field.description && (
-                            <span className="mt-0.5 block text-xs text-gray-500">
+                            <span className="mt-0.5 block text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                 {field.description}
                             </span>
                         )}
@@ -592,7 +587,7 @@ export default function RoboWhatsAppPage() {
                 </button>}
 
                 <CollapsibleContent id={`template-${field.key}`} expanded={isOpen}>
-                    <div className={field.key === "status_notification" ? "pt-4" : "border-t border-gray-100 px-4 pb-5 pt-4"}>
+                    <div className={field.key === "status_notification" ? "pt-4" : "border-t border-gray-100 panel-border-standard px-4 pb-5 pt-4"}>
                         <TemplateEditor
                             ref={(editor) => {
                                 editorRefs.current[field.key] = editor;
@@ -609,9 +604,9 @@ export default function RoboWhatsAppPage() {
                                     openVariables === field.key ? null : field.key
                                 )
                             }
-                            className="mt-3 cursor-pointer rounded-md border border-brand/20 px-3 py-2 text-sm font-medium text-brand transition-colors hover:bg-brand/5"
+                            className="mt-3 cursor-pointer rounded-md panel-control-radius border panel-control-border border-brand/20 px-3 py-2 text-sm panel-type-sm font-medium text-brand panel-accent transition-colors hover:bg-brand/5"
                         >
-                            <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                            <PanelIcon icon={LucidePlus} className="mr-2" />
                             Adicionar variável
                         </button>
                         <VariablePicker
@@ -640,8 +635,8 @@ export default function RoboWhatsAppPage() {
             <PageSaveHeader>
 <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <h1 className="mb-2 text-3xl font-bold text-gray-900">Robô WhatsApp</h1>
-                    <p className="text-gray-600">Conecte o número e personalize as respostas automáticas.</p>
+                    <h1 className="mb-2 text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Robô WhatsApp</h1>
+                    <p className="text-gray-600 panel-text-secondary">Conecte o número e personalize as respostas automáticas.</p>
                 </div>
             </div>
 </PageSaveHeader>
@@ -649,19 +644,19 @@ export default function RoboWhatsAppPage() {
             <div className="space-y-6">
                 <section aria-label="WhatsApp do restaurante" className="@container min-w-0">
                     <div className="grid grid-cols-[40px_minmax(0,1fr)] items-start gap-x-3 gap-y-4 @min-[640px]:grid-cols-[40px_minmax(0,1fr)_auto]">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-green-50 text-xl text-green-600">
-                            <FontAwesomeIcon icon={faWhatsapp} />
+                        <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-green-50 text-xl panel-type-xl text-green-600">
+                            <PanelIcon icon={faWhatsapp} />
                         </div>
                         <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="!text-base !leading-6 font-semibold text-gray-900">
+                                <h2 className="!text-base !leading-6 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                     WhatsApp do restaurante
                                 </h2>
                                 <Badge variant={status.variant}>{status.label}</Badge>
                             </div>
-                            <p className="mt-1 text-sm text-gray-600">{status.description}</p>
+                            <p className="mt-1 text-sm panel-type-sm text-gray-600 panel-text-secondary">{status.description}</p>
                             {isConnected && (
-                                <p className="mt-2 text-sm font-medium text-gray-800">
+                                <p className="mt-2 text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
                                     {connection?.push_name || restaurant?.name}
                                     {connection?.phone ? ` · ${formatPhone(connection.phone)}` : ""}
                                 </p>
@@ -675,7 +670,7 @@ export default function RoboWhatsAppPage() {
                                         loading={whatsAppAction === "connect"}
                                         className="w-full @min-[480px]:w-auto"
                                     >
-                                        <FontAwesomeIcon icon={faQrcode} className="mr-2" />
+                                        <PanelIcon icon={LucideQrCode} className="mr-2" />
                                         Conectar WhatsApp
                                     </Button>
                                 </div>
@@ -687,7 +682,7 @@ export default function RoboWhatsAppPage() {
                                             onClick={() => runWhatsAppAction("reconnect")}
                                             loading={whatsAppAction === "reconnect"}
                                         >
-                                            <FontAwesomeIcon icon={faRotate} className="mr-2" />
+                                            <PanelIcon icon={LucideRotateCw} className="mr-2" />
                                             Tentar reconectar
                                         </Button>
                                     )}
@@ -699,7 +694,7 @@ export default function RoboWhatsAppPage() {
                                             onClick={() => runWhatsAppAction("refresh_qr")}
                                             loading={whatsAppAction === "refresh_qr"}
                                         >
-                                            <FontAwesomeIcon icon={faRotate} className="mr-2" />
+                                            <PanelIcon icon={LucideRotateCw} className="mr-2" />
                                             Gerar novo QR Code
                                         </Button>
                                     )}
@@ -708,7 +703,7 @@ export default function RoboWhatsAppPage() {
                                         onClick={() => runWhatsAppAction("disconnect")}
                                         loading={whatsAppAction === "disconnect"}
                                     >
-                                        <FontAwesomeIcon icon={faPowerOff} className="mr-2" />
+                                        <PanelIcon icon={LucidePower} className="mr-2" />
                                         Desconectar
                                     </Button>
                                 </div>
@@ -725,7 +720,7 @@ export default function RoboWhatsAppPage() {
                         hidden={!showPairingPanel}
                     >
                         <div className="min-h-0 overflow-hidden">
-                            <Card className="border border-blue-200 bg-blue-50/40 p-4 sm:p-7">
+                            <Card className="border panel-control-border border-blue-200 bg-blue-50/40 p-4 sm:p-7">
                                 <div className="grid items-start gap-4 sm:grid-cols-[220px_1fr] sm:gap-7">
                                     <div className="flex h-52 w-full items-center justify-center sm:h-[220px]">
                                         {connection?.qr_code_data ? (
@@ -735,16 +730,16 @@ export default function RoboWhatsAppPage() {
                                                 className="h-52 w-52 sm:h-48 sm:w-48"
                                             />
                                         ) : (
-                                            <div className="text-center text-sm text-gray-500">
+                                            <div className="text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                                 Preparando o novo QR Code…
                                             </div>
                                         )}
                                     </div>
                                     <div>
-                                        <h3 className="text-lg font-semibold text-gray-900">
+                                        <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                             Escaneie pelo celular do restaurante
                                         </h3>
-                                        <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-gray-700">
+                                        <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm panel-type-sm text-gray-700">
                                             <li>Abra o WhatsApp no celular.</li>
                                             <li>Toque no menu <b>⋮</b> no Android ou em <b>Configurações</b> no iPhone.</li>
                                             <li>Toque em <b>Aparelhos conectados</b>.</li>
@@ -757,7 +752,7 @@ export default function RoboWhatsAppPage() {
                                                 onClick={() => setShowPhonePairing((open) => !open)}
                                                 aria-expanded={showPhonePairing}
                                                 aria-controls="whatsapp-phone-pairing"
-                                                className="cursor-pointer text-sm font-semibold text-[#c43700] hover:underline"
+                                                className="cursor-pointer text-sm panel-type-sm font-semibold panel-weight-medium text-[#c43700] hover:underline"
                                             >
                                                 Sem outro celular? Conectar com código
                                             </button>
@@ -773,7 +768,7 @@ export default function RoboWhatsAppPage() {
                                             >
                                                 <div className="min-h-0 overflow-hidden">
                                                     <div className="space-y-3 pt-3">
-                                                    <p className="text-sm text-gray-700">
+                                                    <p className="text-sm panel-type-sm text-gray-700">
                                                         Informe o número do WhatsApp do restaurante para gerar um código.
                                                     </p>
                                                     <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -811,15 +806,15 @@ export default function RoboWhatsAppPage() {
                                                         inert={!pairingCode}
                                                     >
                                                         <div className="min-h-0 overflow-hidden">
-                                                            <div className="rounded-[8px] border border-blue-200 bg-white px-4 py-3" role="status">
-                                                                <p className="text-xs text-gray-500">Código de conexão</p>
-                                                                <p className="mt-1 select-all font-mono text-2xl font-semibold tracking-widest text-gray-900">
+                                                            <div className="rounded-[8px] border panel-control-border border-blue-200 bg-white px-4 py-3" role="status">
+                                                                <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Código de conexão</p>
+                                                                <p className="mt-1 select-all font-mono text-2xl panel-type-2xl font-semibold panel-weight-medium tracking-widest text-gray-900 panel-text-primary">
                                                                     {pairingCode}
                                                                 </p>
                                                             </div>
                                                         </div>
                                                     </div>
-                                                    <p className="text-xs text-gray-600">
+                                                    <p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">
                                                         No WhatsApp do restaurante, vá em <b>Aparelhos conectados</b>,
                                                         toque em <b>Conectar um aparelho</b> e escolha
                                                         <b> Conectar com número de telefone</b>. Digite o código acima.
@@ -829,7 +824,7 @@ export default function RoboWhatsAppPage() {
                                                 </div>
                                             </div>
                                         </div>
-                                        <WarningBox icon={faTriangleExclamation} className="mt-4">
+                                        <WarningBox icon={LucideTriangleAlert} className="mt-4">
                                             Depois de conectar, mensagens enviadas manualmente ao cliente irão pausar o robô naquela conversa por 30 minutos, para não interromper a conversa com atendentes humanos.
                                         </WarningBox>
                                     </div>
@@ -858,12 +853,12 @@ export default function RoboWhatsAppPage() {
                                         const phone = getHandoffPhone(handoff);
                                         return (
                                             <div className="min-w-0">
-                                                <p className="break-words font-semibold text-gray-900">{handoff.customer_name || "Cliente"}</p>
-                                                <p className="mt-0.5 text-xs text-gray-500">
+                                                <p className="break-words font-semibold panel-weight-medium text-gray-900 panel-text-primary">{handoff.customer_name || "Cliente"}</p>
+                                                <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                     {phone ? formatPhone(phone) : "Telefone indisponível"}
                                                 </p>
                                                 <div className="mt-2 space-y-2 @min-[720px]:hidden">
-                                                    <p className="text-xs text-gray-500">
+                                                    <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                         {new Date(handoff.handoff_requested_at).toLocaleString("pt-BR", {
                                                             timeZone: "America/Sao_Paulo",
                                                             dateStyle: "short",
@@ -914,7 +909,7 @@ export default function RoboWhatsAppPage() {
                                                     if (phone) window.open(`https://wa.me/${phone}`, "_blank", "noopener,noreferrer");
                                                 }}
                                             >
-                                                <FontAwesomeIcon icon={faWhatsapp} className="@min-[720px]:mr-2" />
+                                                <PanelIcon icon={faWhatsapp} className="@min-[720px]:mr-2" />
                                                 <span className="hidden @min-[720px]:inline">Abrir WhatsApp</span>
                                             </Button>
                                         );
@@ -933,9 +928,9 @@ export default function RoboWhatsAppPage() {
                 </section>
 
                 {connection?.status === "PASSKEY_CONFIRMATION_REQUIRED" && (
-                    <Card className="border border-blue-200 bg-blue-50 p-6">
-                        <p className="font-semibold text-gray-900">Confirme o código no celular</p>
-                        <p className="mt-2 text-sm text-gray-700">
+                    <Card className="border panel-control-border border-blue-200 bg-blue-50 p-6">
+                        <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">Confirme o código no celular</p>
+                        <p className="mt-2 text-sm panel-type-sm text-gray-700">
                             Confira se o código exibido pelo WhatsApp é
                             <b> {connection.status_data?.code || "o mesmo mostrado no aparelho"}</b> e confirme no celular.
                         </p>
@@ -969,11 +964,11 @@ export default function RoboWhatsAppPage() {
                 {templates && (
                     <Card className="!p-0">
                         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-7">
-                            <h2 className="min-w-0 text-lg font-semibold text-gray-900">Personalizar mensagens</h2>
+                            <h2 className="min-w-0 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Personalizar mensagens</h2>
                             {messagesChanged && <SaveStatus status={saveStatus} className="ml-auto" />}
                         </div>
-                        {saveError ? <p role="alert" className="px-5 pb-4 text-sm text-red-600 sm:px-7">{saveError}</p> : null}
-                        <div id="message-templates" className="divide-y divide-gray-200 border-t border-gray-200 px-1 sm:px-3">
+                        {saveError ? <p role="alert" className="px-5 pb-4 text-sm panel-type-sm text-red-600 sm:px-7">{saveError}</p> : null}
+                        <div id="message-templates" className="divide-y divide-gray-200 border-t border-gray-200 panel-border-standard px-1 sm:px-3">
                             {TEMPLATE_FIELDS.filter((field) => field.key !== "status_notification").map(renderTemplate)}
                         </div>
                     </Card>
@@ -992,5 +987,4 @@ export default function RoboWhatsAppPage() {
         </div>
     );
 }
-
 

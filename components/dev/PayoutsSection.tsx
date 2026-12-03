@@ -108,10 +108,10 @@ function HistoryTable({ section, revision, onRetry, onMarkPaid, busy = false, ca
     const columns: TableColumn<History>[] = section === "runs" ? [
         { key: "date", label: "Dia", className: styles.dateCell, render: r => runDate(r.run_date) },
         { key: "amount", label: "Planejado", className: styles.numericCell, render: r => nullableMoney(r.payout_cents) },
-        { key: "sent", label: "Envios", render: r => <div className="min-w-0"><p>{r.restaurant_count} restaurante(s)</p><p className="mt-1 text-xs text-gray-500">{r.paid_count || 0} pagos · {r.processing_count || 0} processando · {r.failed_count || 0} falhas</p></div> },
+        { key: "sent", label: "Envios", render: r => <div className="min-w-0"><p>{r.restaurant_count} restaurante(s)</p><p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">{r.paid_count || 0} pagos · {r.processing_count || 0} processando · {r.failed_count || 0} falhas</p></div> },
         { key: "status", label: "Status", render: r => <PayoutStatus status={r.status} /> },
-        { key: "error", label: "Erro", render: r => <p className="min-w-0 max-w-64 break-words text-xs text-red-700">{r.error_message || "—"}</p> },
-        { key: "details", label: "", render: r => <button type="button" title="Ver detalhes" aria-label="Ver detalhes da execução" className="cursor-pointer rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-brand" onClick={event => { event.stopPropagation(); setSelectedRun(r); }}><Eye size={16} aria-hidden="true" /></button> },
+        { key: "error", label: "Erro", render: r => <p className="min-w-0 max-w-64 break-words text-xs panel-type-xs text-red-700">{r.error_message || "—"}</p> },
+        { key: "details", label: "", render: r => <button type="button" title="Ver detalhes" aria-label="Ver detalhes da execução" className="cursor-pointer rounded-md panel-control-radius p-2 text-gray-500 panel-text-secondary hover:bg-gray-100 hover:text-brand" onClick={event => { event.stopPropagation(); setSelectedRun(r); }}><Eye size={16} aria-hidden="true" /></button> },
     ] : [
         { key: "name", label: "Restaurante", render: r => <button type="button" title={r.restaurant_name} className={styles.profileLink} onClick={() => openProfile({ id: r.restaurant_id, name: r.restaurant_name })}>{r.restaurant_name}</button> },
         { key: "date", label: "Data", className: styles.dateCell, render: r => {
@@ -121,7 +121,7 @@ function HistoryTable({ section, revision, onRetry, onMarkPaid, busy = false, ca
         ...(!failed ? [
             { key: "pix", label: "PIX", render: (r: History) => {
                 const pix = r.pix_address_key || r.pix_key || "Não cadastrado";
-                return <span className="block truncate text-xs" title={pix}>{pix}</span>;
+                return <span className="block truncate text-xs panel-type-xs" title={pix}>{pix}</span>;
             } },
             { key: "breakdown", label: "Bruto / Gateway / Desconto / Lucro", render: (r: History) => {
                 const figures = `${r.gross_cents == null ? "—" : `R$ ${payoutFigure(r.gross_cents)}`} / ${r.payzu_fee_cents == null ? "—" : payoutFigure(r.payzu_fee_cents)} / ${r.gross_cents == null ? "—" : payoutFigure(r.gross_cents - r.amount_cents)} / ${r.discount_cents == null ? "—" : payoutFigure(r.discount_cents)}`;
@@ -144,7 +144,7 @@ function HistoryTable({ section, revision, onRetry, onMarkPaid, busy = false, ca
     ];
     return <>
         <section className={`${styles.tableSection} ${styles.payoutTable} ${failed ? styles.payoutFailed : ""}`} aria-label={section === "failed" ? "Repasses com falha" : section === "runs" ? "Histórico" : "Histórico por restaurante"}>
-            {section === "failed" && <div className="mb-3.5 flex items-center gap-3"><h2 className="text-lg font-semibold">Repasses com falha</h2>{data.total > 0 && <Badge variant="danger">{data.total} registro(s)</Badge>}</div>}
+            {section === "failed" && <div className="mb-3.5 flex items-center gap-3"><h2 className="text-lg panel-type-lg font-semibold panel-weight-medium">Repasses com falha</h2>{data.total > 0 && <Badge variant="danger">{data.total} registro(s)</Badge>}</div>}
             {error && <p role="alert" className="text-red-700">{error}</p>}
             <PagedTable pageSize={10} data={data} loading={loading} rowKey={r => r.id} onPage={setPage} columns={columns} onRowClick={section === "runs" ? setSelectedRun : undefined}/>
         </section>
@@ -153,23 +153,23 @@ function HistoryTable({ section, revision, onRetry, onMarkPaid, busy = false, ca
                 <dl className={styles.detailMetrics}>{[
                     ["Bruto", selectedRun.gross_cents], ["Gateway", selectedRun.payzu_fee_cents], ["Desconto", selectedRun.discount_cents], ["Lucro líquido pago", selectedRun.paid_profit_cents],
                     ["Planejado para envio", selectedRun.payout_cents], ["Transferido ao Asaas", selectedRun.transferred_cents], ["Saldo Asaas antes do envio", selectedRun.asaas_balance_before_payout_cents], ["Saldo Asaas − planejado", selectedRun.difference_cents],
-                ].map(([label, value]) => <div key={label}><dt className="text-xs text-gray-500">{label}</dt><dd className="mt-2 font-semibold tabular-nums">{nullableMoney(value as number | null | undefined)}</dd></div>)}</dl>
+                ].map(([label, value]) => <div key={label}><dt className="text-xs panel-type-xs text-gray-500 panel-text-secondary">{label}</dt><dd className="mt-2 font-semibold panel-weight-medium tabular-nums">{nullableMoney(value as number | null | undefined)}</dd></div>)}</dl>
                 <DataTable rows={[
                     { step: "Transferir saldo", status: selectedRun.payzu_step_status }, { step: "Ajustar para 1% líquido", status: selectedRun.adjustment_step_status },
                     { step: "Comparação de saldo", status: selectedRun.comparison_step_status }, { step: "Enviar aos restaurantes", status: selectedRun.payout_step_status },
                 ]} rowKey={r => r.step} columns={[{key:"step",label:"Etapa",render:r=>r.step},{key:"status",label:"Status",render:r=><PayoutStatus status={r.status}/>}]} />
-                <p className="text-sm">{selectedRun.paid_count || 0} pagos · {selectedRun.processing_count || 0} processando · {selectedRun.failed_count || 0} falhas</p>
+                <p className="text-sm panel-type-sm">{selectedRun.paid_count || 0} pagos · {selectedRun.processing_count || 0} processando · {selectedRun.failed_count || 0} falhas</p>
                 <section className="space-y-3">
-                    <h3 className="text-base font-semibold">Repasses com problema</h3>
+                    <h3 className="text-base panel-type-base font-semibold panel-weight-medium">Repasses com problema</h3>
                     {selectedRun.troubled_payouts?.length ? <DataTable rows={selectedRun.troubled_payouts} rowKey={row => row.id} columns={[
                         { key: "restaurant", label: "Restaurante", render: row => row.restaurant_name },
                         { key: "amount", label: "Valor", render: row => money(row.amount_cents) },
                         { key: "status", label: "Status", render: row => <PayoutStatus status={row.status} /> },
                         { key: "reason", label: "Motivo", render: row => row.failure_reason || "Motivo não registrado." },
                         { key: "notice", label: "Aviso automático", render: row => <Badge variant={row.alert_status === "sent" ? "success" : row.alert_status === "failed" ? "danger" : "neutral"}>{row.alert_status === "sent" ? "Enviado" : row.alert_status === "failed" ? "Falhou" : row.alert_status === "sending" ? "Enviando" : "Não enviado"}</Badge> },
-                    ]} /> : <p className="text-sm text-gray-500">Nenhum repasse individual com problema registrado.</p>}
+                    ]} /> : <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Nenhum repasse individual com problema registrado.</p>}
                 </section>
-                {selectedRun.error_message && <p role="alert" className="text-sm text-red-700">{selectedRun.error_message}</p>}
+                {selectedRun.error_message && <p role="alert" className="text-sm panel-type-sm text-red-700">{selectedRun.error_message}</p>}
             </div>}
         </DevDialog>
     </>;
@@ -253,27 +253,27 @@ export default function PayoutsSection() {
         {error && <p role="alert" className="text-red-700">{error}</p>}{message && <p role="status" className="text-green-700">{message}</p>}
         <HistoryTable section="failed" revision={revision} canRetry={Boolean(data?.asaasConfigured)} busy={sending} onRetry={payout => setConfirmation({ retry: payout })} onMarkPaid={payout => setManualPayment({ payout })} />
         {!data ? <DevLoading /> : <>
-            <dl className={styles.metricStrip}><div><dt>Saldo Asaas</dt><dd>{data.asaasBalanceCents === null ? "—" : money(data.asaasBalanceCents)}</dd>{data.asaasError ? <p className="mt-2 text-sm text-red-700">{data.asaasError}</p> : !data.asaasConfigured && <p>Asaas não configurado.</p>}</div><div><dt>Total a repassar (líquido)</dt><dd>{money(totals.netCents)}</dd><p>{money(totals.grossCents)} bruto · Gateway {money(totals.payzuFeeCents)} · Desconto {money(totals.discountCents)} · 1% total</p></div></dl>
+            <dl className={styles.metricStrip}><div><dt>Saldo Asaas</dt><dd>{data.asaasBalanceCents === null ? "—" : money(data.asaasBalanceCents)}</dd>{data.asaasError ? <p className="mt-2 text-sm panel-type-sm text-red-700">{data.asaasError}</p> : !data.asaasConfigured && <p>Asaas não configurado.</p>}</div><div><dt>Total a repassar (líquido)</dt><dd>{money(totals.netCents)}</dd><p>{money(totals.grossCents)} bruto · Gateway {money(totals.payzuFeeCents)} · Desconto {money(totals.discountCents)} · 1% total</p></div></dl>
             {data.validationErrors?.length > 0 && <section className={`${styles.tableSection} ${styles.payoutTable}`}>
                 <h2>Pedidos excluídos por validação <Badge variant="danger">{data.validationErrors.length} pedido(s)</Badge></h2>
                 <PagedTable pageSize={10} data={{rows:data.validationErrors.slice(validationPage*10,(validationPage+1)*10),total:data.validationErrors.length,page:validationPage,pageCount:Math.ceil(data.validationErrors.length/10)}} onPage={setValidationPage} rowKey={row => row.orderId} columns={[
                     { key: "restaurant", label: "Restaurante", render: row => row.restaurantName },
-                    { key: "payment", label: "Pagamento", render: row => <p className="max-w-36 break-all text-xs">{row.paymentRef}</p> },
+                    { key: "payment", label: "Pagamento", render: row => <p className="max-w-36 break-all text-xs panel-type-xs">{row.paymentRef}</p> },
                     { key: "gross", label: "Bruto excluído", className: styles.numericCell, render: row => money(row.grossCents) },
-                    { key: "error", label: "Motivo", render: row => <p className="max-w-xl break-words text-xs text-red-700">{row.message}</p> },
+                    { key: "error", label: "Motivo", render: row => <p className="max-w-xl break-words text-xs panel-type-xs text-red-700">{row.message}</p> },
                 ]} />
             </section>}
-            <section className={`${styles.tableSection} ${styles.payoutTable} ${styles.payoutPayables}`}><div className="mb-3.5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Valores por restaurante</h2><div className="flex w-full flex-wrap items-center gap-3 md:w-auto"><Button className="min-w-0 w-full md:w-auto" leftIcon={<Send size={16} aria-hidden="true" />} disabled={sending || !data.asaasConfigured || !selectedForBatch.length} onClick={() => setConfirmation({ids:selectedForBatch.map(row=>row.restaurantId)})}>Enviar selecionados — {money(selectedTotal)}</Button></div></div>
+            <section className={`${styles.tableSection} ${styles.payoutTable} ${styles.payoutPayables}`}><div className="mb-3.5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg panel-type-lg font-semibold panel-weight-medium">Valores por restaurante</h2><div className="flex w-full flex-wrap items-center gap-3 md:w-auto"><Button className="min-w-0 w-full md:w-auto" leftIcon={<Send size={16} aria-hidden="true" />} disabled={sending || !data.asaasConfigured || !selectedForBatch.length} onClick={() => setConfirmation({ids:selectedForBatch.map(row=>row.restaurantId)})}>Enviar selecionados — {money(selectedTotal)}</Button></div></div>
                 <PagedTable pageSize={10} data={{ rows: payables.slice(page * 10, (page + 1) * 10), total: payables.length, page, pageCount: Math.ceil(payables.length / 10) }} onPage={setPage} rowKey={r => r.restaurantId} columns={[
                     {key:"select",label:"Selecionar",header:<input type="checkbox" aria-label="Selecionar todos os restaurantes elegíveis" checked={eligible.length > 0 && selectedForBatch.length === eligible.length} ref={element=>{if(element)element.indeterminate=selectedForBatch.length > 0 && selectedForBatch.length < eligible.length;}} disabled={sending || !eligible.length} onChange={event=>setSelectedRestaurantIds(event.target.checked ? eligible.map(row=>row.restaurantId) : [])} className="h-4 w-4 cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-40" />,render:r=><input type="checkbox" aria-label={`Selecionar ${r.restaurantName}`} checked={selectedRestaurantIds.includes(r.restaurantId)} disabled={sending || !r.canSend || r.grossCents <= 0} onChange={event=>setSelectedRestaurantIds(current=>event.target.checked ? [...current.filter(id=>id!==r.restaurantId),r.restaurantId] : current.filter(id=>id!==r.restaurantId))} className="h-4 w-4 cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-40" />},
                     { key: "name", label: "Restaurante", render: r => <button type="button" title={r.restaurantName} className={styles.profileLink} onClick={() => openProfile({ id: r.restaurantId, name: r.restaurantName })}>{r.restaurantName}</button> },
-                    { key: "pix", label: "PIX", render: r => <span className="block truncate text-xs" title={payablePix(r)}>{r.pixKey ? <><span className={r.pixKeyType ? "text-gray-500" : "text-red-700"}>{r.pixKeyType || "Sem tipo de PIX"} · </span>{r.pixKey}</> : <span className="text-red-700">Não cadastrado</span>}</span> },
+                    { key: "pix", label: "PIX", render: r => <span className="block truncate text-xs panel-type-xs" title={payablePix(r)}>{r.pixKey ? <><span className={r.pixKeyType ? "text-gray-500 panel-text-secondary" : "text-red-700"}>{r.pixKeyType || "Sem tipo de PIX"} · </span>{r.pixKey}</> : <span className="text-red-700">Não cadastrado</span>}</span> },
                     { key: "breakdown", label: "Bruto / Gateway / Desconto / Lucro", render: r => {
                         const payout = calculateOnePercentPayout(r.grossCents, r.payzuFeeCents);
                         const figures = `R$ ${payoutFigure(r.grossCents)} / ${payoutFigure(r.payzuFeeCents)} / ${payoutFigure(r.grossCents - payout.netCents)} / ${payoutFigure(payout.discountCents)}`;
                         return <span className={styles.payoutBreakdown} title={figures}>{figures}</span>;
                     } },
-                    { key: "net", label: "Repasse líquido", className: styles.numericCell, render: r => <span className="font-semibold" title={money(net(r))}>{money(net(r))}</span> },
+                    { key: "net", label: "Repasse líquido", className: styles.numericCell, render: r => <span className="font-semibold panel-weight-medium" title={money(net(r))}>{money(net(r))}</span> },
                     { key: "waiting", label: "A liberar", className: styles.numericCell, render: r => <span title={payableWaiting(r)}>{money(r.waitingGrossCents)}</span> },
                     { key: "send", label: "", render: r => {
                         const payout = calculateOnePercentPayout(r.grossCents, r.payzuFeeCents);

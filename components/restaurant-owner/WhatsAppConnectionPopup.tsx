@@ -2,12 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faQrcode,
-    faRotate,
-    faTriangleExclamation,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 
 import {
@@ -19,6 +15,7 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Loader from "@/components/ui/Loader";
+import { QrCode as LucideQrCode, TriangleAlert as LucideTriangleAlert, RotateCw as LucideRotateCw } from "lucide-react";
 
 type WhatsAppConnection = {
     restaurant_id: string;
@@ -228,16 +225,16 @@ export default function WhatsAppConnectionPopup() {
         >
             <div className="p-6 sm:p-8">
                 <div className="flex items-start gap-4">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-amber-50 text-xl text-amber-700">
-                        <FontAwesomeIcon
-                            icon={needsQr ? faQrcode : faTriangleExclamation}
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-amber-50 text-xl panel-type-xl text-amber-700">
+                        <PanelIcon
+                            icon={needsQr ? LucideQrCode : LucideTriangleAlert}
                         />
                     </div>
                     <div>
-                        <h2 className="text-xl font-bold text-gray-900">
+                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                             WhatsApp desconectado
                         </h2>
-                        <p className="mt-1 text-sm text-gray-600">
+                        <p className="mt-1 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                             {connection?.status === "PASSKEY_REQUIRED"
                                 ? "O vínculo não foi concluído. Gere um novo QR Code e tente novamente."
                                 : needsQr
@@ -251,7 +248,7 @@ export default function WhatsAppConnectionPopup() {
 
                 {needsQr && (
                     <div className="mt-6">
-                        <div className="mx-auto flex min-h-[220px] w-[220px] items-center justify-center rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+                        <div className="mx-auto flex min-h-[220px] w-[220px] items-center justify-center rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-3 shadow-sm panel-surface-shadow">
                             {connection?.qr_code_data ? (
                                 <img
                                     src={connection.qr_code_data}
@@ -259,13 +256,13 @@ export default function WhatsAppConnectionPopup() {
                                     className="h-48 w-48"
                                 />
                             ) : (
-                                <div className="text-center text-sm text-gray-500">
+                                <div className="text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                     Preparando o QR Code…
                                 </div>
                             )}
                         </div>
 
-                        <ol className="mt-5 list-decimal space-y-1.5 pl-5 text-sm text-gray-700">
+                        <ol className="mt-5 list-decimal space-y-1.5 pl-5 text-sm panel-type-sm text-gray-700">
                             <li>Abra o WhatsApp no celular do restaurante.</li>
                             <li>Abra <b>Aparelhos conectados</b>.</li>
                             <li>Toque em <b>Conectar um aparelho</b>.</li>
@@ -275,7 +272,7 @@ export default function WhatsAppConnectionPopup() {
                 )}
 
                 {needsPhoneConfirmation && (
-                    <div className="mt-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+                    <div className="mt-6 rounded-lg panel-radius-card border panel-control-border border-blue-200 bg-blue-50 p-4 text-sm panel-type-sm text-blue-900">
                         Confirme o vínculo no celular principal.
                         {connection?.status ===
                             "PASSKEY_CONFIRMATION_REQUIRED" &&
@@ -288,7 +285,7 @@ export default function WhatsAppConnectionPopup() {
                 )}
 
                 {!needsQr && !needsPhoneConfirmation && (
-                    <div className="mt-7 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    <div className="mt-7 flex items-center gap-3 rounded-lg panel-radius-card border panel-control-border border-amber-200 bg-amber-50 p-4 text-sm panel-type-sm text-amber-900">
                         <Loader className="!h-5 !w-5 !border-2" />
                         Reconectando automaticamente…
                     </div>
@@ -303,13 +300,13 @@ export default function WhatsAppConnectionPopup() {
                             onClick={generateNewQr}
                             loading={loadingQr}
                         >
-                            <FontAwesomeIcon icon={faRotate} className="mr-2" />
+                            <PanelIcon icon={LucideRotateCw} className="mr-2" />
                             Gerar novo QR
                         </Button>
                     )}
                     {!needsQr && !needsPhoneConfirmation && (
-                        <div className="hidden items-center gap-2 text-sm font-medium text-green-700 sm:flex">
-                            <FontAwesomeIcon icon={faWhatsapp} />
+                        <div className="hidden items-center gap-2 text-sm panel-type-sm font-medium text-green-700 sm:flex">
+                            <PanelIcon icon={faWhatsapp} />
                             Sem atualização manual
                         </div>
                     )}

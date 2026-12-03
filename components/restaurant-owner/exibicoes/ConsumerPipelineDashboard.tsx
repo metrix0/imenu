@@ -165,21 +165,21 @@ export default function ConsumerPipelineDashboard({
 
                     <Card className={loading ? "opacity-60" : "opacity-100"}>
                         <div className="mb-4">
-                            <h3 className="text-lg font-semibold text-gray-900">
+                            <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 Cliques por origem
                             </h3>
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                 Usa utm_source; sem UTM, usa o domínio de referência.
                             </p>
                         </div>
 
                         {data.sources.length === 0 ? (
-                            <p className="rounded-xl bg-gray-50 p-4 text-center text-sm text-gray-500">
+                            <p className="rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                 Nenhum clique identificado no período.
                             </p>
                         ) : (
-                            <div className="overflow-hidden rounded-xl border border-gray-200">
-                                <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-4 bg-gray-50 px-4 py-3 text-xs font-medium text-gray-500">
+                            <div className="overflow-hidden rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard">
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-4 bg-gray-50 panel-bg-canvas px-4 py-3 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary">
                                     <span>Origem</span>
                                     <span className="text-right">Cliques</span>
                                     <span className="text-right">%</span>
@@ -189,20 +189,20 @@ export default function ConsumerPipelineDashboard({
                                     {data.sources.map((source) => (
                                         <div
                                             key={source.source}
-                                            className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 px-4 py-3 text-sm"
+                                            className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 px-4 py-3 text-sm panel-type-sm"
                                         >
                                             <div className="min-w-0">
-                                                <p className="truncate font-medium text-gray-800">
+                                                <p className="truncate font-medium text-gray-800 panel-text-primary">
                                                     {source.source}
                                                 </p>
-                                                <p className="text-xs text-gray-500">
+                                                <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                     {formatCount(source.uniqueConsumers)} consumidores únicos
                                                 </p>
                                             </div>
-                                            <span className="text-right font-semibold text-gray-900">
+                                            <span className="text-right font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 {formatCount(source.clicks)}
                                             </span>
-                                            <span className="min-w-12 text-right text-gray-500">
+                                            <span className="min-w-12 text-right text-gray-500 panel-text-secondary">
                                                 {totalClicks > 0
                                                     ? `${((source.clicks / totalClicks) * 100).toLocaleString(
                                                           "pt-BR",
@@ -219,7 +219,7 @@ export default function ConsumerPipelineDashboard({
                         )}
                     </Card>
 
-                    {error && <p className="text-sm text-red-600">{error}</p>}
+                    {error && <p className="text-sm panel-type-sm text-red-600">{error}</p>}
                 </>
             ) : null}
         </div>

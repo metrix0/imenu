@@ -18,12 +18,13 @@ import ListLoader from "@/components/ui/ListLoader";
 import Card from "@/components/ui/Card";
 import Dropdown from "@/components/ui/Dropdown";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faStar, faMoneyBillWave, faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import type { LoyaltyProgram, LoyaltyRewardSelection } from "@/lib/types/types";
+import { Star as LucideStar, Banknote as LucideBanknote, Trash2 as LucideTrash2, Plus as LucidePlus } from "lucide-react";
 
 // Tipos auxiliares para a UI
 type MenuItemOption = {
@@ -85,8 +86,8 @@ function LoyaltyCustomers({ restaurantId, goal }: { restaurantId: string; goal: 
 
     return (
         <section className="space-y-3">
-            <h2 className="text-lg font-semibold text-gray-900">Clientes com selos</h2>
-            {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : (
+            <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Clientes com selos</h2>
+            {error ? <p role="alert" className="text-sm panel-type-sm text-red-600">{error}</p> : (
                 <>
                     <DataTable
                         rows={rows}
@@ -101,15 +102,15 @@ function LoyaltyCustomers({ restaurantId, goal }: { restaurantId: string; goal: 
                                     <div className="flex items-center gap-3">
                                         <InitialsAvatar name={row.name} colorKey={row.customer_phone} />
                                         <div className="min-w-0">
-                                            <p className="font-medium text-gray-900">{row.name || "Sem nome"}</p>
-                                            <p className="mt-1 whitespace-nowrap text-gray-500">{formatPhone(row.customer_phone)}</p>
+                                            <p className="font-medium text-gray-900 panel-text-primary">{row.name || "Sem nome"}</p>
+                                            <p className="mt-1 whitespace-nowrap text-gray-500 panel-text-secondary">{formatPhone(row.customer_phone)}</p>
                                         </div>
                                     </div>
                                 ),
                             },
                             {
                                 key: "current", label: "Selos", className: "whitespace-nowrap",
-                                render: row => <span className="font-medium text-gray-900">{row.current_count}{goal > 0 ? ` / ${goal}` : ""}</span>,
+                                render: row => <span className="font-medium text-gray-900 panel-text-primary">{row.current_count}{goal > 0 ? ` / ${goal}` : ""}</span>,
                             },
                             {
                                 key: "last", label: "Último pedido", className: "whitespace-nowrap",
@@ -332,7 +333,7 @@ export default function FidelidadePage() {
             <fieldset disabled={!safeProgram.active} className="grid min-w-0 items-start gap-4 disabled:opacity-75 lg:grid-cols-3">
                 <Card className="min-w-0 space-y-4">
                     <div>
-                        <h2 className="text-lg font-semibold text-gray-900">Regras de pontuação</h2>
+                        <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Regras de pontuação</h2>
 
                     </div>
                     <Input
@@ -342,7 +343,7 @@ export default function FidelidadePage() {
                         max={100}
                         value={safeProgram.goal_count}
                         onChange={(e) => updateProgram({ goal_count: Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))) })}
-                        icon={<FontAwesomeIcon icon={faStar} className="text-gray-400" />}
+                        icon={<PanelIcon icon={LucideStar} className="text-gray-400" />}
                     />
                     <div>
                         <Input
@@ -351,16 +352,16 @@ export default function FidelidadePage() {
                             value={minOrderDisplay}
                             onChange={handleMoneyChange}
                             aria-describedby="loyalty-minimum-help"
-                            icon={<FontAwesomeIcon icon={faMoneyBillWave} className="text-gray-400" />}
+                            icon={<PanelIcon icon={LucideBanknote} className="text-gray-400" />}
                         />
-                        <p id="loyalty-minimum-help" className="mt-1 text-xs text-gray-500">
+                        <p id="loyalty-minimum-help" className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                             Com valor mínimo de R$ 0, qualquer pedido pontua.
                         </p>
                     </div>
                 </Card>
 
                 <Card className="min-w-0 space-y-4 lg:col-span-2">
-                    <h2 className="text-lg font-semibold text-gray-900">Recompensa</h2>
+                    <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Recompensa</h2>
                     {itemsLoading ? (
                         <div role="status" aria-label="Carregando itens" className="p-4">
                             <ListLoader lines={3} />
@@ -390,25 +391,25 @@ export default function FidelidadePage() {
                                                     type="button"
                                                     aria-label={`Remover ${menuItems.find(item => item.id === reward.item_id)?.name ?? "item de recompensa"}`}
                                                     onClick={() => saveRewards(rewards.filter((_, position) => position !== index))}
-                                                    className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition-colors hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+                                                    className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-400 transition-colors hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
-                                                    <FontAwesomeIcon icon={faTrash} className="text-xs" />
+                                                    <PanelIcon icon={LucideTrash2} className="text-xs panel-type-xs" />
                                                 </button>
                                             )}
                                         </div>
                                         {details && details.groups.length > 0 && (
                                             <div className="space-y-3">
-                                                <h3 className="text-sm font-semibold text-gray-900">Complementos inclusos</h3>
+                                                <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Complementos inclusos</h3>
                                                 {details.groups.map(group => (
-                                                    <fieldset key={group.id} className="min-w-0 rounded-lg border border-gray-200 bg-gray-50 p-3">
-                                                        <legend className={details.groups.length === 1 || /^complementos ad[i]?cionais$/i.test(group.name.trim()) ? "sr-only" : "px-1 text-sm font-medium text-gray-700"}>
+                                                    <fieldset key={group.id} className="min-w-0 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-3">
+                                                        <legend className={details.groups.length === 1 || /^complementos ad[i]?cionais$/i.test(group.name.trim()) ? "sr-only" : "px-1 text-sm panel-type-sm font-medium text-gray-700"}>
                                                             {group.name}
                                                         </legend>
                                                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                                             {group.subitems.map(sub => (
                                                                 <label
                                                                     key={sub.id}
-                                                                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors hover:bg-gray-50 has-checked:border-brand has-checked:bg-[#fff1ea] has-disabled:cursor-not-allowed"
+                                                                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-3 py-2 text-sm panel-type-sm text-gray-900 panel-text-primary transition-colors hover:bg-gray-50 has-checked:border-brand has-checked:bg-[#fff1ea] has-disabled:cursor-not-allowed"
                                                                 >
                                                                     <input
                                                                         type="checkbox"
@@ -438,9 +439,9 @@ export default function FidelidadePage() {
                                         type="button"
                                         aria-expanded={addingReward}
                                         onClick={() => setAddingReward(open => !open)}
-                                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-brand/30 py-3 text-sm font-medium text-brand transition-colors hover:bg-brand/5 disabled:cursor-not-allowed disabled:opacity-50"
+                                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg panel-radius-card border panel-control-border border-dashed border-brand/30 py-3 text-sm panel-type-sm font-medium text-brand panel-accent transition-colors hover:bg-brand/5 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                        <FontAwesomeIcon icon={faPlus} className="text-xs" />
+                                        <PanelIcon icon={LucidePlus} className="text-xs panel-type-xs" />
                                         Adicionar item de recompensa
                                     </button>
                                     {addingReward && (

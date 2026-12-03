@@ -6,7 +6,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Loader from "@/components/ui/Loader";
 import Textarea from "@/components/ui/Textarea";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import type {
     PizzaCatalogItem,
     PizzaSelection,
@@ -19,7 +19,8 @@ import {
     SAME_CATEGORY_PIZZA_ERROR,
 } from "@/lib/pizza/pricing";
 import { formatPrice, promotionPrice } from "@/lib/utils/formatPrice";
-import { icons } from "@/lib/utils/fontawesome";
+
+import { ChevronLeft as LucideChevronLeft, Search as LucideSearch, Minus as LucideMinus, Plus as LucidePlus, Check as LucideCheck } from "lucide-react";
 
 export type PanelOrderMenuItem = {
     id: string;
@@ -416,7 +417,6 @@ export default function PanelItemConfiguratorModal({
         });
     };
 
-
     if (flavorSearch) {
         const query = flavorSearchText.trim().toLocaleLowerCase("pt-BR");
         const candidates = catalog
@@ -452,35 +452,35 @@ export default function PanelItemConfiguratorModal({
 
         return (
             <div className="flex h-full min-h-0 flex-col bg-white">
-                <div className="shrink-0 border-b border-gray-100 px-4 py-4 md:px-6">
+                <div className="shrink-0 border-b border-gray-100 panel-border-standard px-4 py-4 md:px-6">
                     <button
                         type="button"
                         onClick={() => {
                             setFlavorSearch(false);
                             setFlavorSearchText("");
                         }}
-                        className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-gray-800"
+                        className="flex cursor-pointer items-center gap-2 text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary transition hover:text-gray-800"
                     >
-                        <FontAwesomeIcon icon={icons.faChevronLeft} />
+                        <PanelIcon icon={LucideChevronLeft} />
                         Voltar
                     </button>
 
                     <div className="mt-3">
-                        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+                        <p className="text-xs panel-type-xs font-medium uppercase tracking-wide text-gray-400">
                             Pizza
                         </p>
-                        <h2 className="mt-1 text-xl font-bold text-gray-900">
+                        <h2 className="mt-1 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                             Escolha o sabor {flavors.length + 1} de {flavorCount}
                         </h2>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             O preço final considera os sabores escolhidos e os complementos do primeiro sabor.
                         </p>
                     </div>
 
                     <div className="relative mt-4">
-                        <FontAwesomeIcon
-                            icon={icons.faMagnifyingGlass}
-                            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-400"
+                        <PanelIcon
+                            icon={LucideSearch}
+                            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm panel-type-sm text-gray-400"
                         />
                         <Input
                             inline
@@ -489,14 +489,14 @@ export default function PanelItemConfiguratorModal({
                                 setFlavorSearchText(event.target.value)
                             }
                             placeholder="Buscar sabores..."
-                            className="w-full rounded-xl border border-gray-200 bg-gray-50/60 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/10"
+                            className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50/60 py-3 pl-10 pr-4 text-sm panel-type-sm outline-none transition focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/10"
                         />
                     </div>
                 </div>
 
                 <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
                     {candidates.length === 0 ? (
-                        <div className="flex min-h-40 items-center justify-center text-sm text-gray-500">
+                        <div className="flex min-h-40 items-center justify-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Nenhum sabor disponível.
                         </div>
                     ) : (
@@ -520,30 +520,30 @@ export default function PanelItemConfiguratorModal({
                                     <img
                                         src={candidate.image_public_url || "/placeholders/item.png"}
                                         alt=""
-                                        className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                                        className="h-14 w-14 shrink-0 rounded-lg panel-radius-card object-cover"
                                         loading="lazy"
                                     />
                                     <div className="min-w-0 flex-1">
-                                        <p className="font-semibold text-gray-900">
+                                        <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                             {candidate.name}
                                         </p>
                                         {candidate.category?.name && (
-                                            <p className="mt-0.5 text-xs text-gray-500">
+                                            <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                 {candidate.category.name}
                                             </p>
                                         )}
                                         {error && (
-                                            <p className="mt-1 text-xs text-gray-500">
+                                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                 {error}
                                             </p>
                                         )}
                                     </div>
                                     {!error && (
                                         <div className="shrink-0 text-right">
-                                            <p className="text-xs text-gray-500">
+                                            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                 Preço final
                                             </p>
-                                            <p className="font-semibold text-gray-900">
+                                            <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 {formatPrice(price ?? candidate.price_cents)}
                                             </p>
                                         </div>
@@ -559,29 +559,29 @@ export default function PanelItemConfiguratorModal({
 
     return (
         <div className="flex h-full min-h-0 flex-col bg-white">
-                    <div className="shrink-0 border-b border-gray-100 px-4 py-4 md:px-6">
+                    <div className="shrink-0 border-b border-gray-100 panel-border-standard px-4 py-4 md:px-6">
                         <div className="mb-3">
                             <button
                                 type="button"
                                 onClick={onClose}
-                                className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-gray-800"
+                                className="flex cursor-pointer items-center gap-2 text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary transition hover:text-gray-800"
                             >
-                                <FontAwesomeIcon icon={icons.faChevronLeft} />
+                                <PanelIcon icon={LucideChevronLeft} />
                                 Voltar
                             </button>
                         </div>
-                        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+                        <p className="text-xs panel-type-xs font-medium uppercase tracking-wide text-gray-400">
                             Configurar item
                         </p>
-                        <h2 className="mt-1 pr-10 text-xl font-bold text-gray-900">
+                        <h2 className="mt-1 pr-10 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                             {item.name}
                         </h2>
                         {item.description && (
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                 {item.description}
                             </p>
                         )}
-                        <p className="mt-2 font-semibold text-gray-900">
+                        <p className="mt-2 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             {item.promotion && <span className="mr-2 font-normal text-gray-400 line-through">{formatPrice(unitPrice)}</span>}
                             {formatPrice(promotionalUnitPrice)}
                         </p>
@@ -596,11 +596,11 @@ export default function PanelItemConfiguratorModal({
                             <div className="space-y-5">
                                 {eligibleForPizza && (
                                     <section>
-                                        <div className="rounded-xl bg-gray-50 p-4">
-                                            <p className="font-semibold text-gray-900">
+                                        <div className="rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4">
+                                            <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 Sabores
                                             </p>
-                                            <p className="mt-1 text-xs text-gray-500">
+                                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                 Em quantos sabores você quer dividir?
                                             </p>
                                             <div className="mt-3 flex flex-wrap gap-2">
@@ -628,10 +628,10 @@ export default function PanelItemConfiguratorModal({
                                                             );
                                                             setPizzaError("");
                                                         }}
-                                                        className={`cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                                                        className={`cursor-pointer rounded-lg panel-radius-card border panel-control-border px-3 py-2 text-sm panel-type-sm font-medium transition ${
                                                             flavorCount === count
-                                                                ? "border-brand bg-brand text-white"
-                                                                : "border-gray-200 bg-white text-gray-700 hover:bg-gray-100"
+                                                                ? "border-brand bg-brand panel-primary-action text-white"
+                                                                : "border-gray-200 panel-border-standard bg-white text-gray-700 hover:bg-gray-100"
                                                         }`}
                                                     >
                                                         {count}{" "}
@@ -643,7 +643,7 @@ export default function PanelItemConfiguratorModal({
                                             </div>
 
                                             {flavorCount > 1 && (
-                                                <div className="mt-3 text-sm text-gray-600">
+                                                <div className="mt-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                                     <p>
                                                         {pizzaSettings.pricing_rule ===
                                                         "highest"
@@ -686,7 +686,7 @@ export default function PanelItemConfiguratorModal({
                                                                     ""
                                                                 );
                                                             }}
-                                                            className="mt-2 cursor-pointer text-sm font-medium text-brand hover:underline"
+                                                            className="mt-2 cursor-pointer text-sm panel-type-sm font-medium text-brand panel-accent hover:underline"
                                                         >
                                                             Remover último sabor
                                                         </button>
@@ -698,12 +698,12 @@ export default function PanelItemConfiguratorModal({
                                 )}
 
                                 {pizzaError && (
-                                    <p className="text-sm text-red-600">
+                                    <p className="text-sm panel-type-sm text-red-600">
                                         {pizzaError}
                                     </p>
                                 )}
                                 {quoteError && (
-                                    <p className="text-sm text-red-600">
+                                    <p className="text-sm panel-type-sm text-red-600">
                                         {quoteError}
                                     </p>
                                 )}
@@ -727,14 +727,14 @@ export default function PanelItemConfiguratorModal({
                                     return (
                                         <section
                                             key={group.id}
-                                            className="overflow-hidden rounded-xl border border-gray-200"
+                                            className="overflow-hidden rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard"
                                         >
-                                            <div className="flex items-start justify-between gap-3 bg-gray-50 px-4 py-3">
+                                            <div className="flex items-start justify-between gap-3 bg-gray-50 panel-bg-canvas px-4 py-3">
                                                 <div>
-                                                    <p className="font-semibold text-gray-800">
+                                                    <p className="font-semibold panel-weight-medium text-gray-800 panel-text-primary">
                                                         {group.name}
                                                     </p>
-                                                    <p className="mt-0.5 text-xs text-gray-500">
+                                                    <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                         {group.min_select > 1
                                                             ? group.min_select === group.max_select
                                                                 ? `Escolha ${group.min_select}`
@@ -748,7 +748,7 @@ export default function PanelItemConfiguratorModal({
                                                     </p>
                                                 </div>
                                                 {group.min_select > 0 && (
-                                                    <span className="rounded-full bg-white px-2 py-1 text-[11px] font-semibold text-gray-600">
+                                                    <span className="rounded-full bg-white px-2 py-1 text-[11px] font-semibold panel-weight-medium text-gray-600 panel-text-secondary">
                                                         OBRIGATÓRIO
                                                     </span>
                                                 )}
@@ -780,14 +780,14 @@ export default function PanelItemConfiguratorModal({
                                                                     className="flex items-center justify-between gap-4 px-4 py-3"
                                                                 >
                                                                     <div className="min-w-0">
-                                                                        <p className="text-sm font-medium text-gray-900">
+                                                                        <p className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">
                                                                             {
                                                                                 subitem.name
                                                                             }
                                                                         </p>
                                                                         {subitem.price_cents >
                                                                             0 && (
-                                                                            <p className="mt-0.5 text-xs text-gray-500">
+                                                                            <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                                                 +{" "}
                                                                                 {formatPrice(
                                                                                     subitem.price_cents
@@ -795,7 +795,7 @@ export default function PanelItemConfiguratorModal({
                                                                             </p>
                                                                         )}
                                                                     </div>
-                                                                    <div className="flex shrink-0 items-center gap-2 rounded-lg border border-gray-200 bg-white p-1">
+                                                                    <div className="flex shrink-0 items-center gap-2 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-1">
                                                                         <button
                                                                             type="button"
                                                                             disabled={
@@ -809,15 +809,15 @@ export default function PanelItemConfiguratorModal({
                                                                                     -1
                                                                                 )
                                                                             }
-                                                                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 disabled:cursor-default disabled:opacity-30"
+                                                                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary hover:bg-gray-100 disabled:cursor-default disabled:opacity-30"
                                                                         >
-                                                                            <FontAwesomeIcon
+                                                                            <PanelIcon
                                                                                 icon={
-                                                                                    icons.faMinus
+                                                                                    LucideMinus
                                                                                 }
                                                                             />
                                                                         </button>
-                                                                        <span className="min-w-5 text-center text-sm font-semibold">
+                                                                        <span className="min-w-5 text-center text-sm panel-type-sm font-semibold panel-weight-medium">
                                                                             {
                                                                                 quantity
                                                                             }
@@ -835,11 +835,11 @@ export default function PanelItemConfiguratorModal({
                                                                                     1
                                                                                 )
                                                                             }
-                                                                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-brand hover:bg-gray-100 disabled:cursor-default disabled:opacity-30"
+                                                                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md panel-control-radius text-brand panel-accent hover:bg-gray-100 disabled:cursor-default disabled:opacity-30"
                                                                         >
-                                                                            <FontAwesomeIcon
+                                                                            <PanelIcon
                                                                                 icon={
-                                                                                    icons.faPlus
+                                                                                    LucidePlus
                                                                                 }
                                                                             />
                                                                         </button>
@@ -866,14 +866,14 @@ export default function PanelItemConfiguratorModal({
                                                                 className="flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left transition hover:bg-gray-50"
                                                             >
                                                                 <div>
-                                                                    <p className="text-sm font-medium text-gray-900">
+                                                                    <p className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">
                                                                         {
                                                                             subitem.name
                                                                         }
                                                                     </p>
                                                                     {subitem.price_cents >
                                                                         0 && (
-                                                                        <p className="mt-0.5 text-xs text-gray-500">
+                                                                        <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                                             +{" "}
                                                                             {formatPrice(
                                                                                 subitem.price_cents
@@ -882,18 +882,18 @@ export default function PanelItemConfiguratorModal({
                                                                     )}
                                                                 </div>
                                                                 <span
-                                                                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${
+                                                                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border panel-control-border ${
                                                                         isSelected
-                                                                            ? "border-brand bg-brand text-white"
-                                                                            : "border-gray-300 bg-gray-100 text-gray-400"
+                                                                            ? "border-brand bg-brand panel-primary-action text-white"
+                                                                            : "border-gray-300 panel-border-standard bg-gray-100 panel-bg-soft text-gray-400"
                                                                     }`}
                                                                 >
                                                                     {single ? (
-                                                                        <FontAwesomeIcon
+                                                                        <PanelIcon
                                                                             icon={
-                                                                                icons.faCheck
+                                                                                LucideCheck
                                                                             }
-                                                                            className="text-xs"
+                                                                            className="text-xs panel-type-xs"
                                                                         />
                                                                     ) : isSelected ? (
                                                                         "–"
@@ -910,7 +910,7 @@ export default function PanelItemConfiguratorModal({
                                 })}
 
                                 <div>
-                                    <label className="mb-1.5 block text-xs font-medium text-gray-800">
+                                    <label className="mb-1.5 block text-xs panel-type-xs font-medium text-gray-800 panel-text-primary">
                                         Observação
                                     </label>
                                     <Textarea
@@ -922,12 +922,12 @@ export default function PanelItemConfiguratorModal({
                                         }
                                         rows={3}
                                         placeholder="Ex: tirar cebola..."
-                                        className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
+                                        className="w-full resize-none rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard px-4 py-3 text-sm panel-type-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                     />
                                 </div>
 
                                 {missingRequired && (
-                                    <p className="text-sm font-medium text-warning">
+                                    <p className="text-sm panel-type-sm font-medium text-warning">
                                         Preencha as opções obrigatórias.
                                     </p>
                                 )}
@@ -935,9 +935,9 @@ export default function PanelItemConfiguratorModal({
                         )}
                     </div>
 
-                    <div className="shrink-0 border-t border-gray-200 bg-white px-4 py-4 md:px-6">
+                    <div className="shrink-0 border-t border-gray-200 panel-border-standard bg-white px-4 py-4 md:px-6">
                         <div className="flex items-center gap-3">
-                            <div className="flex shrink-0 items-center gap-2 rounded-xl border border-gray-200 p-1 md:ml-auto">
+                            <div className="flex shrink-0 items-center gap-2 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-1 md:ml-auto">
                                 <button
                                     type="button"
                                     onClick={() =>
@@ -945,11 +945,11 @@ export default function PanelItemConfiguratorModal({
                                             Math.max(1, current - 1)
                                         )
                                     }
-                                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
+                                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-500 panel-text-secondary hover:bg-gray-100"
                                 >
-                                    <FontAwesomeIcon icon={icons.faMinus} />
+                                    <PanelIcon icon={LucideMinus} />
                                 </button>
-                                <span className="min-w-6 text-center font-semibold">
+                                <span className="min-w-6 text-center font-semibold panel-weight-medium">
                                     {qty}
                                 </span>
                                 <button
@@ -959,9 +959,9 @@ export default function PanelItemConfiguratorModal({
                                             Math.min(99, current + 1)
                                         )
                                     }
-                                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-brand hover:bg-gray-100"
+                                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-brand panel-accent hover:bg-gray-100"
                                 >
-                                    <FontAwesomeIcon icon={icons.faPlus} />
+                                    <PanelIcon icon={LucidePlus} />
                                 </button>
                             </div>
 

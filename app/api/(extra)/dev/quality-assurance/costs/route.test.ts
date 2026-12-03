@@ -7,6 +7,8 @@ test("attributes identical models to distinct features without double counting s
     const originalFetch = global.fetch, originalKey = process.env.OPENAI_ADMIN_KEY;
     process.env.OPENAI_ADMIN_KEY = "test-admin";
     const yesterday = Math.floor(Date.now() / 86400000) * 86400 - 86400;
+    const endDate = new Date(yesterday * 1000).toISOString().slice(0, 10);
+    const startDate = new Date((yesterday - 6 * 86400) * 1000).toISOString().slice(0, 10);
     global.fetch = jest.fn(async (input: string | URL) => {
         const url = new URL(String(input));
         if (url.pathname.endsWith("/projects")) return Response.json({ data: [{ id: "proj" }], has_more: false });
@@ -20,9 +22,11 @@ test("attributes identical models to distinct features without double counting s
         ] }] });
     }) as typeof fetch;
     try {
-        const payload = await (await GET(new Request("https://localhost/api/dev/quality-assurance/costs"))).json();
+        const payload = await (await GET(new Request(`https://localhost/api/dev/quality-assurance/costs?startDate=${startDate}&endDate=${endDate}`))).json();
         expect(payload.status).toBe("ok");
         expect(payload.totalUsd).toBe(12);
+        expect(payload.period.days).toBe(7);
+        expect(payload.averageDailyUsd).toBeCloseTo(12 / 7);
         expect(payload.breakdown).toEqual(expect.arrayContaining([
             expect.objectContaining({ label: "OpenAI · Assistente IA — Chat", usd: 3 }),
             expect.objectContaining({ label: "OpenAI · Suporte Chatbot IA — Chat e visão de imagens", usd: 4 }),
@@ -31,6 +35,11 @@ test("attributes identical models to distinct features without double counting s
         expect(payload.features.map((f: { id: string; dailyUsd: number[] }) => [f.id, f.dailyUsd.at(-1)])).toEqual(expect.arrayContaining([
             ["Assistente IA — Chat", 3], ["Suporte Chatbot IA — Chat e visão de imagens", 4], ["Sem atribuição", 5],
         ]));
+        const shorter = await (await GET(new Request(`https://localhost/api/dev/quality-assurance/costs?startDate=${endDate}&endDate=${endDate}`))).json();
+        expect(shorter.period.days).toBe(1);
+        expect(shorter.totalUsd).toBe(12);
+        expect(shorter.averageDailyUsd).toBe(12);
+        expect(shorter.daily).toHaveLength(1);
     } finally {
         global.fetch = originalFetch;
         if (originalKey === undefined) delete process.env.OPENAI_ADMIN_KEY;

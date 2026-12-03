@@ -206,7 +206,7 @@ export default function CategoryCombinationSelector({
     if (error && !data) {
         return (
             <Card className="mt-4 border-red-200 bg-red-50">
-                <p className="text-center text-sm text-red-600">{error}</p>
+                <p className="text-center text-sm panel-type-sm text-red-600">{error}</p>
             </Card>
         );
     }
@@ -253,16 +253,16 @@ export default function CategoryCombinationSelector({
     return (
         <Card className="mt-4">
             <div className="mb-5">
-                <h3 className="text-lg font-bold text-gray-900">
+                <h3 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     Taxa de combinação de categorias
                 </h3>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Monte dois grupos. A taxa mostra quantos pedidos concluídos continham pelo menos uma categoria do Grupo 1 e uma do Grupo 2.
                 </p>
             </div>
 
             {data.categories.length < 2 ? (
-                <p className="rounded-xl bg-gray-50 p-4 text-center text-sm text-gray-500">
+                <p className="rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     São necessárias pelo menos duas categorias com pedidos no período.
                 </p>
             ) : (
@@ -273,20 +273,20 @@ export default function CategoryCombinationSelector({
                             return (
                                 <div
                                     key={groupNumber}
-                                    className="rounded-2xl border border-gray-200 bg-gray-50/60 p-4"
+                                    className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50/60 p-4"
                                 >
                                     <div className="mb-3 flex items-center justify-between gap-3">
                                         <div>
-                                            <p className="font-semibold text-gray-900">
+                                            <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 Grupo {groupNumber}
                                             </p>
-                                            <p className="text-xs text-gray-500">
+                                            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                 {selected.length > 0
                                                     ? selected.map(categoryName).join(" + ")
                                                     : "Selecione ao menos uma categoria"}
                                             </p>
                                         </div>
-                                        <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-gray-500 shadow-sm">
+                                        <span className="rounded-full bg-white px-2.5 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-gray-500 panel-text-secondary shadow-sm panel-surface-shadow">
                                             {selected.length}
                                         </span>
                                     </div>
@@ -309,14 +309,14 @@ export default function CategoryCombinationSelector({
                                                             category.id
                                                         )
                                                     }
-                                                    className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                                                    className={`cursor-pointer rounded-full border panel-control-border px-3 py-1.5 text-xs panel-type-xs font-medium transition ${
                                                         active
                                                             ? groupNumber === 1
-                                                                ? "border-brand bg-brand text-white"
+                                                                ? "border-brand bg-brand panel-primary-action text-white"
                                                                 : "border-gray-900 bg-gray-900 text-white"
                                                             : inOtherGroup
-                                                              ? "border-gray-200 bg-white text-gray-400"
-                                                              : "border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900"
+                                                              ? "border-gray-200 panel-border-standard bg-white text-gray-400"
+                                                              : "border-gray-200 panel-border-standard bg-white text-gray-600 panel-text-secondary hover:border-gray-300 hover:text-gray-900"
                                                     }`}
                                                 >
                                                     {category.name}
@@ -331,10 +331,10 @@ export default function CategoryCombinationSelector({
 
                     <div>
                         <div className="mb-2 text-center">
-                            <p className="text-3xl font-bold text-gray-900">
+                            <p className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                 {hasSelection ? formatPercent(result.rate) : "—"}
                             </p>
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                 {hasSelection
                                     ? `${result.matchedOrders.toLocaleString("pt-BR")} de ${data.totalOrders.toLocaleString("pt-BR")} pedidos concluídos`
                                     : "Selecione categorias nos dois grupos"}
@@ -344,7 +344,7 @@ export default function CategoryCombinationSelector({
                             {hasSelection && data.totalOrders > 0 ? (
                                 <Doughnut data={chartData} options={chartOptions} />
                             ) : (
-                                <div className="flex h-full items-center justify-center text-center text-sm text-gray-400">
+                                <div className="flex h-full items-center justify-center text-center text-sm panel-type-sm text-gray-400">
                                     Selecione ao menos uma categoria em cada grupo.
                                 </div>
                             )}
@@ -353,7 +353,7 @@ export default function CategoryCombinationSelector({
                 </div>
             )}
 
-            {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+            {error && <p className="mt-3 text-sm panel-type-sm text-red-600">{error}</p>}
         </Card>
     );
 }

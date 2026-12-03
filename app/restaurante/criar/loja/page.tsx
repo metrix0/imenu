@@ -228,13 +228,13 @@ export default function LojaPage() {
         <main className="flex min-h-screen flex-col items-center bg-white px-4 pb-32 pt-4 sm:px-6">
             <div className="mt-4 w-full max-w-4xl">
                 <div className="mb-8 text-center sm:text-left">
-                    <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-brand">
+                    <p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">
                         Etapa 3/4
                     </p>
-                    <h1 className="text-3xl font-bold text-gray-900">
+                    <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Defina sua Loja
                     </h1>
-                    <p className="mt-1 text-gray-500">
+                    <p className="mt-1 text-gray-500 panel-text-secondary">
                         Defina como sua loja aparece e as formas de pagamento.
                     </p>
                 </div>
@@ -263,20 +263,20 @@ export default function LojaPage() {
                                 )
                             }
                         />
-                        <p className="mt-1 text-xs text-gray-500">
+                        <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                             Usado para suporte e casos de emergência.
                         </p>
                     </div>
                 )}
             </div>
 
-            <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white p-4">
+            <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4">
                 <div className="mx-auto flex max-w-4xl items-center justify-between">
                     <button
                         onClick={() =>
                             router.push("/restaurante/criar/disponibilidade")
                         }
-                        className="cursor-pointer text-[13px] font-medium text-brand"
+                        className="cursor-pointer text-[13px] font-medium text-brand panel-accent"
                     >
                         Voltar
                     </button>
@@ -285,7 +285,7 @@ export default function LojaPage() {
                             type="button"
                             onClick={skipOnboardingStep}
                             disabled={saving || skipping}
-                            className="cursor-pointer text-[13px] font-medium text-gray-500 transition-colors hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
+                            className="cursor-pointer text-[13px] font-medium text-gray-500 panel-text-secondary transition-colors hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {skipping ? "Pulando..." : "Pular"}
                         </button>

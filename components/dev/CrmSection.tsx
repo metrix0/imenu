@@ -116,7 +116,7 @@ export function CrmList({ search = "", plan = "all", activity, title, range, sho
     const showFeedback = showBlast && activity === "churned_plus";
     return <section className={styles.tableSection} aria-label={title}>
         {title && <h2>{title}</h2>}
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         <div className={`${styles.crmTable} ${showBlast ? styles.churnBlastTable : ""} ${showFeedback ? styles.churnFeedbackTable : ""}`}>
             <PagedTable pageSize={10} data={data} loading={loading} rowKey={r => r.id} onPage={setPage}
                 onRowClick={openProfile} sortKey={sort?.key} sortDirection={sort?.direction} onSort={onSort} columns={[
@@ -133,7 +133,7 @@ export function CrmList({ search = "", plan = "all", activity, title, range, sho
                     key: "last_message", label: "Última mensagem", sortable: true,
                     render: r => r.last_message ? (
                         <Tooltip text={r.last_message_at ? formatDateTime(r.last_message_at) : ""} parentClassName="max-w-full" role="tooltip">
-                            <span className="block truncate text-gray-600">{r.last_message}</span>
+                            <span className="block truncate text-gray-600 panel-text-secondary">{r.last_message}</span>
                         </Tooltip>
                     ) : "—",
                 },
@@ -147,7 +147,7 @@ export function CrmList({ search = "", plan = "all", activity, title, range, sho
                     header: <BlastColumnHeader label="7d Blast" detail="WhatsApp de feedback previsto para 7 dias antes de terminar o primeiro mês pago do Plus. O traço indica ausência de registro para esse vencimento." />,
                     render: (row: CrmRow) => <BlastStatusBadge status={row.feedback_blast_status} timestamp={row.feedback_blast_at} error={row.feedback_blast_error} feedback />,
                 }] : []),
-                { key: "open", label: "", render: r => <button type="button" title="Ver detalhes" aria-label={`Ver detalhes de ${r.name}`} onClick={e => { e.stopPropagation(); openProfile(r); }} className="cursor-pointer rounded-md p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-brand"><Eye size={16} aria-hidden="true" /></button> },
+                { key: "open", label: "", render: r => <button type="button" title="Ver detalhes" aria-label={`Ver detalhes de ${r.name}`} onClick={e => { e.stopPropagation(); openProfile(r); }} className="cursor-pointer rounded-md panel-control-radius p-2 text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-brand"><Eye size={16} aria-hidden="true" /></button> },
             ]} />
         </div>
     </section>;

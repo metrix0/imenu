@@ -186,7 +186,7 @@ test.each([
     const feedback = activity === "churned_plus";
     expect(listArgs).toHaveLength((hasPeriod ? 7 : 5) + Number(feedback));
     const [templates, patterns] = listArgs.slice(hasPeriod ? 5 : 3);
-    const expectedCopy = feedback ? [message, "atendimento exclusivo", "chegou ao fim"] : [message];
+    const expectedCopy = feedback ? ["vence amanhã!", "venceu!", "atendimento exclusivo do Plus", "chegou ao fim"] : [message];
     for (const copy of expectedCopy) {
         expect(templates).toContainEqual(expect.stringContaining(copy));
         expect(patterns).toContainEqual(expect.stringContaining(copy));
@@ -200,7 +200,8 @@ test.each([
         ]);
         expect(listSql).toContain("feedback_blast.status AS feedback_blast_status");
         expect(listSql).toContain("campaign.sender = 'support' AND campaign.message = ANY($8::text[])");
-        expect(listSql).toContain("(churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 7");
+        expect(listSql).toContain("campaign.created_at <= churn.event_at");
+        expect(listSql).not.toContain("(churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 7");
         expect(listSql).toContain("'support:bulk:support:'");
     } else {
         expect(listSql).not.toContain("feedback_blast");

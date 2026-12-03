@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { downloadPublicMenuPhoto } from "@/lib/menu/readPublicMenuLink";
 import { importMenuPhotos, importScannedProductPhoto } from "./importMenuPhotos";
+import { menuImageVariantPath } from "./itemImages";
 import { menuPhotoPdfParts } from "./menuPhotoPdf";
 
 jest.mock("@/lib/database/supabaseServerClient", () => ({ createSupabaseServerClient: jest.fn() }));
@@ -39,15 +40,20 @@ it("stores a normalized WebP photo once for products sharing the source image", 
 
     expect(downloadPublicMenuPhoto).toHaveBeenCalledTimes(1);
     expect(downloadPublicMenuPhoto).toHaveBeenCalledWith("https://images.example.test/large.jpg", expect.any(AbortSignal));
-    expect(upload).toHaveBeenCalledTimes(1);
-    const [key, bytes, options] = upload.mock.calls[0];
-    expect(key).toMatch(/^menu-images\/test-restaurant\/[0-9a-f]{64}\.webp$/);
-    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 500, height: 333 });
+    expect(upload).toHaveBeenCalledTimes(3);
+    const [key, bytes, options] = upload.mock.calls[2];
+    expect(key).toMatch(/^menu-images\/test-restaurant\/[0-9a-f]{64}-v3\.webp$/);
+    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 533, height: 533 });
     expect(options).toMatchObject({ contentType: "image/webp", upsert: false });
+    for (const size of [160, 480] as const) {
+        const variant = upload.mock.calls.find(([path]) => path === menuImageVariantPath(key, size));
+        expect(variant).toBeDefined();
+        expect(await sharp(variant![1]).metadata()).toMatchObject({ width: size, height: size, format: "webp" });
+    }
     expect(items.map(product => product.image_path)).toEqual([key, key, null, null, null]);
 });
 
-it.each(["image/jpeg", "application/pdf"])("stores the whole %s as the product photo", async mimeType => {
+it.each(["image/jpeg", "application/pdf"])("stores the centered square of %s as the product photo", async mimeType => {
     const jpeg = await sharp({ create: { width: 900, height: 600, channels: 3, background: "#802808" } })
         .jpeg().toBuffer();
     const { before, after } = menuPhotoPdfParts(900, 600, jpeg.length);
@@ -56,11 +62,11 @@ it.each(["image/jpeg", "application/pdf"])("stores the whole %s as the product p
 
     const path = await importScannedProductPhoto("test-restaurant", source, mimeType);
 
-    expect(path).toMatch(/^menu-images\/test-restaurant\/[0-9a-f]{64}\.webp$/);
-    expect(upload).toHaveBeenCalledTimes(1);
-    const [key, bytes] = upload.mock.calls[0];
+    expect(path).toMatch(/^menu-images\/test-restaurant\/[0-9a-f]{64}-v3\.webp$/);
+    expect(upload).toHaveBeenCalledTimes(3);
+    const [key, bytes] = upload.mock.calls[2];
     expect(key).toBe(path);
-    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 500, height: 333 });
+    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: mimeType === "application/pdf" ? 532 : 533, height: mimeType === "application/pdf" ? 532 : 533 });
 });
 
 it("keeps an item without a corrupt photo and reuses an existing identical photo", async () => {
@@ -76,7 +82,7 @@ it("keeps an item without a corrupt photo and reuses an existing identical photo
         photo("suco.jpg", ["Suco"]),
     ]);
 
-    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload).toHaveBeenCalledTimes(3);
     expect(items[0].image_path).toBeNull();
-    expect(items[1].image_path).toBe(upload.mock.calls[0][0]);
+    expect(items[1].image_path).toBe(upload.mock.calls[2][0]);
 });

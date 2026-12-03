@@ -2,17 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faArrowLeft,
-    faCheck,
-    faLock,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { supabase } from "@/lib/database/supabaseClient";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import Loader from "@/components/ui/Loader";
+import { Lock as LucideLock, Check as LucideCheck, ArrowLeft as LucideArrowLeft } from "lucide-react";
 
 type Message = {
     type: "error" | "success";
@@ -156,7 +153,7 @@ export default function NovaSenhaPage() {
 
     if (checkingSession) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-gray-50">
+            <div className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas">
                 <Loader />
             </div>
         );
@@ -166,17 +163,17 @@ export default function NovaSenhaPage() {
         <div className="w-full max-w-2xl">
             <Card className="w-full max-w-2xl">
                 <div className="mb-6">
-                    <h1 className="text-2xl font-medium text-gray-900">
+                    <h1 className="text-2xl panel-type-2xl font-medium text-gray-900 panel-text-primary">
                         Alterar Senha
                     </h1>
-                    <p className="mt-2 text-sm text-gray-500">
+                    <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         Defina uma nova senha segura para sua conta.
                     </p>
                 </div>
 
                 {message && (
                     <div
-                        className={`mb-6 rounded-md border p-3 text-sm ${
+                        className={`mb-6 rounded-md panel-control-radius border panel-control-border p-3 text-sm panel-type-sm ${
                             message.type === "success"
                                 ? "border-green-200 bg-green-50 text-green-800"
                                 : "border-red-200 bg-red-50 text-red-800"
@@ -196,7 +193,7 @@ export default function NovaSenhaPage() {
                         onChange={(event) =>
                             setNewPassword(event.target.value)
                         }
-                        icon={<FontAwesomeIcon icon={faLock} />}
+                        icon={<PanelIcon icon={LucideLock} />}
                         required
                         disabled={!sessionValid}
                     />
@@ -210,7 +207,7 @@ export default function NovaSenhaPage() {
                         onChange={(event) =>
                             setConfirmPassword(event.target.value)
                         }
-                        icon={<FontAwesomeIcon icon={faCheck} />}
+                        icon={<PanelIcon icon={LucideCheck} />}
                         required
                         disabled={!sessionValid}
                     />
@@ -234,8 +231,8 @@ export default function NovaSenhaPage() {
                                 router.push("/restaurante/login")
                             }
                         >
-                            <FontAwesomeIcon
-                                icon={faArrowLeft}
+                            <PanelIcon
+                                icon={LucideArrowLeft}
                                 className="mr-2"
                             />
                             Voltar para o Login

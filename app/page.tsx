@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ChevronDown, Crown, ExternalLink, Info } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Crown, ExternalLink, FileText, Image as ImageIcon, Info, Link2, ScanLine, ShoppingBag, Sparkles } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faArrowRight,
@@ -22,6 +22,8 @@ import SupportButton, {
 import BestSellers from "@/components/landing/BestSellers";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import SignupConfirmationHandler from "@/components/auth/SignupConfirmationHandler";
+import { useLandingExperiment } from "@/lib/analytics/useLandingExperiment";
+import { LANDING_EXPERIMENT } from "@/lib/analytics/landingExperiment";
 import "@/app/reveal.css";
 
 const LOGOS = [
@@ -124,6 +126,62 @@ const RESOURCE_SECTIONS: readonly { title: string; imenu?: string; competitor?: 
     },
 ];
 
+const LANDING_AI_FEATURES = [
+    { id: "scan", title: "Scan de Cardápio com IA", description: "Transforme fotos, PDFs e links no seu cardápio digital em segundos.", icon: ScanLine },
+    ...IA_PLUS_BENEFITS.filter(benefit => benefit.id === "assistant" || benefit.id === "sales" || benefit.id === "whatsapp_ai").map(benefit => ({
+        ...benefit,
+        description: benefit.id === "assistant"
+            ? "Crie fotos, melhore descrições e organize qualquer configuração com IA."
+            : benefit.id === "sales"
+                ? "Analise suas vendas e receba recomendações com aplicação automática."
+                : "Responda dúvidas e finalize pedidos automaticamente pelo WhatsApp com IA.",
+    })),
+] as const;
+
+function LandingAiIllustration({ feature }: { feature: string }) {
+    const tile = "flex size-9 items-center justify-center rounded-lg border border-white/90 bg-white text-brand shadow-sm";
+    const panel = "rounded-xl border border-[#eadfd9] bg-white p-3 shadow-[0_8px_22px_-12px_rgba(100,45,20,0.28)]";
+    return (
+        <div aria-hidden="true" className="relative flex h-44 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#fff0e7] via-[#fff8f4] to-[#ffe1cf] px-3">
+            {feature === "scan" ? (
+                <div className="flex w-full max-w-64 items-center justify-center gap-3">
+                    <div className="grid shrink-0 grid-cols-1 gap-1.5">
+                        <span className={tile}><ImageIcon size={18} /></span>
+                        <span className={tile}><FileText size={18} /></span>
+                        <span className={tile}><Link2 size={18} /></span>
+                    </div>
+                    <ArrowRight size={21} className="shrink-0 text-brand" />
+                    <div className={panel + " w-36 min-w-0"}>
+                        <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-gray-800"><Check size={13} className="text-green" /> Cardápio</div>
+                        {[0, 1, 2].map(i => <div key={i} className="mb-1.5 flex items-center gap-1.5 last:mb-0"><span className="size-5 shrink-0 rounded bg-[#ffe2d2]" /><span className="h-1.5 flex-1 rounded-full bg-gray-200" /><span className="h-1.5 w-4 rounded-full bg-brand/40" /></div>)}
+                    </div>
+                </div>
+            ) : feature === "assistant" ? (
+                <div className="w-full max-w-60 space-y-2">
+                    <div className="ml-5 rounded-xl rounded-br-sm bg-brand px-3 py-2 text-xs leading-4 font-medium text-white">Melhore a descrição da pizza</div>
+                    <div className={panel + " mr-4 flex items-center gap-2"}>
+                        <Image src="/images/menu-examples/pizza-de-exemplo.webp" alt="" width={48} height={48} className="size-12 shrink-0 rounded-lg object-cover" />
+                        <div className="min-w-0"><div className="mb-1 flex items-center gap-1 text-xs font-bold text-brand"><Sparkles size={13} /> Sugestão IA</div><p className="text-[11px] leading-4 text-gray-700">Massa crocante e queijo derretido...</p></div>
+                    </div>
+                </div>
+            ) : feature === "sales" ? (
+                <div className={panel + " w-full max-w-52"}>
+                    <div className="mb-2 flex items-center gap-2 text-xs font-bold text-gray-800"><span className="text-brand"><Sparkles size={15} /></span> Oportunidades de venda</div>
+                    <div className="space-y-2">
+                        {["Melhorar fotos", "Criar combos", "Revisar preços"].map((label, i) => <div key={label} className="flex items-center gap-2 rounded-md bg-[#fff6f0] px-2 py-1.5"><span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-bold text-brand">{i + 1}</span><span className="text-xs font-medium text-gray-700">{label}</span></div>)}
+                    </div>
+                </div>
+            ) : (
+                <div className="w-full max-w-60 space-y-2">
+                    <div className="mr-5 rounded-xl rounded-bl-sm bg-white px-3 py-2 text-xs text-gray-800 shadow-sm">Quero uma pizza de calabresa!</div>
+                    <div className="ml-6 rounded-xl rounded-br-sm bg-[#dcfce7] px-3 py-2 text-xs leading-4 text-[#166534]">Claro! Qual tamanho você prefere?</div>
+                    <div className={panel + " mx-auto flex w-fit items-center gap-2 !px-3 !py-2 text-xs font-semibold text-gray-700"}><ShoppingBag size={16} className="text-green" /> Pedido pelo WhatsApp <Check size={13} className="text-green" /></div>
+                </div>
+            )}
+        </div>
+    );
+}
+
 const FREE_PLAN_FEATURES = [
     "Cardápio digital completo",
     "Pedidos delivery ilimitados",
@@ -215,6 +273,7 @@ function ResourceCompetitorValue({ value }: { value?: string }) {
 export default function LandingPage() {
     const router = useRouter();
     const supportBtnRef = useRef<SupportButtonRef>(null);
+    const { variant: heroVariant, attach: heroExperimentRef } = useLandingExperiment();
     const [selected, setSelected] = useState(1);
     const [autoRotate, setAutoRotate] = useState(true);
     const [loading, setLoading] = useState(true);
@@ -383,7 +442,7 @@ export default function LandingPage() {
                         <Button
                             onClick={() => router.push("/restaurante/registrar")}
                         >
-                            Registrar Grátis
+                            {LANDING_EXPERIMENT.variants[heroVariant]}
                         </Button>
                     </div>
                 </nav>
@@ -404,11 +463,19 @@ export default function LandingPage() {
                         </div>
                     </div>
 
-                    <h1 className="mt-6 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]">
+                    {heroVariant === "B" ? (
+                    <h1 ref={heroExperimentRef} className="mt-6 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]" style={{ containerType: "inline-size" }}>
+                        {LANDING_EXPERIMENT.headlines.B[0]}
+                        <br />
+                        <span className="text-brand" style={{ fontSize: "min(0.85em, 7.5cqw)" }}>{LANDING_EXPERIMENT.headlines.B[1]}</span>
+                    </h1>
+                    ) : (
+                    <h1 ref={heroExperimentRef} className="mt-6 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]">
                         O novo Cardápio Digital
                         <br />
                         <span className="text-brand">100% Gratuito</span>
                     </h1>
+                    )}
                     <h2 className="mt-4 leading-normal text-gray-500 md:mt-0 md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
                         Cardápio digital para Restaurantes e Delivery. Pronto em 3
                         minutos com{" "}
@@ -432,20 +499,21 @@ export default function LandingPage() {
                     </div>
 
                     <div className="mt-6 flex flex-col items-center md:items-start min-[1400px]:mt-8 2xl:mt-9">
-                        <div className="flex flex-row flex-nowrap items-center justify-center gap-4 md:justify-start min-[1400px]:gap-5 2xl:gap-6">
+                        <div className={`flex flex-row flex-nowrap items-center justify-center md:justify-start min-[1400px]:gap-5 2xl:gap-6 ${heroVariant === "B" ? "gap-2 lg:gap-4" : "gap-4"}`}>
                             <Button
                                 onClick={() => router.push("/restaurante/registrar")}
-                                className={LANDING_HERO_PRIMARY_BUTTON}
+                                className={heroVariant === "B" ? LANDING_HERO_PRIMARY_BUTTON.replace("!px-6", "!px-3 lg:!px-6") : LANDING_HERO_PRIMARY_BUTTON}
                             >
-                                Registrar Grátis
+                                {LANDING_EXPERIMENT.variants[heroVariant]}
                             </Button>
                             <div className="relative">
                                 <Button
                                     variant="secondary"
                                     onClick={handlePanelLogin}
-                                    className={LANDING_HERO_SECONDARY_BUTTON}
+                                    className={heroVariant === "B" ? LANDING_HERO_SECONDARY_BUTTON.replace("!px-6", "!px-3 lg:!px-6") : LANDING_HERO_SECONDARY_BUTTON}
+                                    aria-label="Entrar no Painel"
                                 >
-                                    Entrar no Painel
+                                    {heroVariant === "B" ? <><span className="lg:hidden">Entrar</span><span className="hidden lg:inline">Entrar no Painel</span></> : "Entrar no Painel"}
                                 </Button>
                                 <PanelShortcutPrompt
                                     open={showPanelShortcutPrompt}
@@ -482,6 +550,31 @@ export default function LandingPage() {
                     </div>
                 </div>
             </section>
+
+            {heroVariant === "B" && (
+                <section aria-labelledby="landing-ai-heading" className="bg-[#f7f8fa] px-6 py-14 md:px-20 md:py-16 min-[1400px]:px-24 2xl:px-32">
+                    <div className="mx-auto max-w-6xl min-[1400px]:max-w-7xl">
+                        <h2 id="landing-ai-heading" className="mb-8 text-center text-3xl font-bold text-brand md:mb-10 md:text-4xl min-[1400px]:text-[2.75rem] 2xl:text-[3.2rem]">
+                            O poder da IA <span className="text-text">no seu restaurante</span>
+                        </h2>
+                        <div className="grid gap-4 sm:grid-cols-2 min-[1400px]:gap-5">
+                            {LANDING_AI_FEATURES.map(feature => {
+                                const Icon = feature.icon;
+                                return (
+                                    <article key={feature.id} className="grid min-w-0 gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-[0_8px_24px_-16px_rgba(0,0,0,0.18)] sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-center">
+                                        <LandingAiIllustration feature={feature.id} />
+                                        <div className="min-w-0 px-1 pb-1 xl:px-0">
+                                            <Icon size={24} strokeWidth={1.8} aria-hidden="true" className="mb-3 text-brand" />
+                                            <h3 className="text-lg leading-tight font-bold text-gray-900 min-[1400px]:text-xl">{feature.title}</h3>
+                                            <p className="mt-2 text-sm leading-6 text-gray-500">{feature.description}</p>
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </section>
+            )}
 
             <section className="mx-auto h-auto max-w-[1920px] px-8 py-16 md:min-h-[100vh] min-[1400px]:py-20 2xl:py-26">
                 <h2 className="reveal fade-up mb-4 text-center text-3xl font-bold text-brand md:mb-13 md:text-4xl min-[1400px]:mb-16 min-[1400px]:text-[2.75rem] 2xl:mb-20 2xl:text-[3.2rem]">
@@ -596,7 +689,7 @@ export default function LandingPage() {
                                     onClick={() => router.push("/restaurante/registrar")}
                                     className="mb-3"
                                 >
-                                    Registrar Grátis
+                                    {LANDING_EXPERIMENT.variants[heroVariant]}
                                 </Button>
                             </div>
                         </div>

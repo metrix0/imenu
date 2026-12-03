@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
 
 import { AUTO_POPUP_PRIORITY, useAutoPopup } from "@/components/common/AutoPopupProvider";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
+import { CircleCheck as LucideCircleCheck } from "lucide-react";
 
 const SHOWN_KEY = "imenu:pix-online-back-shown:v2";
 const START_DATE = "2026-09-30";
@@ -70,20 +70,20 @@ export default function PixOnlineTemporaryNotice() {
         >
             <div className="p-6 text-center sm:p-7">
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-green-700">
-                    <FontAwesomeIcon
-                        icon={faCircleCheck}
-                        className="text-2xl"
+                    <PanelIcon
+                        icon={LucideCircleCheck}
+                        className="text-2xl panel-type-2xl"
                     />
                 </div>
 
-                <h2 className="mt-4 !pr-0 text-xl font-bold text-gray-900">
+                <h2 className="mt-4 !pr-0 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     O Pix Online está de volta!
                 </h2>
 
-                <p className="mt-3 text-sm leading-6 text-gray-600">
+                <p className="mt-3 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                     Seus clientes já podem pagar normalmente pelo Pix Online, com confirmação automática do pagamento.
                 </p>
-                <p className="mt-2 text-sm leading-6 text-gray-600">
+                <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                     Para mantermos nossa taxa baixa de 1%, temporariamente o nome exibido no Pix será João Vitor. Essa é uma medida temporária enquanto concluímos os ajustes do Pix Online.
                 </p>
 

@@ -1,7 +1,7 @@
 // app/[slug]/CartModal.tsx
 "use client";
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
-import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
+import { getMenuItemImageUrl, menuImageVariantUrl } from "@/lib/menu/itemImages";
 import CheckoutCustomerFields from "@/components/costumer/CheckoutCustomerFields";
 import { getOrderScheduleDate, getOrderScheduleOptions, getSameDayOrderEarliestAt } from "@/lib/menu/orderAvailability";
 
@@ -902,6 +902,7 @@ export default function CartModal({
     const loyaltyShortfall = Math.max(0, (loyaltyOffer?.min_order_value_cents ?? 0) - eligibleTotal);
     const redeemingReward = items.some(item => item.is_reward);
     const rewardEarned = loyaltyOffer && currentStamps !== null && currentStamps >= loyaltyOffer.goal_count;
+    const showMinimumOrderWarning = !isTableOrder && items.length > 0 && items.reduce((acc,i)=>acc+(promotionPrice(i) || i.total_cents),0) < restaurant.min_order_cents;
 
     return (
         <div className={`fixed inset-0 z-41 flex justify-center items-end`}>
@@ -1017,10 +1018,10 @@ export default function CartModal({
                         </div>
                     </div>
 
-                    {!isTableOrder && (items.length > 0 && items.reduce((acc,i)=>acc+(promotionPrice(i) || i.total_cents),0) < restaurant.min_order_cents) &&
+                    {showMinimumOrderWarning &&
                         <WarningBox
                             icon={icons.faTriangleExclamation}
-                            className="mt-8 mb-8 p-4 2xl:text-lg"
+                            className="my-3 p-4 2xl:text-lg"
                         >
                             O pedido mínimo deste restaurante é de{" "}
                             <b>R$ {(restaurant.min_order_cents / 100)
@@ -1029,7 +1030,7 @@ export default function CartModal({
                         </WarningBox>
                     }
 
-                    <h2 className="font-semibold text-md 2xl:text-lg mt-8">
+                    <h2 className={`font-semibold text-md 2xl:text-lg ${showMinimumOrderWarning ? "mt-4" : "mt-8"}`}>
                         Itens adicionados
                     </h2>
 
@@ -1150,7 +1151,8 @@ export default function CartModal({
                                 >
                                     <div className="relative">
                                         <Image
-                                            src={item.image_public_url || "/placeholders/item.png"}
+                                            src={menuImageVariantUrl(item.image_public_url, 480) || "/placeholders/item.png"}
+                                            onError={event => { const fallback = item.image_public_url; if (fallback && menuImageVariantUrl(fallback, 480) !== fallback && event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback; }}
                                             alt={item.name}
                                             width={320}
                                             height={320}

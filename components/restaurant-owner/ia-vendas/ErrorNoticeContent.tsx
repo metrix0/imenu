@@ -18,10 +18,10 @@ function AssistantNotice({ title, children, action }: { title: string; children:
   return (
     <section
       aria-label={title}
-      className={`max-w-lg rounded-[10px] border border-[var(--panel-border)] bg-[var(--panel-surface)] p-4${action ? " md:flex md:max-w-none md:items-center md:justify-between md:gap-4" : ""}`}
+      className={`max-w-lg rounded-[10px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-surface)] p-4${action ? " md:flex md:max-w-none md:items-center md:justify-between md:gap-4" : ""}`}
     >
       <div>
-        <p className="text-sm font-semibold text-[var(--panel-text,#1d1d1d)]">{title}</p>
+        <p className="text-sm panel-type-sm font-semibold panel-weight-medium text-[var(--panel-text,#1d1d1d)]">{title}</p>
         {children}
       </div>
       {action && <div className="mt-3 md:mt-0 md:shrink-0">{action}</div>}
@@ -47,7 +47,7 @@ export function AssistantConversationLimitReply({ message, onNewConversation }: 
         </Button>
       }
     >
-      <p className="mt-1 text-sm leading-5 text-[var(--panel-muted,#626973)]">{message}</p>
+      <p className="mt-1 text-sm panel-type-sm leading-5 text-[var(--panel-muted,#626973)]">{message}</p>
     </AssistantNotice>
   );
 }
@@ -70,12 +70,12 @@ export function AssistantQuotaReply({ message, onBuyCredits, onSubscribe, access
   const imageLimitReached = (access?.images_remaining ?? 0) <= 0;
   return (
     <AssistantNotice title={title}>
-      {detail && <p className="mt-1 text-sm leading-5 text-[var(--panel-muted,#626973)]">{detail}</p>}
+      {detail && <p className="mt-1 text-sm panel-type-sm leading-5 text-[var(--panel-muted,#626973)]">{detail}</p>}
       {monthlyUsage && monthlyUsage.tokens.percent < 100 && access?.chat_quota_insufficient && (
-        <p className="mt-1 text-sm text-[var(--panel-muted,#626973)]">O saldo restante não é suficiente para iniciar outra mensagem.</p>
+        <p className="mt-1 text-sm panel-type-sm text-[var(--panel-muted,#626973)]">O saldo restante não é suficiente para iniciar outra mensagem.</p>
       )}
       {monthlyUsage && (
-        <div className="mt-3 text-sm text-[var(--panel-muted,#626973)]">
+        <div className="mt-3 text-sm panel-type-sm text-[var(--panel-muted,#626973)]">
           <p>Seu plano inclui estes limites mensais. Uso atual:</p>
           <dl className="mt-2 space-y-2.5">
             <div>
@@ -93,7 +93,7 @@ export function AssistantQuotaReply({ message, onBuyCredits, onSubscribe, access
                 size="sm"
                 className="mt-1.5"
                 label="Uso de tokens de entrada"
-                colorClass={monthlyUsage.tokens.input >= monthlyUsage.tokens.input_limit ? "bg-red-500" : "bg-brand"}
+                colorClass={monthlyUsage.tokens.input >= monthlyUsage.tokens.input_limit ? "bg-red-500" : "bg-brand panel-primary-action"}
               />
             </div>
             <div>
@@ -111,7 +111,7 @@ export function AssistantQuotaReply({ message, onBuyCredits, onSubscribe, access
                 size="sm"
                 className="mt-1.5"
                 label="Uso de imagens"
-                colorClass={monthlyUsage.images.percent >= 100 ? "bg-red-500" : "bg-brand"}
+                colorClass={monthlyUsage.images.percent >= 100 ? "bg-red-500" : "bg-brand panel-primary-action"}
               />
             </div>
           </dl>

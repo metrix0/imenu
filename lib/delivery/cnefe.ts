@@ -28,6 +28,34 @@ async function readMunicipalities(root: string): Promise<Municipalities> {
     return JSON.parse(await readFile(join(root, "municipalities.json"), "utf8"));
 }
 
+// A CEP alone is not a house location. Require an unambiguous street and a
+// dominant neighborhood within the municipality confirmed by the postal provider.
+export async function lookupCnefePostalAddress(city: string, uf: string, cep: string) {
+    if (!states.includes(uf) || !/^\d{8}$/.test(cep) || !city.trim()) return null;
+    const root = directory();
+    let db: DatabaseSync | undefined;
+    try {
+        const municipalities = await readMunicipalities(root);
+        const cityId = municipalities[uf]?.[normalize(city)];
+        if (!Number.isInteger(cityId)) return null;
+        db = new DatabaseSync(join(root, uf + ".sqlite"), { readOnly: true });
+        const rows = db.prepare(
+            "SELECT street, bairro, COUNT(*) AS n FROM points WHERE city = ? AND cep = ? GROUP BY street, bairro LIMIT 1001"
+        ).all(cityId, Number(cep)) as { street: string; bairro: string; n: number }[];
+        if (!rows.length || rows.length > 1000 || !rows[0].street ||
+            rows.some(row => row.street !== rows[0].street)) return null;
+        const total = rows.reduce((sum, row) => sum + row.n, 0);
+        const best = rows.reduce((a, b) => b.n > a.n ? b : a);
+        if (!best.bairro || best.n / total < 0.8) return null;
+        const title = (value: string) => value.replace(/\b[a-z]/g, letter => letter.toUpperCase());
+        return { street: title(best.street), neighborhood: title(best.bairro) };
+    } catch {
+        return null;
+    } finally {
+        db?.close();
+    }
+}
+
 export async function lookupCnefe(address: Address, origin?: Coordinates): Promise<CnefeMatch | null> {
     const root = directory();
     if (!states.includes(address.uf)) return null;

@@ -4,14 +4,14 @@ import Switch from "@/components/ui/Switch";
 import Loader from "@/components/ui/Loader";
 import Input from "@/components/ui/Input";
 import { useState, useRef, useEffect, ReactNode } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import {
     faGear,
     faImage,
     faLayerGroup,
 } from "@fortawesome/free-solid-svg-icons";
 import { icons } from "@/lib/utils/fontawesome";
-import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
+import { getMenuItemImageUrl, menuImageVariantUrl } from "@/lib/menu/itemImages";
 import type { ItemMedia } from "@/lib/menu/itemMedia";
 import type { CategorySchedule } from "@/lib/menu/categorySchedule";
 import { uploadMenuImage } from "@/lib/database/uploadMenuImage";
@@ -22,6 +22,7 @@ import ItemSettingsModal from "./ItemSettingsModal";
 import AvailabilityScheduleLabel from "./AvailabilityScheduleLabel";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import Toast from "@/components/ui/Toast";
+import { Image as LucideImage, Pencil as LucidePencil, Layers as LucideLayers, Settings as LucideSettings, Copy as LucideCopy, Trash2 as LucideTrash2, Check as LucideCheck } from "lucide-react";
 
 export type MenuItemType = {
     id: string;
@@ -338,7 +339,7 @@ export default function MenuItemRow({
         if (!item.stock_enabled || isNew) return null;
 
         return (
-            <span className="panel-menu-stock-value shrink-0 whitespace-nowrap text-sm font-medium text-gray-600 tabular-nums">
+            <span className="panel-menu-stock-value shrink-0 whitespace-nowrap text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary tabular-nums">
                 {Number(stockInput || 0).toLocaleString("pt-BR")} un.
             </span>
         );
@@ -361,7 +362,7 @@ export default function MenuItemRow({
                 e.stopPropagation();
                 if (!isUploading) fileInputRef.current?.click();
             }}
-            className="w-12 h-12 2xl:h-18 2xl:w-18 shrink-0 bg-gray-100 rounded-lg flex items-center justify-center text-gray-400 overflow-hidden border border-gray-200 cursor-pointer hover:bg-gray-200 transition-all relative group/img"
+            className="w-12 h-12 2xl:h-18 2xl:w-18 shrink-0 bg-gray-100 panel-bg-soft rounded-lg panel-radius-card flex items-center justify-center text-gray-400 overflow-hidden border panel-control-border border-gray-200 panel-border-standard cursor-pointer hover:bg-gray-200 transition-all relative group/img"
         >
             <input
                 key={`menu-item-file-input-${item.id || "new"}`}
@@ -376,21 +377,22 @@ export default function MenuItemRow({
             ) : imageUrl ? (
                 <>
                     <img
-                        src={imageUrl}
+                        src={menuImageVariantUrl(imageUrl, 160) || imageUrl}
+                        onError={event => { if (event.currentTarget.src !== imageUrl) event.currentTarget.src = imageUrl; }}
                         alt={name}
                         className={`w-full h-full object-cover ${
                             !isAvailable ? "grayscale" : ""
                         }`}
                     />
                     <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity">
-                        <FontAwesomeIcon
-                            icon={faImage}
-                            className="text-white text-xs"
+                        <PanelIcon
+                            icon={iconVariants(LucideImage, faImage)}
+                            className="text-white text-xs panel-type-xs"
                         />
                     </div>
                 </>
             ) : (
-                <FontAwesomeIcon icon={faImage} />
+                <PanelIcon icon={iconVariants(LucideImage, faImage)} />
             )}
         </div>
     );
@@ -399,8 +401,8 @@ export default function MenuItemRow({
         return (
             <>
                 <div
-                    className={`panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 hover:bg-gray-50 transition-all cursor-pointer ${
-                        !isAvailable ? "opacity-60 bg-gray-50" : ""
+                    className={`panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard hover:bg-gray-50 transition-all cursor-pointer ${
+                        !isAvailable ? "opacity-60 bg-gray-50 panel-bg-canvas" : ""
                     }`}
                     onClick={() => {
                         setIsEditing(true);
@@ -414,33 +416,33 @@ export default function MenuItemRow({
 
                         <div className="flex min-w-0 flex-1 flex-col 2xl:text-lg">
                             <div className="flex min-w-0 items-center gap-2">
-                                <span className="truncate font-medium text-gray-900">
+                                <span className="truncate font-medium text-gray-900 panel-text-primary">
                                     {name}
                                 </span>
                                 {!isAvailable && (
-                                    <span className="shrink-0 text-[10px] font-bold text-red-500 uppercase">
+                                    <span className="shrink-0 text-[10px] font-bold panel-weight-medium text-red-500 uppercase">
                                         Pausado
                                     </span>
                                 )}
                                 {item.stock_enabled &&
                                     Number(stockInput || 0) <= 0 && (
-                                        <span className="shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-red-100 text-red-600">
+                                        <span className="shrink-0 text-[10px] font-bold panel-weight-medium uppercase px-2 py-0.5 rounded-full bg-red-100 text-red-600">
                                             Sem estoque
                                         </span>
                                     )}
                             </div>
 
                             {description ? (
-                                <span className="text-xs 2xl:text-base text-gray-500 truncate block max-w-[200px] sm:max-w-xs">
+                                <span className="text-xs panel-type-xs 2xl:text-base text-gray-500 panel-text-secondary truncate block max-w-[200px] sm:max-w-xs">
                                     {description}
                                 </span>
                             ) : (
-                                <span className="text-xs 2xl:text-base text-gray-300 italic">
+                                <span className="text-xs panel-type-xs 2xl:text-base text-gray-300 italic">
                                     Sem descrição...
                                 </span>
                             )}
                             <div className="mt-1 flex min-w-0 items-center gap-2 md:hidden">
-                                <span className="shrink-0 whitespace-nowrap font-medium text-gray-900 tabular-nums">
+                                <span className="shrink-0 whitespace-nowrap font-medium text-gray-900 panel-text-primary tabular-nums">
                                     {(priceCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                                 </span>
                                 <AvailabilityScheduleLabel schedule={item.availability_schedule} iconOnly className="inline-flex shrink-0" />
@@ -451,7 +453,7 @@ export default function MenuItemRow({
 
                     <div className="flex items-center gap-4 2xl:gap-6 pl-4 2xl:text-lg">
                         <AvailabilityScheduleLabel schedule={item.availability_schedule} className="hidden md:inline-flex" />
-                        <span className="hidden font-medium text-gray-900 whitespace-nowrap md:inline">
+                        <span className="hidden font-medium text-gray-900 panel-text-primary whitespace-nowrap md:inline">
                             {(priceCents / 100).toLocaleString("pt-BR", {
                                 style: "currency",
                                 currency: "BRL",
@@ -467,10 +469,10 @@ export default function MenuItemRow({
                                         setIsEditing(true);
                                         onEditingChange?.(true);
                                     }}
-                                    className="px-3 py-1.5 h-auto text-sm font-medium text-gray-500 hover:border-brand gap-2"
+                                    className="px-3 py-1.5 h-auto text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary hover:border-brand gap-2"
                                     title="Editar item"
                                 >
-                                    <FontAwesomeIcon icon={icons.faEdit} />
+                                    <PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />
                                     <span className="hidden sm:inline">Editar</span>
                                 </Button>
 
@@ -480,10 +482,10 @@ export default function MenuItemRow({
                                         e.stopPropagation();
                                         if (onOpenDetails) onOpenDetails();
                                     }}
-                                    className="px-3 py-1.5 h-auto text-sm font-medium text-gray-500 hover:border-brand gap-2"
+                                    className="px-3 py-1.5 h-auto text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary hover:border-brand gap-2"
                                     title="Gerenciar complementos e opções"
                                 >
-                                    <FontAwesomeIcon icon={faLayerGroup} />
+                                    <PanelIcon icon={iconVariants(LucideLayers, faLayerGroup)} />
                                     <span className="hidden sm:inline">
                                         Complementos
                                     </span>
@@ -497,7 +499,7 @@ export default function MenuItemRow({
                                     className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors"
                                     title="Configurações do item"
                                 >
-                                    <FontAwesomeIcon icon={faGear} />
+                                    <PanelIcon icon={iconVariants(LucideSettings, faGear)} />
                                 </button>
 
                                 <button
@@ -508,7 +510,7 @@ export default function MenuItemRow({
                                     className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors"
                                     title="Duplicar item"
                                 >
-                                    <FontAwesomeIcon icon={icons.faCopy} />
+                                    <PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />
                                 </button>
                             </>
                         )}
@@ -523,7 +525,7 @@ export default function MenuItemRow({
                             className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-red-600 transition-all"
                             title="Deletar item"
                         >
-                            <FontAwesomeIcon icon={icons.faTrash} />
+                            <PanelIcon icon={iconVariants(LucideTrash2, icons.faTrash)} />
                         </button>
                     </div>
                 </div>
@@ -562,8 +564,8 @@ export default function MenuItemRow({
 
     return (
         <div
-            className={`panel-menu-editor panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 transition-all ${
-                !isAvailable ? "opacity-60 bg-gray-50" : ""
+            className={`panel-menu-editor panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard transition-all ${
+                !isAvailable ? "opacity-60 bg-gray-50 panel-bg-canvas" : ""
             }`}
             onClick={(e) => e.stopPropagation()}
         >
@@ -580,12 +582,12 @@ export default function MenuItemRow({
                             onChange={(e) => setName(e.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder="Nome do item"
-                            className="min-w-[8ch] max-w-full [field-sizing:content] bg-transparent p-0 font-medium text-gray-900 placeholder-gray-400 outline-none ring-0 focus:outline-none focus:ring-0"
+                            className="min-w-[8ch] max-w-full [field-sizing:content] bg-transparent p-0 font-medium text-gray-900 panel-text-primary placeholder-gray-400 outline-none ring-0 focus:outline-none focus:ring-0"
                             disabled={isLoading}
                         />
-                        <FontAwesomeIcon
-                            icon={icons.faEdit}
-                            className="shrink-0 text-xs text-gray-400"
+                        <PanelIcon
+                            icon={iconVariants(LucidePencil, icons.faEdit)}
+                            className="shrink-0 text-xs panel-type-xs text-gray-400"
                             aria-hidden="true"
                         />
                     </div>
@@ -596,17 +598,17 @@ export default function MenuItemRow({
                             onChange={(e) => setDescription(e.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder="Adicionar uma descrição..."
-                            className="min-w-[12ch] max-w-full [field-sizing:content] bg-transparent p-0 text-xs text-gray-500 placeholder-gray-300 outline-none ring-0 focus:outline-none focus:ring-0 2xl:text-base"
+                            className="min-w-[12ch] max-w-full [field-sizing:content] bg-transparent p-0 text-xs panel-type-xs text-gray-500 panel-text-secondary placeholder-gray-300 outline-none ring-0 focus:outline-none focus:ring-0 2xl:text-base"
                             disabled={isLoading}
                         />
-                        <FontAwesomeIcon
-                            icon={icons.faEdit}
-                            className="shrink-0 text-xs text-gray-400"
+                        <PanelIcon
+                            icon={iconVariants(LucidePencil, icons.faEdit)}
+                            className="shrink-0 text-xs panel-type-xs text-gray-400"
                             aria-hidden="true"
                         />
                     </div>
 
-                    <div className="mt-1 flex items-center gap-1 font-medium text-gray-900 tabular-nums md:hidden">
+                    <div className="mt-1 flex items-center gap-1 font-medium text-gray-900 panel-text-primary tabular-nums md:hidden">
                         <span>R$</span>
                         <input
                             value={priceInput}
@@ -626,7 +628,7 @@ export default function MenuItemRow({
 
                 {item.stock_enabled && !isNew && (
                     <div
-                        className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-medium text-gray-600 tabular-nums"
+                        className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary tabular-nums"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <input
@@ -638,7 +640,7 @@ export default function MenuItemRow({
                             value={stockInput}
                             onChange={(e) => setStockInput(e.target.value)}
                             onKeyDown={handleKeyDown}
-                            className="w-12 bg-transparent p-0 text-base text-right outline-none ring-0 focus:outline-none focus:ring-0 md:w-16 md:rounded-md md:border md:border-gray-300 md:bg-white md:px-2 md:py-1.5 md:text-sm md:focus:border-brand"
+                            className="w-12 bg-transparent p-0 text-base panel-type-base text-right outline-none ring-0 focus:outline-none focus:ring-0 md:w-16 md:rounded-md md:border md:border-gray-300 md:bg-white md:px-2 md:py-1.5 md:text-sm md:focus:border-brand"
                             disabled={isLoading}
                         />
                         <span>un.</span>
@@ -647,7 +649,7 @@ export default function MenuItemRow({
             </div>
 
             <div className="flex shrink-0 items-center gap-3 pl-4 2xl:gap-4 2xl:text-lg">
-                <div className="hidden items-center gap-1 font-medium text-gray-900 whitespace-nowrap tabular-nums md:flex">
+                <div className="hidden items-center gap-1 font-medium text-gray-900 panel-text-primary whitespace-nowrap tabular-nums md:flex">
                     <span>R$</span>
                     <input
                         value={priceInput}
@@ -659,7 +661,7 @@ export default function MenuItemRow({
                             setPriceCents(priceInputToCents(nextValue));
                         }}
                         onKeyDown={handleKeyDown}
-                        className="w-20 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-right outline-none ring-0 focus:border-brand focus:outline-none focus:ring-0"
+                        className="w-20 rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard bg-white px-2 py-1.5 text-right outline-none ring-0 focus:border-brand focus:outline-none focus:ring-0"
                         disabled={isLoading}
                     />
                 </div>
@@ -669,7 +671,7 @@ export default function MenuItemRow({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={handleCancelEditing}
                     disabled={isLoading}
-                    className="h-auto px-3 py-1.5 text-sm"
+                    className="h-auto px-3 py-1.5 text-sm panel-type-sm"
                 >
                     Cancelar
                 </Button>
@@ -677,13 +679,13 @@ export default function MenuItemRow({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={handleSave}
                     loading={isLoading}
-                    className="h-auto px-3 py-1.5 text-sm gap-2"
+                    className="h-auto px-3 py-1.5 text-sm panel-type-sm gap-2"
                 >
                     {isLoading ? (
                         "..."
                     ) : (
                         <>
-                            <FontAwesomeIcon icon={icons.faCheck} /> Salvar
+                            <PanelIcon icon={iconVariants(LucideCheck, icons.faCheck)} /> Salvar
                         </>
                     )}
                 </Button>

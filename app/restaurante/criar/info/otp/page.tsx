@@ -338,12 +338,12 @@ function Verification() {
 
     return (
         <>
-            <main className="flex min-h-[calc(100vh-80px)] w-full min-w-0 flex-1 items-start justify-center overflow-x-hidden bg-gray-50 p-4 sm:p-6">
-                <Card className="mt-8 w-full min-w-0 max-w-full border border-gray-200 p-5 text-center shadow-sm sm:max-w-2xl sm:p-12">
-                    <h1 className="mb-2 text-2xl font-bold">
+            <main className="flex min-h-[calc(100vh-80px)] w-full min-w-0 flex-1 items-start justify-center overflow-x-hidden bg-gray-50 panel-bg-canvas p-4 sm:p-6">
+                <Card className="mt-8 w-full min-w-0 max-w-full border panel-control-border border-gray-200 panel-border-standard p-5 text-center shadow-sm panel-surface-shadow sm:max-w-2xl sm:p-12">
+                    <h1 className="mb-2 text-2xl panel-type-2xl font-bold panel-weight-medium">
                         Confirme seu e-mail
                     </h1>
-                    <p className="mb-8 break-words text-gray-600">
+                    <p className="mb-8 break-words text-gray-600 panel-text-secondary">
                         Digite o código enviado para{" "}
                         <strong>{targetEmail}</strong>.
                     </p>
@@ -396,14 +396,14 @@ function Verification() {
                                     }
                                 }}
                                 onFocus={(event) => event.currentTarget.select()}
-                                className="h-12 min-w-0 w-full rounded-md border border-gray-300 text-center text-xl focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand sm:h-14"
+                                className="h-12 min-w-0 w-full rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard text-center text-xl panel-type-xl focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand sm:h-14"
                                 aria-label={`Dígito ${index + 1} do código`}
                             />
                         ))}
                     </div>
 
                     {message && (
-                        <div className="animate-fadeUp mb-5 rounded-md bg-red-50 p-3 text-sm text-red-700">
+                        <div className="animate-fadeUp mb-5 rounded-md panel-control-radius bg-red-50 p-3 text-sm panel-type-sm text-red-700">
                             {message}
                         </div>
                     )}
@@ -413,10 +413,10 @@ function Verification() {
                             type="button"
                             onClick={resend}
                             disabled={timer > 0 || resending}
-                            className={`cursor-pointer text-sm ${
+                            className={`cursor-pointer text-sm panel-type-sm ${
                                 timer > 0 || resending
                                     ? "cursor-not-allowed text-gray-400"
-                                    : "font-semibold text-brand underline"
+                                    : "font-semibold panel-weight-medium text-brand panel-accent underline"
                             }`}
                         >
                             {resending

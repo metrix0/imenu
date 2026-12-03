@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faCopy, faGlobe } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Toast from "@/components/ui/Toast";
@@ -14,6 +14,7 @@ import PixPayoutFields from "@/components/restaurant-owner/PixPayoutFields";
 import StoreVisuals from "./StoreVisuals";
 import CustomDomainModal from "./CustomDomainModal";
 import StoreWhatsappField from "./StoreWhatsappField";
+import { Copy as LucideCopy, Globe as LucideGlobe } from "lucide-react";
 
 interface StoreProfileProps {
     restaurant: {
@@ -228,7 +229,7 @@ export default function StoreProfileManager({
     };
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-8 panel-section-spacing">
             <Card className="overflow-visible">
                 <StoreVisuals
                     restaurantId={restaurant.id}
@@ -285,9 +286,9 @@ export default function StoreProfileManager({
                                         onClick={() => void copyMenuLink()}
                                         aria-label="Copiar link do cardápio"
                                         title="Copiar link"
-                                        className="cursor-pointer text-gray-500 hover:text-brand"
+                                        className="cursor-pointer text-gray-500 panel-text-secondary hover:text-brand"
                                     >
-                                        <FontAwesomeIcon icon={faCopy} />
+                                        <PanelIcon icon={LucideCopy} />
                                     </button>
                                 }
                             />
@@ -296,12 +297,12 @@ export default function StoreProfileManager({
                                 <label
                                     data-ui="field-label"
                                     htmlFor={`menu-link-${restaurant.id}`}
-                                    className="block text-xs font-medium leading-[18px] text-[#1d1d1d]"
+                                    className="block text-xs panel-type-xs font-medium leading-[18px] text-[#1d1d1d]"
                                 >
                                     Link do cardápio
                                 </label>
-                                <div className="flex h-11 min-w-0 overflow-hidden rounded-lg border border-gray-200 bg-white transition focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/10">
-                                    <span className="flex shrink-0 items-center border-r border-gray-200 bg-gray-50 px-3 text-xs text-gray-500 sm:text-sm">
+                                <div className="flex h-11 min-w-0 overflow-hidden rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white transition focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/10">
+                                    <span className="flex shrink-0 items-center border-r border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-3 text-xs panel-type-xs text-gray-500 panel-text-secondary sm:text-sm">
                                         imenuapp.com.br/
                                     </span>
                                     <input
@@ -316,16 +317,16 @@ export default function StoreProfileManager({
                                         onBlur={saveSlug}
                                         autoComplete="off"
                                         spellCheck={false}
-                                        className="min-w-0 flex-1 bg-transparent px-3 text-base text-gray-900 outline-none md:text-sm"
+                                        className="min-w-0 flex-1 bg-transparent px-3 text-base panel-type-base text-gray-900 panel-text-primary outline-none md:text-sm"
                                     />
                                     <button
                                         type="button"
                                         onClick={() => void copyMenuLink()}
                                         aria-label="Copiar link do cardápio"
                                         title="Copiar link"
-                                        className="flex w-11 shrink-0 cursor-pointer items-center justify-center border-l border-gray-200 text-gray-500 transition-colors hover:bg-gray-50 hover:text-brand"
+                                        className="flex w-11 shrink-0 cursor-pointer items-center justify-center border-l border-gray-200 panel-border-standard text-gray-500 panel-text-secondary transition-colors hover:bg-gray-50 hover:text-brand"
                                     >
-                                        <FontAwesomeIcon icon={faCopy} />
+                                        <PanelIcon icon={LucideCopy} />
                                     </button>
                                 </div>
                             </div>
@@ -336,7 +337,7 @@ export default function StoreProfileManager({
                                 <Button
                                     type="button"
                                     variant="secondary"
-                                    leftIcon={<FontAwesomeIcon icon={faGlobe} aria-hidden="true" />}
+                                    leftIcon={<PanelIcon icon={LucideGlobe} aria-hidden="true" />}
                                     onClick={() => setCustomDomainOpen(true)}
                                     className="h-11 flex-1 whitespace-nowrap md:flex-none"
                                 >

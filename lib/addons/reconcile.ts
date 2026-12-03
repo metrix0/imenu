@@ -1,6 +1,6 @@
 import type { AddonProduct } from "@/lib/addons/products";
 import { recordAffiliatePurchase } from "@/lib/analytics/affiliateAttribution";
-import { PROMO_QR_CODE, PROMO_QR_PRICE_CENTS } from "@/lib/addons/promoQr";
+import { getPlusPixExpectedCents } from "@/lib/addons/supportCoupon";
 import { getMercadoPagoPixPayment, isMercadoPagoPixFailureStatus, MercadoPagoPixApiError } from "@/lib/payments/mercadoPagoPix";
 import { activateMercadoPagoQrTablePrepaid, saveMercadoPagoQrTablePayment, markMercadoPagoQrTablePaymentFailure } from "@/lib/qr-table/mercadoPagoBilling";
 import { NextResponse } from "next/server";
@@ -216,8 +216,7 @@ async function reconcileMercadoPagoPix(addon: QrTableAddon, product: AddonProduc
     const payment = addon.mercadopago_order_id
         ? await getMercadoPagoPixPayment({ id: addon.mercadopago_order_id }) : null;
     if (!payment) return { active: hasQrTableAccess(addon), activatedNow: false, status: addon.status, paymentStatus: addon.mercadopago_order_status };
-    const promotional = addon.product_key === "ia_plus" && payment.externalReference?.startsWith(`${product.referencePrefix}:${addon.id}:${PROMO_QR_CODE}:`);
-    const expectedCents = product.key === "ia_plus" ? (promotional ? PROMO_QR_PRICE_CENTS : product.priceCents) : (addon.price_cents || 500);
+    const expectedCents = product.key === "ia_plus" ? getPlusPixExpectedCents(payment.externalReference, addon.restaurant_id) : (addon.price_cents || 500);
     if (payment.id !== addon.mercadopago_order_id || payment.paymentMethodId !== "pix" ||
         Math.round(payment.amount * 100) !== expectedCents || !payment.externalReference?.startsWith(`${product.referencePrefix}:${addon.id}:`)) {
         throw new Error("Cobrança Mercado Pago divergente do adicional.");

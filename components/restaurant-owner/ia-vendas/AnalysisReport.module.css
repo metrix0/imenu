@@ -93,6 +93,12 @@
 .changeValues { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; overflow-wrap: anywhere; }
 .before { color: var(--panel-muted); }
 .after { color: var(--panel-text); font-weight: 500; }
+.descriptionDiff { color: var(--panel-text); font: inherit; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }
+.descriptionDiff span, .descriptionDiff del, .descriptionDiff ins { font: inherit; letter-spacing: inherit; font-variant: inherit; }
+.descriptionDiff del, .descriptionDiff ins { border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 1px 3px; }
+.descriptionRemoved { color: var(--panel-muted); background: color-mix(in srgb, var(--color-red) 8%, transparent); text-decoration-line: line-through; text-decoration-color: color-mix(in srgb, var(--color-red) 68%, var(--panel-muted)); text-decoration-thickness: 1px; }
+.descriptionAdded { color: var(--panel-text); background: color-mix(in srgb, var(--color-green) 15%, transparent); text-decoration: none; }
+
 .previewSentence { margin-top: 4px; color: var(--panel-muted); font-size: 12px; line-height: 1.6; }
 .actionButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--panel-border); }
 .actionButtons button { min-height: 36px; padding-block: 6px; }
@@ -104,6 +110,36 @@
 .operationRows { display: grid; gap: 14px; }
 .operationRows > div { padding-block: 0; }
 .operationRows > div > p { color: var(--panel-text); font-size: 13px; line-height: 1.6; }
+.batchReview + .batchReview { margin-top: 28px; }
+.batchProposal { --batch-inset-x: 24px; --batch-inset-y: 22px; padding: 0 0 var(--batch-inset-y); background: var(--panel-surface); }
+.batchProposal > header { padding: var(--batch-inset-y) var(--batch-inset-x) 0; border-radius: 7px 7px 0 0; background: var(--panel-background); }
+.batchProposal .actionCount { margin-top: 4px; }
+.batchProposal > header + p { margin: 0; padding: 12px var(--batch-inset-x) 10px; background: var(--panel-background); }
+.batchProposal > :not(header):not(header + p) { margin-inline: var(--batch-inset-x); }
+.batchHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; }
+.batchHeader h3 { margin: 0; overflow-wrap: anywhere; }
+.batchHeader .batchTopApply { min-height: 28px !important; padding: 3px 8px !important; }
+.batchRows { min-width: 0; display: grid; gap: 12px; }
+.batchGroup { display: grid; gap: 0; min-width: 0; }
+.batchGroupLabel { margin: 8px 0 2px; color: var(--panel-muted); font-size: 12px; font-weight: 500; }
+.batchRow { padding: 14px 0; min-width: 0; }
+.batchRow + .batchRow { border-top: 1px solid var(--panel-border); }
+.batchRow:last-child { padding-bottom: 0; }
+.batchRowHeader { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 28px; }
+.batchRowHeader > p { flex: 0 1 auto; overflow-wrap: anywhere; margin: 0; }
+.batchRow > dl { margin-top: 8px; }
+.batchRow > dl > div + div { margin-top: 6px; }
+.batchRowActions { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+.batchRowActions .batchRowButton { min-height: 28px !important; padding: 3px 8px !important; font-size: 12px !important; line-height: 18px !important; gap: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .batchRowActions { opacity: 0; pointer-events: none; }
+  .batchRow:hover .batchRowActions, .batchRow:focus-within .batchRowActions { opacity: 1; pointer-events: auto; }
+}
+@media (hover: none), (pointer: coarse) {
+  .batchRowActions .batchRowButton { min-height: 36px !important; }
+}
+.batchRowStatus { flex-shrink: 0; font-size: 12px; color: var(--panel-muted); }
+.batchRowStatus.applied { color: var(--color-green); }
 .secondary { display: grid; gap: 24px; padding: 0; }
 .review { padding: 24px; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-surface); }
 .reviewSummary { display: flex; align-items: center; gap: 12px; }
@@ -170,6 +206,7 @@
   .reviewSummary h2 { font-size: 20px; }
   .opportunityActive::before { left: -8px; }
   .action { padding: 14px; }
+  .batchProposal { --batch-inset-x: 18px; --batch-inset-y: 18px; }
 }
 
 .reportLocked { position: relative; padding-bottom: 0; }

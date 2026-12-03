@@ -71,8 +71,8 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
         finally { setRetrying(""); }
     }
     return <Card className="mb-6 space-y-6 !p-5 sm:!p-7">
-        <h2 className="text-xl font-semibold text-gray-900">Delivery e Parceiros</h2>
-        {error && <div role="alert" className="space-y-2 text-sm text-red-600"><p>{error}</p>{!config && <Button variant="secondary" onClick={() => setLoadVersion(value => value + 1)}>Tentar novamente</Button>}</div>}
+        <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Delivery e Parceiros</h2>
+        {error && <div role="alert" className="space-y-2 text-sm panel-type-sm text-red-600"><p>{error}</p>{!config && <Button variant="secondary" onClick={() => setLoadVersion(value => value + 1)}>Tentar novamente</Button>}</div>}
         {!config && !error && <div className="py-6" role="status" aria-label="Carregando"><ListLoader lines={3} /></div>}
         {config && <>
             <section aria-labelledby="ifood-title">
@@ -80,8 +80,8 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
                     <div className="flex min-h-12 min-w-0 flex-1 items-start gap-3 sm:gap-4">
                         <Image src="/logos/ifood.svg" alt="" width={36} height={36} className="mt-0.5 h-9 w-9 shrink-0 object-contain" />
                         <div className="min-w-0 flex-1">
-                            <span id="ifood-title" className="block text-sm font-medium text-gray-900">iFood</span>
-                            <span className="mt-1 block text-sm text-gray-500">Receba pedidos do iFood nos painéis do iMenu, com impressão automática quando habilitada.</span>
+                            <span id="ifood-title" className="block text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">iFood</span>
+                            <span className="mt-1 block text-sm panel-type-sm text-gray-500 panel-text-secondary">Receba pedidos do iFood nos painéis do iMenu, com impressão automática quando habilitada.</span>
                         </div>
                     </div>
                     <div className="flex h-9 shrink-0 items-center self-end sm:self-auto">
@@ -92,7 +92,7 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
             <ConfigurationCard
                 embedded
                 collapse={{}}
-                className="border-t border-gray-200 pt-6"
+                className="border-t border-gray-200 panel-border-standard pt-6"
                 title="Machine (Chama Delivery)"
                 description="Solicite um entregador automaticamente ao aceitar pedidos de entrega."
                 icon={<Image src="/logos/machine.svg" alt="" width={36} height={36} className="h-9 w-9 object-contain" />}
@@ -102,13 +102,13 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
                 disabled={!available}
                 onChange={checked => change("machine", "enabled", checked)}
                 footer={failures.map(failure => (
-                    <div key={failure.order_id} role="alert" className="mt-4 flex flex-col gap-3 rounded-lg border border-red-200 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                    <div key={failure.order_id} role="alert" className="mt-4 flex flex-col gap-3 rounded-lg panel-radius-card border panel-control-border border-red-200 p-3 text-sm panel-type-sm sm:flex-row sm:items-center sm:justify-between">
                         <p>Pedido #{failure.display_id}: {failure.state === "failed" ? failure.error : "Confira a solicitação na Machine antes de solicitar outro entregador."}</p>
                         {failure.state === "failed" && <Button variant="secondary" loading={retrying === failure.order_id} disabled={Boolean(retrying)} onClick={() => void retry(failure.order_id)}>Tentar novamente</Button>}
                     </div>
                 ))}
             >
-                <p className="text-sm text-gray-500">Retirada, consumo no local e pedidos importados do iFood não acionam entregadores.</p>
+                <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Retirada, consumo no local e pedidos importados do iFood não acionam entregadores.</p>
                 <Input disabled={!available} label="Chave API Machine" type="password" autoComplete="new-password" placeholder={configured.machine ? "Credencial salva" : "Informe a chave"} value={config.machine.apiKey} onChange={event => change("machine", "apiKey", event.target.value)} />
                 <div className="grid gap-4 sm:grid-cols-2">
                     <Input disabled={!available} label="Usuário Machine" autoComplete="off" value={config.machine.username} onChange={event => change("machine", "username", event.target.value)} />

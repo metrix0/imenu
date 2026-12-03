@@ -1295,7 +1295,7 @@ export async function getPayoutDashboardData(options: { readOnly?: boolean } = {
             SELECT
                 p.id,
                 p.restaurant_id,
-                COALESCE(r.name, 'Restaurante') AS restaurant_name,
+                COALESCE(NULLIF(r.name, ''), p.restaurant_name_snapshot, 'Restaurante') AS restaurant_name,
                 p.amount_cents,
                 p.gross_cents,
                 p.payzu_fee_cents,
@@ -1304,7 +1304,7 @@ export async function getPayoutDashboardData(options: { readOnly?: boolean } = {
                 p.created_at,
                 p.paid_at
             FROM public.payouts p
-            JOIN public.restaurants r ON r.id = p.restaurant_id
+            LEFT JOIN public.restaurants r ON r.id = p.restaurant_id
             ORDER BY p.created_at DESC
             LIMIT 100
             `

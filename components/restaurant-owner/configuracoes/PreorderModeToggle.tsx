@@ -144,8 +144,8 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
                 disabled={!restaurantId || saving}
                 onChange={() => enabled ? void saveMode(false) : setConfirmOpen(true)}
                 footer={<>
-                    {enabled && <p className="mt-2 text-xs font-medium text-green-700">Modo encomendas ativo</p>}
-                    {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
+                    {enabled && <p className="mt-2 text-xs panel-type-xs font-medium text-green-700">Modo encomendas ativo</p>}
+                    {error && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-600">{error}</p>}
                     <SaveStatus status={error ? "error" : saving || savingSettings ? "saving" : "saved"} />
                 </>}
             />
@@ -153,13 +153,13 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
             {enabled && (
                 <div className="space-y-5">
                     <div>
-                        <h2 className="mb-1 text-lg font-medium text-gray-900">Horários em que encomendas são feitas</h2>
-                        <p className="mb-3 text-sm text-gray-500">Defina os dias e horários disponíveis para agendar entregas ou retiradas de encomendas.</p>
-                        <div className="rounded-xl border border-gray-200 bg-white p-5">
+                        <h2 className="mb-1 text-lg panel-type-lg font-medium text-gray-900 panel-text-primary">Horários em que encomendas são feitas</h2>
+                        <p className="mb-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">Defina os dias e horários disponíveis para agendar entregas ou retiradas de encomendas.</p>
+                        <div className="rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5">
                             <WeeklyScheduleClick value={preorderHours} onChange={saveHours} />
                         </div>
                     </div>
-                    <div className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
+                    <div className="rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4 sm:p-5">
                         <Input
                             label="Dias até encomenda"
                             type="number"
@@ -171,7 +171,7 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
                             onBlur={() => void saveDays()}
                             className="max-w-40"
                         />
-                        <p className="mt-2 text-sm text-gray-500">
+                        <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Antecedência mínima para realizar um pedido. Use 0 para permitir encomendas no mesmo dia.
                         </p>
                     </div>

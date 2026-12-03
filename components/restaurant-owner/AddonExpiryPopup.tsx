@@ -2,18 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { faClock } from "@fortawesome/free-solid-svg-icons";
 
 import {
     AUTO_POPUP_PRIORITY,
     useAutoPopup,
 } from "@/components/common/AutoPopupProvider";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { getIMenuPlusExpiryFeatures } from "@/lib/addons/products";
+import { Clock as LucideClock } from "lucide-react";
 
 type ExpiringAddonNotice = {
     addonId: string;
@@ -160,14 +160,14 @@ export default function AddonExpiryPopup() {
         >
             <div className="p-6 text-center sm:p-7">
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-50 text-amber-700">
-                    <FontAwesomeIcon icon={faClock} className="text-[28px]" />
+                    <PanelIcon icon={LucideClock} className="text-[28px]" />
                 </div>
-                <h2 className="mt-4 !pr-0 text-xl font-bold text-gray-900">
+                <h2 className="mt-4 !pr-0 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     {single
                         ? `Seu ${notices[0]?.productName} vence hoje`
                         : `${notices.length} adicionais vencem hoje`}
                 </h2>
-                <p className="mt-2 text-sm leading-6 text-gray-600">
+                <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                     {canceledCard && !prepaidPix
                         ? "Sua assinatura no cartão foi cancelada e o período pago termina hoje."
                         : "Seu período pago via Pix termina hoje e não será renovado automaticamente."}{" "}
@@ -175,9 +175,9 @@ export default function AddonExpiryPopup() {
                 </p>
 
                 {!single && (
-                    <div className="mt-4 space-y-2 rounded-xl border border-gray-100 bg-gray-50 p-3 text-left">
+                    <div className="mt-4 space-y-2 rounded-xl panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-gray-50 panel-bg-canvas p-3 text-left">
                         {notices.map((notice) => (
-                            <div key={notice.addonId} className="text-sm font-medium text-gray-800">
+                            <div key={notice.addonId} className="text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
                                 {notice.productName}
                             </div>
                         ))}
@@ -185,14 +185,14 @@ export default function AddonExpiryPopup() {
                 )}
 
                 {notices.some((notice) => notice.productKey === "ia_plus") && (
-                    <section className="mt-5 rounded-xl border border-gray-100 bg-gray-50 p-4 text-left" aria-label="Benefícios do Plus que serão perdidos">
-                        <h3 className="text-sm font-semibold text-gray-900">
+                    <section className="mt-5 rounded-xl panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-gray-50 panel-bg-canvas p-4 text-left" aria-label="Benefícios do Plus que serão perdidos">
+                        <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Sem renovar, você perderá:
                         </h3>
-                        <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        <p className="mt-3 text-xs panel-type-xs font-semibold panel-weight-medium uppercase tracking-wide text-gray-500 panel-text-secondary">
                             Recursos principais
                         </p>
-                        <ul className="mt-2 space-y-1.5 text-sm text-gray-700">
+                        <ul className="mt-2 space-y-1.5 text-sm panel-type-sm text-gray-700">
                             {benefits.map(({ id, title }) => (
                                 <li key={id} className="flex items-start gap-2">
                                     <span className="text-amber-600" aria-hidden="true">•</span>
@@ -200,10 +200,10 @@ export default function AddonExpiryPopup() {
                                 </li>
                             ))}
                         </ul>
-                        <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        <p className="mt-4 text-xs panel-type-xs font-semibold panel-weight-medium uppercase tracking-wide text-gray-500 panel-text-secondary">
                             Bônus
                         </p>
-                        <ul className="mt-2 grid grid-cols-1 gap-x-3 gap-y-2 text-sm text-gray-700 sm:grid-cols-2">
+                        <ul className="mt-2 grid grid-cols-1 gap-x-3 gap-y-2 text-sm panel-type-sm text-gray-700 sm:grid-cols-2">
                             {bonuses.map(({ id, title }) => (
                                 <li key={id} className="flex items-start gap-2">
                                     <span className="text-amber-600" aria-hidden="true">•</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
+
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Tooltip from "@/components/ui/Tooltip";
 import { CHURN_BLAST_AUTOMATIONS, CHURN_BLASTS } from "@/lib/dev/abandonedBlast";
@@ -9,6 +9,7 @@ import type { DateRange } from "@/lib/utils/dateRange";
 import BlastAutomation from "./BlastAutomation";
 import { CrmList } from "./CrmSection";
 import styles from "./dashboard.module.css";
+import { Info as LucideInfo } from "lucide-react";
 
 const cohorts = [
     { activity: "churned_plus", name: "Churned iMenu Plus", criteria: CHURN_BLAST_AUTOMATIONS.abandoned_plus.criteria, detail: "O período pago terminou nas datas selecionadas. A conta não tinha outro Plus com acesso vigente ao fim do período." },
@@ -36,7 +37,7 @@ export default function ChurnSection({ range }: { range: DateRange }) {
                             {detail && (
                                 <Tooltip text={detail} size="medium" showOnClick>
                                     <button type="button" aria-label={`Informações sobre ${name}`} className="inline-flex h-6 w-6 items-center justify-center text-gray-400 hover:text-brand">
-                                        <PanelIcon icon={faCircleInfo} className="h-3.5 w-3.5" />
+                                        <PanelIcon icon={LucideInfo} className="h-3.5 w-3.5" />
                                     </button>
                                 </Tooltip>
                             )}

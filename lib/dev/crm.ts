@@ -197,16 +197,16 @@ const CHURN_BLAST_TEMPLATES = {
     not_activated: [NO_FIRST_ORDER_RECOVERY_MESSAGE],
 };
 
-function normalizedBlastMessage(message: string): string {
+export function normalizedBlastMessage(message: string): string {
     return message.trim().replace(/\s+/g, " ");
 }
 
-function blastMessagePattern(message: string): string {
+export function blastMessagePattern(message: string): string {
     return "^" + message.split("{{Nome Restaurante}}")
         .map(part => part.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&")).join(".{1,200}") + "$";
 }
 
-function churnBlastJoin(templatesParam: number, patternsParam?: number): string {
+export function churnBlastJoin(templatesParam: number, patternsParam?: number): string {
     const feedback = patternsParam === undefined;
     return `LEFT JOIN LATERAL (
     WITH contact_phones AS (
@@ -225,8 +225,7 @@ function churnBlastJoin(templatesParam: number, patternsParam?: number): string 
         FROM support_blast_campaigns campaign
         WHERE ${feedback
             ? `campaign.sender = 'support' AND campaign.message = ANY($${templatesParam}::text[])
-              AND (campaign.created_at AT TIME ZONE 'America/Sao_Paulo')::date =
-                  (churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 7`
+              AND campaign.created_at <= churn.event_at`
             : `campaign.sender = 'blast'
               AND regexp_replace(BTRIM(campaign.message), '\\s+', ' ', 'g') = ANY($${templatesParam}::text[])`}
     ), history AS (

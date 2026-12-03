@@ -41,7 +41,8 @@ import OrderBadge from "@/components/restaurant-owner/pedidos/OrderBadge";
 import { getDateRangeForDays } from "@/lib/utils/dateRange";
 import { Children, cloneElement, isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faMagnifyingGlass, faCheck, faStar, faCircleInfo, faTriangleExclamation, faPlus, faArrowRight, faLock, faGear, faHouse, faCalendarDays } from "@fortawesome/free-solid-svg-icons";
+import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
+import { Plus as LucidePlus, ArrowRight as LucideArrowRight, Star as LucideStar, TriangleAlert as LucideTriangleAlert, House as LucideHouse, Search as LucideSearch, Check as LucideCheck, Info as LucideInfo, Lock as LucideLock, Settings as LucideSettings, CalendarDays as LucideCalendarDays } from "lucide-react";
 
 type ShowcaseArea = "Painel" | "Menu";
 
@@ -84,7 +85,7 @@ export default function UIShowcase() {
 
     return (
         <div className="min-w-0 space-y-6">
-            <h1 className="text-3xl font-bold text-brand mb-10 tracking-wide">
+            <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-brand panel-accent mb-10 tracking-wide">
                 UI Component Showcase
             </h1>
 
@@ -99,8 +100,8 @@ export default function UIShowcase() {
                     <Button variant="secondary">Secondary</Button>
                     <Button variant="primary" disabled>Desativado</Button>
                     <Button variant="secondary" disabled>Desativado</Button>
-                    <Button leftIcon={<PanelIcon icon={faPlus} />}>Adicionar</Button>
-                    <Button variant="secondary" rightIcon={<PanelIcon icon={faArrowRight} />}>Continuar</Button>
+                    <Button leftIcon={<PanelIcon icon={LucidePlus} />}>Adicionar</Button>
+                    <Button variant="secondary" rightIcon={<PanelIcon icon={LucideArrowRight} />}>Continuar</Button>
                     <Button variant="primary" loading>
                         Loading
                     </Button>
@@ -143,7 +144,6 @@ export default function UIShowcase() {
                 </div>
             </ComponentBlock>
 
-
             {/* === TABS === */}
             <ComponentBlock
                 title="Tabs"
@@ -168,7 +168,6 @@ export default function UIShowcase() {
                     <ListLoader lines={4} />
                 </div>
             </ComponentBlock>
-
 
             {/* === TOOLTIP === */}
             <ComponentBlock
@@ -200,7 +199,7 @@ export default function UIShowcase() {
             </ComponentBlock>
 
             <ComponentBlock title="Badge">
-                {(["default", "pill", "page"] as const).map(mode => <div key={mode} className="space-y-2"><p className="text-sm text-gray-500">{mode}</p><div className="flex flex-wrap items-center gap-3">{badgeVariants.map(variant => <Badge key={variant} mode={mode} variant={variant}>{variant}</Badge>)}</div></div>)}
+                {(["default", "pill", "page"] as const).map(mode => <div key={mode} className="space-y-2"><p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">{mode}</p><div className="flex flex-wrap items-center gap-3">{badgeVariants.map(variant => <Badge key={variant} mode={mode} variant={variant}>{variant}</Badge>)}</div></div>)}
                 <div className="flex flex-wrap items-center gap-3"><Badge preset="plusIncluded" /><Badge preset="featureAvailable" /></div>
             </ComponentBlock>
             <ComponentBlock title="RecommendedBadge"><div className="flex flex-wrap items-center gap-3"><RecommendedBadge /><RecommendedBadge infoText="Opção recomendada" /></div></ComponentBlock>
@@ -210,10 +209,10 @@ export default function UIShowcase() {
                     <OrderBadge status="delivering" readyOnSite /><OrderBadge kind="ifood" /><OrderBadge kind="payment">Pix</OrderBadge><OrderBadge kind="paymentConfirmed">Pago</OrderBadge><OrderBadge kind="table">Mesa 1</OrderBadge><OrderBadge kind="count">3</OrderBadge><OrderBadge kind="scheduled">18:30</OrderBadge><OrderBadge kind="elapsed">10 min</OrderBadge>
                 </div>
             </ComponentBlock>
-            <ComponentBlock title="PageBadge"><div className="flex flex-wrap items-center gap-3">{(["inline", "button"] as const).map(size => <PageBadge key={size} href="#page-badge" icon={faStar} size={size}>Assistente IA</PageBadge>)}<WarningBox icon={faTriangleExclamation}><span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">Revise as informações em <PageBadge href="#page-badge" icon={faStar} size="inline">Assistente IA</PageBadge>.</span></WarningBox><span id="page-badge" /></div></ComponentBlock>
+            <ComponentBlock title="PageBadge"><div className="flex flex-wrap items-center gap-3">{(["inline", "button"] as const).map(size => <PageBadge key={size} href="#page-badge" icon={LucideStar} size={size}>Assistente IA</PageBadge>)}<WarningBox icon={LucideTriangleAlert}><span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">Revise as informações em <PageBadge href="#page-badge" icon={LucideStar} size="inline">Assistente IA</PageBadge>.</span></WarningBox><span id="page-badge" /></div></ComponentBlock>
             <ComponentBlock title="ChoiceCardGroup"><ChoiceCardGroup value={choice} onChange={setChoice} options={[{ value: "delivery", label: "Entrega", description: "Receba em casa" }, { value: "pickup", label: "Retirada", description: "Retire no local" }]} /></ComponentBlock>
             <ComponentBlock title="Switch"><div className="flex flex-wrap items-center gap-4"><Switch aria-label="Ativo ou inativo" checked={switchOn} onClick={() => setSwitchOn(!switchOn)} /><Switch aria-label="Inativo" checked={false} disabled /><Switch aria-label="Parcial" checked="mixed" onClick={() => setSwitchOn(!switchOn)} /><Switch aria-label="Desativado" checked disabled /></div></ComponentBlock>
-            <ComponentBlock title="Textarea"><div className="space-y-3 max-w-md"><Textarea aria-label="Mensagem" className="w-full rounded-lg border border-gray-300 p-3" rows={3} placeholder="Digite uma mensagem..." /><Textarea aria-label="Desativado" className="w-full rounded-lg border border-gray-300 p-3" rows={2} disabled defaultValue="Desativado" /></div></ComponentBlock>
+            <ComponentBlock title="Textarea"><div className="space-y-3 max-w-md"><Textarea aria-label="Mensagem" className="w-full rounded-lg panel-radius-card border panel-control-border border-gray-300 panel-border-standard p-3" rows={3} placeholder="Digite uma mensagem..." /><Textarea aria-label="Desativado" className="w-full rounded-lg panel-radius-card border panel-control-border border-gray-300 panel-border-standard p-3" rows={2} disabled defaultValue="Desativado" /></div></ComponentBlock>
             <ComponentBlock title="CollapsibleSection">
                 <CollapsibleSection title="Configurações" description="Opções adicionais" defaultOpen badge={<Badge variant="info">Novo</Badge>}><div className="py-3"><Input label="Nome" defaultValue="Exemplo" /></div></CollapsibleSection>
                 <CollapsibleSection title="Ativar recurso" toggle={{ checked: featureOn, onChange: setFeatureOn }}><div className="py-3">Configuração do recurso</div></CollapsibleSection>
@@ -238,24 +237,24 @@ export default function UIShowcase() {
             <ComponentBlock title="LoadingBar"><LoadingBar progress={25} size="sm" /><LoadingBar durationSeconds={10} targetProgress={90} showLabel /></ComponentBlock>
             <ComponentBlock title="Modal">
                 <div className="flex flex-wrap gap-3"><Button data-example-props="height=300 · fixedHeight=false · showCloseButton=true" onClick={() => setDialog("modal")}>Abrir modal</Button><Button data-example-props="height=300 · fixedHeight=true · showCloseButton=true" variant="secondary" onClick={() => setDialog("fixed")}>Altura fixa</Button></div>
-                <Modal height={300} open={dialog === "modal" || dialog === "fixed"} fixedHeight={dialog === "fixed"} onClose={closeDialog} showCloseButton><div className="p-5 space-y-4"><h3 className="font-semibold">Modal</h3><Input label="Nome" /><Button onClick={closeDialog}>Fechar</Button></div></Modal>
+                <Modal height={300} open={dialog === "modal" || dialog === "fixed"} fixedHeight={dialog === "fixed"} onClose={closeDialog} showCloseButton><div className="p-5 space-y-4"><h3 className="font-semibold panel-weight-medium">Modal</h3><Input label="Nome" /><Button onClick={closeDialog}>Fechar</Button></div></Modal>
             </ComponentBlock>
             <ComponentBlock title="HybridModal"><Button data-example-props="height=0.6 · handle=true" onClick={() => setDialog("hybrid")}>Abrir modal</Button><HybridModal height={0.6} open={dialog === "hybrid"} onClose={closeDialog}><div className="space-y-4 p-5"><h3>HybridModal</h3><Button onClick={closeDialog}>Fechar</Button></div></HybridModal></ComponentBlock>
             <ComponentBlock title="ConfirmModal">
                 <div className="flex flex-wrap gap-3">{(["danger", "primary", "neutral", "typed", "success"] as const).map(kind => <Button key={kind} data-example-props={kind === "typed" ? 'variant="danger" · confirmationText="CONFIRMAR"' : kind === "success" ? 'variant="danger" · confirmTone="success"' : `variant="${kind}"`} variant="secondary" onClick={() => setDialog(kind)}>{kind}</Button>)}</div>
                 <ConfirmModal open={dialog === "danger" || dialog === "primary" || dialog === "neutral" || dialog === "typed" || dialog === "success"} onClose={closeDialog} onConfirm={closeDialog} title="Confirmar ação" description="Deseja continuar?" variant={dialog === "primary" || dialog === "neutral" ? dialog : "danger"} confirmationText={dialog === "typed" ? "CONFIRMAR" : undefined} confirmTone={dialog === "success" ? "success" : undefined} />
             </ComponentBlock>
-            <ComponentBlock title="ModalCloseButton"><div className="relative h-16 w-24 rounded-lg border border-gray-200"><ModalCloseButton onClose={() => setShowToast("info")} /></div></ComponentBlock>
-            <ComponentBlock title="ModalFlowStep"><div className="overflow-hidden rounded-lg border border-gray-200 p-4"><ModalFlowStep key={step} animate reverse={step === 0}><p>Etapa {step + 1}</p></ModalFlowStep></div><Button variant="secondary" onClick={() => setStep(value => 1 - value)}>Alternar etapa</Button></ComponentBlock>
+            <ComponentBlock title="ModalCloseButton"><div className="relative h-16 w-24 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard"><ModalCloseButton onClose={() => setShowToast("info")} /></div></ComponentBlock>
+            <ComponentBlock title="ModalFlowStep"><div className="overflow-hidden rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-4"><ModalFlowStep key={step} animate reverse={step === 0}><p>Etapa {step + 1}</p></ModalFlowStep></div><Button variant="secondary" onClick={() => setStep(value => 1 - value)}>Alternar etapa</Button></ComponentBlock>
             <ComponentBlock title="PanelAppearance"><PanelAppearance><div className="flex flex-wrap items-end gap-3"><Input label="Campo" defaultValue="Exemplo" /><Button>Salvar</Button></div></PanelAppearance></ComponentBlock>
-            <ComponentBlock title="PanelIcon"><div className="flex flex-wrap items-center gap-5 text-xl">{[faHouse, faMagnifyingGlass, faCheck, faStar, faCircleInfo, faTriangleExclamation, faPlus, faArrowRight, faLock, faGear, faCalendarDays].map(icon => <PanelIcon key={icon.iconName} icon={icon} />)}</div></ComponentBlock>
+            <ComponentBlock title="PanelIcon"><div className="flex flex-wrap items-center gap-5 text-xl panel-type-xl">{[LucideHouse, LucideSearch, LucideCheck, LucideStar, LucideInfo, LucideTriangleAlert, LucidePlus, LucideArrowRight, LucideLock, LucideSettings, LucideCalendarDays].map(icon => <PanelIcon key={icon.displayName} icon={icon} />)}</div></ComponentBlock>
             <ComponentBlock title="PanelFeatureCallout">{(["nfce", "vendas-ia", "crm", "marketing"] as const).map(feature => <PanelFeatureCallout key={feature} feature={feature} />)}</ComponentBlock>
             <ComponentBlock title="SaveStatus">{(["idle", "saving", "saved", "error"] as const).map(status => <SaveStatusExample key={status} status={status} />)}</ComponentBlock>
             <ComponentBlock title="PageHeader"><PageHeader title="Configurações" description="Gerencie sua loja" actions={<Button variant="secondary">Editar</Button>} /></ComponentBlock>
-            <ComponentBlock title="WarningBox"><WarningBox icon={faTriangleExclamation}>Revise as informações em <PageBadge href="#page-badge" icon={faStar}>Assistente IA</PageBadge>.</WarningBox></ComponentBlock>
+            <ComponentBlock title="WarningBox"><WarningBox icon={LucideTriangleAlert}>Revise as informações em <PageBadge href="#page-badge" icon={LucideStar}>Assistente IA</PageBadge>.</WarningBox></ComponentBlock>
             <ComponentBlock title="WhatsAppTemplateEditor"><TemplateEditor ref={editor} value={template} variables={variables} ariaLabel="Mensagem de exemplo" onChange={setTemplate} /><VariablePicker open variables={variables} onSelect={variable => editor.current?.insertVariable(variable)} /></ComponentBlock>
             </ShowcaseSections>
-            {area === "Painel" && <a className="text-sm text-brand underline" href="/dev/ui/design-system">Design system · Painel</a>}
+            {area === "Painel" && <a className="text-sm panel-type-sm text-brand panel-accent underline" href="/dev/ui/design-system">Design system · Painel</a>}
         </div>
     );
 }
@@ -276,13 +275,12 @@ function ComponentBlock({
     children: React.ReactNode;
 }) {
     return (
-        <section className="border border-gray-200 rounded-xl p-6 shadow-sm space-y-5">
-            <h2 className="text-lg font-semibold">{title}</h2>
+        <section className="border panel-control-border border-gray-200 panel-border-standard rounded-xl panel-radius-card p-6 shadow-sm panel-surface-shadow space-y-5">
+            <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium">{title}</h2>
             <div className="space-y-3">{annotateExamples(children)}</div>
         </section>
     );
 }
-
 
 function exampleValue(value: unknown): string {
     if (value === null) return "null";
@@ -300,6 +298,7 @@ function exampleValue(value: unknown): string {
     if (typeof value === "object" && value !== null) {
         const entries = Object.entries(value);
         if ("iconName" in value) return String(value.iconName);
+        if ("displayName" in value && typeof value.displayName === "string") return value.displayName;
         return "{ " + entries.map(([key, item]) => key + ": " + exampleValue(item)).join(", ") + " }";
     }
     return String(value);
@@ -323,7 +322,7 @@ function annotateExamples(children: ReactNode): ReactNode {
                 .join(" · ");
         return <div className="min-w-0 space-y-1.5">
             {child}
-            <p className="break-words text-[11px] leading-4 text-gray-500">{parameters || "Parâmetros padrão"}</p>
+            <p className="break-words text-[11px] leading-4 text-gray-500 panel-text-secondary">{parameters || "Parâmetros padrão"}</p>
         </div>;
     });
 }

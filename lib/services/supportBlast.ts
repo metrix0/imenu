@@ -1,8 +1,11 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { randomUUID } from "node:crypto";
-import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_DAYS, RECOVERY_SHARED_COOLDOWN_MESSAGES } from "@/lib/dev/abandonedBlast";
-import { ACTIVE_PLUS_FOR_ACCOUNT, PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "@/lib/dev/plusChurn";
-import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT } from "@/lib/dev/plusFeedbackBlast";
+import { PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutRecoveryCampaignId, getCheckoutRecoveryCandidates, getFreeCheckoutRestaurants, isCheckoutRecoveryEnabled, isCheckoutRecoveryReady, type CheckoutRecoveryCandidate } from "@/lib/dev/plusCheckoutRecovery";
+import { SALES_POTENTIAL_BLAST_MESSAGE, buildSalesPotentialBlastMessage, getSalesPotentialBlastCandidates, meetsSalesPotentialBlastMinimum, ANALYSIS_OUTREACH_MESSAGE, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
+import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES, PLUS_CHURN_MESSAGES, ABANDONED_MESSAGES } from "@/lib/dev/abandonedBlast";
+import { PLUS_EXPIRY_REMINDER_BOUNDS, PLUS_EXPIRY_REMINDER_EVENTS } from "@/lib/dev/plusChurn";
+import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
+import { MANUAL_BLAST_COOLDOWN_DAYS } from "@/lib/dev/supportBulk";
 import { query, withTransaction } from "@/lib/database/sql";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import {
@@ -14,10 +17,62 @@ import {
 
 export type BlastRecipientInput = { phone: string; message: string };
 
-const RECOVERY_MESSAGES = [
-    ABANDONED_BLAST_MESSAGE, ...PLUS_EXPIRY_BLAST_MESSAGES, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE,
-    SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE,
+const PLUS_OUTREACH_MESSAGES = [
+    ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE,
 ];
+const PLUS_LIFECYCLE_MESSAGES = [...PLUS_CHURN_MESSAGES, ...PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, SALES_POTENTIAL_BLAST_MESSAGE];
+const AUTOMATIC_GROUP_MESSAGES = [...RECOVERY_MESSAGES, ...PLUS_OUTREACH_MESSAGES, ...PLUS_LIFECYCLE_MESSAGES];
+
+export type BlastCooldownGroup = "recovery" | "plus-analysis" | "plus-checkout" | "manual";
+
+export async function hasRecentGroupBlast(group: BlastCooldownGroup, phone: string, restaurantIds: string[]) {
+    const messages = group === "recovery" ? RECOVERY_MESSAGES
+        : group === "plus-analysis" ? [ANALYSIS_OUTREACH_MESSAGE]
+        : group === "plus-checkout" ? [PLUS_CHECKOUT_RECOVERY_MESSAGE] : AUTOMATIC_GROUP_MESSAGES;
+    const days = group === "recovery" ? RECOVERY_COOLDOWN_DAYS
+        : group === "plus-analysis" || group === "plus-checkout" ? PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS : MANUAL_BLAST_COOLDOWN_DAYS;
+    const recent = await query(
+        `WITH group_campaigns AS (
+            SELECT id FROM support_blast_campaigns WHERE message = ANY($5::text[])
+            UNION
+            SELECT c.id FROM support_blast_campaigns c
+            JOIN whatsapp_outbound_messages credited
+              ON split_part(credited.dedupe_key, ':', 4)=c.id::text
+            WHERE $4='plus-analysis' AND credited.status='sent'
+              AND credited.context->>'analysis_outreach_credit_run_id' IS NOT NULL
+        )
+        SELECT 1 FROM whatsapp_outbound_messages
+        WHERE dedupe_key LIKE 'support:bulk:%'
+          AND CASE WHEN $4 = 'manual' THEN
+              dedupe_key NOT LIKE 'support:bulk:abandoned:%'
+              AND split_part(dedupe_key, ':', 4) NOT IN (SELECT id::text FROM group_campaigns)
+              ELSE split_part(dedupe_key, ':', 4) IN (SELECT id::text FROM group_campaigns)
+          END
+          AND status = 'sent'
+          AND updated_at >= NOW() - ($6::int * INTERVAL '1 day')
+          AND (
+              chat_id = $2
+              OR restaurant_id = ANY($1::uuid[])
+              OR ($4 <> 'manual' AND EXISTS (
+                  SELECT 1 FROM restaurants contacted
+                  JOIN restaurants candidate ON COALESCE(contacted.user_id, contacted.id) = COALESCE(candidate.user_id, candidate.id)
+                  WHERE contacted.id = whatsapp_outbound_messages.restaurant_id
+                    AND candidate.id = ANY($1::uuid[])
+              ))
+          )
+        UNION ALL
+        SELECT 1 FROM support_blast_recipients
+        WHERE phone = $3 AND status = 'sent'
+          AND CASE WHEN $4 = 'manual' THEN campaign_id NOT IN (SELECT id FROM group_campaigns)
+                   ELSE campaign_id IN (SELECT id FROM group_campaigns) END
+          AND sent_at >= NOW() - ($6::int * INTERVAL '1 day')
+        LIMIT 1`,
+        [restaurantIds, phone + "@c.us", phone, group, messages, days]
+    );
+    return Boolean(recent.rowCount);
+}
+
+// Plus lifecycle events have no campaign cap or cooldown; keep their event eligibility and deduplication.
 
 export function normalizeBlastPhone(value: string): string | null {
     let digits = String(value || "").replace(/\D/g, "");
@@ -41,9 +96,10 @@ export async function createSupportBlast(input: {
     if ((!input.message.trim() && !input.imagePath) || !input.recipients.length || input.recipients.length > 10000) {
         throw new Error("Informe uma mensagem e de 1 a 10.000 destinatários.");
     }
-    // Recovery has one shared daily budget, regardless of caller-provided cadence.
-    const dailyLimit = input.sender === "blast" && RECOVERY_MESSAGES.includes(input.message.trim())
-        ? RECOVERY_DAILY_LIMIT : input.dailyLimit;
+    // Only capped recovery types share the daily quota, regardless of caller cadence.
+    const dailyLimit = (PLUS_LIFECYCLE_MESSAGES.includes(input.message.trim()) || PLUS_OUTREACH_MESSAGES.includes(input.message.trim()))
+        ? null : input.sender === "blast" && RECOVERY_MESSAGES.includes(input.message.trim())
+            ? RECOVERY_DAILY_LIMIT : input.dailyLimit;
     if (dailyLimit !== null &&
         (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 10000)) {
         throw new Error("A cadência deve ser de 1 a 10.000 mensagens por dia.");
@@ -237,11 +293,11 @@ async function expireStaleRecoveryRecipients() {
            AND r.status = 'pending'
            AND (c.created_at AT TIME ZONE 'America/Sao_Paulo')::date
                < (NOW() AT TIME ZONE 'America/Sao_Paulo')::date`,
-        [RECOVERY_MESSAGES]
+        [ABANDONED_MESSAGES]
     );
 }
 
-async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
+async function claimNextRecipient(checkoutReadyIds: string[]): Promise<ClaimedRecipient | null> {
     const result = await query<ClaimedRecipient>(
         `
         WITH claimed AS (
@@ -251,6 +307,9 @@ async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
             WHERE c.status = 'running'
               AND r.status = 'pending'
               AND r.scheduled_at <= NOW()
+              AND (c.message <> $4 OR $5::boolean)
+              AND (c.message <> $6 OR (c.sender = 'support' AND c.id = ANY($7::uuid[])))
+              AND (c.message <> $9 OR ($5::boolean AND c.sender = 'support'))
               AND (
                 c.sender <> 'blast' OR c.message <> ALL($1::text[])
                 OR (
@@ -260,8 +319,12 @@ async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
                     AND (NOW() AT TIME ZONE 'America/Sao_Paulo')::time < TIME '21:00'
                 )
               )
+              AND (c.message <> ALL($3::text[]) OR (
+                (NOW() AT TIME ZONE 'America/Sao_Paulo')::time >= TIME '08:00'
+                AND (NOW() AT TIME ZONE 'America/Sao_Paulo')::time < TIME '21:00'
+              ))
               AND (
-                c.daily_limit IS NULL
+                c.daily_limit IS NULL OR c.message = ANY($3::text[]) OR c.message IN ($4, $6)
                 OR (
                     (NOW() AT TIME ZONE 'America/Sao_Paulo')::time >= TIME '08:00'
                     AND (NOW() AT TIME ZONE 'America/Sao_Paulo')::time < TIME '21:00'
@@ -277,28 +340,19 @@ async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
               )
               AND (
                 CASE
-                  WHEN c.message = ANY($1::text[]) THEN (
+                  WHEN c.message = ANY($8::text[]) THEN (
                     SELECT COUNT(*)
                     FROM support_blast_recipients today
                     JOIN support_blast_campaigns counted ON counted.id = today.campaign_id
-                    WHERE counted.message = ANY($1::text[])
+                    WHERE counted.message = ANY($8::text[])
                       AND today.attempted_at >= (
                         (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + TIME '00:00'
                       ) AT TIME ZONE 'America/Sao_Paulo'
                   ) < $2::int
-                  WHEN c.message = ANY($3::text[]) THEN (
-                    SELECT COUNT(*)
-                    FROM support_blast_recipients today
-                    JOIN support_blast_campaigns counted ON counted.id = today.campaign_id
-                    WHERE counted.message = ANY($3::text[])
-                      AND today.attempted_at >= (
-                        (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + TIME '00:00'
-                      ) AT TIME ZONE 'America/Sao_Paulo'
-                  ) < $4::int
                   ELSE TRUE
                 END
               )
-            ORDER BY r.scheduled_at, r.id
+            ORDER BY CASE WHEN c.sender='support' AND c.message=$4 THEN 0 WHEN c.sender='support' AND c.message=$6 THEN 1 ELSE 2 END, r.scheduled_at, r.id
             LIMIT 1
             FOR UPDATE OF r, c SKIP LOCKED
         )
@@ -308,13 +362,14 @@ async function claimNextRecipient(): Promise<ClaimedRecipient | null> {
         WHERE r.id = claimed.id AND c.id = r.campaign_id
         RETURNING r.id, r.campaign_id, r.phone, r.message, c.sender, c.skip_recent, c.message AS campaign_message, c.image_path AS campaign_image_path
         `,
-        [RECOVERY_MESSAGES, RECOVERY_DAILY_LIMIT,
-         PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_FEEDBACK_DAILY_LIMIT]
+        [ABANDONED_MESSAGES, RECOVERY_DAILY_LIMIT,
+         PLUS_LIFECYCLE_MESSAGES,
+         ANALYSIS_OUTREACH_MESSAGE, isAnalysisOutreachEnabled(), PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutReadyIds, RECOVERY_MESSAGES, SALES_POTENTIAL_BLAST_MESSAGE]
     );
     return result.rows[0] || null;
 }
 
-async function sendRecipient(item: ClaimedRecipient): Promise<"sent" | "skipped" | "failed" | "disconnected"> {
+async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, CheckoutRecoveryCandidate>): Promise<"sent" | "skipped" | "failed" | "disconnected"> {
     if (await isSupportContactExcluded({ phone: item.phone })) {
         await finishRecipient(item.id, "skipped_reactivated");
         return "skipped";
@@ -359,7 +414,49 @@ async function sendRecipient(item: ClaimedRecipient): Promise<"sent" | "skipped"
         [[phone, localPhone]]
     );
     const restaurantIds = matched.rows.map((row) => row.restaurant_id);
-    const restaurantId = restaurantIds[0] || null;
+    let restaurantId = restaurantIds[0] || null;
+    const isAnalysisOutreach = item.campaign_message === ANALYSIS_OUTREACH_MESSAGE;
+    if (isAnalysisOutreach) {
+        const [candidate] = isAnalysisOutreachEnabled() ? await getAnalysisOutreachCandidates(item.campaign_id) : [];
+        if (candidate && !meetsAnalysisOutreachMinimum(candidate.potential)) {
+            await alertAnalysisOutreachBlocked(candidate);
+            await finishRecipient(item.id, "skipped_reactivated", "Potencial abaixo do mínimo ou indisponível.");
+            return "skipped";
+        }
+        const currentPhone = normalizeBlastPhone(candidate?.owner_phone || "") ?? normalizeBlastPhone(candidate?.store_phone || "");
+        if (item.sender !== "support" || !candidate || currentPhone !== phone || buildAnalysisOutreachMessage(candidate) !== item.message) {
+            await finishRecipient(item.id, "skipped_reactivated", "Análise ou destinatário não está mais elegível.");
+            return "skipped";
+        }
+        restaurantId = candidate.restaurant_id;
+    }
+
+    let analysisOutreachCreditRunId: string | null = null;
+    const isSalesPotential = item.campaign_message === SALES_POTENTIAL_BLAST_MESSAGE;
+    if (isSalesPotential) {
+        const [candidate] = isAnalysisOutreachEnabled() ? await getSalesPotentialBlastCandidates(item.campaign_id) : [];
+        const currentPhone = normalizeBlastPhone(candidate?.owner_phone || "") ?? normalizeBlastPhone(candidate?.store_phone || "");
+        if (item.sender !== "support" || !candidate || !meetsSalesPotentialBlastMinimum(candidate.potential) || currentPhone !== phone || buildSalesPotentialBlastMessage(candidate) !== item.message) {
+            await finishRecipient(item.id, "skipped_reactivated", "Análise ou destinatário não está mais elegível.");
+            return "skipped";
+        }
+        restaurantId = candidate.restaurant_id;
+        if (!restaurantIds.includes(restaurantId)) restaurantIds.push(restaurantId);
+        if (candidate.first_contact) analysisOutreachCreditRunId = candidate.run_id;
+    }
+
+    const isCheckoutRecovery = item.campaign_message === PLUS_CHECKOUT_RECOVERY_MESSAGE;
+    if (isCheckoutRecovery) {
+        const candidate = checkoutReady.get(item.campaign_id);
+        const [current] = candidate && isCheckoutRecoveryEnabled() && isCheckoutRecoveryReady(candidate.last_open)
+            ? await getFreeCheckoutRestaurants([candidate]) : [];
+        const currentPhone = normalizeBlastPhone(current?.owner_phone || "") ?? normalizeBlastPhone(current?.store_phone || "");
+        if (item.sender !== "support" || !current || currentPhone !== phone || item.message !== PLUS_CHECKOUT_RECOVERY_MESSAGE) {
+            await finishRecipient(item.id, "skipped_reactivated", "Checkout ou destinatário não está mais elegível.");
+            return "skipped";
+        }
+        restaurantId = current.restaurant_id;
+    }
 
     // A restaurant that resumed ordering after scheduling must not be contacted.
     if (item.campaign_message === ABANDONED_BLAST_MESSAGE ||
@@ -377,14 +474,10 @@ async function sendRecipient(item: ClaimedRecipient): Promise<"sent" | "skipped"
     }
 
     if (PLUS_EXPIRY_BLAST_MESSAGES.includes(item.campaign_message)) {
-        const stillChurned = await query(`WITH churn_bounds AS (
-            SELECT ${RECOVERY_CUTOFF} - INTERVAL '1 day' AS start_at,
-                   ${RECOVERY_CUTOFF} AS end_at
-        )
-        SELECT 1 FROM (${PLUS_CHURN_EVENTS}) churn
+        const stillChurned = await query(`WITH churn_bounds AS (${PLUS_EXPIRY_REMINDER_BOUNDS})
+        SELECT 1 FROM (${PLUS_EXPIRY_REMINDER_EVENTS}) churn
         JOIN restaurants r ON r.id = churn.restaurant_id
         WHERE COALESCE(r.user_id, r.id)::text = ANY($1::text[])
-          AND NOT EXISTS (${ACTIVE_PLUS_FOR_ACCOUNT()} AND COALESCE(owned.user_id, owned.id) = COALESCE(r.user_id, r.id))
         LIMIT 1`, [matched.rows.map(row => row.account_id)]);
         if (!stillChurned.rowCount) {
             await finishRecipient(item.id, "skipped_reactivated");
@@ -420,7 +513,7 @@ LIMIT 1`, [accountIds]);
         }
     }
 
-    const isAbandonedBlast = RECOVERY_MESSAGES.includes(item.campaign_message);
+    const isAbandonedBlast = ABANDONED_MESSAGES.includes(item.campaign_message);
     // Do not send a stale first-month check-in if the subscription has changed.
     if (PLUS_FIRST_MONTH_FEEDBACK_MESSAGES.includes(item.campaign_message)) {
         const stillFirstMonth = await query(
@@ -442,88 +535,29 @@ LIMIT 1`, [accountIds]);
         }
     }
 
-    if (item.skip_recent || isAbandonedBlast) {
-        const recent = await query(
-            `
-            WITH feedback_campaigns AS (
-                SELECT id FROM support_blast_campaigns WHERE $4::boolean AND message = ANY($5::text[])
-            )
-            SELECT 1 FROM whatsapp_outbound_messages
-            WHERE dedupe_key LIKE 'support:bulk:%'
-              AND split_part(dedupe_key, ':', 4) NOT IN (SELECT id::text FROM feedback_campaigns)
-              AND status = 'sent'
-              AND updated_at >= NOW() - ($6::int * INTERVAL '1 day')
-              AND (
-                chat_id = $2
-                OR (cardinality($1::uuid[]) > 0 AND restaurant_id = ANY($1::uuid[]))
-                OR (
-                    $4::boolean AND EXISTS (
-                        SELECT 1
-                        FROM restaurants contacted
-                        JOIN restaurants candidate ON
-                            COALESCE(contacted.user_id, contacted.id) =
-                            COALESCE(candidate.user_id, candidate.id)
-                        WHERE contacted.id = whatsapp_outbound_messages.restaurant_id
-                          AND candidate.id = ANY($1::uuid[])
-                    )
-                )
-              )
-            UNION ALL
-            SELECT 1 FROM support_blast_recipients
-            WHERE phone = $3 AND status = 'sent'
-              AND campaign_id NOT IN (SELECT id FROM feedback_campaigns)
-              AND sent_at >= NOW() - ($6::int * INTERVAL '1 day')
-            LIMIT 1
-            `,
-            [restaurantIds, chatId, phone, isAbandonedBlast, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES,
-                isAbandonedBlast ? RECOVERY_COOLDOWN_DAYS : 7]
-        );
-        if (recent.rowCount) {
-            await finishRecipient(item.id, "skipped_recent", isAbandonedBlast
-                ? `O contato recebeu um blast nos últimos ${RECOVERY_COOLDOWN_DAYS} dias.`
-                : null);
-            return "skipped";
-        }
-    }
-
-    // Recheck the shared 60-day recovery history at dispatch so queued activation
-    // blasts cannot follow another recovery blast (including churn).
-    if (item.sender === "blast" && RECOVERY_SHARED_COOLDOWN_MESSAGES.includes(item.campaign_message)) {
-        const sharedRecent = await query(
-            `SELECT 1
-             FROM support_blast_recipients recipient
-             JOIN support_blast_campaigns campaign ON campaign.id = recipient.campaign_id
-             WHERE recipient.phone = $1
-               AND campaign.sender = 'blast'
-               AND recipient.status = 'sent'
-               AND recipient.sent_at >= NOW() - ($3::int * INTERVAL '1 day')
-             UNION ALL
-             SELECT 1
-             FROM whatsapp_outbound_messages outbound
-             WHERE outbound.chat_id = $2
-               AND outbound.dedupe_key LIKE 'support:bulk:abandoned:%'
-               AND outbound.status = 'sent'
-               AND outbound.updated_at >= NOW() - ($3::int * INTERVAL '1 day')
-             LIMIT 1`,
-            [phone, chatId, RECOVERY_SHARED_COOLDOWN_DAYS]
-        );
-        if (sharedRecent.rowCount) {
-            await finishRecipient(item.id, "skipped_recent",
-                `O contato recebeu um blast de recuperação nos últimos ${RECOVERY_SHARED_COOLDOWN_DAYS} dias.`);
-            return "skipped";
-        }
+    const cooldownGroup = RECOVERY_MESSAGES.includes(item.campaign_message) ? "recovery"
+        : isAnalysisOutreach ? "plus-analysis"
+        : isCheckoutRecovery ? "plus-checkout"
+        : PLUS_LIFECYCLE_MESSAGES.includes(item.campaign_message) ? null : "manual";
+    if ((isAnalysisOutreach || isCheckoutRecovery) && restaurantId && !restaurantIds.includes(restaurantId)) restaurantIds.push(restaurantId);
+    if (cooldownGroup && (cooldownGroup !== "manual" || item.skip_recent) &&
+        await hasRecentGroupBlast(cooldownGroup, phone, restaurantIds)) {
+        await finishRecipient(item.id, "skipped_recent", isAnalysisOutreach || isCheckoutRecovery
+            ? "O contato recebeu este tipo de blast nos últimos 60 dias."
+            : "O contato recebeu um blast recente do mesmo grupo.");
+        return "skipped";
     }
 
     // One stable key per account and daily campaign, including cron retries.
-    // The recovery cooldown applies to sent blasts across campaigns.
+    // Cooldowns apply only within the same group.
     const dedupeKey = isAbandonedBlast
         ? "support:bulk:abandoned:" + item.campaign_id + ":" +
             (matched.rows[0]?.account_id || "phone:" + phone)
         : "support:bulk:" + item.sender + ":" + item.campaign_id +
             ":" + (restaurantId || "phone:" + phone);
     const outbound = await query(
-        "INSERT INTO whatsapp_outbound_messages (dedupe_key, restaurant_id, chat_id, message_type, status, updated_at) VALUES ($1,$2,$3,$4,'sending',NOW()) ON CONFLICT (dedupe_key) DO NOTHING RETURNING dedupe_key",
-        [dedupeKey, restaurantId, chatId, item.campaign_image_path ? "image" : "text"]
+        "INSERT INTO whatsapp_outbound_messages (dedupe_key, restaurant_id, chat_id, message_type, status, updated_at, context) VALUES ($1,$2,$3,$4,'sending',NOW(),$5::jsonb) ON CONFLICT (dedupe_key) DO NOTHING RETURNING dedupe_key",
+        [dedupeKey, restaurantId, chatId, item.campaign_image_path ? "image" : "text", JSON.stringify(analysisOutreachCreditRunId ? { analysis_outreach_credit_run_id: analysisOutreachCreditRunId } : {})]
     );
     if (!outbound.rowCount) {
         await finishRecipient(item.id, "skipped_recent", isAbandonedBlast
@@ -571,7 +605,7 @@ LIMIT 1`, [accountIds]);
             } catch (firstError) {
                 // A 500 response may still mean WhatsApp delivered the message.
                 // Never retry abandonment outreach: at-most-once is more important.
-                if (isAbandonedBlast || !isWahaHttpErrorStatus(firstError, 500)) {
+                if (isAbandonedBlast || isAnalysisOutreach || isSalesPotential || isCheckoutRecovery || !isWahaHttpErrorStatus(firstError, 500)) {
                     throw firstError;
                 }
                 await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -620,9 +654,94 @@ LIMIT 1`, [accountIds]);
     }
 }
 
+async function queueAnalysisOutreach() {
+    if (!isAnalysisOutreachEnabled()) return;
+    const candidates = await getAnalysisOutreachCandidates();
+    for (const candidate of candidates) {
+        if (!meetsAnalysisOutreachMinimum(candidate.potential)) {
+            await alertAnalysisOutreachBlocked(candidate);
+            continue;
+        }
+        const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
+        if (!phone || await isSupportContactExcluded({ phone })) continue;
+        if (await hasRecentGroupBlast("plus-analysis", phone, [candidate.restaurant_id])) continue;
+        // Run UUID is the stable campaign ID; campaign creation is atomic and idempotent.
+        await createSupportBlast({
+            campaignId: candidate.run_id,
+            sender: "support",
+            message: ANALYSIS_OUTREACH_MESSAGE,
+            dailyLimit: null,
+            skipRecent: true,
+            recipients: [{ phone, message: buildAnalysisOutreachMessage(candidate) }],
+        });
+    }
+}
+
+async function queueSalesPotentialBlast() {
+    if (!isAnalysisOutreachEnabled()) return;
+    const candidates = await getSalesPotentialBlastCandidates();
+    for (const candidate of candidates) {
+        if (!meetsSalesPotentialBlastMinimum(candidate.potential)) continue;
+        const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
+        if (!phone || await isSupportContactExcluded({ phone })) continue;
+        await createSupportBlast({
+            campaignId: candidate.campaign_id, sender: "support", message: SALES_POTENTIAL_BLAST_MESSAGE,
+            dailyLimit: null, skipRecent: false,
+            recipients: [{ phone, message: buildSalesPotentialBlastMessage(candidate) }],
+        });
+    }
+}
+
+async function queueCheckoutRecovery(): Promise<Map<string, CheckoutRecoveryCandidate>> {
+    const ready = new Map<string, CheckoutRecoveryCandidate>();
+    if (!isCheckoutRecoveryEnabled()) return ready;
+    const candidates = await getCheckoutRecoveryCandidates();
+    const currentIds = candidates.map(candidate => checkoutRecoveryCampaignId(candidate.restaurant_id, candidate.last_open));
+    // Only clean up after a successful analytics read. Recent reopens are kept
+    // pending until their new one-hour wait expires; paid/expired ones are not.
+    await query(
+        `UPDATE support_blast_recipients r
+         SET status='skipped_reactivated', error='Checkout não está mais elegível.'
+         FROM support_blast_campaigns c
+         WHERE r.campaign_id=c.id AND c.message=$1 AND c.sender='support'
+           AND c.status='running' AND r.status='pending' AND NOT(c.id=ANY($2::uuid[]))`,
+        [PLUS_CHECKOUT_RECOVERY_MESSAGE, currentIds]
+    );
+    for (const candidate of candidates) {
+        if (isCheckoutRecoveryReady(candidate.last_open)) ready.set(checkoutRecoveryCampaignId(candidate.restaurant_id, candidate.last_open), candidate);
+    }
+    if (!ready.size) return ready;
+    const prior = await query<{ id: string }>(
+        "SELECT id FROM support_blast_campaigns WHERE id=ANY($1::uuid[])",
+        [[...ready.keys()]]
+    );
+    const existing = new Set(prior.rows.map(row => row.id));
+    // One stable ID per checkout opening permits another eligible opening after the interval.
+    // The existing support queue sends at most three messages per execution.
+    for (const [id, candidate] of [...ready].filter(([id]) => !existing.has(id)).slice(0, 10)) {
+        const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
+        if (!phone || await isSupportContactExcluded({ phone })) continue;
+        if (await hasRecentGroupBlast("plus-checkout", phone, [candidate.restaurant_id])) continue;
+        try {
+            await createSupportBlast({
+                campaignId: id, sender: "support", message: PLUS_CHECKOUT_RECOVERY_MESSAGE,
+                dailyLimit: null, skipRecent: true,
+                recipients: [{ phone, message: PLUS_CHECKOUT_RECOVERY_MESSAGE }],
+            });
+        } catch (error) {
+            // Leave already queued recipients eligible; a disconnected sender
+            // or transient insertion failure must not break other Blast groups.
+            console.error("[PLUS_CHECKOUT_RECOVERY] Failed to queue:", error);
+            break;
+        }
+    }
+    return ready;
+}
+
 export async function processSupportBlastQueue(): Promise<{
     sent: number; failed: number; skipped: number; disconnected: boolean;
 }> {
+    const stopAt = Date.now() + 45_000; // Include checkout discovery in the existing route budget.
     // Do not automatically retry ambiguous interrupted sends: WAHA might have
     // delivered the message before a serverless timeout.
     await query(
@@ -631,8 +750,24 @@ export async function processSupportBlastQueue(): Promise<{
          WHERE status='processing' AND attempted_at < NOW() - INTERVAL '20 minutes'`
     );
     await expireStaleRecoveryRecipients();
+    try {
+        await queueSalesPotentialBlast();
+    } catch (error) {
+        console.error("[SALES_POTENTIAL_BLAST] Failed to queue:", error);
+    }
+    try {
+        await queueAnalysisOutreach();
+    } catch (error) {
+        console.error("[ANALYSIS_OUTREACH] Failed to queue:", error);
+    }
     const result = { sent: 0, failed: 0, skipped: 0, disconnected: false };
-    const stopAt = Date.now() + 45_000; // Leave headroom for the route's 60s limit.
+    let checkoutReady = new Map<string, CheckoutRecoveryCandidate>();
+    try {
+        checkoutReady = await queueCheckoutRecovery();
+    } catch (error) {
+        // Fail closed for checkout recovery, but keep other Blast groups working.
+        console.error("[PLUS_CHECKOUT_RECOVERY] Failed to discover candidates:", error);
+    }
     for (let i = 0; i < 3; i++) {
         if (i > 0) {
             const pauseMs = 3_000 + Math.floor(Math.random() * 2_001);
@@ -642,10 +777,10 @@ export async function processSupportBlastQueue(): Promise<{
         // Never claim a new message when the worker is out of time.
         // Do not abort an in-flight send: WhatsApp may already have delivered it.
         if (Date.now() >= stopAt) break;
-        const item = await claimNextRecipient();
+        const item = await claimNextRecipient([...checkoutReady.keys()]);
         if (!item) break;
         try {
-            const status = await sendRecipient(item);
+            const status = await sendRecipient(item, checkoutReady);
             if (status === "sent") result.sent += 1;
             if (status === "failed") result.failed += 1;
             if (status === "skipped") result.skipped += 1;

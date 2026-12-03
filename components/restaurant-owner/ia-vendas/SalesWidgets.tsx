@@ -8,8 +8,9 @@ import styles from "./AnalysisReport.module.css";
 import Button from "@/components/ui/Button";
 import Tooltip from "@/components/ui/Tooltip";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
-import type { Action, Data, Operation } from "@/lib/ia-vendas/types";
+import { operationReviewStatus, supportsIndividualReview, type Action, type Data, type Operation } from "@/lib/ia-vendas/types";
 import { categoryScheduleDetails } from "@/lib/menu/categorySchedule";
+import { descriptionDiff } from "@/lib/ia-vendas/descriptionDiff";
 export function SalesDisclosure({ label, children }: { label: string; children: ReactNode }) {
   const disclosure = useCollapsible();
 
@@ -247,6 +248,11 @@ function display(
   }
   if (["start_time", "end_time"].includes(k))
     return String(v).slice(0, 5);
+  if (k === "item_id") {
+    const label = op?.label;
+    const ownItem = op?.values?.item_id ?? op?.before?.item_id;
+    return refs[String(v)] || (["promotions", "upsell"].includes(op?.entity) && ownItem === v && label && label !== op?.entity && !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(label) ? label : "Produto não identificado");
+  }
   return refs[v] || values[v] || String(v);
 }
 
@@ -268,7 +274,7 @@ function subject(op: Operation, refs: Record<string, string>) {
 }
 
 function strong(text: string): ReactNode {
-  return <strong className="font-semibold text-gray-900">{text}</strong>;
+  return <strong className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">{text}</strong>;
 }
 
 const weekdayNames = [
@@ -560,7 +566,7 @@ function operationCopy(
         <>
           Sugerir {strong(name)} como complemento no carrinho
           {Number.isFinite(Number(position)) ? (
-            <span className="text-gray-500">
+            <span className="text-gray-500 panel-text-secondary">
               {" "}
               (Posição: {Number(position) + 1}°)
             </span>
@@ -702,17 +708,49 @@ function operationCopy(
   };
 }
 
+function DescriptionDiff({ before, after }: { before: unknown; after: unknown }) {
+  const original = typeof before === "string" ? before : "";
+  const proposed = typeof after === "string" ? after : "";
+  if (!original && !proposed) return <>Não definido</>;
+  const parts = descriptionDiff(original, proposed);
+  return <span className={styles.descriptionDiff} data-description-diff>
+    {parts.map((part, index) => {
+      if (part.kind === "equal") return part.text;
+      const content = part.text.trim();
+      if (!content) return part.text;
+      const leading = part.text.slice(0, part.text.length - part.text.trimStart().length);
+      const trailing = part.text.slice(part.text.trimEnd().length);
+      const separate = part.kind === "added" && parts[index - 1]?.kind === "removed" &&
+        !/\s$/.test(parts[index - 1].text) && !leading;
+      return <span key={index}>
+        {separate ? " " : null}{leading}
+        {part.kind === "removed"
+          ? <del className={styles.descriptionRemoved}>{content}</del>
+          : <ins className={styles.descriptionAdded}>{content}</ins>}
+        {trailing}
+      </span>;
+    })}
+  </span>;
+}
+
 export function ActionPreview({
   action,
   refs = {},
   showAllDetails = false,
   flat = false,
+  review,
+  from = 0,
+  to = action.operations.length,
 }: {
   action: Action;
   refs?: Record<string, string>;
   showAllDetails?: boolean;
   flat?: boolean;
+  review?: (op: Operation, index: number) => ReactNode;
+  from?: number;
+  to?: number;
 }) {
+  const individual = supportsIndividualReview(action);
   const GroupHeading = flat ? "h4" : "div";
   const visibleOperations = action.operations.filter((op) => {
       const fields = Object.keys(op.values);
@@ -757,7 +795,7 @@ export function ActionPreview({
     const copy = operationCopy(op, refs);
     if (op.kind === "delete" || copy.hideDetails) return null;
     return (
-      <dl className="mt-2 space-y-1.5 text-xs">
+      <dl className={individual ? "mt-1 space-y-0.5 text-xs panel-type-xs" : "mt-2 space-y-1.5 text-xs panel-type-xs"}>
         {Object.entries(op.values)
           .filter(
             ([k]) =>
@@ -765,23 +803,27 @@ export function ActionPreview({
               !["image_path", "logo_url", "banner_url"].includes(k),
           )
           .map(([k, v]) => (
-            <div key={k} className="flex min-w-0 flex-wrap gap-x-1 py-0.5">
-              <dt className="font-medium text-gray-700">
+            <div key={k} className={`flex min-w-0 flex-wrap gap-x-1${individual ? "" : " py-0.5"}`}>
+              <dt className={individual && k === "description" && Object.keys(op.values).length === 1 ? "sr-only" : "font-medium text-gray-700"}>
                 {labels[k] || k}:
               </dt>
               {op.kind === "create" ? (
-                <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-900">
+                <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-900 panel-text-primary">
                   {display(k, v, refs, op)}
+                </dd>
+              ) : k === "description" ? (
+                <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-700">
+                  <DescriptionDiff before={op.before?.[k]} after={v} />
                 </dd>
               ) : (
                 <dd className="min-w-0 whitespace-pre-wrap break-words text-gray-700">
                   <span className="sr-only">Antes: </span>
-                  <span className="text-gray-500">
+                  <span className="text-gray-500 panel-text-secondary">
                     {display(k, op.before?.[k], refs, op)}
                   </span>
                   <span aria-hidden="true"> → </span>
                   <span className="sr-only">Depois: </span>
-                  <span className="text-gray-900">
+                  <span className="text-gray-900 panel-text-primary">
                     {display(k, v, refs, op)}
                   </span>
                 </dd>
@@ -792,6 +834,30 @@ export function ActionPreview({
     );
   };
 
+  if (individual) {
+    const groups = operationGroups.map(group => group.filter(op => {
+      const index = action.operations.indexOf(op);
+      return index >= from && index < to;
+    })).filter(group => group.length);
+    return <div className={styles.batchRows}>
+      {groups.map((group, groupIndex) => <section key={groupIndex} className={styles.batchGroup}>
+        {operationGroups.length > 1 && <h4 className={styles.batchGroupLabel}>{groupHeading(group[0], group.length)}</h4>}
+        {group.map(op => {
+          const index = action.operations.indexOf(op), state = operationReviewStatus(action, op);
+          return <div key={index} className={styles.batchRow} data-operation-index={index}>
+            <div className={styles.batchRowHeader}>
+              <p className="min-w-0 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">{operationCopy(op, refs).summary}</p>
+              {review ? review(op, index) : state !== "pending" && <span className={styles.batchRowStatus}>{state === "applied" ? "Aplicado" : state === "rejected" ? "Ignorado" : "Desfeito"}</span>}
+            </div>
+            {details(op)}
+            {op.review_error && state === "pending" && <p className="mt-1 text-xs panel-type-xs text-red-700" role="status">{op.review_error}</p>}
+            {op.kind === "delete" && <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">O histórico será preservado; registros em uso não podem ser excluídos.</p>}
+          </div>;
+        })}
+      </section>)}
+    </div>;
+  }
+
   return (
     <div className={flat ? styles.flatOperations : "space-y-2"}>
       {action.image && (
@@ -801,7 +867,7 @@ export function ActionPreview({
             ["Depois", action.image.after],
           ].map(([label, url]) => (
             <figure key={label}>
-              <div className="relative aspect-square overflow-hidden rounded-lg bg-gray-100">
+              <div className="relative aspect-square overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft">
                 {url ? (
                   <Image
                     src={url}
@@ -811,12 +877,12 @@ export function ActionPreview({
                     className="object-contain"
                   />
                 ) : (
-                  <span className="flex h-full items-center justify-center text-xs text-gray-500">
+                  <span className="flex h-full items-center justify-center text-xs panel-type-xs text-gray-500 panel-text-secondary">
                     Sem imagem
                   </span>
                 )}
               </div>
-              <figcaption className="mt-1 text-center text-xs text-gray-500 min-[1920px]:mt-2 min-[1920px]:text-sm">
+              <figcaption className="mt-1 text-center text-xs panel-type-xs text-gray-500 panel-text-secondary min-[1920px]:mt-2 min-[1920px]:text-sm">
                 {label}
               </figcaption>
             </figure>
@@ -824,16 +890,11 @@ export function ActionPreview({
         </div>
       )}
       {action.image_jobs?.map((job, i) => (
-        <div key={i} className="rounded-lg bg-gray-50 p-3 text-sm">
+        <div key={i} className="rounded-lg panel-radius-card bg-gray-50 panel-bg-canvas p-3 text-sm panel-type-sm">
           <strong>
-            {job.label} ·{" "}
-            {job.target === "item"
-              ? "Produto"
-              : job.target === "logo"
-                ? "Logo"
-                : "Banner"}
+            {job.label}{job.target === "item" ? "" : job.target === "logo" ? " · Logo" : " · Banner"}
           </strong>
-          <p className="mt-1 whitespace-pre-wrap text-gray-600">{job.prompt}</p>
+          <p className="mt-1 whitespace-pre-wrap text-gray-600 panel-text-secondary">{job.prompt}</p>
         </div>
       ))}
       {operationGroups.map((operations, groupIndex) => {
@@ -844,9 +905,9 @@ export function ActionPreview({
           return (
             <div
               key={`${first.kind}:${first.entity}:${groupIndex}`}
-              className={flat ? styles.operationGroup : "overflow-hidden rounded-lg border border-gray-100 bg-white"}
+              className={flat ? styles.operationGroup : "overflow-hidden rounded-lg panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-white"}
             >
-              <GroupHeading className={flat ? "" : "bg-gray-50 px-3 py-2 text-sm font-medium"}>
+              <GroupHeading className={flat ? "" : "bg-gray-50 panel-bg-canvas px-3 py-2 text-sm panel-type-sm font-medium"}>
                 {groupHeading(first, operations.length)}
               </GroupHeading>
               <div className={flat ? styles.operationRows : "divide-y divide-gray-100"}>
@@ -854,14 +915,14 @@ export function ActionPreview({
                   const copy = operationCopy(op, refs);
                   return (
                     <div key={i} className="px-3 py-3">
-                      <p className="text-sm text-gray-700">{copy.summary}</p>
+                      <p className="text-sm panel-type-sm text-gray-700">{copy.summary}</p>
                       {details(op)}
                     </div>
                   );
                 })}
               </div>
               {first.kind === "delete" && (
-                <p className="border-t border-gray-100 px-3 py-2 text-xs text-gray-500">
+                <p className="border-t border-gray-100 panel-border-standard px-3 py-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                   O histórico será preservado; registros em uso não podem ser
                   excluídos.
                 </p>
@@ -874,19 +935,19 @@ export function ActionPreview({
         return (
           <div
             key={`${op.kind}:${op.entity}:${groupIndex}`}
-            className={flat ? styles.operationGroup : "overflow-hidden rounded-lg border border-gray-100 bg-white"}
+            className={flat ? styles.operationGroup : "overflow-hidden rounded-lg panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-white"}
           >
-            <GroupHeading className={flat ? "" : "bg-gray-50 px-3 py-2 text-sm font-medium"}>
+            <GroupHeading className={flat ? "" : "bg-gray-50 panel-bg-canvas px-3 py-2 text-sm panel-type-sm font-medium"}>
               {showAllDetails
                 ? copy.heading.replace("Upsell", "oferta no carrinho")
                 : copy.heading}
             </GroupHeading>
             <div className={flat ? styles.operationRows : "px-3 pt-3"}>
-              <p className="text-sm text-gray-700">{copy.summary}</p>
+              <p className="text-sm panel-type-sm text-gray-700">{copy.summary}</p>
               {details(op)}
             </div>
             {op.kind === "delete" ? (
-              <p className="px-3 pb-3 pt-1 text-xs text-gray-500">
+              <p className="px-3 pb-3 pt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                 O histórico será preservado; registros em uso não podem ser
                 excluídos.
               </p>
@@ -919,10 +980,12 @@ function ActionPeek({ action, refs }: { action: Action; refs: Record<string, str
       {op.kind === "update" && ["availability_json", "delivery_fee_json", "delivery_neighborhood_fee_json", "automatic_promotions", "pizza_settings"].some((field) => Object.hasOwn(op.values, field)) ? (
         <p className={styles.previewSentence}>{operationCopy(op, refs).summary}</p>
       ) : op.kind === "update" ? <dl className={styles.previewFields}>{Object.entries(op.values).slice(0, 2).map(([field, value]) => <div key={field}>
-        <dt>{labels[field] || field}</dt><dd className={styles.changeValues}>
-          <span className="sr-only">Antes: </span><span className={styles.before}>{previewValue(field, op.before?.[field], op)}</span>
-          <span aria-hidden="true">→</span><span className="sr-only">Depois: </span><span className={styles.after}>{previewValue(field, value, op)}</span>
-        </dd>
+        <dt>{labels[field] || field}</dt>
+        {field === "description" ? <dd className="min-w-0 whitespace-pre-wrap break-words"><DescriptionDiff before={op.before?.[field]} after={value} /></dd> :
+          <dd className={styles.changeValues}>
+            <span className="sr-only">Antes: </span><span className={styles.before}>{previewValue(field, op.before?.[field], op)}</span>
+            <span aria-hidden="true">→</span><span className="sr-only">Depois: </span><span className={styles.after}>{previewValue(field, value, op)}</span>
+          </dd>}
       </div>)}</dl> : <p className={styles.previewSentence}>{op.entity === "upsell" && op.kind === "create"
         ? `Sugestão no carrinho${op.values.position != null ? ` · posição ${Number(op.values.position) + 1}°` : ""}.`
         : operationCopy(op, refs).summary}</p>}
@@ -970,7 +1033,7 @@ export function ActionCard({
   action: Action;
   refs: Record<string, string>;
   disabled: boolean;
-  onAction: (command: string, ids: string[]) => void;
+  onAction: (command: string, ids: string[], operationIndex?: number) => void;
   compact?: boolean;
   generatedActions?: Action[];
   locked?: boolean;
@@ -1024,6 +1087,58 @@ export function ActionCard({
       ) : (
         content
       );
+  if (supportsIndividualReview(action)) {
+    const pendingCount = action.operations.filter(op => operationReviewStatus(action, op) === "pending").length;
+    const appliedCount = action.operations.filter(op => operationReviewStatus(action, op) === "applied").length;
+    const canReview = ["pending", "failed", "conflict"].includes(action.status) && pendingCount > 0;
+    const canApplyAll = pendingCount > 0 && (action.status === "pending" || retry);
+    const approve = (index?: number) => {
+      if (locked && onUpgrade) onUpgrade([action.id]);
+      else onAction("apply", [action.id], index);
+    };
+    const bulkApply = (header = false) => canApplyAll ? gateApply(<Button
+      type="button" variant="primary"
+      className={header ? styles.batchTopApply : undefined}
+      disabled={!locked && disabled}
+      data-ia-apply-id={action.id} onClick={() => approve()}>
+      Aplicar todos{locked && <Lock size={13} className="ml-1" aria-hidden="true" />}
+    </Button>) : null;
+    const reviewRow = (op: Operation, index: number) => {
+      const state = operationReviewStatus(action, op);
+      if (state !== "pending") return <span className={`${styles.batchRowStatus} ${state === "applied" ? styles.applied : ""}`}>{state === "applied" ? "Aplicado" : state === "rejected" ? "Ignorado" : "Desfeito"}</span>;
+      if (!canReview) return null;
+      return <div className={styles.batchRowActions}>
+        {(op.review_attempts ?? 0) < 2 && gateApply(<Button
+          type="button" className={styles.batchRowButton} disabled={!locked && disabled}
+          data-ia-apply-id={action.id} aria-label={`Aplicar: ${op.label}`}
+          onClick={() => approve(index)}>Aplicar{locked && <Lock size={11} aria-hidden="true" />}</Button>)}
+        <Button type="button" variant="secondary" className={styles.batchRowButton} disabled={disabled} aria-label={`Ignorar: ${op.label}`} onClick={() => onAction("reject", [action.id], index)}>Ignorar</Button>
+      </div>;
+    };
+    return <article className={`${styles.batchReview} ${compact ? "min-w-0" : "my-4 min-w-0"}`} aria-label={action.title}>
+      <div className={`${styles.action} ${styles.batchProposal}`}>
+      <header>
+        <div className={styles.batchHeader}>
+          <h3 className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">{action.title}</h3>
+          {action.operations.length > 4 && bulkApply(true)}
+        </div>
+        <p className={styles.actionCount}>{pendingCount > 0 && action.status === "pending" ? `${pendingCount} ${pendingCount === 1 ? "alteração pendente" : "alterações pendentes"}` : actionState(action)}</p>
+      </header>
+      <p className="mt-2 mb-3 text-sm panel-type-sm font-normal leading-5 text-gray-700">{action.reason}</p>
+      <ActionPreview action={action} refs={refs} flat review={reviewRow} to={compact ? 2 : action.operations.length} />
+      {compact && action.operations.length > 2 && <SalesDisclosure label={`Ver outras ${action.operations.length - 2} alterações`}>
+        <ActionPreview action={action} refs={refs} flat review={reviewRow} from={2} />
+      </SalesDisclosure>}
+      {action.error && <p role="status" className="mt-2 text-xs panel-type-xs text-red-700">{action.error}</p>}
+      </div>
+      {(canApplyAll || canReview || appliedCount > 0) && <footer className="mt-3 flex flex-wrap items-center gap-2">
+        {bulkApply()}
+        {canReview && <Button type="button" variant="secondary" disabled={disabled} onClick={() => onAction("reject", [action.id])}>Rejeitar todos</Button>}
+        {appliedCount > 0 && <Button type="button" variant="secondary" disabled={disabled || action.status === "applying"} onClick={() => onAction("undo", [action.id])}>Desfazer aplicadas</Button>}
+        {freeApply && pendingCount > 0 && <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Primeira aplicação grátis</span>}
+      </footer>}
+    </article>;
+  }
   const actionButtons = (
       <div className={compact ? styles.actionButtons : `mt-3 flex flex-wrap gap-2${imagePreview ? " min-[1920px]:mt-5 min-[1920px]:gap-3" : ""}`}>
         {(action.status === "pending" || retry) && (
@@ -1050,7 +1165,7 @@ export function ActionCard({
                 {locked && <Lock size={14} className="ml-1" aria-hidden="true" />}
               </Button>,
             )}
-            {freeApply && !imageBatch && <span className={`self-center text-xs text-gray-500${imagePreview ? " min-[1920px]:text-sm" : ""}`}>Primeira aplicação grátis</span>}
+            {freeApply && !imageBatch && <span className={`self-center text-xs panel-type-xs text-gray-500 panel-text-secondary${imagePreview ? " min-[1920px]:text-sm" : ""}`}>Primeira aplicação grátis</span>}
             {gateApply(
               <Button
                 variant="secondary"
@@ -1104,7 +1219,7 @@ export function ActionCard({
             </Button>,
           )}
         {action.status === "conflict" && (
-          <p className="text-xs text-gray-500">
+          <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
             Peça no chat uma proposta atualizada para este registro.
           </p>
         )}
@@ -1112,7 +1227,7 @@ export function ActionCard({
   );
   const generatedPreviewCards = imageBatch && generatedCount > 0 ? (
     <div className="mt-4 grid gap-3 border-t border-[var(--panel-border)] pt-4">
-      <p className="text-xs font-medium text-[var(--panel-muted)]">Revisar imagens</p>
+      <p className="text-xs panel-type-xs font-medium text-[var(--panel-muted)]">Revisar imagens</p>
       {generatedActions.map((generated) => (
         <ActionCard key={generated.id} action={generated} refs={refs} disabled={disabled}
           onAction={onAction} locked={locked} freeApply={freeApply} onUpgrade={onUpgrade} compact />
@@ -1132,39 +1247,39 @@ export function ActionCard({
       {!imagePreview && (
         <SalesDisclosure label={imageBatch ? "Ver detalhes" : action.operations.length > 2 ? `Ver todas as ${action.operations.length} alterações` : "Ver alterações"}>
           <div className={styles.fullPreview}>
-            <h4 className="text-sm font-medium">{action.title}</h4>
+            <h4 className="text-sm panel-type-sm font-medium">{action.title}</h4>
             <p>{action.reason}</p>
             <ActionPreview action={action} refs={refs} showAllDetails flat />
           </div>
         </SalesDisclosure>
       )}
       {generatedPreviewCards}
-      {action.error && <p role="status" className="mt-3 text-xs text-red-700">{action.error}</p>}
+      {action.error && <p role="status" className="mt-3 text-xs panel-type-xs text-red-700">{action.error}</p>}
       {actionButtons}
-      {action.image_jobs && <p className="mt-2 text-xs text-[var(--panel-muted)]">{generatedCount ? publishableGeneratedActions.length ? "Revise cada prévia ou publique todas de uma vez." : "Todas as imagens foram revisadas." : "As imagens serão geradas para revisão antes de serem publicadas."}</p>}
+      {action.image_jobs && <p className="mt-2 text-xs panel-type-xs text-[var(--panel-muted)]">{generatedCount ? publishableGeneratedActions.length ? "Revise cada prévia ou publique todas de uma vez." : "Todas as imagens foram revisadas." : "As imagens serão geradas para revisão antes de serem publicadas."}</p>}
     </article>
   );
   return (
-    <article className={`my-4 rounded-[12px] border border-[var(--panel-border)] bg-[var(--panel-background)] p-3${imagePreview ? " min-[1920px]:px-6 min-[1920px]:py-5" : ""}`}>
+    <article className={`my-4 rounded-[12px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-background)] p-3${imagePreview ? " min-[1920px]:px-6 min-[1920px]:py-5" : ""}`}>
       <div className={`mb-2 flex flex-wrap items-start justify-between gap-2${imagePreview ? " min-[1920px]:mb-3 min-[1920px]:gap-4" : ""}`}>
-        <h3 className={`font-semibold text-gray-900${imagePreview ? " min-[1920px]:text-lg" : ""}`}>{action.title}</h3>
+        <h3 className={`font-semibold panel-weight-medium text-gray-900 panel-text-primary${imagePreview ? " min-[1920px]:text-lg" : ""}`}>{action.title}</h3>
         <span
-          className={`rounded-full px-2 py-1 text-[11px] ${imagePreview ? "min-[1920px]:px-3 min-[1920px]:text-xs" : ""} ${action.status === "applied" ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"}`}
+          className={`rounded-full px-2 py-1 text-[11px] ${imagePreview ? "min-[1920px]:px-3 min-[1920px]:text-xs" : ""} ${action.status === "applied" ? "bg-green-50 text-green-700" : "bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary"}`}
         >
           {actionState(action)}
         </span>
       </div>
-      <p className={`mb-2 text-sm text-gray-600${imagePreview ? " min-[1920px]:mb-4 min-[1920px]:text-base" : ""}`}>{action.reason}</p>
+      <p className={`mb-2 text-sm panel-type-sm text-gray-600 panel-text-secondary${imagePreview ? " min-[1920px]:mb-4 min-[1920px]:text-base" : ""}`}>{action.reason}</p>
       <ActionPreview action={action} refs={refs} />
       {generatedPreviewCards}
       {action.error && (
-        <p role="status" className="mt-3 text-xs text-red-700">
+        <p role="status" className="mt-3 text-xs panel-type-xs text-red-700">
           {action.error}
         </p>
       )}
       {actionButtons}
       {action.image_jobs && (
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
           Gerar não publica. Imagens já publicadas devem ser desfeitas no cartão
           correspondente.
         </p>
@@ -1175,7 +1290,7 @@ export function ActionCard({
 export function DataCard({ card, expanded = false, presentation = "chat" }: { card: Data; expanded?: boolean; presentation?: "chat" | "report" }) {
   if (card.type === "item")
     return (
-      <div className="my-3 flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-3">
+      <div className="my-3 flex items-center gap-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-3">
         {card.image_url && (
           <Image
             src={card.image_url}
@@ -1183,13 +1298,13 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
             width={64}
             height={64}
             unoptimized
-            className="h-16 w-16 rounded-lg object-cover"
+            className="h-16 w-16 rounded-lg panel-radius-card object-cover"
           />
         )}
         <div>
-          <strong className="text-sm">{card.name}</strong>
-          <p className="text-xs text-gray-500">{card.description}</p>
-          <p className="mt-1 text-sm">{money(card.price_cents)}</p>
+          <strong className="text-sm panel-type-sm">{card.name}</strong>
+          <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">{card.description}</p>
+          <p className="mt-1 text-sm panel-type-sm">{money(card.price_cents)}</p>
         </div>
       </div>
     );
@@ -1220,20 +1335,20 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
       </div>
     );
     return (
-      <div className="my-4 rounded-[10px] border border-gray-200 bg-white p-4">
+      <div className="my-4 rounded-[10px] border panel-control-border border-gray-200 panel-border-standard bg-white p-4">
         {card.available ? (
           <>
-            {!card.hide_period_label && <p className="text-sm text-gray-600">
+            {!card.hide_period_label && <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">
               {Number(card.days) === 7
                 ? "Potencial na próxima semana"
                 : "Potencial nas próximas 4 semanas"}
             </p>}
-            <p className="my-2 text-3xl font-semibold text-[#D93D00]">
+            <p className="my-2 text-3xl panel-type-3xl font-semibold panel-weight-medium text-[#D93D00]">
               +{money(minCents)}
               {hasRange ? ` a ${money(maxCents)}` : ""}
             </p>
             {Number.isFinite(minPercent) && Number.isFinite(maxPercent) && (
-              <p className="text-sm font-medium text-[#D93D00]">
+              <p className="text-sm panel-type-sm font-medium text-[#D93D00]">
                 +{minPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}
                 {maxPercent > minPercent
                   ? ` – +${maxPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}`
@@ -1241,8 +1356,8 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
                 de receita estimada
               </p>
             )}
-            {card.floor_applied && <p className="text-sm text-gray-600">Piso de estimativa aplicado.</p>}
-            <details className="mt-2 text-xs text-gray-600">
+            {card.floor_applied && <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">Piso de estimativa aplicado.</p>}
+            <details className="mt-2 text-xs panel-type-xs text-gray-600 panel-text-secondary">
               <summary className="cursor-pointer">Como estimamos</summary>
               {Array.isArray(card.breakdown) && card.breakdown.length > 0 && (
                 <ul className="mt-2 space-y-1">
@@ -1257,7 +1372,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
             </details>
           </>
         ) : (
-          <p className="text-sm">{card.reason}</p>
+          <p className="text-sm panel-type-sm">{card.reason}</p>
         )}
       </div>
     );
@@ -1296,20 +1411,20 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
   }
   if (card.type === "benchmark")
     return (
-      <details open={expanded} className="my-3 rounded-lg border border-gray-200 bg-white p-3 text-sm">
+      <details open={expanded} className="my-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-3 text-sm panel-type-sm">
         <summary className="cursor-pointer font-medium">
           Restaurantes semelhantes{" "}
           {card.available ? `· ${card.count} na comparação` : ""}
         </summary>
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
           {card.available ? card.method : card.reason || card.method}
         </p>
         {card.available && (
           <>
-            <dl className="my-3 grid grid-cols-2 gap-2 text-xs">
+            <dl className="my-3 grid grid-cols-2 gap-2 text-xs panel-type-xs">
               {Object.entries(card.medians).map(([k, v]) => (
                 <div key={k}>
-                  <dt className="text-gray-500">
+                  <dt className="text-gray-500 panel-text-secondary">
                     {
                       {
                         beverage_rate: "Pedidos com bebida",
@@ -1330,7 +1445,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
                 </div>
               ))}
             </dl>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
               Cardápios públicos para referência
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -1340,7 +1455,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
                   href={p.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-xs text-[#D93D00] underline"
+                  className="rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard px-3 py-2 text-xs panel-type-xs text-[#D93D00] underline"
                 >
                   {p.name}
                 </a>
@@ -1352,20 +1467,20 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
     );
   if (card.type === "measurement" && card.results?.length)
     return (
-      <details open={expanded} className="my-3 rounded-lg border border-gray-200 p-3 text-sm">
+      <details open={expanded} className="my-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-3 text-sm panel-type-sm">
         <summary className="cursor-pointer font-medium">
           Resultados das mudanças
         </summary>
-        <p className="my-2 text-xs text-gray-500">{card.note}</p>
+        <p className="my-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">{card.note}</p>
         {card.results.filter((r: Data) => r.before.orders || r.after.orders).map((r: Data) => (
-          <div key={r.id} className="border-t border-gray-100 py-2">
-            <strong className="text-xs">{r.title}</strong>
-            <p className="text-xs">
+          <div key={r.id} className="border-t border-gray-100 panel-border-standard py-2">
+            <strong className="text-xs panel-type-xs">{r.title}</strong>
+            <p className="text-xs panel-type-xs">
               Ticket: {money(r.before.ticket_cents)} →{" "}
               {money(r.after.ticket_cents)} · Pedidos: {r.before.orders} →{" "}
               {r.after.orders}
             </p>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
               {Number(r.after.days).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} dias em cada período.
             </p>
           </div>

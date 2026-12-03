@@ -9,17 +9,11 @@ import { PageLoader } from "@/components/ui/Loader";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/Button";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { Inbox } from "lucide-react";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { hasOwnerPushSubscription } from "@/lib/push/client";
-import {
-    faShareAlt,
-    faBell,
-    faBellSlash,
-    faPlus,
-    faChair,
-} from "@fortawesome/free-solid-svg-icons";
+
 import OrderCard, {
     OrderData,
 } from "@/components/restaurant-owner/OrderCard"; // Ajustado imports
@@ -32,6 +26,7 @@ import {
     ORDER_REALTIME_EVENT,
     useOrderSound,
 } from "@/components/restaurant-owner/OrderSoundProvider";
+
 
 type PanelOrderModalHandle = { open: (order?: { id: string }) => void };
 
@@ -249,7 +244,7 @@ export default function PainelPedidosAtivosPage() {
 
     if (!restaurantId) {
         return (
-            <div className="flex flex-col items-center justify-center min-h-[50vh] text-gray-500">
+            <div className="flex flex-col items-center justify-center min-h-[50vh] text-gray-500 panel-text-secondary">
                 <p>Nenhum restaurante encontrado para este usuário.</p>
             </div>
         );
@@ -263,10 +258,10 @@ export default function PainelPedidosAtivosPage() {
             <PageHeader>
 <div className="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-end gap-4 mb-8">
                 <div>
-                    <h1 className="text-3xl font-bold text-gray-900 2xl:text-4xl">
+                    <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">
                         Pedidos de Hoje
                     </h1>
-                    <p className="text-gray-500 mt-1 2xl:text-lg 2xl:mt-2">
+                    <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">
                         Acompanhe a fila de produção em tempo real.
                     </p>
                 </div>
@@ -286,7 +281,7 @@ export default function PainelPedidosAtivosPage() {
                         >
                             <div
                                 className={`
-                                    inline-flex h-10 w-fit items-center cursor-pointer px-8 rounded-2xl
+                                    inline-flex h-10 w-fit items-center cursor-pointer px-8 rounded-2xl panel-radius-card
                                     duration-300 ease-in-out
                                     ${
                                         soundEnabled
@@ -298,16 +293,16 @@ export default function PainelPedidosAtivosPage() {
                             >
                                 {soundEnabled ? (
                                     <>
-                                        <FontAwesomeIcon
-                                            icon={faBell}
+                                        <PanelIcon
+                                            icon={LucideBell}
                                             className="mr-2"
                                         />{" "}
                                         Som ativado!
                                     </>
                                 ) : (
                                     <>
-                                        <FontAwesomeIcon
-                                            icon={faBellSlash}
+                                        <PanelIcon
+                                            icon={LucideBellOff}
                                             className="mr-2"
                                         />
                                         <span>Clique para Ativar o <b>som dos pedidos</b>.</span>
@@ -322,7 +317,7 @@ export default function PainelPedidosAtivosPage() {
                         className=""
                         variant="primary"
                     >
-                        <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                        <PanelIcon icon={LucidePlus} className="mr-2" />
                         <span className="hidden sm:inline">Adicionar Pedido</span>
                         <span className="sm:hidden">Pedido</span>
                     </Button>
@@ -332,7 +327,7 @@ export default function PainelPedidosAtivosPage() {
                             onClick={() => setIsTablesModalOpen(true)}
                             variant="secondary"
                         >
-                            <FontAwesomeIcon icon={faChair} className="mr-2" />
+                            <PanelIcon icon={LucideArmchair} className="mr-2" />
                             Mesas
                         </Button>
                     )}
@@ -342,15 +337,15 @@ export default function PainelPedidosAtivosPage() {
                         aria-label="Compartilhar cardápio"
                         variant="secondary"
                     >
-                        <FontAwesomeIcon icon={faShareAlt} className="" />
+                        <PanelIcon icon={LucideShare2} className="" />
                     </Button>
 
                     <div className="sm:hidden shrink-0">
                         <button
                             type="button"
-                            className={`p-4 rounded-2xl transition-colors duration-300 ${
+                            className={`p-4 rounded-2xl panel-radius-card transition-colors duration-300 ${
                                 pushEnabled === null
-                                    ? "bg-gray-100 text-gray-500"
+                                    ? "bg-gray-100 panel-bg-soft text-gray-500 panel-text-secondary"
                                     : pushEnabled
                                         ? "bg-green/10 text-green-800 cursor-default"
                                         : "bg-warning-bg text-warning cursor-pointer"
@@ -370,7 +365,7 @@ export default function PainelPedidosAtivosPage() {
                                     ? "Notificações de pedidos ativas"
                                     : "Configurar notificações de pedidos"}
                         >
-                            <FontAwesomeIcon icon={pushEnabled ? faBell : faBellSlash} />
+                            <PanelIcon icon={pushEnabled ? LucideBell : LucideBellOff} />
                         </button>
                     </div>
                 </div>
@@ -380,10 +375,10 @@ export default function PainelPedidosAtivosPage() {
             {orders.length === 0 ? (
                 <div className="panel-empty text-center flex flex-col items-center bg-white">
                     <Inbox className="panel-empty-icon" strokeWidth={1.75} aria-hidden="true" />
-                    <h3 className="text-xl font-bold text-gray-900 2xl:text-3xl">
+                    <h3 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-3xl">
                         Sem pedidos ativos
                     </h3>
-                    <p className="text-gray-500 mt-2 2xl:text-lg">
+                    <p className="text-gray-500 panel-text-secondary mt-2 2xl:text-lg">
                         Esta página recebe pedidos automaticamente, não é
                         necessário atualizar.
                     </p>
@@ -399,7 +394,7 @@ export default function PainelPedidosAtivosPage() {
                             type="button"
                             onClick={() => setIsShareModalOpen(true)}
                             variant="secondary"
-                            leftIcon={<FontAwesomeIcon icon={faShareAlt} />}
+                            leftIcon={<PanelIcon icon={LucideShare2} />}
                         >
                             Compartilhe seu cardápio
                         </Button>

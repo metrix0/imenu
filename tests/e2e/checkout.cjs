@@ -177,6 +177,27 @@ async function signup(browser) {
     }
 }
 
+// Exercise the real route with the same public Host / HTTPS forwarding as Caddy.
+async function checkoutOrigin() {
+    for (const endpoint of ["session", "customer"]) {
+        for (const [origin, expected] of [["https://www.imenuapp.com.br", 400], ["https://foreign.example", 403]]) {
+            const status = await new Promise((resolve, reject) => {
+                const request = http.request(BASE + "/api/checkout/" + endpoint, {
+                    method: "POST", headers: {
+                        Host: "www.imenuapp.com.br", "X-Forwarded-Proto": "https",
+                        Origin: origin, "Content-Type": "application/json", "Content-Length": 2
+                    }, timeout: 5000
+                }, response => { response.resume(); response.on("end", () => resolve(response.statusCode)); });
+                request.on("error", reject);
+                request.on("timeout", () => request.destroy(new Error("Checkout origin probe timed out")));
+                request.end("{}"); // Invalid body intentionally avoids all database writes.
+            });
+            assert.equal(status, expected, endpoint + " origin validation for " + origin);
+        }
+    }
+    console.log("PASS checkout API origin validation behind proxy");
+}
+
 async function flow(browser, method, pickupMode = "only", width = 800) {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
@@ -263,7 +284,18 @@ async function flow(browser, method, pickupMode = "only", width = 800) {
         const phoneFirst = await page.evaluate(() => Boolean(document.querySelector('input[autocomplete="tel"]').compareDocumentPosition(document.querySelector('input[autocomplete="name"]')) & Node.DOCUMENT_POSITION_FOLLOWING));
         assert.ok(phoneFirst,"Phone must come before name in checkout");
         await page.type('input[autocomplete="name"]', "Cliente E2E");
+        const sessionResponse = method === "dinheiro" && pickupMode === "only" && width === 800
+            ? page.waitForResponse(response => response.url() === BASE + "/api/checkout/session" && response.request().method() === "POST", { timeout: 10000 })
+            : null;
         await page.type('input[autocomplete="tel"]', "11999990000");
+        if (sessionResponse) {
+            const response = await sessionResponse;
+            assert.equal(response.status(), 200);
+            const saved = JSON.parse(response.request().postData());
+            assert.equal(saved.restaurantId, restaurantId);
+            assert.equal(saved.phone.replace(/\D/g, ""), "11999990000");
+            assert.deepEqual(saved.items, [{ base_item_id: itemId, qty: 1, unit_price_cents: 2500 }]);
+        }
         if (pickupMode === "automatic") {
             const togglePickup = () => page.evaluate(() => Array.from(document.querySelectorAll("label"))
                 .find(label => label.textContent.includes("Retirar pedido no balcão")).click());
@@ -627,6 +659,7 @@ async function run() {
     let browser;
     try {
         await ready(BASE + "/e2e-restaurant", 30000);
+        await checkoutOrigin();
         browser = await puppeteer.launch({
             headless: true, executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
             args: ["--no-sandbox", "--disable-dev-shm-usage"]

@@ -78,7 +78,7 @@ export default function StoreSettings({
     };
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-8 panel-section-spacing">
             <StoreProfileManager
                 restaurant={restaurant}
                 hideCustomDomainButton={hideCustomDomainButton}

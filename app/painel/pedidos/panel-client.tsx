@@ -113,7 +113,7 @@ export default function PanelClient({
 
         return (
             <>
-                <h2 className="text-xl font-bold mt-6 mb-3">{sectionTitle}</h2>
+                <h2 className="text-xl panel-type-xl font-bold panel-weight-medium mt-6 mb-3">{sectionTitle}</h2>
 
                 <div className="grid gap-4">
                     {data.map((order) => {
@@ -123,23 +123,23 @@ export default function PanelClient({
                         return (
                             <div
                                 key={order.id}
-                                className="bg-white p-4 shadow rounded border flex flex-col md:flex-row justify-between"
+                                className="bg-white p-4 shadow rounded border panel-control-border flex flex-col md:flex-row justify-between"
                             >
                                 <div className="w-full md:w-2/3">
-                                    <h2 className="font-semibold text-lg">{order.customer_name}</h2>
-                                    <p className="text-sm text-gray-500">
+                                    <h2 className="font-semibold panel-weight-medium text-lg panel-type-lg">{order.customer_name}</h2>
+                                    <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                         Criado: {formatted[order.id]}
                                     </p>
 
                                     {order.customer_address && (
-                                        <p className="text-sm text-gray-600 mt-1">
+                                        <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary mt-1">
                                             {order.customer_address}
                                         </p>
                                     )}
 
-                                    <div className="mt-3 text-sm">
+                                    <div className="mt-3 text-sm panel-type-sm">
                                         {items.length === 0 ? (
-                                            <p className="text-gray-500">— Nenhum item —</p>
+                                            <p className="text-gray-500 panel-text-secondary">— Nenhum item —</p>
                                         ) : (
                                             // Lista de itens principais e seus subitens (usando somente order_items + order_item_subitems)
                                             items.map((item) => {
@@ -151,7 +151,7 @@ export default function PanelClient({
                                                 return (
                                                     <div key={item.id} className="mb-3">
                                                         {/* Item principal */}
-                                                        <div className="flex justify-between border-b border-gray-200 py-1">
+                                                        <div className="flex justify-between border-b border-gray-200 panel-border-standard py-1">
                                                             <span>
                                                                 {item.quantity}x {item.name}
                                                             </span>
@@ -164,7 +164,7 @@ export default function PanelClient({
                                                         {subs.length > 0 && (
                                                             <div className="mt-1 ml-4">
                                                                 {subs.map((s) => (
-                                                                    <div key={s.id} className="flex justify-between border-b border-gray-200 py-1 text-sm text-gray-700">
+                                                                    <div key={s.id} className="flex justify-between border-b border-gray-200 panel-border-standard py-1 text-sm panel-type-sm text-gray-700">
                                                                         <span>
                                                                             {s.quantity}x {s.name}
                                                                         </span>
@@ -180,12 +180,12 @@ export default function PanelClient({
                                             })
                                         )}
 
-                                        <div className="flex justify-between border-b border-gray-300 py-1 mt-1">
+                                        <div className="flex justify-between border-b border-gray-300 panel-border-standard py-1 mt-1">
                                             <span>Taxa de entrega</span>
                                             <span>R$ {(order.delivery_cents / 100).toFixed(2)}</span>
                                         </div>
 
-                                        <div className="flex justify-between mt-2 text-lg font-bold text-black">
+                                        <div className="flex justify-between mt-2 text-lg panel-type-lg font-bold panel-weight-medium text-black panel-text-primary">
                                             <span>Total</span>
                                             <span>
                                                 R$ {(order.total_cents / 100).toFixed(2)}
@@ -196,7 +196,7 @@ export default function PanelClient({
 
                                 <div className="mt-3 md:mt-0 md:ml-4 flex md:items-start">
                                     <Dropdown
-                                        className="border p-2 rounded"
+                                        className="border panel-control-border p-2 rounded"
                                         defaultValue={order.status}
                                         onChange={(e) =>
                                             startTransition(() =>
@@ -221,33 +221,33 @@ export default function PanelClient({
 
     return (
         <div className="p-6">
-            <h1 className="text-2xl font-bold mb-6">Painel do Menu: {menuName}</h1>
+            <h1 className="text-2xl panel-type-2xl font-bold panel-weight-medium mb-6">Painel do Menu: {menuName}</h1>
 
             {renderOrders("Hoje", todayOrders)}
             {renderOrders("Ontem", yesterdayOrders)}
 
             {/* FILTRO DE DATAS */}
-            <div className="mt-8 mb-4 p-4 bg-gray-100 rounded shadow">
-                <h2 className="font-bold mb-3">Filtrar pedidos antigos</h2>
+            <div className="mt-8 mb-4 p-4 bg-gray-100 panel-bg-soft rounded shadow">
+                <h2 className="font-bold panel-weight-medium mb-3">Filtrar pedidos antigos</h2>
 
                 <div className="flex flex-col md:flex-row md:items-end gap-2 flex-wrap">
                     <div className="flex flex-col">
-                        <label className="text-sm font-medium mb-1">Data inicial</label>
+                        <label className="text-sm panel-type-sm font-medium mb-1">Data inicial</label>
                         <Input inline
                             type="date"
                             value={startDate}
                             onChange={(e) => setStartDate(e.target.value)}
-                            className="border p-2 rounded"
+                            className="border panel-control-border p-2 rounded"
                         />
                     </div>
 
                     <div className="flex flex-col">
-                        <label className="text-sm font-medium mb-1">Data final</label>
+                        <label className="text-sm panel-type-sm font-medium mb-1">Data final</label>
                         <Input inline
                             type="date"
                             value={endDate}
                             onChange={(e) => setEndDate(e.target.value)}
-                            className="border p-2 rounded"
+                            className="border panel-control-border p-2 rounded"
                         />
                     </div>
 
@@ -267,7 +267,7 @@ export default function PanelClient({
                             setEndDate("");
                             setShowFiltered(false);
                         }}
-                        className="bg-gray-300 hover:bg-gray-400 text-black px-3 py-2 rounded h-fit"
+                        className="bg-gray-300 hover:bg-gray-400 text-black panel-text-primary px-3 py-2 rounded h-fit"
                     >
                         Limpar
                     </button>

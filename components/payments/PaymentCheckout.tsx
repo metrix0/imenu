@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants, type PanelIconSource } from "@/components/ui/PanelIcon";
 import {
     faCalendarDays,
     faCopy,
 } from "@fortawesome/free-solid-svg-icons";
-import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 
 import PaymentForm from "@/components/payments/PaymentForm";
 import Button from "@/components/ui/Button";
@@ -18,6 +17,7 @@ import {
     type OnlinePaymentMethod,
     type PaymentCheckoutInput,
 } from "@/lib/payments/types";
+import { Copy as LucideCopy, CalendarDays as LucideCalendarDays } from "lucide-react";
 
 export type PaymentCheckoutResult = {
     active: boolean;
@@ -35,7 +35,7 @@ export type PaymentCheckoutProduct = {
     periodLabel: string;
     detail: string;
     priceLabel: string;
-    icon: IconDefinition;
+    icon: PanelIconSource;
     pixDescription: string;
     cardDescription: string;
     pixNotice: string;
@@ -273,11 +273,11 @@ export default function PaymentCheckout({
     if (phase === "pix") {
         return (
             <>
-                <div className="border-b border-gray-100 px-6 py-5 sm:px-8">
-                    <h2 className="text-xl font-semibold text-gray-900">
+                <div className="border-b border-gray-100 panel-border-standard px-6 py-5 sm:px-8">
+                    <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                         Pague com Pix
                     </h2>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         {product.pixConfirmationDescription}
                     </p>
                 </div>
@@ -286,22 +286,22 @@ export default function PaymentCheckout({
                         <img
                             src={pixImage}
                             alt="QR Code Pix"
-                            className="h-52 w-52 rounded-xl border border-gray-200 bg-white p-2"
+                            className="h-52 w-52 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-2"
                         />
                     )}
                     {pixResult?.qrCodeText && (
                         <div className="w-full max-w-xl">
-                            <p className="mb-2 text-sm font-medium text-gray-700">
+                            <p className="mb-2 text-sm panel-type-sm font-medium text-gray-700">
                                 Pix copia e cola
                             </p>
-                            <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
-                                <p className="min-w-0 flex-1 truncate text-left text-xs text-gray-600">
+                            <div className="flex items-center gap-2 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-3">
+                                <p className="min-w-0 flex-1 truncate text-left text-xs panel-type-xs text-gray-600 panel-text-secondary">
                                     {pixResult.qrCodeText}
                                 </p>
                                 <Button
                                     type="button"
                                     variant="secondary"
-                                    leftIcon={<FontAwesomeIcon icon={faCopy} />}
+                                    leftIcon={<PanelIcon icon={iconVariants(LucideCopy, faCopy)} />}
                                     onClick={() => void copyPix()}
                                 >
                                     {copied ? "Copiado" : "Copiar"}
@@ -309,13 +309,13 @@ export default function PaymentCheckout({
                             </div>
                         </div>
                     )}
-                    <div className="flex items-center gap-3 text-sm text-gray-500">
+                    <div className="flex items-center gap-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         <Loader className="h-5 w-5" />
                         Aguardando confirmação do pagamento...
                     </div>
-                    {error && <p className="text-sm text-red-600">{error}</p>}
+                    {error && <p className="text-sm panel-type-sm text-red-600">{error}</p>}
                 </div>
-                <div className="sticky bottom-0 z-20 flex justify-end border-t border-gray-100 bg-white px-6 py-4 sm:px-8">
+                <div className="sticky bottom-0 z-20 flex justify-end border-t border-gray-100 panel-border-standard bg-white px-6 py-4 sm:px-8">
                     <Button type="button" variant="secondary" onClick={onClose}>
                         Fechar
                     </Button>
@@ -329,10 +329,10 @@ export default function PaymentCheckout({
             <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 px-6 text-center">
                 <Loader className="h-8 w-8" />
                 <div>
-                    <h2 className="text-lg font-semibold text-gray-900">
+                    <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                         Confirmando pagamento
                     </h2>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         {product.cardConfirmationDescription}
                     </p>
                 </div>
@@ -342,11 +342,11 @@ export default function PaymentCheckout({
 
     return (
         <>
-            <div className="border-b border-gray-100 px-6 py-5 sm:px-8">
-                <h2 className="text-xl font-semibold text-gray-900">
+            <div className="border-b border-gray-100 panel-border-standard px-6 py-5 sm:px-8">
+                <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                     Finalizar pedido
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Confira seu pedido e escolha a forma de pagamento.
                 </p>
             </div>
@@ -354,7 +354,7 @@ export default function PaymentCheckout({
             <div className="min-h-0 flex-1 overflow-y-auto">
                 <div className="grid min-h-full md:grid-cols-[minmax(0,1fr)_320px]">
                     <div className="px-6 py-6 sm:px-8">
-                        <h2 className="mb-4 text-md font-semibold text-gray-900 2xl:text-lg">
+                        <h2 className="mb-4 text-md font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
                             Pagamento
                         </h2>
 
@@ -373,67 +373,67 @@ export default function PaymentCheckout({
                             pixOnly={pixOnly}
                         />
 
-                        <p className="mt-5 text-xs leading-relaxed text-gray-500">
+                        <p className="mt-5 text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
                             {paymentMethod === "credit_card"
                                 ? product.cardNotice
                                 : product.pixNotice}
                         </p>
                     </div>
 
-                    <div className="border-t border-gray-100 bg-gray-50/60 px-6 py-6 sm:px-8 md:border-l md:border-t-0">
-                        <h2 className="text-md font-semibold text-gray-900 2xl:text-lg">
+                    <div className="border-t border-gray-100 panel-border-standard bg-gray-50/60 px-6 py-6 sm:px-8 md:border-l md:border-t-0">
+                        <h2 className="text-md font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
                             Seu pedido
                         </h2>
 
-                        <div className="mt-4 flex items-start gap-3 border-b border-gray-200 pb-4">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
-                                <FontAwesomeIcon icon={product.icon} />
+                        <div className="mt-4 flex items-start gap-3 border-b border-gray-200 panel-border-standard pb-4">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/10 text-brand panel-accent">
+                                <PanelIcon icon={product.icon} />
                             </span>
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-start justify-between gap-3">
                                     <div>
-                                        <p className="font-medium text-gray-900">
+                                        <p className="font-medium text-gray-900 panel-text-primary">
                                             {product.name}
                                         </p>
-                                        <p className="mt-0.5 text-xs text-gray-500">
+                                        <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                             {product.periodLabel}
                                         </p>
                                     </div>
-                                    <span className="shrink-0 font-medium text-gray-900">
+                                    <span className="shrink-0 font-medium text-gray-900 panel-text-primary">
                                         {product.priceLabel}
                                     </span>
                                 </div>
-                                <p className="mt-2 text-xs text-gray-500">
+                                <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                     {product.detail}
                                 </p>
                             </div>
                         </div>
 
-                        <div className="flex items-start gap-3 border-b border-gray-200 py-4">
-                            <FontAwesomeIcon
-                                icon={faCalendarDays}
-                                className="mt-0.5 text-gray-500"
+                        <div className="flex items-start gap-3 border-b border-gray-200 panel-border-standard py-4">
+                            <PanelIcon
+                                icon={iconVariants(LucideCalendarDays, faCalendarDays)}
+                                className="mt-0.5 text-gray-500 panel-text-secondary"
                             />
                             <div>
-                                <p className="text-xs text-gray-500">
+                                <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                     Data da compra
                                 </p>
-                                <p className="mt-0.5 text-sm font-medium capitalize text-gray-900">
+                                <p className="mt-0.5 text-sm panel-type-sm font-medium capitalize text-gray-900 panel-text-primary">
                                     {today}
                                 </p>
                             </div>
                         </div>
 
-                        <div className="mt-5 rounded-xl border border-gray-200 bg-gray-50 p-4">
-                            <h2 className="mb-4 font-semibold text-gray-900 2xl:text-lg">
+                        <div className="mt-5 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4">
+                            <h2 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
                                 Resumo de valores
                             </h2>
-                            <div className="flex justify-between text-[15px] text-gray-600 2xl:text-lg">
+                            <div className="flex justify-between text-[15px] text-gray-600 panel-text-secondary 2xl:text-lg">
                                 <span>Subtotal</span>
                                 <span>{product.priceLabel}</span>
                             </div>
-                            {promoLabel && <div className="mt-3 flex justify-between gap-3 text-sm text-brand"><span>{promoLabel}</span><span className="line-through text-gray-400">{originalPriceLabel}</span></div>}
-                            <div className="mt-3 flex justify-between border-t border-gray-200 pt-3 font-semibold text-gray-900">
+                            {promoLabel && <div className="mt-3 flex justify-between gap-3 text-sm panel-type-sm text-brand panel-accent"><span>{promoLabel}</span><span className="line-through text-gray-400">{originalPriceLabel}</span></div>}
+                            <div className="mt-3 flex justify-between border-t border-gray-200 panel-border-standard pt-3 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 <span>Total</span>
                                 <span>{product.priceLabel}</span>
                             </div>
@@ -442,10 +442,10 @@ export default function PaymentCheckout({
                 </div>
             </div>
 
-            <div className="sticky bottom-0 z-20 flex shrink-0 flex-col gap-3 border-t border-gray-100 bg-white px-6 py-4 sm:flex-row sm:items-center sm:px-8 sm:py-5">
+            <div className="sticky bottom-0 z-20 flex shrink-0 flex-col gap-3 border-t border-gray-100 panel-border-standard bg-white px-6 py-4 sm:flex-row sm:items-center sm:px-8 sm:py-5">
                 <div className="hidden sm:mr-auto sm:block">
-                    <p className="text-xs text-gray-500">Total</p>
-                    <p className="text-lg font-semibold text-gray-900">
+                    <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Total</p>
+                    <p className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                         {product.priceLabel}
                     </p>
                 </div>

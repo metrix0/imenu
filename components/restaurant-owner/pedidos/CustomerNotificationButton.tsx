@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faBell, faLock } from "@fortawesome/free-solid-svg-icons";
 import Tooltip from "@/components/ui/Tooltip";
 import { hasQrTableAccess } from "@/lib/qr-table/types";
@@ -9,6 +9,7 @@ import Button from "@/components/ui/Button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { supabase } from "@/lib/database/supabaseClient";
+import { Lock as LucideLock, Bell as LucideBell } from "lucide-react";
 
 export default function CustomerNotificationButton({orderId,restaurantId}:{orderId:string;restaurantId:string}) {
     const [busy,setBusy]=useState(false),[confirm,setConfirm]=useState(false),[plusModal,setPlusModal]=useState(false);
@@ -58,11 +59,11 @@ export default function CustomerNotificationButton({orderId,restaurantId}:{order
     return <>
         <Tooltip text={plus===false?IA_PLUS_FEATURE_MESSAGE:""} parentClassName="w-full" showOnClick>
         <Button variant="secondary" className="w-full gap-2" disabled={busy||sent||plus===null} loading={busy} onClick={()=>void notify()}>
-            <PanelIcon icon={plus===false?faLock:faBell} className="shrink-0" aria-hidden="true"/>
+            <PanelIcon icon={plus===false?iconVariants(LucideLock, faLock):iconVariants(LucideBell, faBell)} className="shrink-0" aria-hidden="true"/>
             {sent?"Notificação solicitada":"Notificar Cliente (Pedido Chegou)"}
         </Button>
         </Tooltip>
-        {message&&<p role="status" className="text-sm text-gray-600">{message}</p>}
+        {message&&<p role="status" className="text-sm panel-type-sm text-gray-600 panel-text-secondary">{message}</p>}
         <ConfirmModal open={confirm} onClose={()=>{if(!busy)setConfirm(false);}} onConfirm={()=>void notify(true)} isLoading={busy}
             variant="primary" title="Notificar cliente?" confirmLabel="Enviar notificação"
             description="Este cliente não enviou mensagens ao WhatsApp do restaurante nos últimos 7 dias. Enviaremos um aviso de que o entregador chegou e está aguardando no local." />

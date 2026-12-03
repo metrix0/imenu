@@ -19,7 +19,7 @@ export default function LoadingBar({
                                        label,
                                        indeterminate = false,
                                        size = "md",
-                                       colorClass = "bg-brand",
+                                       colorClass = "bg-brand panel-primary-action",
                                        className = "",
                                        showLabel = false,
                                        fixed = false,
@@ -114,7 +114,7 @@ export default function LoadingBar({
             </div>
 
             {showLabel ? (
-                <div className="mt-2 text-sm text-gray-600">
+                <div className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                     {indeterminate ? "Loading..." : `${clamped}%`}
                 </div>
             ) : null}

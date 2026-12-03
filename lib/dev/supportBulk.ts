@@ -1,3 +1,5 @@
+export const MANUAL_BLAST_COOLDOWN_DAYS = 7;
+
 export type BulkInputRecipient = {
     phone: string;
     values: Record<string, string>;

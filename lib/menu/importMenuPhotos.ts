@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
+import { MENU_IMAGE_MAX_DIMENSION, menuImageVariantPath } from "@/lib/menu/itemImages";
+import { compressProductImage, productImageVariants } from "@/lib/menu/compressProductImage";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { downloadPublicMenuPhoto, type MenuPhoto } from "@/lib/menu/readPublicMenuLink";
 
@@ -20,21 +22,24 @@ async function storeMenuPhoto(
     storage: ReturnType<typeof menuPhotoStorage>, restaurantId: string, image: Buffer,
 ): Promise<string> {
     const hash = createHash("sha256").update(image).digest("hex");
-    const path = `menu-images/${restaurantId}/${hash}.webp`;
-    const { error } = await storage.upload(path, image, {
-        upsert: false,
-        contentType: "image/webp",
-        cacheControl: "31536000",
-    });
-    if (error && !("statusCode" in error && String(error.statusCode) === "409") &&
-        !("status" in error && error.status === 409)) throw error;
+    const path = `menu-images/${restaurantId}/${hash}-v3.webp`;
+    async function upload(key: string, bytes: Buffer) {
+        const { error } = await storage.upload(key, bytes, {
+            upsert: false,
+            contentType: "image/webp",
+            cacheControl: "31536000",
+        });
+        if (error && !("statusCode" in error && String(error.statusCode) === "409") &&
+            !("status" in error && error.status === 409)) throw error;
+    }
+    const variants = await productImageVariants(image);
+    await Promise.all(variants.map(({ size, bytes }) => upload(menuImageVariantPath(path, size), bytes)));
+    await upload(path, image);
     return path;
 }
 
 function optimizeMenuPhoto(bytes: Buffer) {
-    return sharp(bytes, { limitInputPixels: 40_000_000 })
-        .rotate().resize(500, 500, { fit: "inside", withoutEnlargement: true })
-        .webp({ quality: 80 }).toBuffer();
+    return compressProductImage(sharp(bytes, { limitInputPixels: 40_000_000 }));
 }
 
 async function renderSinglePhotoPdf(bytes: Buffer): Promise<Buffer> {
@@ -48,10 +53,9 @@ async function renderSinglePhotoPdf(bytes: Buffer): Promise<Buffer> {
             const { originalWidth, originalHeight } = page.getOriginalSize();
             const longestSide = Math.max(originalWidth, originalHeight);
             if (!Number.isFinite(longestSide) || longestSide <= 0) throw new Error("Tamanho da página do PDF inválido.");
-            const scale = 500 / longestSide;
+            const scale = MENU_IMAGE_MAX_DIMENSION / longestSide;
             const { data, width, height } = await page.render({ scale, colorSpace: "RGBA" });
-            return await sharp(data, { raw: { width, height, channels: 4 } })
-                .webp({ quality: 80 }).toBuffer();
+            return await compressProductImage(sharp(data, { raw: { width, height, channels: 4 } }));
         } finally {
             document.destroy();
         }

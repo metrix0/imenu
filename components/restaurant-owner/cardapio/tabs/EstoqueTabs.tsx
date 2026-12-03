@@ -296,10 +296,10 @@ export default function EstoqueTab({
     return (
         <div className="space-y-4">
             <div>
-                <h2 className="text-xl font-semibold text-gray-900">
+                <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                     Estoque
                 </h2>
-                <p className="mt-1 text-gray-500">
+                <p className="mt-1 text-gray-500 panel-text-secondary">
                     Ative o controle de estoque por produto e defina a quantidade disponível. O produto ficará indisponível automaticamente assim que o estoque acabar. Novos pedidos consomem o estoque automaticamente.
                 </p>
             </div>
@@ -307,7 +307,7 @@ export default function EstoqueTab({
             <div className="space-y-6">
                 <ScrollLoading key={restaurantId} total={countGroupedItems(groupedStock, group => group.items.length)} batchSize={30}>{limit => visibleGroups(groupedStock, group => group.items.length, limit).map(({ group: { category, items }, count }) => (
                         <div key={category.id}>
-                            <h3 className="mb-3 text-lg font-semibold text-gray-900">
+                            <h3 className="mb-3 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 {category.name}
                             </h3>
 
@@ -320,11 +320,11 @@ export default function EstoqueTab({
                                         return (
                                             <div
                                                 key={item.id}
-                                                className="rounded-xl border border-gray-200 bg-white px-4 py-3"
+                                                className="rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3"
                                             >
                                                 <div className="flex flex-wrap items-center gap-3">
                                                     <div className="min-w-0 flex-1 basis-32">
-                                                        <div className="truncate font-medium text-gray-900">
+                                                        <div className="truncate font-medium text-gray-900 panel-text-primary">
                                                             {item.name}
                                                         </div>
                                                     </div>
@@ -361,7 +361,7 @@ export default function EstoqueTab({
                                                                     className="text-right tabular-nums"
                                                                 />
                                                             </div>
-                                                            <span className="shrink-0 text-sm text-gray-500">un.</span>
+                                                            <span className="shrink-0 text-sm panel-type-sm text-gray-500 panel-text-secondary">un.</span>
                                                         </div>
                                                     )}
 

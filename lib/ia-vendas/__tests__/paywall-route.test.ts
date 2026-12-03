@@ -1,13 +1,13 @@
 import { GET, POST } from "@/app/api/ia-vendas/route";
 import { query } from "@/lib/database/sql";
-import { apply } from "../actions";
+import { apply, reviewOperation } from "../actions";
 import { runChat } from "../chat";
 import { IaPlusRequired } from "../access";
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
 jest.mock("../http", () => ({ ...jest.requireActual("../http"), authorize: jest.fn().mockResolvedValue("restaurant") }));
 jest.mock("@/lib/auth/restaurantOwner", () => ({ RestaurantOwnerAuthError: class extends Error {} }));
 jest.mock("../files", () => ({ signedAttachment: jest.fn() }));
-jest.mock("../actions", () => ({ apply: jest.fn(), execute: jest.fn() }));
+jest.mock("../actions", () => ({ apply: jest.fn(), execute: jest.fn(), reviewOperation: jest.fn() }));
 jest.mock("../images", () => ({ applyImages: jest.fn(), publishImage: jest.fn() }));
 jest.mock("../data", () => ({ imageUrl: jest.fn() }));
 jest.mock("../chat", () => ({ runChat: jest.fn().mockResolvedValue(undefined) }));
@@ -35,7 +35,7 @@ beforeEach(() => {
       : sql.includes("restaurant_addons") ? (plus ? [{ status: "active" }] : [])
       : sql.includes("FILTER (WHERE kind='chat')") ? [{ tokens: 0, images: 0 }]
       : sql.startsWith("SELECT id,kind,title") ? [{ id: conversation, kind: "analysis" }]
-      : sql.startsWith("SELECT * FROM public.ia_vendas_actions") ? [first, second].filter(id => !sql.includes("AND id=$2 ") || id === params[1]).map(id => ({ id, conversation_id: conversation, status: "pending", attempts: 0, operations: [] }))
+      : sql.startsWith("SELECT * FROM public.ia_vendas_actions") ? [first, second].filter(id => sql.includes("AND id=ANY($2::uuid[])") ? params[1].includes(id) : !sql.includes("AND id=$2 ") || id === params[1]).map(id => ({ id, conversation_id: conversation, status: "pending", attempts: 0, operations: [] }))
       : sql.includes("(result-'batch')") ? [{ id: "run", result: { report, reply: "TRANSCRIÇÃO PRIVADA" } }]
       : sql.startsWith("SELECT m.*") ? [{ id: "msg", content: "CONVERSA PRIVADA", attachment_ids: [], cards: [] }]
       : [],
@@ -125,4 +125,23 @@ test("Assistant action limits return the upgrade code instead of a generic actio
   const response = await POST(new Request("https://example.test/api/ia-vendas", { method: "POST", body: JSON.stringify({ command: "apply", ids: [first, second] }) }));
   expect(response.status).toBe(402);
   expect(await response.json()).toMatchObject({ code: "IA_PLUS_REQUIRED" });
+});
+
+
+test("an individual operation request is routed to the stored-operation review path", async () => {
+  analysis = false; plus = true;
+  const res = await POST(new Request("https://example.test/api/ia-vendas", {
+    method: "POST", body: JSON.stringify({ command: "apply", ids: [first], operation_index: 0 }),
+  }));
+  expect(res.status).toBe(200);
+  expect(reviewOperation).toHaveBeenCalledWith("restaurant", first, "apply", 0);
+  expect(apply).not.toHaveBeenCalled();
+});
+test("operation indices cannot bypass analysis access or select multiple proposals", async () => {
+  const req = (ids: string[]) => new Request("https://example.test/api/ia-vendas", {
+    method: "POST", body: JSON.stringify({ command: "apply", ids, operation_index: 0 }),
+  });
+  expect((await POST(req([first]))).status).toBe(402);
+  expect((await POST(req([first, second]))).status).toBe(400);
+  expect(reviewOperation).not.toHaveBeenCalled();
 });

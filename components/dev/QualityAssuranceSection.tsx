@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { DateRange } from "@/lib/utils/dateRange";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip } from "chart.js";
 import { Line } from "react-chartjs-2";
-import { faCircleInfo, faCopy, faArrowRightArrowLeft } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRightArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import InfoTooltip from "@/components/ui/Tooltip";
 import DataTable, { type TableColumn } from "@/components/ui/DataTable";
@@ -19,6 +20,7 @@ import { devJson } from "@/lib/dev/client";
 import { formatAverage, formatCurrencyFromCents, formatDateTime, formatCount, formatRatio } from "@/lib/dev/dashboardFormat";
 import { useDevProfile } from "./DevProfileProvider";
 import styles from "./dashboard.module.css";
+import { Info as LucideInfo, Copy as LucideCopy } from "lucide-react";
 
 type Analysis = {
     id: string;
@@ -113,7 +115,7 @@ type OpenAiCosts =
     | {
         status: "ok";
         period: { start: string; end: string; days: number };
-        averageDaily7dUsd: number;
+        averageDailyUsd: number;
         usdBrlRate: number;
         totalUsd: number;
         daily: { date: string; usd: number }[];
@@ -158,7 +160,8 @@ const attemptLabel: Record<string, string> = {
     completed: "Sem relatório válido", running: "Em andamento", failed: "Falhou", pending: "Pendente",
 };
 
-export default function QualityAssuranceSection() {
+export default function QualityAssuranceSection({ range }: { range: DateRange }) {
+    const rangeQuery = new URLSearchParams(range).toString();
     const [page, setPage] = useState(0);
     const [missingPage, setMissingPage] = useState(0);
     const [scanPage, setScanPage] = useState(0);
@@ -176,32 +179,33 @@ export default function QualityAssuranceSection() {
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true);
-        void devJson<QualityAssurance>("/api/dev/quality-assurance?page=" + page, { signal: controller.signal })
+        void devJson<QualityAssurance>("/api/dev/quality-assurance?page=" + page + "&" + rangeQuery, { signal: controller.signal })
             .then(result => { setData(result); setError(""); })
             .catch(caught => { if (!controller.signal.aborted) setError(caught.message); })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
-    }, [page]);
+    }, [page, rangeQuery]);
 
     useEffect(() => {
         const controller = new AbortController();
         setScanLoading(true);
         setScanError(false);
-        void devJson<MenuScans>("/api/dev/quality-assurance/menu-scans?page=" + scanPage, { signal: controller.signal })
+        void devJson<MenuScans>("/api/dev/quality-assurance/menu-scans?page=" + scanPage + "&" + rangeQuery, { signal: controller.signal })
             .then(result => { if (!controller.signal.aborted) setScans(result); })
             .catch(() => { if (!controller.signal.aborted) setScanError(true); })
             .finally(() => { if (!controller.signal.aborted) setScanLoading(false); });
         return () => controller.abort();
-    }, [scanPage]);
+    }, [scanPage, rangeQuery]);
 
     useEffect(() => {
         const controller = new AbortController();
-        void devJson<OpenAiCosts>("/api/dev/quality-assurance/costs", { signal: controller.signal })
+        void devJson<OpenAiCosts>("/api/dev/quality-assurance/costs?" + rangeQuery, { signal: controller.signal })
             .then(result => {
+                if (controller.signal.aborted) return;
                 // A partial/stale API response must not display R$ NaN.
                 if (result.status === "ok" &&
                     (!Number.isFinite(result.usdBrlRate) || result.usdBrlRate <= 0 ||
-                     !Number.isFinite(result.averageDaily7dUsd) || !Number.isFinite(result.totalUsd))) {
+                     !Number.isFinite(result.averageDailyUsd) || !Number.isFinite(result.totalUsd))) {
                     setCosts({ status: "unavailable" });
                     return;
                 }
@@ -211,7 +215,7 @@ export default function QualityAssuranceSection() {
                 if (!controller.signal.aborted) setCosts({ status: "unavailable" });
             });
         return () => controller.abort();
-    }, []);
+    }, [rangeQuery]);
 
     const openRestaurant = (restaurantId: string, restaurantName: string) =>
         openProfile({ id: restaurantId, name: restaurantName });
@@ -222,30 +226,33 @@ export default function QualityAssuranceSection() {
     if (!data && loading) return <PageLoader />;
 
     return <div className="space-y-6">
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         {data && <>
-            <dl className={styles.metricStrip}>
-                <div>
-                    <dt>Potencial médio (não zero)</dt>
-                    <dd>{data.summary.averagePotentialCents === null ? "—" : formatCurrencyFromCents(data.summary.averagePotentialCents)}</dd>
-                    <p>Último relatório de {formatCount(data.summary.restaurantsWithPotential)} restaurantes · 30 dias</p>
-                </div>
-                <div>
-                    <dt>Tempo médio até a primeira análise após o Plus</dt>
-                    <dd>{duration(data.summary.averageFirstAnalysisMinutes)}</dd>
-                    <p>{formatCount(data.summary.measuredActivations)} ativações com análise concluída</p>
-                </div>
-                <div>
-                    <dt>Gasto médio diário OpenAI</dt>
-                    <dd>{costs?.status === "ok" ? formatBrl(costs.averageDaily7dUsd * costs.usdBrlRate) : "—"}</dd>
-                    <p>
-                        7 dias completos ({costs?.status === "ok" ? formatBrl(costs.averageDaily7dUsd * 7 * costs.usdBrlRate) : "—"}) · 1 USD = {costs?.status === "ok" ? formatBrl(costs.usdBrlRate) : "—"}
-                    </p>
-                </div>
-            </dl>
+            <section className={styles.tableSection}>
+                <h2>Análises e IA</h2>
+                <dl className={styles.metricStrip}>
+                    <div>
+                        <dt>Potencial médio (não zero)</dt>
+                        <dd>{data.summary.averagePotentialCents === null ? "—" : formatCurrencyFromCents(data.summary.averagePotentialCents)}</dd>
+                        <p>Último relatório de {formatCount(data.summary.restaurantsWithPotential)} restaurantes · Período selecionado</p>
+                    </div>
+                    <div>
+                        <dt>Tempo médio até a primeira análise após o Plus</dt>
+                        <dd>{duration(data.summary.averageFirstAnalysisMinutes)}</dd>
+                        <p>{formatCount(data.summary.measuredActivations)} ativações com análise concluída</p>
+                    </div>
+                    <div>
+                        <dt>Gasto médio diário OpenAI</dt>
+                        <dd>{costs?.status === "ok" ? formatBrl(costs.averageDailyUsd * costs.usdBrlRate) : "—"}</dd>
+                        <p>
+                            {costs?.status === "ok" ? costs.period.days : "—"} dias (UTC) ({costs?.status === "ok" ? formatBrl(costs.totalUsd * costs.usdBrlRate) : "—"}) · 1 USD = {costs?.status === "ok" ? formatBrl(costs.usdBrlRate) : "—"}
+                        </p>
+                    </div>
+                </dl>
+            </section>
             <section className={`${styles.tableSection} ${styles.fitTable}`}>
-                <h2>Análises Vendas IA <span className="font-normal text-gray-500">({data.analyses.total})</span></h2>
-                <p className="mb-4 text-xs text-gray-500">Últimos 90 dias · GMV registrado no relatório, sem frete. Uma linha por análise concluída.</p>
+                <h2>Análises Vendas IA <span className="font-normal text-gray-500 panel-text-secondary">({data.analyses.total})</span></h2>
+                <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">GMV registrado no relatório, sem frete. Uma linha por análise concluída.</p>
                 <div>
                     <PagedTable data={data.analyses} loading={loading} onPage={setPage}
                         rowKey={row => row.id}
@@ -262,7 +269,7 @@ export default function QualityAssuranceSection() {
                 </div>
             </section>
             <section className={`${styles.tableSection} ${styles.fitTable}`}>
-                <h2>Restaurantes Plus sem análise <span className="font-normal text-gray-500">({data.missing.length})</span></h2>
+                <h2>Restaurantes Plus sem análise <span className="font-normal text-gray-500 panel-text-secondary">({data.missing.length})</span></h2>
                 <div>
                     <PagedTable data={{ rows: data.missing.slice(missingPage * 10, (missingPage + 1) * 10), total: data.missing.length, page: missingPage, pageCount: Math.max(1, Math.ceil(data.missing.length / 10)) }}
                         rowKey={row => row.addonId}
@@ -282,7 +289,7 @@ export default function QualityAssuranceSection() {
             </section>
             <section className={`${styles.tableSection} ${styles.fitTable}`}>
                 <h2>Scans de cardápio</h2>
-                {scanError ? <p role="alert" className="my-4 text-sm text-red-700">Não foi possível carregar os scans.</p>
+                {scanError ? <p role="alert" className="my-4 text-sm panel-type-sm text-red-700">Não foi possível carregar os scans.</p>
                     : scans === null ? <DevLoading /> : <>
                         <dl className={styles.metricStrip}>
                             <div>
@@ -293,10 +300,10 @@ export default function QualityAssuranceSection() {
                                 <dt className="flex items-center gap-1">
                                     Taxa de sucesso por restaurante
                                     <InfoTooltip size="medium" showOnClick portal
-                                        text="Entre os restaurantes com scan rastreado nos últimos 14 dias, conta quem visualizou o resultado e adicionou pelo menos um produto na mesma tentativa. Cada restaurante conta uma vez.">
+                                        text="Entre os restaurantes com scan rastreado no período selecionado, conta quem visualizou o resultado e adicionou pelo menos um produto na mesma tentativa. Cada restaurante conta uma vez.">
                                         <button type="button" aria-label="Informações sobre a taxa de sucesso"
                                             className="inline-flex h-6 w-6 items-center justify-center text-gray-400 hover:text-brand">
-                                            <PanelIcon icon={faCircleInfo} className="h-3.5 w-3.5" />
+                                            <PanelIcon icon={LucideInfo} className="h-3.5 w-3.5" />
                                         </button>
                                     </InfoTooltip>
                                 </dt>
@@ -310,7 +317,7 @@ export default function QualityAssuranceSection() {
                             <div>
                                 <dt>Tempo médio de análise da IA</dt>
                                 <dd>{scans.averageAnalysisMs == null ? "Sem dados" : formatAverage(scans.averageAnalysisMs / 1000) + " s"}</dd>
-                                <p>Últimos 14 dias · inclui preparo e fallback</p>
+                                <p>Inclui preparo e fallback</p>
                             </div>
                         </dl>
                         <PagedTable data={scans.history} loading={scanLoading} onPage={setScanPage}
@@ -329,7 +336,7 @@ export default function QualityAssuranceSection() {
                                 { key: "provider", label: "IA", render: row => row.reused
                                     ? <InfoTooltip text={row.fallback ? "Resultado reaproveitado de uma análise que usou OpenAI como fallback do Gemini." : "Resultado reaproveitado de uma análise anterior."}>
                                         <Badge variant="info" className="gap-1">
-                                            <PanelIcon icon={faCopy} className="h-3 w-3" aria-hidden="true" />
+                                            <PanelIcon icon={LucideCopy} className="h-3 w-3" aria-hidden="true" />
                                             {row.fallback && <PanelIcon icon={faArrowRightArrowLeft} className="h-3 w-3" aria-hidden="true" />}
                                             {row.provider ?? "Reutilizada"}
                                             {row.provider && <span className="sr-only"> (análise reutilizada)</span>}
@@ -345,20 +352,20 @@ export default function QualityAssuranceSection() {
                             ]} />
                     </>}
             </section>
-            {selectedScan && <MenuScanDialog key={selectedScan.id} scan={selectedScan} onClose={() => setSelectedScan(null)} />}
+            {selectedScan && <MenuScanDialog key={selectedScan.id} rangeQuery={rangeQuery} scan={selectedScan} onClose={() => setSelectedScan(null)} />}
             <section className={`${styles.tableSection} ${styles.fitTable}`}>
                 <h2>Gastos de IA</h2>
                 {costs === null ? <div className={styles.section}><div className="p-6"><DevLoading /></div></div>
                     : costs.status !== "ok" ? <div className={styles.section}>
-                        <p className="p-6 text-sm text-gray-500">{costs.status === "unconfigured"
+                        <p className="p-6 text-sm panel-type-sm text-gray-500 panel-text-secondary">{costs.status === "unconfigured"
                             ? "Consulta de custos OpenAI não configurada."
                             : "Não foi possível consultar os gastos OpenAI."}</p>
                     </div> : (
                         <div className={styles.chart}>
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <h3 className="text-sm font-semibold text-[#1d1d1d]">Gasto OpenAI por dia</h3>
+                                <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-[#1d1d1d]">Gasto OpenAI por dia</h3>
                                 <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-                                    <span className="text-sm font-medium tabular-nums">
+                                    <span className="text-sm panel-type-sm font-medium tabular-nums">
                                         {formatBrl((featureTotalUsd ?? costs.totalUsd) * costs.usdBrlRate)} no período
                                     </span>
                                     <div className="w-56 max-w-full">
@@ -471,13 +478,13 @@ function CostSources({ costs }: { costs: OpenAiCosts }) {
                 : <span className="break-words">{row.label}</span>,
         },
         { key: "usage", label: "Uso no iMenu", render: row => <span title={row.usage}>{row.usage}</span> },
-        { key: "cost", label: "Gasto (R$)", className: "whitespace-nowrap", render: row => row.cost },
-        { key: "daily", label: "Média diária (R$)", className: "whitespace-nowrap", render: row => row.daily },
-        { key: "share", label: "% dos gastos OpenAI", className: "whitespace-nowrap", render: row => row.share },
+        { key: "cost", label: "Gasto (R$)", className: "whitespace-nowrap! [overflow-wrap:normal]! before:whitespace-normal before:[overflow-wrap:anywhere]", render: row => row.id === "gemini" ? <span>{row.cost}</span> : row.cost },
+        { key: "daily", label: "Média diária (R$)", className: "whitespace-nowrap! [overflow-wrap:normal]! before:whitespace-normal before:[overflow-wrap:anywhere]", render: row => row.daily },
+        { key: "share", label: "% dos gastos OpenAI", className: "whitespace-nowrap! [overflow-wrap:normal]! before:whitespace-normal before:[overflow-wrap:anywhere]", render: row => row.share },
     ];
 
     return <div className="mt-5">
-        <h3 className="mb-3 text-sm font-semibold">Fontes de custo</h3>
+        <h3 className="mb-3 text-sm panel-type-sm font-semibold panel-weight-medium">Fontes de custo</h3>
         <div className={styles.section}>
             <DataTable rows={rows} rowKey={row => row.id} columns={columns} />
             {otherRows.length > 0 && (
@@ -491,13 +498,13 @@ function CostSources({ costs }: { costs: OpenAiCosts }) {
     </div>;
 }
 
-function MenuScanDialog({ scan, onClose }: { scan: MenuScanRow; onClose: () => void }) {
+function MenuScanDialog({ scan, onClose, rangeQuery }: { scan: MenuScanRow; onClose: () => void; rangeQuery: string }) {
     const [details, setDetails] = useState<MenuScanDetails | null>(null);
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
         const controller = new AbortController();
-        void devJson<MenuScanDetails>("/api/dev/quality-assurance/menu-scans?scanId=" + encodeURIComponent(scan.id), {
+        void devJson<MenuScanDetails>("/api/dev/quality-assurance/menu-scans?scanId=" + encodeURIComponent(scan.id) + "&" + rangeQuery, {
             signal: controller.signal,
         }).then(result => {
             if (!controller.signal.aborted) setDetails(result);
@@ -505,13 +512,13 @@ function MenuScanDialog({ scan, onClose }: { scan: MenuScanRow; onClose: () => v
             if (!controller.signal.aborted) setFailed(true);
         });
         return () => controller.abort();
-    }, [scan.id]);
+    }, [scan.id, rangeQuery]);
 
     const sourceText = details?.sourceInput ?? details?.sourceUrl;
 
     return <DevDialog open onClose={onClose} title="Detalhes do scan"
         description={scan.restaurant_name + " · " + formatDateTime(scan.created_at)}>
-        <div className="space-y-4 text-sm">
+        <div className="space-y-4 text-sm panel-type-sm">
             <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={scanOutcomes[scan.outcome].variant}>{scanOutcomes[scan.outcome].label}</Badge>
                 <span>{scan.input_type === "link" ? "Link" : "Foto / PDF"}</span>
@@ -529,23 +536,23 @@ function MenuScanDialog({ scan, onClose }: { scan: MenuScanRow; onClose: () => v
                         {details.interruptionReason && " · " + interruptionReasons[details.interruptionReason]}
                     </p>}
                     <section className="space-y-2">
-                        <h3 className="font-semibold">Fonte do scan</h3>
+                        <h3 className="font-semibold panel-weight-medium">Fonte do scan</h3>
                         {details.sourceUrl && scan.outcome !== "invalid_link" ? <a href={details.sourceUrl} target="_blank" rel="noopener noreferrer"
-                            className="whitespace-pre-wrap break-all text-brand underline">{sourceText}</a>
+                            className="whitespace-pre-wrap break-all text-brand panel-accent underline">{sourceText}</a>
                             : sourceText != null ? <p className="whitespace-pre-wrap break-all">{sourceText}</p>
                             : details.files.length > 0 ? <ul className="space-y-2">{details.files.map((file, index) =>
                                 <li key={index} className="break-all">
                                     {file.url ? <a href={file.url} target="_blank" rel="noopener noreferrer"
-                                        className="text-brand underline">{file.name}</a>
-                                        : <span className="text-gray-500">{file.name} · Arquivo indisponível</span>}
+                                        className="text-brand panel-accent underline">{file.name}</a>
+                                        : <span className="text-gray-500 panel-text-secondary">{file.name} · Arquivo indisponível</span>}
                                 </li>)}</ul>
-                                : <p className="text-gray-500">Fonte original indisponível{details.linkDomain ? " · " + details.linkDomain : ""}.</p>}
+                                : <p className="text-gray-500 panel-text-secondary">Fonte original indisponível{details.linkDomain ? " · " + details.linkDomain : ""}.</p>}
                     </section>
                     {details.geminiError && <p className="break-words"><strong>Gemini</strong> · {details.geminiError}</p>}
                     {details.openAiError && <p className="break-words"><strong>OpenAI</strong> · {details.openAiError}</p>}
                     {details.excerpt && <section className="space-y-2">
-                        <h3 className="font-semibold">Trecho extraído</h3>
-                        <p className="break-words text-gray-600">{details.excerpt}</p>
+                        <h3 className="font-semibold panel-weight-medium">Trecho extraído</h3>
+                        <p className="break-words text-gray-600 panel-text-secondary">{details.excerpt}</p>
                     </section>}
                 </>}
         </div>

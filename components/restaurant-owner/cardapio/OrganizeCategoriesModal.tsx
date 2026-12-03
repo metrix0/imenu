@@ -1,15 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faArrowDown,
-    faArrowUp,
-    faGripVertical,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import SaveStatus, { type SaveState } from "@/components/ui/SaveStatus";
+import { GripVertical as LucideGripVertical, ArrowUp as LucideArrowUp, ArrowDown as LucideArrowDown } from "lucide-react";
 
 type Category = {
     id: string;
@@ -179,13 +176,13 @@ export default function OrganizeCategoriesModal({
             <div className="flex h-full min-h-0 flex-col p-5 sm:p-6">
                 <div className="mb-5 shrink-0">
                     <div className="flex items-start justify-between gap-3">
-                        <h2 className="text-xl font-bold text-gray-900">{title}</h2>
+                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">{title}</h2>
                         {onReorder && <SaveStatus status={status} />}
                     </div>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         {description}
                     </p>
-                    {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+                    {error && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-700">{error}</p>}
                 </div>
 
                 <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
@@ -193,13 +190,13 @@ export default function OrganizeCategoriesModal({
                         <div
                             key={category.id}
                             data-organizer-category-id={category.id}
-                            className={`flex min-w-0 items-center gap-3 rounded-xl border bg-white px-3 py-3 transition ${
+                            className={`flex min-w-0 items-center gap-3 rounded-xl panel-radius-card border panel-control-border bg-white px-3 py-3 transition ${
                                 draggedId === category.id
                                     ? "border-brand/40 opacity-60"
-                                    : "border-gray-200"
+                                    : "border-gray-200 panel-border-standard"
                             }`}
                         >
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-500">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-100 panel-bg-soft text-xs panel-type-xs font-semibold panel-weight-medium text-gray-500 panel-text-secondary">
                                 {index + 1}
                             </span>
 
@@ -209,10 +206,10 @@ export default function OrganizeCategoriesModal({
                                     startPointerDrag(event, category.id)
                                 }
                             >
-                                <FontAwesomeIcon icon={faGripVertical} />
+                                <PanelIcon icon={LucideGripVertical} />
                             </span>
 
-                            <span className="min-w-0 flex-1 truncate font-medium text-gray-800">
+                            <span className="min-w-0 flex-1 truncate font-medium text-gray-800 panel-text-primary">
                                 {category.name}
                             </span>
 
@@ -222,9 +219,9 @@ export default function OrganizeCategoriesModal({
                                     aria-label={`Mover ${category.name} para cima`}
                                     disabled={saving || index === 0}
                                     onClick={() => moveWithButton(index, -1)}
-                                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
+                                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard text-gray-500 panel-text-secondary transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
                                 >
-                                    <FontAwesomeIcon icon={faArrowUp} />
+                                    <PanelIcon icon={LucideArrowUp} />
                                 </button>
                                 <button
                                     type="button"
@@ -234,9 +231,9 @@ export default function OrganizeCategoriesModal({
                                         index === orderedCategories.length - 1
                                     }
                                     onClick={() => moveWithButton(index, 1)}
-                                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
+                                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard text-gray-500 panel-text-secondary transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
                                 >
-                                    <FontAwesomeIcon icon={faArrowDown} />
+                                    <PanelIcon icon={LucideArrowDown} />
                                 </button>
                             </div>
                         </div>

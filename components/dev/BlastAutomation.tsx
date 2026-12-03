@@ -9,10 +9,11 @@ import { DEV_BLAST_PAGE_SIZE } from "@/lib/dev/pagination";
 import { statusPresentation } from "@/lib/dev/supportView";
 import type { Connection } from "@/lib/dev/supportTypes";
 
-export type Automation = { id: string; name: string; message: string | null; sender: string; criteria: string; trigger: string; limit: number | null; sharedLimit?: boolean; category?: "payouts" | "churn" };
+export type Automation = { id: string; name: string; message: string | null; sender: string; criteria: string; trigger: string; limit: number | null; sharedLimit?: boolean; category?: string; priority?: number | null; cooldown?: string; limitLabel?: string };
 export type Connections = { support: Connection | null; blast: Connection | null };
 
-export function BlastSender({ sender, connections }: { sender: string; connections?: Connections }) {
+export function BlastSender({ sender, connections, inline = false }: { sender: string; connections?: Connections; inline?: boolean }) {
+    if (sender === "both") return <span className={inline ? "inline-flex items-center gap-3 whitespace-nowrap" : "flex flex-col gap-1"}><BlastSender sender="blast" connections={connections} /><BlastSender sender="support" connections={connections} /></span>;
     const label = sender === "blast" ? "Blast" : "Suporte";
     if (!connections) return <span className="whitespace-nowrap">{label}</span>;
 
@@ -29,30 +30,33 @@ export default function BlastAutomation({ automations, connections, loading, gro
     automations: readonly Automation[];
     connections?: Connections;
     loading?: boolean;
-    group?: { label: string; open: boolean; onOpenChange: (open: boolean) => void };
+    group?: { label: string; description?: string; sender?: string; open: boolean; onOpenChange: (open: boolean) => void };
 }) {
     const [page, setPage] = useState(0);
     const disclosure = useCollapsible(group);
     const pageSize = DEV_BLAST_PAGE_SIZE;
-    const pageCount = Math.max(1, Math.ceil(automations.length / pageSize));
+    const ordered = [...automations].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
+    const pageCount = Math.max(1, Math.ceil(ordered.length / pageSize));
     const currentPage = Math.min(page, pageCount - 1);
     const table = <PagedTable data={{
-        rows: automations.slice(currentPage * pageSize, (currentPage + 1) * pageSize),
+        rows: ordered.slice(currentPage * pageSize, (currentPage + 1) * pageSize),
         total: automations.length, page: currentPage, pageCount,
     }} loading={loading} onPage={setPage} rowKey={row => row.id} columns={[
-        { key: "name", label: "Título", render: row => <span className="font-medium">{row.name}</span> },
-        { key: "criteria", label: "Critérios", render: row => <p className="max-w-80 text-xs leading-5 text-gray-600">{row.criteria}</p> },
-        { key: "trigger", label: "Trigger", render: row => <span className="text-xs leading-5 text-gray-600">{row.trigger}</span> },
-        { key: "limit", label: "Limite/dia", className: "whitespace-nowrap", render: row => row.limit === null ? "Sem limite" : `${row.limit} envios${row.sharedLimit ? " (compart.)" : ""}` },
-        { key: "message", label: "Mensagem", render: row => <p className={styles.blastMessage}>{row.message || "—"}</p> },
-        { key: "sender", label: "Remetente", render: row => <BlastSender sender={row.sender} connections={connections} /> },
+        { key: "priority", label: "Prioridade", className: "align-top tabular-nums", render: row => row.priority ?? <span title="Sem prioridade na fila">∞</span> },
+        { key: "name", label: "Blast", className: "min-w-[180px] align-top", render: row => <p className="font-medium">{row.name}</p> },
+        { key: "criteria", label: "Critérios", className: "min-w-[210px] align-top", render: row => <p className="max-w-80 text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.criteria}</p> },
+        { key: "trigger", label: "Gatilho / envio", className: "min-w-[160px] align-top", render: row => <span className="text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.trigger}</span> },
+        { key: "limit", label: "Limite", className: "min-w-[180px] align-top", render: row => <div className="space-y-1"><p className="font-medium">{row.limitLabel ?? (row.limit === null ? <span title="Sem teto diário global">∞</span> : `${row.limit}/dia${row.sharedLimit ? " (compartilhado)" : ""}`)}</p><p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">{row.cooldown}</p></div> },
+        { key: "message", label: "Mensagem", className: "min-w-[130px] align-top", render: row => row.message ? <details><summary className="cursor-pointer text-xs font-medium text-gray-600">Ver mensagem</summary><p className={`${styles.blastMessage} mt-2 min-w-[180px] text-xs leading-5`}>{row.message}</p></details> : <span className="text-xs text-gray-600">{row.id === "manual" ? "Definida no envio" : row.id === "followup" ? "Gerada pela IA" : "Sem histórico disponível"}</span> },
+        { key: "sender", label: "Remetente", className: "min-w-[110px] align-top", render: row => <BlastSender sender={row.sender} connections={connections} /> },
     ]} />;
-    const className = `${styles.tableSection} ${styles.blastTable} ${styles.blastAutomations}`;
+    const className = `${styles.tableSection} min-w-0`;
     if (group) {
         return <section className={className} aria-label={group.label}>
-            <button {...disclosure.triggerProps} className="mb-3 flex w-full cursor-pointer items-center gap-2 rounded-lg border border-[#e2e5e9] bg-white px-4 py-3 text-left text-sm font-semibold">
+            <button {...disclosure.triggerProps} className="mb-3 flex w-full cursor-pointer items-center gap-2 rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-white px-4 py-3 text-left text-sm panel-type-sm font-semibold panel-weight-medium">
                 <CollapsibleChevron expanded={disclosure.expanded} size="sm" />
-                {group.label}
+                <span className="min-w-0 flex-1"><span className="block">{group.label} <span className="ml-1 text-xs font-normal text-gray-500">({automations.length})</span></span>{group.description && <span className="mt-1 block text-xs font-normal leading-5 text-gray-600 panel-text-secondary">{group.description}</span>}</span>
+                {group.sender && <span className="ml-auto shrink-0 text-xs font-normal text-gray-600 panel-text-secondary"><BlastSender sender={group.sender} connections={connections} inline /></span>}
             </button>
             <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded}>
                 {table}

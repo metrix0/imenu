@@ -1,15 +1,10 @@
 "use client";
 
 import ScrollLoading, { countGroupedItems, visibleGroups } from "@/components/ui/ScrollLoading";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faGripVertical,
-    faLayerGroup,
-    faPlus,
-    faSearch,
-    faWandMagicSparkles,
-} from "@fortawesome/free-solid-svg-icons";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import { supabase } from "@/lib/database/supabaseClient";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
@@ -18,6 +13,7 @@ import CategorySection from "@/components/restaurant-owner/cardapio/CategorySect
 import OrganizeCategoriesModal from "@/components/restaurant-owner/cardapio/OrganizeCategoriesModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import type { Category } from "@/lib/types/types";
+import { Sparkles as LucideSparkles, Layers as LucideLayers, Plus as LucidePlus, GripVertical as LucideGripVertical, Search as LucideSearch, ScanLine as LucideScanLine, FileText as LucideFileText, Image as LucideImage } from "lucide-react";
 
 interface CardapioTabProps {
     categories: Category[];
@@ -42,6 +38,41 @@ export default function CardapioTab({
     onNewCategory,
     onAIScanMenu,
 }: CardapioTabProps) {
+    const router = useRouter();
+    const aiMenuId = useId();
+    const aiMenuRef = useRef<HTMLDivElement>(null);
+    const aiTriggerRef = useRef<HTMLButtonElement>(null);
+    const positionAIMenu = useCallback(() => {
+        const menu = aiMenuRef.current;
+        const trigger = aiTriggerRef.current;
+        if (!menu || !trigger || !menu.matches(":popover-open")) return;
+        const rect = trigger.getBoundingClientRect();
+        if (!rect.width || rect.bottom <= 0 || rect.top >= window.innerHeight) {
+            menu.hidePopover();
+            return;
+        }
+        const available = window.innerWidth - 16;
+        menu.style.minWidth = `${Math.min(rect.width, available)}px`;
+        menu.style.maxWidth = `${available}px`;
+        const width = menu.getBoundingClientRect().width;
+        const below = window.innerHeight - rect.bottom - 12;
+        const above = rect.top - 12;
+        const upwards = below < menu.scrollHeight && above > below;
+        Object.assign(menu.style, {
+            left: `${Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))}px`,
+            top: upwards ? "auto" : `${rect.bottom + 6}px`,
+            bottom: upwards ? `${window.innerHeight - rect.top + 6}px` : "auto",
+            maxHeight: `${Math.max(44, upwards ? above : below)}px`,
+        });
+    }, []);
+    useEffect(() => {
+        window.addEventListener("resize", positionAIMenu);
+        window.addEventListener("scroll", positionAIMenu, true);
+        return () => {
+            window.removeEventListener("resize", positionAIMenu);
+            window.removeEventListener("scroll", positionAIMenu, true);
+        };
+    }, [positionAIMenu]);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedCategoryId, setSelectedCategoryId] = useState("");
     const [localCategories, setLocalCategories] = useState<Category[]>(categories);
@@ -370,31 +401,64 @@ export default function CardapioTab({
 
     const groupedCategories = displayCategories.map(category => ({ category, items: matchingItems(category) }));
 
+    const openAssistant = (draft: string) => {
+        aiMenuRef.current?.hidePopover();
+        const url = `/painel/assistente-ia?draft=${encodeURIComponent(draft)}`;
+        try {
+            const token = crypto.randomUUID();
+            sessionStorage.setItem("imenu:assistant-auto-send", JSON.stringify([restaurantId, draft, token]));
+            router.push(`${url}&send=${token}`);
+        } catch {
+            router.push(url);
+        }
+    };
+
     const scanAction = (className = "") => (
         <Button
             type="button"
-            onClick={() => onAIScanMenu?.(true)}
+            popoverTarget={aiMenuId}
+            onClick={(event) => {
+                aiTriggerRef.current = event.currentTarget;
+                requestAnimationFrame(positionAIMenu);
+            }}
             variant="primary"
             className={`gap-2 !border-violet-600 !bg-violet-600 hover:!border-violet-700 hover:!bg-violet-700 focus-visible:!outline-violet-600 ${className}`}
         >
-            <FontAwesomeIcon icon={faWandMagicSparkles} />
-            Scanear com IA
+            <PanelIcon icon={LucideSparkles} />
+            Inteligência Artificial
         </Button>
+    );
+
+    const aiMenu = (
+        <div ref={aiMenuRef} id={aiMenuId} popover="auto" onToggle={positionAIMenu} aria-label="Inteligência Artificial"
+            className="panel-essencial panel-dropdown-portal fixed inset-auto m-0 w-max overflow-x-auto overflow-y-auto overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12]">
+            {[
+                { label: "Scanear cardápio", icon: LucideScanLine, onClick: () => { aiMenuRef.current?.hidePopover(); onAIScanMenu?.(true); }, disabled: false },
+                { label: "Melhorar descrições", icon: LucideFileText, onClick: () => openAssistant("Melhorar descrições dos meus produtos"), disabled: categories.length === 0 },
+                { label: "Melhorar imagens", icon: LucideImage, onClick: () => openAssistant("Melhore as imagens dos meus produtos"), disabled: items.length === 0 },
+            ].map(({ label, icon, onClick, disabled }) => (
+                <button key={label} type="button" onClick={onClick} disabled={disabled}
+                    className="flex min-h-10 w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-[5px] px-2.5 py-[9px] text-left text-sm panel-type-sm text-[#1d1d1d] hover:bg-[#f1f3f5] focus-visible:bg-[#f1f3f5] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45">
+                    <PanelIcon icon={icon} className="h-4 w-4 shrink-0 text-[#626973]" aria-hidden="true" />
+                    {label}
+                </button>
+            ))}
+        </div>
     );
 
     if (categories.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center p-6 bg-white rounded-lg border border-dashed border-gray-200 shadow-sm">
+            <div className="flex flex-col items-center justify-center p-6 bg-white rounded-lg panel-radius-card border panel-control-border border-dashed border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
                 <div className="w-10 h-10 bg-red-50 rounded-full flex items-center justify-center mb-6">
-                    <FontAwesomeIcon
-                        icon={faLayerGroup}
-                        className="text-2xl text-gray-500"
+                    <PanelIcon
+                        icon={LucideLayers}
+                        className="text-2xl panel-type-2xl text-gray-500 panel-text-secondary"
                     />
                 </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-2 2xl:text-xl">
+                <h3 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary mb-2 2xl:text-xl">
                     Você ainda não possui nenhuma categoria criada
                 </h3>
-                <p className="text-gray-500 text-sm mb-8 text-center max-w-md 2xl:text-base">
+                <p className="text-gray-500 panel-text-secondary text-sm panel-type-sm mb-8 text-center max-w-md 2xl:text-base">
                     Adicione uma categoria agora mesmo clicando no botão
                     &quot;Adicionar categoria&quot;
                 </p>
@@ -402,13 +466,14 @@ export default function CardapioTab({
                     <Button
                         variant="secondary"
                         onClick={onNewCategory}
-                        className="text-brand border-brand/20 hover:bg-brand/5"
+                        className="text-brand panel-accent border-brand/20 hover:bg-brand/5"
                     >
-                        <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                        <PanelIcon icon={LucidePlus} className="mr-2" />
                         Adicionar categoria
                     </Button>
                     {scanAction()}
                 </div>
+                {aiMenu}
             </div>
         );
     }
@@ -425,26 +490,26 @@ export default function CardapioTab({
         <div className="w-full min-w-0 max-w-full space-y-6 overflow-x-clip">
             {mobileDragPreview && mobileDidMoveRef.current && (
                 <div
-                    className="pointer-events-none fixed z-[9999] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 font-bold text-gray-800 shadow-xl opacity-95 md:hidden"
+                    className="pointer-events-none fixed z-[9999] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 font-bold panel-weight-medium text-gray-800 panel-text-primary shadow-xl opacity-95 md:hidden"
                     style={{
                         left: mobileDragPreview.x + 12,
                         top: mobileDragPreview.y + 12,
                     }}
                 >
-                    <FontAwesomeIcon
-                        icon={faGripVertical}
+                    <PanelIcon
+                        icon={LucideGripVertical}
                         className="text-gray-400"
                     />
                     <span className="truncate">{mobileDragPreview.name}</span>
                 </div>
             )}
 
-            <div>
-                <div className="grid min-w-0 max-w-full grid-cols-2 gap-x-2 gap-y-4 pb-4 md:hidden">
+            <div className="@container">
+                <div className="grid min-w-0 max-w-full grid-cols-2 gap-x-2 gap-y-4 pb-4 @min-[960px]:hidden">
                     <div className="col-span-2 min-w-0 flex-1">
                         <Input
                             placeholder="Buscar item ou categoria"
-                            icon={<FontAwesomeIcon icon={faSearch} />}
+                            icon={<PanelIcon icon={LucideSearch} />}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
@@ -459,7 +524,7 @@ export default function CardapioTab({
                     <Button
                         variant="secondary"
                         onClick={onNewCategory}
-                        leftIcon={<FontAwesomeIcon icon={faPlus} aria-hidden="true" />}
+                        leftIcon={<PanelIcon icon={LucidePlus} aria-hidden="true" />}
                         className="w-full min-w-0 whitespace-normal"
                     >
                         Adicionar categoria
@@ -467,7 +532,7 @@ export default function CardapioTab({
                     <Button
                         variant="secondary"
                         onClick={openOrganizer}
-                        leftIcon={<FontAwesomeIcon icon={faGripVertical} aria-hidden="true" />}
+                        leftIcon={<PanelIcon icon={LucideGripVertical} aria-hidden="true" />}
                         className="w-full min-w-0 whitespace-nowrap px-1"
                         aria-label="Organizar categorias"
                     >
@@ -476,16 +541,16 @@ export default function CardapioTab({
                     {scanAction("col-span-2 w-full")}
                 </div>
 
-                <div className="hidden min-w-0 max-w-full gap-4 md:flex md:flex-row">
+                <div className="hidden min-w-0 max-w-full flex-nowrap gap-4 @min-[960px]:flex">
                     <div className="min-w-0 flex-1">
                         <Input
                             placeholder="Buscar item ou categoria"
-                            icon={<FontAwesomeIcon icon={faSearch} />}
+                            icon={<PanelIcon icon={LucideSearch} />}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
-                    <div className="w-full min-w-0 md:w-64">
+                    <div className="min-w-[140px] flex-[0_1_256px]">
                         <Dropdown
                             options={categoryOptions}
                             value={selectedCategoryId}
@@ -495,21 +560,22 @@ export default function CardapioTab({
                     <Button
                         variant="secondary"
                         onClick={onNewCategory}
-                        leftIcon={<FontAwesomeIcon icon={faPlus} aria-hidden="true" />}
-                        className="whitespace-nowrap"
+                        leftIcon={<PanelIcon icon={LucidePlus} aria-hidden="true" />}
+                        className="shrink-0 whitespace-nowrap px-3"
                     >
                         Adicionar categoria
                     </Button>
                     <Button
                         variant="secondary"
                         onClick={openOrganizer}
-                        leftIcon={<FontAwesomeIcon icon={faGripVertical} aria-hidden="true" />}
-                        className="whitespace-nowrap"
+                        leftIcon={<PanelIcon icon={LucideGripVertical} aria-hidden="true" />}
+                        className="shrink-0 whitespace-nowrap px-3"
                     >
                         Organizar categorias
                     </Button>
-                    {scanAction("whitespace-nowrap")}
+                    {scanAction("shrink-0 whitespace-nowrap px-3")}
                 </div>
+                {aiMenu}
             </div>
 
             <div className="min-w-0 max-w-full space-y-4 overflow-x-clip">
@@ -563,7 +629,7 @@ export default function CardapioTab({
                                         }
                                         onClick={handleHandleClick}
                                     >
-                                        <FontAwesomeIcon icon={faGripVertical} />
+                                        <PanelIcon icon={LucideGripVertical} />
                                     </span>
                                 ) : null
                             }
@@ -572,7 +638,7 @@ export default function CardapioTab({
                 ))}</ScrollLoading>
 
                 {displayCategories.length === 0 && (
-                    <p className="py-10 text-center text-gray-500">
+                    <p className="py-10 text-center text-gray-500 panel-text-secondary">
                         Nenhum item ou categoria encontrado.
                     </p>
                 )}

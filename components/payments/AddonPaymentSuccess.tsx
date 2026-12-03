@@ -11,6 +11,8 @@ import PaymentSuccessCelebration from "@/components/payments/PaymentSuccessCeleb
 import IMenuPlusSetup from "@/components/payments/IMenuPlusSetup";
 import { reconcileQrTableCheckout } from "@/lib/qr-table/clientApi";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import { QrCode as LucideQrCode, Users as LucideUsers, Printer as LucidePrinter } from "lucide-react";
+import { iconVariants } from "@/components/ui/PanelIcon";
 
 const QR_TABLE_RETURN_PATHS = [
     "/painel/mesas",
@@ -29,15 +31,15 @@ const IA_PLUS_RETURN_PATHS = [
 
 const QR_TABLE_BENEFITS = [
     {
-        icon: faQrcode,
+        icon: iconVariants(LucideQrCode, faQrcode),
         text: "QR Code exclusivo por mesa e QR Code universal",
     },
     {
-        icon: faUsers,
+        icon: iconVariants(LucideUsers, faUsers),
         text: "Vários clientes podem pedir ao mesmo tempo pela mesma mesa",
     },
     {
-        icon: faPrint,
+        icon: iconVariants(LucidePrinter, faPrint),
         text: "Pedidos identificados pela mesa no painel e na impressão",
     },
 ] as const;

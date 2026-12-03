@@ -1,15 +1,16 @@
 "use client";
 
 import type { PhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faChair, faEye, faPenToSquare, faTrash, faStore, faBagShopping, faPersonBiking } from "@fortawesome/free-solid-svg-icons";
-import { FileBadge } from "lucide-react";
+import { FileBadge, Eye as LucideEye, Pencil as LucidePencil, Trash2 as LucideTrash2, Store as LucideStore, ShoppingBag as LucideShoppingBag, Armchair as LucideArmchair, Bike as LucideBike } from "lucide-react";
 import DataTable, { DataTableEmptyState } from "@/components/ui/DataTable";
 import Card from "@/components/ui/Card";
 import ListLoader from "@/components/ui/ListLoader";
 import type { OrderStatus } from "../OrderCard";
 import OrderBadge from "./OrderBadge";
 import { NfceUpgradeButton } from "./NfceHistory";
+
 
 export type Order = {
     payment_method: PhysicalPaymentMethod | "cartao" | "pix" | "ifood" | null;
@@ -51,7 +52,7 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
         />
     );
 
-    const actionIconClass = "panel-history-action inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-gray-500 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+    const actionIconClass = "panel-history-action inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
     const fiscalButton = (order: Order) => {
         const generated = Boolean(fiscalIds?.has(order.id));
@@ -79,27 +80,27 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
                 className={actionIconClass}
                 onKeyDown={event => event.stopPropagation()}
                 onClick={event => { event.stopPropagation(); onViewOrder?.(order); }}>
-                <FontAwesomeIcon icon={faEye} />
+                <PanelIcon icon={iconVariants(LucideEye, faEye)} />
             </button>
             {onEditOrder && <button type="button" title="Editar pedido"
                 aria-label={`Editar pedido #${order.display_id || order.id.slice(0, 4)}`}
                 className={actionIconClass}
                 onKeyDown={event => event.stopPropagation()}
                 onClick={event => { event.stopPropagation(); onEditOrder(order); }}>
-                <FontAwesomeIcon icon={faPenToSquare} />
+                <PanelIcon icon={iconVariants(LucidePencil, faPenToSquare)} />
             </button>}
             {onDeleteOrder && <button type="button" title="Excluir pedido"
                 aria-label={`Excluir pedido #${order.display_id || order.id.slice(0, 4)}`}
                 className={`${actionIconClass} panel-history-action-delete`}
                 onKeyDown={event => event.stopPropagation()}
                 onClick={event => { event.stopPropagation(); onDeleteOrder(order); }}>
-                <FontAwesomeIcon icon={faTrash} />
+                <PanelIcon icon={iconVariants(LucideTrash2, faTrash)} />
             </button>}
         </div>
     );
 
     return (
-        <Card className="panel-history-table p-0 overflow-hidden border border-gray-200 shadow-sm">
+        <Card className="panel-history-table p-0 overflow-hidden border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
             <div className="md:hidden">
                 {isLoading ? (
                     <div className="p-6">
@@ -126,23 +127,23 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <span className="font-bold text-gray-900">
+                                            <span className="font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                                 #{order.display_id || order.id.slice(0, 4)}
                                             </span>
                                             {statusBadge(order)}
                                         </div>
                                         <div className="mt-2 flex min-w-0 items-center gap-2">
-                                            <p className="min-w-0 truncate text-sm font-medium text-gray-800">
+                                            <p className="min-w-0 truncate text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
                                                 {order.customer_name}
                                             </p>
                                             {(order.is_delivery === "mesa" || order.is_delivery === "balcao" || order.is_delivery === "retirada") && (
-                                                <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-gray-500">
-                                                    <FontAwesomeIcon icon={order.is_delivery === "balcao" ? faStore : order.is_delivery === "retirada" ? faBagShopping : faChair} />
+                                                <span className="flex shrink-0 items-center gap-1.5 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary">
+                                                    <PanelIcon icon={order.is_delivery === "balcao" ? iconVariants(LucideStore, faStore) : order.is_delivery === "retirada" ? iconVariants(LucideShoppingBag, faBagShopping) : iconVariants(LucideArmchair, faChair)} />
                                                     {order.is_delivery === "balcao" ? "Balcão" : order.is_delivery === "retirada" ? "Retirada" : order.table_name_snapshot || "Mesa"}
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="mt-1 text-xs text-gray-500">
+                                        <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                             {fmtDate(order.created_at)}
                                         </p>
                                     </div>
@@ -150,9 +151,9 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
                                     {actionButtons(order)}
                                 </div>
 
-                                <div className="flex items-center justify-between border-t border-gray-100 pt-3 text-sm">
-                                    <span className="text-gray-500">Valor</span>
-                                    <span className="font-semibold text-gray-900">
+                                <div className="flex items-center justify-between border-t border-gray-100 panel-border-standard pt-3 text-sm panel-type-sm">
+                                    <span className="text-gray-500 panel-text-secondary">Valor</span>
+                                    <span className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                         {fmtMoney(order.total_cents)}
                                     </span>
                                 </div>
@@ -165,10 +166,10 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
             <div className="hidden md:block">
                 <DataTable rows={orders} rowKey={order => order.id} loading={isLoading} onRowClick={onViewOrder}
                     emptyMessage="Nenhum pedido encontrado com estes filtros." columns={[
-                        { key: "number", label: "Pedido", render: order => <span className="font-semibold">#{order.display_id || order.id.slice(0, 4)}</span> },
-                        { key: "customer", label: "Cliente", render: order => <div className="max-w-xs"><div className="font-medium">{order.customer_name}</div>{order.customer_address && <div className="mt-1 truncate text-xs text-gray-500" title={order.customer_address}>{order.customer_address}</div>}</div> },
-                        { key: "type", label: "Tipo", render: order => <span className="inline-flex items-center gap-1 whitespace-nowrap text-gray-500">{order.is_delivery === "balcao" ? <><FontAwesomeIcon icon={faStore} />Balcão</> : order.is_delivery === "retirada" ? <><FontAwesomeIcon icon={faBagShopping} />Retirada</> : order.is_delivery === "mesa" ? <><FontAwesomeIcon icon={faChair} />{order.table_name_snapshot || "Mesa"}</> : order.is_delivery === "entrega" ? <><FontAwesomeIcon icon={faPersonBiking} />Entrega</> : "—"}</span> },
-                        { key: "date", label: "Data", render: order => <span className="whitespace-nowrap text-gray-500">{fmtDate(order.created_at)}</span> },
+                        { key: "number", label: "Pedido", render: order => <span className="font-semibold panel-weight-medium">#{order.display_id || order.id.slice(0, 4)}</span> },
+                        { key: "customer", label: "Cliente", render: order => <div className="max-w-xs"><div className="font-medium">{order.customer_name}</div>{order.customer_address && <div className="mt-1 truncate text-xs panel-type-xs text-gray-500 panel-text-secondary" title={order.customer_address}>{order.customer_address}</div>}</div> },
+                        { key: "type", label: "Tipo", render: order => <span className="inline-flex items-center gap-1 whitespace-nowrap text-gray-500 panel-text-secondary">{order.is_delivery === "balcao" ? <><PanelIcon icon={iconVariants(LucideStore, faStore)} />Balcão</> : order.is_delivery === "retirada" ? <><PanelIcon icon={iconVariants(LucideShoppingBag, faBagShopping)} />Retirada</> : order.is_delivery === "mesa" ? <><PanelIcon icon={iconVariants(LucideArmchair, faChair)} />{order.table_name_snapshot || "Mesa"}</> : order.is_delivery === "entrega" ? <><PanelIcon icon={iconVariants(LucideBike, faPersonBiking)} />Entrega</> : "—"}</span> },
+                        { key: "date", label: "Data", render: order => <span className="whitespace-nowrap text-gray-500 panel-text-secondary">{fmtDate(order.created_at)}</span> },
                         { key: "total", label: "Valor", render: order => <span className="whitespace-nowrap font-medium">{fmtMoney(order.total_cents)}</span> },
                         { key: "status", label: "Situação", render: order => statusBadge(order) },
                         { key: "action", label: "", render: order => actionButtons(order) },

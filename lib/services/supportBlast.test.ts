@@ -1,10 +1,12 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
-import { createSupportBlast, processSupportBlastQueue } from "./supportBlast";
+import { createSupportBlast, processSupportBlastQueue, hasRecentGroupBlast } from "./supportBlast";
 import { query, withTransaction } from "@/lib/database/sql";
 import { checkWahaPhoneExists, sendWahaImage, sendWahaText } from "@/lib/services/wahaClient";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
-import { PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_SHARED_COOLDOWN_DAYS } from "@/lib/dev/abandonedBlast";
-import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "@/lib/dev/plusFeedbackBlast";
+import { PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_MESSAGES } from "@/lib/dev/abandonedBlast";
+import { ANALYSIS_OUTREACH_MESSAGE, SALES_POTENTIAL_BLAST_MESSAGE } from '@/lib/dev/analysisOutreach';
+import { PLUS_CHECKOUT_RECOVERY_MESSAGE } from '@/lib/dev/plusCheckoutRecovery';
+import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
 
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
@@ -21,7 +23,7 @@ beforeEach(() => {
     jest.clearAllMocks();
 });
 
-test("dispatch applies the 10-day history to sent blasts and excludes feedback", async () => {
+test("dispatch applies the 60-day cooldown only within recovery", async () => {
     let claimCount = 0;
     (query as jest.Mock).mockImplementation(async (sql: string, params: unknown[] = []) => {
         if (sql.includes("WITH claimed AS")) {
@@ -50,10 +52,10 @@ test("dispatch applies the 10-day history to sent blasts and excludes feedback",
             return { rows: [{ eligible: 1 }], rowCount: 1 };
         }
         if (sql.includes("SELECT 1 FROM whatsapp_outbound_messages")) {
-            expect(params.slice(3)).toEqual([true, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, 10]);
-            expect(sql).toContain("WHERE $4::boolean AND message = ANY($5::text[])");
-            expect(sql).toContain("campaign_id NOT IN (SELECT id FROM feedback_campaigns)");
-            expect(sql).toContain("split_part(dedupe_key, ':', 4) NOT IN (SELECT id::text FROM feedback_campaigns)");
+            expect(params.slice(3)).toEqual(["recovery", RECOVERY_MESSAGES, 60]);
+            expect(sql).toContain("WHERE message = ANY($5::text[])");
+            expect(sql).toContain("ELSE campaign_id IN (SELECT id FROM group_campaigns)");
+            expect(sql).toContain("ELSE split_part(dedupe_key, ':', 4) IN (SELECT id::text FROM group_campaigns)");
             expect(sql).toContain("dedupe_key LIKE 'support:bulk:%'");
             expect(sql).toContain("updated_at >= NOW() - ($6::int * INTERVAL '1 day')");
             expect(sql).toContain("sent_at >= NOW() - ($6::int * INTERVAL '1 day')");
@@ -70,53 +72,38 @@ test("dispatch applies the 10-day history to sent blasts and excludes feedback",
         String(sql).includes("UPDATE support_blast_recipients SET status = $2") &&
         params?.[0] === 7
     );
-    expect(skipCall?.[1]).toEqual([7, "skipped_recent", "O contato recebeu um blast nos últimos 10 dias."]);
+    expect(skipCall?.[1]).toEqual([7, "skipped_recent", "O contato recebeu um blast recente do mesmo grupo."]);
 });
 
-test.each([SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE])(
-    "dispatch blocks activation blast after ANY recovery blast within 60 days (%s)", async (message) => {
-        let claimed = false;
-        (query as jest.Mock).mockImplementation(async (sql: string, params: unknown[] = []) => {
-            if (sql.includes("WITH claimed AS")) {
-                if (claimed) return { rows: [], rowCount: 0 };
-                claimed = true;
-                return { rows: [{
-                    id: 7, campaign_id: "campaign", phone: "5511999999999",
-                    message: "Loja", sender: "blast", skip_recent: true,
-                    campaign_message: message,
-                }], rowCount: 1 };
-            }
-            if (sql.includes("FROM support_whatsapp_connection")) {
-                return { rows: [{ session_name: "imenu-blast", status: "WORKING", desired_state: "connected" }], rowCount: 1 };
-            }
-            if (sql.includes("FROM support_blast_campaigns WHERE id")) return { rows: [{ id: "campaign" }], rowCount: 1 };
-            if (sql.includes("SELECT DISTINCT r.id AS restaurant_id")) {
-                return { rows: [{ restaurant_id: "48d60032-7c4f-4d4c-8a0f-9d5ea2a0d754", account_id: "account-1" }], rowCount: 1 };
-            }
-            if (sql.includes("GROUP BY o.restaurant_id")) return { rows: [{ eligible: 1 }], rowCount: 1 };
-            if (sql.includes("SELECT 1 FROM orders o")) return { rows: [], rowCount: 0 };
-            if (sql.includes("SELECT 1 FROM whatsapp_outbound_messages")) return { rows: [], rowCount: 0 };
-            if (sql.includes("FROM support_blast_recipients recipient") &&
-                sql.includes("outbound.dedupe_key LIKE 'support:bulk:abandoned:%'")) {
-                expect(params).toEqual(["5511999999999", "5511999999999@c.us", RECOVERY_SHARED_COOLDOWN_DAYS]);
-                expect(sql).toContain("campaign.sender = 'blast'");
-                expect(sql).not.toContain("campaign.message =");
-                expect(sql).toContain("recipient.status = 'sent'");
-                return { rows: [{ found: 1 }], rowCount: 1 };
-            }
-            return { rows: [], rowCount: 1 };
-        });
+test.each([
+    {group: "plus-analysis" as const, message: ANALYSIS_OUTREACH_MESSAGE, other: PLUS_CHECKOUT_RECOVERY_MESSAGE},
+    {group: "plus-checkout" as const, message: PLUS_CHECKOUT_RECOVERY_MESSAGE, other: ANALYSIS_OUTREACH_MESSAGE},
+])("conversion cooldown is 60 days for $group only", async ({group, message, other}) => {
+    (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 0 });
+    expect(await hasRecentGroupBlast(group, "5511999999999", [])).toBe(false);
+    const [sql, params] = (query as jest.Mock).mock.calls[0];
+    expect(params.slice(3)).toEqual([group, [message], PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS]);
+    expect(params[5]).toBe(60);
+    expect(params[4]).not.toContain(other);
+    expect(params[4]).not.toContain(SINGLE_ORDER_DAY_RECOVERY_MESSAGE);
+    expect(params[4]).not.toContain(PLUS_FIRST_MONTH_FEEDBACK_MESSAGES[0]);
+    expect(params[4]).not.toContain(SALES_POTENTIAL_BLAST_MESSAGE);
+    expect(sql).toContain("WHERE $4='plus-analysis' AND credited.status='sent'");
+    expect(sql).toContain("credited.context->>'analysis_outreach_credit_run_id' IS NOT NULL");
+});
 
-        const result = await processSupportBlastQueue();
-        expect(result).toMatchObject({ sent: 0, skipped: 1 });
-        expect(sendWahaText).not.toHaveBeenCalled();
-        expect((query as jest.Mock).mock.calls.some(([sql, params]) =>
-            String(sql).includes("UPDATE support_blast_recipients SET status = $2") &&
-            params?.[1] === "skipped_recent" &&
-            String(params?.[2]).includes("60 dias")
-        )).toBe(true);
-    }
-);
+test("manual cooldown excludes both automated outreach groups", async () => {
+    (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 0 });
+    expect(await hasRecentGroupBlast("manual", "5511999999999", [])).toBe(false);
+    const [sql, params] = (query as jest.Mock).mock.calls[0];
+    expect(params[3]).toBe("manual");
+    expect(params[4]).toContain(SINGLE_ORDER_DAY_RECOVERY_MESSAGE);
+    expect(params[4]).toContain(ANALYSIS_OUTREACH_MESSAGE);
+    expect(params[4]).toContain(PLUS_FIRST_MONTH_FEEDBACK_MESSAGES[0]);
+    expect(params[4]).toContain(PLUS_EXPIRY_BLAST_MESSAGES[0]);
+    expect(sql).toContain("dedupe_key NOT LIKE 'support:bulk:abandoned:%'");
+    expect(sql).toContain("THEN campaign_id NOT IN (SELECT id FROM group_campaigns)");
+});
 
 test.each(PLUS_EXPIRY_BLAST_MESSAGES.flatMap((message, version) => [
     { message, version, stillChurned: true },
@@ -138,7 +125,13 @@ test.each(PLUS_EXPIRY_BLAST_MESSAGES.flatMap((message, version) => [
         if (sql.includes("SELECT DISTINCT r.id AS restaurant_id")) {
             return { rows: [{ restaurant_id: "restaurant", account_id: "account" }], rowCount: 1 };
         }
-        if (sql.includes("WITH churn_bounds AS")) return { rows: [], rowCount: Number(stillChurned) };
+        if (sql.includes("WITH churn_bounds AS")) {
+            expect(sql).toContain("(NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 1");
+            expect(sql).toContain("(NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 2");
+            expect(sql).toContain("addon.current_period_ends_at > bounds.end_at");
+            expect(sql).toContain("renewed.current_period_ends_at >= bounds.end_at");
+            return { rows: [], rowCount: Number(stillChurned) };
+        }
         if (sql.includes("SELECT 1 FROM whatsapp_outbound_messages")) return { rows: [], rowCount: 0 };
         return { rows: [], rowCount: 1 };
     });
@@ -149,6 +142,7 @@ test.each(PLUS_EXPIRY_BLAST_MESSAGES.flatMap((message, version) => [
     expect(result).toMatchObject({ sent: Number(stillChurned), skipped: Number(!stillChurned) });
     expect(sendWahaText).toHaveBeenCalledTimes(Number(stillChurned));
     expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("SELECT 1 FROM orders"))).toBe(false);
+    expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("WITH group_campaigns AS"))).toBe(false);
 });
 
 test("paces up to three sends 3–5 seconds apart in one worker run", async () => {
@@ -250,8 +244,18 @@ test("recovery ignores stale and out-of-hours campaigns even when daily_limit is
     expect(claim![0]).toContain("c.sender <> 'blast' OR c.message <> ALL($1::text[])");
     expect(claim![0]).toContain("TIME '08:00'");
     expect(claim![0]).toContain("TIME '21:00'");
-    expect(claim![0]).toContain("c.daily_limit IS NULL");
+    expect(claim![0]).toContain("c.daily_limit IS NULL OR c.message = ANY($3::text[])");
+    expect(claim![1][2]).toContain(PLUS_FIRST_MONTH_FEEDBACK_MESSAGES[0]);
+    expect(claim![1][2]).toContain(SALES_POTENTIAL_BLAST_MESSAGE);
+    expect(claim![0]).toContain("ORDER BY CASE WHEN c.sender='support' AND c.message=$4 THEN 0 WHEN c.sender='support' AND c.message=$6 THEN 1 ELSE 2 END");
     expect(claim![1][1]).toBe(20);
+    expect(claim![0]).toContain("WHEN c.message = ANY($8::text[])");
+    expect(claim![0]).toContain("WHERE counted.message = ANY($8::text[])");
+    expect(claim![1][7]).toContain(SINGLE_ORDER_DAY_RECOVERY_MESSAGE);
+    for (const message of PLUS_EXPIRY_BLAST_MESSAGES) {
+        expect(claim![1][0]).toContain(message);
+        expect(claim![1][7]).not.toContain(message);
+    }
     expect(result).toEqual({ sent: 0, failed: 0, skipped: 0, disconnected: false });
     expect(sendWahaText).not.toHaveBeenCalled();
 });
@@ -273,6 +277,26 @@ test("automatic recovery always uses the shared daily cadence even when a caller
     expect(write.mock.calls[1][1][2]).toBe(20);
 });
 
+test.each(PLUS_EXPIRY_BLAST_MESSAGES)("Plus expiry recovery bypasses the shared cadence: %s", async message => {
+    const write = jest.fn().mockResolvedValue({ rowCount: 1 });
+    (withTransaction as jest.Mock).mockImplementation(async (fn) => fn({ query: write }));
+    (query as jest.Mock).mockResolvedValue({ rows: [{ desired_state: "connected", status: "WORKING" }] });
+    await createSupportBlast({ sender: "blast", message, dailyLimit: 20, skipRecent: true,
+        recipients: [{ phone: "5511999999999", message: "Oi, Loja!" }] });
+    expect(write.mock.calls[0][1][3]).toBeNull();
+    expect(write.mock.calls[1][1][2]).toBeNull();
+});
+
+test("first-month feedback ignores stored cadence and skips recent-contact checks", async () => {
+    const write = jest.fn().mockResolvedValue({ rowCount: 1 });
+    (withTransaction as jest.Mock).mockImplementation(async (fn) => fn({ query: write }));
+    (query as jest.Mock).mockResolvedValue({ rows: [{ desired_state: "connected", status: "WORKING" }] });
+    await createSupportBlast({ sender: "support", message: PLUS_FIRST_MONTH_FEEDBACK_MESSAGES[0],
+        dailyLimit: 5, skipRecent: false, recipients: [{ phone: "5511999999999", message: "Oi, Loja!" }] });
+    expect(write.mock.calls[0][1][3]).toBeNull();
+    expect(write.mock.calls[1][1][2]).toBeNull();
+});
+
 test("manual support blast cadence remains unchanged", async () => {
     const write = jest.fn().mockResolvedValue({ rowCount: 1 });
     (withTransaction as jest.Mock).mockImplementation(async (fn) => fn({ query: write }));
@@ -286,4 +310,24 @@ test("manual support blast cadence remains unchanged", async () => {
     });
     expect(write.mock.calls[0][1][3]).toBe(5);
     expect(write.mock.calls[1][1][2]).toBe(5);
+});
+
+test("Plus sales potential inherits the unlimited lifecycle cadence", async () => {
+    const write = jest.fn().mockResolvedValue({ rowCount: 1 });
+    (withTransaction as jest.Mock).mockImplementation(async (fn) => fn({ query: write }));
+    (query as jest.Mock).mockResolvedValue({ rows: [{ desired_state: "connected", status: "WORKING" }] });
+    await createSupportBlast({ sender: "support", message: SALES_POTENTIAL_BLAST_MESSAGE,
+        dailyLimit: 5, skipRecent: false, recipients: [{ phone: "5511999999999", message: "Oi, Loja!" }] });
+    expect(write.mock.calls[0][1][3]).toBeNull();
+    expect(write.mock.calls[1][1][2]).toBeNull();
+});
+
+test.each([ANALYSIS_OUTREACH_MESSAGE, PLUS_CHECKOUT_RECOVERY_MESSAGE])("conversion campaigns ignore an individual daily cap", async message => {
+    const write = jest.fn().mockResolvedValue({ rowCount: 1 });
+    (withTransaction as jest.Mock).mockImplementation(async fn => fn({ query: write }));
+    (query as jest.Mock).mockResolvedValue({ rows: [{ desired_state: "connected", status: "WORKING" }] });
+    await createSupportBlast({ sender: "support", message, dailyLimit: 1, skipRecent: true,
+        recipients: [{ phone: "5511999999999", message: "Oi, Loja!" }] });
+    expect(write.mock.calls[0][1][3]).toBeNull();
+    expect(write.mock.calls[1][1][2]).toBeNull();
 });

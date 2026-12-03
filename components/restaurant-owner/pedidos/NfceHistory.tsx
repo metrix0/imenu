@@ -137,7 +137,7 @@ export function NfceUpgradeButton({ restaurant, onPaid, row = false, compact = f
         {iconOnly ? (
             <button type="button" title="Nota fiscal: Recurso iMenu Plus" aria-label="Nota fiscal: Recurso iMenu Plus"
                 data-fiscal-muted="true"
-                className="panel-history-action inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-gray-500 opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                className="panel-history-action inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 onKeyDown={event => event.stopPropagation()}
                 onClick={event => { event.stopPropagation(); setOpen(true); }}>
                 <FileBadge className="panel-icon" size="1em" strokeWidth={1.75} aria-hidden="true" />
@@ -248,9 +248,9 @@ export function NfceHistoryButton({ restaurant, history, onPaid }: { restaurant:
                 onPaid={() => { setOpen(false); return onPaid(); }} />
         ) : (
         <Modal open={open} onClose={() => setOpen(false)} height={showTable ? 720 : 380} className={showTable ? "!max-w-5xl" : ""} showCloseButton>
-            <section className="w-full space-y-5 rounded-lg bg-white p-6" aria-label="Notas Fiscais">
+            <section className="w-full space-y-5 rounded-lg panel-radius-card bg-white p-6" aria-label="Notas Fiscais">
                 <div className="flex flex-wrap items-center justify-between gap-3 pr-10">
-                    <h2 className="text-xl font-bold text-gray-900">Notas Fiscais</h2>
+                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Notas Fiscais</h2>
                     {showTable && <div className="flex flex-wrap items-center gap-2">
                         <Button variant="secondary" className="px-2.5" leftIcon={<PdfFileIcon />} onClick={() => void exportPeriod(range, true)} loading={loading && exportingPdf} disabled={loading || downloading || listLoading || !!listError || invoiceList.pageCount === 0}>Baixar todos PDFs</Button>
                         <Button leftIcon={<Download size={16} />} onClick={() => void exportPeriod(range)} loading={loading && !exportingPdf} disabled={loading || downloading || listLoading || !!listError || invoiceList.pageCount === 0}>Baixar todas</Button>
@@ -261,17 +261,17 @@ export function NfceHistoryButton({ restaurant, history, onPaid }: { restaurant:
                     </div>}
                 </div>
                 {history.error && !history.available ? (
-                    <p className="text-sm text-gray-600" role="alert">Não foi possível carregar as notas fiscais.</p>
+                    <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary" role="alert">Não foi possível carregar as notas fiscais.</p>
                 ) : !history.ready || history.plus === null ? (
-                    <p className="text-sm text-gray-600" role="status">Verificando acesso às notas fiscais…</p>
+                    <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary" role="status">Verificando acesso às notas fiscais…</p>
                 ) : history.plus && !showTable ? (
-                    <div className="flex items-start gap-3 rounded-[10px] border border-gray-200 bg-gray-50/70 p-4 sm:gap-4 sm:p-5">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand" aria-hidden="true">
-                            <FileText className="panel-icon text-xl" size="1em" strokeWidth={1.75} aria-hidden="true" />
+                    <div className="flex items-start gap-3 rounded-[10px] border panel-control-border border-gray-200 panel-border-standard bg-gray-50/70 p-4 sm:gap-4 sm:p-5">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/10 text-brand panel-accent" aria-hidden="true">
+                            <FileText className="panel-icon text-xl panel-type-xl" size="1em" strokeWidth={1.75} aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
-                            <h3 className="text-base font-semibold text-gray-900">Configure a emissão de NFC-e</h3>
-                            <p className="mt-1 text-sm leading-6 text-gray-600">
+                            <h3 className="text-base panel-type-base font-semibold panel-weight-medium text-gray-900 panel-text-primary">Configure a emissão de NFC-e</h3>
+                            <p className="mt-1 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                                 Ative a emissão e preencha os dados fiscais em Configurações → Notas Fiscais.
                                 Depois de emitir suas notas, você poderá baixar os XMLs aqui.
                             </p>
@@ -286,19 +286,19 @@ export function NfceHistoryButton({ restaurant, history, onPaid }: { restaurant:
                                 columns={[
                                     { key: "number", label: "Número", render: note => note.number ?? "—" },
                                     { key: "series", label: "Série", render: note => note.series ?? "—" },
-                                    { key: "order", label: "Pedido", render: note => note.display_id != null ? <span className="font-semibold">#{note.display_id}</span> : "—" },
+                                    { key: "order", label: "Pedido", render: note => note.display_id != null ? <span className="font-semibold panel-weight-medium">#{note.display_id}</span> : "—" },
                                     { key: "customer", label: "Cliente", render: note => <span className="block max-w-[180px] truncate font-medium" title={note.customer_name ?? undefined}>{note.customer_name || "—"}</span> },
                                     { key: "value", label: "Valor do pedido", className: "whitespace-nowrap", render: note => note.order_total_cents == null ? "—" : (note.order_total_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) },
                                     { key: "issued_at", label: "Emissão", className: "whitespace-nowrap", render: note => new Date(note.issued_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) },
                                     { key: "status", label: "Situação", render: note => <Badge variant={note.status === "canceled" ? "danger" : note.status === "authorized" ? "success" : "neutral"}>{stateLabels[note.status] ?? note.status}</Badge> },
                                     { key: "actions", label: "Ações", render: note => <div className="flex shrink-0 items-center gap-1">
                                         <button type="button" title="Baixar PDF" aria-label={`Baixar PDF da nota fiscal ${note.number ?? ""}`}
-                                            className="panel-fiscal-download inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-gray-500 transition-colors focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
+                                            className="panel-fiscal-download inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary transition-colors focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
                                             disabled={loading || downloading} onClick={() => void downloadNote(note.order_id, "pdf")}>
                                             <PdfFileIcon />
                                         </button>
                                         <button type="button" title="Baixar XML" aria-label={`Baixar XML da nota fiscal ${note.number ?? ""}`}
-                                            className="panel-fiscal-download inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-gray-500 transition-colors focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
+                                            className="panel-fiscal-download inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary transition-colors focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
                                             disabled={loading || downloading} onClick={() => void downloadNote(note.order_id, "xml")}>
                                             <Download size={16} strokeWidth={1.75} aria-hidden="true" />
                                         </button>
@@ -312,7 +312,7 @@ export function NfceHistoryButton({ restaurant, history, onPaid }: { restaurant:
                         </div>}
                     </>
                 )}
-                {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
             </section>
         </Modal>
         )}
@@ -375,32 +375,32 @@ export function NfceOrderSection({ order, note, restaurant, configured, channels
             onChange();
         });
     };
-    return <section id="order-nfce" className="space-y-1.5 text-xs" tabIndex={-1}>
+    return <section id="order-nfce" className="space-y-1.5 text-xs panel-type-xs" tabIndex={-1}>
         <div className="flex items-center justify-between gap-2">
-            <h4 className="text-base 2xl:text-lg font-medium text-gray-900">Nota fiscal (NFC-e)</h4>
+            <h4 className="text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">Nota fiscal (NFC-e)</h4>
             <div className="flex shrink-0 items-center gap-1">
                 {note && ["authorized", "canceled", "contingency"].includes(note.status) && (
                     <button type="button" title="Baixar PDF" aria-label="Baixar PDF da nota fiscal"
-                        className="panel-fiscal-download inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-gray-500 transition-colors focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
+                        className="panel-fiscal-download inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary transition-colors focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
                         disabled={busy} onClick={() => void run(async () => { await download(restaurant, { action: "pdf", order: order.id }, "danfe.pdf"); })}>
                         <PdfFileIcon />
                     </button>
                 )}
                 {note && ["authorized", "canceled"].includes(note.status) && (
                     <button type="button" title="Baixar XML" aria-label="Baixar XML da nota fiscal"
-                        className="panel-fiscal-download inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-gray-500 transition-colors focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
+                        className="panel-fiscal-download inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary transition-colors focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
                         disabled={busy} onClick={() => void run(async () => { await download(restaurant, { action: "xml", order: order.id }, "nfce.xml"); })}>
                         <Download size={16} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                 )}
             </div>
         </div>
-        <p className="text-xs text-gray-600">{note ? stateLabels[note.status] : queued ? "Aguardando emissão"
+        <p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">{note ? stateLabels[note.status] : queued ? "Aguardando emissão"
             : channel && !channelEnabled ? "Emissão desativada para este tipo de pedido"
             : missingDeliveryCpf ? "CPF não informado no pedido" : "Não emitida"}</p>
-        {note?.number && <p className="text-xs text-gray-600">Nº {note.number} · Série {note.series} · {new Date(note.issued_at).toLocaleString("pt-BR")}</p>}
-        {note?.access_key && <p className="break-all text-xs text-gray-600">{note.access_key}</p>}
-        {note?.error && <p className="text-xs text-red-700">{note.error}</p>}
+        {note?.number && <p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">Nº {note.number} · Série {note.series} · {new Date(note.issued_at).toLocaleString("pt-BR")}</p>}
+        {note?.access_key && <p className="break-all text-xs panel-type-xs text-gray-600 panel-text-secondary">{note.access_key}</p>}
+        {note?.error && <p className="text-xs panel-type-xs text-red-700">{note.error}</p>}
         <div className="flex flex-wrap gap-1.5">
             {note?.status === "authorized" && order.status === "canceled" && <Button variant="secondary" className="!min-h-7 !px-2 !py-1 !text-xs !leading-4 !border-transparent !bg-gray-100 hover:!bg-gray-200" onClick={() => setCancel(value => !value)}>Cancelar nota</Button>}
             {canIssue && <Button variant="secondary" className="!min-h-7 !px-2 !py-1 !text-xs !leading-4 !border-transparent !bg-gray-100 hover:!bg-gray-200" onClick={() => setEdit(value => !value)}>
@@ -408,8 +408,8 @@ export function NfceOrderSection({ order, note, restaurant, configured, channels
             </Button>}
         </div>
         {edit && canIssue && <form onSubmit={submit} className="space-y-3">
-            <label className="block text-sm">Pagamento
-                <select className="ml-2 rounded-md border border-gray-300 p-2" value={payment} required={requiresPayment} onChange={event => setPayment(event.target.value)}>
+            <label className="block text-sm panel-type-sm">Pagamento
+                <select className="ml-2 rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard p-2" value={payment} required={requiresPayment} onChange={event => setPayment(event.target.value)}>
                     <option value="" disabled={requiresPayment}>{requiresPayment ? "Selecione" : "Do pedido"}</option>
                     {Object.entries({ dinheiro: "Dinheiro", "pix-entrega": "Pix na entrega", ...CARD_AT_DELIVERY_LABELS }).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                     <option value="pix">Pix online</option>
@@ -419,9 +419,9 @@ export function NfceOrderSection({ order, note, restaurant, configured, channels
         </form>}
         {cancel && <form onSubmit={cancelSubmit} className="space-y-3">
             <Input name="reason" label="Justificativa" minLength={15} maxLength={255} required />
-            <label className="flex gap-2 text-sm"><input type="checkbox" name="noDispatch" required />A mercadoria não saiu do estabelecimento</label>
+            <label className="flex gap-2 text-sm panel-type-sm"><input type="checkbox" name="noDispatch" required />A mercadoria não saiu do estabelecimento</label>
             <Button type="submit" loading={busy}>Confirmar cancelamento</Button>
         </form>}
-        {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-xs panel-type-xs text-red-700">{error}</p>}
     </section>;
 }

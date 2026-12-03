@@ -51,8 +51,31 @@ export async function POST(req: NextRequest) {
             if (!restaurants.length) return { status: "missing" } as const;
             const ids = restaurants.map(({ id }) => id);
 
+            // Serialize deletion with updates to existing orders before checking financial obligations.
+            await client.query(
+                "SELECT id FROM public.orders WHERE restaurant_id = ANY($1::uuid[]) FOR UPDATE",
+                [ids],
+            );
             const { rowCount: payoutCount } = await client.query(
-                "SELECT 1 FROM public.payouts WHERE restaurant_id = ANY($1::uuid[]) LIMIT 1",
+                `SELECT 1 FROM public.restaurants r
+                 WHERE r.id = ANY($1::uuid[]) AND (
+                     COALESCE(r.balance_cents, 0) <> 0
+                     OR EXISTS (
+                         SELECT 1 FROM public.payouts p
+                         WHERE p.restaurant_id = r.id AND p.status <> 'paid'
+                     )
+                     OR EXISTS (
+                         SELECT 1 FROM public.orders o
+                         WHERE o.restaurant_id = r.id
+                           AND o.payment_method = 'pix' AND o.payment_ref IS NOT NULL
+                           AND (
+                               ((o.status IN ('paid', 'preparing', 'delivering', 'done') OR o.payment_paid_at IS NOT NULL)
+                                AND GREATEST(o.created_at, COALESCE(o.payment_paid_at, o.created_at)) >
+                                    COALESCE((SELECT MAX(p.created_at) FROM public.payouts p WHERE p.restaurant_id = r.id AND p.status = 'paid'), '-infinity'::timestamptz))
+                               OR (o.status = 'pending_online_payment' AND o.created_at > NOW() - INTERVAL '24 hours')
+                           )
+                     )
+                 ) LIMIT 1`,
                 [ids],
             );
             if (payoutCount) return { status: "payouts" } as const;

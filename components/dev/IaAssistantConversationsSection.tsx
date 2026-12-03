@@ -315,16 +315,16 @@ export default function IaAssistantConversationsSection({ restaurant }: { restau
     return (
         <section>
             {!restaurant && <div className="mb-4">
-                <h2 className="text-xl font-bold text-gray-900">Assistente IA</h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Assistente IA</h2>
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Restaurantes que conversaram com o Assistente IA, ordenados pela atividade mais recente.
                 </p>
             </div>}
 
-            {!restaurant && <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+            {!restaurant && <div className="overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white shadow-sm panel-surface-shadow">
                 {restaurants === null ? (
                     <div className="flex flex-col items-start gap-4 p-5 sm:p-6">
-                        <p className="max-w-2xl text-sm leading-6 text-gray-500">
+                        <p className="max-w-2xl text-sm panel-type-sm leading-6 text-gray-500 panel-text-secondary">
                             Esta lista não é carregada junto com o dashboard. Carregue somente quando quiser consultar as conversas.
                         </p>
                         <Button
@@ -335,11 +335,11 @@ export default function IaAssistantConversationsSection({ restaurant }: { restau
                             Carregar restaurantes
                         </Button>
                         {restaurantsError && (
-                            <p className="text-sm text-red-600">{restaurantsError}</p>
+                            <p className="text-sm panel-type-sm text-red-600">{restaurantsError}</p>
                         )}
                     </div>
                 ) : restaurants.length === 0 ? (
-                    <div className="px-5 py-8 text-center text-sm text-gray-400">
+                    <div className="px-5 py-8 text-center text-sm panel-type-sm text-gray-400">
                         Nenhum restaurante usou o Assistente IA.
                     </div>
                 ) : (
@@ -352,10 +352,10 @@ export default function IaAssistantConversationsSection({ restaurant }: { restau
                                 className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-gray-50"
                             >
                                 <div className="min-w-0">
-                                    <p className="truncate font-semibold text-gray-900">
+                                    <p className="truncate font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                         {restaurant.restaurantName || "Restaurante sem nome"}
                                     </p>
-                                    <p className="mt-1 text-xs text-gray-500">
+                                    <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                         {restaurant.conversationCount}{" "}
                                         {restaurant.conversationCount === 1
                                             ? "conversa"
@@ -364,10 +364,10 @@ export default function IaAssistantConversationsSection({ restaurant }: { restau
                                     </p>
                                 </div>
                                 <div className="shrink-0 text-right">
-                                    <p className="text-xs font-medium text-gray-600">
+                                    <p className="text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary">
                                         {formatDateTime(restaurant.lastMessageAt)}
                                     </p>
-                                    <p className="mt-1 text-xs text-brand">Abrir conversas</p>
+                                    <p className="mt-1 text-xs panel-type-xs text-brand panel-accent">Abrir conversas</p>
                                 </div>
                             </button>
                         ))}
@@ -384,10 +384,10 @@ export default function IaAssistantConversationsSection({ restaurant }: { restau
             >
                 <div className="p-5 sm:p-6">
                     <div className="pr-10">
-                        <h2 className="text-xl font-bold text-gray-900">
+                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                             {selectedRestaurant?.restaurantName || "Restaurante sem nome"}
                         </h2>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Conversas com o Assistente IA, da mais recente para a mais antiga.
                         </p>
                     </div>
@@ -397,7 +397,7 @@ export default function IaAssistantConversationsSection({ restaurant }: { restau
                             <Loader />
                         </div>
                     ) : conversationError ? (
-                        <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                        <div className="mt-5 rounded-xl panel-radius-card border panel-control-border border-red-200 bg-red-50 p-4 text-sm panel-type-sm text-red-700">
                             {conversationError}
                         </div>
                     ) : conversationData ? (
@@ -405,14 +405,14 @@ export default function IaAssistantConversationsSection({ restaurant }: { restau
                             {conversationData.conversations.map((conversation) => (
                                 <article
                                     key={conversation.id}
-                                    className="overflow-hidden rounded-2xl border border-gray-200 bg-white"
+                                    className="overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white"
                                 >
-                                    <div className="border-b border-gray-100 bg-gray-50 px-4 py-3">
+                                    <div className="border-b border-gray-100 panel-border-standard bg-gray-50 panel-bg-canvas px-4 py-3">
                                         <div className="flex items-center justify-between gap-4">
-                                            <h3 className="truncate text-sm font-semibold text-gray-900">
+                                            <h3 className="truncate text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 {conversation.title || "Conversa"}
                                             </h3>
-                                            <span className="shrink-0 text-xs text-gray-500">
+                                            <span className="shrink-0 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                 {formatDateTime(conversation.lastMessageAt)}
                                             </span>
                                         </div>
@@ -428,8 +428,8 @@ export default function IaAssistantConversationsSection({ restaurant }: { restau
                                                     className={`flex ${isUser ? "justify-end" : "justify-start"}`}
                                                 >
                                                     {isUser ? (
-                                                        <div className="max-w-[88%] rounded-2xl bg-brand px-4 py-3 text-sm leading-6 text-white">
-                                                            <p className="mb-1 text-[11px] font-semibold text-white/75">
+                                                        <div className="max-w-[88%] rounded-2xl panel-radius-card bg-brand panel-primary-action px-4 py-3 text-sm panel-type-sm leading-6 text-white">
+                                                            <p className="mb-1 text-[11px] font-semibold panel-weight-medium text-white/75">
                                                                 Restaurante
                                                             </p>
                                                             <p className="whitespace-pre-wrap break-words">
@@ -440,12 +440,12 @@ export default function IaAssistantConversationsSection({ restaurant }: { restau
                                                         <div className="flex w-full min-w-0 items-start gap-3 py-1">
                                                             <div
                                                                 aria-hidden="true"
-                                                                className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-50 text-brand"
+                                                                className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-50 text-brand panel-accent"
                                                             >
                                                                 <Sparkles size={14} />
                                                             </div>
                                                             <div className="min-w-0 flex-1">
-                                                                <p className="mb-2 text-[11px] font-semibold text-gray-500">
+                                                                <p className="mb-2 text-[11px] font-semibold panel-weight-medium text-gray-500 panel-text-secondary">
                                                                     Assistente IA
                                                                 </p>
                                                                 <AssistantMessageContent
@@ -464,9 +464,9 @@ export default function IaAssistantConversationsSection({ restaurant }: { restau
                             ))}
 
                             {selectedRestaurant && (conversationData.pagination?.total || 0) > 25 && <Pagination page={conversationPage} pageCount={Math.ceil((conversationData.pagination?.total || 0) / 25)} onChange={page => void openRestaurant(selectedRestaurant, page, 0)} disabled={conversationLoading} />}
-                            {selectedRestaurant && (conversationData.pagination?.messageTotal || 0) > 25 && <div><p className="text-xs text-gray-500">Mensagens das conversas</p><Pagination page={messagePage} pageCount={Math.ceil((conversationData.pagination?.messageTotal || 0) / 25)} onChange={page => void openRestaurant(selectedRestaurant, conversationPage, page)} disabled={conversationLoading} /></div>}
+                            {selectedRestaurant && (conversationData.pagination?.messageTotal || 0) > 25 && <div><p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">Mensagens das conversas</p><Pagination page={messagePage} pageCount={Math.ceil((conversationData.pagination?.messageTotal || 0) / 25)} onChange={page => void openRestaurant(selectedRestaurant, conversationPage, page)} disabled={conversationLoading} /></div>}
                             {conversationData.conversations.length === 0 && (
-                                <div className="py-8 text-center text-sm text-gray-400">
+                                <div className="py-8 text-center text-sm panel-type-sm text-gray-400">
                                     Nenhuma conversa encontrada.
                                 </div>
                             )}

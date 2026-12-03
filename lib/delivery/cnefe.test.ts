@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { checkCnefe, lookupCnefe } from "./cnefe";
+import { checkCnefe, lookupCnefe, lookupCnefePostalAddress } from "./cnefe";
 
 const address = {
     city: "Erechim", uf: "RS", street: "José Demoliner", bairro: "Bairro Demoliner",
@@ -102,4 +102,27 @@ test("ranks duplicate house numbers by CEP and then neighborhood", async () => {
     } finally { db.close(); }
     expect((await lookupCnefe(address, origin))?.point).toEqual({ latitude: -27.64, longitude: -52.28 });
     expect((await lookupCnefe({ ...address, cep: "99999999" }, origin))?.point).toEqual({ latitude: -27.612958, longitude: -52.225898 });
+});
+
+test("resolves an exact CEP within the confirmed city and ignores a minority neighborhood", async () => {
+    await writeFile(join(directory, "municipalities.json"), '{"SP":{"guarulhos":3518800}}');
+    const db = new DatabaseSync(join(directory, "SP.sqlite"));
+    try {
+        db.exec(`
+            CREATE TABLE points (city INTEGER, street TEXT, bairro TEXT, number TEXT, cep INTEGER, lat INTEGER, lon INTEGER);
+            INSERT INTO points VALUES
+                (3518800, 'rua sergipe', 'jardim ponte alta', '100', 7179487, -23399000, -46423000),
+                (3518800, 'rua sergipe', 'jardim ponte alta', '192', 7179487, -23398605, -46423497),
+                (3518800, 'rua sergipe', 'jardim ponte alta', '194', 7179487, -23398600, -46423490),
+                (3518800, 'rua sergipe', 'jardim ponte alta', '196', 7179487, -23398500, -46423490),
+                (3518800, 'rua sergipe', 'jardim rosa de franca', '200', 7179487, -23398500, -46423490),
+                (3518801, 'rua errada', 'centro', '100', 7179487, -23399000, -46423000);
+        `);
+        expect(await lookupCnefePostalAddress("Guarulhos", "SP", "07179487")).toEqual({
+            street: "Rua Sergipe", neighborhood: "Jardim Ponte Alta",
+        });
+        expect(await lookupCnefePostalAddress("Guarulhos", "SP", "07179488")).toBeNull();
+        db.exec("INSERT INTO points VALUES (3518800, 'rua outra', 'centro', '100', 7179487, -23399000, -46423000)");
+        expect(await lookupCnefePostalAddress("Guarulhos", "SP", "07179487")).toBeNull();
+    } finally { db.close(); }
 });

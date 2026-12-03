@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { RECOVERY_DAILY_LIMIT } from "@/lib/dev/abandonedBlast";
-import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE, PLUS_FEEDBACK_DAILY_LIMIT } from "@/lib/dev/plusFeedbackBlast";
+import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE } from "@/lib/dev/plusFeedbackBlast";
 import { createSupportBlast } from "@/lib/services/supportBlast";
 import { brazilClock, dailyCampaignId, getFirstMonthFeedbackRecipients, getRecoveryPlan } from "@/lib/dev/abandonedBlastPlan";
 
@@ -16,8 +16,8 @@ async function queueFirstMonthFeedback(day: string) {
         campaignId: dailyCampaignId(day, "plus_feedback"),
         sender: "support",
         message: PLUS_FIRST_MONTH_FEEDBACK_MESSAGE,
-        dailyLimit: PLUS_FEEDBACK_DAILY_LIMIT,
-        skipRecent: true,
+        dailyLimit: null,
+        skipRecent: false,
         recipients: selected,
     });
     return selected.length;
@@ -57,8 +57,8 @@ export async function GET(request: Request) {
                 campaignId: dailyCampaignId(day, plan.kind),
                 sender: "blast",
                 message: plan.message,
-                dailyLimit: RECOVERY_DAILY_LIMIT,
-                skipRecent: true,
+                dailyLimit: plan.kind === "abandoned_plus" ? null : RECOVERY_DAILY_LIMIT,
+                skipRecent: plan.kind !== "abandoned_plus",
                 recipients: selected.map(({ phone, message }) => ({ phone, message })),
             });
             campaigns.push({ kind: plan.kind, id });

@@ -2,14 +2,7 @@
 import { usePlusExposure } from "@/lib/analytics/plusExposure";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faCalendarDays,
-    faCreditCard,
-    faExternalLinkAlt,
-    faQrcode,
-    faWandMagicSparkles,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import IaPlusProductCard from "@/components/restaurant-owner/ia-vendas/IaPlusProductCard";
@@ -25,7 +18,8 @@ import Loader from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
 import { captureQrTableEvent } from "@/lib/qr-table/analytics";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
-import { isPromoQrDate, PROMO_QR_CODE, PROMO_QR_PRICE_CENTS, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
+import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
+import { QrCode as LucideQrCode, Sparkles as LucideSparkles, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink } from "lucide-react";
 type Addon = {
     id: string;
     restaurant_id: string;
@@ -157,7 +151,7 @@ function PaymentHistory({ count, inPlans, children }: {
     const history = useCollapsible();
     if (!inPlans) return (
         <details className="pt-5" open>
-            <summary className="flex items-center justify-between gap-3 font-semibold text-gray-900">
+            <summary className="flex items-center justify-between gap-3 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                 <span>Histórico de pagamentos</span>
             </summary>
             {children}
@@ -165,9 +159,9 @@ function PaymentHistory({ count, inPlans, children }: {
     );
     return (
         <div className="plans-payment-history">
-            <button {...history.triggerProps} className="plans-payment-history-trigger flex w-full items-center justify-between gap-3 text-left font-semibold text-gray-900">
+            <button {...history.triggerProps} className="plans-payment-history-trigger flex w-full items-center justify-between gap-3 text-left font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                 <span>Histórico de pagamentos</span>
-                <span className="flex items-center gap-3 text-xs text-gray-500">
+                <span className="flex items-center gap-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                     {count} {count === 1 ? "pagamento" : "pagamentos"}
                     <span className="relative flex h-3 w-3 shrink-0 items-center justify-center">
                         <CollapsibleChevron expanded={history.expanded} className="absolute" />
@@ -194,6 +188,24 @@ export default function QrCodeMesaSettingsSection({
 }) {
     const [billing, setBilling] = useState<BillingPayload | null>(null);
     const [loading, setLoading] = useState(true);
+    const normalizedCoupon = coupon?.trim().toUpperCase() || "";
+    const supportCoupon = isSupportCoupon(normalizedCoupon);
+    const verificationKey = restaurantId + ":" + normalizedCoupon;
+    const [couponVerification, setCouponVerification] = useState<{ key: string; valid: boolean; failed?: boolean } | null>(null);
+
+    useEffect(() => {
+        if (!supportCoupon || !restaurantId) return;
+        const controller = new AbortController();
+        const params = new URLSearchParams({ restaurantId, coupon: normalizedCoupon });
+        void qrTableAuthenticatedFetch("/api/ia-plus/coupon?" + params, { cache: "no-store", signal: controller.signal })
+            .then(async response => {
+                if (!response.ok) throw new Error("Coupon verification failed");
+                return (await response.json()).valid === true;
+            })
+            .then(valid => { if (!controller.signal.aborted) setCouponVerification({ key: verificationKey, valid }); })
+            .catch(() => { if (!controller.signal.aborted) setCouponVerification({ key: verificationKey, valid: false, failed: true }); });
+        return () => controller.abort();
+    }, [supportCoupon, restaurantId, normalizedCoupon, verificationKey]);
     const plusPageExposureRef = usePlusExposure("plus_page", presentation === "plans" && !loading);
     const [salesOpen, setSalesOpen] = useState(false);
     const [iaPlusOpen, setIaPlusOpen] = useState(false);
@@ -323,16 +335,19 @@ export default function QrCodeMesaSettingsSection({
     const addon = qrBilling?.addon || null;
     const active = true;
     const iaPlusActive = billing?.addons.some(item => item.addon.product_key === "ia_plus" && item.active) === true;
-    const promoQr = coupon?.trim().toUpperCase() === PROMO_QR_CODE;
+    const promoQr = normalizedCoupon === PROMO_QR_CODE;
+    const supportIssuedAt = parseSupportCoupon(normalizedCoupon)?.issuedAt;
+    const checkingCoupon = supportCoupon && couponVerification?.key !== verificationKey;
+    const verifiedSupport = supportCoupon && couponVerification?.key === verificationKey && couponVerification.valid;
     const plusHistory = billing?.addons.find(item => item.addon.product_key === "ia_plus");
-    const eligiblePromo = promoQr && isPromoQrDate() && !loading && billing !== null &&
-        !plusHistory?.active && !plusHistory?.payments.some(p => p.amount_cents === PROMO_QR_PRICE_CENTS && ["APPROVED", "COMPLETED", "CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(p.status.toUpperCase()));
-    const appliedCoupon = eligiblePromo ? PROMO_QR_CODE : undefined;
+    const eligiblePromo = ((promoQr && isPromoQrDate()) || verifiedSupport) && !loading && billing !== null &&
+        !plusHistory?.active && !plusHistory?.payments.some(p => p.amount_cents === getCouponPriceCents(normalizedCoupon) && (supportIssuedAt === undefined || Date.parse(p.paid_at || p.created_at) >= supportIssuedAt) && ["APPROVED", "COMPLETED", "CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(p.status.toUpperCase()));
+    const appliedCoupon = eligiblePromo ? normalizedCoupon : undefined;
     const cancelBilling =
         billing?.addons.find((item) => item.addon.id === cancelAddonId) || null;
     const cancelAddon = cancelBilling?.addon || null;
     const BillingContainer = presentation === "plans" ? "section" : Card;
-    const productCards = loading ? (
+    const productCards = loading || checkingCoupon ? (
         <div className="flex justify-center py-10">
             <Loader />
         </div>
@@ -343,7 +358,7 @@ export default function QrCodeMesaSettingsSection({
             qrActive={active}
             qrIncluded={iaPlusActive}
             onLearnMore={openSales}
-            extraCard={<IaPlusProductCard presentation={presentation} active={iaPlusActive} promo={Boolean(appliedCoupon)} onLearnMore={() => setIaPlusOpen(true)} />}
+            extraCard={<IaPlusProductCard presentation={presentation} active={iaPlusActive} coupon={appliedCoupon} onLearnMore={() => setIaPlusOpen(true)} />}
         />
     );
 
@@ -358,12 +373,17 @@ export default function QrCodeMesaSettingsSection({
             )}
 
             {promoQr && !loading && (
-                <div role="status" className="mb-5 rounded-xl border border-brand/20 bg-brand/5 px-4 py-3 text-sm text-gray-700">
+                <div role="status" className={`${presentation === "plans" ? "" : "mb-5 "}rounded-xl panel-radius-card border panel-control-border border-brand/20 bg-brand/5 px-4 py-3 text-sm panel-type-sm text-gray-700`}>
                     {eligiblePromo ? (
-                        <><strong className="text-brand">PROMOQR aplicado!</strong> Primeiro mês do iMenu Plus por <strong>{PROMO_QR_PRICE_LABEL}</strong> (50% de desconto), via Pix. Válido até 27/11/2026.</>
+                        <><strong className="text-brand panel-accent">PROMOQR aplicado!</strong> Primeiro mês do iMenu Plus por <strong>{PROMO_QR_PRICE_LABEL}</strong> (50% de desconto), via Pix. Válido até 27/11/2026.</>
                     ) : (
                         <>O cupom PROMOQR é válido até 27/11/2026</>
                     )}
+                </div>
+            )}
+            {supportCoupon && !loading && couponVerification?.key === verificationKey && (
+                <div role="status" className={`${presentation === "plans" ? "" : "mb-5 "}rounded-xl panel-radius-card border panel-control-border border-brand/20 bg-brand/5 px-4 py-3 text-sm panel-type-sm text-gray-700`}>
+                    {eligiblePromo ? <><strong className="text-brand panel-accent">Cupom aplicado!</strong> Primeiro mês do iMenu Plus por <strong>{getCouponPriceLabel(appliedCoupon)}</strong> ({getCouponDiscount(appliedCoupon)}% de desconto), via Pix.</> : couponVerification.failed || !billing ? "Não foi possível verificar o cupom. Recarregue a página." : !verifiedSupport ? "Este cupom não está disponível para seu restaurante." : plusHistory?.active ? "O cupom pode ser usado após o vencimento do iMenu Plus." : "Este cupom já foi utilizado."}
                 </div>
             )}
             <QrCodeMesaSalesModal
@@ -421,12 +441,12 @@ export default function QrCodeMesaSettingsSection({
             />
 
             {showHeader ? (
-                <Card className="border border-gray-200 shadow-sm">
+                <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
                     <div className="mb-6">
-                        <h2 className="text-xl font-medium text-gray-900">
+                        <h2 className="text-xl panel-type-xl font-medium text-gray-900 panel-text-primary">
                             Sistemas iMenu
                         </h2>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Gerencie os produtos disponíveis na sua conta.
                         </p>
                     </div>
@@ -441,13 +461,13 @@ export default function QrCodeMesaSettingsSection({
             )}
 
             {paidSubscriptions.length > 0 && (
-                <BillingContainer id={presentation === "plans" ? "suas-assinaturas" : undefined} className={presentation === "plans" ? "plans-subscriptions" : "border border-gray-200 shadow-sm"}>
-                    <div className={presentation === "plans" ? "plans-section-heading" : "border-b border-gray-100 pb-5"}>
+                <BillingContainer id={presentation === "plans" ? "suas-assinaturas" : undefined} className={presentation === "plans" ? "plans-subscriptions" : "border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow"}>
+                    <div className={presentation === "plans" ? "plans-section-heading" : "border-b border-gray-100 panel-border-standard pb-5"}>
                         <div>
-                            <h2 className="text-xl font-medium text-gray-900">
+                            <h2 className="text-xl panel-type-xl font-medium text-gray-900 panel-text-primary">
                                 {presentation === "plans" ? "Suas assinaturas" : "Assinaturas e pagamentos"}
                             </h2>
-                            <p className="mt-1 text-sm text-gray-500">
+                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                 Acompanhe o acesso, as renovações e os pagamentos dos seus planos.
                             </p>
                         </div>
@@ -475,12 +495,12 @@ export default function QrCodeMesaSettingsSection({
                                         <div className={presentation === "plans" ? "plans-subscription-identity" : undefined}>
                                             {presentation === "plans" && (
                                                 <span className="plans-subscription-icon" aria-hidden="true">
-                                                    <FontAwesomeIcon icon={isQrCodeMesa ? faQrcode : itemAddon.product_key === "ia_plus" ? faWandMagicSparkles : faCreditCard} />
+                                                    <PanelIcon icon={isQrCodeMesa ? LucideQrCode : itemAddon.product_key === "ia_plus" ? LucideSparkles : LucideCreditCard} />
                                                 </span>
                                             )}
                                             <div>
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <h3 className="font-semibold text-gray-900">
+                                                    <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                         {addonProductName(itemAddon.product_key)}
                                                     </h3>
                                                     {presentation === "plans" && (
@@ -490,13 +510,13 @@ export default function QrCodeMesaSettingsSection({
                                                     )}
                                                 </div>
                                                 {presentation !== "plans" && (
-                                                    <p className="mt-1 text-sm text-gray-500">{planLabel(itemAddon)}</p>
+                                                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{planLabel(itemAddon)}</p>
                                                 )}
                                             </div>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
                                             {presentation !== "plans" && (
-                                                <span className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${itemActive ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-700"}`}>
+                                                <span className={`w-fit rounded-full px-3 py-1 text-xs panel-type-xs font-semibold panel-weight-medium ${itemActive ? "bg-green-100 text-green-800" : "bg-gray-100 panel-bg-soft text-gray-700"}`}>
                                                     {isQrCodeMesa ? "Gratuito" : addonStatus(itemAddon, itemActive)}
                                                 </span>
                                             )}
@@ -525,31 +545,31 @@ export default function QrCodeMesaSettingsSection({
                                         </div>
                                     </div>
 
-                                    <div className={`grid gap-4 border-b border-gray-100 py-5 sm:grid-cols-2 ${presentation === "plans" ? "plans-subscription-meta" : ""}`}>
-                                        <div className="flex items-center gap-3 rounded-xl bg-gray-50 p-4">
-                                            <FontAwesomeIcon
-                                                icon={faCreditCard}
-                                                className="text-brand"
+                                    <div className={`grid gap-4 border-b border-gray-100 panel-border-standard py-5 sm:grid-cols-2 ${presentation === "plans" ? "plans-subscription-meta" : ""}`}>
+                                        <div className="flex items-center gap-3 rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4">
+                                            <PanelIcon
+                                                icon={LucideCreditCard}
+                                                className="text-brand panel-accent"
                                             />
                                             <div>
-                                                <p className="text-xs text-gray-500">
+                                                <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                     {presentation === "plans" ? "Valor do plano" : "Plano"}
                                                 </p>
-                                                <p className="font-semibold text-gray-900">
+                                                <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                     {planLabel(itemAddon)}
                                                 </p>
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-3 rounded-xl bg-gray-50 p-4">
-                                            <FontAwesomeIcon
-                                                icon={faCalendarDays}
-                                                className="text-brand"
+                                        <div className="flex items-center gap-3 rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4">
+                                            <PanelIcon
+                                                icon={LucideCalendarDays}
+                                                className="text-brand panel-accent"
                                             />
                                             <div>
-                                                <p className="text-xs text-gray-500">
+                                                <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                     Acesso atual até
                                                 </p>
-                                                <p className="font-semibold text-gray-900">
+                                                <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                     {isQrCodeMesa ? "Sem vencimento" : formatDate(itemAddon.current_period_ends_at)}
                                                 </p>
                                             </div>
@@ -558,20 +578,20 @@ export default function QrCodeMesaSettingsSection({
 
                                     <PaymentHistory count={item.payments.length} inPlans={presentation === "plans"}>
                                         {item.payments.length ? (
-                                            <div className="mt-4 overflow-x-auto rounded-xl border border-gray-200">
-                                                <table className="w-full min-w-[620px] text-left text-sm">
-                                                    <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500">
+                                            <div className="mt-4 overflow-x-auto rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard">
+                                                <table className="w-full min-w-[620px] text-left text-sm panel-type-sm">
+                                                    <thead className="border-b border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                                         <tr>
-                                                            <th className="px-4 py-3 font-semibold">
+                                                            <th className="px-4 py-3 font-semibold panel-weight-medium">
                                                                 Data
                                                             </th>
-                                                            <th className="px-4 py-3 font-semibold">
+                                                            <th className="px-4 py-3 font-semibold panel-weight-medium">
                                                                 Situação
                                                             </th>
-                                                            <th className="px-4 py-3 text-right font-semibold">
+                                                            <th className="px-4 py-3 text-right font-semibold panel-weight-medium">
                                                                 Valor
                                                             </th>
-                                                            <th className="px-4 py-3 text-right font-semibold">
+                                                            <th className="px-4 py-3 text-right font-semibold panel-weight-medium">
                                                                 Cobrança
                                                             </th>
                                                         </tr>
@@ -592,7 +612,7 @@ export default function QrCodeMesaSettingsSection({
                                                                             payment.status
                                                                         ] || payment.status}
                                                                     </td>
-                                                                    <td className="px-4 py-3 text-right font-medium text-gray-900">
+                                                                    <td className="px-4 py-3 text-right font-medium text-gray-900 panel-text-primary">
                                                                         {formatMoney(
                                                                             payment.amount_cents
                                                                         )}
@@ -603,12 +623,12 @@ export default function QrCodeMesaSettingsSection({
                                                                                 href={payment.invoice_url}
                                                                                 target="_blank"
                                                                                 rel="noreferrer"
-                                                                                className="inline-flex items-center gap-2 font-semibold text-brand hover:underline"
+                                                                                className="inline-flex items-center gap-2 font-semibold panel-weight-medium text-brand panel-accent hover:underline"
                                                                             >
                                                                                 Ver
-                                                                                <FontAwesomeIcon
-                                                                                    icon={faExternalLinkAlt}
-                                                                                    className="text-xs"
+                                                                                <PanelIcon
+                                                                                    icon={LucideExternalLink}
+                                                                                    className="text-xs panel-type-xs"
                                                                                 />
                                                                             </a>
                                                                         ) : (
@@ -624,7 +644,7 @@ export default function QrCodeMesaSettingsSection({
                                                 </table>
                                             </div>
                                         ) : (
-                                            <p className="mt-3 text-sm text-gray-500">
+                                            <p className="mt-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                                 Nenhum pagamento registrado ainda.
                                             </p>
                                         )}
@@ -646,11 +666,11 @@ export default function QrCodeMesaSettingsSection({
                     </div>
                     <div className="plans-subscription-card plans-subscription-empty">
                         <span className="plans-subscription-icon" aria-hidden="true">
-                            <FontAwesomeIcon icon={faCreditCard} />
+                            <PanelIcon icon={LucideCreditCard} />
                         </span>
                         <div>
-                            <p className="font-semibold text-gray-900">Nenhum plano adicional contratado.</p>
-                            <p className="mt-1 text-sm text-gray-500">Ao adicionar um plano, você poderá gerenciar sua assinatura e os pagamentos aqui.</p>
+                            <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">Nenhum plano adicional contratado.</p>
+                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Ao adicionar um plano, você poderá gerenciar sua assinatura e os pagamentos aqui.</p>
                         </div>
                     </div>
                 </section>

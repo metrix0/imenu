@@ -54,6 +54,10 @@ export async function GET(request: Request) {
         const delivery = latest.rows[0]?.data?.operations?.webhook_delivery;
         return NextResponse.json({ latest: latest.rows[0] || null, history: history.rows, connections: INTEGRATIONS.map(item=>{
             if(item.id==="ibge") return { ...item, observation: cnefe };
+            if(item.id==="google") return { ...item, observation: {
+                state: "disabled", status: null, checkedAt: null,
+                operation: "Geocodificação", detail: "Verificação desativada para evitar cobrança.",
+            } };
             if(item.id==="gemini" && process.env.MENU_SCAN_PROVIDER !== "gemini") return { ...item, observation: {
                 state: "disabled", status: null, checkedAt: null,
                 operation: "Modelo de importação de cardápio", detail: "Importação de cardápio utiliza OpenAI.",

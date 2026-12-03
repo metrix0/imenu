@@ -28,7 +28,7 @@ export default function AnalysisReport({
   disabled: boolean; loading: boolean; generating: boolean;
   activeOpportunityId?: string;
   onSelect: (id: string) => void; onDiscuss: (item: Data) => void; onChat: () => void;
-  onHistory: () => void; onAction: (command: string, ids: string[]) => void; onBatch: (ids: string[]) => void;
+  onHistory: () => void; onAction: (command: string, ids: string[], operationIndex?: number) => void; onBatch: (ids: string[]) => void;
 }) {
   const report = selected?.result?.report, legacy = selected && !report;
   const paperRef = useRef<HTMLDivElement>(null);
@@ -64,6 +64,7 @@ export default function AnalysisReport({
   const ids: string[] = report ? [...opportunities, ...reviewItems].flatMap((o) => o.action_ids || [])
     : actions.filter((a) => a.run_id === selected?.id).map((a) => a.id);
   const pending = withGenerated(ids).filter((id) => actionById.get(id)?.status === "pending");
+  const rejectable = withGenerated(ids).filter(id => ["pending", "failed", "conflict"].includes(actionById.get(id)?.status || ""));
   const gate = (content: React.ReactNode) => locked ? <div data-ia-plus-action><Tooltip text={IA_PLUS_FEATURE_MESSAGE} parentClassName="!block">{content}</Tooltip></div> : content;
 
   const analysisSteps = (
@@ -96,8 +97,8 @@ export default function AnalysisReport({
     return (
       <div className={styles.report}>
         <header className="panel-page-heading mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 2xl:text-4xl">Análise de vendas</h1>
-          <p className="mt-1 text-gray-500 2xl:mt-2 2xl:text-lg">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
+          <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">Análise de vendas</h1>
+          <p className="mt-1 text-gray-500 panel-text-secondary 2xl:mt-2 2xl:text-lg">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
         </header>
 
         {locked ? (
@@ -234,8 +235,8 @@ export default function AnalysisReport({
     } : undefined}>
       <header className="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-end gap-4 mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 2xl:text-4xl">Análise de vendas</h1>
-          <p className="text-gray-500 mt-1 2xl:text-lg 2xl:mt-2">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
+          <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">Análise de vendas</h1>
+          <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
         </div>
         <div className="panel-page-actions flex flex-row items-center gap-2 sm:gap-3">
           {analyses.length > 1 && <div className={styles.historySelect}>
@@ -268,6 +269,7 @@ export default function AnalysisReport({
             </div>
             <div className={styles.heroActions}>
               {gate(<Button disabled={!locked && (disabled || !pending.length)} data-ia-apply-ids={pending.join(",")} onClick={() => onBatch(pending)}>Revisar e aplicar tudo</Button>)}
+              {gate(<Button variant="secondary" disabled={!locked && (disabled || !rejectable.length)} onClick={() => onAction("reject", rejectable)}>Rejeitar todos</Button>)}
               {gate(<Button variant="secondary" disabled={!locked && disabled} onClick={onChat}><MessageSquare size={15} aria-hidden="true" />Conversar com Assistente de IA</Button>)}
               <p className={styles.approvalNote}>Você revisa cada mudança antes de confirmar.</p>
             </div>

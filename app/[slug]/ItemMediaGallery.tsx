@@ -2,10 +2,54 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Loader from "@/components/ui/Loader";
+import { menuImageVariantUrl } from "@/lib/menu/itemImages";
 import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
 import type { PublicItemMedia } from "@/lib/menu/itemMedia";
+
+const photoSizes = "(min-width: 768px) 50vw, 100vw";
+
+function ProgressiveCover({ src, alt, className }: { src: string; alt: string; className: string }) {
+    const preview = menuImageVariantUrl(src, 480);
+    const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+    const [slow, setSlow] = useState(false);
+    const [previewFailed, setPreviewFailed] = useState(false);
+
+    useEffect(() => {
+        if (!preview || preview === src || state !== "loading") return;
+        const timer = window.setTimeout(() => setSlow(true), 200);
+        return () => window.clearTimeout(timer);
+    }, [preview, src, state]);
+
+    if (!preview || preview === src) {
+        return <Image src={src} alt={alt} fill sizes={photoSizes} loading="eager" className={className} draggable={false} />;
+    }
+
+    return (
+        <>
+            <Image src={previewFailed ? "/placeholders/item.png" : preview} alt="" aria-hidden="true" fill sizes={photoSizes} loading="eager" className={className} draggable={false} onError={() => setPreviewFailed(true)} />
+            <Image
+                src={src}
+                alt={alt}
+                fill
+                sizes={photoSizes}
+                loading="eager"
+                fetchPriority="high"
+                draggable={false}
+                className={`${className} ${slow ? "motion-safe:transition-opacity motion-safe:duration-200" : ""} ${state === "ready" ? "opacity-100" : "opacity-0"}`}
+                onLoad={() => setState("ready")}
+                onError={() => setState("failed")}
+            />
+            {slow && state === "loading" && (
+                <div role="status" aria-label="Carregando foto em alta resolução" className="pointer-events-none absolute top-6 right-4 flex h-8 w-8 items-center justify-center rounded-full bg-black/50">
+                    <Loader className="!h-4 !w-4 !border-2" />
+                </div>
+            )}
+        </>
+    );
+}
 
 export default function ItemMediaGallery({ name, image, media = [] }: {
     name: string;
@@ -51,7 +95,7 @@ export default function ItemMediaGallery({ name, image, media = [] }: {
 
     const coverClass = "object-cover md:rounded-br-4xl";
     if (slides.length === 1) {
-        return <Image src={cover} alt={name} fill sizes="(min-width: 768px) 50vw, 100vw" className={coverClass} />;
+        return <ProgressiveCover key={cover} src={cover} alt={name} className={coverClass} />;
     }
 
     return (
@@ -74,7 +118,11 @@ export default function ItemMediaGallery({ name, image, media = [] }: {
                 {slides.map((slide, index) => (
                     <div key={index} className="relative h-full w-full shrink-0 snap-center">
                         {slide.type === "image" || videoFailed ? (
-                            viewed.has(index) && <Image src={slide.type === "image" ? slide.url : cover} alt={index > firstPhotoIndex ? `Foto ${index - firstPhotoIndex + 1} de ${name}` : name} fill sizes="(min-width: 768px) 50vw, 100vw" loading="eager" className="object-cover" draggable={false} />
+                            viewed.has(index) && (
+                                index <= firstPhotoIndex
+                                    ? <ProgressiveCover key={cover} src={cover} alt={name} className="object-cover" />
+                                    : <Image src={slide.url} alt={`Foto ${index - firstPhotoIndex + 1} de ${name}`} fill sizes={photoSizes} loading="eager" className="object-cover" draggable={false} />
+                            )
                         ) : (
                             <video
                                 ref={video}

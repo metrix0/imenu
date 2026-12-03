@@ -4,34 +4,7 @@ import PanelNavigation, { type PanelMenuItem } from "@/components/common/PanelNa
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { PanelIcon as FontAwesomeIcon, faMotorRacingHelmet } from "@/components/ui/PanelIcon";
-import {
-    faBox,
-    faChair,
-    faChartLine,
-    faCircleQuestion,
-    faClock,
-    faCrown,
-    faDoorOpen,
-    faGear,
-    faGift,
-    faHome,
-    faMoneyBillWave,
-    faMobileScreenButton,
-    faPercent,
-    faPowerOff,
-    faPrint,
-    faPuzzlePiece,
-    faRobot,
-    faRocket,
-    faStore,
-    faTruck,
-    faUpRightFromSquare,
-    faUtensils,
-    faUsers,
-    faBullhorn,
-    faWandMagicSparkles,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import PanelTabCard from "@/components/restaurant-owner/ia-vendas/PanelTabCard";
@@ -47,6 +20,7 @@ import { ensureOwnerPushSubscription, readStoredDeviceToken } from "@/lib/push/c
 import { supabase } from "@/lib/database/supabaseClient";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, Power as LucidePower, CircleHelp as LucideCircleHelp } from "lucide-react";
 
 type ScreenWakeLockSentinel = {
     release: () => Promise<void>;
@@ -372,46 +346,46 @@ export default function PainelLayout({
         menuShortcut.expiresAt > scheduleNow.getTime();
 
     const menuItems: PanelMenuItem[] = [
-        { label: "Pedidos", icon: faHome, href: `${base}/` },
+        { label: "Pedidos", icon: LucideHouse, href: `${base}/` },
         ...(showMenuShortcut ? [{
             label: "Abrir meu cardápio",
-            icon: faUpRightFromSquare,
+            icon: LucideExternalLink,
             href: `/${encodeURIComponent(menuShortcut.slug)}`,
             openInNewTab: true,
         }] : []),
-        { label: "Histórico", icon: faBox, href: `${base}/historico` },
-        { label: "Cardápio", icon: faUtensils, href: cardapioHref },
-        { label: "Assistente IA", icon: faWandMagicSparkles, href: `${base}/assistente-ia` },
-        { label: "Clientes", icon: faUsers, href: `${base}/clientes`, isNew: true },
-        { label: "Mesas", icon: faChair, href: `${base}/mesas` },
+        { label: "Histórico", icon: LucidePackage, href: `${base}/historico` },
+        { label: "Cardápio", icon: LucideUtensils, href: cardapioHref },
+        { label: "Assistente IA", icon: LucideSparkles, href: `${base}/assistente-ia` },
+        { label: "Clientes", icon: LucideUsers, href: `${base}/clientes`, isNew: true },
+        { label: "Mesas", icon: LucideArmchair, href: `${base}/mesas` },
         {
             label: "Repasses",
-            icon: faMoneyBillWave,
+            icon: LucideBanknote,
             href: `${base}/repasses`,
         },
         {
             label: "Analytics",
-            icon: faChartLine,
+            icon: LucideChartNoAxesCombined,
             href: `${base}/analytics`,
         },
         { type: "divider" },
-        { label: "Loja", icon: faStore, href: `${base}/loja` },
-        { label: "Vendas IA", icon: faRocket, href: `${base}/vendas-ia`, notification: finishedAnalysisAt && showNewAnalysisDot ? "PRONTO" : undefined, notificationTitle: "Vendas IA — análise pronta" },
-        { label: "Promoções", icon: faPercent, href: `${base}/promocoes` },
-        { label: "Marketing", icon: faBullhorn, href: `${base}/marketing`, isNew: true },
-        { label: "Horários", icon: faClock, href: `${base}/disponibilidade` },
-        { label: "Taxa e Tempo", icon: faTruck, href: `${base}/tempo-e-taxa` },
-        { label: "Motoboy e Garçom", icon: faMotorRacingHelmet, href: `${base}/motoboy-garcom` },
-        { label: "Fidelidade", icon: faGift, href: `${base}/fidelidade` },
+        { label: "Loja", icon: LucideStore, href: `${base}/loja` },
+        { label: "Vendas IA", icon: LucideRocket, href: `${base}/vendas-ia`, notification: finishedAnalysisAt && showNewAnalysisDot ? "PRONTO" : undefined, notificationTitle: "Vendas IA — análise pronta" },
+        { label: "Promoções", icon: LucidePercent, href: `${base}/promocoes` },
+        { label: "Marketing", icon: LucideMegaphone, href: `${base}/marketing`, isNew: true },
+        { label: "Horários", icon: LucideClock, href: `${base}/disponibilidade` },
+        { label: "Taxa e Tempo", icon: LucideTruck, href: `${base}/tempo-e-taxa` },
+        { label: "Motoboy e Garçom", icon: MotorRacingHelmet, href: `${base}/motoboy-garcom` },
+        { label: "Fidelidade", icon: LucideGift, href: `${base}/fidelidade` },
         { type: "divider" },
-        { label: "Aplicativo", icon: faMobileScreenButton, href: `${base}/aplicativo` },
-        { label: "Robô WhatsApp", icon: faRobot, href: `${base}/robo-whatsapp` },
-        { label: "Impressora", icon: faPrint, href: `${base}/impressora` },
-        { label: "Integrações", icon: faPuzzlePiece, href: `${base}/integracoes` },
-        { label: "iMenu Plus", icon: faCrown, href: `${base}/planos`, isNew: true },
+        { label: "Aplicativo", icon: LucideSmartphone, href: `${base}/aplicativo` },
+        { label: "Robô WhatsApp", icon: LucideBot, href: `${base}/robo-whatsapp` },
+        { label: "Impressora", icon: LucidePrinter, href: `${base}/impressora` },
+        { label: "Integrações", icon: LucidePuzzle, href: `${base}/integracoes` },
+        { label: "iMenu Plus", icon: LucideCrown, href: `${base}/planos`, isNew: true },
         {
             label: "Configurações",
-            icon: faGear,
+            icon: LucideSettings,
             href: `${base}/configuracoes`,
         },
     ];
@@ -429,14 +403,14 @@ export default function PainelLayout({
 
     if (isChecking) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-gray-50">
+            <div className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas">
                 <Loader />
             </div>
         );
     }
 
     if (isPasswordRecoveryFlow) {
-        return <main className="min-h-screen bg-gray-50">{children}</main>;
+        return <main className="min-h-screen bg-gray-50 panel-bg-canvas">{children}</main>;
     }
 
     const manuallyOpen = isManualOpeningActive(storeOverride?.manual_open_until, scheduleNow);
@@ -454,29 +428,28 @@ export default function PainelLayout({
             type="button"
             onClick={() => setShowStoreModal(true)}
             disabled={isTogglingStore}
-            className={`panel-store-status flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+            className={`panel-store-status flex cursor-pointer items-center justify-center gap-2 rounded-lg panel-radius-card border panel-control-border px-3 py-2 text-sm panel-type-sm font-medium transition-colors ${
                 fullWidth ? "w-full whitespace-normal" : "whitespace-nowrap"
             } ${
                 storeStatus === "manual"
                     ? "border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
                     : storeStatus === "open"
                       ? "border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
-                      : "border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100"
+                      : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary hover:bg-gray-100"
             }`}
         >
-            <FontAwesomeIcon
+            <PanelIcon
                 icon={
                     storeStatus === "manual"
-                        ? faDoorOpen
+                        ? LucideDoorOpen
                         : storeStatus === "open"
-                          ? faPowerOff
-                          : faClock
+                          ? LucidePower
+                          : LucideClock
                 }
             />
             {storeStatusLabel}
         </button>
     );
-
 
     return (
         <OrderSoundProvider>
@@ -512,7 +485,7 @@ export default function PainelLayout({
                 onNavigate={trackPanelTabOpen}
                 collapsePath="/painel/assistente-ia"
                 hasPlus={plusSnapshot?.restaurantId === targetRestaurantId ? plusSnapshot.active : restaurantUsageAccess?.access?.plus === true}
-                footerAction={{ label: "Ajuda", icon: faCircleQuestion, onClick: () => supportButtonRef.current?.open() }}
+                footerAction={{ label: "Ajuda", icon: LucideCircleHelp, onClick: () => supportButtonRef.current?.open() }}
                 status={storeStatusButton(true)}
                 collapsedStatus={
                             <div
@@ -540,12 +513,12 @@ export default function PainelLayout({
                         onClick={() => setShowStoreModal(true)}
                         disabled={isTogglingStore}
                         title={storeStatusLabel}
-                        className={`flex h-10 items-center gap-2 rounded-lg border px-3 text-xs font-medium ${
+                        className={`flex h-10 items-center gap-2 rounded-lg panel-radius-card border panel-control-border px-3 text-xs panel-type-xs font-medium ${
                             storeStatus === "manual"
                                 ? "border-red-200 bg-red-50 text-red-600"
                                 : storeStatus === "open"
                                   ? "border-green-200 bg-green-50 text-green-700"
-                                  : "border-gray-200 bg-gray-50 text-gray-600"
+                                  : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary"
                         }`}
                     >
                         <span
@@ -574,5 +547,4 @@ export default function PainelLayout({
         </OrderSoundProvider>
     );
 }
-
 

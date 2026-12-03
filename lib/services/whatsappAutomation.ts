@@ -448,12 +448,10 @@ async function claimOutboundMessage({
     if (Math.random() < 0.02) {
         void query(
             `DELETE FROM whatsapp_outbound_messages
-             WHERE dedupe_key NOT LIKE 'order:%' AND created_at < NOW() - INTERVAL '48 hours'
-               AND (automation_type IS NULL OR automation_type NOT IN ('cart','habit','reactivation'))
-               AND (created_at < NOW() - INTERVAL '60 days'
-                    OR (dedupe_key NOT LIKE 'support:bulk:blast:%'
-                        AND dedupe_key NOT LIKE 'support:bulk:abandoned:%'
-                        AND dedupe_key NOT LIKE 'support:payout:%'))`
+             WHERE dedupe_key NOT LIKE 'order:%'
+               AND dedupe_key NOT LIKE 'support:%'
+               AND created_at < NOW() - INTERVAL '48 hours'
+               AND (automation_type IS NULL OR automation_type NOT IN ('cart','habit','reactivation'))`
         ).catch((error) =>
             console.warn("[WHATSAPP_AUTOMATION] Outbound cleanup failed:", error)
         );
@@ -481,6 +479,7 @@ async function finishOutboundMessage(
             SET status = $2,
                 provider_message_id = $3,
                 last_error = $4,
+                sent_at = CASE WHEN $2 = 'sent' THEN COALESCE(sent_at, NOW()) ELSE sent_at END,
                 updated_at = NOW()
             WHERE dedupe_key = $1
         `,
@@ -893,7 +892,7 @@ async function processIncomingWhatsAppMessageUnlocked({
     const phone = await resolveWahaChatPhone(sessionName, chatId);
     if (phone === "5519997235394" || phone === "19997235394") return;
 
-    const crmReply = await getCrmReply(restaurantId, phone, body);
+    const crmReply = await getCrmReply(restaurantId, phone, body, chatId);
     const prepared = await prepareConversation(restaurantId, chatId, customerName);
 
     if (await handleOrderNotificationReply(restaurantId, sessionName, chatId, body, phone)) return;

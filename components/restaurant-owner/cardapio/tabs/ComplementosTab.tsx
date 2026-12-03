@@ -2,14 +2,8 @@
 
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { useEffect, useState } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faEdit,
-    faLayerGroup,
-    faSearch,
-    faTrash,
-    faUtensils,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
 import Button from "@/components/ui/Button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Input from "@/components/ui/Input";
@@ -21,6 +15,7 @@ import ManageComplementGroupModal, {
     type SharedComplementOption,
 } from "@/components/restaurant-owner/cardapio/ManageComplementGroupModal";
 import { supabase } from "@/lib/database/supabaseClient";
+import { Layers as LucideLayers, Search as LucideSearch, Utensils as LucideUtensils, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
 
 type RestaurantItem = {
     id: string;
@@ -359,17 +354,17 @@ export default function ComplementosTab({
 
     if (groups.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-full bg-gray-50">
-                    <FontAwesomeIcon
-                        icon={faLayerGroup}
-                        className="text-2xl text-gray-500"
+            <div className="flex flex-col items-center justify-center rounded-lg panel-radius-card border panel-control-border border-dashed border-gray-200 panel-border-standard bg-white p-6 shadow-sm panel-surface-shadow">
+                <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-full bg-gray-50 panel-bg-canvas">
+                    <PanelIcon
+                        icon={LucideLayers}
+                        className="text-2xl panel-type-2xl text-gray-500 panel-text-secondary"
                     />
                 </div>
-                <h3 className="mb-2 text-center text-lg font-bold text-gray-900">
+                <h3 className="mb-2 text-center text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     Nenhum grupo de complementos encontrado
                 </h3>
-                <p className="mx-4 mb-8 max-w-md text-center text-sm text-gray-500">
+                <p className="mx-4 mb-8 max-w-md text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Para criar complementos (como &quot;Escolha o
                     Molho&quot;), vá na aba <strong>Produtos</strong>, clique em
                     &quot;Opções&quot; de um item e adicione lá.
@@ -382,13 +377,13 @@ export default function ComplementosTab({
         <div className="space-y-6">
             <div>
                 <h2>Complementos</h2>
-                <p className="mt-1 text-sm text-gray-500">Edite os grupos compartilhados por vários produtos de uma só vez. Dentro de cada grupo, selecione opções para alterar preços, ativar ou desativar em lote.</p>
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Edite os grupos compartilhados por vários produtos de uma só vez. Dentro de cada grupo, selecione opções para alterar preços, ativar ou desativar em lote.</p>
             </div>
             <div className="flex flex-col items-center gap-4 md:flex-row">
                 <div className="w-full flex-1">
                     <Input
                         placeholder="Buscar grupo ou produto..."
-                        icon={<FontAwesomeIcon icon={faSearch} />}
+                        icon={<PanelIcon icon={LucideSearch} />}
                         value={searchTerm}
                         onChange={(event) => setSearchTerm(event.target.value)}
                     />
@@ -409,22 +404,22 @@ export default function ComplementosTab({
                     return (
                         <div
                             key={group.id}
-                            className="flex flex-col justify-between rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition-colors hover:border-brand/30 sm:flex-row sm:items-center 2xl:p-6"
+                            className="flex flex-col justify-between rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4 shadow-sm panel-surface-shadow transition-colors hover:border-brand/30 sm:flex-row sm:items-center 2xl:p-6"
                         >
                             <div className="mb-3 min-w-0 sm:mb-0 sm:pr-6">
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <h4 className="text-lg font-bold text-gray-900">
+                                    <h4 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                         {group.name}
                                     </h4>
                                     {productsCount > 1 && (
-                                        <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand 2xl:text-sm">
+                                        <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs panel-type-xs font-semibold panel-weight-medium text-brand panel-accent 2xl:text-sm">
                                             {productsCount} produtos
                                         </span>
                                     )}
                                 </div>
 
-                                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500 2xl:mt-2 2xl:text-base">
-                                    <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 2xl:text-sm">
+                                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm panel-type-sm text-gray-500 panel-text-secondary 2xl:mt-2 2xl:text-base">
+                                    <span className="rounded bg-gray-100 panel-bg-soft px-2 py-0.5 text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary 2xl:text-sm">
                                         {group.min_select > 0
                                             ? "Obrigatório"
                                             : "Opcional"}
@@ -441,9 +436,9 @@ export default function ComplementosTab({
                                         className="min-w-0 truncate"
                                         title={group.itemNames.join(", ")}
                                     >
-                                        <FontAwesomeIcon
-                                            icon={faUtensils}
-                                            className="mr-1 text-xs 2xl:text-base"
+                                        <PanelIcon
+                                            icon={LucideUtensils}
+                                            className="mr-1 text-xs panel-type-xs 2xl:text-base"
                                         />
                                         {productsPreview}
                                         {remainingProducts > 0
@@ -457,10 +452,10 @@ export default function ComplementosTab({
                                 <Button
                                     variant="secondary"
                                     onClick={() => setGroupToEdit(group)}
-                                    className="h-8 px-3 text-xs 2xl:h-10"
+                                    className="h-8 px-3 text-xs panel-type-xs 2xl:h-10"
                                 >
-                                    <FontAwesomeIcon
-                                        icon={faEdit}
+                                    <PanelIcon
+                                        icon={LucidePencil}
                                         className="mr-2"
                                     />
                                     Editar
@@ -472,7 +467,7 @@ export default function ComplementosTab({
                                     aria-label={`Excluir ${group.name}`}
                                     className="flex h-11 w-11 cursor-pointer items-center justify-center text-gray-400 transition-all hover:text-red-600 md:h-9 md:w-9"
                                 >
-                                    <FontAwesomeIcon icon={faTrash} className="h-4 w-4" />
+                                    <PanelIcon icon={LucideTrash2} className="h-4 w-4" />
                                 </button>
                             </div>
                         </div>
@@ -480,7 +475,7 @@ export default function ComplementosTab({
                 })}</ScrollLoading>
 
                 {filteredGroups.length === 0 && searchTerm && (
-                    <p className="py-10 text-center text-gray-500">
+                    <p className="py-10 text-center text-gray-500 panel-text-secondary">
                         Nenhum grupo encontrado para &quot;{searchTerm}&quot;
                     </p>
                 )}

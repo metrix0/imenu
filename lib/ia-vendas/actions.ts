@@ -22,6 +22,8 @@ import {
   SalesError,
   object,
   same,
+  operationReviewStatus,
+  supportsIndividualReview,
   type Action,
   type Data,
   type Operation,
@@ -333,118 +335,170 @@ export async function apply(restaurant: string, id: string): Promise<Action> {
     throw e;
   }
 }
-export async function execute(
-  restaurant: string,
-  id: string,
-  undo: boolean,
-): Promise<Action> {
-  return withTransaction(async (c) => {
-    await c.query("SET LOCAL statement_timeout='15s'");
-    await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-      restaurant,
-    ]);
-    const action = (
-      await c.query(
-        "SELECT * FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND id=$2 FOR UPDATE",
-        [restaurant, id],
-      )
-    ).rows[0] as Action;
-    if (!action) throw new SalesError("Proposta não encontrada.", 404);
-    if (action.status === (undo ? "undone" : "applied")) return action;
-    // Check under the restaurant transaction lock: concurrent requests cannot
-    // both consume the one successful application. Undo retains applied_at.
-    if (!undo) await requireApplicationAccess(restaurant, action.conversation_id, c);
-    if (
-      action.status !== (undo ? "applied" : "applying") ||
-      !action.operations.length
-    )
-      throw new SalesError("Estado da proposta inválido.", 409);
-    const window = window28();
-    const baseline = undo
-      ? action.baseline
-      : await metrics(restaurant, window.start, window.end, c);
-    if (baseline) delete baseline.products;
-    const operations = undo
-      ? [...action.operations].reverse()
-      : action.operations;
-    for (const original of operations) {
-      const current = await row(c, restaurant, original.entity, original.id),
-        expected = undo ? original.after : original.before;
-      const compared =
-        current && expected
-          ? selectFields(current, Object.keys(expected))
-          : (current ?? null);
-      if (!same(compared, expected))
-        throw new SalesError(
-          "O registro mudou desde a proposta. Peça uma proposta atualizada.",
-          409,
-        );
-      const op: Operation = undo
-        ? {
-            ...original,
-            kind:
-              original.kind === "create"
-                ? "delete"
-                : original.kind === "delete"
-                  ? "create"
-                  : "update",
-            values: original.before || {},
-          }
-        : original;
-      if (op.kind !== "delete") {
-        if (op.entity === "automatic_upsell" && op.values.enabled === true &&
-          !(await hasIMenuPlusAccess(restaurant, c)))
-          throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
-        if (op.entity === "whatsapp_bot_settings" && op.values.automations) {
-          const settings = readAutomationSettings(op.values.automations);
-          if (AUTOMATION_KINDS.some(kind => settings[kind].enabled)) {
-            if (!(await hasIMenuPlusAccess(restaurant, c)))
-              throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
-            const offers = await automationOffers(restaurant);
-            for (const kind of AUTOMATION_KINDS)
-              if (settings[kind].enabled && settings[kind].offer &&
-                !offers.some(offer => offer.value === settings[kind].offer))
-                throw new SalesError("Selecione uma oferta ativa e disponível.");
-          }
+async function mutateOperations(c: PoolClient, restaurant: string, operations: Operation[], undo: boolean) {
+  for (const original of operations) {
+    const current = await row(c, restaurant, original.entity, original.id),
+      expected = undo ? original.after : original.before;
+    const compared =
+      current && expected
+        ? selectFields(current, Object.keys(expected))
+        : (current ?? null);
+    if (!same(compared, expected))
+      throw new SalesError(
+        "O registro mudou desde a proposta. Peça uma proposta atualizada.",
+        409,
+      );
+    const op: Operation = undo
+      ? {
+          ...original,
+          kind:
+            original.kind === "create"
+              ? "delete"
+              : original.kind === "delete"
+                ? "create"
+                : "update",
+          values: original.before || {},
         }
-        if (!(undo && op.kind === "create"))
-          validate(op.entity, op.values, op.kind === "create");
-        validateMerged(op.entity, { ...current, ...op.values });
-        await references(c, restaurant, op.entity, {
-          ...current,
-          ...op.values,
-        });
+      : original;
+    if (op.kind !== "delete") {
+      if (op.entity === "automatic_upsell" && op.values.enabled === true &&
+        !(await hasIMenuPlusAccess(restaurant, c)))
+        throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
+      if (op.entity === "whatsapp_bot_settings" && op.values.automations) {
+        const settings = readAutomationSettings(op.values.automations);
+        if (AUTOMATION_KINDS.some(kind => settings[kind].enabled)) {
+          if (!(await hasIMenuPlusAccess(restaurant, c)))
+            throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
+          const offers = await automationOffers(restaurant);
+          for (const kind of AUTOMATION_KINDS)
+            if (settings[kind].enabled && settings[kind].offer &&
+              !offers.some(offer => offer.value === settings[kind].offer))
+              throw new SalesError("Selecione uma oferta ativa e disponível.");
+        }
       }
-      const updated = normalizeNumbers(op.entity, await write(c, restaurant, op));
-      if (!undo)
-        original.after = updated
-          ? original.kind === "update"
-            ? selectFields(updated, Object.keys(original.values))
-            : updated
-          : null;
+      if (!(undo && op.kind === "create"))
+        validate(op.entity, op.values, op.kind === "create");
+      validateMerged(op.entity, { ...current, ...op.values });
+      await references(c, restaurant, op.entity, {
+        ...current,
+        ...op.values,
+      });
     }
-    if (
-      Number(
-        (
-          await c.query(
-            "SELECT count(*) n FROM public.upsell WHERE restaurant_id=$1",
-            [restaurant],
-          )
-        ).rows[0].n,
-      ) > 5
-    )
-      throw new SalesError("O carrinho permite até cinco upsells.");
-    return (
-      await c.query(
-        `UPDATE public.ia_vendas_actions SET status=$3,operations=$4::jsonb,baseline=$5::jsonb,${undo ? "undone_at" : "applied_at"}=now() WHERE id=$1 AND restaurant_id=$2 RETURNING *`,
-        [
-          id,
-          restaurant,
-          undo ? "undone" : "applied",
-          JSON.stringify(action.operations),
-          JSON.stringify(baseline),
-        ],
-      )
-    ).rows[0];
+    const updated = normalizeNumbers(op.entity, await write(c, restaurant, op));
+    if (!undo)
+      original.after = updated
+        ? original.kind === "update"
+          ? selectFields(updated, Object.keys(original.values))
+          : updated
+        : null;
+  }
+  if (
+    Number(
+      (
+        await c.query(
+          "SELECT count(*) n FROM public.upsell WHERE restaurant_id=$1",
+          [restaurant],
+        )
+      ).rows[0].n,
+    ) > 5
+  )
+    throw new SalesError("O carrinho permite até cinco upsells.");
+}
+function reviewResultStatus(action: Action) {
+  const statuses = action.operations.map(op => operationReviewStatus(action, op));
+  return statuses.includes("pending") ? "pending" : statuses.includes("applied") ? "applied" : statuses.includes("undone") ? "undone" : "rejected";
+}
+async function lockAction(c: PoolClient, restaurant: string, id: string): Promise<Action> {
+  await c.query("SET LOCAL statement_timeout='15s'");
+  await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [restaurant]);
+  const action = (await c.query("SELECT * FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND id=$2 FOR UPDATE", [restaurant, id])).rows[0] as Action;
+  if (!action) throw new SalesError("Proposta não encontrada.", 404);
+  return action;
+}
+async function proposalBaseline(c: PoolClient, restaurant: string, action: Action) {
+  const window = window28();
+  const baseline = action.baseline ?? await metrics(restaurant, window.start, window.end, c);
+  if (baseline) delete baseline.products;
+  return baseline;
+}
+function markApplied(action: Action, operations: Operation[]) {
+  let order = Math.max(0, ...action.operations.map(op => op.review_order ?? 0));
+  for (const op of operations) {
+    op.review_status = "applied";
+    op.review_order = ++order;
+    delete op.review_error;
+  }
+}
+async function saveReview(c: PoolClient, restaurant: string, id: string, action: Action, status: string, baseline: Action["baseline"], event: "apply" | "undo" | "reject" | "failure") {
+  const stamp = event === "apply" ? ",applied_at=COALESCE(applied_at,now())" : event === "undo" ? ",undone_at=now()" : "";
+  const reset = event !== "failure" ? ",error=null,attempts=CASE WHEN $3='pending' THEN 0 ELSE attempts END" : "";
+  return (await c.query(
+    `UPDATE public.ia_vendas_actions SET status=$3,operations=$4::jsonb,baseline=$5::jsonb${stamp}${reset} WHERE id=$1 AND restaurant_id=$2 RETURNING *`,
+    [id, restaurant, status, JSON.stringify(action.operations), JSON.stringify(baseline ?? null)],
+  )).rows[0] as Action;
+}
+/** Review stored operations without changing proposal identity or ordering. */
+export async function reviewOperation(restaurant: string, id: string, command: "apply" | "reject", index?: number): Promise<Action> {
+  const result = await withTransaction(async (c) => {
+    const action = await lockAction(c, restaurant, id);
+    if (!supportsIndividualReview(action) ||
+        (index !== undefined && (!Number.isSafeInteger(index) || index < 0 || index >= action.operations.length)) ||
+        (command === "apply" && index === undefined))
+      throw new SalesError("Alteração inválida.");
+    const selected = index === undefined ? action.operations : [action.operations[index]];
+    const pending = selected.filter(op => operationReviewStatus(action, op) === "pending");
+    if (!pending.length) {
+      if (index === undefined || operationReviewStatus(action, selected[0]) === (command === "apply" ? "applied" : "rejected")) return { action };
+      throw new SalesError("Alteração já revisada.", 409);
+    }
+    if (!["pending", "failed", "conflict"].includes(action.status)) throw new SalesError("Proposta indisponível ou em aplicação.", 409);
+    if (command === "reject") {
+      for (const op of pending) { op.review_status = "rejected"; delete op.review_error; }
+      return { action: await saveReview(c, restaurant, id, action, reviewResultStatus(action), action.baseline, "reject") };
+    }
+    const op = pending[0];
+    if ((op.review_attempts ?? 0) >= 2) throw new SalesError("Peça uma proposta atualizada para esta alteração.", 409);
+    await requireApplicationAccess(restaurant, action.conversation_id, c);
+    const baseline = await proposalBaseline(c, restaurant, action);
+    const candidate = structuredClone(op);
+    await c.query("SAVEPOINT ia_operation_review");
+    try {
+      await mutateOperations(c, restaurant, [candidate], false);
+    } catch (error) {
+      await c.query("ROLLBACK TO SAVEPOINT ia_operation_review");
+      await c.query("RELEASE SAVEPOINT ia_operation_review");
+      op.review_attempts = (op.review_attempts ?? 0) + 1;
+      op.review_error = error instanceof SalesError ? error.message : "Não foi possível aplicar esta alteração.";
+      await saveReview(c, restaurant, id, action, action.status, action.baseline, "failure");
+      return { failure: error };
+    }
+    await c.query("RELEASE SAVEPOINT ia_operation_review");
+    Object.assign(op, candidate);
+    markApplied(action, [op]);
+    return { action: await saveReview(c, restaurant, id, action, reviewResultStatus(action), baseline, "apply") };
+  });
+  if ("failure" in result) throw result.failure;
+  return result.action!;
+}
+export async function execute(restaurant: string, id: string, undo: boolean): Promise<Action> {
+  return withTransaction(async (c) => {
+    const action = await lockAction(c, restaurant, id);
+    if (action.status === (undo ? "undone" : "applied")) return action;
+    const individual = supportsIndividualReview(action);
+    const partialUndo = undo && individual && ["pending", "failed", "conflict"].includes(action.status) && action.operations.some(op => op.review_status === "applied");
+    if ((!partialUndo && action.status !== (undo ? "applied" : "applying")) || !action.operations.length)
+      throw new SalesError("Estado da proposta inválido.", 409);
+    if (!undo) await requireApplicationAccess(restaurant, action.conversation_id, c);
+    const baseline = undo ? action.baseline : await proposalBaseline(c, restaurant, action);
+    const selected = individual ? action.operations.filter(op => operationReviewStatus(action, op) === (undo ? "applied" : "pending")) : action.operations;
+    const operations = undo ? [...selected].reverse().sort((a,b) => (b.review_order ?? 0) - (a.review_order ?? 0)) : selected;
+    if (!operations.length) throw new SalesError("Nenhuma alteração disponível.", 409);
+    await mutateOperations(c, restaurant, operations, undo);
+    if (individual) {
+      if (undo) for (const op of operations) op.review_status = "undone";
+      else markApplied(action, operations);
+      return saveReview(c, restaurant, id, action, reviewResultStatus(action), baseline, undo ? "undo" : "apply");
+    }
+    return saveReview(c, restaurant, id, action, undo ? "undone" : "applied", baseline, undo ? "undo" : "apply");
   });
 }

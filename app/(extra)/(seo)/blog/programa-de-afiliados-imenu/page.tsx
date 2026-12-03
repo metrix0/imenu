@@ -17,7 +17,7 @@ const sections = [
 const faq = [
     {
         question: "Quanto recebo por indicação?",
-        answer: "Você recebe 50% de cada pagamento confirmado do iMenu Plus das contas que você indicar, incluindo a primeira assinatura e todas as renovações, sem prazo limite.",
+        answer: "Você recebe 50% de cada pagamento confirmado do iMenu Plus das contas que você indicar, incluindo a primeira assinatura e todas as renovações, sem prazo limite. Ao preço regular de R$ 49,99 por mês, um restaurante que permanece assinante por 12 meses rende cerca de R$ 300 em comissões; 10 restaurantes rendem cerca de R$ 3.000.",
     },
     {
         question: "Quando recebo as comissões?",
@@ -46,6 +46,7 @@ export default function AffiliateProgramPage() {
             takeaways={[
                 "Um link exclusivo para suas indicações",
                 "50% de cada pagamento do iMenu Plus, incluindo renovações",
+                "Cerca de R$ 300 por restaurante assinante ao ano: 10 restaurantes rendem cerca de R$ 3.000",
                 "Comissões pagas aos sábados após o dia 10",
             ]}
             sections={sections}
@@ -58,6 +59,10 @@ export default function AffiliateProgramPage() {
                     { title: "Compartilhe seu link", description: "Envie o link aos restaurantes que você quer indicar para que eles conheçam o iMenu." },
                     { title: "Receba comissão", description: "Cada pagamento confirmado do iMenu Plus das contas indicadas gera 50% de comissão para você." },
                 ]} />
+                <p>
+                    Você sabia que <strong>cada restaurante que assina o iMenu Plus por um ano pode te render cerca de R$ 300 em comissões? 10 restaurantes rendem cerca de R$ 3.000!</strong>
+                </p>
+                <p>O exemplo considera 12 pagamentos mensais confirmados por restaurante ao preço regular de R$ 49,99.</p>
             </BlogSection>
 
             <BlogSection id="acompanhamento" title="Como rastreamos suas indicações">

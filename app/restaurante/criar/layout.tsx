@@ -56,7 +56,7 @@ export default function CreationLayout({
 
     if (isLoading) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-gray-50">
+            <div className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas">
                 <Loader />
             </div>
         );

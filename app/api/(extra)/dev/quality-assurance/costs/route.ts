@@ -1,12 +1,12 @@
 import { loadFeatureKeys } from "@/lib/api/openAiCostKeys";
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
+import { parseQualityAssuranceRange } from "@/lib/dev/qualityAssuranceRange";
 import { getUsdBrlRate } from "@/lib/ia-vendas/creditPricing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DAYS = 30;
 const CACHE_MS = 15 * 60 * 1000;
 
 type CostResult = {
@@ -23,7 +23,7 @@ type CostPage = {
 type CostPayload = {
     status: "ok";
     period: { start: string; end: string; days: number };
-    averageDaily7dUsd: number;
+    averageDailyUsd: number;
     usdBrlRate: number;
     totalUsd: number;
     daily: { date: string; usd: number }[];
@@ -31,7 +31,7 @@ type CostPayload = {
     features: { id: string; dailyUsd: number[] }[];
     breakdown: { label: string; usd: number; share: number; usage: string }[];
 };
-let cached: { until: number; value: CostPayload } | null = null;
+let cached: { rangeKey: string; until: number; value: CostPayload } | null = null;
 
 function lineItemMatchesModel(lineItem: string, model: string): boolean {
     if (!model) return false;
@@ -87,13 +87,15 @@ function modelFromLineItem(lineItem: string): string | undefined {
     return model?.[1];
 }
 
-async function loadCosts(adminKey: string): Promise<CostPayload> {
+async function loadCosts(adminKey: string, startDate: string, endDate: string): Promise<CostPayload> {
     // Keep provider billing totals even if the key directory is temporarily unavailable.
     // Unmapped/shared/deleted keys are never guessed to belong to a specific feature.
     const featureKeys = await loadFeatureKeys(adminKey).catch(() => new Map<string, string>());
-    // Complete UTC days, excluding the current (possibly incomplete) billing day.
-    const end = Math.floor(Date.now() / 86400000) * 86400;
-    const start = end - DAYS * 86400;
+    // Provider billing buckets are UTC calendar days; include available costs for today.
+    const start = Date.parse(startDate + "T00:00:00Z") / 1000;
+    const calendarEnd = Date.parse(endDate + "T00:00:00Z") / 1000 + 86400;
+    const end = Math.min(calendarEnd, Math.floor(Date.now() / 1000));
+    const days = (calendarEnd - start) / 86400;
     const daily = new Map<string, number>();
     const categories = new Map<string, { usd: number; usage: string }>();
     const dailyByModel = new Map<string, Map<string, number>>();
@@ -101,7 +103,7 @@ async function loadCosts(adminKey: string): Promise<CostPayload> {
     let page: string | null = null;
     let complete = false;
 
-    for (let n = 0; n < 20; n++) {
+    for (let n = 0; n < Math.max(20, Math.ceil(days / 31) + 1); n++) {
         const url = new URL("https://api.openai.com/v1/organization/costs");
         url.searchParams.set("start_time", String(start));
         url.searchParams.set("end_time", String(end));
@@ -159,7 +161,7 @@ async function loadCosts(adminKey: string): Promise<CostPayload> {
     }
     if (!complete) throw new Error("OpenAI Costs API pagination exceeded");
 
-    const series = Array.from({ length: DAYS }, (_, i) => {
+    const series = Array.from({ length: days }, (_, i) => {
         const date = new Date((start + i * 86400) * 1000).toISOString().slice(0, 10);
         return { date, usd: daily.get(date) || 0 };
     });
@@ -173,10 +175,10 @@ async function loadCosts(adminKey: string): Promise<CostPayload> {
         usdBrlRate,
         period: {
             start: new Date(start * 1000).toISOString().slice(0, 10),
-            end: new Date((end - 86400) * 1000).toISOString().slice(0, 10),
-            days: DAYS,
+            end: endDate,
+            days,
         },
-        averageDaily7dUsd: series.slice(-7).reduce((sum, day) => sum + day.usd, 0) / 7,
+        averageDailyUsd: totalUsd / days,
         totalUsd,
         daily: series,
         models: Array.from(dailyByModel.keys()).sort().map(id => ({
@@ -196,6 +198,10 @@ export async function GET(request: Request) {
     const denied = await authorize(request);
     if (denied) return denied;
 
+    const range = parseQualityAssuranceRange(new URL(request.url).searchParams);
+    if (!range) return NextResponse.json({ error: "Período inválido." }, { status: 400 });
+    const rangeKey = range.startDate + "|" + range.endDate;
+
     // Admin key must remain server-only. Never fall back to a regular OpenAI API key.
     const key = process.env.OPENAI_ADMIN_KEY?.trim();
     if (!key) return NextResponse.json({ status: "unconfigured" }, {
@@ -203,11 +209,11 @@ export async function GET(request: Request) {
     });
 
     try {
-        if (cached && cached.until > Date.now()) {
+        if (cached && cached.rangeKey === rangeKey && cached.until > Date.now()) {
             return NextResponse.json(cached.value, { headers: { "Cache-Control": "private, max-age=0" } });
         }
-        const value = await loadCosts(key);
-        cached = { value, until: Date.now() + CACHE_MS };
+        const value = await loadCosts(key, range.startDate, range.endDate);
+        cached = { rangeKey, value, until: Date.now() + CACHE_MS };
         return NextResponse.json(value, { headers: { "Cache-Control": "private, max-age=0" } });
     } catch (error) {
         console.error("[DEV_OPENAI_COSTS]", error instanceof Error ? error.message : "Unknown error");

@@ -10,6 +10,10 @@ export type Operation = {
   before: Data | null;
   after?: Data | null;
   label: string;
+  review_status?: "applied" | "rejected" | "undone";
+  review_attempts?: number;
+  review_error?: string;
+  review_order?: number;
 };
 export type Action = {
   id: string;
@@ -32,6 +36,17 @@ export type Action = {
   undone_at?: string;
   baseline?: Data;
 };
+export function supportsIndividualReview(action: Action) {
+  return !action.image && !action.image_jobs?.length && Array.isArray(action.operations) && action.operations.length > 1;
+}
+export function hasNestedReviewBatches(actions: (Action | undefined)[]) {
+  return actions.filter((action) => action && supportsIndividualReview(action)).length > 1;
+}
+export function operationReviewStatus(action: Action, op: Operation): "pending" | "applied" | "rejected" | "undone" {
+  if (op.review_status) return op.review_status;
+  if (action.status === "applied" || action.status === "rejected" || action.status === "undone") return action.status;
+  return "pending";
+}
 export type Message = {
   report_id?: string;
   opportunity_id?: string;

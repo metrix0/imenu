@@ -1,9 +1,7 @@
 import { PLUS_FEEDBACK_BLAST } from "./plusFeedbackBlast";
 
 export const RECOVERY_DAILY_LIMIT = 20;
-export const RECOVERY_COOLDOWN_DAYS = 10;
-export const RECOVERY_SHARED_COOLDOWN_DAYS = 60;
-export const RECOVERY_PRIORITY_LOOKBACK_DAYS = 60;
+export const RECOVERY_COOLDOWN_DAYS = 60;
 
 export const LEGACY_PLUS_ABANDONED_BLAST_MESSAGE = `Oi! Tudo bem? Sou o João, do iMenu 🍔
 
@@ -23,14 +21,21 @@ Vi que o iMenu Plus da loja {{Nome Restaurante}} venceu. Se você quiser voltar,
 
 Posso te ajudar a colocar o robô do WhatsApp no ar, ativar os avisos de pedido pros clientes ou montar sugestões de adicionais no cardápio. Qual desses você quer deixar pronto primeiro?`;
 
-export const PLUS_ABANDONED_BLAST_MESSAGE = `Oi! Aqui é o João, do iMenu 🍔
+const LAST_PLUS_EXPIRY_BLAST_MESSAGE = `Oi! Aqui é o João, do iMenu 🍔
 
 Vi que o iMenu Plus da loja {{Nome Restaurante}} venceu! Somos gratos pelo período em que confiou em nós!
 
 Gostaria de frisar o bônus de atendimento especial, do qual seu restaurante pode requisitar modificações e melhorias. Queria saber, há algo que podemos melhorar para trazê-los de volta ao Plus?`;
 
+export const PLUS_ABANDONED_BLAST_MESSAGE = `Oi! Aqui é o João, do iMenu 🍔
+
+Vi que o iMenu Plus da loja {{Nome Restaurante}} vence amanhã! Somos gratos pela confiança em nós!
+
+Gostaria de frisar o bônus de atendimento especial, do qual seu restaurante pode requisitar modificações e melhorias. Queria saber, há algo que podemos melhorar para que continuem com o Plus?`;
+
 export const PLUS_EXPIRY_BLAST_MESSAGES = [
     PLUS_ABANDONED_BLAST_MESSAGE,
+    LAST_PLUS_EXPIRY_BLAST_MESSAGE,
     PRIOR_PLUS_EXPIRY_BLAST_MESSAGE,
     PREVIOUS_PLUS_EXPIRY_BLAST_MESSAGE,
 ];
@@ -47,33 +52,39 @@ export const SINGLE_ORDER_DAY_RECOVERY_MESSAGE = `Oi! Tudo bem? Sou o João, do 
 
 export const NO_FIRST_ORDER_RECOVERY_MESSAGE = `Oi! Tudo bem? Sou o João, do iMenu 🍔\n\nVi que você concluiu o cadastro do {{Nome Restaurante}} no iMenu, mas ainda não chegou a fazer o primeiro pedido.\n\nPosso te ajudar a testar o cardápio e colocar tudo para funcionar?`;
 
-// These activation blasts share a 60-day cooldown against all previously sent recovery blasts.
-export const RECOVERY_SHARED_COOLDOWN_MESSAGES = [
-    SINGLE_ORDER_DAY_RECOVERY_MESSAGE,
-    NO_FIRST_ORDER_RECOVERY_MESSAGE,
+// All recovery and activation campaigns share one cooldown.
+export const RECOVERY_MESSAGES = [
+    ABANDONED_BLAST_MESSAGE, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE,
 ];
+
+export const PLUS_CHURN_MESSAGES = [...PLUS_EXPIRY_BLAST_MESSAGES, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE];
+export const ABANDONED_MESSAGES = [...RECOVERY_MESSAGES, ...PLUS_CHURN_MESSAGES];
 
 export const CHURN_BLAST_AUTOMATIONS = {
     abandoned_plus: {
         id: "recovery-plus",
+        priority: null,
         name: "Churned iMenu Plus",
         message: PLUS_ABANDONED_BLAST_MESSAGE,
-        criteria: "Plus acabou",
+        criteria: "Plus vence amanhã · sem renovação",
     },
     abandoned_imenu: {
         id: "recovery",
+        priority: 1,
         name: "Churned iMenu users",
         message: ABANDONED_BLAST_MESSAGE,
         criteria: "pedidos em 2+ dias no último mês · cruzou 14 dias sem pedidos",
     },
     single_day: {
         id: "single-order",
+        priority: 2,
         name: "Um único dia de pedidos",
         message: SINGLE_ORDER_DAY_RECOVERY_MESSAGE,
         criteria: "Cadastro completo · pedidos em apenas 1 dia nos últimos 14 dias",
     },
     no_first_order: {
         id: "first-order",
+        priority: 3,
         name: "Não ativados",
         message: NO_FIRST_ORDER_RECOVERY_MESSAGE,
         criteria: "Cadastro completo há 24–48h · ainda sem primeiro pedido",
@@ -85,8 +96,8 @@ export const CHURN_BLASTS = [
         ...automation,
         sender: "blast",
         trigger: "Cron diário às 19:00 (São Paulo) · maior GMV primeiro",
-        limit: RECOVERY_DAILY_LIMIT,
-        sharedLimit: true,
+        limit: automation.priority === null ? null : RECOVERY_DAILY_LIMIT,
+        sharedLimit: automation.priority !== null,
         category: "churn" as const,
     })),
     PLUS_FEEDBACK_BLAST,

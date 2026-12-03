@@ -46,16 +46,16 @@ export default function PromotionRow({ item, checked, onToggle, onChange }: {
     };
 
     return (
-        <div className={`panel-promotion-row grid gap-4 border-b border-gray-200 px-5 py-4 last:border-b-0 lg:grid-cols-[minmax(220px,0.75fr)_minmax(0,1.75fr)] lg:items-center ${checked ? "bg-brand/5" : "hover:bg-gray-50"}`}>
+        <div className={`panel-promotion-row grid gap-4 border-b border-gray-200 panel-border-standard px-5 py-4 last:border-b-0 lg:grid-cols-[minmax(220px,0.75fr)_minmax(0,1.75fr)] lg:items-center ${checked ? "bg-brand/5" : "hover:bg-gray-50"}`}>
             <div className="flex min-w-0 items-center gap-3">
-                <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Selecionar ${item.name}`} className="h-5 w-5 shrink-0 cursor-pointer rounded border border-gray-200/70 accent-brand opacity-[0.35] checked:opacity-100" />
-                <img src={imageUrl} alt="" width={48} height={48} className="h-12 w-12 shrink-0 rounded-lg border border-gray-200 object-cover" />
+                <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Selecionar ${item.name}`} className="h-5 w-5 shrink-0 cursor-pointer rounded border panel-control-border border-gray-200/70 accent-brand opacity-[0.35] checked:opacity-100" />
+                <img src={imageUrl} alt="" width={48} height={48} className="h-12 w-12 shrink-0 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard object-cover" />
                 <div className="min-w-0">
-                    <p className="break-words font-medium text-gray-900">{item.name}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm tabular-nums">
-                        <span className={hasPromo ? "text-gray-400 line-through" : "text-gray-500"}>{formatBRL(item.price_cents)}</span>
+                    <p className="break-words font-medium text-gray-900 panel-text-primary">{item.name}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm panel-type-sm tabular-nums">
+                        <span className={hasPromo ? "text-gray-400 line-through" : "text-gray-500 panel-text-secondary"}>{formatBRL(item.price_cents)}</span>
                         {hasPromo && <span className="font-medium text-green-800">{formatBRL(finalPrice)}</span>}
-                        <span className={`rounded-full px-2 py-0.5 text-xs ${status === "Ativa" ? "bg-green-50 text-green-800" : status === "Programada" ? "bg-amber-50 text-amber-800" : "bg-gray-100 text-gray-500"}`}>{status}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-xs panel-type-xs ${status === "Ativa" ? "bg-green-50 text-green-800" : status === "Programada" ? "bg-amber-50 text-amber-800" : "bg-gray-100 panel-bg-soft text-gray-500 panel-text-secondary"}`}>{status}</span>
                     </div>
                 </div>
             </div>
@@ -72,7 +72,7 @@ export default function PromotionRow({ item, checked, onToggle, onChange }: {
                         onChange={range => { const start = range.startDate || null; const end = range.endDate || null; setStartsAt(start); setEndsAt(end); commit(type, start, end); }} />
                 </div>
                 <Button variant="secondary" disabled={!item.promotion} aria-label={`Remover promoção de ${item.name}`} title="Remove apenas a promoção; o produto continua no cardápio"
-                    className="col-span-2 !h-11 justify-self-end gap-2 whitespace-nowrap text-gray-600 sm:col-span-3 xl:col-span-1 xl:justify-self-auto"
+                    className="col-span-2 !h-11 justify-self-end gap-2 whitespace-nowrap text-gray-600 panel-text-secondary sm:col-span-3 xl:col-span-1 xl:justify-self-auto"
                     onClick={() => onChange({ active: false } as Promotion)}><BadgeX size={16} />Remover promoção</Button>
             </div>
         </div>

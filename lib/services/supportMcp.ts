@@ -74,7 +74,7 @@ export const SUPPORT_MCP_TOOLS: SupportMcpToolDefinition[] = [
     {
         name: "list_my_restaurants",
         description:
-            "List iMenu restaurants matching this support conversation. By default uses the WhatsApp number. When the customer provides another phone, email, restaurant name or slug, pass it as identifier; supplied identifiers return candidates for the AI to interpret and do not select a restaurant automatically. An empty result means only that this search found no match; it does not prove the restaurant or account does not exist.",
+            "List iMenu restaurants matching this support conversation. By default uses the WhatsApp number. When the customer provides another phone, email, restaurant name, pass it as identifier; supplied identifiers return candidates for the AI to interpret and do not select a restaurant automatically. An empty result means only that this search found no match; it does not prove the restaurant or account does not exist.",
         inputSchema: {
             type: "object",
             properties: { identifier: { type: "string" } },
@@ -84,7 +84,7 @@ export const SUPPORT_MCP_TOOLS: SupportMcpToolDefinition[] = [
     {
         name: "find_restaurant_public_contact",
         description:
-            "Find the public WhatsApp configured by a restaurant for its customers. Use only when an end customer wants to place an order or asks about an existing order. Search by restaurant name or slug. This tool returns store_whatsapp only and must not be used as an owner/account lookup.",
+            "Find the public WhatsApp configured by a restaurant for its customers. Use only when an end customer wants to place an order or asks about an existing order. Search by restaurant name. This tool returns store_whatsapp only and must not be used as an owner/account lookup.",
         inputSchema: {
             type: "object",
             properties: { identifier: { type: "string" } },
@@ -95,7 +95,7 @@ export const SUPPORT_MCP_TOOLS: SupportMcpToolDefinition[] = [
     {
         name: "select_restaurant",
         description:
-            "Select one restaurant for this support conversation. If the restaurant was identified from an alternate phone, email, name or slug, pass that same value as identifier.",
+            "Select one restaurant for this support conversation. If the restaurant was identified from an alternate phone, email or name, pass that same value as identifier.",
         inputSchema: {
             type: "object",
             properties: {

@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient"
 
 import { cleanupExpiredWhatsAppPairing } from "@/lib/services/whatsappPairingCleanup";
 import { cleanupInactiveRestaurantWhatsappSessions } from "@/lib/services/whatsappSessionDeletion";
-import { MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_PREFIX } from "@/lib/menu/itemImages";
+import { MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_PREFIX, MENU_IMAGE_VARIANTS_PREFIX, menuImageMasterPath } from "@/lib/menu/itemImages";
 import { MENU_VIDEO_BUCKET, readItemMedia } from "@/lib/menu/itemMedia";
 import { cleanupExpiredMenuScans } from "@/lib/menu/scanDiagnostics";
 
@@ -338,7 +338,7 @@ export async function GET(request: Request) {
 
         const actionText = JSON.stringify(actions);
         const cutoff = Date.now() - MIN_ORPHAN_AGE_MS;
-        const files = (await Promise.all([MENU_IMAGE_PREFIX, MENU_GALLERY_IMAGE_PREFIX]
+        const files = (await Promise.all([MENU_IMAGE_PREFIX, MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_VARIANTS_PREFIX]
             .map(prefix => listBucketFiles(supabase, MENU_IMAGE_BUCKET, prefix)))).flat();
 
         const orphaned = files.filter((file) => {
@@ -346,8 +346,9 @@ export async function GET(request: Request) {
 
             const createdAt = Date.parse(file.createdAt);
             if (!Number.isFinite(createdAt) || createdAt >= cutoff) return false;
-            if (references.has(file.path)) return false;
-            if (isReferencedByAction(file.path, actionText)) return false;
+            const master = menuImageMasterPath(file.path);
+            if (references.has(master) || references.has(file.path)) return false;
+            if (isReferencedByAction(master, actionText) || isReferencedByAction(file.path, actionText)) return false;
 
             return true;
         });

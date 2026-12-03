@@ -29,10 +29,11 @@ import { usePlusExposure } from "@/lib/analytics/plusExposure";
 import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import WarningBox from "@/components/ui/WarningBox";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { faPlus, faRobot, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
-import { ArrowRight, CalendarClock, ShoppingCart, UserRoundCheck } from "lucide-react";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
+import { ArrowRight, CalendarClock, ShoppingCart, UserRoundCheck, TriangleAlert as LucideTriangleAlert, Bot as LucideBot, Plus as LucidePlus } from "lucide-react";
 import { TemplateEditor, VariablePicker, type TemplateEditorHandle, type TemplateVariable } from "@/components/ui/WhatsAppTemplateEditor";
+
 const descriptions: Record<AutomationKind, (days: number) => string> = {
   cart: () => "Clientes com produtos no carrinho sem movimentação há pelo menos 30 minutos recebem uma mensagem no WhatsApp, com a imagem do item de maior preço quando disponível.",
   reactivation: (days) => `Clientes que não fazem pedidos há pelo menos ${days} dias recebem uma mensagem no WhatsApp.`,
@@ -169,8 +170,8 @@ export default function MarketingPage() {
       <PageSaveHeader>
 <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Automações de Marketing WhatsApp</h1>
-          <p className="mt-2 text-sm text-gray-500">
+          <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Automações de Marketing WhatsApp</h1>
+          <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
             Recupere carrinhos, reative clientes e incentive novos pedidos automaticamente pelo WhatsApp.
           </p>
         </div>
@@ -178,7 +179,7 @@ export default function MarketingPage() {
       </div>
 </PageSaveHeader>
       {error || saveError ? (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm panel-type-sm text-red-600">
           {error || saveError}
         </p>
       ) : null}
@@ -191,10 +192,10 @@ export default function MarketingPage() {
       {settings ? (
         <>
           {!connected ? (
-            <WarningBox icon={faTriangleExclamation} className="w-fit max-w-full">
+            <WarningBox icon={LucideTriangleAlert} className="w-fit max-w-full">
               <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                 <span>Conecte seu</span>
-                <PageBadge href="/painel/robo-whatsapp" icon={faRobot}>
+                <PageBadge href="/painel/robo-whatsapp" icon={LucideBot}>
                   Robô WhatsApp
                 </PageBadge>
                 <span>para realizar os envios. Você já pode configurar as mensagens.</span>
@@ -202,7 +203,7 @@ export default function MarketingPage() {
             </WarningBox>
           ) : null}
           <div className="space-y-4">
-            {historyError ? <p role="alert" className="text-sm text-red-600">{historyError}</p> : null}
+            {historyError ? <p role="alert" className="text-sm panel-type-sm text-red-600">{historyError}</p> : null}
             <DataTable
               loading={historyLoading}
               rows={history}
@@ -219,8 +220,8 @@ export default function MarketingPage() {
                   label: "Cliente",
                   render: (row) => (
                     <div>
-                      <p className="font-medium text-gray-900">{row.customer_name}</p>
-                      {row.phone ? <p className="mt-1 text-gray-500">+{row.phone}</p> : null}
+                      <p className="font-medium text-gray-900 panel-text-primary">{row.customer_name}</p>
+                      {row.phone ? <p className="mt-1 text-gray-500 panel-text-secondary">+{row.phone}</p> : null}
                     </div>
                   ),
                 },
@@ -260,10 +261,10 @@ export default function MarketingPage() {
                 <Card key={kind} className="space-y-5">
                   <div className="flex items-start justify-between gap-5">
                     <div>
-                      <h2 className="text-lg font-semibold">
+                      <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium">
                         {AUTOMATION_LABELS[kind]}
                       </h2>
-                      <p className="mt-1 max-w-2xl text-sm text-gray-500">
+                      <p className="mt-1 max-w-2xl text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         {descriptions[kind](rule.days)}
                       </p>
                     </div>
@@ -275,7 +276,7 @@ export default function MarketingPage() {
                   </div>
                   <div className="grid gap-5 lg:grid-cols-2">
                     <div className="min-w-0">
-                      <p className="mb-2 text-sm font-medium text-gray-700">Mensagem</p>
+                      <p className="mb-2 text-sm panel-type-sm font-medium text-gray-700">Mensagem</p>
                       <TemplateEditor
                         ref={(editor) => { editorRefs.current[kind] = editor; }}
                         value={rule.message}
@@ -287,14 +288,14 @@ export default function MarketingPage() {
                         <button
                           type="button"
                           onClick={() => setOpenVariables(openVariables === kind ? null : kind)}
-                          className="cursor-pointer rounded-md border border-brand/20 px-3 py-2 text-sm font-medium text-brand transition-colors hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                          className="cursor-pointer rounded-md panel-control-radius border panel-control-border border-brand/20 px-3 py-2 text-sm panel-type-sm font-medium text-brand panel-accent transition-colors hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                         >
-                          <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                          <PanelIcon icon={LucidePlus} className="mr-2" />
                           Adicionar variável
                         </button>
                         <button
                           type="button"
-                          className="cursor-pointer text-xs font-medium text-brand underline underline-offset-2 hover:text-[#c43700] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                          className="cursor-pointer text-xs panel-type-xs font-medium text-brand panel-accent underline underline-offset-2 hover:text-[#c43700] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                           onClick={() => update(kind, { message: readAutomationSettings(null)[kind].message })}
                         >
                           Restaurar mensagem padrão
@@ -311,7 +312,7 @@ export default function MarketingPage() {
                     </div>
                     <div className="min-w-0">
                       <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-medium leading-[18px] text-[#1d1d1d]">
+                        <span className="text-xs panel-type-xs font-medium leading-[18px] text-[#1d1d1d]">
                           Promoção ou cupom (opcional)
                         </span>
                         {kind !== "cart" ? <RecommendedBadge /> : null}
@@ -330,7 +331,7 @@ export default function MarketingPage() {
                       />
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-gray-100 pt-4 text-xs text-gray-500">
+                  <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-gray-100 panel-border-standard pt-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                     <span>Intervalo por cliente: {rule.cooldownDays} dias</span>
                     {kind === "reactivation" ? <span>Dias sem fazer pedidos: {rule.days}</span> : null}
                   </div>
@@ -338,7 +339,7 @@ export default function MarketingPage() {
               );
             })}
           </div>
-          <p className="text-xs leading-relaxed text-gray-500">
+          <p className="text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
             Não enviamos ofertas para clientes que responderam SAIR. No máximo uma
             automação por cliente a cada 24 horas. Novos pedidos impedem a
             recuperação do carrinho. Responder SAIR cancela os próximos envios.
@@ -346,10 +347,10 @@ export default function MarketingPage() {
           </p>
           <Card className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold text-gray-900">Limite diário de mensagens</h2>
+              <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Limite diário de mensagens</h2>
               <Badge variant="notRecommended">Não recomendado</Badge>
             </div>
-            <p className="max-w-3xl text-sm leading-relaxed text-gray-600">
+            <p className="max-w-3xl text-sm panel-type-sm leading-relaxed text-gray-600 panel-text-secondary">
               As três automações compartilham este limite diário por restaurante.
               Aumentar o limite pode elevar o risco de restrições ou bloqueio do número pelo WhatsApp.
             </p>
@@ -384,7 +385,7 @@ export default function MarketingPage() {
       </div>
       {plus === false && settings ? (
         <div className="absolute inset-x-0 top-10 z-10 flex justify-center px-3 sm:top-20">
-          <Card className="w-full max-w-xl overflow-hidden border border-gray-200 !p-0 text-left shadow-xl">
+          <Card className="w-full max-w-xl overflow-hidden border panel-control-border border-gray-200 panel-border-standard !p-0 text-left shadow-xl">
             <div className="p-5 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="relative h-9 w-40 max-w-full">
@@ -396,53 +397,53 @@ export default function MarketingPage() {
                     className="object-contain object-left"
                   />
                 </div>
-                <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-brand">
+                <span className="rounded-full bg-orange-50 px-3 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-brand panel-accent">
                   Marketing pelo WhatsApp
                 </span>
               </div>
-              <h2 className="mt-5 text-2xl font-bold leading-tight text-gray-900">
+              <h2 className="mt-5 text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary">
                 Traga seus clientes de volta, no momento certo
               </h2>
-              <p className="mt-2 text-sm leading-6 text-gray-600">
+              <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                 Automatize o contato com quem demonstrou interesse e incentive novos pedidos sem enviar cada mensagem manualmente.
               </p>
               <div className="mt-6 space-y-4">
                 <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-brand">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-orange-50 text-brand panel-accent">
                     <ShoppingCart size={20} strokeWidth={1.8} aria-hidden="true" />
                   </span>
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900">Recupere carrinhos abandonados</h3>
-                    <p className="mt-1 text-sm leading-5 text-gray-600">
+                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Recupere carrinhos abandonados</h3>
+                    <p className="mt-1 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
                       Lembre quem deixou itens no carrinho, com imagem do produto quando disponível.
                     </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-brand">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-orange-50 text-brand panel-accent">
                     <UserRoundCheck size={20} strokeWidth={1.8} aria-hidden="true" />
                   </span>
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900">Reative clientes inativos</h3>
-                    <p className="mt-1 text-sm leading-5 text-gray-600">
+                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Reative clientes inativos</h3>
+                    <p className="mt-1 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
                       Convide de volta quem está há dias sem pedir, com cupom ou promoção opcional.
                     </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-brand">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-orange-50 text-brand panel-accent">
                     <CalendarClock size={20} strokeWidth={1.8} aria-hidden="true" />
                   </span>
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900">Aproveite hábitos de compra</h3>
-                    <p className="mt-1 text-sm leading-5 text-gray-600">
+                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Aproveite hábitos de compra</h3>
+                    <p className="mt-1 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
                       Envie um lembrete antes dos dias e horários em que seus clientes costumam comprar.
                     </p>
                   </div>
                 </div>
               </div>
-              <div className="mt-5 rounded-lg bg-orange-50/60 px-4 py-3">
-                <p className="text-sm leading-5 text-gray-700">
+              <div className="mt-5 rounded-lg panel-radius-card bg-orange-50/60 px-4 py-3">
+                <p className="text-sm panel-type-sm leading-5 text-gray-700">
                   <strong>Você no controle:</strong> personalize as mensagens, escolha ofertas e acompanhe os envios no histórico.
                 </p>
               </div>
@@ -454,7 +455,7 @@ export default function MarketingPage() {
                 Conhecer iMenu Plus
                 <ArrowRight size={16} aria-hidden="true" />
               </Button>
-              <p className="mt-3 text-center text-xs text-gray-500">
+              <p className="mt-3 text-center text-xs panel-type-xs text-gray-500 panel-text-secondary">
                 Incluído no iMenu Plus · {IA_PLUS_PRICE_LABEL}/mês
               </p>
             </div>

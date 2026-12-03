@@ -27,7 +27,7 @@ import Dropdown from "@/components/ui/Dropdown";
 import Modal from "@/components/ui/Modal";
 import Tooltip from "@/components/ui/Tooltip";
 import Loader from "@/components/ui/Loader";
-import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
+import { recordAnalysisView, useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import AnalysisReport from "@/components/restaurant-owner/ia-vendas/AnalysisReport";
 import SalesMarkdown from "@/components/restaurant-owner/ia-vendas/SalesMarkdown";
@@ -38,7 +38,7 @@ import {
   ActionPreview,
   DataCard,
 } from "@/components/restaurant-owner/ia-vendas/SalesWidgets";
-import type { Action, Data } from "@/lib/ia-vendas/types";
+import { hasNestedReviewBatches, type Action, type Data } from "@/lib/ia-vendas/types";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { isPanelTabKey, type PanelTabKey } from "@/lib/ia-vendas/panelTabs";
 import ErrorNoticeContent, { AssistantConversationLimitReply, AssistantQuotaReply } from "@/components/restaurant-owner/ia-vendas/ErrorNoticeContent";
@@ -99,13 +99,26 @@ export default function SalesPage() {
     [newConversation, setNewConversation] = useState(false);
   const plus = useRestaurantPlus(restaurant);
   const analysisExposureRef = usePlusExposure("sales_section", isAnalysisRoute);
-  const end = useRef<HTMLDivElement>(null),
+  const chatScroll = useRef<HTMLDivElement>(null),
+    end = useRef<HTMLDivElement>(null),
     lastMessage = useRef<HTMLElement>(null),
     previousMessages = useRef({ conversationId: "", count: 0 }),
     emptyThreadStart = useRef(Date.now()),
     file = useRef<HTMLInputElement>(null),
     input = useRef<HTMLTextAreaElement>(null),
     focusChat = useRef(false);
+  const scrollChat = useCallback((block: "start" | "end") => {
+    const container = chatScroll.current;
+    const target = block === "start" ? lastMessage.current : end.current;
+    if (!container || !target || !container.contains(target)) return;
+    const viewport = container.getBoundingClientRect();
+    const bounds = target.getBoundingClientRect();
+    // Scroll the conversation only; scrollIntoView can move the panel shell.
+    const top = container.scrollTop + (block === "start"
+      ? bounds.top - viewport.top - container.clientTop
+      : bounds.bottom - viewport.top - container.clientTop - container.clientHeight);
+    container.scrollTo({ top, behavior: "smooth" });
+  }, []);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1280px)");
     const update = () => {
@@ -140,7 +153,7 @@ export default function SalesPage() {
   }, []);
   useEffect(() => {
     if (!sales.conversations.length || sales.loading) return;
-    if (!isAnalysisRoute && newConversation) return;
+    if (!isAnalysisRoute && (newConversation || new URLSearchParams(window.location.search).has("draft"))) return;
 
     const desiredKind = isAnalysisRoute ? "analysis" : "chat",
       current = sales.conversations.find(
@@ -178,21 +191,18 @@ export default function SalesPage() {
       "analysis"
     ) {
       if (appended && last?.report_id)
-        end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+        scrollChat("end");
     } else if (appended && last?.role === "assistant") {
-      lastMessage.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+      scrollChat("start");
     } else if (!sameConversation || appended) {
-      end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      scrollChat("end");
     }
 
     previousMessages.current = {
       conversationId,
       count: sales.messages.length,
     };
-  }, [sales.messages.length, sales.conversation_id]);
+  }, [sales.messages.length, sales.conversation_id, scrollChat]);
   useEffect(() => {
     emptyThreadStart.current = Date.now();
     setText("");
@@ -253,17 +263,72 @@ export default function SalesPage() {
                 ) : Date.parse(m.created_at) >= emptyThreadStart.current),
           )
         : sales.messages;
+  const sendNewConversation = useCallback(async (draft: string, pendingAttachments: Data[]) => {
+    const created = await useSalesStore.getState().command("create_conversation");
+    if (!created?.id || useSalesStore.getState().conversation_id !== created.id) {
+      setText(draft);
+      setAttachments(pendingAttachments);
+      return;
+    }
+    setNewConversation(false);
+    const sent = await useSalesStore.getState().send(draft, pendingAttachments, false);
+    if (!sent) {
+      setText((current) => current ? `${draft}\n${current}` : draft);
+      setAttachments((current) => current.length ? current : pendingAttachments);
+    }
+  }, []);
   useEffect(() => {
-    if (pathname !== "/painel/assistente-ia" || !modeReady || useSalesStore.getState().loading) return;
+    if (pathname !== "/painel/assistente-ia" || !restaurant || sales.restaurant_id !== restaurant || useSalesStore.getState().loading) return;
 
     const url = new URL(window.location.href);
     const draft = url.searchParams.get("draft")?.trim();
     if (!draft) return;
+    const token = url.searchParams.get("send");
+    let autoSend = false;
+    try {
+      autoSend = !!token && sessionStorage.getItem("imenu:assistant-auto-send") === JSON.stringify([restaurant, draft, token]);
+    } catch { /* Storage unavailable: preserve a manual draft. */ }
+    const current = useSalesStore.getState();
+    if (autoSend && (current.busy || current.acting || (current.running && current.running.mode !== "batch"))) return;
+    if (autoSend) {
+      try { sessionStorage.removeItem("imenu:assistant-auto-send"); }
+      catch { autoSend = false; }
+    }
 
-    setText(draft.slice(0, 8000));
+    setNewConversation(true);
+    setAttachments([]);
+    setSelectedReportId("");
+    setOpportunity(null);
+    setLocalError("");
+    sales.clearError();
+    const initialText = draft.slice(0, 8000);
+    setText(autoSend ? "" : initialText);
     url.searchParams.delete("draft");
+    url.searchParams.delete("send");
     window.history.replaceState(null, "", url);
-  }, [pathname, modeReady, sales.loading, sales.conversation_id]);
+    if (autoSend) void sendNewConversation(initialText, []);
+  }, [pathname, restaurant, sales.restaurant_id, sales.loading, sales.conversation_id, sales.clearError, sales.busy, sales.acting, sales.running, sendNewConversation]);
+
+  const visibleReportId = isAnalysis && modeReady && plus !== null && !sales.loading &&
+    sales.restaurant_id === restaurant && selectedReport?.result?.report?.status === "complete" &&
+    selectedReport?.status === "completed" && !(analysisChatOpen && !wideAnalysis)
+    ? selectedReport.id as string : null;
+  useEffect(() => {
+    if (!restaurant || !visibleReportId) return;
+    let recorded = false;
+    let disposed = false;
+    const capture = () => {
+      if (disposed || recorded || document.visibilityState !== "visible") return;
+      recorded = true;
+      void recordAnalysisView(restaurant, visibleReportId).catch(() => { recorded = false; });
+    };
+    capture();
+    document.addEventListener("visibilitychange", capture);
+    return () => {
+      disposed = true;
+      document.removeEventListener("visibilitychange", capture);
+    };
+  }, [restaurant, visibleReportId]);
 
   const locked = plus !== true;
   const freeApply = !isAnalysis && locked && sales.access?.free_applications_remaining === 1;
@@ -294,9 +359,9 @@ export default function SalesPage() {
   useEffect(() => {
     if (sales.upgradeRequired) {
       if (isAnalysis) openPlus("O Vendas IA requer uma assinatura ativa do iMenu Plus.");
-      else end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      else scrollChat("end");
     }
-  }, [sales.upgradeRequired, isAnalysis, openPlus]);
+  }, [sales.upgradeRequired, isAnalysis, openPlus, scrollChat]);
   async function send() {
     if (isAnalysis && locked) { setPlusModal("checkout"); return; }
     if (!text.trim() || disabled || uploading || conversationLimit) return;
@@ -305,20 +370,7 @@ export default function SalesPage() {
     setText("");
     setAttachments([]);
     if (!isAnalysis && newConversation) {
-      const created = await sales.command("create_conversation");
-      if (!created?.id) {
-        setText(draft);
-        setAttachments(pendingAttachments);
-        return;
-      }
-      setNewConversation(false);
-      const sent = await useSalesStore
-        .getState()
-        .send(draft, pendingAttachments, false);
-      if (!sent) {
-        setText((current) => current ? `${draft}\n${current}` : draft);
-        setAttachments((current) => current.length ? current : pendingAttachments);
-      }
+      await sendNewConversation(draft, pendingAttachments);
       return;
     }
     const sent = await sales.send(
@@ -350,14 +402,14 @@ export default function SalesPage() {
       if (file.current) file.current.value = "";
     }
   }
-  const onAction = (command: string, ids: string[]) => {
+  const onAction = (command: string, ids: string[], operationIndex?: number) => {
       if (isAnalysis && locked) {
         if (command === "apply") openLockedApply(ids);
         else openPlus("Esse recurso do Vendas IA exige uma assinatura do iMenu Plus.");
         return;
       }
       if (!isAnalysis && applyLocked && command === "apply") { openLockedApply(ids); return; }
-      void sales.command(command, { ids });
+      void sales.command(command, { ids, ...(operationIndex === undefined ? {} : { operation_index: operationIndex }) });
     },
     selectedBatchActions = sales.actions.filter((action) =>
       selectedBatchIds.includes(action.id),
@@ -430,7 +482,7 @@ export default function SalesPage() {
         value={newConversation ? "" : sales.conversation_id || ""}
         disabled={disabled}
         onChange={(e) => changeConversation(e.target.value)}
-        className="hidden max-w-[170px] cursor-pointer rounded-[8px] border border-[var(--panel-border)] bg-[var(--panel-surface)] p-2 text-sm outline-none focus-visible:border-[var(--panel-action)] disabled:cursor-not-allowed md:block lg:hidden"
+        className="hidden max-w-[170px] cursor-pointer rounded-[8px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-surface)] p-2 text-sm panel-type-sm outline-none focus-visible:border-[var(--panel-action)] disabled:cursor-not-allowed md:block lg:hidden"
       >
         {newConversation && <option value="">Nova conversa</option>}
         {chatConversations.map((c) => (
@@ -473,7 +525,10 @@ export default function SalesPage() {
                         (action) =>
                           action.id === id && action.status === "pending",
                       ),
-                    );
+                    ),
+                  rejectableIds = [...new Set<string>(m.cards.filter(card => card.type === "action").flatMap(card => [card.id, ...(actionById.get(card.id)?.generated_actions || [])]))]
+                    .filter(id => ["pending", "failed", "conflict"].includes(actionById.get(id)?.status || "")),
+                  nestedReviewBatches = hasNestedReviewBatches([...new Set(m.cards.filter(card => card.type === "action").map(card => card.id))].map(id => actionById.get(id)));
                 return (
                   <article
                     key={m.id}
@@ -558,7 +613,7 @@ export default function SalesPage() {
                         href={a.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-2 flex items-center gap-2 text-xs underline"
+                        className="mt-2 flex items-center gap-2 text-xs panel-type-xs underline"
                       >
                         {a.mime.startsWith("image/") && (
                           <Image
@@ -567,7 +622,7 @@ export default function SalesPage() {
                             width={56}
                             height={56}
                             unoptimized
-                            className="rounded-lg"
+                            className="rounded-lg panel-radius-card"
                           />
                         )}
                         {a.name}
@@ -620,8 +675,9 @@ export default function SalesPage() {
                         <DataCard key={i} card={card} />
                       ) : null;
                     })}
-                    {pendingIds.length > 1 && (
-                      <Tooltip
+                    {!nestedReviewBatches && (pendingIds.length > 1 || rejectableIds.length > 1) && (
+                      <div className="flex flex-wrap items-center gap-2">
+                      {pendingIds.length > 1 && <Tooltip
                         text={locked ? IA_PLUS_FEATURE_MESSAGE : ""}
                         parentClassName="!inline-block"
                       >
@@ -640,7 +696,14 @@ export default function SalesPage() {
                           Revisar e aplicar todos ({pendingIds.length})
                           {locked && <Lock size={14} aria-hidden="true" />}
                         </Button>
-                      </Tooltip>
+                      </Tooltip>}
+                      {rejectableIds.length > 1 && <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={disabled}
+                        onClick={() => onAction("reject", rejectableIds)}
+                      >Rejeitar todos ({rejectableIds.length})</Button>}
+                      </div>
                     )}
                       </div>
                     </div>
@@ -650,7 +713,7 @@ export default function SalesPage() {
               {(sales.busy || sales.acting || sales.running) && !analysisRunning && (
                 <p
                   role="status"
-                  className="flex animate-pulse items-center gap-2 py-3 text-sm text-gray-500"
+                  className="flex animate-pulse items-center gap-2 py-3 text-sm panel-type-sm text-gray-500 panel-text-secondary"
                 >
                   <Sparkles size={16} />
                   {sales.status || "Processamento em andamento…"}
@@ -665,7 +728,7 @@ export default function SalesPage() {
           {noticeMessage && (
             <div
               role="alert"
-              className="mx-4 mb-2 flex items-start justify-between gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+              className="mx-4 mb-2 flex items-start justify-between gap-2 rounded-lg panel-radius-card bg-red-50 p-3 text-sm panel-type-sm text-red-700"
             >
               <ErrorNoticeContent message={noticeMessage} access={sales.access} onBuyCredits={() => setModal("buy_tokens")} />
               <button
@@ -687,7 +750,7 @@ export default function SalesPage() {
           <div className={isAnalysis ? "border-t border-[var(--panel-border)] bg-[var(--panel-surface)] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]" : "bg-[var(--panel-surface)] px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-4"}>
             <div className="mx-auto max-w-3xl">
               {isAnalysis && opportunity && (
-                <div className="mb-2 flex items-center justify-between gap-2 rounded-[8px] bg-[var(--panel-tint)] px-3 py-2 text-xs text-[var(--panel-accent-text)]">
+                <div className="mb-2 flex items-center justify-between gap-2 rounded-[8px] bg-[var(--panel-tint)] px-3 py-2 text-xs panel-type-xs text-[var(--panel-accent-text)]">
                   <span className="truncate">Sobre: {opportunity.title}</span>
                   <button
                     aria-label="Remover contexto da oportunidade"
@@ -703,12 +766,12 @@ export default function SalesPage() {
                   {attachments.map((a) => (
                     <span
                       key={a.id}
-                      className="flex items-center gap-2 rounded-lg bg-gray-100 px-2 py-1 text-xs"
+                      className="flex items-center gap-2 rounded-lg panel-radius-card bg-gray-100 panel-bg-soft px-2 py-1 text-xs panel-type-xs"
                     >
                       {a.name}
                       <button
                         aria-label={`Remover ${a.name}`}
-                        className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 transition-colors hover:bg-gray-200 hover:text-gray-900"
+                        className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-200 hover:text-gray-900"
                         onClick={() =>
                           setAttachments(
                             attachments.filter((x) => x.id !== a.id),
@@ -721,7 +784,7 @@ export default function SalesPage() {
                   ))}
                 </div>
               )}
-              <div className="rounded-[16px] border border-[var(--panel-border)] bg-[var(--panel-surface)] p-2">
+              <div className="rounded-[16px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-surface)] p-2">
                 <input
                   ref={file}
                   type="file"
@@ -735,7 +798,7 @@ export default function SalesPage() {
                     aria-label="Anexar arquivo"
                     disabled={uploading || disabled || attachments.length >= 3}
                     onClick={() => file.current?.click()}
-                    className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Paperclip size={19} />
                   </button>
@@ -762,7 +825,7 @@ export default function SalesPage() {
                         : "O que podemos melhorar no seu restaurante?"
                     }
                     style={{ outline: "none" }}
-                    className="max-h-40 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-2 py-2.5 text-sm"
+                    className="max-h-40 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-2 py-2.5 text-sm panel-type-sm"
                   />
                   <Button
                     aria-label="Enviar mensagem"
@@ -792,12 +855,12 @@ export default function SalesPage() {
       >
         <X size={18} />
       </button>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pt-14" aria-label="Respostas contextuais">
+      <div ref={chatScroll} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pt-14" aria-label="Respostas contextuais">
         {sales.has_more && <Button variant="secondary" disabled={sales.loading} onClick={() => void sales.load(restaurant, sales.conversation_id || undefined, true)}>Conversas anteriores</Button>}
         {!threadMessages.length && <div className="py-6">
           <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--panel-tint)] text-[var(--panel-accent-text)]"><MessageSquare size={20} /></div>
           <h3 className="!text-sm">{opportunity ? "Vamos entender esta oportunidade" : "Converse sobre seu relatório"}</h3>
-          <p className="mt-2 text-sm leading-6 text-[var(--panel-muted)]">{opportunity ? "Tire dúvidas sobre as evidências ou as mudanças propostas." : "As respostas ficam aqui, junto da análise que você está consultando."}</p>
+          <p className="mt-2 text-sm panel-type-sm leading-6 text-[var(--panel-muted)]">{opportunity ? "Tire dúvidas sobre as evidências ou as mudanças propostas." : "As respostas ficam aqui, junto da análise que você está consultando."}</p>
           <div className="mt-4 flex flex-col items-start gap-2">
             {(opportunity ? ["Por que priorizar isso?", "Como aplicar essa mudança?"] : selectedReport ? ["Qual é a prioridade?", "Explique a estimativa"] : ["Como funciona a análise?", "O que será analisado?"]).map((question) => <Button key={question} variant="secondary" className="text-left" disabled={disabled} onClick={() => {
               setText(question);
@@ -841,7 +904,7 @@ export default function SalesPage() {
                   .map((c) => (
                     <div
                       key={c.id}
-                      className={`group flex items-center rounded-[8px] ${!newConversation && c.id === sales.conversation_id ? "bg-[var(--panel-tint)] text-[var(--panel-accent-text)]" : "text-gray-600 hover:bg-[var(--panel-tint)] hover:text-[var(--panel-accent-text)]"}`}
+                      className={`group flex items-center rounded-[8px] ${!newConversation && c.id === sales.conversation_id ? "bg-[var(--panel-tint)] text-[var(--panel-accent-text)]" : "text-gray-600 panel-text-secondary hover:bg-[var(--panel-tint)] hover:text-[var(--panel-accent-text)]"}`}
                     >
                       <button
                         disabled={disabled}
@@ -849,7 +912,7 @@ export default function SalesPage() {
                           !newConversation && c.id === sales.conversation_id ? "page" : undefined
                         }
                         onClick={() => changeConversation(c.id)}
-                        className="min-w-0 flex-1 cursor-pointer truncate p-3 text-left text-sm min-[1920px]:text-base disabled:cursor-not-allowed"
+                        className="min-w-0 flex-1 cursor-pointer truncate p-3 text-left text-sm panel-type-sm min-[1920px]:text-base disabled:cursor-not-allowed"
                       >
                         {c.title}
                       </button>
@@ -863,7 +926,7 @@ export default function SalesPage() {
                             setRenameTitle(c.title);
                             setModal("rename");
                           }}
-                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-black/5 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Pencil size={12} />
                         </button>
@@ -876,7 +939,7 @@ export default function SalesPage() {
                               conversation_id: c.id,
                             })
                           }
-                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 transition-colors hover:bg-black/5 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
+                          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-black/5 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Archive size={12} />
                         </button>
@@ -953,7 +1016,7 @@ export default function SalesPage() {
             <>
           <div className="flex min-w-0 items-center gap-2 overflow-x-auto border-b border-[var(--panel-border)] bg-[var(--panel-surface)] px-4 py-3 md:overflow-visible">
             <div className="min-w-[130px] flex-1 md:flex-none">
-              <h2 className="hidden truncate text-sm font-medium lg:block">
+              <h2 className="hidden truncate text-sm panel-type-sm font-medium lg:block">
                 {newConversation ? "Nova conversa" : conversation?.title || "Carregando…"}
               </h2>
               {conversationPicker}
@@ -983,7 +1046,7 @@ export default function SalesPage() {
               </Button>
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-8">
+          <div ref={chatScroll} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-8">
             {!modeReady || (sales.loading && !sales.messages.length) ? (
               <div className="flex h-full items-center justify-center">
                 <Loader />
@@ -1017,23 +1080,23 @@ export default function SalesPage() {
                   unoptimized
                   className="h-44 w-auto object-contain sm:h-48"
                 />
-                <h2 className="mt-1 text-xl font-semibold text-gray-950">
+                <h2 className="mt-1 text-xl panel-type-xl font-semibold panel-weight-medium text-gray-950">
                   Seu assistente para melhorar o iMenu
                 </h2>
-                <div className="mt-2 flex max-w-2xl flex-wrap items-center justify-center gap-1.5 text-sm leading-5 text-gray-500">
+                <div className="mt-2 flex max-w-2xl flex-wrap items-center justify-center gap-1.5 text-sm panel-type-sm leading-5 text-gray-500 panel-text-secondary">
                   <span>Me dê instruções para</span>
-                  <span className="rounded-full border border-[#ffd4c2] bg-[#fff0e9] px-2.5 py-1 font-semibold text-[#c93600]">
+                  <span className="rounded-full border panel-control-border border-[#ffd4c2] bg-[#fff0e9] px-2.5 py-1 font-semibold panel-weight-medium text-[#c93600]">
                     modificar seu cardápio
                   </span>
-                  <span className="rounded-full border border-[#ffd4c2] bg-[#fff0e9] px-2.5 py-1 font-semibold text-[#c93600]">
+                  <span className="rounded-full border panel-control-border border-[#ffd4c2] bg-[#fff0e9] px-2.5 py-1 font-semibold panel-weight-medium text-[#c93600]">
                     ajustar configurações do iMenu
                   </span>
-                  <span className="rounded-full border border-[#ffd4c2] bg-[#fff0e9] px-2.5 py-1 font-semibold text-[#c93600]">
+                  <span className="rounded-full border panel-control-border border-[#ffd4c2] bg-[#fff0e9] px-2.5 py-1 font-semibold panel-weight-medium text-[#c93600]">
                     melhorar imagens
                   </span>
                   <span>e muito mais.</span>
                 </div>
-                <p className="mt-4 w-full text-left text-sm font-semibold text-gray-900">
+                <p className="mt-4 w-full text-left text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                   O que posso fazer por você
                 </p>
                 <div className="mt-2 grid w-full gap-2 text-left sm:grid-cols-2">
@@ -1062,7 +1125,7 @@ export default function SalesPage() {
                     <button
                       key={title}
                       type="button"
-                      className="group cursor-pointer rounded-[10px] border border-[var(--panel-border)] bg-white p-3 text-left transition-[background-color,border-color,transform] hover:border-[#f1bda8] hover:bg-[#fffaf8] active:translate-y-px focus-visible:outline-2 focus-visible:outline-[#626973] focus-visible:outline-offset-[2px]"
+                      className="group cursor-pointer rounded-[10px] border panel-control-border border-[var(--panel-border)] bg-white p-3 text-left transition-[background-color,border-color,transform] hover:border-[#f1bda8] hover:bg-[#fffaf8] active:translate-y-px focus-visible:outline-2 focus-visible:outline-[#626973] focus-visible:outline-offset-[2px]"
                       onClick={() => {
                         setText(prompt);
                         input.current?.focus();
@@ -1072,7 +1135,7 @@ export default function SalesPage() {
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--panel-tint)] text-[var(--panel-accent-text)]">
                           <Icon size={17} aria-hidden="true" />
                         </span>
-                        <h3 className="min-w-0 flex-1 text-sm font-semibold text-gray-900">
+                        <h3 className="min-w-0 flex-1 text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                           {title}
                         </h3>
                         <ArrowUpRight
@@ -1081,8 +1144,8 @@ export default function SalesPage() {
                           aria-hidden="true"
                         />
                       </div>
-                      <p className="mt-2 text-xs leading-5 text-gray-500">
-                        <span className="font-semibold text-gray-700">Pedir à IA:</span>{" "}
+                      <p className="mt-2 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">
+                        <span className="font-semibold panel-weight-medium text-gray-700">Pedir à IA:</span>{" "}
                         “{prompt}”
                       </p>
                     </button>
@@ -1090,7 +1153,7 @@ export default function SalesPage() {
                 </div>
               </div>
             )}
-            <div className="mx-auto max-w-3xl space-y-8">
+            <div className="mx-auto max-w-3xl space-y-8 panel-section-spacing">
               {messageList}
               {freeLimitReached && <IaPlusLimitMessage
                 onCheckout={() => setPlusModal("checkout")}
@@ -1145,7 +1208,7 @@ export default function SalesPage() {
 
           {modal === "rename" && (
             <>
-              <h2 className="text-xl font-semibold">Renomear conversa</h2>
+              <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">Renomear conversa</h2>
               <form
                 className="mt-4"
                 onSubmit={async (e) => {
@@ -1166,7 +1229,7 @@ export default function SalesPage() {
                   maxLength={80}
                   value={renameTitle}
                   onChange={(e) => setRenameTitle(e.target.value)}
-                  className="w-full rounded-[8px] border border-[var(--panel-border)] bg-[var(--panel-surface)] px-3 py-2.5 text-sm outline-none focus-visible:border-[var(--panel-action)]"
+                  className="w-full rounded-[8px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-surface)] px-3 py-2.5 text-sm panel-type-sm outline-none focus-visible:border-[var(--panel-action)]"
                 />
                 <div className="mt-4 flex justify-end gap-2">
                   <Button
@@ -1190,10 +1253,10 @@ export default function SalesPage() {
           )}
           {modal === "batch" && (
             <>
-              <h2 className="text-xl font-semibold">
+              <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
                 Revisar todas as mudanças
               </h2>
-              <p className="my-3 text-sm text-gray-500">
+              <p className="my-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                 {batchIsImagePreviews
                   ? "Escolha quais imagens deseja publicar. As demais continuarão pendentes."
                   : batchIsImageGeneration
@@ -1252,13 +1315,13 @@ export default function SalesPage() {
           )}
           {modal === "history" && (
             <>
-              <h2 className="mb-4 text-xl font-semibold">
+              <h2 className="mb-4 text-xl panel-type-xl font-semibold panel-weight-medium">
                 Histórico desta conversa
               </h2>
               {sales.actions.length ? (
                 sales.actions.map((a) => (
                   <div key={a.id}>
-                    <p className="mt-4 text-xs text-gray-400">
+                    <p className="mt-4 text-xs panel-type-xs text-gray-400">
                       {new Date(a.created_at).toLocaleString("pt-BR")}
                       {a.applied_at
                         ? ` · Aplicado em ${new Date(a.applied_at).toLocaleString("pt-BR")}`
@@ -1278,7 +1341,7 @@ export default function SalesPage() {
                   </div>
                 ))
               ) : (
-                <p className="text-sm text-gray-500">
+                <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                   As propostas e mudanças aparecerão aqui.
                 </p>
               )}
@@ -1286,8 +1349,8 @@ export default function SalesPage() {
           )}
           {modal === "instructions" && (
             <>
-              <h2 className="text-xl font-semibold">Contexto do restaurante</h2>
-              <p className="my-3 text-sm text-gray-500">
+              <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">Contexto do restaurante</h2>
+              <p className="my-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                 Conte seus objetivos, custos, margens, restrições e estilo. A IA
                 considera estas informações em todas as conversas.
               </p>
@@ -1297,7 +1360,7 @@ export default function SalesPage() {
                 maxLength={12000}
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
-                className="w-full rounded-[8px] border border-[#e2e5e9] p-3 text-sm outline-none focus-visible:border-[#d93d00] focus-visible:outline-none"
+                className="w-full rounded-[8px] border panel-control-border border-[#e2e5e9] p-3 text-sm panel-type-sm outline-none focus-visible:border-[#d93d00] focus-visible:outline-none"
               />
               <Button
                 className="mt-4"

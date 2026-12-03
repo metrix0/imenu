@@ -1,14 +1,17 @@
+"use client";
+
 import type { ComponentProps } from "react";
-import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+
 import { faCalendarDays, faChair, faClock } from "@fortawesome/free-solid-svg-icons";
 import Badge, { type BadgeVariant } from "@/components/ui/Badge";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants, type PanelIconSource } from "@/components/ui/PanelIcon";
 import type { OrderStatus } from "../OrderCard";
+import { Armchair as LucideArmchair, CalendarDays as LucideCalendarDays, Clock as LucideClock } from "lucide-react";
 
 type BadgePresentation = {
     variant: BadgeVariant;
     label?: string;
-    icon?: IconDefinition;
+    icon?: PanelIconSource;
 };
 
 const presets = {
@@ -21,10 +24,10 @@ const presets = {
     payment: { variant: "neutral" },
     ifood: { variant: "danger", label: "iFood" },
     paymentConfirmed: { variant: "success" },
-    table: { variant: "brand", icon: faChair },
+    table: { variant: "brand", icon: iconVariants(LucideArmchair, faChair) },
     count: { variant: "neutral" },
-    scheduled: { variant: "success", icon: faCalendarDays },
-    elapsed: { variant: "danger", icon: faClock },
+    scheduled: { variant: "success", icon: iconVariants(LucideCalendarDays, faCalendarDays) },
+    elapsed: { variant: "danger", icon: iconVariants(LucideClock, faClock) },
 } satisfies Record<string, BadgePresentation>;
 
 const statusPresets = {

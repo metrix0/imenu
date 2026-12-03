@@ -4,6 +4,7 @@ import { query, withTransaction } from "@/lib/database/sql";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import {
   getIMenuPublicUrl,
+  checkWahaPhoneExists,
   sendWahaText,
   sendWahaList,
   sendWahaImage,
@@ -128,6 +129,7 @@ export async function getCrmReply(
   restaurantId: string,
   phoneValue: string | null,
   body: string,
+  chatId: string | null = null,
 ): Promise<{ text?: string; rows: WahaListRow[] } | null> {
   const phone = normalizeCustomerPhone(phoneValue);
   if (!phone) return null;
@@ -138,8 +140,15 @@ export async function getCrmReply(
     .toLowerCase();
   if (["sair", "parar", "cancelar ofertas", "stop"].includes(normalized)) {
     await query(
-      `INSERT INTO customers (restaurant_id,phone,opted_out_at) VALUES ($1,$2,now()) ON CONFLICT (restaurant_id,phone) DO UPDATE SET opted_out_at=now(),updated_at=now()`,
-      [restaurantId, phone],
+      `INSERT INTO customers (restaurant_id,phone,opted_out_at)
+       SELECT $1, p.phone, now() FROM (
+         SELECT $2::text AS phone
+         UNION SELECT customer_phone FROM whatsapp_outbound_messages
+         WHERE restaurant_id=$1 AND chat_id=$3 AND customer_phone IS NOT NULL
+           AND automation_type IN ('cart','reactivation','habit')
+       ) p
+       ON CONFLICT (restaurant_id,phone) DO UPDATE SET opted_out_at=now(),updated_at=now()`,
+      [restaurantId, phone, chatId],
     );
     return {
       text: "Tudo certo! Você não receberá mais ofertas automáticas. O cardápio continua disponível quando quiser.",
@@ -147,8 +156,8 @@ export async function getCrmReply(
     };
   }
   const last = await query(
-    "SELECT context FROM whatsapp_outbound_messages WHERE restaurant_id=$1 AND customer_phone=$2 AND automation_type IN ('cart','reactivation','habit') AND status='sent' AND created_at>now()-interval '7 days' ORDER BY created_at DESC LIMIT 1",
-    [restaurantId, phone],
+    "SELECT context FROM whatsapp_outbound_messages WHERE restaurant_id=$1 AND (customer_phone=$2 OR chat_id=$3) AND automation_type IN ('cart','reactivation','habit') AND status='sent' AND created_at>now()-interval '7 days' ORDER BY created_at DESC LIMIT 1",
+    [restaurantId, phone, chatId],
   );
   if (!last.rows[0]) return null;
   const offer = String(last.rows[0].context?.offer || "");
@@ -278,6 +287,7 @@ async function claim(
   sharedLimit: number,
   kindLimit: number,
   message: string,
+  chat: string,
 ): Promise<string | null> {
   return withTransaction(async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
@@ -296,8 +306,8 @@ async function claim(
          AND NOT EXISTS(SELECT 1 FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND customer_phone=$5 AND automation_type=$4 AND status IN ('sent','sending','failed') AND created_at>now()-($9::int*interval '1 day'))
          AND NOT EXISTS(SELECT 1 FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND customer_phone=$5 AND automation_type IN ('cart','habit','reactivation') AND status IN ('sent','sending','failed') AND created_at>now()-interval '24 hours')
          AND EXISTS(SELECT 1 FROM restaurant_addons plus WHERE plus.restaurant_id=$2 AND plus.product_key='ia_plus' AND (plus.status='active' OR (plus.status IN ('canceled','past_due') AND plus.current_period_ends_at>now())))
-         AND NOT EXISTS(SELECT 1 FROM whatsapp_conversations WHERE restaurant_id=$2 AND chat_id=$3 AND (mode='storm' OR (mode='human' AND (human_until IS NULL OR human_until>now()))))
-         AND NOT EXISTS(SELECT 1 FROM customers WHERE restaurant_id=$2 AND phone=$5 AND opted_out_at IS NOT NULL)
+         AND NOT EXISTS(SELECT 1 FROM whatsapp_conversations WHERE restaurant_id=$2 AND chat_id IN ($3, $5 || '@c.us') AND (mode='storm' OR (mode='human' AND (human_until IS NULL OR human_until>now()))))
+         AND NOT EXISTS(SELECT 1 FROM customers WHERE restaurant_id=$2 AND opted_out_at IS NOT NULL AND (phone=$5 OR phone IN (SELECT customer_phone FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND chat_id=$3 AND customer_phone IS NOT NULL AND automation_type IN ('cart','reactivation','habit'))))
          AND ($4<>'cart' OR EXISTS(SELECT 1 FROM checkout_sessions s WHERE s.id=$6 AND s.restaurant_id=$2 AND s.phone=$5 AND s.completed_at IS NULL AND s.updated_at<now()-interval '30 minutes' AND s.expires_at>now() AND jsonb_array_length(s.items)>0
            AND NOT EXISTS(SELECT 1 FROM orders o WHERE o.restaurant_id=$2 AND public.crm_phone(o.customer_phone)=$5 AND o.created_at>=s.created_at AND o.status<>'canceled')
            AND NOT EXISTS(SELECT 1 FROM checkout_sessions newer WHERE newer.restaurant_id=$2 AND newer.phone=$5 AND newer.updated_at>s.updated_at AND newer.completed_at IS NULL)))
@@ -308,7 +318,7 @@ async function claim(
       [
         key,
         id,
-        `${c.phone}@c.us`,
+        chat,
         kind,
         c.phone,
         c.session_id || null,
@@ -382,6 +392,18 @@ export async function processCustomerAutomations() {
               .replaceAll("{{nome}}", c.name || "Cliente")
               .replaceAll("{{restaurante}}", r.name) +
             "\n\nPara não receber mais ofertas, responda SAIR.";
+          // Resolve the stored Brazilian number through WAHA, which may return a
+          // LID mapped to a phone number with a different ninth-digit format.
+          let chat = `${c.phone}@c.us`;
+          let recipientError: Error | undefined;
+          try {
+            const contact = await checkWahaPhoneExists(r.session_name, c.phone);
+            if (!contact.numberExists) throw new Error("Número não existe no WhatsApp.");
+            if (!contact.chatId) throw new Error("WAHA não retornou o identificador do contato.");
+            chat = contact.chatId;
+          } catch (error) {
+            recipientError = error instanceof Error ? error : new Error("Falha ao consultar contato no WhatsApp.");
+          }
           const key = await claim(
             r.restaurant_id,
             kind,
@@ -391,13 +413,14 @@ export async function processCustomerAutomations() {
             settings.dailyTotalLimit,
             kindLimit,
             text,
+            chat,
           );
           if (!key) continue;
           used[kind]++;
           totalUsed++;
-          const chat = `${c.phone}@c.us`;
           let delivered = false;
           try {
+            if (recipientError) throw recipientError;
             if (kind === "cart" && c.image_path) {
               const imageUrl = getMenuItemImageUrl(createSupabaseServerClient(), c.image_path);
               if (imageUrl) {

@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Info } from "lucide-react";
 import { useDevProfile } from "./DevProfileProvider";
 import PagedTable, { type PageData } from "./PagedTable";
 import { PageLoader } from "@/components/ui/Loader";
 import Badge from "@/components/ui/Badge";
+import Tooltip from "@/components/ui/Tooltip";
 import { devJson } from "@/lib/dev/client";
 import { formatCount, formatCurrencyFromCents, formatDateTime, formatPurchaseElapsedTime, formatRatio } from "@/lib/dev/dashboardFormat";
 import styles from "./dashboard.module.css";
@@ -19,13 +21,17 @@ type Purchase = {
     id: string;
     restaurantId: string;
     restaurantName: string;
-    paidAt: string;
+    paidAt: string | null;
+    cancellationAt: string | null;
     purchaseElapsedSeconds: number | null;
-    amountCents: number;
+    amountCents: number | null;
     method: string;
     provider: string | null;
     origin: string | null;
     isRenewal: boolean;
+    isCancellation: boolean;
+    churnNotificationSent: boolean;
+    feedbackNotificationSent: boolean;
     notificationStatus: keyof typeof notificationStatuses | null;
 };
 type RevenueData = {
@@ -40,7 +46,7 @@ type RevenueData = {
         cardGross30: number;
         other30: number;
     };
-    purchases: PageData<Purchase>;
+    purchases: PageData<Purchase> & { purchaseTotal: number };
 };
 
 const share = (part: number, total: number) => formatRatio(total ? part / total * 100 : 0);
@@ -60,6 +66,7 @@ const asaasPaymentDateFormat = new Intl.DateTimeFormat("pt-BR", {
 });
 
 function formatPaymentDate(purchase: Purchase): string {
+    if (!purchase.paidAt) return "—";
     // Asaas calendar dates are stored as midnight UTC.
     if (purchase.provider === "asaas" && /T00:00:00(?:\.0+)?Z$/.test(purchase.paidAt)) {
         return asaasPaymentDateFormat.format(new Date(purchase.paidAt));
@@ -87,7 +94,7 @@ export default function RevenueSection() {
 
     if (!data && loading) return <PageLoader />;
     return <div className="space-y-6">
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         {data && <>
             <dl className={styles.metricStrip} aria-label="Receita iMenu Plus nos últimos 30 dias">
                 <div>
@@ -112,19 +119,28 @@ export default function RevenueSection() {
                 </div>
             </dl>
             <section className={`${styles.tableSection} ${styles.revenueTable}`}>
-                <h2>Compras iMenu Plus <span className="font-normal text-gray-500">({formatCount(data.purchases.total)})</span></h2>
+                <h2>Compras iMenu Plus <span className="font-normal text-gray-500 panel-text-secondary">({formatCount(data.purchases.purchaseTotal)})</span></h2>
                 <PagedTable data={data.purchases} loading={loading} onPage={setPage} rowKey={row => row.id}
                     onRowClick={row => openProfile({ id: row.restaurantId, name: row.restaurantName })}
                     columns={[
                         { key: "restaurant", label: "Restaurante", render: row => <button type="button" className={styles.profileLink} onClick={event => { event.stopPropagation(); openProfile({ id: row.restaurantId, name: row.restaurantName }); }} title={row.restaurantName}><span className="block max-w-44 truncate">{row.restaurantName}</span></button> },
-                        { key: "type", label: "Tipo", className: "whitespace-nowrap", render: row => row.isRenewal ? "Renovação" : "Nova" },
+                        { key: "type", label: "Tipo", className: "whitespace-nowrap", render: row => row.isCancellation ? <span className="font-medium text-red-700">Cancelado</span> : row.isRenewal ? "Renovação" : "Nova" },
                         { key: "origin", label: "Origem", className: "whitespace-nowrap", render: row => originLabel(row.origin) },
-                        { key: "paidAt", label: "Pagamento", className: styles.dateCell, render: formatPaymentDate },
+                        { key: "paidAt", label: "Pagamento", className: styles.dateCell, render: row => row.isCancellation ? <span title={row.cancellationAt ? `Cancelado em ${formatDateTime(row.cancellationAt)}` : undefined}>{formatPaymentDate(row)}</span> : formatPaymentDate(row) },
                         { key: "purchaseElapsedSeconds", label: "Até comprar", className: "whitespace-nowrap", render: row => formatPurchaseElapsedTime(row.purchaseElapsedSeconds) },
                         { key: "method", label: "Método", className: "whitespace-nowrap", render: row => row.method },
-                        { key: "amount", label: "Valor", className: styles.numericCell, render: row => formatCurrencyFromCents(row.amountCents) },
+                        { key: "amount", label: "Valor", className: styles.numericCell, render: row => row.amountCents == null ? "—" : formatCurrencyFromCents(row.amountCents) },
                         { key: "provider", label: "Provedor", className: "whitespace-nowrap", render: row => providerLabel(row.provider) },
                         { key: "notificationStatus", label: "Notificação", className: "whitespace-nowrap", render: row => {
+                            if (row.isCancellation) {
+                                const complete = row.feedbackNotificationSent && row.churnNotificationSent;
+                                return <Tooltip text={<div className="space-y-1">
+                                    <div>7d: {row.feedbackNotificationSent ? "Enviada" : "Não enviada"}</div>
+                                    <div>Dia do churn: {row.churnNotificationSent ? "Enviada" : "Não enviada"}</div>
+                                </div>}>
+                                    <Badge variant={complete ? "success" : "warning"} className={!complete ? "gap-1" : ""}>{complete ? "Completa" : <>Parcial <Info size={12} aria-hidden="true" /></>}</Badge>
+                                </Tooltip>;
+                            }
                             if (row.isRenewal) return "—";
                             const status = row.notificationStatus && notificationStatuses[row.notificationStatus];
                             return status ? <Badge variant={status.variant}>{status.label}</Badge> : <Badge variant="neutral">Sem registro</Badge>;

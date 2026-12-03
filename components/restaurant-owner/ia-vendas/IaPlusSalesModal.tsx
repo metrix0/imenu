@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import {
   ArrowRight,
@@ -14,7 +14,7 @@ import ModalFlowStep from "@/components/ui/ModalFlowStep";
 import Button from "@/components/ui/Button";
 import QrCodeMesaCheckoutModal from "@/components/restaurant-owner/mesas/QrCodeMesaCheckoutModal";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
-import { PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
+import { getCouponPriceLabel } from "@/lib/addons/promoQr";
 import type { QrTableSource } from "@/lib/qr-table/types";
 import { usePlusExposure } from "@/lib/analytics/plusExposure";
 
@@ -23,33 +23,33 @@ const SUPPORT_URL =
 
 export function IaPlusDetails() {
   return <>
-    <h2 className="text-xl font-bold text-gray-900">iMenu Plus</h2>
-    <p className="mt-2 text-sm text-gray-600">Marketing e inteligência artificial para ajudar seu restaurante a vender mais.</p>
+    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">iMenu Plus</h2>
+    <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">Marketing e inteligência artificial para ajudar seu restaurante a vender mais.</p>
     <ul className="mt-5 space-y-4">{IA_PLUS_BENEFITS.map(benefit => {
       const Icon = benefit.icon;
       return <li key={benefit.title} className="flex gap-3">
-        <Icon size={20} strokeWidth={1.9} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-        <div><h3 className="text-sm font-semibold text-gray-900">{benefit.title}</h3><p className="mt-1 text-sm leading-6 text-gray-600">{benefit.description}</p></div>
+        <Icon size={20} strokeWidth={1.9} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
+        <div><h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">{benefit.title}</h3><p className="mt-1 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">{benefit.description}</p></div>
       </li>;
     })}</ul>
-    <h3 className="mt-5 text-sm font-semibold text-gray-900">+{IA_PLUS_BONUSES.length} Bônus no Plus</h3>
-    <ul className="mt-3 space-y-3 text-sm text-gray-600">{IA_PLUS_BONUSES.map(bonus => {
+    <h3 className="mt-5 text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">+{IA_PLUS_BONUSES.length} Bônus no Plus</h3>
+    <ul className="mt-3 space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">{IA_PLUS_BONUSES.map(bonus => {
       const Icon = bonus.icon;
       return <li key={bonus.title} className="flex items-center gap-2">
-        <Icon size={18} strokeWidth={1.85} className="shrink-0 text-brand" aria-hidden="true" />
+        <Icon size={18} strokeWidth={1.85} className="shrink-0 text-brand panel-accent" aria-hidden="true" />
         {bonus.title}
       </li>;
     })}</ul>
-    <p className="mt-5 text-sm text-gray-600"><strong className="text-2xl text-gray-900">{IA_PLUS_PRICE_LABEL}</strong> /mês · Cartão ou Pix</p>
-    <p className="mt-2 text-xs text-gray-500">Cartão com renovação mensal; Pix libera um mês de acesso. Cancele quando quiser. Você revisa cada mudança antes de aplicar.</p>
+    <p className="mt-5 text-sm panel-type-sm text-gray-600 panel-text-secondary"><strong className="text-2xl panel-type-2xl text-gray-900 panel-text-primary">{IA_PLUS_PRICE_LABEL}</strong> /mês · Cartão ou Pix</p>
+    <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">Cartão com renovação mensal; Pix libera um mês de acesso. Cancele quando quiser. Você revisa cada mudança antes de aplicar.</p>
   </>;
 }
 export function IaPlusLimitMessage({ onCheckout }: {
   onCheckout: () => void;
 }) {
   const exposureRef = usePlusExposure("assistant_limit");
-  return <article ref={exposureRef} aria-label="Limite gratuito do Assistente IA" className="mx-auto my-5 max-w-2xl rounded-xl border border-brand/20 bg-white p-5">
-    <div className="mb-4 flex items-center gap-2 text-sm font-medium text-brand">
+  return <article ref={exposureRef} aria-label="Limite gratuito do Assistente IA" className="mx-auto my-5 max-w-2xl rounded-xl panel-radius-card border panel-control-border border-brand/20 bg-white p-5">
+    <div className="mb-4 flex items-center gap-2 text-sm panel-type-sm font-medium text-brand panel-accent">
       <Sparkles size={18} />
       <span>Seu limite gratuito foi atingido. Adquira iMenu Plus para continuar.</span>
     </div>
@@ -62,6 +62,7 @@ export function IaPlusLimitMessage({ onCheckout }: {
 export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout = false, active = false, onPaid, contextMessage, contextFeature, coupon, source = "settings" }: {
   open: boolean; onClose: () => void; restaurantId: string; checkout?: boolean; active?: boolean; onPaid?: () => void | Promise<void>; contextMessage?: string; contextFeature?: (typeof IA_PLUS_BENEFITS)[number]["id"] | (typeof IA_PLUS_BONUSES)[number]["id"]; coupon?: string; source?: QrTableSource;
 }) {
+  const promoPrice = getCouponPriceLabel(coupon);
   const ContextIcon = [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES].find(feature => feature.id === contextFeature)?.icon ?? Info;
   const benefitCount = Number(IA_PLUS_BENEFITS.length);
   const threeColumnBenefitCount = 3 * Math.max(0, benefitCount - 2 * Math.ceil(benefitCount / 3));
@@ -108,26 +109,26 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
             </div>
             <div className="mt-5 grid gap-4">
               <div className="min-w-0">
-                <h2 className="text-2xl font-bold leading-tight tracking-tight text-gray-900 sm:text-3xl">
+                <h2 className="text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight tracking-tight text-gray-900 panel-text-primary sm:text-3xl">
                   Venda mais com iMenu Plus
                 </h2>
-                <p className="mt-3 max-w-xl text-sm leading-6 text-gray-600">
+                <p className="mt-3 max-w-xl text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                   Marketing, Assistente IA e Vendas IA para o seu restaurante.
                 </p>
               </div>
               <div className="shrink-0">
                 <div className="flex items-baseline gap-1.5">
-                  {coupon === PROMO_QR_CODE && <span className="text-base text-gray-400 line-through">{IA_PLUS_PRICE_LABEL}</span>}
-                  <span className="text-3xl font-bold tracking-tight text-gray-900">{coupon === PROMO_QR_CODE ? PROMO_QR_PRICE_LABEL : IA_PLUS_PRICE_LABEL}</span>
-                  <span className="text-sm text-gray-500">{coupon === PROMO_QR_CODE ? "1º mês" : "/mês"}</span>
+                  {promoPrice !== null && <span className="text-base panel-type-base text-gray-400 line-through">{IA_PLUS_PRICE_LABEL}</span>}
+                  <span className="text-3xl panel-type-3xl font-bold panel-weight-medium tracking-tight text-gray-900 panel-text-primary">{promoPrice ?? IA_PLUS_PRICE_LABEL}</span>
+                  <span className="text-sm panel-type-sm text-gray-500 panel-text-secondary">{promoPrice !== null ? "1º mês" : "/mês"}</span>
                 </div>
-                <p className="mt-1.5 text-xs text-gray-500">{coupon === PROMO_QR_CODE ? "Primeiro mês via Pix · sem renovação automática" : "Cancele quando quiser"}</p>
+                <p className="mt-1.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">{promoPrice !== null ? "Primeiro mês via Pix · sem renovação automática" : "Cancele quando quiser"}</p>
               </div>
             </div>
             {contextMessage?.trim() && (
               <div role="note" className="mt-5 flex items-start gap-3">
-                <ContextIcon size={17} strokeWidth={1.9} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-                <p className="text-sm leading-6 text-gray-700">{contextMessage.trim()}</p>
+                <ContextIcon size={17} strokeWidth={1.9} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
+                <p className="text-sm panel-type-sm leading-6 text-gray-700">{contextMessage.trim()}</p>
               </div>
             )}
             </div>
@@ -142,29 +143,29 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
               {IA_PLUS_BENEFITS.map((benefit, index) => {
                 const Icon = benefit.icon;
                 return <section key={benefit.title} className={`min-w-0 ${benefitCount === 1 ? "sm:col-span-6" : index < threeColumnBenefitCount ? "sm:col-span-2" : "sm:col-span-3"}`}>
-                  <div className="flex flex-col items-start gap-3 text-brand">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/5">
+                  <div className="flex flex-col items-start gap-3 text-brand panel-accent">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/5">
                       <Icon size={21} strokeWidth={1.9} aria-hidden="true" />
                     </span>
-                    <h3 className="text-sm font-semibold leading-5 text-gray-900">{benefit.title}</h3>
+                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium leading-5 text-gray-900 panel-text-primary">{benefit.title}</h3>
                   </div>
-                  <p className="mt-2 text-sm leading-6 text-gray-600">{benefit.description}</p>
+                  <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">{benefit.description}</p>
                 </section>;
               })}
               <section className="mt-1 pt-5 sm:col-span-6">
-                <h3 className="text-sm font-semibold text-gray-900">+{IA_PLUS_BONUSES.length} Bônus no Plus</h3>
+                <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">+{IA_PLUS_BONUSES.length} Bônus no Plus</h3>
                 <ul className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">{IA_PLUS_BONUSES.map(bonus => {
                   const Icon = bonus.icon;
-                  return <li key={bonus.title} className="flex gap-3 text-sm text-gray-600">
-                    <Icon size={21} strokeWidth={1.85} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
-                    <div><h4 className="font-semibold text-gray-900">{bonus.title}</h4><p className="mt-1 text-xs leading-5 text-gray-500">{bonus.description}</p></div>
+                  return <li key={bonus.title} className="flex gap-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                    <Icon size={21} strokeWidth={1.85} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
+                    <div><h4 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">{bonus.title}</h4><p className="mt-1 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">{bonus.description}</p></div>
                   </li>;
                 })}</ul>
               </section>
             </div>
 
             {!active && (
-              <p className="mt-5 pt-4 text-xs leading-5 text-gray-500">
+              <p className="mt-5 pt-4 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">
                 Ao continuar, você concorda com os{" "}
                 <Link
                   href="/restaurante/dados/termos/ia-plus"
@@ -185,9 +186,9 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
             href={SUPPORT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden items-center gap-2 text-sm text-gray-500 transition hover:text-brand sm:mr-auto sm:inline-flex"
+            className="hidden items-center gap-2 text-sm panel-type-sm text-gray-500 panel-text-secondary transition hover:text-brand sm:mr-auto sm:inline-flex"
           >
-            <FontAwesomeIcon icon={faWhatsapp} className="text-lg text-green-600" />
+            <PanelIcon icon={faWhatsapp} className="text-lg panel-type-lg text-green-600" />
             <span>Fale conosco</span>
           </a>
           <Button type="button" variant="secondary" onClick={onClose}>

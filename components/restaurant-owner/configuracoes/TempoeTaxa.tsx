@@ -9,11 +9,7 @@ import {
     useRef,
     useState,
 } from "react";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import {
-    faTrash,
-    faTriangleExclamation,
-} from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import RadiusDeliveryRules, {
     type DeliveryRulesRef as RadiusDeliveryRulesRef,
@@ -29,6 +25,7 @@ import {
     type DeliveryFeeMode,
     type NeighborhoodDeliveryRule,
 } from "@/lib/delivery/neighborhood";
+import { TriangleAlert as LucideTriangleAlert, Trash2 as LucideTrash2 } from "lucide-react";
 
 export type DeliveryRulesRef = RadiusDeliveryRulesRef;
 
@@ -295,7 +292,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                     <Toast message={modeToast} type="error" onClose={() => setModeToast(null)} />
                 )}
                 <div className="mb-4">
-                    <p className="mb-3 text-sm text-gray-500">Escolha um método. Apenas a opção selecionada será utilizada.</p>
+                    <p className="mb-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">Escolha um método. Apenas a opção selecionada será utilizada.</p>
                     <ChoiceCardGroup
                         value={mode}
                         onChange={changeMode}
@@ -324,7 +321,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                     }`}
                 >
                     <div className="overflow-hidden">
-                        <div className="flex justify-end text-sm font-medium">
+                        <div className="flex justify-end text-sm panel-type-sm font-medium">
                             {!isNew && (
                                 <SaveStatus status={error ? "error" : status} />
                             )}
@@ -333,7 +330,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                 </div>
 
                 {error && (
-                    <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                    <div className="mb-4 rounded-lg panel-radius-card border panel-control-border border-red-200 bg-red-50 px-4 py-3 text-sm panel-type-sm font-medium text-red-700">
                         {error}
                     </div>
                 )}
@@ -347,19 +344,19 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                 >
                     <div className="min-h-0 overflow-hidden">
                         <WarningBox
-                            icon={faTriangleExclamation}
+                            icon={LucideTriangleAlert}
                             className="mb-4"
                         >
                             <strong>Cadastre os bairros com a grafia correta.</strong>{" "}
                             Nomes com erros de digitação podem não ser reconhecidos no checkout.
                         </WarningBox>
 
-                        <div className="mb-8 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6 2xl:p-8">
+                        <div className="mb-8 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4 shadow-sm panel-surface-shadow sm:p-6 2xl:p-8">
                             <div className="space-y-4">
                                 {rules.map((rule) => (
                                     <div
                                         key={rule.id}
-                                        className="rounded-xl border border-gray-200 bg-gray-50/60 p-4"
+                                        className="rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50/60 p-4"
                                     >
                                         <div className="panel-neighborhood-fields grid items-end gap-3">
                                             <Input
@@ -416,10 +413,10 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                                             <button
                                                 type="button"
                                                 onClick={() => deleteRule(rule.id)}
-                                                className="flex h-11 w-full cursor-pointer items-center justify-center rounded-md text-red-600 transition-colors hover:bg-red-50 hover:text-red-800 sm:w-9"
+                                                className="flex h-11 w-full cursor-pointer items-center justify-center rounded-md panel-control-radius text-red-600 transition-colors hover:bg-red-50 hover:text-red-800 sm:w-9"
                                                 aria-label={`Excluir bairro ${rule.neighborhood || "sem nome"}`}
                                             >
-                                                <FontAwesomeIcon icon={faTrash} />
+                                                <PanelIcon icon={LucideTrash2} />
                                             </button>
                                         </div>
                                     </div>

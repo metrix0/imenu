@@ -20,9 +20,9 @@ export default function Button({
                                }: ButtonProps) {
     const content = leftIcon || rightIcon ? (
         <span className="inline-flex items-center justify-center gap-2">
-            {leftIcon && <span className="inline-flex shrink-0 items-center justify-center text-base leading-none">{leftIcon}</span>}
+            {leftIcon && <span className="inline-flex shrink-0 items-center justify-center text-base panel-type-base leading-none">{leftIcon}</span>}
             {children}
-            {rightIcon && <span className="inline-flex shrink-0 items-center justify-center text-base leading-none">{rightIcon}</span>}
+            {rightIcon && <span className="inline-flex shrink-0 items-center justify-center text-base panel-type-base leading-none">{rightIcon}</span>}
         </span>
     ) : children;
     const params = useParams<{ slug?: string | string[] }>();
@@ -40,7 +40,7 @@ export default function Button({
 
     if (usesStorefrontMainStyles) {
         const base =
-            "cursor-pointer duration-200 inline-flex items-center justify-center rounded-md font-medium transition-all focus:outline-none focus:ring-0 focus:ring-offset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--im-menu-link,#f14400)] px-4 py-2 2xl:px-6 2xl:py-3 2xl:rounded-lg";
+            "cursor-pointer duration-200 inline-flex items-center justify-center rounded-md panel-control-radius font-medium transition-all focus:outline-none focus:ring-0 focus:ring-offset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--im-menu-link,#f14400)] px-4 py-2 2xl:px-6 2xl:py-3 2xl:rounded-lg";
         const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
             primary: hasContextualPrimaryBackground
                 ? "text-white focus:ring-0 focus:ring-offset-0"
@@ -77,8 +77,10 @@ export default function Button({
                       "px-3",
                       "py-1.5",
                       "text-sm",
+                      "panel-type-sm",
                       "font-medium",
                       "text-gray-500",
+                      "panel-text-secondary",
                       "hover:border-brand",
                   ].includes(token)
           )
@@ -91,7 +93,7 @@ export default function Button({
         effectiveClassTokens.some((token) => /^!?bg-(?!transparent$)/.test(token));
 
     const base = [
-        "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-[8px] border border-[#e2e5e9] font-[inherit] text-[13px] font-medium leading-5 shadow-none transition-[background-color,border-color,color] duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-[0.48]",
+        "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-[8px] border panel-control-border border-[#e2e5e9] font-[inherit] text-[13px] font-medium leading-5 shadow-none transition-[background-color,border-color,color] duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-[0.48]",
         hasContextualHorizontalPadding ? "" : "px-[14px]",
         hasContextualVerticalPadding ? "" : "py-[9px]",
     ].join(" ");

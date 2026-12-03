@@ -122,18 +122,18 @@ export default function SalesRankingSection({ range }: { range: RangeKey }) {
     return (
         <section>
             <div className="mb-4">
-                <h2 className="text-xl font-bold text-gray-900">
+                <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     Ranking de vendas
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Restaurantes ordenados pelo GMV válido no período selecionado.
                 </p>
             </div>
 
             {loading && !data ? (
-                <div className="h-64 animate-pulse rounded-2xl border border-gray-200 bg-white" />
+                <div className="h-64 animate-pulse rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white" />
             ) : error ? (
-                <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                <div className="rounded-2xl panel-radius-card border panel-control-border border-red-200 bg-red-50 p-4 text-sm panel-type-sm text-red-700">
                     {error}
                 </div>
             ) : data ? (
@@ -209,7 +209,7 @@ export default function SalesRankingSection({ range }: { range: RangeKey }) {
                         />
                     </div>
 
-                    <p className="mb-5 text-xs leading-5 text-gray-500">
+                    <p className="mb-5 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">
                         Referência de mercado: não existe uma taxa universal de ativação
                         diretamente comparável entre plataformas. Já a concentração de
                         vendas em uma minoria dos vendedores é comum em marketplaces; um
@@ -219,34 +219,34 @@ export default function SalesRankingSection({ range }: { range: RangeKey }) {
                             href="https://link.springer.com/article/10.1007/s12525-019-00339-w"
                             target="_blank"
                             rel="noreferrer"
-                            className="font-medium text-brand hover:underline"
+                            className="font-medium text-brand panel-accent hover:underline"
                         >
                             Electronic Markets (2019)
                         </a>
                         .
                     </p>
 
-                    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                    <div className="overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white shadow-sm panel-surface-shadow">
                         <div className={styles.fitLegacyTable}>
-                            <table className="w-full text-left text-sm">
-                                <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                            <table className="w-full text-left text-sm panel-type-sm">
+                                <thead className="border-b border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-xs panel-type-xs uppercase tracking-wide text-gray-500 panel-text-secondary">
                                     <tr>
-                                        <th className="px-5 py-3.5 text-center font-semibold">
+                                        <th className="px-5 py-3.5 text-center font-semibold panel-weight-medium">
                                             #
                                         </th>
-                                        <th className="px-5 py-3.5 font-semibold">
+                                        <th className="px-5 py-3.5 font-semibold panel-weight-medium">
                                             Restaurante
                                         </th>
-                                        <th className="px-5 py-3.5 text-right font-semibold">
+                                        <th className="px-5 py-3.5 text-right font-semibold panel-weight-medium">
                                             GMV
                                         </th>
-                                        <th className="px-5 py-3.5 text-right font-semibold">
+                                        <th className="px-5 py-3.5 text-right font-semibold panel-weight-medium">
                                             Pedidos
                                         </th>
-                                        <th className="px-5 py-3.5 text-right font-semibold">
+                                        <th className="px-5 py-3.5 text-right font-semibold panel-weight-medium">
                                             Ticket médio
                                         </th>
-                                        <th className="px-5 py-3.5 text-right font-semibold">
+                                        <th className="px-5 py-3.5 text-right font-semibold panel-weight-medium">
                                             % do GMV
                                         </th>
                                     </tr>
@@ -259,13 +259,13 @@ export default function SalesRankingSection({ range }: { range: RangeKey }) {
                                                 key={restaurant.id}
                                                 className="hover:bg-gray-50/70"
                                             >
-                                                <td data-label="#" className="px-5 py-3.5 text-center font-semibold tabular-nums text-gray-500">
+                                                <td data-label="#" className="px-5 py-3.5 text-center font-semibold panel-weight-medium tabular-nums text-gray-500 panel-text-secondary">
                                                     {index + 1}
                                                 </td>
-                                                <td data-label="Restaurante" className="px-5 py-3.5 font-medium text-gray-900">
+                                                <td data-label="Restaurante" className="px-5 py-3.5 font-medium text-gray-900 panel-text-primary">
                                                     {restaurant.name}
                                                 </td>
-                                                <td data-label="GMV" className="px-5 py-3.5 text-right font-semibold tabular-nums text-gray-900">
+                                                <td data-label="GMV" className="px-5 py-3.5 text-right font-semibold panel-weight-medium tabular-nums text-gray-900 panel-text-primary">
                                                     {formatCurrencyFromCents(
                                                         restaurant.gmvCents
                                                     )}
@@ -279,7 +279,7 @@ export default function SalesRankingSection({ range }: { range: RangeKey }) {
                                                     )}
                                                 </td>
                                                 <td data-label="% do GMV" className="px-5 py-3.5 text-right">
-                                                    <span className="inline-flex min-w-16 justify-center rounded-full bg-brand/10 px-3 py-1 font-semibold tabular-nums text-brand">
+                                                    <span className="inline-flex min-w-16 justify-center rounded-full bg-brand/10 px-3 py-1 font-semibold panel-weight-medium tabular-nums text-brand panel-accent">
                                                         {formatPercent(
                                                             restaurant.sharePercent
                                                         )}
@@ -292,19 +292,19 @@ export default function SalesRankingSection({ range }: { range: RangeKey }) {
                         </div>
 
                         {!data.restaurants.length && (
-                            <div className="p-8 text-center text-sm text-gray-400">
+                            <div className="p-8 text-center text-sm panel-type-sm text-gray-400">
                                 Nenhuma venda válida no período.
                             </div>
                         )}
 
                         {visibleCount < data.restaurants.length && (
-                            <div className="border-t border-gray-200 bg-gray-50 p-4 text-center">
+                            <div className="border-t border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4 text-center">
                                 <button
                                     type="button"
                                     onClick={() =>
                                         setVisibleCount((current) => current + 10)
                                     }
-                                    className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:border-brand/30 hover:text-brand"
+                                    className="rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-2 text-sm panel-type-sm font-medium text-gray-700 shadow-sm panel-surface-shadow transition hover:border-brand/30 hover:text-brand"
                                 >
                                     Mostrar +10
                                 </button>
@@ -327,13 +327,13 @@ function SummaryCard({
     note?: string;
 }) {
     return (
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p className="text-sm font-medium text-gray-600">{label}</p>
-            <p className="mt-2 text-2xl font-bold tracking-tight text-gray-950">
+        <div className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5 shadow-sm panel-surface-shadow">
+            <p className="text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary">{label}</p>
+            <p className="mt-2 text-2xl panel-type-2xl font-bold panel-weight-medium tracking-tight text-gray-950">
                 {value}
             </p>
             {note && (
-                <p className="mt-2 text-xs leading-5 text-gray-500">{note}</p>
+                <p className="mt-2 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">{note}</p>
             )}
         </div>
     );

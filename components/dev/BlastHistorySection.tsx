@@ -13,8 +13,10 @@ import { devJson } from "@/lib/dev/client";
 import { formatDateTime } from "@/lib/dev/dashboardFormat";
 import { formatPhone } from "@/lib/dev/supportView";
 import BlastAutomation, { BlastSender, type Automation, type Connections } from "./BlastAutomation";
-import { PAYOUT_BLAST_AUTOMATIONS } from "@/lib/services/payoutAutomation";
-import { CHURN_BLASTS } from "@/lib/dev/abandonedBlast";
+import { RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS } from "@/lib/dev/abandonedBlast";
+
+import { SUPPORT_FOLLOWUP_LIMIT_LABEL } from "@/lib/dev/supportFollowupPolicy";
+import { MANUAL_BLAST_COOLDOWN_DAYS } from "@/lib/dev/supportBulk";
 
 type Target = { restaurant_id: string; name: string; kind: string };
 type Destination = { phone?: string | null; profiles?: Target[] };
@@ -23,17 +25,26 @@ type Recipient = Destination & { id: string; message: string; status: string; er
 type Data = PageData<Group> & { automations: Automation[] };
 const empty = <T,>(): PageData<T> => ({ rows: [], total: 0, page: 0, pageCount: 1 });
 const compactButton = "!min-h-8 !px-3 !py-1.5 whitespace-nowrap";
+const automationGroups = [
+    { id: "recovery", label: "Recuperação e ativação", sender: "blast", description: `Limite: ${RECOVERY_DAILY_LIMIT}/dia. Intervalo: ${RECOVERY_COOLDOWN_DAYS} dias` },
+    { id: "plus-lifecycle", label: "iMenu Plus", sender: "both", description: "Limite: ∞" },
+    { id: "plus", label: "Conversão iMenu Plus", sender: "support", description: "Limite: ∞. Intervalo: Individual" },
+    { id: "payouts", label: "Repasses", sender: "blast", description: "Limite: ∞" },
+    { id: "support", label: "Suporte", sender: "support", description: `Limite: ${SUPPORT_FOLLOWUP_LIMIT_LABEL}` },
+    { id: "manual", label: "Campanhas manuais", sender: "both", description: `Limite: Configurável. Intervalo: ${MANUAL_BLAST_COOLDOWN_DAYS} dias (opcional)` },
+] as const;
+
 function groupLabel(row: Group) {
     if (row.id.startsWith("payout-pix-warning:")) return "Aviso preventivo de Pix";
     return row.id.startsWith("automation:recovery:") ? "Recuperação e ativação" : row.id === "automation:plus-feedback" ? "Feedback · 1º mês Plus" : row.id.startsWith("congratulations:") ? "Boas-vindas iMenu Plus" : row.id.startsWith("followup:") ? "Follow-up" : row.id.startsWith("customer:") ? "Automação de clientes" : row.id.startsWith("payout:") ? "Problemas com repasse" : row.id.startsWith("expiry:") ? "Vencimento iMenu Plus" : null;
 }
 function SendProgress({ row }: { row: Group }) {
-    return <span className="whitespace-nowrap tabular-nums">{row.sent} / {row.total}</span>;
+    return <div className="tabular-nums"><span className="whitespace-nowrap">{row.sent} / {row.total}</span>{row.failed > 0 && <p className="text-xs text-red-700">{row.failed} falha(s)</p>}</div>;
 }
 export default function BlastHistorySection({ refreshKey = 0, connections }: { refreshKey?: number; connections: Connections }) {
     const { openProfile } = useDevProfile();
     const [page, setPage] = useState(0);
-    const [openAutomationGroup, setOpenAutomationGroup] = useState<"payouts" | "churn" | "other" | null>("payouts");
+    const [openAutomationGroups, setOpenAutomationGroups] = useState<string[]>(["recovery"]);
     const [recipientPage, setRecipientPage] = useState(0);
     const [revision, setRevision] = useState(0);
     const [data, setData] = useState<Data | null>(null);
@@ -65,7 +76,7 @@ export default function BlastHistorySection({ refreshKey = 0, connections }: { r
     const campaignActions = (row: Group) => <div className="flex gap-2" onClick={e => e.stopPropagation()}>{row.status === "running" && <Button variant="secondary" className={compactButton} loading={action === row.id} onClick={() => void changeStatus(row, "pause")}>Pausar</Button>}{row.status === "paused" && <Button variant="secondary" className={compactButton} loading={action === row.id} onClick={() => void changeStatus(row, "resume")}>Retomar</Button>}{["running", "paused"].includes(row.status || "") && <Button variant="secondary" className={compactButton} loading={action === row.id} onClick={() => void changeStatus(row, "cancel")}>Parar</Button>}</div>;
     const destination = (row: Destination, group?: Group) => row.profiles?.length ? <div className="flex flex-wrap gap-x-3 gap-y-1">{row.profiles.map(target => <button key={target.restaurant_id} className={styles.profileLink} title={target.name} onClick={event => { event.stopPropagation(); setSelected(null); openProfile({ id: target.restaurant_id, name: target.name }); }}><span className="max-w-40 truncate">{target.name}</span><Badge variant="neutral" className="shrink-0 whitespace-nowrap">{target.kind === "Dono e loja" ? "Dono/loja" : target.kind}</Badge></button>)}</div> : row.phone ? <span className="whitespace-nowrap">{formatPhone(row.phone)}</span> : group ? <button className={styles.profileLink} onClick={event=>{event.stopPropagation();openDetails(group);}}>{group.total} destinatário(s)</button> : "—";
     return <>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         <section className={`${styles.tableSection} ${styles.blastTable} ${styles.blastMain}`} aria-label="Blasts">
             <PagedTable data={data ?? empty<Group>()} loading={loading && data?.page !== page} onPage={setPage} rowKey={r => r.id} onRowClick={openDetails} columns={[
                 { key: "date", label: "Data", className: styles.dateCell, render: r => formatDateTime(r.created_at) },
@@ -73,27 +84,28 @@ export default function BlastHistorySection({ refreshKey = 0, connections }: { r
                 { key: "destination", label: "Destino", render: r => destination(r, r) },
                 { key: "progress", label: "Envios", render: r => <SendProgress row={r} /> },
                 { key: "sender", label: "Remetente", render: r => <BlastSender sender={r.sender} connections={connections} /> },
-                { key: "details", label: "", render: r => <button type="button" title="Ver detalhes" aria-label="Ver detalhes do blast" className="cursor-pointer rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-brand" onClick={event=>{event.stopPropagation();openDetails(r);}}><Eye size={16} aria-hidden="true"/></button> },
+                { key: "details", label: "", render: r => <button type="button" title="Ver detalhes" aria-label="Ver detalhes do blast" className="cursor-pointer rounded-md panel-control-radius p-2 text-gray-500 panel-text-secondary hover:bg-gray-100 hover:text-brand" onClick={event=>{event.stopPropagation();openDetails(r);}}><Eye size={16} aria-hidden="true"/></button> },
             ]} />
         </section>
         <section className={styles.tableSection}>
-            <h2>Blasts automáticos</h2>
+            <h2>Regras, grupos e prioridades</h2>
             <div className="space-y-3">
-                <BlastAutomation automations={Object.values(PAYOUT_BLAST_AUTOMATIONS)} connections={connections} group={{ label: "Payouts", open: openAutomationGroup === "payouts", onOpenChange: open => setOpenAutomationGroup(open ? "payouts" : null) }} />
-                <BlastAutomation automations={CHURN_BLASTS} connections={connections} group={{ label: "Churn", open: openAutomationGroup === "churn", onOpenChange: open => setOpenAutomationGroup(open ? "churn" : null) }} />
-                <BlastAutomation automations={(data?.automations ?? []).filter(row => !row.category)} connections={connections} loading={loading && !data} group={{ label: "Outros", open: openAutomationGroup === "other", onOpenChange: open => setOpenAutomationGroup(open ? "other" : null) }} />
+                {automationGroups.map(group => <BlastAutomation key={group.id} automations={(data?.automations ?? []).filter(row => row.category === group.id)} connections={connections} loading={loading && !data} group={{
+                    label: group.label, description: group.description, sender: group.sender, open: openAutomationGroups.includes(group.id),
+                    onOpenChange: open => setOpenAutomationGroups(current => open ? [...current.filter(id => id !== group.id), group.id] : current.filter(id => id !== group.id)),
+                }} />)}
             </div>
         </section>
         <DevDialog title={selected ? groupLabel(selected) || "Detalhes do blast" : "Detalhes do blast"} open={Boolean(selected)} onClose={() => setSelected(null)}>
             <div className={`space-y-5 ${styles.blastTable}`}>
-                {selected && !selected.id.startsWith("automation:") && <p className="whitespace-pre-wrap break-words text-sm leading-6">{selected.message}</p>}
+                {selected && !selected.id.startsWith("automation:") && <p className="whitespace-pre-wrap break-words text-sm panel-type-sm leading-6">{selected.message}</p>}
                 {selected && campaignActions(selected)}
                 {selected?.id?.startsWith("automation:") && <Tabs tabs={["Destinatários", "Campanhas"]} active={view} onChange={value => { setView(value); setRecipientPage(0); }} />}
                 {view === "Campanhas" ? <PagedTable data={campaigns} loading={detailsLoading} rowKey={r => r.id} onPage={setRecipientPage} columns={[
                     { key: "date", label: "Data", render: r => formatDateTime(r.created_at) },
                     { key: "message", label: "Campanha", render: r => <p className={styles.blastPreview}>{r.message}</p> },
                     { key: "progress", label: "Envios", render: r => <SendProgress row={r} /> },
-                    { key: "details", label: "", render: r => <button type="button" title="Ver detalhes" aria-label="Ver detalhes do blast" className="cursor-pointer rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-brand" onClick={event=>{event.stopPropagation();openDetails(r);}}><Eye size={16} aria-hidden="true"/></button> },
+                    { key: "details", label: "", render: r => <button type="button" title="Ver detalhes" aria-label="Ver detalhes do blast" className="cursor-pointer rounded-md panel-control-radius p-2 text-gray-500 panel-text-secondary hover:bg-gray-100 hover:text-brand" onClick={event=>{event.stopPropagation();openDetails(r);}}><Eye size={16} aria-hidden="true"/></button> },
                     { key: "actions", label: "", render: campaignActions },
                 ]} /> : <PagedTable data={recipients} loading={detailsLoading} rowKey={r => r.id} onPage={setRecipientPage} columns={[
                     { key: "destination", label: "Destino", render: r => destination(r) },

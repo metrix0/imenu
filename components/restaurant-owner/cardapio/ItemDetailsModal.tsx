@@ -1,19 +1,19 @@
 "use client";
 
-import { LegacyModalClose } from "@/components/ui/ModalCloseButton";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import Tooltip from "@/components/ui/Tooltip";
-import { PanelIcon as FontAwesomeIcon } from "@/components/ui/PanelIcon";
-import { icons } from "@/lib/utils/fontawesome";
-import { faTrash, faPlus, faGripLines, faGripVertical, faDownload, faSearch } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+
+import { faGripLines } from "@fortawesome/free-solid-svg-icons";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import OrganizeCategoriesModal from "./OrganizeCategoriesModal";
+import { GripVertical as LucideGripVertical, Trash2 as LucideTrash2, Search as LucideSearch, ChevronDown as LucideChevronDown, Plus as LucidePlus, Download as LucideDownload } from "lucide-react";
 
 interface ItemDetailsModalProps {
     isOpen: boolean;
@@ -192,7 +192,7 @@ const SubitemPriceInput = ({ priceCents, onChange }: { priceCents: number; onCha
 
     return (
         <Input inline
-            className="min-w-0 w-full pl-2 pr-1 py-1 text-sm 2xl:text-base text-right border rounded border-gray-200 focus:border-brand focus:outline-none"
+            className="min-w-0 w-full pl-2 pr-1 py-1 text-sm panel-type-sm 2xl:text-base text-right border panel-control-border rounded border-gray-200 panel-border-standard focus:border-brand focus:outline-none"
             aria-label="Preço do complemento"
             type="text"
             inputMode="decimal"
@@ -556,7 +556,6 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
         loadComplements();      // Recarrega
     };
 
-
     const updateGroupLocally = (groupId: string, updates: Partial<Subcategory>) => {
         setGroups(prev => prev.map(g => g.id === groupId ? { ...g, ...updates } : g));
     };
@@ -616,18 +615,15 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
     return (
         <>
         <Modal height={760} open={isOpen} onClose={closeDetails} className="panel-item-complements-dialog">
-            <div inert={Boolean(organizerGroups)} className="panel-complements panel-item-complements w-full max-w-2xl bg-white rounded-lg flex flex-col max-h-[85vh]">
+            <div inert={Boolean(organizerGroups)} className="panel-complements panel-item-complements w-full max-w-2xl bg-white rounded-lg panel-radius-card flex flex-col max-h-[85vh]">
                 <div className="panel-item-complements-header px-6 py-[18px] flex justify-between items-center gap-3 shrink-0">
                     <div className="min-w-0 flex-1">
-                        <h2 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xl font-bold text-gray-900 2xl:text-2xl">
+                        <h2 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-2xl">
                             <span>Complementos</span>
-                            <span className="text-sm font-normal text-gray-400 2xl:text-base">{item?.name}</span>
+                            <span className="text-sm panel-type-sm font-normal text-gray-400 2xl:text-base">{item?.name}</span>
                         </h2>
                     </div>
                     {!organizerGroups && <SaveStatus status={groupOrder.status} />}
-                    <LegacyModalClose><button onClick={closeDetails} className="cursor-pointer text-gray-400 hover:text-gray-600">
-                        <FontAwesomeIcon icon={icons.faTimes} className="text-xl" />
-                    </button></LegacyModalClose>
                 </div>
 
                 <div className="panel-item-complements-body p-6 overflow-y-auto flex-1 space-y-6 2xl:text-base">
@@ -639,31 +635,31 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                         </div>
                     )}
                     {!organizerGroups && groupOrder.error && (
-                        <p role="alert" className="text-sm text-red-700">{groupOrder.error}</p>
+                        <p role="alert" className="text-sm panel-type-sm text-red-700">{groupOrder.error}</p>
                     )}
                     {/* LISTA DE GRUPOS ATUAIS */}
                     {groups.map((group) => (
                         <div 
                             key={group.id} 
-                            className="panel-complement-group bg-gray-50 rounded-xl border border-gray-200 p-4 transition-all"
+                            className="panel-complement-group bg-gray-50 panel-bg-canvas rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-4 transition-all"
                             draggable={allowGroupDragId === group.id}
                             onDragStart={(e) => handleGroupDragStart(e, group.id)}
                             onDragOver={(e) => handleGroupDragOver(e, group.id)}
                             onDragEnd={handleGroupDragEnd}
                         >
                             {/* Header do Grupo */}
-                            <div className="panel-complement-group-header mb-4 border-b border-gray-200 pb-4">
+                            <div className="panel-complement-group-header mb-4 border-b border-gray-200 panel-border-standard pb-4">
                                 <div className="panel-complement-group-layout flex items-start gap-3">
                                     <div className="panel-complement-grip cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 p-1"
                                         onMouseEnter={() => setAllowGroupDragId(group.id)}
                                         onMouseLeave={() => setAllowGroupDragId(null)}
                                         onTouchStart={() => setAllowGroupDragId(group.id)}>
-                                        <FontAwesomeIcon icon={faGripVertical} className="text-sm" />
+                                        <PanelIcon icon={LucideGripVertical} className="text-sm panel-type-sm" />
                                     </div>
                                     <div className="panel-complement-group-content flex-1 min-w-0">
                                         <div className="panel-complement-group-title flex min-w-0 items-center gap-2">
                                             <Input inline
-                                                className="min-w-0 flex-1 !bg-transparent pl-3 font-bold text-gray-800 text-lg 2xl:text-xl focus:outline-none focus:border-b focus:border-brand"
+                                                className="min-w-0 flex-1 !bg-transparent pl-3 font-bold panel-weight-medium text-gray-800 panel-text-primary text-lg panel-type-lg 2xl:text-xl focus:outline-none focus:border-b focus:border-brand"
                                                 aria-label="Nome do grupo de complementos"
                                                 value={group.name}
                                                 onChange={(e) => updateGroupLocally(group.id, { name: e.target.value })}
@@ -671,16 +667,16 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                                 onMouseDown={e => e.stopPropagation()} 
                                             />
                                             <button type="button" aria-label={`Excluir grupo ${group.name}`} onClick={() => handleDeleteGroupClick(group.id)} className="panel-complement-delete shrink-0 cursor-pointer text-gray-400 hover:text-red-600 px-2">
-                                                <FontAwesomeIcon icon={faTrash} />
+                                                <PanelIcon icon={LucideTrash2} />
                                             </button>
                                         </div>
-                                        <div className="panel-complement-settings flex flex-wrap gap-x-4 gap-y-2 mt-2 text-sm 2xl:text-base text-gray-600">
+                                        <div className="panel-complement-settings flex flex-wrap gap-x-4 gap-y-2 mt-2 text-sm panel-type-sm 2xl:text-base text-gray-600 panel-text-secondary">
                                             <label className="flex items-center gap-2 cursor-pointer select-none shrink-0">
                                                 <input 
                                                     type="checkbox" 
                                                     checked={group.required}
                                                     onChange={(e) => handleUpdateGroup(group.id, { required: e.target.checked })}
-                                                    className="rounded text-brand focus:ring-brand"
+                                                    className="rounded text-brand panel-accent focus:ring-brand"
                                                 />
                                                 Obrigatório
                                             </label>
@@ -692,7 +688,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                                         aria-label="Mínimo de complementos"
                                                         min={1}
                                                         max={group.max_select}
-                                                        className="w-12 p-1 text-center rounded border border-gray-300 text-sm 2xl:text-base"
+                                                        className="w-12 p-1 text-center rounded border panel-control-border border-gray-300 panel-border-standard text-sm panel-type-sm 2xl:text-base"
                                                         value={group.min_select}
                                                         onChange={(e) => updateGroupLocally(group.id, { min_select: Math.max(1, Math.min(group.max_select, parseInt(e.target.value, 10) || 1)) })}
                                                         onBlur={(e) => handleUpdateGroup(group.id, { min_select: Math.max(1, Math.min(group.max_select, parseInt(e.currentTarget.value, 10) || 1)) })}
@@ -706,7 +702,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                                     type="number"
                                                     aria-label="Máximo de complementos"
                                                     min={group.min_select > 0 ? group.min_select : 1}
-                                                    className="w-12 p-1 text-center rounded border border-gray-300 text-sm 2xl:text-base"
+                                                    className="w-12 p-1 text-center rounded border panel-control-border border-gray-300 panel-border-standard text-sm panel-type-sm 2xl:text-base"
                                                     value={group.max_select}
                                                     onChange={(e) => updateGroupLocally(group.id, { max_select: Math.max(group.min_select || 1, parseInt(e.target.value, 10) || 1) })}
                                                     onBlur={(e) => handleUpdateGroup(group.id, { max_select: Math.max(group.min_select || 1, parseInt(e.currentTarget.value, 10) || 1) })}
@@ -719,7 +715,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                                     aria-label="Mais de uma unidade por complemento"
                                                     checked={group.allow_multiple_units === true}
                                                     onChange={(e) => handleUpdateGroup(group.id, { allow_multiple_units: e.target.checked })}
-                                                    className="shrink-0 rounded text-brand focus:ring-brand"
+                                                    className="shrink-0 rounded text-brand panel-accent focus:ring-brand"
                                                 />
                                                 <Tooltip
                                                     text="Mais de uma unidade por complemento"
@@ -755,7 +751,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                                             });
                                                         }}
                                                         onMouseDown={event => event.stopPropagation()}
-                                                        className="w-24 rounded border border-gray-300 p-1 text-center text-sm 2xl:text-base"
+                                                        className="w-24 rounded border panel-control-border border-gray-300 panel-border-standard p-1 text-center text-sm panel-type-sm 2xl:text-base"
                                                     />
                                                 </label>
                                             )}
@@ -769,7 +765,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                 {group.subitems.map(sub => (
                                     <div 
                                         key={sub.id} 
-                                        className={`panel-complement-option flex items-center gap-3 bg-white p-2 rounded border border-gray-100 shadow-sm ${draggedSubitem?.subitemId === sub.id ? 'opacity-50' : ''}`}
+                                        className={`panel-complement-option flex items-center gap-3 bg-white p-2 rounded border panel-control-border border-gray-100 panel-border-standard shadow-sm panel-surface-shadow ${draggedSubitem?.subitemId === sub.id ? 'opacity-50' : ''}`}
                                         draggable={allowDragId === sub.id}
                                         onDragStart={(e) => handleSubitemDragStart(e, group.id, sub.id)}
                                         onDragEnd={handleSubitemDragEnd}
@@ -778,9 +774,9 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                         <div className="panel-complement-grip cursor-grab text-gray-300 p-1 2xl:p-2" onMouseEnter={() => setAllowDragId(sub.id)}
                                         onMouseLeave={() => setAllowDragId(null)}
                                         // Suporte mobile simples (opcional, mas recomendado)
-                                        onTouchStart={() => setAllowDragId(sub.id)}><FontAwesomeIcon icon={faGripVertical} className="text-xs 2xl:text-base" /></div>
+                                        onTouchStart={() => setAllowDragId(sub.id)}><PanelIcon icon={LucideGripVertical} className="text-xs panel-type-xs 2xl:text-base" /></div>
                                         <Input inline
-                                            className="panel-complement-option-name min-w-0 flex-1 truncate text-sm 2xl:text-base text-gray-700 focus:outline-none bg-transparent"
+                                            className="panel-complement-option-name min-w-0 flex-1 truncate text-sm panel-type-sm 2xl:text-base text-gray-700 focus:outline-none bg-transparent"
                                             aria-label="Nome do complemento"
                                             value={sub.name}
                                             onChange={(e) => updateSubitemLocally(sub.id, { name: e.target.value })}
@@ -788,18 +784,18 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                             onMouseDown={e => e.stopPropagation()}
                                         />
                                         <div className="panel-complement-option-price relative flex w-20 shrink-0 items-center gap-1 sm:w-32">
-                                            <span className="text-xs text-gray-400 2xl:text-base">R$</span>
+                                            <span className="text-xs panel-type-xs text-gray-400 2xl:text-base">R$</span>
                                             <SubitemPriceInput 
                                                 priceCents={sub.price_cents}
                                                 onChange={(newCents) => handleUpdateSubitem(sub.id, { price_cents: newCents })}
                                             />
                                         </div>
                                         <button type="button" aria-label={`Excluir complemento ${sub.name}`} onClick={() => handleDeleteSubitem(sub.id)} className="panel-complement-delete cursor-pointer text-gray-400 hover:text-red-500 w-6">
-                                            <FontAwesomeIcon icon={faTrash} className="text-xs 2xl:text-lg" />
+                                            <PanelIcon icon={LucideTrash2} className="text-xs panel-type-xs 2xl:text-lg" />
                                         </button>
                                     </div>
                                 ))}
-                                <button onClick={() => handleAddSubitem(group.id)} className="cursor-pointer w-full py-2 text-xs font-medium text-brand hover:bg-brand/5 rounded border border-dashed border-brand/20 transition-colors">
+                                <button onClick={() => handleAddSubitem(group.id)} className="cursor-pointer w-full py-2 text-xs panel-type-xs font-medium text-brand panel-accent hover:bg-brand/5 rounded border panel-control-border border-dashed border-brand/20 transition-colors">
                                     + Adicionar Opção
                                 </button>
                             </div>
@@ -808,10 +804,10 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
 
                     {/* MODO IMPORTAÇÃO */}
                     {isImporting ? (
-                        <div className="bg-white border border-gray-200 rounded-xl p-4 animate-fadeUp">
+                        <div className="bg-white border panel-control-border border-gray-200 panel-border-standard rounded-xl panel-radius-card p-4 animate-fadeUp">
                             <div className="flex justify-between items-center mb-4">
-                                <h3 className="font-bold text-gray-800">Importar Grupo de Complementos</h3>
-                                <button onClick={() => setIsImporting(false)} className="cursor-pointer text-sm text-gray-500 hover:underline">Cancelar</button>
+                                <h3 className="font-bold panel-weight-medium text-gray-800 panel-text-primary">Importar Grupo de Complementos</h3>
+                                <button onClick={() => setIsImporting(false)} className="cursor-pointer text-sm panel-type-sm text-gray-500 panel-text-secondary hover:underline">Cancelar</button>
                             </div>
                             
                             <div className="relative mb-4">
@@ -819,7 +815,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                     placeholder="Buscar Item ou Grupo..." 
                                     value={importSearch}
                                     onChange={(e) => setImportSearch(e.target.value)}
-                                    icon={<FontAwesomeIcon icon={faSearch} />}
+                                    icon={<PanelIcon icon={LucideSearch} />}
                                 />
                             </div>
 
@@ -834,27 +830,27 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                     const complementOptions = importGroup.groups[0]?.subitems || [];
 
                                     return (
-                                        <div key={importGroup.id} className="border border-gray-200 rounded-lg overflow-hidden">
-                                            <div className="bg-gray-50 p-3 flex items-center gap-3">
+                                        <div key={importGroup.id} className="border panel-control-border border-gray-200 panel-border-standard rounded-lg panel-radius-card overflow-hidden">
+                                            <div className="bg-gray-50 panel-bg-canvas p-3 flex items-center gap-3">
                                                 <button
                                                     type="button"
                                                     onClick={() => setExpandedImportGroupId(expanded ? null : importGroup.id)}
                                                     className="cursor-pointer flex min-w-0 flex-1 items-center gap-3 text-left"
                                                 >
-                                                    <FontAwesomeIcon
-                                                        icon={icons.faChevronDown}
-                                                        className={`shrink-0 text-xs text-gray-400 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
+                                                    <PanelIcon
+                                                        icon={LucideChevronDown}
+                                                        className={`shrink-0 text-xs panel-type-xs text-gray-400 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
                                                     />
                                                     <div className="min-w-0">
-                                                        <div className="flex flex-wrap items-center gap-2 font-bold text-gray-800">
+                                                        <div className="flex flex-wrap items-center gap-2 font-bold panel-weight-medium text-gray-800 panel-text-primary">
                                                             <span>{importGroup.name}</span>
                                                             {productsCount > 1 && (
-                                                                <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand 2xl:text-xs">
+                                                                <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold panel-weight-medium text-brand panel-accent 2xl:text-xs">
                                                                     {productsCount} produtos
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        <div className="mt-0.5 truncate text-xs text-gray-500 2xl:text-sm">
+                                                        <div className="mt-0.5 truncate text-xs panel-type-xs text-gray-500 panel-text-secondary 2xl:text-sm">
                                                             {productsPreview}
                                                             {remainingProducts > 0 ? ` +${remainingProducts}` : ""}
                                                         </div>
@@ -863,7 +859,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                                 <Button
                                                     type="button"
                                                     onClick={() => handleImportSingle(importGroup.groups[0])}
-                                                    className="shrink-0 px-3 py-1.5 text-xs 2xl:px-4 2xl:py-2 2xl:text-base"
+                                                    className="shrink-0 px-3 py-1.5 text-xs panel-type-xs 2xl:px-4 2xl:py-2 2xl:text-base"
                                                 >
                                                     Adicionar Grupo
                                                 </Button>
@@ -875,7 +871,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                                         {complementOptions.map(complement => (
                                                             <div
                                                                 key={complement.id}
-                                                                className="flex items-center justify-between p-3 pl-9 text-sm text-gray-600 2xl:text-base"
+                                                                className="flex items-center justify-between p-3 pl-9 text-sm panel-type-sm text-gray-600 panel-text-secondary 2xl:text-base"
                                                             >
                                                                 <span>{complement.name}</span>
                                                             </div>
@@ -890,29 +886,29 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                         </div>
                     ) : isAddingGroup ? (
                         /* MODO CRIAR NOVO */
-                        <div className="bg-white border border-brand rounded-xl p-4 animate-fadeUp">
-                            <label className="text-sm font-medium text-gray-700 block mb-2">Nome do Grupo</label>
+                        <div className="bg-white border panel-control-border border-brand rounded-xl panel-radius-card p-4 animate-fadeUp">
+                            <label className="text-sm panel-type-sm font-medium text-gray-700 block mb-2">Nome do Grupo</label>
                             <div className="flex gap-2">
                                 <div className="flex-1">
                                     <Input value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} placeholder="Ex: Tamanho" autoFocus className="w-full" />
                                 </div>
-                                <button onClick={handleAddGroup} className="cursor-pointer bg-brand text-white px-4 rounded-md font-medium text-sm shrink-0 ">Criar</button>
-                                <button onClick={() => setIsAddingGroup(false)} className="cursor-pointer text-gray-500 px-4 text-sm hover:underline shrink-0 ">Cancelar</button>
+                                <button onClick={handleAddGroup} className="cursor-pointer bg-brand panel-primary-action text-white px-4 rounded-md panel-control-radius font-medium text-sm panel-type-sm shrink-0 ">Criar</button>
+                                <button onClick={() => setIsAddingGroup(false)} className="cursor-pointer text-gray-500 panel-text-secondary px-4 text-sm panel-type-sm hover:underline shrink-0 ">Cancelar</button>
 
                             </div>
                         </div>
                     ) : (
                         /* BOTÕES DE AÇÃO PRINCIPAIS */
                         <div className="flex gap-3">
-                            <button onClick={() => setIsAddingGroup(true)} className="cursor-pointer flex-1 py-4 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 font-medium hover:border-brand hover:text-brand transition-all flex flex-col items-center gap-2">
-                                <FontAwesomeIcon icon={faPlus} />
+                            <button onClick={() => setIsAddingGroup(true)} className="cursor-pointer flex-1 py-4 border-2 border-dashed border-gray-300 panel-border-standard rounded-xl panel-radius-card text-gray-500 panel-text-secondary font-medium hover:border-brand hover:text-brand transition-all flex flex-col items-center gap-2">
+                                <PanelIcon icon={LucidePlus} />
                                 <span>Criar Novo Grupo</span>
                             </button>
                             <button 
                                 onClick={() => { setIsImporting(true); loadImportables(); }} 
-                                className="cursor-pointer flex-1 py-4 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 font-medium hover:border-blue-500 hover:text-blue-500 transition-all flex flex-col items-center gap-2"
+                                className="cursor-pointer flex-1 py-4 border-2 border-dashed border-gray-300 panel-border-standard rounded-xl panel-radius-card text-gray-500 panel-text-secondary font-medium hover:border-blue-500 hover:text-blue-500 transition-all flex flex-col items-center gap-2"
                             >
-                                <FontAwesomeIcon icon={faDownload} />
+                                <PanelIcon icon={LucideDownload} />
                                 <span>Importar de Outro Item</span>
                             </button>
                         </div>
@@ -925,13 +921,13 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                             type="button"
                             onClick={onOpenBulkComplements}
                             disabled={groupOrder.status === "saving"}
-                            className="cursor-pointer text-left text-sm 2xl:text-base"
+                            className="cursor-pointer text-left text-sm panel-type-sm 2xl:text-base"
                         >
-                            <span className="font-bold text-brand underline">Modificar complementos</span>
-                            <span className="text-gray-600"> em massa (e desativar/ativar)</span>
+                            <span className="font-bold panel-weight-medium text-brand panel-accent underline">Modificar complementos</span>
+                            <span className="text-gray-600 panel-text-secondary"> em massa (e desativar/ativar)</span>
                         </button>
                     )}
-                    <button onClick={closeDetails} disabled={groupOrder.status === "saving"} className="ml-auto cursor-pointer bg-brand text-white px-6 py-2 rounded-md font-medium hover:bg-orange-600 transition-colors disabled:opacity-50">Concluir</button>
+                    <button onClick={closeDetails} disabled={groupOrder.status === "saving"} className="ml-auto cursor-pointer bg-brand panel-primary-action text-white px-6 py-2 rounded-md panel-control-radius font-medium hover:bg-orange-600 transition-colors disabled:opacity-50">Concluir</button>
                 </div>
             </div>
         </Modal>

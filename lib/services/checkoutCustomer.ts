@@ -90,7 +90,18 @@ export function trustedPhone(
 }
 export function validCheckoutOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
+  if (!origin) return true;
+  // Caddy preserves Host and sets X-Forwarded-Proto. Next's internal request
+  // URL may instead contain the standalone server's bind address.
+  const url = new URL(request.url);
+  const host = request.headers.get("host") ?? url.host;
+  const protocol = request.headers.get("x-forwarded-proto") ?? url.protocol.slice(0, -1);
+  if (!/^(https?)$/.test(protocol) || !host || /[^a-zA-Z0-9.\-:\[\]]/.test(host)) return false;
+  try {
+    return origin === new URL(`${protocol}://${host}`).origin;
+  } catch {
+    return false;
+  }
 }
 export function structuredAddress(
   value: unknown,

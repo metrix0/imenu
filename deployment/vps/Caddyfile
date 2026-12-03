@@ -5,6 +5,14 @@
     }
 }
 
+(imenu_production_app) {
+    reverse_proxy imenu-production-app:3000 {
+        transport http {
+            keepalive 4s
+        }
+    }
+}
+
 vps-stage.imenuapp.com.br {
     header X-Robots-Tag "noindex, nofollow"
     @allowed remote_ip {$IMENU_STAGE_ALLOWED_IP}
@@ -69,13 +77,13 @@ api.imenuapp.com.br {
 }
 
 www.imenuapp.com.br {
-    reverse_proxy imenu-production-app:3000
+    import imenu_production_app
 }
 imenuapp.com.br {
     redir https://www.imenuapp.com.br{uri} 308
 }
 www.dominoslimeira.com.br {
-    reverse_proxy imenu-production-app:3000
+    import imenu_production_app
 }
 dominoslimeira.com.br {
     redir https://www.dominoslimeira.com.br{uri} 308
@@ -90,7 +98,7 @@ https:// {
     tls {
         on_demand
     }
-    reverse_proxy imenu-production-app:3000
+    import imenu_production_app
 }
 
 waha.imenuapp.com.br {
