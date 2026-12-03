@@ -215,6 +215,8 @@ test.each([
     }) as typeof fetch;
     await runIntegrationChecks();
     expect(observed("brasilapi")).toMatchObject({ state: expected, status: requests === 1 ? primary : fallback });
+    expect(observed("nominatim")).toMatchObject({ state: "connected", status: 200 });
+    expect(observed("google")).toMatchObject({ state: "unverified", status: null });
     expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).includes("brasilapi.com.br/api/cep/"))).toHaveLength(requests);
     if (requests === 2) expect(observed("brasilapi").detail).toContain("CEP 01310-100");
 });

@@ -457,12 +457,12 @@ async function brasilapi(): Promise<ProbeResult> {
 }
 
 async function publicServices(): Promise<ProbeResult[]> {
-    const [nominatim, brasilapi] = await Promise.all([
+    const [nominatim, brasilapiResult] = await Promise.all([
         remote("nominatim", "Status público", "https://nominatim.openstreetmap.org/status",
             { "User-Agent": "iMenu-health/1.0 (https://www.imenuapp.com.br)" }),
         brasilapi(),
     ]);
-    return [nominatim, brasilapi,
+    return [nominatim, brasilapiResult,
         missing("google", "Geocodificação", "Consulta de chave não executada para evitar cobrança.")];
 }
 
