@@ -196,6 +196,7 @@ export default function PayoutsSection() {
     const payables = [...(data?.payables || [])].sort((a,b)=>Number(!b.pixKey)-Number(!a.pixKey)||b.grossCents-a.grossCents);
     const net = (row: Payable) => calculateOnePercentPayout(row.grossCents, row.payzuFeeCents).netCents;
     const totals = summarizeOnePercentPayouts(payables);
+    const grossIncludingWaiting = totals.grossCents + payables.reduce((sum, row) => sum + row.waitingGrossCents, 0);
     const eligible = payables.filter(row=>row.canSend && row.grossCents > 0);
     const selectedForBatch = eligible.filter(row=>selectedRestaurantIds.includes(row.restaurantId));
     const selected = eligible.filter(row=>confirmation?.ids?.includes(row.restaurantId));
@@ -253,7 +254,7 @@ export default function PayoutsSection() {
         {error && <p role="alert" className="text-red-700">{error}</p>}{message && <p role="status" className="text-green-700">{message}</p>}
         <HistoryTable section="failed" revision={revision} canRetry={Boolean(data?.asaasConfigured)} busy={sending} onRetry={payout => setConfirmation({ retry: payout })} onMarkPaid={payout => setManualPayment({ payout })} />
         {!data ? <DevLoading /> : <>
-            <dl className={styles.metricStrip}><div><dt>Saldo Asaas</dt><dd>{data.asaasBalanceCents === null ? "—" : money(data.asaasBalanceCents)}</dd>{data.asaasError ? <p className="mt-2 text-sm panel-type-sm text-red-700">{data.asaasError}</p> : !data.asaasConfigured && <p>Asaas não configurado.</p>}</div><div><dt>Total a repassar (líquido)</dt><dd>{money(totals.netCents)}</dd><p>{money(totals.grossCents)} bruto · Gateway {money(totals.payzuFeeCents)} · Desconto {money(totals.discountCents)} · 1% total</p></div></dl>
+            <dl className={styles.metricStrip}><div><dt>Saldo Asaas</dt><dd>{data.asaasBalanceCents === null ? "—" : money(data.asaasBalanceCents)}</dd>{data.asaasError ? <p className="mt-2 text-sm panel-type-sm text-red-700">{data.asaasError}</p> : !data.asaasConfigured && <p>Asaas não configurado.</p>}</div><div><dt>Total a repassar (líquido)</dt><dd>{money(totals.netCents)}</dd><p>{money(totals.grossCents)} bruto · Gateway {money(totals.payzuFeeCents)} · Desconto {money(totals.discountCents)} · 1% total · {money(grossIncludingWaiting)} c/ à liberar</p></div></dl>
             {data.validationErrors?.length > 0 && <section className={`${styles.tableSection} ${styles.payoutTable}`}>
                 <h2>Pedidos excluídos por validação <Badge variant="danger">{data.validationErrors.length} pedido(s)</Badge></h2>
                 <PagedTable pageSize={10} data={{rows:data.validationErrors.slice(validationPage*10,(validationPage+1)*10),total:data.validationErrors.length,page:validationPage,pageCount:Math.ceil(data.validationErrors.length/10)}} onPage={setValidationPage} rowKey={row => row.orderId} columns={[
