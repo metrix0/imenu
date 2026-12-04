@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
-import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { Download, FileBadge, FileText } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
@@ -58,13 +57,12 @@ const emptyHistory: History = { available: false, plus: null, archive: false, co
 export function useNfceHistory(restaurant: string | null, orders: Order[], refresh: number, ordersLoading: boolean): HistoryView {
     const plusSnapshot = useCreationStore(state => state.plusSnapshot);
     const fiscalSnapshot = useCreationStore(state => state.fiscalSnapshot);
-    const usageAccess = useSalesStore(state => state.usageAccess);
     const [result, setResult] = useState<{ restaurant: string; ids: string; value: History | null } | null>(null);
     const ids = orders.map(order => order.id).join(",");
     const current = result?.restaurant === restaurant && result.ids === ids ? result : null;
     const cached = fiscalSnapshot?.restaurantId === restaurant ? fiscalSnapshot : null;
     const plus = plusSnapshot?.restaurantId === restaurant ? plusSnapshot.active
-        : usageAccess?.restaurant_id === restaurant ? usageAccess.access.plus : current?.value?.plus ?? null;
+        : current?.value?.plus ?? null;
 
     useEffect(() => {
         // Wait for actual visible order IDs instead of starting an empty request

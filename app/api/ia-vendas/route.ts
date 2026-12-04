@@ -14,7 +14,7 @@ import { execute, reviewOperation } from "@/lib/ia-vendas/actions";
 import { applyProposal } from "@/lib/ia-vendas/application";
 import { imageUrl } from "@/lib/ia-vendas/data";
 import { LIMITS } from "@/lib/ia-vendas/config";
-import { hasIMenuPlusAccess } from "@/lib/addons/access";
+import { hasIMenuPlusAccess, readIMenuPlusAccess } from "@/lib/addons/access";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 async function latestCompletedAnalysisAt(restaurant: string): Promise<string | null> {
@@ -50,6 +50,13 @@ export async function GET(request: Request) {
         request,
         url.searchParams.get("restaurant_id"),
       );
+    if (url.searchParams.get("plus_only") === "1") {
+      const entitlement = await readIMenuPlusAccess(restaurant);
+      return Response.json(entitlement, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (url.searchParams.get("analysis_only") === "1") {
+      return Response.json({ latest_analysis_finished_at: await latestCompletedAnalysisAt(restaurant) }, { headers: { "Cache-Control": "no-store" } });
+    }
     if (url.searchParams.get("usage_only") === "1") {
       const [access, latest_analysis_finished_at] = await Promise.all([
         aiAccess(restaurant),
@@ -197,10 +204,12 @@ export async function GET(request: Request) {
         },
       };
     });
-    const access = await aiAccess(restaurant);
-    const visibleAnalyses = access.plus ? hydratedAnalyses : hydratedAnalyses.map(analysisPreview);
+    // Vendas IA does not display quota balances. Actual AI actions still enforce quota on the server.
+    const access = url.searchParams.get("surface") === "analysis" ? null : await aiAccess(restaurant);
+    const plus = access?.plus ?? await hasIMenuPlusAccess(restaurant);
+    const visibleAnalyses = plus ? hydratedAnalyses : hydratedAnalyses.map(analysisPreview);
     const latest_analysis_finished_at = await latestCompletedAnalysisAt(restaurant);
-    const requestState = analysisConversation && access.plus
+    const requestState = analysisConversation && plus
       ? await analysisRequestState(restaurant, id)
       : null;
     const analysis_requestable = !!(requestState && (requestState.below_threshold || requestState.finished_at) && !requestState.requested_at &&
@@ -209,13 +218,14 @@ export async function GET(request: Request) {
     return Response.json(
       {
         access,
+        plus,
         restaurant_id: restaurant,
         conversation_id: id,
         conversation_limit,
         conversations,
-        messages: analysisConversation && !access.plus ? [] : hydrated,
+        messages: analysisConversation && !plus ? [] : hydrated,
         analyses: analysisConversation ? visibleAnalyses : [],
-        actions: analysisConversation && !access.plus ? hydratedActions.filter(a => visibleIds.has(a.id)) : hydratedActions,
+        actions: analysisConversation && !plus ? hydratedActions.filter(a => visibleIds.has(a.id)) : hydratedActions,
         instructions: memory.rows[0]?.instructions || "",
         analysis_available_at: null,
         analysis_requestable,

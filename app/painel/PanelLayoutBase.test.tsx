@@ -23,8 +23,8 @@ jest.mock("@/lib/stores/restaurant-owner/creationStore", () => ({
         selector({ restaurantId: "fixture" }),
 }));
 jest.mock("@/lib/stores/restaurant-owner/iaVendasStore", () => ({
-    useSalesStore: (selector: (store: { refreshUsage: () => void; usageAccess: null }) => unknown) =>
-        selector({ refreshUsage: jest.fn(), usageAccess: null }),
+    useSalesStore: (selector: (store: { refreshPlus: () => void; refreshAnalysis: () => void; analysisSnapshot: null }) => unknown) =>
+        selector({ refreshPlus: jest.fn(), refreshAnalysis: jest.fn(), analysisSnapshot: null }),
 }));
 jest.mock("@/components/common/SupportButton", () => ({
     __esModule: true,

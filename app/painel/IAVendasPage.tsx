@@ -154,8 +154,8 @@ export default function SalesPage() {
     return () => cancelAnimationFrame(frame);
   }, [analysisChatOpen, wideAnalysis, opportunity?.id]);
   useEffect(() => {
-    void useSalesStore.getState().load(restaurant);
-  }, [restaurant]);
+    void useSalesStore.getState().load(restaurant, undefined, false, isAnalysisRoute);
+  }, [restaurant, isAnalysisRoute]);
   const openPlus = useCallback((context?: string) => {
     setPlusContext(context);
     setPlusModal("sales");
@@ -982,9 +982,9 @@ export default function SalesPage() {
                     actions={sales.actions}
                     refs={sales.references}
                     disabled={disabled}
-                    loading={plus === null || !modeReady || (sales.loading && sales.access === null)}
+                    loading={plus === null || !modeReady || (sales.loading && !sales.analyses.length)}
                     generating={analysisRunning || requestingAnalysis}
-                    latestFinishedAt={sales.usageAccess?.latest_analysis_finished_at}
+                    latestFinishedAt={sales.analysisSnapshot?.restaurantId === restaurant ? sales.analysisSnapshot?.finishedAt : null}
                     requestable={sales.analysis_requestable === true}
                     requestedAt={sales.analysis_requested_at}
                     onRequest={() => {

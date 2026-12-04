@@ -585,7 +585,7 @@ export default function ConfiguracoesPage() {
             const result = await response.json() as { enabled?: boolean; error?: string };
             if (!response.ok) {
                 if (response.status === 403) {
-                    void useSalesStore.getState().refreshUsage(restaurant.id);
+                    void useSalesStore.getState().refreshPlus(restaurant.id);
                     setDarkThemeSalesOpen(true);
                 }
                 throw new Error(result.error || "Não foi possível salvar o tema.");
@@ -907,7 +907,7 @@ export default function ConfiguracoesPage() {
                 onPaid={() => {
                     setPdfSalesOpen(false);
                     setDarkThemeSalesOpen(false);
-                    return useSalesStore.getState().refreshUsage(restaurant.id);
+                    return useSalesStore.getState().refreshPlus(restaurant.id);
                 }}
             />}
             {toast && (

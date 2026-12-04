@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "./creationStore";
+import { readPanelHours, updatePanelHours } from "./panelHoursCache";
 import type { aiAccess } from "@/lib/ia-vendas/access";
 import type { Action, Message, Data } from "@/lib/ia-vendas/types";
 async function headers(json = true) {
@@ -27,14 +28,15 @@ export async function recordAnalysisView(restaurant: string, analysisId: string)
 }
 
 let version = 0;
-let usageVersion = 0;
-let usageCheckedAt = 0;
-let pendingUsage: { restaurant: string; promise: Promise<void> } | null = null;
-const USAGE_CACHE_MS = 60_000;
+const pendingPlus = new Map<string, { promise: Promise<void>; afterChange: boolean }>();
+const pendingAnalysis = new Map<string, Promise<void>>();
 type State = {
   access: Awaited<ReturnType<typeof aiAccess>> | null;
-  usageAccess: { restaurant_id: string; access: Awaited<ReturnType<typeof aiAccess>>; latest_analysis_finished_at: string | null } | null;
-  refreshUsage: (restaurant: string, force?: boolean) => Promise<void>;
+  usageAccess: { restaurant_id: string; access: Awaited<ReturnType<typeof aiAccess>> } | null;
+  analysisSnapshot: { restaurantId: string; finishedAt: string | null; checkedAt: number } | null;
+  refreshPlus: (restaurant: string, afterChange?: boolean) => Promise<void>;
+  refreshAnalysis: (restaurant: string) => Promise<void>;
+  analysisMode: boolean;
   upgradeRequired: boolean;
   clearUpgrade: () => void;
   restaurant_id: string | null;
@@ -60,6 +62,7 @@ type State = {
     restaurant?: string | null,
     conversation?: string,
     older?: boolean,
+    analysisMode?: boolean,
   ) => Promise<void>;
   send: (
     text: string,
@@ -74,25 +77,36 @@ type State = {
 export const useSalesStore = create<State>((set, get) => ({
   access: null,
   usageAccess: null,
-  refreshUsage: (restaurant, force = true) => {
-    if (!force) {
-      if (pendingUsage?.restaurant === restaurant) return pendingUsage.promise;
-      if (get().usageAccess?.restaurant_id === restaurant && Date.now() - usageCheckedAt < USAGE_CACHE_MS) return Promise.resolve();
-    }
-    const request = ++usageVersion;
+  analysisSnapshot: null,
+  analysisMode: false,
+  refreshPlus: (restaurant, afterChange = false) => {
+    const pending = pendingPlus.get(restaurant);
+    // A confirmed payment or period boundary must not reuse a request started before it.
+    if (pending && (!afterChange || pending.afterChange)) return pending.promise;
     const checkedAt = Date.now();
-    const promise = (async () => {
-      try {
-        const data = await api(`/api/ia-vendas?usage_only=1&restaurant_id=${encodeURIComponent(restaurant)}`);
-        if (request === usageVersion && typeof data?.access?.plus === "boolean") {
-          usageCheckedAt = Date.now();
-          useCreationStore.getState().rememberPlus(restaurant, data.access.plus, checkedAt);
-          set({ usageAccess: { restaurant_id: restaurant, access: data.access, latest_analysis_finished_at: data.latest_analysis_finished_at ?? null } });
-        }
-      } catch { /* Preserve the last known usage on transient network failures. */ }
-      finally { if (pendingUsage?.promise === promise) pendingUsage = null; }
-    })();
-    pendingUsage = { restaurant, promise };
+    const promise = api(`/api/ia-vendas?plus_only=1&restaurant_id=${encodeURIComponent(restaurant)}`)
+      .then(data => {
+        if (pendingPlus.get(restaurant)?.promise === promise && typeof data?.active === "boolean")
+          useCreationStore.getState().rememberPlus(restaurant, data.active, checkedAt, data.periodEndsAt ?? null);
+      }).catch(() => { /* Keep the last verified presentation snapshot. */ })
+      .finally(() => {
+        if (pendingPlus.get(restaurant)?.promise === promise) pendingPlus.delete(restaurant);
+      });
+    pendingPlus.set(restaurant, { promise, afterChange });
+    return promise;
+  },
+  refreshAnalysis: (restaurant) => {
+    const pending = pendingAnalysis.get(restaurant);
+    if (pending) return pending;
+    const checkedAt = Date.now();
+    const promise = api(`/api/ia-vendas?analysis_only=1&restaurant_id=${encodeURIComponent(restaurant)}`)
+      .then(data => {
+        if (useCreationStore.getState().restaurantId !== restaurant) return;
+        set(state => state.analysisSnapshot?.restaurantId === restaurant && state.analysisSnapshot.checkedAt > checkedAt
+          ? state : { analysisSnapshot: { restaurantId: restaurant, finishedAt: data.latest_analysis_finished_at ?? null, checkedAt } });
+      }).catch(() => { /* Keep the previous completion timestamp. */ })
+      .finally(() => pendingAnalysis.delete(restaurant));
+    pendingAnalysis.set(restaurant, promise);
     return promise;
   },
   upgradeRequired: false,
@@ -117,12 +131,13 @@ export const useSalesStore = create<State>((set, get) => ({
   status: "",
   error: null,
   clearError: () => set({ error: null }),
-  load: async (restaurant, conversation, older = false) => {
+  load: async (restaurant, conversation, older = false, analysisMode = get().analysisMode) => {
     const request = ++version,
       previous = get();
     const checkedAt = Date.now();
     set({
       loading: true,
+      analysisMode,
       error: null,
       ...(restaurant && restaurant !== previous.restaurant_id
         ? {
@@ -144,6 +159,7 @@ export const useSalesStore = create<State>((set, get) => ({
     });
     try {
       const params = new URLSearchParams();
+      if (analysisMode) params.set("surface", "analysis");
       const rest = restaurant || previous.restaurant_id;
       if (rest) params.set("restaurant_id", rest);
       const id =
@@ -154,13 +170,15 @@ export const useSalesStore = create<State>((set, get) => ({
         params.set("before", previous.messages[0].created_at);
       const data = await api(`/api/ia-vendas?${params}`);
       if (request === version) {
-        usageVersion += 1;
-        usageCheckedAt = Date.now();
-        if (typeof data.access?.plus === "boolean") useCreationStore.getState().rememberPlus(data.restaurant_id, data.access.plus, checkedAt);
+        const plus = data.plus ?? data.access?.plus;
+        if (typeof plus === "boolean") useCreationStore.getState().rememberPlus(data.restaurant_id, plus, checkedAt);
+        const previousAnalysis = get().analysisSnapshot;
         set({
           ...data,
           conversation_limit: data.conversation_limit ?? null,
-          usageAccess: { restaurant_id: data.restaurant_id, access: data.access, latest_analysis_finished_at: data.latest_analysis_finished_at ?? null },
+          usageAccess: data.access ? { restaurant_id: data.restaurant_id, access: data.access } : null,
+          analysisSnapshot: previousAnalysis && previousAnalysis.restaurantId === data.restaurant_id && previousAnalysis.checkedAt > checkedAt
+            ? previousAnalysis : { restaurantId: data.restaurant_id, finishedAt: data.latest_analysis_finished_at ?? null, checkedAt },
           messages: older
             ? [...data.messages, ...previous.messages]
             : data.messages,
@@ -290,6 +308,12 @@ export const useSalesStore = create<State>((set, get) => ({
           command,
           ...extra,
         });
+      // An approved or reverted hours proposal is the only AI action that needs a new hours snapshot.
+      if (current.restaurant_id && (command === "apply" || command === "undo") && data.results?.some((result: Data) => result.ok && current.actions.find(action => action.id === result.id)?.operations?.some((op, index) =>
+        (extra.operation_index === undefined || extra.operation_index === index) && (Object.hasOwn(op.values, "availability_json") || Object.hasOwn(op.values, "is_closed"))))) {
+        const id = current.restaurant_id;
+        try { updatePanelHours(id, await readPanelHours(id, true)); } catch { /* A failed refresh does not undo a confirmed action. */ }
+      }
       const nextConversation =
         command === "create_conversation"
           ? data.id

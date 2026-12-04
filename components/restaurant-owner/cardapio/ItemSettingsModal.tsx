@@ -131,7 +131,7 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
             contextMessage="Com o iMenu Plus, você pode adicionar mais de uma foto e um vídeo aos itens do cardápio."
             onPaid={async () => {
                 setPlusSalesOpen(false);
-                await useSalesStore.getState().refreshUsage(restaurantId);
+                await useSalesStore.getState().refreshPlus(restaurantId);
             }}
         />}
     </>;

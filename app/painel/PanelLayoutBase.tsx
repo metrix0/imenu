@@ -20,7 +20,7 @@ import { ensureOwnerPushSubscription, readStoredDeviceToken } from "@/lib/push/c
 import { supabase } from "@/lib/database/supabaseClient";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
-import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, PANEL_HOURS_FRESH_MS, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
+import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, releasePanelHours, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
 import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, Power as LucidePower, CircleHelp as LucideCircleHelp, PauseCircle as LucidePauseCircle } from "lucide-react";
 
 type ScreenWakeLockSentinel = {
@@ -80,10 +80,10 @@ export default function PainelLayout({
     const pathname = usePathname();
     const router = useRouter();
     const restaurantId = useCreationStore(state => state.restaurantId);
-    const restaurantSlug = useCreationStore(state => state.restaurantSlug);
     const onboardingCompletion = useCreationStore(state => state.onboardingCompletion);
-    const refreshUsage = useSalesStore(state => state.refreshUsage);
-    const usageAccess = useSalesStore(state => state.usageAccess);
+    const refreshPlus = useSalesStore(state => state.refreshPlus);
+    const refreshAnalysis = useSalesStore(state => state.refreshAnalysis);
+    const analysisSnapshot = useSalesStore(state => state.analysisSnapshot);
     const plusSnapshot = useCreationStore(state => state.plusSnapshot);
     const supportButtonRef = useRef<SupportButtonRef>(null);
     const productPageViewRef = useRef<string | null>(null);
@@ -107,8 +107,8 @@ export default function PainelLayout({
             ? { ...onboardingCompletion, expiresAt: Date.parse(onboardingCompletion.completedAt) + MENU_SHORTCUT_DURATION }
             : null;
     const menuShortcutExpiresAt = menuShortcut?.expiresAt ?? 0;
-    const restaurantUsageAccess = usageAccess?.restaurant_id === targetRestaurantId ? usageAccess : null;
-    const finishedAnalysisAt = restaurantUsageAccess?.latest_analysis_finished_at ?? null;
+    const finishedAnalysisAt = analysisSnapshot?.restaurantId === targetRestaurantId ? analysisSnapshot?.finishedAt ?? null : null;
+    const plusDeadline = plusSnapshot?.restaurantId === targetRestaurantId && plusSnapshot?.active ? plusSnapshot.periodEndsAt : null;
 
     useEffect(() => {
         const finished = finishedAnalysisAt ? Date.parse(finishedAnalysisAt) : NaN;
@@ -169,18 +169,39 @@ export default function PainelLayout({
 
     useEffect(() => {
         if (!targetRestaurantId || isChecking) return;
-        const refresh = () => { if (document.visibilityState === "visible") void refreshUsage(targetRestaurantId, false); };
-        const activated = () => { void refreshUsage(targetRestaurantId); };
-        refresh();
-        const interval = window.setInterval(refresh, 60_000);
-        window.addEventListener("focus", refresh);
-        window.addEventListener("imenu:ia-plus-activated", activated);
-        return () => {
-            window.clearInterval(interval);
-            window.removeEventListener("focus", refresh);
-            window.removeEventListener("imenu:ia-plus-activated", activated);
+        const activated = (event: Event) => {
+            const id = (event as CustomEvent<{ restaurantId?: string }>).detail?.restaurantId;
+            if (!id || id === targetRestaurantId) void refreshPlus(targetRestaurantId, true);
         };
-    }, [targetRestaurantId, pathname, isChecking, refreshUsage]);
+        void refreshPlus(targetRestaurantId);
+        window.addEventListener("imenu:ia-plus-activated", activated);
+        return () => window.removeEventListener("imenu:ia-plus-activated", activated);
+    }, [targetRestaurantId, isChecking, refreshPlus]);
+
+    useEffect(() => {
+        if (!targetRestaurantId || isChecking || !plusDeadline) return;
+        const deadline = Date.parse(plusDeadline);
+        if (!Number.isFinite(deadline) || deadline <= Date.now()) return;
+        let timer: number;
+        const check = () => {
+            const remaining = deadline - Date.now();
+            if (remaining <= 0) { void refreshPlus(targetRestaurantId, true); return; }
+            // Long billing periods exceed the browser's maximum timeout.
+            timer = window.setTimeout(check, Math.min(remaining, 2_147_483_647));
+        };
+        check();
+        return () => window.clearTimeout(timer);
+    }, [targetRestaurantId, isChecking, plusDeadline, refreshPlus]);
+
+    useEffect(() => {
+        if (!targetRestaurantId || isChecking) return;
+        const refresh = () => {
+            if (document.visibilityState === "visible") void refreshAnalysis(targetRestaurantId);
+        };
+        void refreshAnalysis(targetRestaurantId);
+        window.addEventListener("focus", refresh);
+        return () => window.removeEventListener("focus", refresh);
+    }, [targetRestaurantId, isChecking, refreshAnalysis]);
 
     useEffect(() => {
         const wakeLock = (
@@ -244,9 +265,8 @@ export default function PainelLayout({
         if (!targetRestaurantId) return;
         let active = true;
         const refresh = () => {
-            if (document.visibilityState !== "visible") return;
             const version = storeChangeVersion.current;
-            void readPanelHours(targetRestaurantId).then(data => {
+            void readPanelHours(targetRestaurantId, true).then(data => {
                 if (!active) return;
                 setAvailability(data.availability_json);
                 if (version === storeChangeVersion.current) setStoreOverride(data);
@@ -255,23 +275,30 @@ export default function PainelLayout({
                 setSavedMenuShortcut(data.first_time === false && slug && expiresAt > Date.now()
                     ? { restaurantId: targetRestaurantId, slug, expiresAt }
                     : null);
-            }).catch(() => { /* Keep last known status; retry on focus or interval. */ });
+            }).catch(() => { /* Keep last known status; a new panel mount retries. */ });
         };
         const changed = (event: Event) => {
             const { restaurantId: id, patch } = (event as CustomEvent<{ restaurantId: string; patch: Partial<PanelHours> }>).detail;
-            if (id === targetRestaurantId && "availability_json" in patch) setAvailability(patch.availability_json ?? null);
+            if (id !== targetRestaurantId) return;
+            if ("availability_json" in patch) setAvailability(patch.availability_json ?? null);
+            if ("is_closed" in patch || "manual_open_until" in patch || "paused_at" in patch) {
+                setStoreOverride(current => ({
+                    is_closed: current?.is_closed ?? null,
+                    manual_open_until: current?.manual_open_until ?? null,
+                    paused_at: current?.paused_at ?? null,
+                    ...patch,
+                }));
+            }
+            setScheduleNow(new Date());
         };
         refresh();
-        const interval = window.setInterval(refresh, PANEL_HOURS_FRESH_MS);
-        window.addEventListener("focus", refresh);
         window.addEventListener(PANEL_HOURS_CHANGED, changed);
         return () => {
             active = false;
-            window.clearInterval(interval);
-            window.removeEventListener("focus", refresh);
             window.removeEventListener(PANEL_HOURS_CHANGED, changed);
+            releasePanelHours(targetRestaurantId);
         };
-    }, [targetRestaurantId, restaurantSlug, pathname]);
+    }, [targetRestaurantId]);
 
     useEffect(() => {
         const update = () => setScheduleNow(new Date());
@@ -518,7 +545,7 @@ export default function PainelLayout({
                 menuItems={menuItems}
                 onNavigate={trackPanelTabOpen}
                 collapsePath="/painel/assistente-ia"
-                hasPlus={plusSnapshot?.restaurantId === targetRestaurantId ? plusSnapshot.active : restaurantUsageAccess?.access?.plus === true}
+                hasPlus={plusSnapshot?.restaurantId === targetRestaurantId && plusSnapshot?.active === true}
                 footerAction={{ label: "Ajuda", icon: LucideCircleHelp, onClick: () => supportButtonRef.current?.open() }}
                 status={storeStatusButton(true)}
                 collapsedStatus={

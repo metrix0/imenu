@@ -1,4 +1,4 @@
-import { readPanelHours, updatePanelHours, PANEL_HOURS_FRESH_MS } from "./panelHoursCache";
+import { readPanelHours, updatePanelHours, releasePanelHours } from "./panelHoursCache";
 import { supabase } from "@/lib/database/supabaseClient";
 
 jest.mock("@/lib/database/supabaseClient", () => ({ supabase: { from: jest.fn() } }));
@@ -9,14 +9,19 @@ function respond(result: Promise<any>) {
 }
 beforeEach(() => { from.mockReset(); jest.useFakeTimers(); jest.setSystemTime(new Date("2026-12-04T12:00:00Z")); });
 afterEach(() => jest.useRealTimers());
-test("shares concurrent and fresh requests; refreshes when expired", async () => {
+test("shares concurrent and cached requests; only refreshes when explicitly requested", async () => {
     respond(Promise.resolve({ data: row, error: null }));
     await Promise.all([readPanelHours("a"), readPanelHours("a")]);
     await readPanelHours("a");
     expect(from).toHaveBeenCalledTimes(1);
-    jest.advanceTimersByTime(PANEL_HOURS_FRESH_MS);
+    jest.advanceTimersByTime(60 * 60 * 1000);
     await readPanelHours("a");
+    expect(from).toHaveBeenCalledTimes(1);
+    await readPanelHours("a", true);
     expect(from).toHaveBeenCalledTimes(2);
+    releasePanelHours("a");
+    await readPanelHours("a");
+    expect(from).toHaveBeenCalledTimes(3);
 });
 test("saved fields override a pending stale response and remain cached", async () => {
     let finish!: (result: any) => void;

@@ -3,7 +3,6 @@
 import { supabase } from "@/lib/database/supabaseClient";
 import type { Availability } from "@/components/restaurant-owner/configuracoes/WeeklyScheduleClick";
 
-export const PANEL_HOURS_FRESH_MS = 30_000;
 export const PANEL_HOURS_CHANGED = "imenu:panel-hours-changed";
 
 export type PanelHours = {
@@ -20,7 +19,6 @@ export type PanelHours = {
 
 type Entry = {
     value?: PanelHours;
-    checkedAt: number;
     pending?: Promise<PanelHours>;
     changes: Partial<PanelHours>;
 };
@@ -28,14 +26,14 @@ type Entry = {
 // Memory only, isolated by restaurant. Failed reads are never cached.
 const entries = new Map<string, Entry>();
 
-export function readPanelHours(id: string): Promise<PanelHours> {
+export function readPanelHours(id: string, refresh = false): Promise<PanelHours> {
     let entry = entries.get(id);
     if (!entry) {
-        entry = { checkedAt: 0, changes: {} };
+        entry = { changes: {} };
         entries.set(id, entry);
     }
     if (entry.pending) return entry.pending;
-    if (entry.value && Date.now() - entry.checkedAt < PANEL_HOURS_FRESH_MS) {
+    if (entry.value && !refresh) {
         return Promise.resolve(entry.value);
     }
     const current = entry;
@@ -47,13 +45,19 @@ export function readPanelHours(id: string): Promise<PanelHours> {
             if (error || !data) throw error ?? new Error("Restaurante não encontrado.");
             // A confirmed save made during this read must win over its stale response.
             current.value = { ...data, ...current.changes } as PanelHours;
-            current.checkedAt = Date.now();
             return current.value;
         }).finally(() => {
             current.pending = undefined;
             current.changes = {};
         });
     return current.pending;
+}
+
+/** Drop a completed panel's snapshot; concurrent reads remain coalesced. */
+export function releasePanelHours(id: string) {
+    const entry = entries.get(id);
+    if (entry && !entry.pending) entries.delete(id);
+    else if (entry) entry.value = undefined;
 }
 
 export function updatePanelHours(id: string, patch: Partial<PanelHours>) {
