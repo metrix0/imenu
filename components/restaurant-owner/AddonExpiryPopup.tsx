@@ -177,7 +177,7 @@ export default function AddonExpiryPopup() {
                             ? `Seu ${notices[0]?.productName} vence hoje`
                             : `${notices.length} adicionais vencem hoje`}
                     </h2>
-                    <p className="mt-2 max-w-md text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
+                    <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                         {canceledCard && !prepaidPix
                             ? "Sua assinatura foi cancelada. Renove para continuar usando seus recursos."
                             : "O Pix não renova automaticamente. Renove hoje para manter seus benefícios."}
@@ -201,7 +201,7 @@ export default function AddonExpiryPopup() {
                         </h3>
                         <div className="grid gap-5 sm:grid-cols-2 sm:gap-7">
                             <div>
-                                <p className="mb-3 text-xs panel-type-xs font-semibold text-gray-500 panel-text-secondary">Recursos principais</p>
+                                <p className="mb-3 text-xs panel-type-xs font-semibold text-gray-500 panel-text-secondary">{benefits.length} Recursos principais</p>
                                 <ul className="grid gap-3 text-sm panel-type-sm leading-5 text-gray-800 panel-text-primary">
                                     {benefits.map(({ id, title, icon: Icon }) => (
                                         <li key={id} className="flex items-start gap-3">
@@ -217,7 +217,7 @@ export default function AddonExpiryPopup() {
                                 </ul>
                             </div>
                             <div className="border-t border-gray-200 panel-border-standard pt-4 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
-                                <p className="mb-3 text-xs panel-type-xs font-semibold text-gray-500 panel-text-secondary">Bônus inclusos</p>
+                                <p className="mb-3 text-xs panel-type-xs font-semibold text-gray-500 panel-text-secondary">{bonuses.length} Bônus inclusos</p>
                                 <ul className="grid gap-3 text-sm panel-type-sm leading-5 text-gray-800 panel-text-primary">
                                     {bonuses.map(({ id, title, icon: Icon }) => (
                                         <li key={id} className="flex items-start gap-3">
