@@ -1,5 +1,6 @@
 "use client";
 
+import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import { useState } from "react";
 import AnalyticsDashboard from "@/components/restaurant-owner/exibicoes/AnalyticsDashboard";
@@ -42,6 +43,7 @@ export default function AnalyticsPageContent() {
                 </div>
             </div>
 </PageHeader>
+            <PanelFeatureCallout feature="vendas-ia" />
             <AnalyticsDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
             <section className="pt-2">
                 <div className="mb-4">
