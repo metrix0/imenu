@@ -26,3 +26,7 @@ test("lists card renewal failures separately from expiry variants", () => {
         }),
     ]);
 });
+
+test.each(["plus-activation", "plus-feedback", "congratulations"])("shows a single-event limit for %s without imposing a daily cap", id => {
+    expect(AUTOMATED_BLASTS.find(row => row.id === id)).toMatchObject({ limit: null, limitLabel: "1" });
+});

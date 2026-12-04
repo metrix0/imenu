@@ -27,7 +27,7 @@ const empty = <T,>(): PageData<T> => ({ rows: [], total: 0, page: 0, pageCount: 
 const compactButton = "!min-h-8 !px-3 !py-1.5 whitespace-nowrap";
 const automationGroups = [
     { id: "recovery", label: "Recuperação e ativação", sender: "blast", description: `Limite: ${RECOVERY_DAILY_LIMIT}/dia. Intervalo: ${RECOVERY_COOLDOWN_DAYS} dias` },
-    { id: "plus-lifecycle", label: "iMenu Plus", sender: "both", description: "Limite: ∞" },
+    { id: "plus-lifecycle", label: "iMenu Plus", sender: "both", description: "Limite: Individual" },
     { id: "plus", label: "Conversão iMenu Plus", sender: "support", description: "Limite: ∞. Intervalo: Individual" },
     { id: "payouts", label: "Repasses", sender: "blast", description: "Limite: ∞" },
     { id: "support", label: "Suporte", sender: "support", description: `Limite: ${SUPPORT_FOLLOWUP_LIMIT_LABEL}` },
