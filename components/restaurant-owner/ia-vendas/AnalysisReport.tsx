@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { CircleHelp, ClipboardList, History, MessageSquare, Rocket, Sparkles, Target } from "lucide-react";
+import { CircleHelp, ClipboardList, History, MessageSquare, RefreshCw, Rocket, Sparkles, Target } from "lucide-react";
 import Tooltip from "@/components/ui/Tooltip";
 import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import Button from "@/components/ui/Button";
@@ -43,12 +43,14 @@ export default function AnalysisReport({
   const lastFinished = Math.max(0, ...[latestFinishedAt, ...analyses.map(a => a.finished_at || a.created_at), selected?.finished_at || selected?.created_at].map(value => value ? Date.parse(value) || 0 : 0));
   const cooldownUntil = lastFinished ? lastFinished + REQUEST_COOLDOWN_MS : 0;
   const coolingDown = now < cooldownUntil;
+  const remainingDays = Math.max(0, Math.ceil((cooldownUntil - now) / 86400000));
   const pendingAnalysis = generating || !!requestedAt;
   useEffect(() => {
     if (!coolingDown) return;
-    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(1, cooldownUntil - Date.now()));
+    const nextChange = cooldownUntil - (remainingDays - 1) * 86400000;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(1, nextChange - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [coolingDown, cooldownUntil]);
+  }, [coolingDown, cooldownUntil, remainingDays]);
   const paperRef = useRef<HTMLDivElement>(null);
   const structuredContentRef = useRef<HTMLDivElement>(null);
 
@@ -116,7 +118,7 @@ export default function AnalysisReport({
       <div className={styles.report}>
         <header className="panel-page-heading mb-8">
           <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">Análise de vendas</h1>
-          <p className="mt-1 text-gray-500 panel-text-secondary 2xl:mt-2 2xl:text-lg">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
+          <p className="mt-1 text-gray-500 panel-text-secondary 2xl:mt-2 2xl:text-lg">Encontre oportunidades para vender e aplique automaticamente com IA.{!locked && " Análises automáticas a cada 28 dias."}</p>
         </header>
 
         {locked ? (
@@ -254,21 +256,21 @@ export default function AnalysisReport({
       <header className="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-8">
         <div>
           <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">Análise de vendas</h1>
-          <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
+          <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">Encontre oportunidades para vender e aplique automaticamente com IA.{!locked && " Análises automáticas a cada 28 dias."}</p>
         </div>
         <div className="panel-page-actions flex w-full min-w-0 flex-wrap items-center gap-2 sm:gap-3 xl:w-auto">
+          {!locked && <Tooltip text={!pendingAnalysis && coolingDown ? `Disponível em ${remainingDays} ${remainingDays === 1 ? "dia" : "dias"} (a cada 7 dias)` : ""} showOnClick>
+            <Button variant="secondary" type="button" className="whitespace-nowrap" disabled={disabled || !requestable || coolingDown || pendingAnalysis}
+              leftIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={onRequest}>
+              {pendingAnalysis ? "Análise em andamento..." : "Solicitar nova análise"}
+            </Button>
+          </Tooltip>}
           <div className="min-w-0 flex-1 sm:flex-none sm:w-[230px]">
             <Dropdown aria-label="Histórico de análises" value={selected.id} disabled={disabled}
               onChange={(e) => onSelect(e.target.value)} options={(analyses.length ? analyses : [selected]).map(a => ({
                 value: a.id, label: analysisLabel(a),
               }))} />
           </div>
-          {!locked && <Tooltip text={!pendingAnalysis && coolingDown ? `Disponível em ${analysisDate(new Date(cooldownUntil).toISOString())}` : ""} showOnClick>
-            <Button variant="secondary" type="button" className="whitespace-nowrap" disabled={disabled || !requestable || coolingDown || pendingAnalysis}
-              title={!pendingAnalysis && coolingDown ? `Disponível em ${analysisDate(new Date(cooldownUntil).toISOString())}` : undefined} onClick={onRequest}>
-              {pendingAnalysis ? "Análise em andamento..." : "Solicitar nova análise"}
-            </Button>
-          </Tooltip>}
           <Button variant="secondary" aria-label="Histórico de ações" title="Histórico de ações" onClick={onHistory}><History size={16} /></Button>
         </div>
       </header>
