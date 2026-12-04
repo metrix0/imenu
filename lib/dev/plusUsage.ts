@@ -8,10 +8,10 @@ export type UsageRow = { id: string; name: string; activated_at: string | null; 
     & Record<Feature, number | null>
     & { marketing_ready: boolean; bot_ready: boolean; notifications_ready: boolean; sales_views: number; sales_messages: number; sales_applied: number };
 
-export const usageSql = `
+const activeUsageSource = `
 WITH plus AS (
     SELECT DISTINCT ON (a.restaurant_id) a.restaurant_id, a.activated_at, r.name,
-        r.dark_menu_enabled,
+        r.dark_menu_enabled, NOW() AS usage_end, NOW() - INTERVAL '48 hours' AS bot_usage_start,
         GREATEST(NOW() - INTERVAL '30 days', COALESCE(a.activated_at, NOW() - INTERVAL '30 days')) AS usage_start
     FROM public.restaurant_addons a
     JOIN public.restaurants r ON r.id = a.restaurant_id
@@ -22,8 +22,11 @@ WITH plus AS (
       AND LOWER(SPLIT_PART(TRIM(owner_account.email), '@', 2)) NOT IN ('johnvitor.com', 'imenuapp.com.br')
       AND (a.status = 'active' OR (a.status IN ('canceled', 'past_due') AND a.current_period_ends_at > NOW()))
     ORDER BY a.restaurant_id, a.activated_at DESC NULLS LAST, a.id DESC
-)
-SELECT p.restaurant_id::text AS id, p.name, p.activated_at,
+)`;
+
+export function buildPlusUsageSql(source = activeUsageSource, extraColumns = "") {
+    return `${source}
+SELECT p.restaurant_id::text AS id, p.name, p.activated_at, ${extraColumns}
     COALESCE(o.gmv, 0) AS gmv, COALESCE(o.previous_gmv, 0) AS previous_gmv,
     COALESCE(w.marketing, 0)::int AS marketing,
     COALESCE(w.bot, 0)::int AS whatsapp_ai,
@@ -47,19 +50,19 @@ FROM plus p
 LEFT JOIN public.whatsapp_bot_settings ws ON ws.restaurant_id = p.restaurant_id
 LEFT JOIN public.whatsapp_connections wc ON wc.restaurant_id = p.restaurant_id
 LEFT JOIN LATERAL (
-    SELECT SUM(total_cents) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days') AS gmv,
-        SUM(total_cents) FILTER (WHERE created_at < NOW() - INTERVAL '30 days') AS previous_gmv
+    SELECT SUM(total_cents) FILTER (WHERE created_at >= p.usage_end - INTERVAL '30 days') AS gmv,
+        SUM(total_cents) FILTER (WHERE created_at < p.usage_end - INTERVAL '30 days') AS previous_gmv
     FROM public.orders WHERE restaurant_id = p.restaurant_id
-      AND created_at >= NOW() - INTERVAL '60 days' AND created_at < NOW()
+      AND created_at >= p.usage_end - INTERVAL '60 days' AND created_at < p.usage_end
       AND status IS DISTINCT FROM 'canceled' AND status IS DISTINCT FROM 'pending_online_payment'
 ) o ON TRUE
 LEFT JOIN LATERAL (
     SELECT COUNT(*) FILTER (WHERE automation_type IN ('cart','habit','reactivation')) AS marketing,
-        COUNT(*) FILTER (WHERE dedupe_key LIKE '%:ai' AND COALESCE(sent_at, updated_at, created_at) >= NOW() - INTERVAL '48 hours') AS bot,
+        COUNT(*) FILTER (WHERE dedupe_key LIKE '%:ai' AND COALESCE(sent_at, updated_at, created_at) >= p.bot_usage_start) AS bot,
         COUNT(*) FILTER (WHERE dedupe_key LIKE 'order:%:ready' OR dedupe_key LIKE 'order:%:arrival') AS notifications
     FROM public.whatsapp_outbound_messages WHERE restaurant_id = p.restaurant_id
       AND status = 'sent' AND COALESCE(sent_at, updated_at, created_at) >= p.usage_start
-      AND COALESCE(sent_at, updated_at, created_at) < NOW()
+      AND COALESCE(sent_at, updated_at, created_at) < p.usage_end
 ) w ON TRUE
 LEFT JOIN LATERAL (
     SELECT COUNT(*) FILTER (WHERE c.kind = 'chat') AS assistant,
@@ -70,7 +73,7 @@ LEFT JOIN LATERAL (
                 AND generated.result->>'user_message_id' = m.id::text)) AS sales
     FROM public.ia_vendas_messages m JOIN public.ia_vendas_conversations c ON c.id = m.conversation_id
     WHERE m.restaurant_id = p.restaurant_id AND m.role = 'user'
-      AND m.created_at >= p.usage_start AND m.created_at < NOW()
+      AND m.created_at >= p.usage_start AND m.created_at < p.usage_end
 ) m ON TRUE
 LEFT JOIN LATERAL (
     SELECT COUNT(*) AS views FROM public.ia_vendas_runs run
@@ -79,20 +82,23 @@ LEFT JOIN LATERAL (
       AND run.result->'report'->>'status' = 'complete'
       AND CASE WHEN jsonb_typeof(run.result->'last_viewed_at_ms') = 'number'
           THEN (run.result->>'last_viewed_at_ms')::numeric >= EXTRACT(EPOCH FROM p.usage_start) * 1000
-               AND (run.result->>'last_viewed_at_ms')::numeric < EXTRACT(EPOCH FROM NOW()) * 1000
+               AND (run.result->>'last_viewed_at_ms')::numeric < EXTRACT(EPOCH FROM p.usage_end) * 1000
           ELSE false END
 ) v ON TRUE
 LEFT JOIN LATERAL (
     SELECT COUNT(*) AS applied FROM public.ia_vendas_actions action
     JOIN public.ia_vendas_conversations c ON c.id = action.conversation_id
     WHERE action.restaurant_id = p.restaurant_id AND c.kind = 'analysis'
-      AND action.applied_at >= p.usage_start AND action.applied_at < NOW()
+      AND action.applied_at >= p.usage_start AND action.applied_at < p.usage_end
 ) ap ON TRUE
 LEFT JOIN LATERAL (
     SELECT COUNT(*) AS notes FROM public.nfce_documents
     WHERE restaurant_id = p.restaurant_id AND environment = 1 AND status = 'authorized'
-      AND issued_at >= p.usage_start AND issued_at < NOW()
+      AND issued_at >= p.usage_start AND issued_at < p.usage_end
 ) f ON TRUE
 ORDER BY p.restaurant_id
 `;
+}
+
+export const usageSql = buildPlusUsageSql();
 

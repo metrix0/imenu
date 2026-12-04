@@ -4,13 +4,14 @@ import { CHURN_BLAST_AUTOMATIONS, ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "@/lib/dev/plusFeedbackBlast";
 import { query } from "@/lib/database/sql";
 import { normalizeBlastPhone } from "@/lib/services/supportBlast";
-import { PLUS_EXPIRY_REMINDER_BOUNDS, PLUS_EXPIRY_REMINDER_EVENTS, RECOVERY_CUTOFF } from "./plusChurn";
+import { getPlusChurnRecoveryCandidates, RECOVERY_CUTOFF } from "./plusChurn";
 
 type NewlyAbandoned = {
     account_id: string;
     restaurant_name: string;
     owner_phone: string | null;
     has_plus?: boolean;
+    message?: string;
 };
 
 type FirstMonthCandidate = {
@@ -170,16 +171,7 @@ export async function getRecoveryPlan(day: string) {
     );
 
     const [plusChurnCandidates, singleDayCandidates, noOrderCandidates] = await Promise.all([
-        query<NewlyAbandoned>(`WITH churn_bounds AS (${PLUS_EXPIRY_REMINDER_BOUNDS})
-        SELECT COALESCE(r.user_id, r.id)::text AS account_id,
-               COALESCE(NULLIF(BTRIM(r.name), ''), 'Restaurante') AS restaurant_name,
-               COALESCE(
-                   NULLIF(regexp_replace(COALESCE(r.phone, ''), '[^0-9]', '', 'g'), ''),
-                   NULLIF(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g'), '')
-               ) AS owner_phone
-        FROM (${PLUS_EXPIRY_REMINDER_EVENTS}) churn
-        JOIN restaurants r ON r.id = churn.restaurant_id
-        LEFT JOIN auth.users u ON u.id = r.user_id`),
+        getPlusChurnRecoveryCandidates().then(rows => ({ rows })),
         query<NewlyAbandoned>(`WITH clock AS (
 SELECT ${RECOVERY_CUTOFF} AS as_of
 ), per_restaurant AS (
@@ -275,7 +267,7 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
         if (!phone || seenAccounts.has(accountKey) || uniquePhones.has(phoneKey)) return [];
         seenAccounts.add(accountKey);
         uniquePhones.add(phoneKey);
-        return [{ kind: row.kind, accountId: row.account_id, phone, message: row.template.replaceAll("{{Nome Restaurante}}", row.restaurant_name) }];
+        return [{ kind: row.kind, accountId: row.account_id, phone, message: row.message ?? row.template.replaceAll("{{Nome Restaurante}}", row.restaurant_name) }];
     });
     if (!recipients.length) {
         return { plans, eligible, recipients, sendable: [] };

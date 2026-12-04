@@ -28,17 +28,25 @@ const emojis: Record<string, string> = {
     menu_media: "📸", automatic_upsell: "🛒", order_notifications: "💬", dark_menu: "🌙",
 };
 
-export function buildPlusActivationMessage(usage: Partial<Record<typeof measuredFeatures[number], number | null>>): string | null {
+type FeatureUsage = Partial<Record<typeof measuredFeatures[number], number | null>>;
+
+export function getUnusedPlusFeatureBlocks(usage: FeatureUsage): string[] {
+    return [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES].filter(feature => !excluded.has(feature.id) &&
+        measuredFeatures.includes(feature.id as typeof measuredFeatures[number]) &&
+        usage[feature.id as typeof measuredFeatures[number]] != null &&
+        Number(usage[feature.id as typeof measuredFeatures[number]]) === 0).slice(0, 2).map(feature =>
+        `${emojis[feature.id] || "✅"} *${feature.title}*\n${feature.description}`);
+}
+
+export function buildPlusActivationMessage(usage: FeatureUsage): string | null {
     const features = [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES];
     const applicable = features.filter(feature => measuredFeatures.includes(feature.id as typeof measuredFeatures[number]) &&
         usage[feature.id as typeof measuredFeatures[number]] != null);
     const used = applicable.filter(feature => Number(usage[feature.id as typeof measuredFeatures[number]]) > 0);
     if (!applicable.length || used.length * 2 >= applicable.length) return null;
-    const unused = applicable.filter(feature => !excluded.has(feature.id) &&
-        Number(usage[feature.id as typeof measuredFeatures[number]]) === 0).slice(0, 2);
+    const unused = getUnusedPlusFeatureBlocks(usage);
     if (unused.length !== 2) return null;
-    return PLUS_ACTIVATION_MESSAGE.replace("{{Recursos}}", unused.map(feature =>
-        `${emojis[feature.id] || "✅"} *${feature.title}*\n${feature.description}`).join("\n\n"));
+    return PLUS_ACTIVATION_MESSAGE.replace("{{Recursos}}", unused.join("\n\n"));
 }
 
 export const PLUS_ACTIVATION_KEY_PREFIX = "support:plus-activation:";

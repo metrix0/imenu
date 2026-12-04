@@ -27,14 +27,24 @@ Vi que o iMenu Plus da loja {{Nome Restaurante}} venceu! Somos gratos pelo perí
 
 Gostaria de frisar o bônus de atendimento especial, do qual seu restaurante pode requisitar modificações e melhorias. Queria saber, há algo que podemos melhorar para trazê-los de volta ao Plus?`;
 
-export const PLUS_ABANDONED_BLAST_MESSAGE = `Oi! Aqui é o João, do iMenu 🍔
+const PRE_EXPIRY_PLUS_BLAST_MESSAGE = `Oi! Aqui é o João, do iMenu 🍔
 
 Vi que o iMenu Plus da loja {{Nome Restaurante}} vence amanhã! Somos gratos pela confiança em nós!
 
 Gostaria de frisar o bônus de atendimento especial, do qual seu restaurante pode requisitar modificações e melhorias. Queria saber, há algo que podemos melhorar para que continuem com o Plus?`;
 
+export const PLUS_ABANDONED_BLAST_MESSAGE = `Oi! Aqui é o João, do iMenu 🍔
+
+Vi que o iMenu Plus da loja {{Nome Restaurante}} venceu há alguns dias, mas ainda ficaram alguns recursos incríveis que vocês não exploraram!
+
+{{Recursos}}
+
+Além disso, com o *atendimento exclusivo do Plus*, vocês podem solicitar modificações, integrações e novas funcionalidades com entrega em até 3 dias úteis!
+
+Têm interesse em voltar ao Plus? Podemos ajudar vocês a configurar esses recursos para aproveitar ao máximo a assinatura!`;
+
 export const PLUS_EXPIRY_BLAST_MESSAGES = [
-    PLUS_ABANDONED_BLAST_MESSAGE,
+    PRE_EXPIRY_PLUS_BLAST_MESSAGE,
     LAST_PLUS_EXPIRY_BLAST_MESSAGE,
     PRIOR_PLUS_EXPIRY_BLAST_MESSAGE,
     PREVIOUS_PLUS_EXPIRY_BLAST_MESSAGE,
@@ -57,7 +67,7 @@ export const RECOVERY_MESSAGES = [
     ABANDONED_BLAST_MESSAGE, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE,
 ];
 
-export const PLUS_CHURN_MESSAGES = [...PLUS_EXPIRY_BLAST_MESSAGES, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE];
+export const PLUS_CHURN_MESSAGES = [PLUS_ABANDONED_BLAST_MESSAGE, ...PLUS_EXPIRY_BLAST_MESSAGES, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE];
 export const ABANDONED_MESSAGES = [...RECOVERY_MESSAGES, ...PLUS_CHURN_MESSAGES];
 
 export const CHURN_BLAST_AUTOMATIONS = {
@@ -66,7 +76,7 @@ export const CHURN_BLAST_AUTOMATIONS = {
         priority: null,
         name: "Churned iMenu Plus",
         message: PLUS_ABANDONED_BLAST_MESSAGE,
-        criteria: "Plus vence amanhã · sem renovação",
+        criteria: "Plus vencido há 3 dias · conta sem Plus ativo",
     },
     abandoned_imenu: {
         id: "recovery",

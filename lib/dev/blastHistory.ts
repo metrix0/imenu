@@ -4,7 +4,7 @@ import { PLUS_CHECKOUT_RECOVERY_MESSAGE } from "./plusCheckoutRecovery";
 import { PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS } from "./plusFeedbackBlast";
 import {buildExpiryMessage} from "@/lib/services/addonExpiryMessage";
 import { PAYOUT_BLAST_AUTOMATIONS } from "@/lib/services/payoutAutomation";
-import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, CHURN_BLASTS } from "./abandonedBlast";
+import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, CHURN_BLASTS } from "./abandonedBlast";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "./plusFeedbackBlast";
 import { PLUS_ACTIVATION_MESSAGE, PLUS_LOW_GMV_MESSAGE, PLUS_NO_GMV_MESSAGE } from "./plusActivationBlast";
 import { DID_NOT_ACTIVATE_BLAST_MESSAGE } from "./didNotActivateBlast";
@@ -18,7 +18,7 @@ export const AUTOMATED_BLASTS = [
         return {
             ...row,
             category: row.id === "recovery-plus" ? "plus-lifecycle" : "recovery",
-            criteria: (row.id === "recovery-plus" ? "Plus vencido; conta sem outro Plus ativo"
+            criteria: (row.id === "recovery-plus" ? "Plus vencido há 3 dias · conta sem Plus ativo · até 2 recursos não utilizados"
                 : row.id === "recovery" ? "Sem Plus ativo · pedidos concluídos fora de mesas em 2+ dias nos últimos 30 dias · último pedido há 14–15 dias"
                 : row.id === "single-order" ? "Cadastro completo · pedidos fora de mesas em apenas 1 dia nos últimos 14 dias"
                 : "Cadastro completo há 24–48h · nenhum pedido na conta") + " · maior GMV em 30d primeiro",
@@ -45,7 +45,7 @@ export const AUTOMATED_BLASTS = [
     {id:"followup",name:"Follow-ups",sender:"support",message:null,criteria:"Conversa em modo IA, sem resposta há 1h–4 dias, sem intervenção humana ou bloqueio · resposta mais antiga primeiro",trigger:"A cada 10 min · seg–sex, 09:00–18:00",limit:SUPPORT_FOLLOWUP_DAILY_LIMIT,limitLabel:SUPPORT_FOLLOWUP_LIMIT_LABEL,category:"support",priority:1,cooldown:"Uma tentativa por mensagem recebida"},
     {id:"manual",name:"Envio em massa manual",sender:"both",message:null,criteria:"Destinatários e mensagem definidos pelo operador",trigger:"Ao confirmar · texto sem cadência: direto; com cadência ou imagem: fila",limit:null,limitLabel:"Configurável: 1–10.000/dia ou sem limite diário",category:"manual",priority:null,cooldown:""},
 ] as const;
-const patterns = [ABANDONED_BLAST_MESSAGE,...PLUS_EXPIRY_BLAST_MESSAGES,LEGACY_PLUS_ABANDONED_BLAST_MESSAGE,SINGLE_ORDER_DAY_RECOVERY_MESSAGE,NO_FIRST_ORDER_RECOVERY_MESSAGE,DID_NOT_ACTIVATE_BLAST_MESSAGE].map(message=>"^"+message.replace(/\s+/g," ").trim().split("{{Nome Restaurante}}").map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join(".{1,200}")+"$");
+const patterns = [ABANDONED_BLAST_MESSAGE,PLUS_ABANDONED_BLAST_MESSAGE,...PLUS_EXPIRY_BLAST_MESSAGES,LEGACY_PLUS_ABANDONED_BLAST_MESSAGE,SINGLE_ORDER_DAY_RECOVERY_MESSAGE,NO_FIRST_ORDER_RECOVERY_MESSAGE,DID_NOT_ACTIVATE_BLAST_MESSAGE].map(message=>"^"+message.replace(/\s+/g," ").trim().split("{{Nome Restaurante}}").map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join(".{1,200}")+"$");
 const campaignGroup = `CASE WHEN c.message IN (${PLUS_FIRST_MONTH_FEEDBACK_MESSAGES.map(message => "'" + message.replaceAll("'", "''") + "'").join(", ")}) THEN 'automation:plus-feedback' WHEN c.message = '${PLUS_ACTIVATION_MESSAGE.replaceAll("'", "''")}' THEN 'automation:plus-activation' WHEN regexp_replace(trim(c.message),'\\s+',' ','g') ~ANY($1::text[]) THEN 'automation:recovery' ELSE 'campaign:'||c.id::text END`;
 const recoveryGroup = (timestamp: string) =>
     `'automation:recovery:' || (${timestamp} AT TIME ZONE 'America/Sao_Paulo')::date::text`;
