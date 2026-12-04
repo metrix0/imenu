@@ -88,7 +88,7 @@ test("plans separate discovery from billing without selection checkboxes", () =>
     expect(html).toContain("Nenhum plano adicional contratado.");
     expect(html).not.toContain("aria-pressed");
     expect(html).not.toContain("Selecionar iMenu");
-    expect(html.match(/Conhecer o plano/g)).toHaveLength(1);
+    expect(html.match(/Quero iMenu Plus/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Bônus do iMenu Plus"');
     expect(html).toContain(`+${IA_PLUS_BONUSES.length} Bônus no Plus`);
     expect(html).toContain('class="plans-product plans-plus"');
@@ -103,7 +103,8 @@ test("plans separate discovery from billing without selection checkboxes", () =>
     expect(plusCard).toMatch(/class="plans-plus-status"[\s\S]*?>Disponível<\/span>[\s\S]*?class="plans-plus-price"[\s\S]*?R\$/);
     expect(plusCard).not.toContain("Cancele quando quiser");
     expect(plusCard.indexOf('class="plans-plus-price"')).toBeGreaterThan(plusCard.indexOf('class="plans-plus-status"'));
-    expect(plusCard).toMatch(/class="plans-plus-footer"[\s\S]*?Conhecer o plano/);
+    expect(plusCard).toMatch(/class="plans-plus-footer"[\s\S]*?Quero iMenu Plus/);
+    expect(plusCard.indexOf('class="plans-plus-footer"')).toBeLessThan(plusCard.indexOf('class="plans-plus-body"'));
     expect(plusCard.slice(plusCard.indexOf('class="plans-plus-footer"'))).not.toContain('class="plans-plus-price"');
 });
 

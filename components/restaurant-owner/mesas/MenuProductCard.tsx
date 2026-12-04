@@ -121,6 +121,12 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                                 <span>{props.priceSuffix ?? "/mês"}</span>
                             </div>
                         </div>
+                        <div className="plans-plus-footer">
+                            <Button type="button" variant={active ? "secondary" : "primary"} onClick={stopAndLearnMore} className="plans-plus-cta">
+                                {props.actionLabel ?? (active ? "Conhecer meu plano" : "Quero iMenu Plus")}
+                                <PanelIcon icon={LucideArrowRight} aria-hidden="true" />
+                            </Button>
+                        </div>
                     </div>
                 </div>
 
@@ -157,12 +163,6 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                             })}
                         </ul>
                     </section>
-                </div>
-                <div className="plans-plus-footer">
-                    <Button type="button" variant={active ? "secondary" : "primary"} onClick={stopAndLearnMore} className="plans-plus-cta">
-                        {props.actionLabel ?? (active ? "Conhecer meu plano" : "Conhecer o plano")}
-                        <PanelIcon icon={LucideArrowRight} aria-hidden="true" />
-                    </Button>
                 </div>
             </article>
         );
