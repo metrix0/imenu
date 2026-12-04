@@ -1206,8 +1206,8 @@ export default function SalesPage() {
         onClose={() => {
           if (!sales.acting) setModal(null);
         }}
-        height={modal === "rename" ? 260 : "80dvh"}
-        className={modal === "rename" ? "!max-w-md" : ""}
+        height={modal === "rename" || (modal === "history" && !sales.actions.length) ? 260 : "80dvh"}
+        className={modal === "rename" || (modal === "history" && !sales.actions.length) ? "!max-w-md" : ""}
         showCloseButton
       >
         <div className="p-5 md:p-6">
@@ -1347,9 +1347,11 @@ export default function SalesPage() {
                   </div>
                 ))
               ) : (
-                <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                  As propostas e mudanças aparecerão aqui.
-                </p>
+                <div className="flex flex-col items-center gap-2 py-7 text-center">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--panel-background)] text-[var(--panel-muted)]"><History size={24} aria-hidden="true" /></span>
+                  <h3 className="text-base panel-type-base font-semibold panel-weight-medium">Nenhuma alteração ainda</h3>
+                  <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">As propostas e mudanças aparecerão aqui.</p>
+                </div>
               )}
             </>
           )}

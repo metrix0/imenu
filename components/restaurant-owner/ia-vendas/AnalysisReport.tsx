@@ -254,24 +254,26 @@ export default function AnalysisReport({
       onUpgrade?.(applyIds.length ? applyIds : undefined);
     } : undefined}>
       <header className="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-8">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">Análise de vendas</h1>
           <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">Encontre oportunidades para vender e aplique automaticamente com IA.{!locked && " Análises automáticas a cada 28 dias."}</p>
         </div>
-        <div className="panel-page-actions flex w-full min-w-0 flex-wrap items-center gap-2 sm:gap-3 xl:w-auto">
-          {!locked && <Tooltip text={!pendingAnalysis && coolingDown ? `Disponível em ${remainingDays} ${remainingDays === 1 ? "dia" : "dias"} (a cada 7 dias)` : ""} showOnClick>
+        <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center xl:w-auto xl:shrink-0">
+          {!locked && <Tooltip text={!pendingAnalysis && coolingDown ? `Disponível em ${remainingDays} ${remainingDays === 1 ? "dia" : "dias"} (a cada 7 dias)` : ""} showOnClick parentClassName="shrink-0">
             <Button variant="secondary" type="button" className="whitespace-nowrap" disabled={disabled || !requestable || coolingDown || pendingAnalysis}
               leftIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={onRequest}>
               {pendingAnalysis ? "Análise em andamento..." : "Solicitar nova análise"}
             </Button>
           </Tooltip>}
-          <div className="min-w-0 flex-1 sm:flex-none sm:w-[230px]">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+            <div className="min-w-0 flex-1 sm:w-[230px]">
             <Dropdown aria-label="Histórico de análises" value={selected.id} disabled={disabled}
               onChange={(e) => onSelect(e.target.value)} options={(analyses.length ? analyses : [selected]).map(a => ({
                 value: a.id, label: analysisLabel(a),
               }))} />
+            </div>
+            <Button variant="secondary" className="shrink-0" aria-label="Histórico de ações" title="Histórico de ações" onClick={onHistory}><History size={16} /></Button>
           </div>
-          <Button variant="secondary" aria-label="Histórico de ações" title="Histórico de ações" onClick={onHistory}><History size={16} /></Button>
         </div>
       </header>
 
