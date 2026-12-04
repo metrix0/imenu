@@ -1,0 +1,17 @@
+import { AUTOMATED_BLASTS } from "./blastHistory";
+import { buildExpiryMessage } from "@/lib/services/addonExpiryMessage";
+
+jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
+
+test("shows one expiry automation with all supported payment-message variants", () => {
+    const entries = AUTOMATED_BLASTS.filter(row => row.id.startsWith("expiry"));
+    expect(entries).toEqual([expect.objectContaining({
+        id: "expiry", name: "Vencimento iMenu Plus", sender: "support",
+        trigger: "Diário às 15:00 · envio direto",
+        messages: [
+            { label: "Pix", message: buildExpiryMessage({ pix: ["ia_plus"], card: [] }) },
+            { label: "Cartão cancelado", message: buildExpiryMessage({ pix: [], card: ["ia_plus"] }) },
+            { label: "Pix e cartão cancelado", message: buildExpiryMessage({ pix: ["ia_plus"], card: ["ia_plus"] }) },
+        ],
+    })]);
+});
