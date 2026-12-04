@@ -123,10 +123,10 @@ export default function CreatePanelOrderModal({
     const [panelCheckoutStore] = useState(createTransientCheckoutStore);
     const panelAddress = panelCheckoutStore();
     const isNewDelivery = isOpen && !editingOrder && selectedTableId === "";
-    const deliveryConfig = useCheckoutDeliveryConfig(deliveryRestaurant, panelCheckoutStore, isNewDelivery && Boolean(deliveryRestaurant));
+    const deliveryConfig = useCheckoutDeliveryConfig(deliveryRestaurant, panelCheckoutStore, isNewDelivery && Boolean(deliveryRestaurant), true);
     const panelDelivery = useCheckoutDeliveryAddress({
         store: panelCheckoutStore, ...deliveryConfig,
-        isPickup: false, isTableOrder: !isNewDelivery || !deliveryRestaurant, pickupRequired: false,
+        isPickup: false, isTableOrder: !isNewDelivery || !deliveryRestaurant, pickupRequired: false, panelOrder: true,
         missingDeliveryOrigin: !deliveryRestaurant || (!deliveryConfig.neighborhoodDeliveryRules && !getRestaurantDeliveryLocation(deliveryRestaurant).hasRadiusOrigin),
     });
 

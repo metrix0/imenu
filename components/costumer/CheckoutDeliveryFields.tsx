@@ -38,15 +38,18 @@ type NeighborhoodValidationResult =
     | "invalid-neighborhood"
     | "invalid-address";
 
-export function useCheckoutDeliveryConfig(sourceRestaurant: any, store: ReturnType<typeof createTransientCheckoutStore>, enabled = true) {
+export function useCheckoutDeliveryConfig(sourceRestaurant: any, store: ReturnType<typeof createTransientCheckoutStore>, enabled = true, panelOrder = false) {
     const restaurantId = String(sourceRestaurant?.id || "");
     const initialConfig = useMemo<DeliveryConfig>(() => ({
         mode: sourceRestaurant?.delivery_fee_mode === "neighborhood" ? "neighborhood" : "radius",
         rules: parseNeighborhoodDeliveryRules(sourceRestaurant?.delivery_neighborhood_fee_json),
         smallCityModeEnabled: sourceRestaurant?.small_city_mode_enabled === true,
     }), [sourceRestaurant]);
+    const [originalInitialConfig] = useState(initialConfig);
     const [loadedConfig, setLoadedConfig] = useState<{ restaurantId: string; config: DeliveryConfig } | null>(null);
-    const deliveryConfig = loadedConfig?.restaurantId === restaurantId ? loadedConfig.config : initialConfig;
+    const deliveryConfig = panelOrder
+        ? (loadedConfig?.restaurantId === restaurantId ? loadedConfig.config : initialConfig)
+        : (loadedConfig?.config ?? originalInitialConfig);
 
     useEffect(() => {
         if (!enabled || !restaurantId) return;
@@ -179,7 +182,7 @@ function formatCep(v: string) {
 
 
 export function useCheckoutDeliveryAddress({
-    store, restaurant, neighborhoodDeliveryRules, smallCityMode = false, isPickup, isTableOrder, missingDeliveryOrigin, pickupRequired,
+    store, restaurant, neighborhoodDeliveryRules, smallCityMode = false, isPickup, isTableOrder, missingDeliveryOrigin, pickupRequired, panelOrder = false,
 }: {
     store: ReturnType<typeof createTransientCheckoutStore>;
     restaurant: any;
@@ -189,6 +192,7 @@ export function useCheckoutDeliveryAddress({
     isTableOrder: boolean;
     missingDeliveryOrigin: boolean;
     pickupRequired: boolean;
+    panelOrder?: boolean;
 }) {
     const { cep, rua, bairro, numero, cidade, estado, complemento, referencia, setField } = store();
     const neighborhoodMode = Array.isArray(neighborhoodDeliveryRules);
@@ -205,10 +209,13 @@ export function useCheckoutDeliveryAddress({
 
     const [deliveryFeeCents, setDeliveryFeeCents] = useState<number | null>(null);
     const [loadingCepLookup, setLoadingCepLookup] = useState(false);
-    const cepDebounceTimer = useRef<number | null>(null);
-    useEffect(() => () => {
-        if (cepDebounceTimer.current !== null) window.clearTimeout(cepDebounceTimer.current);
-    }, []);
+    const [cepDebounceTimer, setCepDebounceTimer] = useState<number | null>(null);
+    useEffect(() => {
+        if (!panelOrder) return;
+        return () => {
+            if (cepDebounceTimer !== null) window.clearTimeout(cepDebounceTimer);
+        };
+    }, [panelOrder, cepDebounceTimer]);
     const showAddressWarning = store(s => s.showAddressWarning);
     const [cepLocationError, setCepLocationError] = useState(false);
     const [citywideAddressError, setCitywideAddressError] = useState(false);
@@ -426,7 +433,7 @@ export function useCheckoutDeliveryAddress({
             if (cleanCep.length !== 8) return;
         }
 
-        if (cepDebounceTimer.current !== null) window.clearTimeout(cepDebounceTimer.current);
+        if (cepDebounceTimer) clearTimeout(cepDebounceTimer);
 
         const timer = window.setTimeout(async () => {
             setLoadingCepLookup(true);
@@ -480,7 +487,7 @@ export function useCheckoutDeliveryAddress({
             }
         }, 600);
 
-        cepDebounceTimer.current = timer;
+        setCepDebounceTimer(timer);
     }
 
     useEffect(() => {
@@ -496,9 +503,11 @@ export function useCheckoutDeliveryAddress({
             return;
         }
         if (!smallCityMode && (cep.replace(/\D/g, "").length !== 8 || !rua || !bairro || !numero)) {
-            setDeliveryFeeCents(null);
-            setField("delivery_fee_cents", false);
-            setField("delivery_time_minutes", null);
+            if (panelOrder) {
+                setDeliveryFeeCents(null);
+                setField("delivery_fee_cents", false);
+                setField("delivery_time_minutes", null);
+            }
             return;
         }
 
@@ -511,7 +520,7 @@ export function useCheckoutDeliveryAddress({
         }, 400);
 
         return () => window.clearTimeout(timer);
-    }, [cep, rua, bairro, numero, cidade, estado, isPickup, isTableOrder, missingDeliveryOrigin, smallCityMode, neighborhoodDeliveryRules]);
+    }, [cep, rua, bairro, numero, isPickup, isTableOrder, missingDeliveryOrigin, smallCityMode, neighborhoodDeliveryRules, panelOrder ? cidade : undefined, panelOrder ? estado : undefined]);
 
     async function handleUseMyLocation() {
         if (isPickup || isTableOrder || missingDeliveryOrigin) return;
@@ -626,7 +635,7 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
                             <WarningBox
                                 role="alert"
                                 icon={icons.faTriangleExclamation}
-                                className="mt-2 mb-8 p-4 2xl:text-lg"
+                                className={placeholderOnlyOptional ? "" : "mt-2 mb-8 p-4 2xl:text-lg"}
                             >
                                 {missingNeighborhoods
                                     ? "O restaurante não tem bairros de entrega cadastrados."
@@ -638,7 +647,7 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
                             <WarningBox
                                 role={citywideAddressError ? "alert" : undefined}
                                 icon={icons.faTriangleExclamation}
-                                className="mt-2 mb-8 p-4 2xl:text-lg"
+                                className={placeholderOnlyOptional ? "" : "mt-2 mb-8 p-4 2xl:text-lg"}
                             >
                                 {citywideAddressError
                                     ? "Este é um CEP geral da cidade. Se a sua cidade usa um único CEP, peça ao restaurante para ativar o Modo sem CEP nas configurações da loja."
@@ -654,7 +663,7 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
                             <Input
                                 autoComplete="postal-code"
                                 label="CEP"
-                                 aria-label="CEP"
+                                 aria-label={placeholderOnlyOptional ? "CEP" : undefined}
                                 placeholder={placeholderOnlyOptional || smallCityMode ? "12345-123 (opcional)" : "12345-123"}
                                 value={formatCep(cep)}
                                 onChange={(e) => handleCepInput(formatCep(e.target.value))}
@@ -705,7 +714,7 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
                             <Input
                                 autoComplete="address-line3"
                                 label="Complemento"
-                                 aria-label="Complemento"
+                                 aria-label={placeholderOnlyOptional ? "Complemento" : undefined}
                                 placeholder={placeholderOnlyOptional ? "Apto 123 (opcional)" : "Apto 123 (Opcional)"}
                                 value={complemento}
                                 onChange={(e) =>
@@ -718,7 +727,7 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
                                 <Input
                                     autoComplete="off"
                                     label="Ponto de referência do endereço"
-                                     aria-label="Ponto de referência do endereço"
+                                     aria-label={placeholderOnlyOptional ? "Ponto de referência do endereço" : undefined}
                                     placeholder="Ex: Próximo à praça (opcional)"
                                     value={referencia}
                                     onChange={(event) => setField("referencia", event.target.value)}

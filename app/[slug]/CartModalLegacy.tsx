@@ -164,12 +164,6 @@ export default function CartModal({
         if (step === "checkout") setVisitedCheckout(true);
     }, [step]);
 
-    const deliveryAddress = useCheckoutDeliveryAddress({
-        store: useCheckoutStore, restaurant, neighborhoodDeliveryRules, smallCityMode,
-        isPickup, isTableOrder, missingDeliveryOrigin, pickupRequired,
-    });
-    const { deliveryFeeCents, setDeliveryFeeCents, setCepLocationError, recalcDeliveryFeeFromAddress,
-        showNoGeolocationToast, setShowNoGeolocationToast, neighborhoodAddressHint } = deliveryAddress;
     const cepTrigger = useCheckoutStore((s) => s.cepTrigger);
     const setContinueBlocked = useCheckoutStore(state => state.setContinueBlocked);
     const couponDebounceRef = useRef<number | null>(null);
@@ -284,6 +278,13 @@ export default function CartModal({
             restaurantAddress.cep ? `CEP ${restaurantAddress.cep}` : null,
         ].filter(Boolean).join(" • ")
         : "";
+
+    const deliveryAddress = useCheckoutDeliveryAddress({
+        store: useCheckoutStore, restaurant, neighborhoodDeliveryRules, smallCityMode,
+        isPickup, isTableOrder, missingDeliveryOrigin, pickupRequired,
+    });
+    const { deliveryFeeCents, setDeliveryFeeCents, setCepLocationError, recalcDeliveryFeeFromAddress,
+        showNoGeolocationToast, setShowNoGeolocationToast, neighborhoodAddressHint } = deliveryAddress;
 
     const handlePickupChange = (checked: boolean) => {
         useCheckoutStore.setState({ is_pickup: checked } as any);
