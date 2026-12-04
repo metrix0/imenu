@@ -4,7 +4,7 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import Image from "next/image";
 import Link from "next/link";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Tooltip from "@/components/ui/Tooltip";
@@ -16,7 +16,7 @@ type ProductCardContent = {
     actionLabel?: string;
     name: string;
     logo: string;
-    description: string;
+    description: ReactNode;
     priceLabel: string;
     originalPriceLabel?: string;
     priceSuffix?: string;
@@ -103,7 +103,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                 <div className="plans-plus-header">
                     <div className="plans-plus-identity">
                         <div className="plans-plus-logo">
-                            <Image src={props.logo} alt={props.name} fill sizes="176px" className="object-contain object-left" />
+                            <Image src={props.logo} alt={props.name} fill sizes="96px" className="object-contain object-left" />
                         </div>
                         <div className="plans-plus-intro">
                             <div className="plans-plus-title">
@@ -120,6 +120,12 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                                 <strong>{props.priceLabel}</strong>
                                 <span>{props.priceSuffix ?? "/mês"}</span>
                             </div>
+                        </div>
+                        <div className="plans-plus-footer">
+                            <Button type="button" variant={active ? "secondary" : "primary"} onClick={stopAndLearnMore} className="plans-plus-cta">
+                                {props.actionLabel ?? (active ? "Conhecer meu plano" : "Quero iMenu Plus")}
+                                <PanelIcon icon={LucideArrowRight} aria-hidden="true" />
+                            </Button>
                         </div>
                     </div>
                 </div>
@@ -157,12 +163,6 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                             })}
                         </ul>
                     </section>
-                </div>
-                <div className="plans-plus-footer">
-                    <Button type="button" variant={active ? "secondary" : "primary"} onClick={stopAndLearnMore} className="plans-plus-cta">
-                        {props.actionLabel ?? (active ? "Conhecer meu plano" : "Conhecer o plano")}
-                        <PanelIcon icon={LucideArrowRight} aria-hidden="true" />
-                    </Button>
                 </div>
             </article>
         );

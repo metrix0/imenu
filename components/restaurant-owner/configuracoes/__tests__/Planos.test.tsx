@@ -88,7 +88,8 @@ test("plans separate discovery from billing without selection checkboxes", () =>
     expect(html).toContain("Nenhum plano adicional contratado.");
     expect(html).not.toContain("aria-pressed");
     expect(html).not.toContain("Selecionar iMenu");
-    expect(html.match(/Conhecer o plano/g)).toHaveLength(1);
+    expect(html.match(/Quero iMenu Plus/g)).toHaveLength(1);
+    expect(html).toContain("Usuários iMenu Plus vendem <strong>3 vezes</strong> mais que outros restaurantes.");
     expect(html).toContain('aria-label="Bônus do iMenu Plus"');
     expect(html).toContain(`+${IA_PLUS_BONUSES.length} Bônus no Plus`);
     expect(html).toContain('class="plans-product plans-plus"');
@@ -103,7 +104,8 @@ test("plans separate discovery from billing without selection checkboxes", () =>
     expect(plusCard).toMatch(/class="plans-plus-status"[\s\S]*?>Disponível<\/span>[\s\S]*?class="plans-plus-price"[\s\S]*?R\$/);
     expect(plusCard).not.toContain("Cancele quando quiser");
     expect(plusCard.indexOf('class="plans-plus-price"')).toBeGreaterThan(plusCard.indexOf('class="plans-plus-status"'));
-    expect(plusCard).toMatch(/class="plans-plus-footer"[\s\S]*?Conhecer o plano/);
+    expect(plusCard).toMatch(/class="plans-plus-footer"[\s\S]*?Quero iMenu Plus/);
+    expect(plusCard.indexOf('class="plans-plus-footer"')).toBeLessThan(plusCard.indexOf('class="plans-plus-body"'));
     expect(plusCard.slice(plusCard.indexOf('class="plans-plus-footer"'))).not.toContain('class="plans-plus-price"');
 });
 
@@ -183,7 +185,8 @@ test.each(Object.entries(fixtures))("render the actual plans page for visual QA:
     const html = renderBilling(payload, true);
     expect(html).toContain("Planos iMenu");
     expect(html).not.toContain("FEITO PARA O SEU RESTAURANTE");
-    expect(html).not.toContain("Suas assinaturas ↓");
+    expect(html).toContain(">Sua assinatura</h2>");
+    expect(html).not.toContain("Acompanhe o acesso, as renovações e os pagamentos dos seus planos.");
     expect(html).not.toContain("Disponível no seu painel");
     expect(html).toMatch(/<h3>iMenu<\/h3><span data-ui="badge"[^>]*>Grátis para sempre, sem limites<\/span>/);
     expect(html).toContain("Atendimento exclusivo");

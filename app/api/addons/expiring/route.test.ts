@@ -35,7 +35,8 @@ it("retorna alertas de Pix e cartão Asaas cancelado com pagamento confirmado", 
     expect(sql).toContain("payment.billing_type");
     expect(sql).toContain("payment.paid_at IS NOT NULL");
     expect(sql).toContain("current_period_ends_at AT TIME ZONE 'America/Sao_Paulo'");
-    expect(params).toEqual(["restaurant-1"]);
+    expect(sql).toContain(")::date <= (");
+    expect(params).toEqual(["restaurant-1", null]);
     expect(body.usedFeatures).toEqual(["marketing", "assistant", "whatsapp_ai", "dark_menu"]);
     const [usageSql, usageParams] = (query as jest.Mock).mock.calls[1];
     expect(usageParams).toEqual(["restaurant-1", ["pix-1", "card-1"]]);
@@ -65,4 +66,14 @@ it("preserva o aviso mesmo quando a adoção falha", async () => {
     } finally {
         log.mockRestore();
     }
+});
+
+it("não retorna novamente o período já exibido no navegador", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [] });
+    const response = await GET(new Request("https://example.com/api/addons/expiring?restaurantId=restaurant-1&seenExpiryDate=2026-11-22"));
+    expect(await response.json()).toEqual({ notices: [], usedFeatures: [] });
+    const [sql, params] = (query as jest.Mock).mock.calls[0];
+    expect(sql).toContain("TO_CHAR(current_period_ends_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') <> $2");
+    expect(params).toEqual(["restaurant-1", "2026-11-22"]);
+    expect(query).toHaveBeenCalledTimes(1);
 });

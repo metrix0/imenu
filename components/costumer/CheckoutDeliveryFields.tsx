@@ -414,7 +414,7 @@ export function useCheckoutDeliveryAddress({
         if (isPickup || isTableOrder || missingDeliveryOrigin) return;
         setCepLocationError(false);
         setCitywideAddressError(false);
-        setContinueBlocked(true)
+        if (cepDebounceTimer !== null) clearTimeout(cepDebounceTimer);
 
         const cleanCep = value.replace(/\D/g, "");
         const previousLookup = cepLookupRef.current;
@@ -424,16 +424,17 @@ export function useCheckoutDeliveryAddress({
         if (smallCityMode) {
             // Typing or clearing an optional CEP must not erase the manual address.
             store.setState({ cep: cleanCep } as any);
-            if (cleanCep.length !== 8) {
-                setContinueBlocked(false);
-                return;
-            }
         } else {
             if (resetCep) setField("cep", cleanCep);
-            if (cleanCep.length !== 8) return;
         }
 
-        if (cepDebounceTimer) clearTimeout(cepDebounceTimer);
+        if (cleanCep.length !== 8) {
+            setLoadingCepLookup(false);
+            setContinueBlocked(false);
+            return;
+        }
+
+        setContinueBlocked(true);
 
         const timer = window.setTimeout(async () => {
             setLoadingCepLookup(true);
@@ -587,6 +588,7 @@ export function useCheckoutDeliveryAddress({
                 console.error("Geolocation error", error);
                 setShowNoGeolocationToast(true)
                 setLoadingUseMyLocation(false);
+                setContinueBlocked(false);
             },
             { enableHighAccuracy: true, timeout: 10000 }
         );
