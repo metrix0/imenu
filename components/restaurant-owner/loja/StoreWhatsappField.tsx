@@ -6,8 +6,7 @@ import SaveStatus, { type SaveState } from "@/components/ui/SaveStatus";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { supabase } from "@/lib/database/supabaseClient";
 import { localContactPhone, matchingContactPhones } from "@/lib/utils/contactPhones";
-import Modal from "@/components/ui/Modal";
-import Button from "@/components/ui/Button";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 function formatPhone(value: string, field: PhoneField): string {
     let digits = value.replace(/\D/g, "");
@@ -139,17 +138,60 @@ export default function StoreWhatsappField(props: Props) {
 }
 
 function OwnerPhonePrompt({ restaurantId, phone, onClose }: {restaurantId: string; phone: string; onClose: () => void}) {
+    const [value, setValue] = useState(() => formatPhone(phone, "phone"));
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
+    const digits = value.replace(/\D/g, "");
+
+    const save = async () => {
+        if (saving || digits.length !== 11) return;
+        setSaving(true);
+        setError("");
+        try {
+            const response = await fetch(`/api/restaurants/${restaurantId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ phone: digits }),
+            });
+            if (!response.ok) throw new Error(phoneFields.phone.saveError);
+            window.dispatchEvent(new CustomEvent("imenu:responsible-phone-saved", { detail: { restaurantId, digits } }));
+            onClose();
+        } catch {
+            setError(phoneFields.phone.saveError);
+        } finally {
+            setSaving(false);
+        }
+    };
+
     return (
-        <Modal height={340} open onClose={onClose} className="max-w-md">
-            <div className="space-y-4 p-5 sm:p-7">
-                <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Celular do responsável</h2>
-                <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">O WhatsApp da loja é igual ao celular do responsável. É importante termos seu número pessoal para falar diretamente com você sobre suporte e avisos importantes, sem depender do WhatsApp da loja.</p>
-                <ResponsiblePhoneField restaurantId={restaurantId} initialValue={phone} />
-                <div className="flex justify-end">
-                    <Button type="button" variant="secondary" onClick={onClose}>Fechar</Button>
-                </div>
-            </div>
-        </Modal>
+        <ConfirmModal
+            open
+            onClose={() => { if (!saving) onClose(); }}
+            onConfirm={() => void save()}
+            title="WhatsApp e celular iguais"
+            description="Informe seu celular pessoal para receber nosso suporte e avisos importantes."
+            variant="primary"
+            cancelLabel="Fechar"
+            confirmLabel="Salvar"
+            isLoading={saving}
+            confirmDisabled={digits.length !== 11 || digits === phone}
+            content={
+                <>
+                    <Input
+                        label="Celular do responsável"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder="(00) 00000-0000"
+                        maxLength={15}
+                        value={value}
+                        disabled={saving}
+                        onChange={(event) => { setValue(formatPhone(event.target.value, "phone")); setError(""); }}
+                    />
+                    {error && <p role="alert" className="mt-1 text-sm panel-type-sm text-red-600">{error}</p>}
+                </>
+            }
+        />
     );
 }
 

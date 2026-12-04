@@ -15,6 +15,8 @@ interface ConfirmModalProps {
     title: string;
     description?: ReactNode;
     descriptionAfter?: ReactNode;
+    content?: ReactNode;
+    confirmDisabled?: boolean;
     confirmLabel?: string;
     confirmationText?: string;
     cancelLabel?: string;
@@ -32,6 +34,8 @@ export default function ConfirmModal({
     title,
     description,
     descriptionAfter,
+    content,
+    confirmDisabled = false,
     confirmLabel = "Confirmar",
     confirmationText,
     cancelLabel = "Cancelar",
@@ -73,7 +77,7 @@ export default function ConfirmModal({
             : descriptionLength > 70
               ? 330
               : 310;
-    const height = baseHeight + (requiresConfirmation ? 104 : 0);
+    const height = baseHeight + (requiresConfirmation ? 104 : 0) + (content ? 112 : 0);
     const close = () => {
         if (!requiresConfirmation || !isLoading) onClose();
     };
@@ -108,6 +112,8 @@ export default function ConfirmModal({
                     </p>
                 )}
 
+                {content && <div className="mb-5 text-left">{content}</div>}
+
                 {requiresConfirmation && (
                     <div className="mb-5 text-left">
                         <Input
@@ -137,7 +143,7 @@ export default function ConfirmModal({
                     <Button 
                         variant={actionTone === "success" || actionTone === "primary" ? "primary" : "secondary"}
                         onClick={onConfirm}
-                        disabled={requiresConfirmation && typedConfirmation.toLowerCase() !== confirmationText.toLowerCase()}
+                        disabled={confirmDisabled || (requiresConfirmation && typedConfirmation.toLowerCase() !== confirmationText.toLowerCase())}
                         loading={isLoading}
                         className={`${actionButtonClass} ${actionTone === "success" ? successButtonClass : actionTone === "danger" ? "bg-red-600 text-white hover:bg-red-700 border-transparent" : ""}`}
                     >
