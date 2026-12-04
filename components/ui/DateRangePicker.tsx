@@ -70,7 +70,7 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
             aria-pressed={iconOnly ? active : undefined}
             className={iconOnly
                 ? `flex h-8 w-8 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary transition-colors hover:bg-gray-50 ${active ? "bg-[#f1f3f5] text-gray-900 panel-text-primary" : ""}`
-                : "flex h-11 w-full cursor-pointer items-center gap-3 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white px-3 text-left text-sm panel-type-sm font-normal text-[#1d1d1d] outline-none transition-[border-color,background-color] duration-150 focus-visible:!outline-none"} onClick={toggle}>
+                : "flex h-10 w-full cursor-pointer items-center gap-3 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white px-3 text-left text-sm panel-type-sm font-normal text-[#1d1d1d] outline-none transition-[border-color,background-color] duration-150 focus-visible:!outline-none"} onClick={toggle}>
             <CalendarDays size={14} className={iconOnly ? "shrink-0" : "shrink-0 text-gray-500 panel-text-secondary"} />
             {!iconOnly && <>
                 <span className="min-w-0 flex-1 truncate">{value.startDate && value.endDate ? selectedPreset || `${formatRangeDate(value.startDate)} — ${formatRangeDate(value.endDate)}` : allowOpenEnd && value.startDate ? `A partir de ${formatRangeDate(value.startDate)}` : emptyLabel}</span>

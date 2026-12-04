@@ -96,10 +96,11 @@
     border-radius: var(--panel-control-radius);
     font-size: 14px;
     line-height: 20px;
-    min-height: 44px;
-    padding-block: 11px;
+    min-height: 40px;
+    padding-block: 9px;
     box-shadow: none;
 }
+.panel-essencial textarea.panel-control-border { min-height: 44px; padding-block: 11px; }
 .panel-essencial :is(input:not([data-ui="input"]), textarea)::placeholder { color: #818994; }
 .panel-essencial :is(input:not([data-ui="input"]), textarea, select):disabled { color: var(--panel-muted); background: var(--panel-soft); }
 .panel-essencial :is(input:not([data-ui="input"]), textarea, select)[aria-invalid="true"] { border-color: #be2626; }
@@ -237,7 +238,7 @@
     .panel-essencial h1 { font-size: 25px; line-height: 32px; }
     .panel-essencial .panel-page-heading { align-items: stretch; }
     .panel-essencial .panel-page-actions { width: 100%; }
-    .panel-essencial [data-ui="button"] { min-height: 44px; }
+    .panel-essencial [data-ui="button"] { min-height: 40px; }
     .panel-essencial :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px; }
     .panel-essencial .panel-mobile-header button { min-height: 44px; }
     .panel-essencial .panel-nav-link { min-height: 44px; }
