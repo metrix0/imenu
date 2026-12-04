@@ -128,9 +128,53 @@ test("eligible Plus keeps the preparing state, including manual requests", () =>
   expect(requested).toContain("após a solicitação");
 });
 
-test("existing reports take priority over the request button", () => {
-  const html = renderToStaticMarkup(<AnalysisReport {...props} requestable />);
-  expect(html).not.toContain("Solicitar análise");
+test("completed report shows its original order count and allows a new request after seven days", () => {
+  const finished = new Date(Date.now() - 8 * 86400000).toISOString();
+  const selected = { ...props.selected, finished_at: finished, result: { report: { ...props.selected.result.report, sales_snapshot: { orders: 42 } } } };
+  const html = renderToStaticMarkup(<AnalysisReport {...props} selected={selected} analyses={[selected]} latestFinishedAt={finished} requestable />);
+  expect(html).toContain("42 pedidos");
+  expect(html).not.toContain("Análise automática a cada mês.");
+  expect(html).not.toContain("Análises automáticas a cada 28 dias.");
+  expect(html).toContain('aria-label="Histórico de análises"');
+  expect(html).toMatch(/<button[^>]*>[^]*?Solicitar nova análise<\/span><\/button>/);
+  expect(html.indexOf("Solicitar nova análise")).toBeLessThan(html.indexOf('aria-label="Histórico de análises"'));
+  expect(html).not.toContain("Disponível em");
+});
+test("refresh cooldown uses latest analysis even when viewing an older one", () => {
+  const latest = new Date(Date.now() - 25 * 3600000).toISOString();
+  const selected = { ...props.selected, finished_at: new Date(Date.now() - 30 * 86400000).toISOString() };
+  const html = renderToStaticMarkup(<AnalysisReport {...props} selected={selected} latestFinishedAt={latest} requestable />);
+  expect(html).toContain("Disponível em 6 dias (a cada 7 dias)");
+  expect(html).not.toContain('title="Disponível em');
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[^]*?Solicitar nova análise<\/span><\/button>/);
+});
+test("cooldown rounds twelve remaining hours up to one day", () => {
+  const latest = new Date(Date.now() - 6.5 * 86400000).toISOString();
+  const html = renderToStaticMarkup(<AnalysisReport {...props} latestFinishedAt={latest} requestable />);
+  expect(html).toContain("Disponível em 1 dia (a cada 7 dias)");
+  expect(html).not.toContain("Disponível em 0 dias");
+});
+test("analysis dropdown includes previous reports and their stored counts", () => {
+  const older = { ...props.selected, id: "older", finished_at: "2026-11-20T12:00:00Z", result: { report: { ...props.selected.result.report, sales_snapshot: { orders: 103 } } } };
+  const newer = { ...props.selected, id: "newer", finished_at: "2026-12-03T12:00:00Z", result: { report: { ...props.selected.result.report, sales_snapshot: { orders: 142 } } } };
+  const html = renderToStaticMarkup(<AnalysisReport {...props} selected={newer} analyses={[newer, older]} />);
+  expect(html).toContain('aria-label="Histórico de análises"');
+  expect(html).toContain("03/12/2026 · 142 pedidos");
+  expect(html).toContain("20/11/2026 · 103 pedidos");
+});
+test("pending request retains the old report and shows processing", () => {
+  const html = renderToStaticMarkup(<AnalysisReport {...props} requestedAt={new Date().toISOString()} />);
+  expect(html).toContain("Análise em andamento...");
+  expect(html).toContain('aria-label="Potencial estimado"');
+  expect(html).not.toContain("Disponível em");
+});
+test("single free report still has a dropdown and no manual request", () => {
+  const html = renderToStaticMarkup(<AnalysisReport {...props} locked />);
+  expect(html).not.toContain("Base não registrada");
+  expect(html).not.toContain("Análises automáticas a cada 28 dias.");
+  expect(html).toContain('aria-label="Histórico de análises"');
+  expect(html).not.toContain("Análise automática a cada mês.");
+  expect(html).not.toContain("Solicitar nova análise");
 });
 
 test("free analysis preview keeps the complete report", () => {

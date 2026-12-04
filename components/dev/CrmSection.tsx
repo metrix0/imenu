@@ -9,6 +9,7 @@ import Dropdown from "@/components/ui/Dropdown";
 import Tooltip from "@/components/ui/Tooltip";
 import type { DateRange } from "@/lib/utils/dateRange";
 import PagedTable, { type PageData } from "./PagedTable";
+import BlastSummaryBadge from "./BlastSummaryBadge";
 import { devJson } from "@/lib/dev/client";
 
 import {useDevProfile,PhoneLink,CustomerBadge,type Restaurant} from "./DevProfileProvider";
@@ -45,6 +46,14 @@ function BlastColumnHeader({ label, detail }: { label: string; detail: string })
             </button>
         </Tooltip>
     </span>;
+}
+
+function formatBlastDetail(status: CrmRow["blast_status"], timestamp: string | null | undefined, error: string | null | undefined, feedback = false) {
+    const presentation = status && blastStatus[status];
+    if (!presentation) return feedback ? "Sem registro" : "Ignorado (sem registro)";
+    const detail = error || ("detail" in presentation ? presentation.detail : null);
+    const date = timestamp && status !== "paused" ? formatDateTime(timestamp) : null;
+    return [presentation.label, detail, date].filter(Boolean).join(" · ");
 }
 
 function BlastStatusBadge({ status, timestamp, error, feedback = false }: {
@@ -117,7 +126,7 @@ export function CrmList({ search = "", plan = "all", activity, title, range, sho
     return <section className={styles.tableSection} aria-label={title}>
         {title && <h2>{title}</h2>}
         {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
-        <div className={`${styles.crmTable} ${showBlast ? styles.churnBlastTable : ""} ${showFeedback ? styles.churnFeedbackTable : ""}`}>
+        <div className={`${styles.crmTable} ${showBlast ? styles.churnBlastTable : ""}`}>
             <PagedTable pageSize={10} data={data} loading={loading} rowKey={r => r.id} onPage={setPage}
                 onRowClick={openProfile} sortKey={sort?.key} sortDirection={sort?.direction} onSort={onSort} columns={[
                 { key: "name", label: "Restaurante", sortable: true, render: r => <span className="block min-w-0 truncate whitespace-nowrap font-medium" title={r.name}>{r.name}</span> },
@@ -138,14 +147,12 @@ export function CrmList({ search = "", plan = "all", activity, title, range, sho
                     ) : "—",
                 },
                 ...(showBlast ? [{
-                    key: "blast", label: showFeedback ? "End Blast" : "Blast",
-                    header: showFeedback ? <BlastColumnHeader label="End Blast" detail="WhatsApp de recuperação após o fim do período pago do Plus, quando a conta segue sem acesso. Ignorado também pode indicar ausência de registro." /> : undefined,
-                    render: (row: CrmRow) => <BlastStatusBadge status={row.blast_status} timestamp={row.blast_at} error={row.blast_error} />,
-                }] : []),
-                ...(showFeedback ? [{
-                    key: "feedback_blast", label: "7d Blast",
-                    header: <BlastColumnHeader label="7d Blast" detail="WhatsApp de feedback previsto para 7 dias antes de terminar o primeiro mês pago do Plus. O traço indica ausência de registro para esse vencimento." />,
-                    render: (row: CrmRow) => <BlastStatusBadge status={row.feedback_blast_status} timestamp={row.feedback_blast_at} error={row.feedback_blast_error} feedback />,
+                    key: "blast", label: "Blast",
+                    header: showFeedback ? <BlastColumnHeader label="Blast" detail="WhatsApp de feedback previsto para 7 dias antes do fim do primeiro mês pago do Plus e de recuperação após o fim do período pago, quando a conta segue sem acesso." /> : undefined,
+                    render: (row: CrmRow) => showFeedback ? <BlastSummaryBadge complete={row.blast_status === "sent" && row.feedback_blast_status === "sent"} details={<>
+                        <div>7d: {formatBlastDetail(row.feedback_blast_status, row.feedback_blast_at, row.feedback_blast_error, true)}</div>
+                        <div>Dia do churn: {formatBlastDetail(row.blast_status, row.blast_at, row.blast_error)}</div>
+                    </>} /> : <BlastStatusBadge status={row.blast_status} timestamp={row.blast_at} error={row.blast_error} />,
                 }] : []),
                 { key: "open", label: "", render: r => <button type="button" title="Ver detalhes" aria-label={`Ver detalhes de ${r.name}`} onClick={e => { e.stopPropagation(); openProfile(r); }} className="cursor-pointer rounded-md panel-control-radius p-2 text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-brand"><Eye size={16} aria-hidden="true" /></button> },
             ]} />

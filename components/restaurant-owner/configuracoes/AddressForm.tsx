@@ -65,7 +65,7 @@ export async function saveRestaurantSmallCityMode(restaurantId: string, enabled:
 
 const cleanCep = (cep?: string | null) => (cep || "").replace(/\D/g, "");
 const isCityWideCep = (address: GeoAddress | null, cep: string) => Boolean(
-    address && cleanCep(address.cep) === cep && address.city?.trim() && address.state?.trim()
+    address && !address.postalMatchOnly && cleanCep(address.cep) === cep && address.city?.trim() && address.state?.trim()
     && !address.street?.trim() && !address.neighborhood?.trim()
 );
 const suggestionKey = (restaurantId: string, cep: string) => `imenu:small-city-suggestion:${restaurantId}:${cep}`;
@@ -77,6 +77,12 @@ export default function AddressForm({ restaurantId, smallCityModeEnabled, onSmal
     const lastLookedUpCep = useRef(cleanCep(form.cep));
     const draftCep = useRef(cleanCep(form.cep));
     const lookupRevision = useRef(0);
+    const cepDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const cancelCepTimer = () => {
+        if (cepDebounceTimer.current !== null) clearTimeout(cepDebounceTimer.current);
+        cepDebounceTimer.current = null;
+    };
+    useEffect(() => () => { cancelCepTimer(); lookupRevision.current++; }, []);
     const lastSavedSnapshot = useRef(addressSnapshot(form));
     const lastSavedCep = useRef(["cep", "state", "city", "neighborhood", "street", "number"].every(key => String(form[key as RequiredField] ?? "").trim()) ? cleanCep(form.cep) : "");
     const lastCepAddress = useRef<GeoAddress | null>(null);
@@ -122,9 +128,11 @@ export default function AddressForm({ restaurantId, smallCityModeEnabled, onSmal
     useEffect(() => onValidityChange?.(valid), [valid, onValidityChange]);
     const set = (key: keyof Omit<AddressData, "latitude" | "longitude">, value: string) => {
         if (key === "cep" && cleanCep(value) !== draftCep.current) {
+            cancelCepTimer();
             draftCep.current = cleanCep(value);
             lookupRevision.current++;
             lastLookedUpCep.current = "";
+            lastCepAddress.current = null;
             setFetching(false);
             setError("");
             setSuggestedCep(null);
@@ -134,9 +142,10 @@ export default function AddressForm({ restaurantId, smallCityModeEnabled, onSmal
     };
     const fieldClass = (key: RequiredField) => invalid.includes(key) ? "!border-red-500 focus:!border-red-500 focus:!ring-red-500" : "";
 
-    const cepBlur = async (value: string) => {
+    const lookupCep = async (value: string) => {
         const cep = cleanCep(value);
         if (cep.length !== 8 || cep === lastLookedUpCep.current || cep !== draftCep.current) return;
+        cancelCepTimer();
         const revision = ++lookupRevision.current;
         lastLookedUpCep.current = cep;
         setFetching(true);
@@ -161,8 +170,18 @@ export default function AddressForm({ restaurantId, smallCityModeEnabled, onSmal
             if (revision === lookupRevision.current) setFetching(false);
         }
     };
+    const handleCepInput = (value: string) => {
+        const cep = cleanCep(value).slice(0, 8);
+        const formatted = cep.length > 5 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep;
+        const changed = cep !== draftCep.current;
+        set("cep", formatted);
+        if (changed && cep.length === 8) {
+            cepDebounceTimer.current = setTimeout(() => void lookupCep(cep), 600);
+        }
+    };
     const useLocation = () => {
         if (!navigator.geolocation) return setError("Geolocalização não suportada.");
+        cancelCepTimer();
         const revision = ++lookupRevision.current;
         setFetching(true);
         setError("");
@@ -176,7 +195,12 @@ export default function AddressForm({ restaurantId, smallCityModeEnabled, onSmal
                 lastCepAddress.current = null;
                 setForm(v => ({ ...v, ...address, cep: address.cep || "", state: address.state || "", city: address.city || "", neighborhood: address.neighborhood || "", street: address.street || "", number: address.number || v.number, latitude: coords.latitude, longitude: coords.longitude }));
             } catch {
-                if (revision === lookupRevision.current) setError("Não foi possível obter o endereço completo.");
+                if (revision === lookupRevision.current) {
+                    setError("Não foi possível obter o endereço completo.");
+                    if (draftCep.current.length === 8 && draftCep.current !== lastLookedUpCep.current) {
+                        cepDebounceTimer.current = setTimeout(() => void lookupCep(draftCep.current), 600);
+                    }
+                }
             } finally {
                 if (revision === lookupRevision.current) setFetching(false);
             }
@@ -184,6 +208,9 @@ export default function AddressForm({ restaurantId, smallCityModeEnabled, onSmal
             if (revision !== lookupRevision.current) return;
             setFetching(false);
             setError("Permissão de localização negada.");
+            if (draftCep.current.length === 8 && draftCep.current !== lastLookedUpCep.current) {
+                cepDebounceTimer.current = setTimeout(() => void lookupCep(draftCep.current), 600);
+            }
         });
     };
     const persist = useCallback(async (current: AddressData) => {
@@ -227,5 +254,5 @@ export default function AddressForm({ restaurantId, smallCityModeEnabled, onSmal
         try { await persist(form); } catch (caught) { setError(caught instanceof Error ? caught.message : "Não foi possível salvar o endereço."); }
     };
 
-    return <div className="mx-auto w-full min-w-0 max-w-2xl overflow-x-hidden px-0 sm:px-4"><SmallCityModeConfirmModal open={Boolean(suggestedCep) && !smallCityModeEnabled} suggested isLoading={activatingMode} error={activationError} onClose={closeSuggestion} onConfirm={() => void activateMode()} />{!embedded && <div className="mb-8 mt-4 text-center sm:text-left"><p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">Etapa 1/4</p><h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Onde fica sua loja?</h1><p className="mt-1 text-gray-500 panel-text-secondary">Digite o CEP e complete as informações.</p></div>}{embedded && <SaveStatus status={saveStatus} className="mb-3" />}<button type="button" onClick={useLocation} disabled={fetching || isLoading} className="mb-8 flex w-full cursor-pointer items-center justify-center gap-2 rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard py-3 font-medium text-brand panel-accent transition-colors hover:bg-gray-50 disabled:cursor-not-allowed"><PanelIcon icon={LucideCrosshair} /> {fetching ? "Buscando..." : "Usar minha localização"}</button><form onSubmit={submit} className="space-y-6"><div><div className="mb-1 flex items-center justify-between"><label className="text-sm panel-type-sm font-medium">CEP*</label><a href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noreferrer" className="text-xs panel-type-xs font-medium text-brand panel-accent hover:underline">Descubra seu CEP</a></div><Input value={form.cep} onChange={(e) => set("cep", e.target.value)} onBlur={e => void cepBlur(e.currentTarget.value)} placeholder="00000-000" className={fieldClass("cep")} /></div><div className="grid grid-cols-1 gap-4 sm:grid-cols-3"><Input label="Estado*" value={form.state} onChange={(e) => set("state", e.target.value)} className={fieldClass("state")} disabled={fetching} /><div className="sm:col-span-2"><Input label="Cidade*" value={form.city} onChange={(e) => set("city", e.target.value)} className={fieldClass("city")} disabled={fetching} /></div></div><Input label="Bairro*" value={form.neighborhood} onChange={(e) => set("neighborhood", e.target.value)} className={fieldClass("neighborhood")} disabled={fetching} /><Input label="Rua*" value={form.street} onChange={(e) => set("street", e.target.value)} className={fieldClass("street")} disabled={fetching} /><div className="grid grid-cols-1 gap-4 sm:grid-cols-3"><Input label="Número*" value={form.number} onChange={(e) => set("number", e.target.value)} className={fieldClass("number")} /><div className="sm:col-span-2"><Input label="Complemento" value={form.complement} onChange={(e) => set("complement", e.target.value)} /></div></div>{(error || saveError) && <p role="alert" className="rounded-md panel-control-radius bg-red-50 p-3 text-center text-sm panel-type-sm text-red-700">{error || saveError}</p>}{!embedded && <div className="fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 panel-border-standard bg-white p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]"><div className={`mx-auto flex w-full max-w-4xl ${onBack ? "justify-between" : "justify-end"}`}>{onBack && <button type="button" onClick={onBack} className="cursor-pointer font-medium text-brand panel-accent">Voltar</button>}<Tooltip text={!valid ? "Você precisa completar os dados primeiro" : ""} parentClassName="w-full sm:w-auto"><Button type="submit" loading={isLoading} className={`w-full px-8 sm:w-auto ${!valid ? "opacity-[0.55] hover:!bg-[#d93d00]" : ""}`}>{submitLabel}</Button></Tooltip></div></div>}</form>{embedded && onDone && <button type="button" onClick={() => { if (canFinish) onDone(); }} disabled={!canFinish} className="mt-3 cursor-pointer text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-50">Concluir</button>}</div>;
+    return <div className="mx-auto w-full min-w-0 max-w-2xl overflow-x-hidden px-0 sm:px-4"><SmallCityModeConfirmModal open={Boolean(suggestedCep) && !smallCityModeEnabled} suggested isLoading={activatingMode} error={activationError} onClose={closeSuggestion} onConfirm={() => void activateMode()} />{!embedded && <div className="mb-8 mt-4 text-center sm:text-left"><p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">Etapa 1/4</p><h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Onde fica sua loja?</h1><p className="mt-1 text-gray-500 panel-text-secondary">Digite o CEP e complete as informações.</p></div>}{embedded && <SaveStatus status={saveStatus} className="mb-3" />}<button type="button" onClick={useLocation} disabled={fetching || isLoading} className="mb-8 flex w-full cursor-pointer items-center justify-center gap-2 rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard py-3 font-medium text-brand panel-accent transition-colors hover:bg-gray-50 disabled:cursor-not-allowed"><PanelIcon icon={LucideCrosshair} /> {fetching ? "Buscando..." : "Usar minha localização"}</button><form onSubmit={submit} className="space-y-6"><div><div className="mb-1 flex items-center justify-between"><label htmlFor="restaurant-address-cep" className="text-sm panel-type-sm font-medium">CEP*</label><a href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noreferrer" className="text-xs panel-type-xs font-medium text-brand panel-accent hover:underline">Descubra seu CEP</a></div><Input id="restaurant-address-cep" name="postal-code" autoComplete="postal-code" inputMode="numeric" value={form.cep} onChange={(e) => handleCepInput(e.target.value)} onBlur={e => void lookupCep(e.currentTarget.value)} placeholder="00000-000" className={fieldClass("cep")} /></div><div className="grid grid-cols-1 gap-4 sm:grid-cols-3"><Input label="Estado*" name="state" autoComplete="address-level1" value={form.state} onChange={(e) => set("state", e.target.value)} className={fieldClass("state")} disabled={fetching} /><div className="sm:col-span-2"><Input label="Cidade*" name="city" autoComplete="address-level2" value={form.city} onChange={(e) => set("city", e.target.value)} className={fieldClass("city")} disabled={fetching} /></div></div><Input label="Bairro*" name="neighborhood" autoComplete="address-level3" value={form.neighborhood} onChange={(e) => set("neighborhood", e.target.value)} className={fieldClass("neighborhood")} disabled={fetching} /><Input label="Rua*" name="street" autoComplete="address-line1" value={form.street} onChange={(e) => set("street", e.target.value)} className={fieldClass("street")} disabled={fetching} /><div className="grid grid-cols-1 gap-4 sm:grid-cols-3"><Input label="Número*" name="number" autoComplete="address-line2" value={form.number} onChange={(e) => set("number", e.target.value)} className={fieldClass("number")} /><div className="sm:col-span-2"><Input label="Complemento" name="complement" autoComplete="address-line3" placeholder="Opcional" value={form.complement} onChange={(e) => set("complement", e.target.value)} /></div></div>{(error || saveError) && <p role="alert" className="rounded-md panel-control-radius bg-red-50 p-3 text-center text-sm panel-type-sm text-red-700">{error || saveError}</p>}{!embedded && <div className="fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 panel-border-standard bg-white p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]"><div className={`mx-auto flex w-full max-w-4xl ${onBack ? "justify-between" : "justify-end"}`}>{onBack && <button type="button" onClick={onBack} className="cursor-pointer font-medium text-brand panel-accent">Voltar</button>}<Tooltip text={!valid ? "Você precisa completar os dados primeiro" : ""} parentClassName="w-full sm:w-auto"><Button type="submit" loading={isLoading} className={`w-full px-8 sm:w-auto ${!valid ? "opacity-[0.55] hover:!bg-[#d93d00]" : ""}`}>{submitLabel}</Button></Tooltip></div></div>}</form>{embedded && onDone && <div className="mt-6 flex justify-end"><Button type="button" onClick={() => { if (canFinish) onDone(); }} disabled={!canFinish} className="px-8">Concluir</Button></div>}</div>;
 }

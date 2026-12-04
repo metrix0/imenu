@@ -1,5 +1,5 @@
 // lib/stores/costumer/checkoutStore.ts
-import { create } from "zustand";
+import { create, type StateCreator } from "zustand";
 import { persist } from "zustand/middleware";
 import type { PhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 
@@ -54,9 +54,7 @@ interface CheckoutState {
     setContinueBlocked: (v: boolean) => void;
 }
 
-export const useCheckoutStore = create<CheckoutState>()(
-    persist(
-        (set) => ({
+const checkoutState: StateCreator<CheckoutState> = (set) => ({
             step: "cart",
 
             restaurantId: null,
@@ -126,7 +124,13 @@ export const useCheckoutStore = create<CheckoutState>()(
 
             isContinueBlocked: false,
             setContinueBlocked: (v) => set({ isContinueBlocked: v }),
-        }),
+        });
+
+export const createTransientCheckoutStore = () => create<CheckoutState>()(checkoutState);
+
+export const useCheckoutStore = create<CheckoutState>()(
+    persist(
+        checkoutState,
         {
             name: "checkout-store",
 

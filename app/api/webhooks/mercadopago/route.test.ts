@@ -11,6 +11,9 @@ jest.mock("@/lib/payments/mercadoPagoPix", () => ({ getMercadoPagoPixPayment: je
 jest.mock("@/lib/qr-table/mercadoPagoBilling", () => ({ activateMercadoPagoQrTablePrepaid: jest.fn(), saveMercadoPagoQrTablePayment: jest.fn(), markMercadoPagoQrTablePaymentFailure: jest.fn() }));
 jest.mock("@/lib/database/supabaseServerClient", () => ({ createSupabaseServerClient: jest.fn() }));
 jest.mock("@/lib/push/server", () => ({ notifyOrderReady: jest.fn() }));
+jest.mock("@/lib/delivery/integrations", () => ({ dispatchCourier: jest.fn() }));
+jest.mock("@/lib/services/whatsappNotification", () => ({ notifyOrderStatusUpdate: jest.fn() }));
+import { dispatchCourier } from "@/lib/delivery/integrations";
 const id = "10000000-0000-4000-8000-000000000001";
 const payment = { id: "123", amount: 20, status: "approved", paymentMethodId: "pix", externalReference: id, paidAt: "2026-09-30T12:00:00Z" };
 const order = { id, status: "pending_online_payment", total_cents: 2000, payment_ref: "123", payment_method: "pix", restaurant_id: "restaurant1" };
@@ -35,7 +38,8 @@ it("confirms order and print job in one transaction before notifying", async () 
     const sql = jest.fn()
         .mockResolvedValueOnce({ rows: [order], rowCount: 1 })
         .mockResolvedValueOnce({ rows: [{ id }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [{ id: "print1" }], rowCount: 1 });
+        .mockResolvedValueOnce({ rows: [{ id: "print1" }], rowCount: 1 })
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 });
     (withTransaction as jest.Mock).mockImplementation(callback => callback({ query: sql }));
     expect((await send()).status).toBe(200);
     expect(sql.mock.calls[0][0]).toContain("FOR UPDATE");
@@ -129,13 +133,18 @@ it("sends the Pix conversion after the approved payment transaction", async () =
     const sql = jest.fn()
         .mockResolvedValueOnce({ rows: [trackedOrder], rowCount: 1 })
         .mockResolvedValueOnce({ rows: [{ id }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [], rowCount: 0 });
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 }) // print job already exists
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 }); // auto-accept disabled
     jest.mocked(withTransaction).mockImplementation(async callback => {
         const result = await callback({ query: sql } as never);
         expect(sendConfirmedMetaPixPurchase).not.toHaveBeenCalled();
         return result;
     });
     expect((await send()).status).toBe(200);
+    expect(sql).toHaveBeenCalledTimes(4);
+    expect(sql.mock.calls[3][0]).toContain("r.auto_accept_orders IS TRUE");
+    expect(sql.mock.calls[3][1]).toEqual([id, "paid"]);
+    expect(dispatchCourier).not.toHaveBeenCalled();
     expect(sendConfirmedMetaPixPurchase).toHaveBeenCalledWith(id, order.restaurant_id, payment.paidAt);
 });
 
@@ -144,4 +153,21 @@ it("does not count an online order that has not been paid", async () => {
     jest.mocked(getMercadoPagoPixPayment).mockResolvedValue({ ...payment, status: "pending" } as never);
     expect((await send()).status).toBe(200);
     expect(sendConfirmedMetaPixPurchase).not.toHaveBeenCalled();
+});
+
+it("auto-accepts only the newly confirmed Pix payment and dispatches once", async () => {
+    const sql = jest.fn()
+        .mockResolvedValueOnce({ rows: [order], rowCount: 1 })
+        .mockResolvedValueOnce({ rows: [{ id }], rowCount: 1 })
+        .mockResolvedValueOnce({ rows: [{ id: "print1" }], rowCount: 1 })
+        .mockResolvedValueOnce({ rows: [{ id }], rowCount: 1 });
+    (withTransaction as jest.Mock).mockImplementation(callback => callback({ query: sql }));
+    expect((await send()).status).toBe(200);
+    expect(sql.mock.calls[3][0]).toContain("r.auto_accept_orders IS TRUE");
+    expect(sql.mock.calls[3][1]).toEqual([id, "paid"]);
+    expect(dispatchCourier).toHaveBeenCalledTimes(1);
+    expect(dispatchCourier).toHaveBeenCalledWith(id);
+    sql.mockReset().mockResolvedValueOnce({ rows: [{ ...order, status: "preparing", payment_paid_at: payment.paidAt }], rowCount: 1 });
+    expect((await send()).status).toBe(200);
+    expect(dispatchCourier).toHaveBeenCalledTimes(1);
 });

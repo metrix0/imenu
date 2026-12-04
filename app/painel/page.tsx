@@ -143,15 +143,16 @@ export default function PainelPedidosAtivosPage() {
                 fetchOrders(restaurantId);
                 void fetchMesasAccess(restaurantId);
 
-                // Precisamos verificar o slug mesmo se já tivermos o ID
-                const { data } = await supabase
-                    .from("restaurants")
-                    .select("url_slug")
-                    .eq("id", restaurantId)
-                    .single();
+                if (!useCreationStore.getState().restaurantSlug) {
+                    const { data } = await supabase
+                        .from("restaurants")
+                        .select("url_slug")
+                        .eq("id", restaurantId)
+                        .single();
 
-                if (data && !restaurantSlug) {
-                    setRestaurantSlug(data.url_slug);
+                    if (data && useCreationStore.getState().restaurantId === restaurantId) {
+                        setRestaurantSlug(data.url_slug);
+                    }
                 }
 
                 setIsLoading(false);
@@ -236,7 +237,7 @@ export default function PainelPedidosAtivosPage() {
         };
     }, [restaurantId]);
 
-    if (isLoading) {
+    if (isLoading || (restaurantId && !mobilePrint)) {
         return (
             <PageLoader label="Carregando painel" />
         );

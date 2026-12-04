@@ -924,7 +924,7 @@ export default function LandingPage() {
                                             <li key={benefit.title} className="flex items-start gap-3">
                                                 <Icon size={19} strokeWidth={1.8} aria-hidden="true" className="mt-0.5 shrink-0 text-brand" />
                                                 <div>
-                                                    <strong className="text-sm font-semibold text-gray-900">{benefit.landingTitle}</strong>
+                                                    <strong className="text-sm font-semibold text-gray-900">{benefit.title}</strong>
                                                     <p className="mt-0.5 text-xs leading-5 text-gray-500">{benefit.description}</p>
                                                 </div>
                                             </li>

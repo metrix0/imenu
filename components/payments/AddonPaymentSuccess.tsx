@@ -11,6 +11,7 @@ import PaymentSuccessCelebration from "@/components/payments/PaymentSuccessCeleb
 import IMenuPlusSetup from "@/components/payments/IMenuPlusSetup";
 import { reconcileQrTableCheckout } from "@/lib/qr-table/clientApi";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { QrCode as LucideQrCode, Users as LucideUsers, Printer as LucidePrinter } from "lucide-react";
 import { iconVariants } from "@/components/ui/PanelIcon";
 
@@ -68,6 +69,10 @@ export default function AddonPaymentSuccess() {
         }
     }, [setProductSelectionCompleted]);
 
+    const handleIaPlusActivated = useCallback(() => {
+        if (restaurantId) void useSalesStore.getState().refreshPlus(restaurantId, true);
+    }, [restaurantId]);
+
     return (
         <>
             <PaymentSuccessCelebration
@@ -86,6 +91,7 @@ export default function AddonPaymentSuccess() {
                 successEventName="imenu:ia-plus-activated"
                 returnPaths={IA_PLUS_RETURN_PATHS}
                 reconcilePayment={reconcileIaPlus}
+                onActivated={handleIaPlusActivated}
                 restaurantId={restaurantId}
                 renderSetup={(props) => <IMenuPlusSetup key={props.restaurantId} {...props} />}
             />

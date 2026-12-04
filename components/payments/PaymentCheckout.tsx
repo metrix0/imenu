@@ -273,7 +273,7 @@ export default function PaymentCheckout({
     if (phase === "pix") {
         return (
             <>
-                <div className="border-b border-gray-100 panel-border-standard px-6 py-5 sm:px-8">
+                <div className="shrink-0 border-b border-gray-100 panel-border-standard px-6 py-5 sm:px-8">
                     <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                         Pague com Pix
                     </h2>
@@ -281,7 +281,7 @@ export default function PaymentCheckout({
                         {product.pixConfirmationDescription}
                     </p>
                 </div>
-                <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 py-7 text-center sm:px-8">
+                <div className="flex min-h-0 flex-1 flex-col items-center [justify-content:safe_center] gap-5 overflow-y-auto overscroll-contain px-6 py-7 text-center sm:px-8">
                     {pixImage && (
                         <img
                             src={pixImage}
@@ -315,7 +315,7 @@ export default function PaymentCheckout({
                     </div>
                     {error && <p className="text-sm panel-type-sm text-red-600">{error}</p>}
                 </div>
-                <div className="sticky bottom-0 z-20 flex justify-end border-t border-gray-100 panel-border-standard bg-white px-6 py-4 sm:px-8">
+                <div className="sticky bottom-0 z-20 flex shrink-0 justify-end border-t border-gray-100 panel-border-standard bg-white px-6 py-4 sm:px-8">
                     <Button type="button" variant="secondary" onClick={onClose}>
                         Fechar
                     </Button>
@@ -326,7 +326,7 @@ export default function PaymentCheckout({
 
     if (phase === "processing") {
         return (
-            <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 px-6 text-center">
+            <div className="flex min-h-0 flex-1 flex-col items-center [justify-content:safe_center] gap-4 overflow-y-auto overscroll-contain px-6 py-7 text-center">
                 <Loader className="h-8 w-8" />
                 <div>
                     <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
@@ -342,7 +342,7 @@ export default function PaymentCheckout({
 
     return (
         <>
-            <div className="border-b border-gray-100 panel-border-standard px-6 py-5 sm:px-8">
+            <div className="shrink-0 border-b border-gray-100 panel-border-standard px-6 py-5 sm:px-8">
                 <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                     Finalizar pedido
                 </h2>
@@ -351,10 +351,10 @@ export default function PaymentCheckout({
                 </p>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 <div className="grid min-h-full md:grid-cols-[minmax(0,1fr)_320px]">
-                    <div className="px-6 py-6 sm:px-8">
-                        <h2 className="mb-4 text-md font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
+                    <div className="px-6 py-5 sm:px-8">
+                        <h2 className="mb-4 !pr-0 text-md font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
                             Pagamento
                         </h2>
 
@@ -380,8 +380,8 @@ export default function PaymentCheckout({
                         </p>
                     </div>
 
-                    <div className="border-t border-gray-100 panel-border-standard bg-gray-50/60 px-6 py-6 sm:px-8 md:border-l md:border-t-0">
-                        <h2 className="text-md font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
+                    <div className="border-t border-gray-100 panel-border-standard bg-gray-50/60 px-6 py-5 sm:px-8 md:border-l md:border-t-0">
+                        <h2 className="!pr-0 text-md font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
                             Seu pedido
                         </h2>
 
@@ -424,8 +424,8 @@ export default function PaymentCheckout({
                             </div>
                         </div>
 
-                        <div className="mt-5 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4">
-                            <h2 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
+                        <div className="mt-4 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4">
+                            <h2 className="mb-4 !pr-0 font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
                                 Resumo de valores
                             </h2>
                             <div className="flex justify-between text-[15px] text-gray-600 panel-text-secondary 2xl:text-lg">

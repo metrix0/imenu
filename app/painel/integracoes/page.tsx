@@ -322,7 +322,7 @@ function IntegracoesContent() {
                     contextFeature="exclusive_support"
                     contextMessage="Com o iMenu Plus, você pode solicitar novas integrações e funcionalidades para o seu restaurante."
                     onPaid={() => {
-                        void useSalesStore.getState().refreshUsage(restaurantId);
+                        void useSalesStore.getState().refreshPlus(restaurantId);
                         setIaPlusOpen(false);
                     }}
                 />

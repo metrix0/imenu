@@ -1,8 +1,8 @@
+import { automationPhones, resolveAutomationRecipient } from "@/lib/services/automationRecipient";
 import { query } from "@/lib/database/sql";
 import { recordDevAlert } from "@/lib/dev/health";
 import { sendNtfyNotification } from "@/lib/services/ntfy";
-import { normalizeBlastPhone } from "@/lib/services/supportBlast";
-import { checkWahaPhoneExists, sendWahaText } from "@/lib/services/wahaClient";
+import { sendWahaText } from "@/lib/services/wahaClient";
 import { MISSING_PIX_KEY_REASON, MISSING_PIX_TYPE_REASON, PAYOUT_BLAST_AUTOMATIONS, type PayoutNoticeKind } from "@/lib/services/payoutAutomation";
 
 // Reuse the existing atomic outbound-message claim: one attempt per restaurant/business day.
@@ -17,12 +17,12 @@ export function notifyUpcomingPayoutPixProblem(restaurantId: string, day: string
 async function sendPayoutNotice(restaurantId: string, kind: PayoutNoticeKind | "preflight", day?: string): Promise<boolean> {
     try {
         const result = await query<{ owner_phone: string | null; store_phone: string | null; session_name: string; status: string; desired_state: string; day: string }>(
-            `SELECT u.raw_user_meta_data->>'phone' AS owner_phone, r.phone AS store_phone,
+            `SELECT u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone,
                 c.session_name,c.status,c.desired_state,to_char(NOW() AT TIME ZONE 'America/Sao_Paulo','YYYY-MM-DD') AS day
              FROM restaurants r LEFT JOIN auth.users u ON u.id=r.user_id
              CROSS JOIN support_whatsapp_connection c WHERE r.id=$1 AND c.id='blast'`, [restaurantId]);
         const row = result.rows[0];
-        const phone = normalizeBlastPhone(row?.owner_phone || "") ?? normalizeBlastPhone(row?.store_phone || "");
+        const phone = automationPhones(row)[0];
         if (!row || !phone || row.status !== "WORKING" || row.desired_state !== "connected") return false;
         const { id, message } = PAYOUT_BLAST_AUTOMATIONS[kind];
         const namespace = kind === "preflight" ? id : "payout";
@@ -32,9 +32,9 @@ async function sendPayoutNotice(restaurantId: string, kind: PayoutNoticeKind | "
             [key, restaurantId, phone + "@c.us", JSON.stringify({ message, sender: "blast", kind: namespace })]);
         if (!claim.rowCount) return false;
         try {
-            const contact = await checkWahaPhoneExists(row.session_name, phone);
-            if (!contact.numberExists) throw new Error("Número não existe no WhatsApp.");
-            const chatId = contact.chatId || phone + "@c.us";
+            const contact = await resolveAutomationRecipient(row.session_name, row);
+            if (!contact) throw new Error("Número não existe no WhatsApp.");
+            const chatId = contact.chatId;
             await sendWahaText(row.session_name, chatId, message);
             await query("UPDATE whatsapp_outbound_messages SET status='sent',sent_at=NOW(),updated_at=NOW(),chat_id=$2 WHERE dedupe_key=$1", [key, chatId]);
             if (kind !== "preflight") {

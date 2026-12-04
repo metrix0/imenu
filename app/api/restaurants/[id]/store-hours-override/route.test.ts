@@ -2,6 +2,7 @@ import { PATCH } from "./route";
 import { query } from "@/lib/database/sql";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 
+jest.mock("next/cache", () => ({ revalidateTag: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/auth/restaurantOwner", () => ({
     requireRestaurantOwner: jest.fn(),
@@ -44,3 +45,8 @@ test("rejects an invalid action without updating any field", async () => {
     expect(query).not.toHaveBeenCalled();
 });
 
+
+test.each([["pause", true], ["unpause", false]])("sets only pause state on %s", async (action, paused) => {
+    expect((await call(action as string)).status).toBe(200);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("SET paused_at = CASE"), ["restaurant", "owner", paused]);
+});

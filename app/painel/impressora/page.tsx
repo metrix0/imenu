@@ -196,7 +196,7 @@ export default function ImpressoraPage() {
                             <div className="space-y-3 mb-8">
                                 <div className="flex items-start gap-3 text-gray-700">
                                     <PanelIcon icon={LucideCircleCheck} className="text-brand panel-accent mt-1 shrink-0" />
-                                    <span>Funciona com impressoras Bluetooth, USB e rede/Wi-Fi.</span>
+                                    <span>Compatível com Bluetooth, USB, Wi-Fi, rede e Ethernet</span>
                                 </div>
 
                                 <div className="flex items-start gap-3 text-gray-700">
@@ -269,20 +269,6 @@ export default function ImpressoraPage() {
                             </div>
                         </div>
                     </div>
-                </div>
-
-                {/* Small instructions */}
-                <div className="mt-6 bg-white border panel-control-border border-gray-200 panel-border-standard rounded-2xl panel-radius-card p-5 sm:p-6 shadow-sm panel-surface-shadow">
-                    <h3 className="font-bold panel-weight-medium text-gray-900 panel-text-primary mb-3">
-                        Como usar
-                    </h3>
-
-                    <ol className="list-decimal list-inside text-gray-600 panel-text-secondary space-y-2">
-                        <li>Baixe e instale o aplicativo no computador do restaurante.</li>
-                        <li>Abra o iMenu Impressora e entre com o login do restaurante.</li>
-                        <li>Clique em detectar impressoras e escolha a impressora correta.</li>
-                        <li>Faça um teste de impressão.</li>
-                    </ol>
                 </div>
 
                 {settingsReady && restaurantId && (

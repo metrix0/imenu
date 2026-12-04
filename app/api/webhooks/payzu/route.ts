@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { query } from "@/lib/database/sql";
+import { query, withTransaction } from "@/lib/database/sql";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { getPayZuPixCharge, type PayZuTransaction } from "@/lib/payments/payzu";
 import {
@@ -10,6 +10,7 @@ import {
     savePayZuQrTablePayment,
 } from "@/lib/qr-table/payzuBilling";
 import { notifyOrderReady } from "@/lib/push/server";
+import { autoAcceptNewOrder, runAutomaticAcceptanceEffects } from "@/lib/services/autoAcceptOrders";
 
 type PayZuPixWithPaidAt = PayZuTransaction & {
     paidAt?: string | null;
@@ -201,7 +202,8 @@ export async function POST(req: Request) {
             return NextResponse.json({ ok: true });
         }
 
-        const updateResult = await query(
+        const { updateResult, autoAccepted } = await withTransaction(async client => {
+            const updateResult = await client.query(
             `
                 UPDATE orders
                 SET
@@ -213,9 +215,14 @@ export async function POST(req: Request) {
                 RETURNING restaurant_id
             `,
             [order.id, transaction.id]
-        );
+            );
+            const autoAccepted = updateResult.rowCount
+                ? await autoAcceptNewOrder((sql, params) => client.query(sql, params), order.id, "paid") : false;
+            return { updateResult, autoAccepted };
+        });
 
-        if (updateResult.rowCount > 0) {
+        if ((updateResult.rowCount ?? 0) > 0) {
+            if (autoAccepted) await runAutomaticAcceptanceEffects(order.id);
             const restaurantId =
                 updateResult.rows[0]?.restaurant_id;
 

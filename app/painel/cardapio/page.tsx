@@ -32,11 +32,10 @@ const TABS = [
 ];
 
 export default function MenuManagerPage() {
-    const { restaurantId, setRestaurantId } = useCreationStore();
+    const { restaurantId, restaurantSlug, setRestaurantId, setRestaurantSlug } = useCreationStore();
 
     const [activeTab, setActiveTab] = useState("Cardápio");
     const [isLoading, setIsLoading] = useState(true);
-    const [publicMenu, setPublicMenu] = useState<{ restaurantId: string; slug: string } | null>(null);
     const [categories, setCategories] = useState<Category[]>([]);
     const [items, setItems] = useState<MenuItemType[]>([]);
     const [toast, setToast] = useState<{
@@ -92,16 +91,19 @@ export default function MenuManagerPage() {
         let active = true;
         const init = async () => {
             if (restaurantId) {
-                void loadMenuData(restaurantId);
-                const { data } = await supabase
-                    .from("restaurants")
-                    .select("url_slug")
-                    .eq("id", restaurantId)
-                    .single();
+                // The panel already stores the restaurant slug. Only recover it
+                // when opening with an incomplete cache, before showing the header.
+                if (!useCreationStore.getState().restaurantSlug) {
+                    const { data } = await supabase
+                        .from("restaurants")
+                        .select("url_slug")
+                        .eq("id", restaurantId)
+                        .single();
 
-                if (active) {
-                    setPublicMenu(data?.url_slug ? { restaurantId, slug: data.url_slug } : null);
+                    if (!active || useCreationStore.getState().restaurantId !== restaurantId) return;
+                    setRestaurantSlug(data?.url_slug ?? null);
                 }
+                if (active) void loadMenuData(restaurantId);
                 return;
             }
 
@@ -116,12 +118,14 @@ export default function MenuManagerPage() {
 
             const { data: restaurant } = await supabase
                 .from("restaurants")
-                .select("id")
+                .select("id, url_slug")
                 .eq("user_id", session.user.id)
                 .single();
 
+            if (!active) return;
             if (restaurant) {
                 setRestaurantId(restaurant.id);
+                setRestaurantSlug(restaurant.url_slug);
             } else {
                 setIsLoading(false);
             }
@@ -129,7 +133,7 @@ export default function MenuManagerPage() {
 
         void init();
         return () => { active = false; };
-    }, [restaurantId, setRestaurantId]);
+    }, [restaurantId, setRestaurantId, setRestaurantSlug]);
 
     const openScanner = () => setAiModalOpen(true);
 
@@ -269,13 +273,13 @@ export default function MenuManagerPage() {
                         </p>
                     </div>
                     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:justify-end sm:gap-3">
-                        {publicMenu?.restaurantId === restaurantId && (
+                        {restaurantSlug && (
                             <Button
                                 type="button"
                                 variant="primary"
                                 className="shrink-0 whitespace-nowrap"
                                 rightIcon={<PanelIcon icon={LucideExternalLink} aria-hidden="true" />}
-                                onClick={() => window.open(`/${encodeURIComponent(publicMenu.slug)}`, "_blank", "noopener,noreferrer")}
+                                onClick={() => window.open(`/${encodeURIComponent(restaurantSlug)}`, "_blank", "noopener,noreferrer")}
                             >
                                 Abrir cardápio
                             </Button>

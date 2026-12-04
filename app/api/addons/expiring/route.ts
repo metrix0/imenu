@@ -5,6 +5,7 @@ import {
     requireRestaurantOwner,
 } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
+import { expiryUsageSql, getUsedPlusFeatures, type UsageRow } from "@/lib/dev/plusUsage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -94,8 +95,24 @@ export async function GET(request: Request) {
             [restaurantId]
         );
 
+        // Only compute adoption for a confirmed expiry, never for ordinary panel visits.
+        // Usage is optional: a metrics failure must not suppress the renewal reminder.
+        let usedFeatures: ReturnType<typeof getUsedPlusFeatures> = [];
+        if (result.rows.length > 0) {
+            try {
+                const usage = await query<UsageRow>(expiryUsageSql, [
+                    restaurantId,
+                    result.rows.map(row => row.id),
+                ]);
+                usedFeatures = getUsedPlusFeatures(usage.rows[0]);
+            } catch (error) {
+                console.error("[ADDON_EXPIRY] Falha ao verificar uso:", error);
+            }
+        }
+
         return NextResponse.json(
             {
+                usedFeatures,
                 notices: result.rows.map((row) => ({
                     addonId: row.id,
                     productKey: row.product_key,

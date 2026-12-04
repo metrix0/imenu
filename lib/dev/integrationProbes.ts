@@ -456,13 +456,42 @@ async function brasilapi(): Promise<ProbeResult> {
     };
 }
 
+async function viacep(): Promise<ProbeResult> {
+    const operation = "Consulta CEP pública";
+    const check = async (cep: string) => {
+        try {
+            const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`, {
+                cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS),
+            });
+            if (!response.ok) {
+                await response.body?.cancel();
+                return { ok: false, status: response.status, detail: "HTTP " + response.status };
+            }
+            const body = await response.json();
+            const ok = !body?.erro && typeof body?.cep === "string" &&
+                body.cep.replace(/\D/g, "") === cep && body.localidade === "São Paulo" &&
+                body.uf === "SP" && typeof body.logradouro === "string" && Boolean(body.logradouro.trim()) &&
+                typeof body.bairro === "string" && Boolean(body.bairro.trim());
+            return { ok, status: response.status, detail: ok ? "HTTP " + response.status : "Resposta CEP inválida" };
+        } catch {
+            return { ok: false, status: null, detail: "falha de rede ou tempo limite" };
+        }
+    };
+    const primary = await check("01001000");
+    if (primary.ok) return { id: "viacep", operation, state: "connected", status: primary.status, detail: "CEP 01001-000: " + primary.detail };
+    const fallback = await check("01310100");
+    return { id: "viacep", operation, state: fallback.ok ? "connected" : "failed",
+        status: fallback.status, detail: `CEP 01001-000: ${primary.detail} · CEP 01310-100: ${fallback.detail}` };
+}
+
 async function publicServices(): Promise<ProbeResult[]> {
-    const [nominatim, brasilapiResult] = await Promise.all([
+    const [nominatim, brasilapiResult, viacepResult] = await Promise.all([
         remote("nominatim", "Status público", "https://nominatim.openstreetmap.org/status",
             { "User-Agent": "iMenu-health/1.0 (https://www.imenuapp.com.br)" }),
         brasilapi(),
+        viacep(),
     ]);
-    return [nominatim, brasilapiResult,
+    return [nominatim, brasilapiResult, viacepResult,
         missing("google", "Geocodificação", "Consulta de chave não executada para evitar cobrança.")];
 }
 

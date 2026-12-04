@@ -372,9 +372,11 @@ export async function GET(request: Request) {
             orderCountResult,
             deviceUsageResult,
             addonProductMetricsResult,
+            previousMetrics,
+            acquisitions,
         ] =
             await Promise.all([
-                query<OnboardingFunnelRow>(
+                compact ? null : query<OnboardingFunnelRow>(
                 `
                     WITH registration_cohort AS (
                         SELECT u.id
@@ -411,12 +413,12 @@ export async function GET(request: Request) {
                     [startIso, endIso]
                 ),
                 loadPostHogMetrics(startAt, endAt, compact),
-                loadPostHogPanelTabUsage(startAt, endAt),
-                loadPostHogConsumerMetrics(startAt, endAt),
-                loadPostHogConsumerTimeline(buckets),
-                loadPostHogPageViewTimeline(buckets),
-                loadPostHogSeoTraffic(startAt, endAt),
-                query<OrderCountRow>(
+                compact ? null : loadPostHogPanelTabUsage(startAt, endAt),
+                compact ? null : loadPostHogConsumerMetrics(startAt, endAt),
+                compact ? null : loadPostHogConsumerTimeline(buckets),
+                compact ? null : loadPostHogPageViewTimeline(buckets),
+                compact ? null : loadPostHogSeoTraffic(startAt, endAt),
+                compact ? null : query<OrderCountRow>(
                     `
                         SELECT COUNT(*)::int AS total_orders
                         FROM orders
@@ -427,7 +429,7 @@ export async function GET(request: Request) {
                     `,
                     [startIso, endIso]
                 ),
-                query<DeviceUsageRow>(
+                compact ? null : query<DeviceUsageRow>(
                     `
                         WITH active_accounts AS (
                             SELECT DISTINCT r.user_id
@@ -476,38 +478,12 @@ export async function GET(request: Request) {
                     [activeStartIso, endIso]
                 ),
                 query<AddonProductMetricsRow>(ADDON_PRODUCT_METRICS_SQL, [startIso, endIso]),
+                compact ? Promise.all([
+                    loadPostHogMetrics(previousStartAt, startAt, true),
+                    query<AddonProductMetricsRow>(ADDON_PRODUCT_METRICS_SQL, [new Date(previousStartAt).toISOString(), startIso]),
+                ]) : null,
+                compact ? loadAcquisitionSeries(buckets) : null,
             ]);
-
-        const onboardingRow = onboardingResult.rows[0];
-        const deviceUsageRow = deviceUsageResult.rows[0];
-        const measuredDeviceUsers =
-            Number(deviceUsageRow?.measured_users) || 0;
-        const mainlyMobileUsers =
-            Number(deviceUsageRow?.mainly_mobile) || 0;
-        const deviceUsage = {
-            measuredUsers: measuredDeviceUsers,
-            mainlyMobile: mainlyMobileUsers,
-            mainlyDesktop: Number(deviceUsageRow?.mainly_desktop) || 0,
-            tied: Number(deviceUsageRow?.tied) || 0,
-            mainlyMobilePercentage:
-                measuredDeviceUsers > 0
-                    ? Number(
-                          (
-                              (mainlyMobileUsers / measuredDeviceUsers) *
-                              100
-                          ).toFixed(1)
-                      )
-                    : null,
-        };
-
-        const onboarding = {
-            registrationComplete: Number(onboardingRow?.registration_complete) || 0,
-            step1: Number(onboardingRow?.step_1) || 0,
-            step2: Number(onboardingRow?.step_2) || 0,
-            step3: Number(onboardingRow?.step_3) || 0,
-            step4: Number(onboardingRow?.step_4) || 0,
-            step5: Number(onboardingRow?.step_5) || 0,
-        };
 
         const historyResult = await query<OrderRow>(
             `
@@ -597,22 +573,179 @@ export async function GET(request: Request) {
             ),
         };
 
-        const previousProductOverview = compact ? await (async () => {
-            const previousStartIso = new Date(previousStartAt).toISOString();
-            const [previousPostHog, previousPanelTabs, previousAddons] = await Promise.all([
-                loadPostHogMetrics(previousStartAt, startAt, true),
-                loadPostHogPanelTabUsage(previousStartAt, startAt),
-                query<AddonProductMetricsRow>(ADDON_PRODUCT_METRICS_SQL, [previousStartIso, startIso]),
-            ]);
+        const productOverview = buildProductOverview(
+            postHog.productPageViews,
+            cards.activatedUsers,
+            { count: churnSets.abandonedActiveUsers.size, base: churnSets.eligibleActiveUsers.size },
+            addonProductMetricsResult.rows,
+            panelTabUsage ?? undefined
+        );
+        const previousProductOverview = previousMetrics ? (() => {
+            const [previousPostHog, previousAddons] = previousMetrics;
             const previousChurn = churnAccountSets(history, startAt);
             return buildProductOverview(
                 previousPostHog.productPageViews,
                 previousCards.activatedUsers,
                 { count: previousChurn.abandonedActiveUsers.size, base: previousChurn.eligibleActiveUsers.size },
-                previousAddons.rows,
-                previousPanelTabs
+                previousAddons.rows
             );
         })() : undefined;
+
+        const metricSeries = {
+            activatedUsers: [] as SeriesPoint[],
+            activatedUsersPerDay: [] as SeriesPoint[],
+            activeUsers: [] as SeriesPoint[],
+            realActiveUsers: [] as SeriesPoint[],
+            activeCustomerUsers: [] as SeriesPoint[],
+            moneyHandledCents: [] as SeriesPoint[],
+            onlineMoneyHandledCents: [] as SeriesPoint[],
+            abandonedActiveUsers: [] as SeriesPoint[],
+            abandonedActiveCustomerUsers: [] as SeriesPoint[],
+        };
+        const abandonmentRates = {
+            activeUsers: [] as SeriesPoint[],
+            activeCustomerUsers: [] as SeriesPoint[],
+        };
+
+        const paymentMethods = new Set<string>();
+        const paymentValuesByBucket: Array<Map<string, number>> = [];
+
+        for (const bucket of buckets) {
+            const bucketOrders = ordersInside(history, bucket.start, bucket.end);
+
+            metricSeries.activatedUsers.push({
+                label: bucket.label,
+                value: activatedAccountSet(
+                    firstOrders,
+                    bucket.start,
+                    bucket.end
+                ).size,
+            });
+            metricSeries.activatedUsersPerDay.push({
+                label: bucket.label,
+                value: Number(
+                    (
+                        activatedAccountSet(
+                            firstOrders,
+                            bucket.end - 7 * DAY_MS,
+                            bucket.end
+                        ).size / 7
+                    ).toFixed(2)
+                ),
+            });
+            metricSeries.activeUsers.push({
+                label: bucket.label,
+                value: activeUserAccountSet(history, bucket.end).size,
+            });
+            metricSeries.activeCustomerUsers.push({
+                label: bucket.label,
+                value: activeCustomersAt(history, bucket.end),
+            });
+            metricSeries.moneyHandledCents.push({
+                label: bucket.label,
+                value: handledMoney(bucketOrders),
+            });
+            metricSeries.onlineMoneyHandledCents.push({
+                label: bucket.label,
+                value: onlineMoney(bucketOrders),
+            });
+            if (compact) continue;
+
+            const activeBucketWindow = ordersInside(history, bucket.end - 7 * DAY_MS, bucket.end);
+            const churn = churnAt(history, bucket.end);
+            metricSeries.realActiveUsers.push({
+                label: bucket.label,
+                value: realActiveAccounts(activeBucketWindow),
+            });
+            metricSeries.abandonedActiveUsers.push({
+                label: bucket.label,
+                value: churn.abandonedActiveUsers,
+            });
+            metricSeries.abandonedActiveCustomerUsers.push({
+                label: bucket.label,
+                value: churn.abandonedActiveCustomerUsers,
+            });
+            abandonmentRates.activeUsers.push({
+                label: bucket.label,
+                value: percentage(
+                    churn.abandonedActiveUsers,
+                    churn.eligibleActiveUsers
+                ),
+            });
+            abandonmentRates.activeCustomerUsers.push({
+                label: bucket.label,
+                value: percentage(
+                    churn.abandonedActiveCustomerUsers,
+                    churn.eligibleActiveCustomerUsers
+                ),
+            });
+
+            const bucketPayments = new Map<string, number>();
+            for (const order of bucketOrders.filter(isHandledOrder)) {
+                paymentMethods.add(order.paymentMethod);
+                bucketPayments.set(
+                    order.paymentMethod,
+                    (bucketPayments.get(order.paymentMethod) || 0) + order.totalCents
+                );
+            }
+            paymentValuesByBucket.push(bucketPayments);
+        }
+
+        // Analytics renders only these metrics; the legacy dashboard still gets
+        // its full payload when compact is absent.
+        if (compact) {
+            return NextResponse.json({
+                range: {
+                    key: range,
+                    startAt: new Date(startAt).toISOString(),
+                    endAt: new Date(endAt).toISOString(),
+                    bucket: range === "90d" ? "week" : "day",
+                },
+                acquisitions,
+                previousProductOverview,
+                previousCards,
+                cards,
+                productOverview,
+                cardChanges,
+                series: metricSeries,
+            }, { headers: { "Cache-Control": "no-store" } });
+        }
+
+        if (!onboardingResult || !deviceUsageResult || !panelTabUsage || !consumerTracking ||
+            !consumerTimeline || !pageViewTimeline || !seoTraffic || !orderCountResult) {
+            throw new Error("Dados do dashboard incompletos.");
+        }
+
+        const onboardingRow = onboardingResult.rows[0];
+        const deviceUsageRow = deviceUsageResult.rows[0];
+        const measuredDeviceUsers =
+            Number(deviceUsageRow?.measured_users) || 0;
+        const mainlyMobileUsers =
+            Number(deviceUsageRow?.mainly_mobile) || 0;
+        const deviceUsage = {
+            measuredUsers: measuredDeviceUsers,
+            mainlyMobile: mainlyMobileUsers,
+            mainlyDesktop: Number(deviceUsageRow?.mainly_desktop) || 0,
+            tied: Number(deviceUsageRow?.tied) || 0,
+            mainlyMobilePercentage:
+                measuredDeviceUsers > 0
+                    ? Number(
+                          (
+                              (mainlyMobileUsers / measuredDeviceUsers) *
+                              100
+                          ).toFixed(1)
+                      )
+                    : null,
+        };
+
+        const onboarding = {
+            registrationComplete: Number(onboardingRow?.registration_complete) || 0,
+            step1: Number(onboardingRow?.step_1) || 0,
+            step2: Number(onboardingRow?.step_2) || 0,
+            step3: Number(onboardingRow?.step_3) || 0,
+            step4: Number(onboardingRow?.step_4) || 0,
+            step5: Number(onboardingRow?.step_5) || 0,
+        };
 
         const accountNamesResult = await query<{
             account_id: string;
@@ -649,108 +782,6 @@ export async function GET(request: Request) {
                         Number(a.activeCustomerAbandoned) ||
                     a.restaurantName.localeCompare(b.restaurantName, "pt-BR")
             );
-
-        const metricSeries = {
-            activatedUsers: [] as SeriesPoint[],
-            activatedUsersPerDay: [] as SeriesPoint[],
-            activeUsers: [] as SeriesPoint[],
-            realActiveUsers: [] as SeriesPoint[],
-            activeCustomerUsers: [] as SeriesPoint[],
-            moneyHandledCents: [] as SeriesPoint[],
-            onlineMoneyHandledCents: [] as SeriesPoint[],
-            abandonedActiveUsers: [] as SeriesPoint[],
-            abandonedActiveCustomerUsers: [] as SeriesPoint[],
-        };
-        const abandonmentRates = {
-            activeUsers: [] as SeriesPoint[],
-            activeCustomerUsers: [] as SeriesPoint[],
-        };
-
-        const paymentMethods = new Set<string>();
-        const paymentValuesByBucket: Array<Map<string, number>> = [];
-
-        for (const bucket of buckets) {
-            const bucketOrders = ordersInside(history, bucket.start, bucket.end);
-            const activeBucketWindow = ordersInside(
-                history,
-                bucket.end - 7 * DAY_MS,
-                bucket.end
-            );
-            const churn = churnAt(history, bucket.end);
-
-            metricSeries.activatedUsers.push({
-                label: bucket.label,
-                value: activatedAccountSet(
-                    firstOrders,
-                    bucket.start,
-                    bucket.end
-                ).size,
-            });
-            metricSeries.activatedUsersPerDay.push({
-                label: bucket.label,
-                value: Number(
-                    (
-                        activatedAccountSet(
-                            firstOrders,
-                            bucket.end - 7 * DAY_MS,
-                            bucket.end
-                        ).size / 7
-                    ).toFixed(2)
-                ),
-            });
-            metricSeries.activeUsers.push({
-                label: bucket.label,
-                value: activeUserAccountSet(history, bucket.end).size,
-            });
-            metricSeries.realActiveUsers.push({
-                label: bucket.label,
-                value: realActiveAccounts(activeBucketWindow),
-            });
-            metricSeries.activeCustomerUsers.push({
-                label: bucket.label,
-                value: activeCustomersAt(history, bucket.end),
-            });
-            metricSeries.moneyHandledCents.push({
-                label: bucket.label,
-                value: handledMoney(bucketOrders),
-            });
-            metricSeries.onlineMoneyHandledCents.push({
-                label: bucket.label,
-                value: onlineMoney(bucketOrders),
-            });
-            metricSeries.abandonedActiveUsers.push({
-                label: bucket.label,
-                value: churn.abandonedActiveUsers,
-            });
-            metricSeries.abandonedActiveCustomerUsers.push({
-                label: bucket.label,
-                value: churn.abandonedActiveCustomerUsers,
-            });
-            abandonmentRates.activeUsers.push({
-                label: bucket.label,
-                value: percentage(
-                    churn.abandonedActiveUsers,
-                    churn.eligibleActiveUsers
-                ),
-            });
-            abandonmentRates.activeCustomerUsers.push({
-                label: bucket.label,
-                value: percentage(
-                    churn.abandonedActiveCustomerUsers,
-                    churn.eligibleActiveCustomerUsers
-                ),
-            });
-
-            const bucketPayments = new Map<string, number>();
-            for (const order of bucketOrders.filter(isHandledOrder)) {
-                paymentMethods.add(order.paymentMethod);
-                bucketPayments.set(
-                    order.paymentMethod,
-                    (bucketPayments.get(order.paymentMethod) || 0) + order.totalCents
-                );
-            }
-            paymentValuesByBucket.push(bucketPayments);
-        }
 
         const paymentSeries = [...paymentMethods]
             .sort((a, b) => paymentLabel(a).localeCompare(paymentLabel(b), "pt-BR"))
@@ -867,15 +898,8 @@ export async function GET(request: Request) {
                     endAt: new Date(endAt).toISOString(),
                     bucket: range === "90d" ? "week" : "day",
                 },
-                ...(compact ? { acquisitions: await loadAcquisitionSeries(buckets), previousProductOverview, previousCards } : {}),
                 cards,
-                productOverview: buildProductOverview(
-                    postHog.productPageViews,
-                    cards.activatedUsers,
-                    { count: churnSets.abandonedActiveUsers.size, base: churnSets.eligibleActiveUsers.size },
-                    addonProductMetricsResult.rows,
-                    panelTabUsage
-                ),
+                productOverview,
                 cardChanges,
                 deviceUsage,
                 series: metricSeries,

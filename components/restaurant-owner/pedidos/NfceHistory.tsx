@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
-import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { Download, FileBadge, FileText } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
@@ -58,13 +57,12 @@ const emptyHistory: History = { available: false, plus: null, archive: false, co
 export function useNfceHistory(restaurant: string | null, orders: Order[], refresh: number, ordersLoading: boolean): HistoryView {
     const plusSnapshot = useCreationStore(state => state.plusSnapshot);
     const fiscalSnapshot = useCreationStore(state => state.fiscalSnapshot);
-    const usageAccess = useSalesStore(state => state.usageAccess);
     const [result, setResult] = useState<{ restaurant: string; ids: string; value: History | null } | null>(null);
     const ids = orders.map(order => order.id).join(",");
     const current = result?.restaurant === restaurant && result.ids === ids ? result : null;
     const cached = fiscalSnapshot?.restaurantId === restaurant ? fiscalSnapshot : null;
     const plus = plusSnapshot?.restaurantId === restaurant ? plusSnapshot.active
-        : usageAccess?.restaurant_id === restaurant ? usageAccess.access.plus : current?.value?.plus ?? null;
+        : current?.value?.plus ?? null;
 
     useEffect(() => {
         // Wait for actual visible order IDs instead of starting an empty request
@@ -252,8 +250,8 @@ export function NfceHistoryButton({ restaurant, history, onPaid }: { restaurant:
                 <div className="flex flex-wrap items-center justify-between gap-3 pr-10">
                     <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Notas Fiscais</h2>
                     {showTable && <div className="flex flex-wrap items-center gap-2">
-                        <Button variant="secondary" className="px-2.5" leftIcon={<PdfFileIcon />} onClick={() => void exportPeriod(range, true)} loading={loading && exportingPdf} disabled={loading || downloading || listLoading || !!listError || invoiceList.pageCount === 0}>Baixar todos PDFs</Button>
-                        <Button leftIcon={<Download size={16} />} onClick={() => void exportPeriod(range)} loading={loading && !exportingPdf} disabled={loading || downloading || listLoading || !!listError || invoiceList.pageCount === 0}>Baixar todas</Button>
+                        <Button variant="secondary" size="field" className="px-2.5" leftIcon={<PdfFileIcon />} onClick={() => void exportPeriod(range, true)} loading={loading && exportingPdf} disabled={loading || downloading || listLoading || !!listError || invoiceList.pageCount === 0}>Baixar todos PDFs</Button>
+                        <Button size="field" leftIcon={<Download size={16} />} onClick={() => void exportPeriod(range)} loading={loading && !exportingPdf} disabled={loading || downloading || listLoading || !!listError || invoiceList.pageCount === 0}>Baixar todas</Button>
                         <div className="w-40 sm:w-48">
                             <DateRangePicker value={range} showLabel={false} presets={[{ label: "Este mês", getRange: thisMonth }, { label: "Mês anterior", getRange: getPreviousMonthRange }]}
                                 onChange={value => { setRange(value); setPage(0); setError(""); }} />

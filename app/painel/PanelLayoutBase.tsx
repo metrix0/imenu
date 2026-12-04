@@ -20,7 +20,8 @@ import { ensureOwnerPushSubscription, readStoredDeviceToken } from "@/lib/push/c
 import { supabase } from "@/lib/database/supabaseClient";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
-import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, Power as LucidePower, CircleHelp as LucideCircleHelp } from "lucide-react";
+import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, releasePanelHours, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
+import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, Power as LucidePower, CircleHelp as LucideCircleHelp, PauseCircle as LucidePauseCircle } from "lucide-react";
 
 type ScreenWakeLockSentinel = {
     release: () => Promise<void>;
@@ -79,15 +80,15 @@ export default function PainelLayout({
     const pathname = usePathname();
     const router = useRouter();
     const restaurantId = useCreationStore(state => state.restaurantId);
-    const restaurantSlug = useCreationStore(state => state.restaurantSlug);
     const onboardingCompletion = useCreationStore(state => state.onboardingCompletion);
-    const refreshUsage = useSalesStore(state => state.refreshUsage);
-    const usageAccess = useSalesStore(state => state.usageAccess);
+    const refreshPlus = useSalesStore(state => state.refreshPlus);
+    const refreshAnalysis = useSalesStore(state => state.refreshAnalysis);
+    const analysisSnapshot = useSalesStore(state => state.analysisSnapshot);
     const plusSnapshot = useCreationStore(state => state.plusSnapshot);
     const supportButtonRef = useRef<SupportButtonRef>(null);
     const productPageViewRef = useRef<string | null>(null);
 
-    const [storeOverride, setStoreOverride] = useState<{ is_closed: string | null; manual_open_until: string | null } | null>(null);
+    const [storeOverride, setStoreOverride] = useState<{ is_closed: string | null; manual_open_until: string | null; paused_at?: string | null } | null>(null);
     const storeChangeVersion = useRef(0);
     const [availability, setAvailability] = useState<Availability | null>(null);
     const [scheduleNow, setScheduleNow] = useState(() => new Date());
@@ -106,8 +107,8 @@ export default function PainelLayout({
             ? { ...onboardingCompletion, expiresAt: Date.parse(onboardingCompletion.completedAt) + MENU_SHORTCUT_DURATION }
             : null;
     const menuShortcutExpiresAt = menuShortcut?.expiresAt ?? 0;
-    const restaurantUsageAccess = usageAccess?.restaurant_id === targetRestaurantId ? usageAccess : null;
-    const finishedAnalysisAt = restaurantUsageAccess?.latest_analysis_finished_at ?? null;
+    const finishedAnalysisAt = analysisSnapshot?.restaurantId === targetRestaurantId ? analysisSnapshot?.finishedAt ?? null : null;
+    const plusDeadline = plusSnapshot?.restaurantId === targetRestaurantId && plusSnapshot?.active ? plusSnapshot.periodEndsAt : null;
 
     useEffect(() => {
         const finished = finishedAnalysisAt ? Date.parse(finishedAnalysisAt) : NaN;
@@ -168,15 +169,39 @@ export default function PainelLayout({
 
     useEffect(() => {
         if (!targetRestaurantId || isChecking) return;
-        const refresh = () => { if (document.visibilityState === "visible") void refreshUsage(targetRestaurantId); };
-        refresh();
-        window.addEventListener("focus", refresh);
-        window.addEventListener("imenu:ia-plus-activated", refresh);
-        return () => {
-            window.removeEventListener("focus", refresh);
-            window.removeEventListener("imenu:ia-plus-activated", refresh);
+        const activated = (event: Event) => {
+            const id = (event as CustomEvent<{ restaurantId?: string }>).detail?.restaurantId;
+            if (!id || id === targetRestaurantId) void refreshPlus(targetRestaurantId, true);
         };
-    }, [targetRestaurantId, pathname, isChecking, refreshUsage]);
+        void refreshPlus(targetRestaurantId);
+        window.addEventListener("imenu:ia-plus-activated", activated);
+        return () => window.removeEventListener("imenu:ia-plus-activated", activated);
+    }, [targetRestaurantId, isChecking, refreshPlus]);
+
+    useEffect(() => {
+        if (!targetRestaurantId || isChecking || !plusDeadline) return;
+        const deadline = Date.parse(plusDeadline);
+        if (!Number.isFinite(deadline) || deadline <= Date.now()) return;
+        let timer: number;
+        const check = () => {
+            const remaining = deadline - Date.now();
+            if (remaining <= 0) { void refreshPlus(targetRestaurantId, true); return; }
+            // Long billing periods exceed the browser's maximum timeout.
+            timer = window.setTimeout(check, Math.min(remaining, 2_147_483_647));
+        };
+        check();
+        return () => window.clearTimeout(timer);
+    }, [targetRestaurantId, isChecking, plusDeadline, refreshPlus]);
+
+    useEffect(() => {
+        if (!targetRestaurantId || isChecking) return;
+        const refresh = () => {
+            if (document.visibilityState === "visible") void refreshAnalysis(targetRestaurantId);
+        };
+        void refreshAnalysis(targetRestaurantId);
+        window.addEventListener("focus", refresh);
+        return () => window.removeEventListener("focus", refresh);
+    }, [targetRestaurantId, isChecking, refreshAnalysis]);
 
     useEffect(() => {
         const wakeLock = (
@@ -239,23 +264,41 @@ export default function PainelLayout({
     useEffect(() => {
         if (!targetRestaurantId) return;
         let active = true;
-        const version = storeChangeVersion.current;
-        void supabase.from("restaurants")
-            .select("is_closed, manual_open_until, availability_json, url_slug, first_time, onboarding_completed_at")
-            .eq("id", targetRestaurantId)
-            .single()
-            .then(({ data, error }) => {
-                if (!active || error || !data) return;
-                setAvailability((data.availability_json as Availability | null) ?? null);
+        const refresh = () => {
+            const version = storeChangeVersion.current;
+            void readPanelHours(targetRestaurantId, true).then(data => {
+                if (!active) return;
+                setAvailability(data.availability_json);
                 if (version === storeChangeVersion.current) setStoreOverride(data);
-
                 const expiresAt = Date.parse(data.onboarding_completed_at ?? "") + MENU_SHORTCUT_DURATION;
-                setSavedMenuShortcut(data.first_time === false && data.url_slug && expiresAt > Date.now()
-                    ? { restaurantId: targetRestaurantId, slug: data.url_slug, expiresAt }
+                const slug = useCreationStore.getState().restaurantSlug || data.url_slug;
+                setSavedMenuShortcut(data.first_time === false && slug && expiresAt > Date.now()
+                    ? { restaurantId: targetRestaurantId, slug, expiresAt }
                     : null);
-            });
-        return () => { active = false; };
-    }, [targetRestaurantId, restaurantSlug, pathname]);
+            }).catch(() => { /* Keep last known status; a new panel mount retries. */ });
+        };
+        const changed = (event: Event) => {
+            const { restaurantId: id, patch } = (event as CustomEvent<{ restaurantId: string; patch: Partial<PanelHours> }>).detail;
+            if (id !== targetRestaurantId) return;
+            if ("availability_json" in patch) setAvailability(patch.availability_json ?? null);
+            if ("is_closed" in patch || "manual_open_until" in patch || "paused_at" in patch) {
+                setStoreOverride(current => ({
+                    is_closed: current?.is_closed ?? null,
+                    manual_open_until: current?.manual_open_until ?? null,
+                    paused_at: current?.paused_at ?? null,
+                    ...patch,
+                }));
+            }
+            setScheduleNow(new Date());
+        };
+        refresh();
+        window.addEventListener(PANEL_HOURS_CHANGED, changed);
+        return () => {
+            active = false;
+            window.removeEventListener(PANEL_HOURS_CHANGED, changed);
+            releasePanelHours(targetRestaurantId);
+        };
+    }, [targetRestaurantId]);
 
     useEffect(() => {
         const update = () => setScheduleNow(new Date());
@@ -313,7 +356,19 @@ export default function PainelLayout({
         void checkAuth();
     }, [pathname, router]);
 
-    const handleStoreToggle = async (action: "open" | "close" | "resume") => {
+    useEffect(() => {
+        const listener = (event: Event) => {
+            const { restaurantId: id, pausedAt } = (event as CustomEvent<{ restaurantId: string; pausedAt: string | null }>).detail;
+            if (id !== targetRestaurantId) return;
+            storeChangeVersion.current += 1;
+            updatePanelHours(id, { paused_at: pausedAt });
+            setStoreOverride(current => ({ is_closed: current?.is_closed ?? null, manual_open_until: current?.manual_open_until ?? null, paused_at: pausedAt }));
+        };
+        window.addEventListener("imenu:store-pause-changed", listener);
+        return () => window.removeEventListener("imenu:store-pause-changed", listener);
+    }, [targetRestaurantId]);
+
+    const handleStoreToggle = async (action: "open" | "close" | "resume" | "unpause") => {
         if (!targetRestaurantId || isTogglingStore) return;
 
         storeChangeVersion.current += 1;
@@ -330,7 +385,13 @@ export default function PainelLayout({
 
             const updatedOverride = await response.json();
             storeChangeVersion.current += 1;
+            updatePanelHours(targetRestaurantId, {
+                is_closed: updatedOverride.is_closed,
+                manual_open_until: updatedOverride.manual_open_until,
+                paused_at: updatedOverride.paused_at,
+            });
             setStoreOverride(updatedOverride);
+            if (action === "unpause") window.dispatchEvent(new CustomEvent("imenu:store-pause-changed", { detail: { restaurantId: targetRestaurantId, pausedAt: updatedOverride.paused_at } }));
             setScheduleNow(new Date());
             setShowStoreModal(false);
         } catch (error) {
@@ -414,12 +475,12 @@ export default function PainelLayout({
     }
 
     const manuallyOpen = isManualOpeningActive(storeOverride?.manual_open_until, scheduleNow);
-    const storeStatus = manuallyOpen ? "open"
+    const storeStatus = storeOverride?.paused_at ? "paused" : manuallyOpen ? "open"
         : isStoreManuallyClosed(storeOverride?.is_closed, scheduleNow) ? "manual"
         : isStoreOpenBySchedule(availability, scheduleNow) ? "open" : "scheduled-closed";
     const hasManualClosure = storeStatus === "manual";
     const canResumeSchedule = manuallyOpen || hasManualClosure;
-    const storeStatusLabel = manuallyOpen ? "Aberta manualmente"
+    const storeStatusLabel = storeStatus === "paused" ? "Loja pausada" : manuallyOpen ? "Aberta manualmente"
         : storeStatus === "manual" ? "Fechada manualmente"
         : storeStatus === "open" ? "Loja aberta" : "Loja fechada";
 
@@ -431,7 +492,7 @@ export default function PainelLayout({
             className={`panel-store-status flex cursor-pointer items-center justify-center gap-2 rounded-lg panel-radius-card border panel-control-border px-3 py-2 text-sm panel-type-sm font-medium transition-colors ${
                 fullWidth ? "w-full whitespace-normal" : "whitespace-nowrap"
             } ${
-                storeStatus === "manual"
+                storeStatus === "paused" ? "border-yellow-300 bg-yellow-50 text-yellow-800 hover:bg-yellow-100" : storeStatus === "manual"
                     ? "border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
                     : storeStatus === "open"
                       ? "border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
@@ -440,7 +501,7 @@ export default function PainelLayout({
         >
             <PanelIcon
                 icon={
-                    storeStatus === "manual"
+                    storeStatus === "paused" ? LucidePauseCircle : storeStatus === "manual"
                         ? LucideDoorOpen
                         : storeStatus === "open"
                           ? LucidePower
@@ -457,9 +518,9 @@ export default function PainelLayout({
             <ConfirmModal
                 open={showStoreModal}
                 onClose={() => { if (!isTogglingStore) setShowStoreModal(false); }}
-                onConfirm={() => void handleStoreToggle(hasManualClosure ? "open" : "close")}
-                title="Horário da loja hoje"
-                description={
+                onConfirm={() => void handleStoreToggle(storeStatus === "paused" ? "unpause" : hasManualClosure ? "open" : "close")}
+                title={storeStatus === "paused" ? "Reativar conta?" : "Horário da loja hoje"}
+                description={storeStatus === "paused" ? "Seu cardápio voltará a ficar disponível e os recursos que estavam ativos serão retomados." :
                     <>
                         {manuallyOpen
                             ? "Sua loja está aberta manualmente até 23h59."
@@ -469,11 +530,11 @@ export default function PainelLayout({
                         </span>
                     </>
                 }
-                confirmLabel={hasManualClosure ? "Abrir loja hoje" : "Fechar loja hoje"}
+                confirmLabel={storeStatus === "paused" ? "Reativar conta" : hasManualClosure ? "Abrir loja hoje" : "Fechar loja hoje"}
                 variant="neutral"
-                confirmTone={hasManualClosure ? "success" : "danger"}
+                confirmTone={storeStatus === "paused" || hasManualClosure ? "success" : "danger"}
                 inlineActions
-                extraAction={canResumeSchedule
+                extraAction={storeStatus === "paused" ? undefined : canResumeSchedule
                     ? { label: "Voltar aos horários cadastrados", onClick: () => void handleStoreToggle("resume") }
                     : { label: "Abrir loja hoje", onClick: () => void handleStoreToggle("open"), tone: "success" }}
                 isLoading={isTogglingStore}
@@ -484,7 +545,7 @@ export default function PainelLayout({
                 menuItems={menuItems}
                 onNavigate={trackPanelTabOpen}
                 collapsePath="/painel/assistente-ia"
-                hasPlus={plusSnapshot?.restaurantId === targetRestaurantId ? plusSnapshot.active : restaurantUsageAccess?.access?.plus === true}
+                hasPlus={plusSnapshot?.restaurantId === targetRestaurantId && plusSnapshot?.active === true}
                 footerAction={{ label: "Ajuda", icon: LucideCircleHelp, onClick: () => supportButtonRef.current?.open() }}
                 status={storeStatusButton(true)}
                 collapsedStatus={
@@ -494,7 +555,7 @@ export default function PainelLayout({
                             >
                                 <div
                                     className={`relative h-3 w-3 rounded-full ${
-                                        storeStatus === "manual"
+                                        storeStatus === "paused" ? "bg-yellow-500" : storeStatus === "manual"
                                             ? "bg-red-500"
                                             : storeStatus === "open"
                                               ? "bg-green-500"
@@ -514,7 +575,7 @@ export default function PainelLayout({
                         disabled={isTogglingStore}
                         title={storeStatusLabel}
                         className={`flex h-10 items-center gap-2 rounded-lg panel-radius-card border panel-control-border px-3 text-xs panel-type-xs font-medium ${
-                            storeStatus === "manual"
+                            storeStatus === "paused" ? "border-yellow-300 bg-yellow-50 text-yellow-800" : storeStatus === "manual"
                                 ? "border-red-200 bg-red-50 text-red-600"
                                 : storeStatus === "open"
                                   ? "border-green-200 bg-green-50 text-green-700"
@@ -523,14 +584,14 @@ export default function PainelLayout({
                     >
                         <span
                             className={`h-2.5 w-2.5 rounded-full ${
-                                storeStatus === "manual"
+                                storeStatus === "paused" ? "bg-yellow-500" : storeStatus === "manual"
                                     ? "bg-red-500"
                                     : storeStatus === "open"
                                       ? "bg-green-500"
                                       : "bg-gray-400"
                             }`}
                         />
-                        {manuallyOpen ? storeStatusLabel : storeStatus === "manual"
+                        {storeStatus === "paused" ? "Loja pausada" : manuallyOpen ? storeStatusLabel : storeStatus === "manual"
                             ? "Manual"
                             : storeStatus === "open"
                               ? "Aberta"

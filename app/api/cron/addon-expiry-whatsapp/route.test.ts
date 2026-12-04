@@ -1,9 +1,12 @@
 import { GET } from "./route";
 import { query } from "@/lib/database/sql";
-import { sendWahaText } from "@/lib/services/wahaClient";
+import { checkWahaPhoneExists, sendWahaText } from "@/lib/services/wahaClient";
+import { CARD_RENEWAL_FAILURE_MESSAGE } from "@/lib/services/addonExpiryMessage";
+import { expiryUsageSql } from "@/lib/dev/plusUsage";
 
+jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn().mockResolvedValue(false) }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
-jest.mock("@/lib/services/wahaClient", () => ({ sendWahaText: jest.fn() }));
+jest.mock("@/lib/services/wahaClient", () => ({ sendWahaText: jest.fn(), checkWahaPhoneExists: jest.fn() }));
 
 const makeRequest = (authorized = true) =>
     new Request("https://example.com/api/cron/addon-expiry-whatsapp", {
@@ -11,18 +14,28 @@ const makeRequest = (authorized = true) =>
     });
 const baseRow = {
     restaurant_id: "restaurant-1",
+    addon_id: "addon-1",
     product_key: "ia_plus",
     owner_phone: "11912345678",
-    restaurant_phone: null,
+    store_phone: null as string | null,
 };
 
-function mockDatabase(rows: Array<typeof baseRow & { reminder_kind: "pix" | "card" }>, claimed = true) {
+const failedRenewal = { ...baseRow, addon_id: "addon-1", renewal_date: "2026-11-14" };
+
+function mockDatabase(rows: Array<typeof baseRow & { reminder_kind: "pix" | "card" }>, claimed = true, failures: Array<typeof failedRenewal> = [], usage: Record<string, unknown>[] | Error = []) {
     (query as jest.Mock).mockImplementation(async (sql: string) => {
         if (sql.includes("support_whatsapp_connection")) {
             return { rows: [{ session_name: "support-session" }], rowCount: 1 };
         }
         if (sql.includes("FROM public.restaurant_addons ra")) {
             return { rows, rowCount: rows.length };
+        }
+        if (sql === expiryUsageSql) {
+            if (usage instanceof Error) throw usage;
+            return { rows: usage, rowCount: usage.length };
+        }
+        if (sql.includes("FROM public.restaurant_addons a\n")) {
+            return { rows: failures, rowCount: failures.length };
         }
         if (sql.includes("INSERT INTO public.whatsapp_outbound_messages")) {
             return { rows: claimed ? [{ dedupe_key: "claim" }] : [], rowCount: claimed ? 1 : 0 };
@@ -33,6 +46,8 @@ function mockDatabase(rows: Array<typeof baseRow & { reminder_kind: "pix" | "car
 
 beforeEach(() => {
     jest.resetAllMocks();
+    (require("@/lib/services/supportExclusions").isSupportContactExcluded as jest.Mock).mockResolvedValue(false);
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: true, chatId: null });
     process.env.CRON_SECRET = "cron-test-secret";
     (sendWahaText as jest.Mock).mockResolvedValue({});
 });
@@ -82,7 +97,7 @@ it("groups Pix and canceled-card notices into one correct WhatsApp message", asy
     expect(message).not.toContain("QR Code Mesa");
     expect(message).toContain("vence amanhã");
     expect(message).toContain("A renovação via Pix ou cartão cancelado não será automática.");
-    expect(message).toContain("• Assistente IA");
+    expect(message).toContain("• Assistente IA: para Melhorar o Cardápio");
     expect(message).not.toContain("Limites ampliados do Assistente IA");
     expect(message).toContain("Atualizações de pedidos pelo WhatsApp");
     expect(message).not.toContain("termina hoje");
@@ -95,4 +110,86 @@ it("keeps the existing per-restaurant daily deduplication", async () => {
         restaurants: 1, sent: 0, skipped: 1,
     }));
     expect(sendWahaText).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalledWith(expiryUsageSql, expect.anything());
+});
+
+it("falls back to store WhatsApp when the owner is not on WhatsApp", async () => {
+    mockDatabase([{ ...baseRow, store_phone: "11999999999", reminder_kind: "pix" }]);
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValueOnce({ numberExists: false, chatId: null })
+        .mockResolvedValueOnce({ numberExists: true, chatId: "store@lid" });
+    expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 1 });
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect(sendWahaText).toHaveBeenCalledWith("support-session", "store@lid", expect.any(String));
+});
+
+it("selects recent unpaid card renewals, not canceled cards, first payments or renewed accounts", async () => {
+    mockDatabase([]);
+    expect((await GET(makeRequest())).status).toBe(200);
+    const sql = (query as jest.Mock).mock.calls.find(([statement]) =>
+        String(statement).includes("FROM public.restaurant_addons a\n")
+    )?.[0] as string;
+    expect(sql).toContain("a.status = 'past_due'");
+    expect(sql).toContain("a.canceled_at IS NULL");
+    expect(sql).toContain("a.payment_provider = 'asaas'");
+    expect(sql).toContain("a.asaas_subscription_id IS NOT NULL");
+    expect(sql).toContain("a.current_period_ends_at <= NOW()");
+    expect(sql).toContain("INTERVAL '7 days'");
+    expect(sql).toContain("UPPER(renewal.billing_type) = 'CREDIT_CARD'");
+    expect(sql).toContain("('OVERDUE', 'CREDIT_CARD_CAPTURE_REFUSED')");
+    expect(sql).toContain("renewal.paid_at IS NULL");
+    expect(sql).toContain("paid.paid_at < a.current_period_ends_at");
+    expect(sql).toContain("other.status = 'active'");
+    expect(sendWahaText).not.toHaveBeenCalled();
+});
+
+it("sends a payment failure message once per renewal independently of the expiry reminder", async () => {
+    mockDatabase([], true, [failedRenewal]);
+    const response = await GET(makeRequest());
+    expect(await response.json()).toEqual(expect.objectContaining({ restaurants: 1, sent: 1, failed: 0 }));
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect(sendWahaText).toHaveBeenCalledWith("support-session", "5511912345678@c.us", CARD_RENEWAL_FAILURE_MESSAGE);
+    const claim = (query as jest.Mock).mock.calls.find(([statement]) =>
+        String(statement).includes("INSERT INTO public.whatsapp_outbound_messages")
+    );
+    expect(claim?.[1]?.[0]).toBe("support:addon-renewal-failure:restaurant-1:addon-1:2026-11-14");
+    expect(CARD_RENEWAL_FAILURE_MESSAGE).toContain("pagamento da renovação");
+    expect(CARD_RENEWAL_FAILURE_MESSAGE).not.toContain("cancelada");
+    expect(CARD_RENEWAL_FAILURE_MESSAGE).not.toContain("vence amanhã");
+});
+
+it("does not resend an already claimed failed renewal on another day", async () => {
+    mockDatabase([], false, [failedRenewal]);
+    const response = await GET(makeRequest());
+    expect(await response.json()).toEqual(expect.objectContaining({ sent: 0, skipped: 1 }));
+    expect(sendWahaText).not.toHaveBeenCalled();
+});
+
+it("uses the existing owner-to-store WhatsApp fallback for a failed renewal", async () => {
+    mockDatabase([], true, [{ ...failedRenewal, store_phone: "11999999999" }]);
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValueOnce({ numberExists: false, chatId: null })
+        .mockResolvedValueOnce({ numberExists: true, chatId: "store@lid" });
+    expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 1 });
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect(sendWahaText).toHaveBeenCalledWith("support-session", "store@lid", CARD_RENEWAL_FAILURE_MESSAGE);
+});
+
+it("personalizes the expiry notice from the existing restaurant-scoped usage calculation", async () => {
+    mockDatabase([{ ...baseRow, reminder_kind: "pix" }], true, [], [{ marketing: 1, sales: 2, automatic_upsell: 1, assistant: 0, nfce: null }]);
+    expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 1 });
+    expect(query).toHaveBeenCalledWith(expiryUsageSql, ["restaurant-1", ["addon-1"]]);
+    const message = (sendWahaText as jest.Mock).mock.calls[0][2];
+    expect(message).toContain("Automações de Marketing WhatsApp 🟢 *EM USO*");
+    expect(message).toContain("Vendas IA 🟢 *EM USO*");
+    expect(message).toContain("Upsells automáticos 🟢 *EM USO*");
+    expect(message.match(/EM USO/g)).toHaveLength(3);
+    expect(message).toContain("https://imenuapp.com.br/painel/planos");
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("SET context="), [expect.any(String), JSON.stringify({ message, sender: "support" })]);
+});
+it("still sends the correct reminder without badges when usage cannot be measured", async () => {
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+        mockDatabase([{ ...baseRow, reminder_kind: "card" }], true, [], new Error("metrics unavailable"));
+        expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 1 });
+        expect((sendWahaText as jest.Mock).mock.calls[0][2]).not.toContain("EM USO");
+    } finally { log.mockRestore(); }
 });

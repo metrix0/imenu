@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 
-import {buildExpiryMessage as buildMessage,type ReminderProducts} from "@/lib/services/addonExpiryMessage";
+import {buildExpiryMessage as buildMessage,CARD_RENEWAL_FAILURE_MESSAGE,type ReminderProducts} from "@/lib/services/addonExpiryMessage";
+import { automationPhones, resolveAutomationRecipient, type AutomationContact } from "@/lib/services/automationRecipient";
 import { query } from "@/lib/database/sql";
+import { expiryUsageSql, getUsedPlusFeatures, type UsageRow } from "@/lib/dev/plusUsage";
 import { sendWahaText } from "@/lib/services/wahaClient";
 
 export const runtime = "nodejs";
@@ -10,11 +12,20 @@ export const dynamic = "force-dynamic";
 const BUSINESS_TIME_ZONE = "America/Sao_Paulo";
 
 type ExpiringAddonRow = {
+    addon_id: string;
     restaurant_id: string;
     product_key: string;
     reminder_kind: "pix" | "card";
     owner_phone: string | null;
-    restaurant_phone: string | null;
+    store_phone: string | null;
+};
+
+type FailedRenewalRow = {
+    restaurant_id: string;
+    addon_id: string;
+    renewal_date: string;
+    owner_phone: string | null;
+    store_phone: string | null;
 };
 
 type SupportConnectionRow = {
@@ -40,23 +51,6 @@ function businessDate(): string {
     return value.year + "-" + value.month + "-" + value.day;
 }
 
-function normalizeBrazilianPhone(value: unknown): string | null {
-    let digits = String(value ?? "").replace(/\D/g, "");
-
-    if (digits.startsWith("0055")) digits = digits.slice(2);
-    if (digits.startsWith("055") && digits.length >= 13) digits = digits.slice(1);
-
-    if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) {
-        return digits;
-    }
-
-    if (digits.length === 10 || digits.length === 11) {
-        return "55" + digits;
-    }
-
-    return null;
-}
-
 export async function GET(request: Request) {
     if (!isAuthorized(request)) {
         return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
@@ -78,10 +72,11 @@ export async function GET(request: Request) {
         `
         SELECT
             ra.restaurant_id,
+            ra.id::text AS addon_id,
             ra.product_key,
             CASE WHEN ra.payment_provider = 'asaas' THEN 'card' ELSE 'pix' END AS reminder_kind,
             u.raw_user_meta_data->>'phone' AS owner_phone,
-            r.phone AS restaurant_phone
+            r.store_whatsapp AS store_phone
         FROM public.restaurant_addons ra
         JOIN public.restaurants r ON r.id = ra.restaurant_id
         LEFT JOIN auth.users u ON u.id = r.user_id
@@ -124,35 +119,99 @@ export async function GET(request: Request) {
 
     const grouped = new Map<
         string,
-        { phone: string | null; products: ReminderProducts }
+        { contact: AutomationContact; products: ReminderProducts; addonIds: string[] }
     >();
 
     for (const row of expiring.rows) {
         const current = grouped.get(row.restaurant_id) || {
-            phone:
-                normalizeBrazilianPhone(row.owner_phone) ||
-                normalizeBrazilianPhone(row.restaurant_phone),
+            contact: { owner_phone: row.owner_phone, store_phone: row.store_phone },
             products: { pix: [], card: [] },
+            addonIds: [],
         };
 
         current.products[row.reminder_kind].push(row.product_key);
+        current.addonIds.push(row.addon_id);
         grouped.set(row.restaurant_id, current);
     }
 
+    // Only recent, confirmed unpaid renewals of previously paid recurring cards.
+    // Never treat cancellation, first checkout or a pending charge as a failed renewal.
+    const failures = await query<FailedRenewalRow>(`
+        SELECT a.restaurant_id, a.id::text AS addon_id,
+               renewal.due_date::text AS renewal_date,
+               u.raw_user_meta_data->>'phone' AS owner_phone,
+               r.store_whatsapp AS store_phone
+        FROM public.restaurant_addons a
+        JOIN public.restaurants r ON r.id = a.restaurant_id
+        LEFT JOIN auth.users u ON u.id = r.user_id
+        JOIN LATERAL (
+            SELECT p.due_date, p.billing_type, p.status, p.paid_at, p.amount_cents
+            FROM public.restaurant_addon_payments p
+            WHERE p.addon_id = a.id
+              AND p.due_date >= (a.current_period_ends_at AT TIME ZONE 'UTC')::date
+              AND p.due_date <= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date
+            ORDER BY p.due_date DESC, p.created_at DESC, p.id DESC
+            LIMIT 1
+        ) renewal ON TRUE
+        WHERE a.product_key = 'ia_plus'
+          AND a.payment_provider = 'asaas'
+          AND a.asaas_subscription_id IS NOT NULL
+          AND a.status = 'past_due'
+          AND a.canceled_at IS NULL
+          AND a.current_period_ends_at <= NOW()
+          AND a.current_period_ends_at >= NOW() - INTERVAL '7 days'
+          AND UPPER(renewal.billing_type) = 'CREDIT_CARD'
+          AND UPPER(renewal.status) IN ('OVERDUE', 'CREDIT_CARD_CAPTURE_REFUSED')
+          AND renewal.paid_at IS NULL
+          AND renewal.amount_cents > 0
+          AND EXISTS (
+              SELECT 1 FROM public.restaurant_addon_payments paid
+              WHERE paid.addon_id = a.id
+                AND UPPER(paid.billing_type) = 'CREDIT_CARD'
+                AND paid.amount_cents > 0
+                AND paid.paid_at < a.current_period_ends_at
+                AND UPPER(paid.status) IN ('CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH')
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM public.restaurant_addons other
+              JOIN public.restaurants owned ON owned.id = other.restaurant_id
+              WHERE COALESCE(owned.user_id, owned.id) = COALESCE(r.user_id, r.id)
+                AND other.product_key = 'ia_plus'
+                AND (other.status = 'active' OR
+                     (other.status IN ('canceled', 'past_due') AND other.current_period_ends_at > NOW()))
+          )
+        ORDER BY a.restaurant_id
+    `);
+
     const date = businessDate();
+    const notifications = [
+        ...Array.from(grouped, ([restaurantId, notice]) => ({
+            restaurantId, contact: notice.contact,
+            dedupeKey: "support:addon-expiry:" + restaurantId + ":" + date,
+            message: buildMessage(notice.products),
+            expiry: notice,
+        })),
+        ...failures.rows.map(row => ({
+            restaurantId: row.restaurant_id,
+            contact: { owner_phone: row.owner_phone, store_phone: row.store_phone },
+            dedupeKey: "support:addon-renewal-failure:" + row.restaurant_id + ":" + row.addon_id + ":" + row.renewal_date,
+            message: CARD_RENEWAL_FAILURE_MESSAGE,
+            expiry: null,
+        })),
+    ];
+
     let sent = 0;
     let skipped = 0;
     let failed = 0;
 
-    for (const [restaurantId, notification] of grouped) {
-        if (!notification.phone) {
+    for (const { restaurantId, contact, dedupeKey, message: defaultMessage, expiry } of notifications) {
+        const phone = automationPhones(contact)[0];
+        if (!phone) {
             skipped += 1;
             continue;
         }
 
-        const chatId = notification.phone + "@c.us";
-        const dedupeKey =
-            "support:addon-expiry:" + restaurantId + ":" + date;
+        const chatId = phone + "@c.us";
 
         const claim = await query(
             "INSERT INTO public.whatsapp_outbound_messages (dedupe_key, restaurant_id, chat_id, message_type, status, updated_at) VALUES ($1, $2, $3, 'text', 'sending', NOW()) ON CONFLICT (dedupe_key) DO NOTHING RETURNING dedupe_key",
@@ -165,16 +224,30 @@ export async function GET(request: Request) {
         }
 
         try {
-            await query("UPDATE whatsapp_outbound_messages SET context=$2::jsonb WHERE dedupe_key=$1", [dedupeKey, JSON.stringify({ message: buildMessage(notification.products), sender: "support" })]);
+            let message = defaultMessage;
+            if (expiry) {
+                // Reuse the popup adoption calculation, only for newly claimed expiry reminders.
+                // No GMV reads; metric errors must not prevent the renewal notice.
+                try {
+                    const usage = await query<UsageRow>(expiryUsageSql, [restaurantId, expiry.addonIds]);
+                    const used = [...new Set(usage.rows.flatMap(row => getUsedPlusFeatures(row)))];
+                    message = buildMessage(expiry.products, used);
+                } catch (error) {
+                    console.error("[ADDON_EXPIRY_WHATSAPP] Falha ao verificar uso:", error);
+                }
+            }
+            await query("UPDATE whatsapp_outbound_messages SET context=$2::jsonb WHERE dedupe_key=$1", [dedupeKey, JSON.stringify({ message, sender: "support" })]);
+            const resolved = await resolveAutomationRecipient(sessionName, contact);
+            if (!resolved) throw new Error("Número não existe no WhatsApp.");
             await sendWahaText(
                 sessionName,
-                chatId,
-                buildMessage(notification.products)
+                resolved.chatId,
+                message
             );
 
             await query(
-                "UPDATE public.whatsapp_outbound_messages SET status = 'sent', last_error = NULL, updated_at = NOW() WHERE dedupe_key = $1",
-                [dedupeKey]
+                "UPDATE public.whatsapp_outbound_messages SET status = 'sent', chat_id = $2, last_error = NULL, updated_at = NOW() WHERE dedupe_key = $1",
+                [dedupeKey, resolved.chatId]
             );
             sent += 1;
         } catch (error) {
@@ -193,7 +266,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
         date,
-        restaurants: grouped.size,
+        restaurants: new Set(notifications.map(row => row.restaurantId)).size,
         sent,
         skipped,
         failed,

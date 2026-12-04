@@ -185,6 +185,7 @@ async function reconcilePayZuPix(addon: QrTableAddon) {
             active: true,
             activatedNow: true,
             status: "canceled",
+            transactionId: payment.id,
             paymentStatus,
         };
     }
@@ -208,6 +209,7 @@ async function reconcilePayZuPix(addon: QrTableAddon) {
         active: false,
         activatedNow: false,
         status: addon.status,
+        transactionId: payment.id,
         paymentStatus,
     };
 }
@@ -234,7 +236,7 @@ async function reconcileMercadoPagoPix(addon: QrTableAddon, product: AddonProduc
         });
     }
     const refreshed = await query<QrTableAddon>("SELECT * FROM public.restaurant_addons WHERE id = $1", [addon.id]);
-    return { active: hasQrTableAccess(refreshed.rows[0]), activatedNow: payment.status === "approved" && addon.mercadopago_order_status !== "APPROVED", status: refreshed.rows[0]?.status || addon.status, paymentStatus: payment.status };
+    return { transactionId: payment.id, active: hasQrTableAccess(refreshed.rows[0]), activatedNow: payment.status === "approved" && addon.mercadopago_order_status !== "APPROVED", status: refreshed.rows[0]?.status || addon.status, paymentStatus: payment.status };
 }
 
 async function reconcileAsaasPayments(
@@ -265,6 +267,7 @@ async function reconcileAsaasPayments(
             active: false,
             activatedNow: false,
             status: addon.status,
+            transactionId: value,
             paymentStatus: observedPayment?.status || null,
         };
     }
@@ -281,6 +284,7 @@ async function reconcileAsaasPayments(
         active: true,
         activatedNow: true,
         status: "active",
+        transactionId: value,
         paymentStatus: confirmedPayment.status || null,
     };
 }

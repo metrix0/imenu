@@ -11,13 +11,14 @@ export const INTEGRATIONS = [
     { id: "waha_webhooks", name: "WAHA / Entrega de webhooks", priority: 2 },
     { id: "openai", name: "OpenAI", priority: 2 },
     { id: "gemini", name: "Google Gemini (Importação de Cardápio)", priority: 2 },
-    { id: "posthog", name: "PostHog", priority: 3 },
+    { id: "posthog", name: "PostHog", priority: 2 },
     { id: "google", name: "Google Geocoding", priority: 3 },
     { id: "tomtom", name: "TomTom", priority: 3 },
     { id: "arcgis", name: "ArcGIS", priority: 3 },
     { id: "nominatim", name: "OpenStreetMap", priority: 3 },
     { id: "ibge", name: "IBGE / CNEFE", priority: 1 },
-    { id: "brasilapi", name: "BrasilAPI / CEP", priority: 3 },
+    { id: "brasilapi", name: "BrasilAPI / CEP", priority: 2 },
+    { id: "viacep", name: "ViaCEP / CEP", priority: 2 },
     { id: "ntfy", name: "Ntfy", priority: 2 },
 ] as const;
 
@@ -33,6 +34,7 @@ export type DevAlertInput = {
     httpStatus?: number | null;
     incidentKey?: string;
     deliveryKey?: string;
+    notificationDelayMinutes?: number;
 };
 
 export function isProductionAlertRuntime(): boolean {
@@ -62,24 +64,40 @@ export async function recordDevAlert(input: DevAlertInput) {
         (!input.deliveryKey && !input.notification && ["warning", "error", "critical"].includes(severity)
             ? createHash("sha256").update(`${source}:${input.operation || input.title}:${new Date().toISOString().slice(0, 10)}`).digest("hex")
             : null);
+    const delayedNotification = trigger === "notification" && Boolean(incidentKey) &&
+        input.notificationDelayMinutes !== undefined;
     let alertId: string | undefined;
     let storageFailed = false;
     try {
         // A keyed alarm can be retried after failed delivery or an interrupted attempt.
-        const conflict = input.deliveryKey ? `ON CONFLICT (fingerprint) DO UPDATE SET
+        // Record the first failure silently; atomically claim the same incident
+        // once the delay expires, without creating duplicate notifications.
+        const conflict = delayedNotification ? `ON CONFLICT (incident_key) WHERE incident_key IS NOT NULL AND resolved_at IS NULL DO UPDATE SET
+                trigger_type='notification',delivery_error=NULL,last_seen_at=NOW(),
+                occurrences=dev_alerts.occurrences+1,message=excluded.message,http_status=excluded.http_status
+            WHERE dev_alerts.phone_notified IS NOT TRUE
+              AND dev_alerts.created_at <= NOW() - ($10::int * INTERVAL '1 minute')
+              AND (dev_alerts.trigger_type IS DISTINCT FROM 'notification'
+                   OR dev_alerts.delivery_error IS NOT NULL
+                   OR dev_alerts.last_seen_at < NOW() - INTERVAL '2 minutes')`
+            : input.deliveryKey ? `ON CONFLICT (fingerprint) DO UPDATE SET
                 delivery_error=NULL, last_seen_at=NOW(), occurrences=dev_alerts.occurrences+1
             WHERE NOT dev_alerts.phone_notified
               AND (dev_alerts.delivery_error IS NOT NULL OR dev_alerts.last_seen_at < NOW() - INTERVAL '2 minutes')`
             : "ON CONFLICT DO NOTHING";
-        const claimed = await query<{ id: string }>(
+        const claimed = await query<{ id: string; trigger_type?: AlertTrigger }>(
             `INSERT INTO public.dev_alerts
               (source,title,message,severity,fingerprint,phone_notified,alarm_triggered,trigger_type,operation,http_status,incident_key,last_seen_at)
              VALUES ($1,$2,$3,$4,$9,false,false,$5,$6,$7,$8,NOW())
-             ${conflict} RETURNING id`,
-            [source, title.slice(0, 200), input.message.slice(0, 4000), severity, trigger,
-                input.operation?.slice(0, 150) || null, input.httpStatus ?? null, incidentKey, input.deliveryKey ?? null]
+             ${conflict} RETURNING id,trigger_type`,
+            [source, title.slice(0, 200), input.message.slice(0, 4000), severity, delayedNotification ? "none" : trigger,
+                input.operation?.slice(0, 150) || null, input.httpStatus ?? null, incidentKey, input.deliveryKey ?? null,
+                ...(delayedNotification ? [input.notificationDelayMinutes] : [])]
         );
         alertId = claimed.rows[0]?.id;
+        if (delayedNotification && alertId && claimed.rows[0]?.trigger_type !== "notification") {
+            return { phoneNotified: false, deliveryError: null };
+        }
         if (!alertId && incidentKey) {
             await query(
                 `UPDATE public.dev_alerts SET occurrences=occurrences+1,last_seen_at=NOW(),message=$2,http_status=$3
@@ -90,6 +108,8 @@ export async function recordDevAlert(input: DevAlertInput) {
         }
     } catch (error) {
         if (input.deliveryKey) throw error;
+        // Without persistent evidence of the delay, do not notify early.
+        if (delayedNotification) return { phoneNotified: false, deliveryError: null };
         // If PostgreSQL is unavailable, still attempt the urgent notification.
         storageFailed = true;
         console.error("[DEV_HEALTH] Não foi possível registrar alerta:", error instanceof Error ? error.name : "unknown");
@@ -313,7 +333,9 @@ export async function recordIntegrationProbe(result: ProbeResult) {
             try { await syncAiFunctionalIncidents(result.functionalFailures); }
             catch { console.error("[AI_FUNCTIONAL_HEALTH] Falha ao consultar incidentes."); }
         }
-        if (state === "failed" && !functionalOutage) {
+        // Start the one-hour timer at the first failed probe, even while degraded.
+        const delayedNotification = result.id === "posthog" || result.id === "brasilapi" || result.id === "viacep";
+        if ((state === "failed" || (delayedNotification && result.state === "failed")) && !functionalOutage) {
             await recordDevAlert({
                 source: result.id,
                 operation: result.operation,
@@ -322,6 +344,7 @@ export async function recordIntegrationProbe(result: ProbeResult) {
                 httpStatus: result.status,
                 incidentKey: key,
                 severity: result.id === "ibge" ? "critical" : "warning",
+                ...(delayedNotification ? { notificationDelayMinutes: 60 } : {}),
                 trigger: result.id === "ibge" ? "alarm" :
                     (INTEGRATIONS.find(item => item.id === result.id)?.priority || 3) <= 2 ? "notification" : "none",
             });

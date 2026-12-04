@@ -107,14 +107,16 @@ test("plans separate discovery from billing without selection checkboxes", () =>
     expect(plusCard.slice(plusCard.indexOf('class="plans-plus-footer"'))).not.toContain('class="plans-plus-price"');
 });
 
-test("active plans keep recurring cancellation and prepaid renewal with collapsed history", () => {
+test("active plans keep recurring cancellation and prepaid renewal with permanently visible history", () => {
     const html = renderBilling(fixtures.active);
     expect(html.match(/data-active="true"/g)).toHaveLength(1);
     expect(html.match(/Conhecer meu plano/g)).toHaveLength(1);
     expect(html.match(/Descadastrar do plano/g)).toHaveLength(1);
     expect(html).not.toContain(">Renovar<");
     expect(html.match(/class="plans-payment-history"/g)).toHaveLength(1);
-    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>.*?Histórico de pagamentos/);
+    expect(html).toMatch(/<h4[^>]*>Histórico de pagamentos<\/h4>/);
+    expect(html).not.toMatch(/<button[^>]*>[^<]*Histórico de pagamentos/);
+    expect(html).not.toContain("plans-payment-history-trigger");
     expect(html.match(/class="plans-subscription-card"/g)).toHaveLength(1);
     expect(html).not.toContain("iMenu QR Code Mesa");
     expect(html).toContain("plans-subscription-identity");
@@ -141,6 +143,24 @@ test("prepaid Pix valid for the paid period displays an active Plus badge", () =
     expect(html).toContain("07/12/2026");
     expect(html).toContain(">Renovar<");
     expect(html).not.toMatch(/data-ui="badge"[^>]*>Cancelado<\/span>/);
+});
+
+test("prepaid Plus separates renewal price from a cancelled, unpaid Pix charge", () => {
+    const html = renderBilling({ addons: [{
+        addon: makeAddon("ia_plus", { status: "canceled", payment_provider: "mercadopago", price_cents: 0, current_period_ends_at: "2026-12-05T02:59:59Z" }),
+        active: true,
+        payments: [{ ...payment, amount_cents: 4999, status: "CANCELLED", billing_type: "PIX", paid_at: null as unknown as string, due_date: "2026-10-16" }],
+    }] });
+    expect(html).toContain("Valor da renovação");
+    expect(html).toContain("49,99");
+    expect(html).not.toContain("0,00 por período");
+    expect(html).toContain("04/12/2026 às 23:59");
+    expect(html).not.toContain("16/10/2026 às");
+    expect(html).toContain("16/10/2026");
+    expect(html).not.toContain("1 cobrança");
+    expect(html).toMatch(/data-variant="neutral"[^>]*>Cancelado<\/span>/);
+    expect(html).not.toContain("CANCELLED");
+    expect(html).toMatch(/data-variant="success"[^>]*>Ativo<\/span>/);
 });
 
 test("expired prepaid Pix displays expired, not active, on Plus", () => {
@@ -198,4 +218,21 @@ test("verified support coupon displays the signed discount and invalid coupons d
     expect(renderBilling(fixtures.empty, false, coupon, false)).toContain("Este cupom não está disponível para seu restaurante.");
     expect(renderBilling(fixtures.empty, false, coupon, false)).not.toContain("39,99");
     expect(renderBilling(fixtures.active, false, coupon, true)).not.toContain("Cupom aplicado!");
+});
+
+
+test("confirmed Plus receipts remain downloadable after expiry, never for unpaid or refunded charges", () => {
+    const html = renderBilling({ addons: [{
+        ...fixtures.expiredPlus.addons[0],
+        payments: [
+            payment,
+            { ...payment, id: "pending", status: "PENDING" },
+            { ...payment, id: "refunded", status: "REFUNDED" },
+            { ...payment, id: "missing-date", paid_at: null as unknown as string },
+        ],
+    }] });
+    expect(html.match(/Baixar recibo/g)).toHaveLength(1);
+    expect(html).toMatch(/<button[^>]*aria-busy="false"[^>]*>[\s\S]*?Baixar recibo<\/button>/);
+    expect(html).not.toContain("4 cobranças");
+    expect(html).toContain("https://example.com/invoice");
 });

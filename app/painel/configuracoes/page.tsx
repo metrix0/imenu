@@ -1,6 +1,7 @@
 "use client";
 
 import { PageSaveHeader } from "@/components/ui/SaveStatus";
+import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -31,28 +32,33 @@ import AddressForm, { saveRestaurantAddress, saveRestaurantSmallCityMode, SmallC
 import StoreWhatsappField, { ResponsiblePhoneField } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import type { AddressData } from "@/lib/types/types";
-import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2 } from "lucide-react";
+import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert } from "lucide-react";
 
 type Restaurant = {
     id: string;
     name: string;
     url_slug?: string | null;
     user_id?: string | null;
+    paused_at?: string | null;
     phone?: string | null;
     store_whatsapp: string | null;
     address: Partial<AddressData> | null;
     latitude: number | null;
     longitude: number | null;
     force_whatsapp_order_confirmation?: boolean | null;
+    auto_accept_orders?: boolean | null;
     vitrine_enabled?: boolean;
     dark_menu_enabled?: boolean;
     delivery_fee_mode?: "radius" | "neighborhood" | null;
     small_city_mode_enabled?: boolean | null;
 };
 
+const AUTO_ACCEPT_WARNING = "Pedidos podem ser aceitos mesmo quando a loja não consegue atendê-los. Reembolsos de Pix Online após a aceitação do pedido são de responsabilidade da loja.";
+
 const SETTINGS_SECTIONS = {
     modos: { label: "Modos", icon: LucideSettings },
     pedidos: { label: "Pedidos", icon: LucideReceipt },
+    conta: { label: "Ações sensíveis", icon: LucideTriangleAlert },
 };
 
 function SettingsSection({ id, children }: { id: keyof typeof SETTINGS_SECTIONS; children: ReactNode }) {
@@ -164,14 +170,14 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
                 <div className="min-w-0 flex-1">
                     <Input value={url} readOnly aria-label={`Link do cardápio ${label}`} className="min-w-0" />
                 </div>
-                <Button variant="secondary" onClick={() => void onCopy()} className="shrink-0">
+                <Button variant="secondary" size="field" onClick={() => void onCopy()} className="shrink-0">
                     <PanelIcon icon={LucideCopy} className="mr-2" />
                     Copiar link
                 </Button>
-                <Button variant="secondary" onClick={() => window.open(url, "_blank", "noopener,noreferrer")} className="shrink-0">
+                <Button variant="secondary" size="field" onClick={() => window.open(url, "_blank", "noopener,noreferrer")} className="shrink-0">
                     Abrir cardápio
                 </Button>
-                <Button variant="secondary" aria-expanded={showQr} aria-controls={qrId}
+                <Button variant="secondary" size="field" aria-expanded={showQr} aria-controls={qrId}
                     onClick={() => setShowQr((current) => !current)} className="shrink-0">
                     <PanelIcon icon={LucideQrCode} className="mr-2" />
                     QR Code
@@ -354,6 +360,7 @@ export default function ConfiguracoesPage() {
     const [isSavingWhatsappConfirmation, setIsSavingWhatsappConfirmation] =
         useState(false);
     const [isSavingVitrine, setIsSavingVitrine] = useState(false);
+    const [confirmAutoAcceptOpen, setConfirmAutoAcceptOpen] = useState(false);
     const [isSavingSmallCityMode, setIsSavingSmallCityMode] = useState(false);
     const [confirmSmallCityModeOpen, setConfirmSmallCityModeOpen] = useState(false);
     const [isExportingMenu, setIsExportingMenu] = useState(false);
@@ -364,6 +371,8 @@ export default function ConfiguracoesPage() {
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [pauseModalOpen, setPauseModalOpen] = useState(false);
+    const [isPausing, setIsPausing] = useState(false);
     const [shareableUrl, setShareableUrl] = useState("");
     const [toast, setToast] = useState<{
         message: string;
@@ -422,7 +431,7 @@ export default function ConfiguracoesPage() {
                     const { data: restData } = await supabase
                         .from("restaurants")
                         .select(
-                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, vitrine_enabled, dark_menu_enabled, delivery_fee_mode, small_city_mode_enabled",
+                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, vitrine_enabled, dark_menu_enabled, delivery_fee_mode, small_city_mode_enabled, paused_at",
                         )
                         .eq("id", targetId)
                         .single();
@@ -451,6 +460,15 @@ export default function ConfiguracoesPage() {
     }, [restaurantId, router, setRestaurantId]);
 
     const currentRestaurantId = restaurant?.id;
+    const autoAcceptSave = useAutoSave<boolean>(currentRestaurantId ?? null, async (enabled) => {
+        if (!currentRestaurantId) throw new Error("Restaurante não encontrado.");
+        const { data, error } = await supabase.from("restaurants")
+            .update({ auto_accept_orders: enabled }).eq("id", currentRestaurantId)
+            .select("auto_accept_orders").single();
+        if (error || !data) throw new Error(error?.message || "Não foi possível salvar.");
+        setRestaurant(current => current?.id === currentRestaurantId
+            ? { ...current, auto_accept_orders: data.auto_accept_orders === true } : current);
+    });
     const saveAddress = useCallback(async (data: AddressData) => {
         if (!currentRestaurantId) return;
         await saveRestaurantAddress(currentRestaurantId, data);
@@ -567,7 +585,7 @@ export default function ConfiguracoesPage() {
             const result = await response.json() as { enabled?: boolean; error?: string };
             if (!response.ok) {
                 if (response.status === 403) {
-                    void useSalesStore.getState().refreshUsage(restaurant.id);
+                    void useSalesStore.getState().refreshPlus(restaurant.id);
                     setDarkThemeSalesOpen(true);
                 }
                 throw new Error(result.error || "Não foi possível salvar o tema.");
@@ -719,6 +737,36 @@ export default function ConfiguracoesPage() {
         }
     };
 
+    useEffect(() => {
+        const listener = (event: Event) => {
+            const { restaurantId: id, pausedAt } = (event as CustomEvent<{ restaurantId: string; pausedAt: string | null }>).detail;
+            setRestaurant(current => current?.id === id ? { ...current, paused_at: pausedAt } : current);
+        };
+        window.addEventListener("imenu:store-pause-changed", listener);
+        return () => window.removeEventListener("imenu:store-pause-changed", listener);
+    }, []);
+
+    const handlePauseAccount = async () => {
+        if (!restaurant || isPausing) return;
+        setIsPausing(true);
+        try {
+            const response = await qrTableAuthenticatedFetch(`/api/restaurants/${restaurant.id}/store-hours-override`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: restaurant.paused_at ? "unpause" : "pause" }),
+            });
+            if (!response.ok) throw new Error("Não foi possível alterar o status da conta.");
+            const data = await response.json();
+            window.dispatchEvent(new CustomEvent("imenu:store-pause-changed", { detail: { restaurantId: restaurant.id, pausedAt: data.paused_at } }));
+            setPauseModalOpen(false);
+            setToast({ message: data.paused_at ? "Conta pausada." : "Conta reativada.", type: "success" });
+        } catch {
+            setToast({ message: "Não foi possível alterar o status da conta. Tente novamente.", type: "error" });
+        } finally {
+            setIsPausing(false);
+        }
+    };
+
     const handleDeleteAccount = async () => {
         if (!user) return;
         setIsDeleting(true);
@@ -808,6 +856,16 @@ export default function ConfiguracoesPage() {
 
     return (
         <>
+            <ConfirmModal
+                open={confirmAutoAcceptOpen}
+                onClose={() => setConfirmAutoAcceptOpen(false)}
+                onConfirm={() => { setConfirmAutoAcceptOpen(false); autoAcceptSave.schedule(true); }}
+                title="Aceitar pedidos automaticamente?"
+                description={AUTO_ACCEPT_WARNING}
+                confirmLabel="Ativar"
+                variant="primary"
+            />
+
             <SmallCityModeConfirmModal
                 open={confirmSmallCityModeOpen}
                 onClose={() => setConfirmSmallCityModeOpen(false)}
@@ -815,6 +873,17 @@ export default function ConfiguracoesPage() {
                 isLoading={isSavingSmallCityMode}
             />
 
+            <ConfirmModal
+                open={pauseModalOpen}
+                onClose={() => { if (!isPausing) setPauseModalOpen(false); }}
+                onConfirm={() => void handlePauseAccount()}
+                title={restaurant?.paused_at ? "Reativar conta?" : "Pausar Conta?"}
+                description={restaurant?.paused_at ? "Seu cardápio voltará a ficar disponível e os recursos que estavam ativos serão retomados." : "Seu cardápio ficará oculto, sem novos pedidos, e o robô WhatsApp, as automações e a impressora serão pausados. Seus dados serão preservados. Para reativar, basta clicar em Loja pausada no painel."}
+                confirmLabel={restaurant?.paused_at ? "Reativar conta" : "Pausar Conta"}
+                isLoading={isPausing}
+                variant={restaurant?.paused_at ? "neutral" : "primary"}
+                confirmTone={restaurant?.paused_at ? "success" : undefined}
+            />
             <ConfirmModal
                 open={deleteModalOpen}
                 onClose={() => setDeleteModalOpen(false)}
@@ -838,7 +907,7 @@ export default function ConfiguracoesPage() {
                 onPaid={() => {
                     setPdfSalesOpen(false);
                     setDarkThemeSalesOpen(false);
-                    return useSalesStore.getState().refreshUsage(restaurant.id);
+                    return useSalesStore.getState().refreshPlus(restaurant.id);
                 }}
             />}
             {toast && (
@@ -884,6 +953,7 @@ export default function ConfiguracoesPage() {
                                         <Button
                                             type="button"
                                             variant="secondary"
+                                            size="field"
                                             className="flex-1 sm:flex-none"
                                             onClick={() => router.push("/painel/configuracoes/atualizando-email")}
                                         >
@@ -892,6 +962,7 @@ export default function ConfiguracoesPage() {
                                         <Button
                                             type="button"
                                             variant="secondary"
+                                            size="field"
                                             className="flex-1 sm:flex-none"
                                             onClick={() => router.push("/painel/configuracoes/nova-senha")}
                                         >
@@ -1046,6 +1117,27 @@ export default function ConfiguracoesPage() {
                         />
 
                         {restaurant && (
+                            <ConfigurationCard
+                                title="Aceitar pedidos automaticamente"
+                                titleBadge={
+                                    <Tooltip text={AUTO_ACCEPT_WARNING} position="top" size="medium" showOnClick parentClassName="inline-flex items-center self-center leading-none">
+                                        <button type="button" aria-label="Por que aceitar pedidos automaticamente não é recomendado?" className="inline-flex cursor-help rounded-full">
+                                            <Badge variant="notRecommended" className="gap-1">
+                                                Não recomendado
+                                                <PanelIcon icon={LucideInfo} className="text-[11px] leading-none text-yellow-700" aria-hidden="true" />
+                                            </Badge>
+                                        </button>
+                                    </Tooltip>
+                                }
+                                description="Novos pedidos do iMenu passam diretamente para Em preparo, sem confirmação manual. Pix Online somente após pagamento confirmado."
+                                checked={restaurant.auto_accept_orders === true}
+                                disabled={autoAcceptSave.status === "saving"}
+                                onChange={enabled => enabled ? setConfirmAutoAcceptOpen(true) : autoAcceptSave.schedule(false)}
+                                footer={<SaveStatus status={autoAcceptSave.status} />}
+                            />
+                        )}
+
+                        {restaurant && (
                             <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
                                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                                     <div>
@@ -1105,30 +1197,50 @@ export default function ConfiguracoesPage() {
                         {restaurant && <ResetOrderCountSection restaurantId={restaurant.id} />}
                     </SettingsSection>
 
-                    <Card className="border-red-200 bg-red-50/30">
-                            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                                <div>
-                                    <h3 className="mb-2 text-lg panel-type-lg font-medium text-red-700">
-                                        Deletar Conta
-                                    </h3>
-                                    <p className="text-sm panel-type-sm text-red-600/70">
-                                        Ação irreversível. Todos os seus dados serão
-                                        apagados.
-                                    </p>
+                    <SettingsSection id="conta">
+                        {restaurant && (
+                            <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                                <div id="pausar-conta" className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                                    <div>
+                                        <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                                            {restaurant.paused_at ? "Conta pausada" : "Pausar Conta"}
+                                        </h3>
+                                        <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                                            Oculte seu cardápio, suspenda novos pedidos, o robô WhatsApp, as automações e a impressora, sem apagar seus dados. Para reativar, basta clicar em Loja pausada no painel ou em Reativar conta aqui.
+                                        </p>
+                                    </div>
+                                    <Button variant="secondary" className="shrink-0 gap-2 sm:min-w-36 !border-yellow-200 bg-white text-yellow-800 hover:bg-yellow-50 hover:!border-yellow-300" onClick={() => setPauseModalOpen(true)}>
+                                        <PanelIcon icon={restaurant.paused_at ? LucidePlayCircle : LucidePauseCircle} className="shrink-0" />
+                                        {restaurant.paused_at ? "Reativar conta" : "Pausar Conta"}
+                                    </Button>
                                 </div>
-                                <Button
-                                    variant="secondary"
-                                    className="shrink-0 bg-red-600 text-white hover:bg-red-700"
-                                    onClick={() => setDeleteModalOpen(true)}
-                                >
-                                    <PanelIcon
-                                        icon={LucideTrash2}
-                                        className="mr-2"
-                                    />
-                                    Deletar Conta
-                                </Button>
-                            </div>
-                        </Card>
+                            </Card>
+                        )}
+                        <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                                    <div>
+                                        <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                                            Deletar Conta
+                                        </h3>
+                                        <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                                            Ação irreversível. Todos os seus dados serão
+                                            apagados.
+                                        </p>
+                                    </div>
+                                    <Button
+                                        variant="secondary"
+                                        className="shrink-0 gap-2 sm:min-w-36 !border-red-200 bg-white text-red-700 hover:bg-red-50 hover:!border-red-300"
+                                        onClick={() => setDeleteModalOpen(true)}
+                                    >
+                                        <PanelIcon
+                                            icon={LucideTrash2}
+                                            className="shrink-0"
+                                        />
+                                        Deletar Conta
+                                    </Button>
+                                </div>
+                            </Card>
+                    </SettingsSection>
                 </div>
             </div>
         </>

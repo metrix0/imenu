@@ -9,8 +9,7 @@ import IaPlusProductCard from "@/components/restaurant-owner/ia-vendas/IaPlusPro
 import MenuProductCards from "@/components/restaurant-owner/mesas/MenuProductCards";
 import QrCodeMesaCheckoutModal from "@/components/restaurant-owner/mesas/QrCodeMesaCheckoutModal";
 import QrCodeMesaSalesModal from "@/components/restaurant-owner/mesas/QrCodeMesaSalesModal";
-import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
-import Badge from "@/components/ui/Badge";
+import Badge, { type BadgeVariant } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -19,7 +18,10 @@ import Toast from "@/components/ui/Toast";
 import { captureQrTableEvent } from "@/lib/qr-table/analytics";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
-import { QrCode as LucideQrCode, Sparkles as LucideSparkles, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink } from "lucide-react";
+import { IA_PLUS } from "@/lib/addons/products";
+import { canDownloadPlusReceipt } from "@/lib/addons/receipt";
+import { faPix } from "@fortawesome/free-brands-svg-icons";
+import { QrCode as LucideQrCode, Crown as LucideCrown, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink, Download as LucideDownload, LoaderCircle as LucideLoaderCircle } from "lucide-react";
 type Addon = {
     id: string;
     restaurant_id: string;
@@ -56,19 +58,32 @@ type BillingPayload = {
     error?: string;
 };
 
-const PAYMENT_STATUS: Record<string, string> = {
-    CONFIRMED: "Confirmado",
-    COMPLETED: "Confirmado",
-    APPROVED: "Confirmado",
-    RECEIVED: "Recebido",
-    PENDING: "Pendente",
-    OVERDUE: "Vencido",
-    REFUNDED: "Reembolsado",
-    DENIED: "Negado",
-    FAILED: "Falhou",
-    ABORTED: "Cancelado",
-    VOIDED: "Cancelado",
+const PAYMENT_STATUS: Record<string, { label: string; variant: BadgeVariant }> = {
+    CONFIRMED: { label: "Confirmado", variant: "success" },
+    COMPLETED: { label: "Confirmado", variant: "success" },
+    APPROVED: { label: "Confirmado", variant: "success" },
+    RECEIVED: { label: "Recebido", variant: "success" },
+    RECEIVED_IN_CASH: { label: "Recebido", variant: "success" },
+    PENDING: { label: "Pendente", variant: "warning" },
+    IN_PROCESS: { label: "Em processamento", variant: "info" },
+    PROCESSING: { label: "Em processamento", variant: "info" },
+    OVERDUE: { label: "Vencido", variant: "danger" },
+    EXPIRED: { label: "Expirado", variant: "neutral" },
+    REFUNDED: { label: "Reembolsado", variant: "neutral" },
+    CHARGED_BACK: { label: "Estornado", variant: "danger" },
+    DENIED: { label: "Negado", variant: "danger" },
+    REJECTED: { label: "Negado", variant: "danger" },
+    FAILED: { label: "Falhou", variant: "danger" },
+    CANCELED: { label: "Cancelado", variant: "neutral" },
+    CANCELLED: { label: "Cancelado", variant: "neutral" },
+    ABORTED: { label: "Cancelado", variant: "neutral" },
+    VOIDED: { label: "Cancelado", variant: "neutral" },
 };
+
+function PaymentStatusBadge({ status }: { status: string }) {
+    const presentation = PAYMENT_STATUS[status.toUpperCase()] ?? { label: "Não identificado", variant: "neutral" as const };
+    return <Badge variant={presentation.variant}>{presentation.label}</Badge>;
+}
 
 function formatMoney(cents: number): string {
     return new Intl.NumberFormat("pt-BR", {
@@ -77,13 +92,25 @@ function formatMoney(cents: number): string {
     }).format(cents / 100);
 }
 
-function formatDate(value: string | null): string {
+function formatDate(value: string | null, includeTime = false): string {
     if (!value) return "—";
-    return new Intl.DateTimeFormat("pt-BR", {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "—";
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+    const formattedDate = new Intl.DateTimeFormat("pt-BR", {
+        timeZone: dateOnly ? "UTC" : "America/Sao_Paulo",
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
-    }).format(new Date(value));
+    }).format(date);
+    if (!includeTime || dateOnly) return formattedDate;
+    const time = new Intl.DateTimeFormat("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+    }).format(date);
+    return `${formattedDate} às ${time}`;
 }
 
 function isPrepaid(addon: Addon | null): boolean {
@@ -131,7 +158,7 @@ function planLabel(addon: Addon | null): string {
     if (addon.product_key === "qr_code_mesa") return "Grátis";
 
     if (isPrepaid(addon)) {
-        return `Pix • ${formatMoney(addon.price_cents)} por período`;
+        return `Pix • ${formatMoney(addon.product_key === IA_PLUS.key ? IA_PLUS.priceCents : addon.price_cents)} por período`;
     }
 
     if (addon.billing_cycle === "monthly") {
@@ -143,35 +170,17 @@ function planLabel(addon: Addon | null): string {
     return formatMoney(addon.price_cents);
 }
 
-function PaymentHistory({ count, inPlans, children }: {
-    count: number;
+function PaymentHistory({ inPlans, children }: {
     inPlans: boolean;
     children: ReactNode;
 }) {
-    const history = useCollapsible();
-    if (!inPlans) return (
-        <details className="pt-5" open>
-            <summary className="flex items-center justify-between gap-3 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                <span>Histórico de pagamentos</span>
-            </summary>
-            {children}
-        </details>
-    );
     return (
-        <div className="plans-payment-history">
-            <button {...history.triggerProps} className="plans-payment-history-trigger flex w-full items-center justify-between gap-3 text-left font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                <span>Histórico de pagamentos</span>
-                <span className="flex items-center gap-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                    {count} {count === 1 ? "pagamento" : "pagamentos"}
-                    <span className="relative flex h-3 w-3 shrink-0 items-center justify-center">
-                        <CollapsibleChevron expanded={history.expanded} className="absolute" />
-                    </span>
-                </span>
-            </button>
-            <CollapsibleContent id={history.contentId} expanded={history.expanded}>
-                {children}
-            </CollapsibleContent>
-        </div>
+        <section className={inPlans ? "plans-payment-history" : "pt-5"}>
+            <div className={`${inPlans ? "plans-payment-history-heading " : ""}flex items-center justify-between gap-3 font-semibold panel-weight-medium text-gray-900 panel-text-primary`}>
+                <h4 className="text-sm panel-type-sm font-medium">Histórico de pagamentos</h4>
+            </div>
+            {children}
+        </section>
     );
 }
 
@@ -217,6 +226,32 @@ export default function QrCodeMesaSettingsSection({
         message: string;
         type: "success" | "error" | "info";
     } | null>(null);
+
+    const [downloadingReceipt, setDownloadingReceipt] = useState<string | null>(null);
+    const downloadReceipt = async (payment: Payment) => {
+        if (downloadingReceipt) return;
+        setDownloadingReceipt(payment.id);
+        try {
+            const params = new URLSearchParams({ restaurantId, paymentId: payment.id });
+            const response = await qrTableAuthenticatedFetch("/api/addons/receipt?" + params, { cache: "no-store" });
+            if (!response.ok) {
+                const payload = await response.json().catch(() => ({}));
+                throw new Error(payload.error || "Não foi possível baixar o recibo.");
+            }
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "recibo-imenu-plus-" + payment.id + ".pdf";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            setToast({ message: error instanceof Error ? error.message : "Não foi possível baixar o recibo.", type: "error" });
+        } finally {
+            setDownloadingReceipt(null);
+        }
+    };
 
     const loadBilling = useCallback(async () => {
         setLoading(true);
@@ -277,9 +312,10 @@ export default function QrCodeMesaSettingsSection({
         });
     };
 
-    const openRenewal = () => {
+    const openRenewal = useCallback(() => {
+        setRenewalProduct("ia_plus");
         setRenewalOpen(true);
-    };
+    }, []);
 
     const closeSales = () => {
         setSalesOpen(false);
@@ -340,6 +376,15 @@ export default function QrCodeMesaSettingsSection({
     const checkingCoupon = supportCoupon && couponVerification?.key !== verificationKey;
     const verifiedSupport = supportCoupon && couponVerification?.key === verificationKey && couponVerification.valid;
     const plusHistory = billing?.addons.find(item => item.addon.product_key === "ia_plus");
+
+    useEffect(() => {
+        if (presentation !== "plans" || loading || !billing) return;
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("checkout") !== "renew") return;
+        url.searchParams.delete("checkout");
+        window.history.replaceState(window.history.state, "", url);
+        if (isPrepaid(plusHistory?.addon || null)) openRenewal();
+    }, [presentation, loading, billing, plusHistory, openRenewal]);
     const eligiblePromo = ((promoQr && isPromoQrDate()) || verifiedSupport) && !loading && billing !== null &&
         !plusHistory?.active && !plusHistory?.payments.some(p => p.amount_cents === getCouponPriceCents(normalizedCoupon) && (supportIssuedAt === undefined || Date.parse(p.paid_at || p.created_at) >= supportIssuedAt) && ["APPROVED", "COMPLETED", "CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(p.status.toUpperCase()));
     const appliedCoupon = eligiblePromo ? normalizedCoupon : undefined;
@@ -409,6 +454,7 @@ export default function QrCodeMesaSettingsSection({
                 restaurantId={restaurantId}
                 source="settings"
                 renewal
+                currentPeriodEndsAt={plusHistory?.active && isPrepaid(plusHistory.addon) ? plusHistory.addon.current_period_ends_at : null}
                 onPaid={async () => {
                     setRenewalOpen(false);
                     setToast({
@@ -495,7 +541,7 @@ export default function QrCodeMesaSettingsSection({
                                         <div className={presentation === "plans" ? "plans-subscription-identity" : undefined}>
                                             {presentation === "plans" && (
                                                 <span className="plans-subscription-icon" aria-hidden="true">
-                                                    <PanelIcon icon={isQrCodeMesa ? LucideQrCode : itemAddon.product_key === "ia_plus" ? LucideSparkles : LucideCreditCard} />
+                                                    <PanelIcon icon={isQrCodeMesa ? LucideQrCode : itemAddon.product_key === "ia_plus" ? LucideCrown : LucideCreditCard} />
                                                 </span>
                                             )}
                                             <div>
@@ -524,7 +570,7 @@ export default function QrCodeMesaSettingsSection({
                                                 <Button
                                                     type="button"
                                                     variant="primary"
-                                                    onClick={() => { setRenewalProduct("ia_plus"); openRenewal(); }}
+                                                    onClick={openRenewal}
                                                 >
                                                     Renovar
                                                 </Button>
@@ -548,12 +594,12 @@ export default function QrCodeMesaSettingsSection({
                                     <div className={`grid gap-4 border-b border-gray-100 panel-border-standard py-5 sm:grid-cols-2 ${presentation === "plans" ? "plans-subscription-meta" : ""}`}>
                                         <div className="flex items-center gap-3 rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4">
                                             <PanelIcon
-                                                icon={LucideCreditCard}
+                                                icon={isPrepaid(itemAddon) ? faPix : LucideCreditCard}
                                                 className="text-brand panel-accent"
                                             />
                                             <div>
                                                 <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                                    {presentation === "plans" ? "Valor do plano" : "Plano"}
+                                                    {itemCanRenew ? "Valor da renovação" : presentation === "plans" ? "Valor do plano" : "Plano"}
                                                 </p>
                                                 <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                     {planLabel(itemAddon)}
@@ -570,13 +616,13 @@ export default function QrCodeMesaSettingsSection({
                                                     Acesso atual até
                                                 </p>
                                                 <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                                    {isQrCodeMesa ? "Sem vencimento" : formatDate(itemAddon.current_period_ends_at)}
+                                                    {isQrCodeMesa ? "Sem vencimento" : formatDate(itemAddon.current_period_ends_at, true)}
                                                 </p>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <PaymentHistory count={item.payments.length} inPlans={presentation === "plans"}>
+                                    <PaymentHistory inPlans={presentation === "plans"}>
                                         {item.payments.length ? (
                                             <div className="mt-4 overflow-x-auto rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard">
                                                 <table className="w-full min-w-[620px] text-left text-sm panel-type-sm">
@@ -592,7 +638,7 @@ export default function QrCodeMesaSettingsSection({
                                                                 Valor
                                                             </th>
                                                             <th className="px-4 py-3 text-right font-semibold panel-weight-medium">
-                                                                Cobrança
+                                                                {presentation === "plans" && itemAddon.product_key === IA_PLUS.key ? "Documentos" : "Cobrança"}
                                                             </th>
                                                         </tr>
                                                     </thead>
@@ -608,9 +654,7 @@ export default function QrCodeMesaSettingsSection({
                                                                         )}
                                                                     </td>
                                                                     <td className="px-4 py-3 text-gray-700">
-                                                                        {PAYMENT_STATUS[
-                                                                            payment.status
-                                                                        ] || payment.status}
+                                                                        <PaymentStatusBadge status={payment.status} />
                                                                     </td>
                                                                     <td className="px-4 py-3 text-right font-medium text-gray-900 panel-text-primary">
                                                                         {formatMoney(
@@ -618,6 +662,7 @@ export default function QrCodeMesaSettingsSection({
                                                                         )}
                                                                     </td>
                                                                     <td className="px-4 py-3 text-right">
+                                                                        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
                                                                         {payment.invoice_url ? (
                                                                             <a
                                                                                 href={payment.invoice_url}
@@ -631,11 +676,20 @@ export default function QrCodeMesaSettingsSection({
                                                                                     className="text-xs panel-type-xs"
                                                                                 />
                                                                             </a>
-                                                                        ) : (
-                                                                            <span className="text-gray-400">
-                                                                                —
-                                                                            </span>
-                                                                        )}
+                                                                        ) : null}
+                                                                        {presentation === "plans" && canDownloadPlusReceipt(itemAddon.product_key, payment) ? (
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={downloadingReceipt !== null}
+                                                                                aria-busy={downloadingReceipt === payment.id}
+                                                                                onClick={() => void downloadReceipt(payment)}
+                                                                                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs panel-type-xs font-medium panel-weight-medium leading-4 text-brand panel-accent no-underline hover:no-underline hover:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                                            >
+                                                                                <PanelIcon icon={downloadingReceipt === payment.id ? LucideLoaderCircle : LucideDownload} spin={downloadingReceipt === payment.id} className="block shrink-0" style={{ fontSize: 14, verticalAlign: "middle" }} />
+                                                                                Baixar recibo
+                                                                            </button>
+                                                                        ) : !payment.invoice_url ? <span className="text-gray-400">—</span> : null}
+                                                                        </div>
                                                                     </td>
                                                                 </tr>
                                                             )
@@ -645,7 +699,7 @@ export default function QrCodeMesaSettingsSection({
                                             </div>
                                         ) : (
                                             <p className="mt-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                                Nenhum pagamento registrado ainda.
+                                                Nenhuma cobrança registrada ainda.
                                             </p>
                                         )}
                                     </PaymentHistory>

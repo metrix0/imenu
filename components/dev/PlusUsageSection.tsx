@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { features, adoption, percent, PlusAdoptionBadge, type Feature, type PlusUsageRestaurant as Restaurant } from "./PlusAdoptionBadge";
 import { devJson } from "@/lib/dev/client";
-import { formatCurrencyFromCents, formatCount, formatDateTime } from "@/lib/dev/dashboardFormat";
+import { formatCurrencyFromCents, formatCount, formatDateTime, formatCompactAge } from "@/lib/dev/dashboardFormat";
 import { PageLoader } from "@/components/ui/Loader";
 import PagedTable from "./PagedTable";
 import { useDevProfile } from "./DevProfileProvider";
@@ -24,9 +24,6 @@ const measures: Record<Feature, string> = {
     dark_menu: "Ativado na configuração",
 };
 const untracked = new Set<Feature>(["exclusive_support", "menu_pdf"]);
-function growth(row: Restaurant) {
-    return row.previousGmvCents > 0 ? (row.gmvCents / row.previousGmvCents - 1) * 100 : null;
-}
 
 export default function PlusUsageSection() {
     const [restaurants, setRestaurants] = useState<Restaurant[] | null>(null);
@@ -52,7 +49,7 @@ export default function PlusUsageSection() {
     const average = eligible.length ? eligible.reduce((sum, row) => sum + (row.rate ?? 0), 0) / eligible.length : null;
     const gmv = scored.reduce((sum, row) => sum + row.gmvCents, 0);
     const lowGmv = low.reduce((sum, row) => sum + row.gmvCents, 0);
-    const sortValue = (row: typeof scored[number]) => sort.key === "gmv" ? row.gmvCents : sort.key === "growth" ? growth(row) : row.rate;
+    const sortValue = (row: typeof scored[number]) => sort.key === "gmv" ? row.gmvCents : row.rate;
     const sorted = [...scored].sort((a, b) => {
         const av = sortValue(a), bv = sortValue(b);
         if (av === null) return bv === null ? a.name.localeCompare(b.name) : 1;
@@ -100,8 +97,7 @@ export default function PlusUsageSection() {
                 { key: "usage", label: "Adoção", sortable: true, render: row => <PlusAdoptionBadge restaurant={row} /> },
                 { key: "features", label: "Recursos", render: row => row.used + " / " + row.total },
                 { key: "gmv", label: "GMV 30d", sortable: true, className: "whitespace-nowrap", render: row => formatCurrencyFromCents(row.gmvCents) },
-                { key: "growth", label: "GMV vs. 30d anteriores", sortable: true, render: row => percent(growth(row)) },
-                { key: "activated", label: "Plus ativado em", className: "whitespace-nowrap", render: row => formatDateTime(row.activatedAt) },
+                { key: "activated", label: "Ativado há", className: "whitespace-nowrap", render: row => <span title={row.activatedAt ? formatDateTime(row.activatedAt) : undefined}>{formatCompactAge(row.activatedAt)}</span> },
             ]} />
         </div>
     </section>;

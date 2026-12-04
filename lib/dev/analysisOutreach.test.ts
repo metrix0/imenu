@@ -1,7 +1,7 @@
-import { ANALYSIS_OUTREACH_START_AT, getAnalysisOutreachCandidates, getSalesPotentialBlastCandidates, SALES_POTENTIAL_BLAST_MESSAGE, meetsSalesPotentialBlastMinimum, buildSalesPotentialBlastMessage, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "./analysisOutreach";
-import { isProductionAlertRuntime, recordDevAlert } from "./health";
+import { ANALYSIS_OUTREACH_START_AT, getAnalysisOutreachCandidates, getSalesPotentialBlastCandidates, SALES_POTENTIAL_BLAST_MESSAGE, meetsSalesPotentialBlastMinimum, buildSalesPotentialBlastMessage, buildAnalysisOutreachMessage, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "./analysisOutreach";
+import { isProductionAlertRuntime } from "./health";
 import { query } from "@/lib/database/sql";
-jest.mock("./health", () => ({ isProductionAlertRuntime: jest.fn(), recordDevAlert: jest.fn() }));
+jest.mock("./health", () => ({ isProductionAlertRuntime: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 
 test("approved outreach is production-only", () => {
@@ -16,12 +16,17 @@ test.each([7, 28])("requires at least R$300 at the upper end for a %i-day report
     expect(meetsAnalysisOutreachMinimum({available:true,min_cents:30001,max_cents:30000,days})).toBe(false);
     expect(meetsAnalysisOutreachMinimum(null)).toBe(false);
 });
-test("blocked estimate records a deduplicated notification, never an alarm", async () => {
-    await alertAnalysisOutreachBlocked({run_id:"run",restaurant_id:"restaurant",restaurant_name:"Loja",owner_phone:null,store_phone:null,potential:{available:true,min_cents:10000,max_cents:29999,days:28}});
-    expect(recordDevAlert).toHaveBeenCalledWith(expect.objectContaining({
-        trigger:"notification", severity:"info", deliveryKey:"analysis-outreach:low-potential:run",
-        message:expect.stringContaining("299,99"),
-    }));
+test("queue filters low or invalid potential before LIMIT without relying on alerts", async () => {
+    (query as jest.Mock).mockResolvedValue({rows: []});
+    await getAnalysisOutreachCandidates();
+    const [sql, params] = (query as jest.Mock).mock.calls.slice(-1)[0];
+    expect(params).toEqual([null, 30000, ANALYSIS_OUTREACH_START_AT]);
+    expect(sql).not.toContain("dev_alerts");
+    expect(sql).toContain("->'available' = 'true'::jsonb");
+    expect(sql).toContain("->>'max_cents')::numeric >= $2::int");
+    expect(sql).toContain("->>'min_cents')::numeric > 0");
+    expect(sql).toContain("->'days' IN ('7'::jsonb, '28'::jsonb)");
+    expect(sql.indexOf("->>'max_cents')::numeric >= $2::int")).toBeLessThan(sql.indexOf("ORDER BY v.finished_at,v.id LIMIT 10"));
 });
 test("outreach uses the persisted estimate and actual period", () => {
     const message = buildAnalysisOutreachMessage({restaurant_name: "Loja Teste", potential: {available:true,min_cents:12345,max_cents:45678,days:7}});

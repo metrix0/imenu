@@ -19,7 +19,7 @@ test("iMenu Plus has exclusive support and precedes the QR card in the two-colum
     expect(html).toContain("Venda mais com iMenu Plus.");
     const iaCard = html.slice(html.indexOf('aria-label="Conhecer iMenu Plus"'));
     expect(iaCard).toMatch(/class="text-2xl panel-type-2xl font-bold panel-weight-medium">R\$\s49,99/);
-    expect(iaCard).toContain('title="Assistente IA"');
+    expect(iaCard).toContain('title="Assistente IA: para Melhorar o Cardápio"');
     expect(iaCard).toContain('title="Automações de Marketing WhatsApp"');
     expect(iaCard).toContain('title="Vendas IA"');
     expect(iaCard).toContain("Ver tudo que o sistema faz");

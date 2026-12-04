@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
         { error: "Carrinho inválido." },
         { status: 400 },
       );
-    if (!(await query("SELECT 1 FROM restaurants WHERE id=$1", [id])).rowCount)
+    if (!(await query("SELECT 1 FROM restaurants WHERE id=$1 AND paused_at IS NULL", [id])).rowCount)
       return NextResponse.json(
         { error: "Restaurante indisponível." },
         { status: 404 },

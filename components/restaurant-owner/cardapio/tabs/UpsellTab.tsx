@@ -116,7 +116,7 @@ export default function UpsellTab({ restaurantId, items }: Props) {
         );
         if (error) {
             if (error.code === "42501") {
-                void useSalesStore.getState().refreshUsage(restaurantId);
+                void useSalesStore.getState().refreshPlus(restaurantId);
                 setPlusModalOpen(true);
             }
             setAutomaticError("Não foi possível salvar. Tente novamente.");
@@ -303,7 +303,7 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                 restaurantId={restaurantId}
                 contextFeature="automatic_upsell"
                 contextMessage="Para ativar o Upsell Automático e recomendar produtos com base nas compras, assine o iMenu Plus."
-                onPaid={() => { setPlusModalOpen(false); void useSalesStore.getState().refreshUsage(restaurantId); }}
+                onPaid={() => { setPlusModalOpen(false); void useSalesStore.getState().refreshPlus(restaurantId); }}
             />
 
             {/* Modal */}

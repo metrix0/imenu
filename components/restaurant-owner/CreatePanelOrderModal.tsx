@@ -5,6 +5,10 @@ import { CARD_AT_DELIVERY_METHODS, LEGACY_CARD_METHOD, cardAtDeliveryLabel, isPh
 import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import Textarea from "@/components/ui/Textarea";
 import Input from "@/components/ui/Input";
+import CheckoutDeliveryFields, { useCheckoutDeliveryAddress, useCheckoutDeliveryConfig } from "@/components/costumer/CheckoutDeliveryFields";
+import { createTransientCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
+import { getRestaurantDeliveryLocation } from "@/lib/delivery/restaurantLocation";
+import { formatCheckoutAddress } from "@/lib/services/crmRules";
 import Dropdown from "@/components/ui/Dropdown";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -115,6 +119,33 @@ export default function CreatePanelOrderModal({
     const [originalDeliveryType, setOriginalDeliveryType] = useState<string | null>(null);
     const [isOnlinePayment, setIsOnlinePayment] = useState(false);
     const [deliveryFeeInput, setDeliveryFeeInput] = useState("");
+    const [deliveryRestaurant, setDeliveryRestaurant] = useState<Record<string, any> | null>(null);
+    const [panelCheckoutStore] = useState(createTransientCheckoutStore);
+    const panelAddress = panelCheckoutStore();
+    const isNewDelivery = isOpen && !editingOrder && selectedTableId === "";
+    const deliveryConfig = useCheckoutDeliveryConfig(deliveryRestaurant, panelCheckoutStore, isNewDelivery && Boolean(deliveryRestaurant), true);
+    const panelDelivery = useCheckoutDeliveryAddress({
+        store: panelCheckoutStore, ...deliveryConfig,
+        isPickup: false, isTableOrder: !isNewDelivery || !deliveryRestaurant, pickupRequired: false, panelOrder: true,
+        missingDeliveryOrigin: !deliveryRestaurant || (!deliveryConfig.neighborhoodDeliveryRules && !getRestaurantDeliveryLocation(deliveryRestaurant).hasRadiusOrigin),
+    });
+
+    useEffect(() => {
+        if (!isNewDelivery || !deliveryRestaurant) return;
+        const fee = panelDelivery.deliveryFeeCents;
+        setDeliveryFeeInput(fee === null ? "" : (fee / 100).toFixed(2).replace(".", ","));
+    }, [isNewDelivery, deliveryRestaurant, panelDelivery.deliveryFeeCents]);
+
+    useEffect(() => {
+        if (!panelDelivery.showNoGeolocationToast) return;
+        setToast({ message: "Insira o endereço manualmente!" + panelDelivery.neighborhoodAddressHint, type: "error" });
+        panelDelivery.setShowNoGeolocationToast(false);
+    }, [panelDelivery.showNoGeolocationToast]);
+
+    const addressDetails = {
+        cep: panelAddress.cep, rua: panelAddress.rua, bairro: panelAddress.bairro, numero: panelAddress.numero,
+        cidade: panelAddress.cidade, estado: panelAddress.estado, complemento: panelAddress.complemento, referencia: panelAddress.referencia,
+    };
     const orderDetails = useCollapsible({ defaultOpen: true });
     const [mobileView, setMobileView] = useState<"menu" | "order">("menu");
     const [menuSearch, setMenuSearch] = useState("");
@@ -153,7 +184,7 @@ export default function CreatePanelOrderModal({
                     .eq("restaurant_id", restaurantId)
                     .eq("is_active", true)
                     .order("position", { ascending: true }),
-                supabase.from("restaurants").select("automatic_promotions, pizza_settings").eq("id", restaurantId).single(),
+                supabase.from("restaurants").select("automatic_promotions, pizza_settings, id, address, latitude, longitude, delivery_fee_json, delivery_fee_mode, delivery_neighborhood_fee_json, small_city_mode_enabled").eq("id", restaurantId).single(),
                 supabase.from("promotions")
                     .select("item_id, type, value")
                     .eq("restaurant_id", restaurantId)
@@ -193,6 +224,7 @@ export default function CreatePanelOrderModal({
             setPromotionLoadError(Boolean(promotionError || productPromotionError));
             setAutomaticPromotions(parseAutomaticPromotions(promotionData?.automatic_promotions));
             setPizzaSettings(promotionData?.pizza_settings ?? null);
+            setDeliveryRestaurant(promotionData ?? null);
             setPromotionNow(new Date());
             setIsLoadingMenu(false);
         };
@@ -209,6 +241,7 @@ export default function CreatePanelOrderModal({
             setCustomerName("");
             setCustomerPhone("");
             setCustomerAddress("");
+            panelCheckoutStore.setState(panelCheckoutStore.getInitialState(), true);
             setDeliveryFeeInput("");
             setSelectedTableId(fixedTableId || "balcao");
             setPaymentMethod("dinheiro");
@@ -635,7 +668,8 @@ export default function CreatePanelOrderModal({
                 customer_phone: customerPhone?.trim() || null,
                 customer_address: selectedTable || isCounterOrder
                     ? null
-                    : customerAddress?.trim() || null,
+                    : isNewDelivery ? formatCheckoutAddress(addressDetails) : customerAddress?.trim() || null,
+                ...(isNewDelivery ? { customer_address_details: addressDetails } : {}),
                 delivery_fee_cents: selectedTable || isCounterOrder ? 0 : deliveryFeeCents,
                 delivery_time_minutes: selectedTable || isCounterOrder ? 0 : 40,
                 paymentMethod: selectedTable
@@ -679,6 +713,7 @@ export default function CreatePanelOrderModal({
             setCustomerName("");
             setCustomerPhone("");
             setCustomerAddress("");
+            panelCheckoutStore.setState(panelCheckoutStore.getInitialState(), true);
             setSelectedTableId("balcao");
             setDeliveryFeeInput("");
             setPaymentMethod("dinheiro");
@@ -913,14 +948,14 @@ export default function CreatePanelOrderModal({
                                             <Input
                                                 value={customerName}
                                                 onChange={(e) => setCustomerName(e.target.value)}
-                                                label="Nome do cliente" placeholder="Nome do cliente (opcional)"
+                                                aria-label="Nome do cliente" placeholder="Nome do cliente (opcional)"
                                                 className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                             />
 
                                             <Input
                                                 value={customerPhone}
                                                 onChange={(e) => setCustomerPhone(e.target.value)}
-                                                label="Telefone (opcional)" placeholder="Telefone (opcional)"
+                                                aria-label="Telefone" placeholder="Telefone (opcional)"
                                                 className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                             />
                                         </div>
@@ -953,14 +988,16 @@ export default function CreatePanelOrderModal({
                                             </div>
                                         ) : (
                                             <>
-                                                {!isCounterOrder && <Input
+                                                {isNewDelivery && <CheckoutDeliveryFields delivery={panelDelivery} placeholderOnlyOptional
+                                                    showCalculationWarning={panelAddress.delivery_fee_cents === null && !panelDelivery.loadingCepLookup && Boolean(panelAddress.rua && panelAddress.bairro && panelAddress.numero)} />}
+                                                {!isCounterOrder && !isNewDelivery && <Input
                                                     value={customerAddress}
                                                     onChange={(e) => setCustomerAddress(e.target.value)}
-                                                    label="Endereço (opcional)" placeholder="Endereço (opcional)"
+                                                    aria-label="Endereço" placeholder="Endereço (opcional)"
                                                     className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                                 />}
 
-                                                <div className={isCounterOrder ? "grid grid-cols-1" : "grid grid-cols-1 gap-3 md:grid-cols-2"}>
+                                                <div className={isCounterOrder ? "grid grid-cols-1" : "grid grid-cols-1 items-end gap-3 md:grid-cols-2"}>
                                                     <div className="relative w-full">
                                                         <Dropdown
                                                             label="Tipo de Pagamento" value={paymentMethod}
@@ -985,7 +1022,7 @@ export default function CreatePanelOrderModal({
                                                     {!isCounterOrder && <Input
                                                         value={deliveryFeeInput}
                                                         onChange={(e) => setDeliveryFeeInput(e.target.value)}
-                                                        label="Taxa de entrega (opcional)" placeholder="Taxa de entrega (opcional)"
+                                                        label="Taxa de entrega" placeholder="Taxa de entrega (opcional)"
                                                         inputMode="decimal"
                                                         className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                                     />}

@@ -413,9 +413,10 @@ export default function CardapioTab({
         }
     };
 
-    const scanAction = (className = "") => (
+    const scanAction = (className = "", size: "default" | "field" = "default") => (
         <Button
             type="button"
+            size={size}
             popoverTarget={aiMenuId}
             onClick={(event) => {
                 aiTriggerRef.current = event.currentTarget;
@@ -523,6 +524,7 @@ export default function CardapioTab({
                     </div>
                     <Button
                         variant="secondary"
+                        size="field"
                         onClick={onNewCategory}
                         leftIcon={<PanelIcon icon={LucidePlus} aria-hidden="true" />}
                         className="w-full min-w-0 whitespace-normal"
@@ -531,6 +533,7 @@ export default function CardapioTab({
                     </Button>
                     <Button
                         variant="secondary"
+                        size="field"
                         onClick={openOrganizer}
                         leftIcon={<PanelIcon icon={LucideGripVertical} aria-hidden="true" />}
                         className="w-full min-w-0 whitespace-nowrap px-1"
@@ -538,7 +541,7 @@ export default function CardapioTab({
                     >
                         Organizar categ.
                     </Button>
-                    {scanAction("col-span-2 w-full")}
+                    {scanAction("col-span-2 w-full", "field")}
                 </div>
 
                 <div className="hidden min-w-0 max-w-full flex-nowrap gap-4 @min-[960px]:flex">
@@ -559,6 +562,7 @@ export default function CardapioTab({
                     </div>
                     <Button
                         variant="secondary"
+                        size="field"
                         onClick={onNewCategory}
                         leftIcon={<PanelIcon icon={LucidePlus} aria-hidden="true" />}
                         className="shrink-0 whitespace-nowrap px-3"
@@ -567,13 +571,14 @@ export default function CardapioTab({
                     </Button>
                     <Button
                         variant="secondary"
+                        size="field"
                         onClick={openOrganizer}
                         leftIcon={<PanelIcon icon={LucideGripVertical} aria-hidden="true" />}
                         className="shrink-0 whitespace-nowrap px-3"
                     >
                         Organizar categorias
                     </Button>
-                    {scanAction("shrink-0 whitespace-nowrap px-3")}
+                    {scanAction("shrink-0 whitespace-nowrap px-3", "field")}
                 </div>
                 {aiMenu}
             </div>

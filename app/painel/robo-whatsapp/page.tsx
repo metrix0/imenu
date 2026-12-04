@@ -16,6 +16,7 @@ import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import OrderNotificationSettings from "@/components/restaurant-owner/pedidos/OrderNotificationSettings";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import { ConnectedStorePhonePrompt } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import Badge, { type BadgeVariant } from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 import DataTable from "@/components/ui/DataTable";
@@ -788,6 +789,7 @@ export default function RoboWhatsAppPage() {
                                                         </div>
                                                         <Button
                                                             type="button"
+                                                            size="field"
                                                             onClick={requestPairingCode}
                                                             loading={requestingPairingCode}
                                                             disabled={whatsAppAction !== null ||
@@ -976,6 +978,8 @@ export default function RoboWhatsAppPage() {
 
                 <PanelFeatureCallout feature="marketing" />
             </div>
+
+            <ConnectedStorePhonePrompt restaurantId={restaurantId} storeWasEmpty={Boolean(restaurant && restaurant.id === restaurantId && !restaurant.store_whatsapp?.trim())} connection={connection} />
 
             {showToast && (
                 <Toast

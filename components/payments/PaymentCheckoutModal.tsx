@@ -25,7 +25,8 @@ export default function PaymentCheckoutModal({
             height={height}
             open={open}
             onClose={onClose}
-            className={className}
+            className={`${className} !overflow-hidden`}
+            bodyClassName="flex min-h-0 flex-1 flex-col !h-auto !overflow-hidden"
             showCloseButton={showCloseButton}
         >
             <PaymentCheckout {...checkoutProps} onClose={onClose} />

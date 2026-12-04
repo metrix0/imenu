@@ -2,7 +2,7 @@ import { IA_PLUS, getIMenuPlusExpiryFeatures } from "@/lib/addons/products";
 
 export type ReminderProducts = { pix: string[]; card: string[] };
 
-export function buildExpiryMessage(products: ReminderProducts): string {
+export function buildExpiryMessage(products: ReminderProducts, usedFeatures: readonly string[] = []): string {
     const pix = products.pix.includes(IA_PLUS.key);
     const card = products.card.includes(IA_PLUS.key);
     if (!pix && !card) return "";
@@ -14,23 +14,40 @@ export function buildExpiryMessage(products: ReminderProducts): string {
             ? "A renovação via Pix não é automática."
             : "Sua assinatura no cartão foi cancelada e não será renovada automaticamente.";
 
+    const used = new Set(usedFeatures);
+    const featureLine = ({ id, title }: { id: string; title: string }) =>
+        `• ${title}${used.has(id) ? " 🟢 *EM USO*" : ""}`;
+    const opening = pix && !card
+        ? `Olá! 👋 Seu *${IA_PLUS.name}* vence amanhã, e a renovação via Pix não é automática.`
+        : `Olá! 👋 Seu *${IA_PLUS.name}* vence amanhã. ${paymentNotice}`;
+
     return [
-        "Olá! 👋",
+        opening,
         "",
-        `Seu *${IA_PLUS.name}* vence amanhã.`,
-        paymentNotice,
-        "",
-        "Se não renovar, você perderá estes benefícios do Plus:",
+        "Ao não renovar, você perderá acesso a:",
         "",
         "*Recursos principais:*",
-        ...benefits.map(({ title }) => `• ${title}`),
+        ...benefits.map(featureLine),
         "",
-        "*Bônus:*",
-        ...bonuses.map(({ title }) => `• ${title}`),
+        `*${bonuses.length} Bônus:*`,
+        ...bonuses.map(featureLine),
         "",
-        "Renove na aba Configurações do iMenu para continuar usando esses recursos:",
-        "imenuapp.com.br/painel/configuracoes",
+        "👑 Lembre-se: com o atendimento exclusivo, você pode solicitar melhorias, integrações e novas funcionalidades!",
         "",
-        "Fico à disposição caso precise de ajuda!",
+        "🧡 Continue aproveitando seus benefícios:",
+        "https://imenuapp.com.br/painel/planos",
+        "",
+        "Estamos à disposição!",
     ].join("\n");
 }
+
+export const CARD_RENEWAL_FAILURE_MESSAGE = [
+    "Olá! Tudo bem? 😊",
+    "",
+    "O pagamento da renovação do seu *iMenu Plus* não foi concluído e seus benefícios estão temporariamente suspensos.",
+    "",
+    "Você pode regularizar o pagamento na aba iMenu Plus do seu painel:",
+    "imenuapp.com.br/painel/planos",
+    "",
+    "Precisa de ajuda? Estamos à disposição!",
+].join("\n");

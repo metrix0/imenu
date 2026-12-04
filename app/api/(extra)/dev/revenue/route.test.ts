@@ -13,9 +13,9 @@ beforeEach(() => {
     mockAuthorize.mockResolvedValue(null);
 });
 
-it("lists confirmed Plus payments including renewals and aggregates Pix and card revenue", async () => {
+it("lists confirmed Plus payments including renewals and aggregates revenue, new customers and renewal opportunities", async () => {
     mockQuery
-        .mockResolvedValueOnce({ rows: [{ purchases30: 2, new30: 1, renewals30: 1, gross30: "9998", pix30: 1, pix_gross30: "4999", card30: 1, card_gross30: "4999", other30: 0 }] })
+        .mockResolvedValueOnce({ rows: [{ purchases30: 2, new30: 1, renewals30: 1, gross30: "9998", pix30: 1, pix_gross30: "4999", card30: 1, card_gross30: "4999", other30: 0, new_month: 1, renewal_opportunities: 2, renewed_opportunities: 1 }] })
         .mockResolvedValueOnce({ rows: [
             { id: "payment-2", restaurant_id: "restaurant-1", restaurant_name: "Exemplo", paid_at: "2026-11-06T12:00:00Z", purchase_elapsed_seconds: 83520, amount_cents: 4999, method: "Pix", payment_provider: "mercadopago", origin: "settings", purchase_rank: 2, notification_status: null, total: 2, purchase_total: 2, is_cancellation: false },
             { id: "payment-1", restaurant_id: "restaurant-1", restaurant_name: "Exemplo", paid_at: "2026-11-05T12:00:00Z", purchase_elapsed_seconds: 0, amount_cents: 4999, method: "Cartão", payment_provider: "mercadopago", origin: "onboarding", purchase_rank: 1, notification_status: "sent", total: 2, purchase_total: 2, is_cancellation: false },
@@ -24,7 +24,7 @@ it("lists confirmed Plus payments including renewals and aggregates Pix and card
     const response = await GET(new Request("https://example.com/api/dev/revenue?page=0"));
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.summary).toMatchObject({ purchases30: 2, new30: 1, renewals30: 1, gross30: 9998, pix30: 1, card30: 1 });
+    expect(body.summary).toMatchObject({ purchases30: 2, new30: 1, renewals30: 1, gross30: 9998, pix30: 1, card30: 1, newMonth: 1, renewalOpportunities: 2, renewedOpportunities: 1 });
     expect(body.purchases).toMatchObject({ total: 2, purchaseTotal: 2, page: 0, pageCount: 1 });
     expect(body.purchases.rows[0]).toMatchObject({ restaurantId: "restaurant-1", purchaseElapsedSeconds: 83520, amountCents: 4999, method: "Pix", origin: "settings", isRenewal: true, notificationStatus: null });
     expect(body.purchases.rows[1]).toMatchObject({ isRenewal: false, origin: "onboarding", notificationStatus: "sent" });
@@ -40,6 +40,8 @@ it("lists confirmed Plus payments including renewals and aggregates Pix and card
         expect(sql).toContain("UPPER(payment.status) IN");
     }
     expect(summarySql).toContain("purchase_rank > 1");
+    expect(summarySql).toContain("GROUP BY COALESCE(r.user_id, r.id)");
+    expect(summarySql).toContain("expires_at <= NOW() AND next_paid_at <= expires_at");
     expect(purchasesSql).toContain("addon.acquisition_source AS origin");
     expect(purchasesSql).toContain("FALSE AS is_cancellation");
     expect(purchasesSql).toContain("COUNT(*) FILTER (WHERE NOT is_cancellation) OVER()");
@@ -79,4 +81,24 @@ it("includes cancellation events without increasing purchase counts or revenue",
     const [sql] = mockQuery.mock.calls[1];
     expect(sql).toContain("paid.addon_id = churn.addon_id AND paid.paid_at < churn.event_at");
     expect(sql).toContain("ORDER BY p.event_at DESC, p.id DESC");
+});
+
+it("returns historical churn by expiring payment method without loading the purchase table", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{
+        renewal_opportunities: 11, renewed_opportunities: 3,
+        pix_opportunities: 8, pix_renewed: 1,
+        card_opportunities: 3, card_renewed: 2,
+    }] });
+    const response = await GET(new Request("https://example.com/api/dev/revenue?summaryOnly=1"));
+    expect(response.status).toBe(200);
+    expect((await response.json()).summary).toMatchObject({
+        renewalOpportunities: 11, renewedOpportunities: 3,
+        pixOpportunities: 8, pixRenewed: 1,
+        cardOpportunities: 3, cardRenewed: 2,
+    });
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+    const [sql] = mockQuery.mock.calls[0];
+    expect(sql).toContain("SELECT periods.next_paid_at, payment_cycles.method");
+    expect(sql).toContain("expires_at <= NOW() AND next_paid_at <= expires_at AND method = 'Pix'");
+    expect(sql).toContain("expires_at <= NOW() AND next_paid_at <= expires_at AND method = 'Cartão'");
 });

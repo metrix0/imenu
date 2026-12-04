@@ -2,10 +2,12 @@ import { SUPPORT_FOLLOWUP_DAILY_LIMIT, SUPPORT_FOLLOWUP_LIMIT_LABEL } from "./su
 import { ANALYSIS_OUTREACH_MESSAGE, SALES_POTENTIAL_BLAST_MESSAGE } from "./analysisOutreach";
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE } from "./plusCheckoutRecovery";
 import { PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS } from "./plusFeedbackBlast";
-import {buildExpiryMessage} from "@/lib/services/addonExpiryMessage";
+import {buildExpiryMessage,CARD_RENEWAL_FAILURE_MESSAGE} from "@/lib/services/addonExpiryMessage";
 import { PAYOUT_BLAST_AUTOMATIONS } from "@/lib/services/payoutAutomation";
-import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, CHURN_BLASTS } from "./abandonedBlast";
+import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, CHURN_BLASTS } from "./abandonedBlast";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "./plusFeedbackBlast";
+import { buildPlusChurnRecoveryMessage } from "./plusChurn";
+import { PLUS_ACTIVATION_MESSAGE, PLUS_LOW_GMV_MESSAGE, PLUS_NO_GMV_MESSAGE } from "./plusActivationBlast";
 import { DID_NOT_ACTIVATE_BLAST_MESSAGE } from "./didNotActivateBlast";
 import { MESSAGE_ROWS_SQL } from "./messageHistory";
 import { query } from "@/lib/database/sql";
@@ -16,8 +18,12 @@ export const AUTOMATED_BLASTS = [
     ...CHURN_BLASTS.filter(row => row.id !== "plus-feedback").map(row => {
         return {
             ...row,
+            ...(row.id === "recovery-plus" ? { messages: [
+                { label: "Com recursos não utilizados", message: PLUS_ABANDONED_BLAST_MESSAGE },
+                { label: "Sem recursos não utilizados identificados", message: buildPlusChurnRecoveryMessage("{{Nome Restaurante}}", {}) },
+            ] } : {}),
             category: row.id === "recovery-plus" ? "plus-lifecycle" : "recovery",
-            criteria: (row.id === "recovery-plus" ? "Plus vencido; conta sem outro Plus ativo"
+            criteria: (row.id === "recovery-plus" ? "Plus vencido há 3 dias · conta sem Plus ativo · até 2 recursos não utilizados"
                 : row.id === "recovery" ? "Sem Plus ativo · pedidos concluídos fora de mesas em 2+ dias nos últimos 30 dias · último pedido há 14–15 dias"
                 : row.id === "single-order" ? "Cadastro completo · pedidos fora de mesas em apenas 1 dia nos últimos 14 dias"
                 : "Cadastro completo há 24–48h · nenhum pedido na conta") + " · maior GMV em 30d primeiro",
@@ -27,14 +33,20 @@ export const AUTOMATED_BLASTS = [
     }),
     ...CHURN_BLASTS.filter(row => row.id === "plus-feedback").map(row => ({
         ...row, category: "plus-lifecycle", priority: null,
+        messages: PLUS_FIRST_MONTH_FEEDBACK_MESSAGES.map((message, index) => ({ label: index === 0 ? "Atual" : "Anterior (histórico)", message })),
         trigger: "Diário às 19:00 · fila de campanhas",
         criteria: "Primeiro período pago (até 35 dias) · 7 dias antes do vencimento · Pix e vencimentos mais antigos primeiro",
     })),
+    {id:"plus-activation",name:"Ativação · 8º dia Plus",sender:"support",message:PLUS_ACTIVATION_MESSAGE,messages:[{label:"Sem GMV",message:PLUS_NO_GMV_MESSAGE},{label:"GMV baixo",message:PLUS_LOW_GMV_MESSAGE},{label:"Adoção abaixo de 50%",message:PLUS_ACTIVATION_MESSAGE}],criteria:"Primeiro mês pago · 8 dias ou mais, não recebeu essa mensagem ainda · nenhum dia com GMV ≥ R$ 70 nos últimos 30 dias (mensagem específica se GMV zero); caso contrário, adoção abaixo de 50% e 2 recursos não utilizados (exceto NFC-e, suporte e PDF)",trigger:"Diário às 18:00 (São Paulo) · fila de campanhas",limit:null,category:"plus-lifecycle",priority:null},
     {id:"sales-potential-blast",name:"Vendas IA · Potencial de faturamento",sender:"support",message:SALES_POTENTIAL_BLAST_MESSAGE,criteria:"Plus · última análise nova concluída (após 03/12/2026, 00:00) · limite superior ≥ R$ 500 · primeiro envio por conta imediato (também contabiliza Potencial de vendas · Vendas IA neste primeiro envio); seguintes após 72h sem visualização",trigger:"A cada 10 min · fila de campanhas",limit:null,category:"plus-lifecycle",priority:null},
     {id:"analysis-outreach",name:"Potencial de vendas · Vendas IA",sender:"support",message:ANALYSIS_OUTREACH_MESSAGE,criteria:"Sem Plus · mais de 100 pedidos concluídos em 30 dias · análise nova auditada (após 03/12/2026, 00:00) · limite superior ≥ R$ 300 (abaixo: alerta sem alarme)",trigger:"Após análise concluída · fila",limit:null,category:"plus",priority:1,cooldown:`Intervalo individual: ${PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS} dias · uma tentativa por análise`},
     {id:"plus-checkout-recovery",name:"Recuperação de checkout Plus",sender:"support",message:PLUS_CHECKOUT_RECOVERY_MESSAGE,criteria:"Free · nunca pagou Plus · último checkout há 1h–7 dias · mais recentes primeiro",trigger:"A cada 10 min · 08:00–21:00 (São Paulo) · fila de campanhas",limit:null,category:"plus",priority:2,cooldown:`Intervalo individual: ${PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS} dias`},
-    {id:"expiry",name:"Vencimento iMenu Plus · Pix",sender:"support",message:buildExpiryMessage({pix:["ia_plus"],card:[]}),criteria:"Plus Pix · 1 dia antes do fim do período pago",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus-lifecycle",priority:null},
-    {id:"expiry-card",name:"Cancelamento iMenu Plus · Cartão",sender:"support",message:buildExpiryMessage({pix:[],card:["ia_plus"]}),criteria:"Cartão cancelado · 1 dia antes do fim do período pago",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus-lifecycle",priority:null},
+    {id:"expiry",name:"Vencimento iMenu Plus",sender:"support",message:buildExpiryMessage({pix:["ia_plus"],card:[]}),messages:[
+        {label:"Pix",message:buildExpiryMessage({pix:["ia_plus"],card:[]})},
+        {label:"Cartão cancelado",message:buildExpiryMessage({pix:[],card:["ia_plus"]})},
+        {label:"Pix e cartão cancelado",message:buildExpiryMessage({pix:["ia_plus"],card:["ia_plus"]})},
+    ],criteria:"Plus Pix ou cartão cancelado · 1 dia antes do fim do período pago",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus-lifecycle",priority:null},
+    {id:"renewal-failure",name:"Falha na renovação iMenu Plus · Cartão",sender:"support",message:CARD_RENEWAL_FAILURE_MESSAGE,criteria:"Cartão recorrente Asaas · renovação não paga confirmada · período pago vencido há até 7 dias · sem cancelamento ou Plus ativo",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus-lifecycle",priority:null,cooldown:"Uma tentativa por renovação"},
     {id:"congratulations",name:"Boas-vindas iMenu Plus",sender:"support",message:null,criteria:"Primeiro pagamento do Plus confirmado",trigger:"Confirmação do pagamento · envio direto",limit:null,category:"plus-lifecycle",priority:null},
     ...Object.values(PAYOUT_BLAST_AUTOMATIONS).map(row => ({
         ...row, trigger: row.trigger + " · envio direto", priority: null,
@@ -43,8 +55,8 @@ export const AUTOMATED_BLASTS = [
     {id:"followup",name:"Follow-ups",sender:"support",message:null,criteria:"Conversa em modo IA, sem resposta há 1h–4 dias, sem intervenção humana ou bloqueio · resposta mais antiga primeiro",trigger:"A cada 10 min · seg–sex, 09:00–18:00",limit:SUPPORT_FOLLOWUP_DAILY_LIMIT,limitLabel:SUPPORT_FOLLOWUP_LIMIT_LABEL,category:"support",priority:1,cooldown:"Uma tentativa por mensagem recebida"},
     {id:"manual",name:"Envio em massa manual",sender:"both",message:null,criteria:"Destinatários e mensagem definidos pelo operador",trigger:"Ao confirmar · texto sem cadência: direto; com cadência ou imagem: fila",limit:null,limitLabel:"Configurável: 1–10.000/dia ou sem limite diário",category:"manual",priority:null,cooldown:""},
 ] as const;
-const patterns = [ABANDONED_BLAST_MESSAGE,...PLUS_EXPIRY_BLAST_MESSAGES,LEGACY_PLUS_ABANDONED_BLAST_MESSAGE,SINGLE_ORDER_DAY_RECOVERY_MESSAGE,NO_FIRST_ORDER_RECOVERY_MESSAGE,DID_NOT_ACTIVATE_BLAST_MESSAGE].map(message=>"^"+message.replace(/\s+/g," ").trim().split("{{Nome Restaurante}}").map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join(".{1,200}")+"$");
-const campaignGroup = `CASE WHEN c.message IN (${PLUS_FIRST_MONTH_FEEDBACK_MESSAGES.map(message => "'" + message.replaceAll("'", "''") + "'").join(", ")}) THEN 'automation:plus-feedback' WHEN regexp_replace(trim(c.message),'\\s+',' ','g') ~ANY($1::text[]) THEN 'automation:recovery' ELSE 'campaign:'||c.id::text END`;
+const patterns = [ABANDONED_BLAST_MESSAGE,PLUS_ABANDONED_BLAST_MESSAGE,...PLUS_EXPIRY_BLAST_MESSAGES,LEGACY_PLUS_ABANDONED_BLAST_MESSAGE,SINGLE_ORDER_DAY_RECOVERY_MESSAGE,NO_FIRST_ORDER_RECOVERY_MESSAGE,DID_NOT_ACTIVATE_BLAST_MESSAGE].map(message=>"^"+message.replace(/\s+/g," ").trim().split("{{Nome Restaurante}}").map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join(".{1,200}")+"$");
+const campaignGroup = `CASE WHEN c.message IN (${PLUS_FIRST_MONTH_FEEDBACK_MESSAGES.map(message => "'" + message.replaceAll("'", "''") + "'").join(", ")}) THEN 'automation:plus-feedback' WHEN c.message = '${PLUS_ACTIVATION_MESSAGE.replaceAll("'", "''")}' THEN 'automation:plus-activation' WHEN regexp_replace(trim(c.message),'\\s+',' ','g') ~ANY($1::text[]) THEN 'automation:recovery' ELSE 'campaign:'||c.id::text END`;
 const recoveryGroup = (timestamp: string) =>
     `'automation:recovery:' || (${timestamp} AT TIME ZONE 'America/Sao_Paulo')::date::text`;
 // Keep the daily cohort stable as pending recipients are sent or retried.
@@ -62,8 +74,8 @@ const RECOVERY_CAMPAIGN_DAYS = `
 
 
 
-const standaloneSender = `COALESCE(o.context->>'sender',CASE WHEN o.dedupe_key LIKE 'support:bulk:support:%' OR o.dedupe_key LIKE 'support:addon-expiry:%' THEN 'support' ELSE 'blast' END)`;
-const standaloneBlast = `(o.dedupe_key LIKE 'support:bulk:%' OR o.dedupe_key LIKE 'support:payout:%' OR o.dedupe_key LIKE 'support:payout-pix-warning:%' OR o.dedupe_key LIKE 'support:addon-expiry:%')
+const standaloneSender = `COALESCE(o.context->>'sender',CASE WHEN o.dedupe_key LIKE 'support:bulk:support:%' OR o.dedupe_key LIKE 'support:addon-expiry:%' OR o.dedupe_key LIKE 'support:addon-renewal-failure:%' THEN 'support' ELSE 'blast' END)`;
+const standaloneBlast = `(o.dedupe_key LIKE 'support:bulk:%' OR o.dedupe_key LIKE 'support:payout:%' OR o.dedupe_key LIKE 'support:payout-pix-warning:%' OR o.dedupe_key LIKE 'support:addon-expiry:%' OR o.dedupe_key LIKE 'support:addon-renewal-failure:%')
     AND NOT EXISTS(SELECT 1 FROM support_blast_campaigns c WHERE c.id::text=split_part(o.dedupe_key,':',4))`;
 const legacyRecovery = `c.chat_id LIKE 'imenu-blast:%' AND m.direction='outbound'
     AND m.dedupe_key IS NULL AND regexp_replace(trim(m.body),'\\s+',' ','g') ~ANY($1::text[])
@@ -82,6 +94,7 @@ const EVENTS = `WITH notifications AS (${MESSAGE_ROWS_SQL}),recovery_days AS (${
     UNION ALL
     SELECT CASE WHEN o.dedupe_key LIKE 'support:payout-pix-warning:%' THEN 'payout-pix-warning:'||split_part(o.dedupe_key,':',3)
         WHEN o.dedupe_key LIKE 'support:payout:%' THEN 'payout:'||split_part(o.dedupe_key,':',3)
+        WHEN o.dedupe_key LIKE 'support:addon-renewal-failure:%' THEN 'renewal-failure:'||(o.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text
         WHEN o.dedupe_key LIKE 'support:addon-expiry:%' THEN 'expiry:'||split_part(o.dedupe_key,':',4) ELSE 'manual:'||split_part(o.dedupe_key,':',4) END,
         o.created_at,COALESCE(o.context->>'message','Texto não registrado no histórico antigo.'),
         ${standaloneSender},
@@ -168,7 +181,7 @@ export async function getBlastHistory(params:URLSearchParams) {
   return paged(rows.rows,count.rows[0].total,page,pageSize);
  }
  if(id && params.get("view")==="campaigns") {
-  const where = id === "automation:plus-feedback" ? `(${campaignGroup})=$2` : `'campaign:'||c.id::text=$2`;
+  const where = (id === "automation:plus-feedback" || id === "automation:plus-activation") ? `(${campaignGroup})=$2` : `'campaign:'||c.id::text=$2`;
   const [rows,count]=await Promise.all([
    query(`SELECT 'campaign:'||c.id::text id,c.id::text campaign_id,c.created_at,c.message,c.sender,c.status,c.total,COUNT(r.id) FILTER(WHERE r.status='sent')::int sent,COUNT(r.id) FILTER(WHERE r.status='failed')::int failed FROM support_blast_campaigns c LEFT JOIN support_blast_recipients r ON r.campaign_id=c.id WHERE ${where} GROUP BY c.id ORDER BY c.created_at DESC,c.id LIMIT $3 OFFSET $4`,[patterns,id,pageSize,offset]),
    query<{total:number}>(`SELECT COUNT(*)::int total FROM support_blast_campaigns c WHERE ${where}`,[patterns,id])]);return paged(rows.rows,count.rows[0].total,page,pageSize);

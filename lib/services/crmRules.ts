@@ -199,3 +199,8 @@ export function legacyCheckoutAddress(
       }
     : null;
 }
+
+export function formatCheckoutAddress(checkout: { rua: string; numero: string; bairro: string; cep: string; complemento: string; referencia: string }): string | null {
+    if (!checkout.rua.trim() && !checkout.numero.trim() && !checkout.bairro.trim() && !checkout.cep.trim()) return null;
+    return `${checkout.rua}, ${checkout.numero} - ${checkout.bairro}${checkout.cep ? ` - ${checkout.cep}` : ""}${checkout.complemento ? ` (${checkout.complemento})` : ""}${checkout.referencia ? ` - Referência: ${checkout.referencia}` : ""}`;
+}

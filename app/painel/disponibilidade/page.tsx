@@ -3,6 +3,7 @@
 import { PageHeader } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
+import { readPanelHours, updatePanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore"; // Store Global
 import { PageLoader } from "@/components/ui/Loader";
 import SaveStatus from "@/components/ui/SaveStatus";
@@ -80,6 +81,7 @@ export default function DisponibilidadePage() {
 
     // 1. Carregar Dados Iniciais
     useEffect(() => {
+        let active = true;
         const loadData = async () => {
             // Se já tem ID no store, podemos otimizar, mas ainda precisamos dos dados do banco (availability)
             // Diferente das outras que só precisavam do ID, aqui precisamos do JSON de disponibilidade.
@@ -111,22 +113,21 @@ export default function DisponibilidadePage() {
 
             // Agora busca os dados específicos desta página
             if (targetId) {
-                const { data: restaurant } = await supabase
-                    .from("restaurants")
-                    .select("availability_json,preorder_only,allow_future_order_scheduling")
-                    .eq("id", targetId)
-                    .single();
-
-                if (restaurant) {
+                try {
+                    const restaurant = await readPanelHours(targetId);
+                    if (!active) return;
                     setAvailability(restaurant.availability_json || {});
                     setPreorderOnly(restaurant.preorder_only === true);
                     setAllowFutureOrderScheduling(restaurant.allow_future_order_scheduling === true);
+                } catch (error) {
+                    console.error("Erro ao carregar horários:", error);
                 }
             }
             setIsLoading(false);
         };
 
-        loadData();
+        void loadData();
+        return () => { active = false; };
     }, [restaurantId, setRestaurantId]);
 
     // 2. Handler de Atualização (Auto-Save via API)
@@ -149,6 +150,7 @@ export default function DisponibilidadePage() {
             if (!response.ok) {
                 throw new Error("Erro na API");
             }
+            updatePanelHours(restaurantId, { availability_json: newVal });
         } catch (error) {
             setSaveError(true);
             console.error("Erro ao salvar horários:", error);
@@ -170,6 +172,7 @@ export default function DisponibilidadePage() {
                 .eq("id", restaurantId);
             if (error) throw error;
             setAllowFutureOrderScheduling(allowFuture);
+            updatePanelHours(restaurantId, { allow_future_order_scheduling: allowFuture });
         } catch (error) {
             setSchedulingSaveError(true);
             console.error("Erro ao salvar modo de agendamento:", error);
@@ -239,7 +242,11 @@ export default function DisponibilidadePage() {
             </div>}
             {!preorderOnly && orderSchedulingCard}
             <div id="preorder-mode" className="mt-6 scroll-mt-24">
-                <PreorderModeToggle restaurantId={restaurantId} enabled={preorderOnly} onChange={(enabled) => { setPreorderOnly(enabled); if (enabled) setAllowFutureOrderScheduling(true); }} openConfirmationSignal={openPreorderConfirmationSignal} />
+                <PreorderModeToggle restaurantId={restaurantId} enabled={preorderOnly} onChange={(enabled) => {
+                    setPreorderOnly(enabled);
+                    if (enabled) setAllowFutureOrderScheduling(true);
+                    updatePanelHours(restaurantId, { preorder_only: enabled, ...(enabled ? { allow_future_order_scheduling: true } : {}) });
+                }} openConfirmationSignal={openPreorderConfirmationSignal} />
             </div>
             {preorderOnly && orderSchedulingCard}
         </div>

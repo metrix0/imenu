@@ -88,3 +88,9 @@ test("rejects another customer and deduplicates valid acknowledgements",async()=
     await handleOrderNotificationReply("restaurant","session","123@lid",reply,order.customer_phone);
     expect(sendWahaText).toHaveBeenCalledTimes(1);
 });
+
+test("suppresses order notifications while the restaurant is paused", async () => {
+    order.paused_at = "2026-12-04T12:00:00Z";
+    expect(await sendOrderNotification(id,"ready")).toEqual({ skipped: true });
+    expect(sendWahaOrderOptions).not.toHaveBeenCalled();
+});

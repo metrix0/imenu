@@ -1,5 +1,5 @@
 import { query } from "@/lib/database/sql";
-import { isProductionAlertRuntime, recordDevAlert } from "./health";
+import { isProductionAlertRuntime } from "./health";
 import { ACTIVE_PLUS_FOR_ACCOUNT } from "./plusChurn";
 
 // Customer-facing copy approved; automatic outreach must not run in staging.
@@ -7,7 +7,6 @@ export const ANALYSIS_OUTREACH_APPROVED = true;
 export const ANALYSIS_OUTREACH_MIN_CENTS = 30_000;
 // Rollout boundary: exclude analyses initiated before 03/12/2026 00:00 in São Paulo.
 export const ANALYSIS_OUTREACH_START_AT = "2026-12-03T03:00:00Z";
-const LOW_POTENTIAL_ALERT_PREFIX = "analysis-outreach:low-potential:";
 
 export function isAnalysisOutreachEnabled() {
     return ANALYSIS_OUTREACH_APPROVED && isProductionAlertRuntime();
@@ -35,7 +34,7 @@ export type AnalysisOutreachCandidate = {
 export async function getAnalysisOutreachCandidates(runId: string | null = null) {
     const { rows } = await query<AnalysisOutreachCandidate>(`
         SELECT v.id AS run_id, r.id AS restaurant_id, r.name AS restaurant_name,
-               u.raw_user_meta_data->>'phone' AS owner_phone, r.phone AS store_phone,
+               u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone,
                v.result->'report'->'potential_estimate' AS potential
         FROM public.ia_vendas_runs v
         JOIN public.restaurants r ON r.id=v.restaurant_id
@@ -64,9 +63,16 @@ export async function getAnalysisOutreachCandidates(runId: string | null = null)
           AND ($1::uuid IS NOT NULL OR NOT EXISTS (
               SELECT 1 FROM public.support_blast_campaigns c WHERE c.id=v.id
           ))
-          AND ($1::uuid IS NOT NULL OR NOT EXISTS (
-              SELECT 1 FROM public.dev_alerts a
-              WHERE a.fingerprint=$2 || v.id::text AND a.phone_notified
+          AND ($1::uuid IS NOT NULL OR (
+              v.result->'report'->'potential_estimate'->'available' = 'true'::jsonb
+              AND CASE WHEN jsonb_typeof(v.result->'report'->'potential_estimate'->'min_cents') = 'number'
+                       AND jsonb_typeof(v.result->'report'->'potential_estimate'->'max_cents') = 'number' THEN
+                  (v.result->'report'->'potential_estimate'->>'max_cents')::numeric >= $2::int
+                  AND (v.result->'report'->'potential_estimate'->>'min_cents')::numeric > 0
+                  AND (v.result->'report'->'potential_estimate'->>'max_cents')::numeric >=
+                      (v.result->'report'->'potential_estimate'->>'min_cents')::numeric
+                  ELSE false END
+              AND v.result->'report'->'potential_estimate'->'days' IN ('7'::jsonb, '28'::jsonb)
           ))
           AND NOT EXISTS (
               SELECT 1 FROM public.ia_vendas_runs newer
@@ -75,7 +81,7 @@ export async function getAnalysisOutreachCandidates(runId: string | null = null)
                 AND newer.result->'report'->>'status'='complete' AND newer.finished_at>v.finished_at
           )
         ORDER BY v.finished_at,v.id LIMIT 10
-    `, [runId, LOW_POTENTIAL_ALERT_PREFIX, ANALYSIS_OUTREACH_START_AT]);
+    `, [runId, ANALYSIS_OUTREACH_MIN_CENTS, ANALYSIS_OUTREACH_START_AT]);
     return rows;
 }
 
@@ -87,22 +93,6 @@ function hasValidPotential(p: AnalysisOutreachCandidate["potential"]): p is { av
 
 export function meetsAnalysisOutreachMinimum(p: AnalysisOutreachCandidate["potential"]): boolean {
     return hasValidPotential(p) && p.max_cents >= ANALYSIS_OUTREACH_MIN_CENTS;
-}
-
-export async function alertAnalysisOutreachBlocked(row: AnalysisOutreachCandidate) {
-    const p = row.potential;
-    const detail = hasValidPotential(p)
-        ? "Limite superior: " + new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(p.max_cents / 100) + " em " + p.days + " dias."
-        : "Estimativa indisponível ou inválida.";
-    await recordDevAlert({
-        source: "ia-vendas",
-        operation: "Blast de potencial de vendas",
-        title: "Vendas IA · Blast não enviado",
-        message: row.restaurant_name + "\n" + detail + "\nMínimo para envio (limite superior): R$ 300,00.\nAnálise: " + row.run_id,
-        severity: "info",
-        trigger: "notification",
-        deliveryKey: LOW_POTENTIAL_ALERT_PREFIX + row.run_id,
-    });
 }
 
 export function buildAnalysisOutreachMessage(row: Pick<AnalysisOutreachCandidate, "restaurant_name" | "potential">) {
@@ -156,19 +146,19 @@ WITH latest AS (
     ORDER BY v.restaurant_id, v.finished_at DESC, v.id DESC
 ), contacts AS (
     SELECT v.*, r.user_id AS owner_id, r.name AS restaurant_name,
-           u.raw_user_meta_data->>'phone' AS owner_phone, r.phone AS store_phone,
+           u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone,
            v.result->'report'->'potential_estimate' AS potential,
            COALESCE(
              CASE WHEN normalized.owner_digits ~ '^55[0-9]{10,11}$' THEN normalized.owner_digits
-                  WHEN normalized.owner_digits ~ '^[0-9]{10,11}$' AND normalized.owner_digits NOT LIKE '55%' THEN '55'||normalized.owner_digits END,
+                  WHEN normalized.owner_digits ~ '^[0-9]{10,11}$'  THEN '55'||normalized.owner_digits END,
              CASE WHEN normalized.store_digits ~ '^55[0-9]{10,11}$' THEN normalized.store_digits
-                  WHEN normalized.store_digits ~ '^[0-9]{10,11}$' AND normalized.store_digits NOT LIKE '55%' THEN '55'||normalized.store_digits END
+                  WHEN normalized.store_digits ~ '^[0-9]{10,11}$'  THEN '55'||normalized.store_digits END
            ) AS phone
     FROM latest v JOIN public.restaurants r ON r.id=v.restaurant_id
     JOIN auth.users u ON u.id=r.user_id
     CROSS JOIN LATERAL (
       SELECT regexp_replace(regexp_replace(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone',''),'[^0-9]','','g'),'^0055','55'),'^055([0-9]{10,11})$','55'||chr(92)||'1') AS owner_digits,
-             regexp_replace(regexp_replace(regexp_replace(COALESCE(r.phone,''),'[^0-9]','','g'),'^0055','55'),'^055([0-9]{10,11})$','55'||chr(92)||'1') AS store_digits
+             regexp_replace(regexp_replace(regexp_replace(COALESCE(r.store_whatsapp,''),'[^0-9]','','g'),'^0055','55'),'^055([0-9]{10,11})$','55'||chr(92)||'1') AS store_digits
     ) normalized
     WHERE EXISTS (${ACTIVE_PLUS_FOR_ACCOUNT()} AND owned.id=r.id)
       AND NULLIF(TRIM(u.email),'') IS NOT NULL

@@ -414,7 +414,8 @@ async function claimOutboundMessage({
             )
             SELECT $1, $2, $3, $4, 'sending', NOW()
             FROM recent
-            WHERE chat_count < ${CHAT_SEND_LIMIT_PER_MINUTE}
+            WHERE EXISTS (SELECT 1 FROM restaurants WHERE id = $2 AND paused_at IS NULL)
+              AND chat_count < ${CHAT_SEND_LIMIT_PER_MINUTE}
               AND restaurant_count < ${RESTAURANT_SEND_LIMIT_PER_5_MINUTES}
               AND (
                   RIGHT($1, 9) <> ':fallback'
@@ -889,6 +890,8 @@ async function processIncomingWhatsAppMessageUnlocked({
     messageId: string;
     customerName?: string | null;
 }): Promise<void> {
+    const paused = await query("SELECT id FROM restaurants WHERE id = $1 AND paused_at IS NOT NULL", [restaurantId]);
+    if (paused.rows.length) return;
     const phone = await resolveWahaChatPhone(sessionName, chatId);
     if (phone === "5519997235394" || phone === "19997235394") return;
 

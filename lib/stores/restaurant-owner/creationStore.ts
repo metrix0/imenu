@@ -3,10 +3,12 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { FiscalChannels } from '@/lib/nfce/channels';
+import type { MobilePrintSettings } from '@/lib/printer/mobileReceipt';
 
-type PlusSnapshot = { restaurantId: string; active: boolean; checkedAt: number };
+type PlusSnapshot = { restaurantId: string; active: boolean; checkedAt: number; periodEndsAt?: string | null; periodCheckedAt?: number };
 export type FiscalSnapshot = { restaurantId: string; available: boolean; archive: boolean; configured: boolean; enabled: boolean; channels: FiscalChannels; checkedAt: number };
 
+type MobilePrintSnapshot = { restaurantId: string; settings: MobilePrintSettings; checkedAt: number };
 type OnboardingCompletion = { restaurantId: string; slug: string; completedAt: string };
 
 type CreationState = {
@@ -19,7 +21,9 @@ type CreationState = {
     clear: () => void;
     plusSnapshot: PlusSnapshot | null;
     fiscalSnapshot: FiscalSnapshot | null;
-    rememberPlus: (restaurantId: string, active: boolean, checkedAt: number) => void;
+    mobilePrintSnapshot: MobilePrintSnapshot | null;
+    rememberMobilePrint: (snapshot: MobilePrintSnapshot) => void;
+    rememberPlus: (restaurantId: string, active: boolean, checkedAt: number, periodEndsAt?: string | null) => void;
     rememberFiscal: (snapshot: FiscalSnapshot) => void;
     onboardingCompletion: OnboardingCompletion | null;
     completeOnboarding: (restaurantId: string, slug: string, completedAt: string | null) => void;
@@ -29,24 +33,42 @@ type CreationState = {
 
 const emptyCreation = {
     restaurantId: null,
+    restaurantSlug: null,
     email: null,
     productSelectionCompleted: false,
     onboardingCompletion: null,
     plusSnapshot: null,
     fiscalSnapshot: null,
+    mobilePrintSnapshot: null,
 };
 
 export const useCreationStore = create<CreationState>()(
     persist(
         (set) => ({
             ...emptyCreation,
-            setRestaurantId: (id) => set(state => state.restaurantId === id ? { restaurantId: id } : { restaurantId: id, plusSnapshot: null, fiscalSnapshot: null }),
-            rememberPlus: (restaurantId, active, checkedAt) => set(state =>
-                state.restaurantId !== restaurantId || (state.plusSnapshot?.checkedAt ?? 0) > checkedAt
-                    ? state : { plusSnapshot: { restaurantId, active, checkedAt } }),
+            setRestaurantId: (id) => set(state => state.restaurantId === id ? { restaurantId: id } : { restaurantId: id, restaurantSlug: null, plusSnapshot: null, fiscalSnapshot: null, mobilePrintSnapshot: null }),
+            rememberPlus: (restaurantId, active, checkedAt, periodEndsAt) => set(state => {
+                if (state.restaurantId !== restaurantId) return state;
+                const previous = state.plusSnapshot?.restaurantId === restaurantId ? state.plusSnapshot : null;
+                // Feature responses report entitlement but not its date. Do not lose a
+                // verified deadline merely because a later feature read completed first.
+                if (previous && previous.checkedAt > checkedAt) {
+                    if (previous.active !== active || periodEndsAt === undefined || (previous.periodCheckedAt ?? 0) > checkedAt) return state;
+                    return { plusSnapshot: { ...previous, periodEndsAt, periodCheckedAt: checkedAt } };
+                }
+                const sameAccess = previous?.active === active;
+                return { plusSnapshot: {
+                    restaurantId, active, checkedAt,
+                    periodEndsAt: periodEndsAt !== undefined ? periodEndsAt : sameAccess ? previous?.periodEndsAt : null,
+                    periodCheckedAt: periodEndsAt !== undefined ? checkedAt : sameAccess ? previous?.periodCheckedAt : undefined,
+                } };
+            }),
             rememberFiscal: snapshot => set(state =>
                 state.restaurantId !== snapshot.restaurantId || (state.fiscalSnapshot?.checkedAt ?? 0) > snapshot.checkedAt
                     ? state : { fiscalSnapshot: snapshot }),
+            rememberMobilePrint: snapshot => set(state =>
+                state.restaurantId !== snapshot.restaurantId || (state.mobilePrintSnapshot?.checkedAt ?? 0) > snapshot.checkedAt
+                    ? state : { mobilePrintSnapshot: snapshot }),
             setEmail: (email) => set({ email: email }), 
             setProductSelectionCompleted: (completed) =>
                 set({ productSelectionCompleted: completed }),
@@ -57,7 +79,6 @@ export const useCreationStore = create<CreationState>()(
                 restaurantSlug: slug,
                 onboardingCompletion: completedAt ? { restaurantId, slug, completedAt } : null,
             }),
-            restaurantSlug : null,
             setRestaurantSlug: (slug) => set({ restaurantSlug: slug }),
         }),
         {

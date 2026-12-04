@@ -79,6 +79,7 @@ export default function SalesPage() {
     isAnalysisRoute = pathname === "/painel/vendas-ia",
     restaurant = useCreationStore((s) => s.restaurantId),
     [selectedReportId, setSelectedReportId] = useState(""),
+    [requestingAnalysis, setRequestingAnalysis] = useState(false),
     [opportunity, setOpportunity] = useState<Data | null>(null),
     [analysisChatOpen, setAnalysisChatOpen] = useState(false),
     [wideAnalysis, setWideAnalysis] = useState(false),
@@ -88,15 +89,23 @@ export default function SalesPage() {
     [attachments, setAttachments] = useState<Data[]>([]),
     [uploading, setUploading] = useState(false),
     [localError, setLocalError] = useState(""),
-    [modal, setModal] = useState<
-      "batch" | "history" | "instructions" | "rename" | "buy_tokens" | null
-    >(null),
+    [{ modal, renderedModal }, setModalState] = useState<{
+      modal: "batch" | "history" | "instructions" | "rename" | "buy_tokens" | null;
+      renderedModal: "batch" | "history" | "instructions" | "rename" | null;
+    }>({ modal: null, renderedModal: null }),
     [renameConversationId, setRenameConversationId] = useState(""),
     [renameTitle, setRenameTitle] = useState(""),
     [instructions, setInstructions] = useState(""),
     [batchIds, setBatchIds] = useState<string[]>([]),
     [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]),
     [newConversation, setNewConversation] = useState(false);
+  // Keep the dialog content and dimensions stable until Modal finishes its exit animation.
+  const setModal = useCallback((next: typeof modal) => {
+    setModalState((previous) => ({
+      modal: next,
+      renderedModal: next && next !== "buy_tokens" ? next : previous.renderedModal,
+    }));
+  }, []);
   const plus = useRestaurantPlus(restaurant);
   const analysisExposureRef = usePlusExposure("sales_section", isAnalysisRoute);
   const chatScroll = useRef<HTMLDivElement>(null),
@@ -145,8 +154,8 @@ export default function SalesPage() {
     return () => cancelAnimationFrame(frame);
   }, [analysisChatOpen, wideAnalysis, opportunity?.id]);
   useEffect(() => {
-    void useSalesStore.getState().load(restaurant);
-  }, [restaurant]);
+    void useSalesStore.getState().load(restaurant, undefined, false, isAnalysisRoute);
+  }, [restaurant, isAnalysisRoute]);
   const openPlus = useCallback((context?: string) => {
     setPlusContext(context);
     setPlusModal("sales");
@@ -221,7 +230,7 @@ export default function SalesPage() {
     input.current.style.height = `${input.current.scrollHeight}px`;
   }, [text, wideAnalysis, analysisChatOpen]);
   useEffect(() => {
-    const waitingForAnalysis = isAnalysisRoute && plus === true && sales.analysis_requestable !== null && !sales.analyses.length;
+    const waitingForAnalysis = isAnalysisRoute && plus === true && sales.analysis_requestable !== null && (!sales.analyses.length || !!sales.analysis_requested_at);
     if ((!sales.running && !waitingForAnalysis) || sales.busy || sales.acting) return;
     const timer = setInterval(() => {
       const current = useSalesStore.getState();
@@ -229,7 +238,7 @@ export default function SalesPage() {
         void current.load(restaurant, sales.conversation_id || undefined);
     }, sales.running ? 10000 : 30000);
     return () => clearInterval(timer);
-  }, [sales.running?.id, sales.busy, sales.acting, sales.conversation_id, sales.analysis_requestable, sales.analyses.length, isAnalysisRoute, plus, restaurant]);
+  }, [sales.running?.id, sales.busy, sales.acting, sales.conversation_id, sales.analysis_requestable, sales.analysis_requested_at, sales.analyses.length, isAnalysisRoute, plus, restaurant]);
   const conversation = sales.conversations.find(
       (c) => c.id === sales.conversation_id,
     ),
@@ -973,11 +982,16 @@ export default function SalesPage() {
                     actions={sales.actions}
                     refs={sales.references}
                     disabled={disabled}
-                    loading={plus === null || !modeReady || (sales.loading && sales.access === null)}
-                    generating={analysisRunning}
+                    loading={plus === null || !modeReady || (sales.loading && !sales.analyses.length)}
+                    generating={analysisRunning || requestingAnalysis}
+                    latestFinishedAt={sales.analysisSnapshot?.restaurantId === restaurant ? sales.analysisSnapshot?.finishedAt : null}
                     requestable={sales.analysis_requestable === true}
                     requestedAt={sales.analysis_requested_at}
-                    onRequest={() => { void sales.command("request_analysis"); }}
+                    onRequest={() => {
+                      if (requestingAnalysis) return;
+                      setRequestingAnalysis(true);
+                      void sales.command("request_analysis").finally(() => setRequestingAnalysis(false));
+                    }}
                     activeOpportunityId={opportunity?.id}
                     onHistory={() => setModal("history")}
                     onChat={() => {
@@ -1200,13 +1214,13 @@ export default function SalesPage() {
         onClose={() => {
           if (!sales.acting) setModal(null);
         }}
-        height={modal === "rename" ? 260 : "80dvh"}
-        className={modal === "rename" ? "!max-w-md" : ""}
+        height={renderedModal === "rename" || (renderedModal === "history" && !sales.actions.length) ? 260 : "80dvh"}
+        className={renderedModal === "rename" || (renderedModal === "history" && !sales.actions.length) ? "!max-w-md" : ""}
         showCloseButton
       >
         <div className="p-5 md:p-6">
 
-          {modal === "rename" && (
+          {renderedModal === "rename" && (
             <>
               <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">Renomear conversa</h2>
               <form
@@ -1251,7 +1265,7 @@ export default function SalesPage() {
               </form>
             </>
           )}
-          {modal === "batch" && (
+          {renderedModal === "batch" && (
             <>
               <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
                 Revisar todas as mudanças
@@ -1313,11 +1327,14 @@ export default function SalesPage() {
               </Tooltip>
             </>
           )}
-          {modal === "history" && (
+          {renderedModal === "history" && (
             <>
-              <h2 className="mb-4 text-xl panel-type-xl font-semibold panel-weight-medium">
-                Histórico desta conversa
+              <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
+                Histórico de ações da IA
               </h2>
+              <p className="mt-1 mb-4 text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                Acompanhe as propostas e as alterações que a IA aplica automaticamente após sua aprovação.
+              </p>
               {sales.actions.length ? (
                 sales.actions.map((a) => (
                   <div key={a.id}>
@@ -1341,13 +1358,14 @@ export default function SalesPage() {
                   </div>
                 ))
               ) : (
-                <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                  As propostas e mudanças aparecerão aqui.
-                </p>
+                <div className="flex flex-col items-center gap-2 py-5 text-center">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--panel-background)] text-[var(--panel-muted)]"><History size={24} aria-hidden="true" /></span>
+                  <h3 className="text-base panel-type-base font-semibold panel-weight-medium">Nenhuma ação registrada</h3>
+                </div>
               )}
             </>
           )}
-          {modal === "instructions" && (
+          {renderedModal === "instructions" && (
             <>
               <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">Contexto do restaurante</h2>
               <p className="my-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">

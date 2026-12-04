@@ -146,3 +146,11 @@ test("serializes concurrent messages from the same WhatsApp chat", async () => {
     expect(sendWahaText).toHaveBeenCalledTimes(2);
     expect(maxActive).toBe(1);
 });
+
+test("does not start WhatsApp automation while paused", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ id: "restaurant" }], rowCount: 1 });
+    await processIncomingWhatsAppMessage(input);
+    expect(resolveWahaChatPhone).not.toHaveBeenCalled();
+    expect(getWhatsAppAiReply).not.toHaveBeenCalled();
+    expect(sendWahaText).not.toHaveBeenCalled();
+});

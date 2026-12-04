@@ -71,6 +71,8 @@ beforeEach(() => {
                 posthogStatus === 200 ? JSON.stringify({ results: [[1]] }) : "Forbidden",
                 { status: posthogStatus }
             );
+        if (address.includes("viacep.com.br/ws/"))
+            return new Response(JSON.stringify({ cep: "01001-000", localidade: "São Paulo", uf: "SP", logradouro: "Praça da Sé", bairro: "Sé" }), { status: 200 });
         if (address.includes("ntfy.sh/v1/health"))
             return new Response(JSON.stringify({ healthy: true }), { status: 200 });
         if (address.includes("api.tomtom.com/search/2/geocode/"))
@@ -230,4 +232,30 @@ test("BrasilAPI fallback also runs when the primary lookup times out", async () 
     }) as typeof fetch;
     await runIntegrationChecks();
     expect(observed("brasilapi")).toMatchObject({ state: "connected", status: 200 });
+});
+
+test.each([
+    { primary: "valid", fallback: "valid", expected: "connected", requests: 1 },
+    { primary: "error", fallback: "valid", expected: "connected", requests: 2 },
+    { primary: "error", fallback: "error", expected: "failed", requests: 2 },
+    { primary: "http", fallback: "http", expected: "failed", requests: 2 },
+    { primary: "timeout", fallback: "valid", expected: "connected", requests: 2 },
+    { primary: "invalid", fallback: "invalid", expected: "failed", requests: 2 },
+])("ViaCEP validates real addresses and tries a second CEP ($primary/$fallback)", async ({primary,fallback,expected,requests}) => {
+    const fetchBefore = global.fetch;
+    global.fetch = jest.fn(async (url, init) => {
+        if (!String(url).includes("viacep.com.br/ws/")) return fetchBefore(url, init);
+        const first = String(url).includes("01001000");
+        const kind = first ? primary : fallback;
+        if (kind === "timeout") throw new Error("timeout");
+        if (kind === "http") return new Response("Unavailable", { status: 503 });
+        const body = kind === "error" ? { erro: "true" } : kind === "invalid" ? {} : {
+            cep: first ? "01001-000" : "01310-100", localidade: "São Paulo", uf: "SP",
+            logradouro: first ? "Praça da Sé" : "Avenida Paulista", bairro: "Centro",
+        };
+        return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch;
+    await runIntegrationChecks();
+    expect(observed("viacep")).toMatchObject({ state: expected });
+    expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).includes("viacep.com.br/ws/"))).toHaveLength(requests);
 });

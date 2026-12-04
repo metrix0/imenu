@@ -4,8 +4,8 @@ import { IaPlusDetails } from "@/components/restaurant-owner/ia-vendas/IaPlusSal
 jest.mock("@/lib/database/supabaseClient", () => ({ supabase: {} }));
 jest.mock("@/lib/qr-table/clientApi", () => ({ startQrTableCheckout: jest.fn(), reconcileQrTableCheckout: jest.fn(), qrTableAuthenticatedFetch: jest.fn() }));
 jest.mock("@/lib/qr-table/analytics", () => ({ captureQrTableEvent: jest.fn() }));
-jest.mock("@/components/payments/PaymentCheckout", () => ({ __esModule: true, default: ({ product }: any) => <div>{product.name} {product.priceLabel} {product.cardNotice}</div> }));
-jest.mock("@/components/payments/PaymentCheckoutModal", () => ({ __esModule: true, default: ({ product }: any) => <div>{product.name} {product.priceLabel} {product.cardNotice}</div> }));
+jest.mock("@/components/payments/PaymentCheckout", () => ({ __esModule: true, default: ({ product }: any) => <div>{product.name} {product.priceLabel} {product.cardNotice} {product.pixNotice}</div> }));
+jest.mock("@/components/payments/PaymentCheckoutModal", () => ({ __esModule: true, default: ({ product }: any) => <div>{product.name} {product.priceLabel} {product.cardNotice} {product.pixNotice}</div> }));
 test("iMenu Plus shows its own product, price and recurring billing notice", () => {
   const html = renderToStaticMarkup(<Checkout open embedded productKey="ia_plus" restaurantId="restaurant" source="settings" onClose={() => {}} />);
   expect(html).toContain("iMenu Plus");
@@ -37,4 +37,13 @@ test("Assistant free limit offers Plus without a reset-date or credit recharge",
   expect(html).toContain("Assinar iMenu Plus");
   expect(html).not.toContain("Limites serão reiniciados");
   expect(html).not.toContain("Recarregar créditos");
+});
+
+test("early Pix renewal explains that the remaining period is preserved", () => {
+  const props = { open: true, embedded: true, restaurantId: "restaurant", source: "settings" as const, onClose: () => {}, renewal: true };
+  const future = new Date(Date.now() + 86400000).toISOString();
+  const past = new Date(Date.now() - 86400000).toISOString();
+  expect(renderToStaticMarkup(<Checkout {...props} currentPeriodEndsAt={future} />)).toContain("os 30 dias serão adicionados ao seu período atual");
+  expect(renderToStaticMarkup(<Checkout {...props} currentPeriodEndsAt={past} />)).not.toContain("Renovação antecipada");
+  expect(renderToStaticMarkup(<Checkout {...props} renewal={false} currentPeriodEndsAt={future} />)).not.toContain("Renovação antecipada");
 });

@@ -15,6 +15,7 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Loader from "@/components/ui/Loader";
+import { ConnectedStorePhonePrompt } from "./loja/StoreWhatsappField";
 import { QrCode as LucideQrCode, TriangleAlert as LucideTriangleAlert, RotateCw as LucideRotateCw } from "lucide-react";
 
 type WhatsAppConnection = {
@@ -30,6 +31,7 @@ type WhatsAppConnection = {
         | "WORKING"
         | "FAILED";
     status_data: { code?: string } | null;
+    phone: string | null;
     qr_code_data: string | null;
     last_connected_at: string | null;
     last_disconnected_at: string | null;
@@ -42,6 +44,7 @@ export default function WhatsAppConnectionPopup() {
     const { restaurantId, setRestaurantId } = useCreationStore();
     const [connection, setConnection] = useState<WhatsAppConnection | null>(null);
     const [loadingQr, setLoadingQr] = useState(false);
+    const [emptyStoreRestaurant, setEmptyStoreRestaurant] = useState<string | null>(null);
     const [dismissalState, setDismissalState] = useState<{
         incidentKey: string | null;
         dismissed: boolean;
@@ -85,6 +88,7 @@ export default function WhatsAppConnectionPopup() {
 
             if (!response.ok) return;
             const data = await response.json();
+            setEmptyStoreRestaurant(data.restaurant && !data.restaurant.store_whatsapp?.trim() ? resolvedRestaurantId : null);
             setConnection(data.connection);
         };
 
@@ -217,6 +221,7 @@ export default function WhatsAppConnectionPopup() {
     const modalHeight = needsQr ? 660 : needsPhoneConfirmation ? 360 : 320;
 
     return (
+        <>
         <Modal
             height={modalHeight}
             open={popup.open}
@@ -313,5 +318,7 @@ export default function WhatsAppConnectionPopup() {
                 </div>
             </div>
         </Modal>
+        <ConnectedStorePhonePrompt restaurantId={restaurantId} storeWasEmpty={Boolean((pathname === "/painel" || pathname === "/painel/") && restaurantId && emptyStoreRestaurant === restaurantId)} connection={connection} />
+        </>
     );
 }

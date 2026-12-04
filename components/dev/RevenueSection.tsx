@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Info } from "lucide-react";
 import { useDevProfile } from "./DevProfileProvider";
 import PagedTable, { type PageData } from "./PagedTable";
 import { PageLoader } from "@/components/ui/Loader";
 import Badge from "@/components/ui/Badge";
-import Tooltip from "@/components/ui/Tooltip";
+import BlastSummaryBadge from "./BlastSummaryBadge";
 import { devJson } from "@/lib/dev/client";
 import { formatCount, formatCurrencyFromCents, formatDateTime, formatPurchaseElapsedTime, formatRatio } from "@/lib/dev/dashboardFormat";
 import styles from "./dashboard.module.css";
@@ -45,6 +44,9 @@ type RevenueData = {
         card30: number;
         cardGross30: number;
         other30: number;
+        newMonth: number;
+        renewalOpportunities: number;
+        renewedOpportunities: number;
     };
     purchases: PageData<Purchase> & { purchaseTotal: number };
 };
@@ -96,7 +98,7 @@ export default function RevenueSection() {
     return <div className="space-y-6">
         {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         {data && <>
-            <dl className={styles.metricStrip} aria-label="Receita iMenu Plus nos últimos 30 dias">
+            <dl className={styles.metricStrip} aria-label="Indicadores de receita iMenu Plus">
                 <div>
                     <dt>Pagamentos Plus</dt>
                     <dd className="tabular-nums">{formatCount(data.summary.purchases30)}</dd>
@@ -108,14 +110,14 @@ export default function RevenueSection() {
                     <p>Todos os pagamentos confirmados · 30 dias</p>
                 </div>
                 <div>
-                    <dt>Pix</dt>
-                    <dd className="tabular-nums">{formatCurrencyFromCents(data.summary.pixGross30)}</dd>
-                    <p>{formatCount(data.summary.pix30)} compras · {share(data.summary.pixGross30, data.summary.gross30)} da receita</p>
+                    <dt>Novos clientes neste mês</dt>
+                    <dd className="tabular-nums">{formatCount(data.summary.newMonth)}</dd>
+                    <p>Primeira compra Plus · mês atual</p>
                 </div>
                 <div>
-                    <dt>Cartão</dt>
-                    <dd className="tabular-nums">{formatCurrencyFromCents(data.summary.cardGross30)}</dd>
-                    <p>{formatCount(data.summary.card30)} compras · {share(data.summary.cardGross30, data.summary.gross30)} da receita</p>
+                    <dt>Churn</dt>
+                    <dd className="tabular-nums">{data.summary.renewalOpportunities ? share(data.summary.renewalOpportunities - data.summary.renewedOpportunities, data.summary.renewalOpportunities) : "—"}</dd>
+                    <p>{formatCount(data.summary.renewedOpportunities)} de {formatCount(data.summary.renewalOpportunities)} renovações possíveis · histórico</p>
                 </div>
             </dl>
             <section className={`${styles.tableSection} ${styles.revenueTable}`}>
@@ -134,12 +136,10 @@ export default function RevenueSection() {
                         { key: "notificationStatus", label: "Notificação", className: "whitespace-nowrap", render: row => {
                             if (row.isCancellation) {
                                 const complete = row.feedbackNotificationSent && row.churnNotificationSent;
-                                return <Tooltip text={<div className="space-y-1">
+                                return <BlastSummaryBadge complete={complete} details={<>
                                     <div>7d: {row.feedbackNotificationSent ? "Enviada" : "Não enviada"}</div>
                                     <div>Dia do churn: {row.churnNotificationSent ? "Enviada" : "Não enviada"}</div>
-                                </div>}>
-                                    <Badge variant={complete ? "success" : "warning"} className={!complete ? "gap-1" : ""}>{complete ? "Completa" : <>Parcial <Info size={12} aria-hidden="true" /></>}</Badge>
-                                </Tooltip>;
+                                </>} />;
                             }
                             if (row.isRenewal) return "—";
                             const status = row.notificationStatus && notificationStatuses[row.notificationStatus];
