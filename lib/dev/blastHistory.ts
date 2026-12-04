@@ -6,6 +6,7 @@ import {buildExpiryMessage} from "@/lib/services/addonExpiryMessage";
 import { PAYOUT_BLAST_AUTOMATIONS } from "@/lib/services/payoutAutomation";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, CHURN_BLASTS } from "./abandonedBlast";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "./plusFeedbackBlast";
+import { buildPlusChurnRecoveryMessage } from "./plusChurn";
 import { PLUS_ACTIVATION_MESSAGE, PLUS_LOW_GMV_MESSAGE, PLUS_NO_GMV_MESSAGE } from "./plusActivationBlast";
 import { DID_NOT_ACTIVATE_BLAST_MESSAGE } from "./didNotActivateBlast";
 import { MESSAGE_ROWS_SQL } from "./messageHistory";
@@ -17,6 +18,10 @@ export const AUTOMATED_BLASTS = [
     ...CHURN_BLASTS.filter(row => row.id !== "plus-feedback").map(row => {
         return {
             ...row,
+            ...(row.id === "recovery-plus" ? { messages: [
+                { label: "Com recursos não utilizados", message: PLUS_ABANDONED_BLAST_MESSAGE },
+                { label: "Sem recursos não utilizados identificados", message: buildPlusChurnRecoveryMessage("{{Nome Restaurante}}", {}) },
+            ] } : {}),
             category: row.id === "recovery-plus" ? "plus-lifecycle" : "recovery",
             criteria: (row.id === "recovery-plus" ? "Plus vencido há 3 dias · conta sem Plus ativo · até 2 recursos não utilizados"
                 : row.id === "recovery" ? "Sem Plus ativo · pedidos concluídos fora de mesas em 2+ dias nos últimos 30 dias · último pedido há 14–15 dias"
@@ -28,10 +33,11 @@ export const AUTOMATED_BLASTS = [
     }),
     ...CHURN_BLASTS.filter(row => row.id === "plus-feedback").map(row => ({
         ...row, category: "plus-lifecycle", priority: null,
+        messages: PLUS_FIRST_MONTH_FEEDBACK_MESSAGES.map((message, index) => ({ label: index === 0 ? "Atual" : "Anterior (histórico)", message })),
         trigger: "Diário às 19:00 · fila de campanhas",
         criteria: "Primeiro período pago (até 35 dias) · 7 dias antes do vencimento · Pix e vencimentos mais antigos primeiro",
     })),
-    {id:"plus-activation",name:"Ativação · 8º dia Plus",sender:"support",message:[`Sem GMV:\n${PLUS_NO_GMV_MESSAGE}`,`GMV baixo:\n${PLUS_LOW_GMV_MESSAGE}`,`Adoção abaixo de 50%:\n${PLUS_ACTIVATION_MESSAGE}`].join("\n\n---\n\n"),criteria:"Primeiro mês pago · 8 dias ou mais · nenhum dia com GMV ≥ R$ 70 nos últimos 30 dias (mensagem específica se GMV zero); caso contrário, adoção abaixo de 50% e 2 recursos não utilizados (exceto NFC-e, suporte e PDF)",trigger:"Diário às 18:00 (São Paulo) · fila de campanhas",limit:null,category:"plus-lifecycle",priority:null,cooldown:"Um envio por conta"},
+    {id:"plus-activation",name:"Ativação · 8º dia Plus",sender:"support",message:PLUS_ACTIVATION_MESSAGE,messages:[{label:"Sem GMV",message:PLUS_NO_GMV_MESSAGE},{label:"GMV baixo",message:PLUS_LOW_GMV_MESSAGE},{label:"Adoção abaixo de 50%",message:PLUS_ACTIVATION_MESSAGE}],criteria:"Primeiro mês pago · 8 dias ou mais · nenhum dia com GMV ≥ R$ 70 nos últimos 30 dias (mensagem específica se GMV zero); caso contrário, adoção abaixo de 50% e 2 recursos não utilizados (exceto NFC-e, suporte e PDF)",trigger:"Diário às 18:00 (São Paulo) · fila de campanhas",limit:null,category:"plus-lifecycle",priority:null,cooldown:"Um envio por conta"},
     {id:"sales-potential-blast",name:"Vendas IA · Potencial de faturamento",sender:"support",message:SALES_POTENTIAL_BLAST_MESSAGE,criteria:"Plus · última análise nova concluída (após 03/12/2026, 00:00) · limite superior ≥ R$ 500 · primeiro envio por conta imediato (também contabiliza Potencial de vendas · Vendas IA neste primeiro envio); seguintes após 72h sem visualização",trigger:"A cada 10 min · fila de campanhas",limit:null,category:"plus-lifecycle",priority:null},
     {id:"analysis-outreach",name:"Potencial de vendas · Vendas IA",sender:"support",message:ANALYSIS_OUTREACH_MESSAGE,criteria:"Sem Plus · mais de 100 pedidos concluídos em 30 dias · análise nova auditada (após 03/12/2026, 00:00) · limite superior ≥ R$ 300 (abaixo: alerta sem alarme)",trigger:"Após análise concluída · fila",limit:null,category:"plus",priority:1,cooldown:`Intervalo individual: ${PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS} dias · uma tentativa por análise`},
     {id:"plus-checkout-recovery",name:"Recuperação de checkout Plus",sender:"support",message:PLUS_CHECKOUT_RECOVERY_MESSAGE,criteria:"Free · nunca pagou Plus · último checkout há 1h–7 dias · mais recentes primeiro",trigger:"A cada 10 min · 08:00–21:00 (São Paulo) · fila de campanhas",limit:null,category:"plus",priority:2,cooldown:`Intervalo individual: ${PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS} dias`},

@@ -9,7 +9,8 @@ import { DEV_BLAST_PAGE_SIZE } from "@/lib/dev/pagination";
 import { statusPresentation } from "@/lib/dev/supportView";
 import type { Connection } from "@/lib/dev/supportTypes";
 
-export type Automation = { id: string; name: string; message: string | null; sender: string; criteria: string; trigger: string; limit: number | null; sharedLimit?: boolean; category?: string; priority?: number | null; cooldown?: string; limitLabel?: string };
+export type MessageVariant = { label?: string; message: string };
+export type Automation = { id: string; name: string; message: string | null; messages?: readonly MessageVariant[]; sender: string; criteria: string; trigger: string; limit: number | null; sharedLimit?: boolean; category?: string; priority?: number | null; cooldown?: string; limitLabel?: string };
 export type Connections = { support: Connection | null; blast: Connection | null };
 
 export function BlastSender({ sender, connections, inline = false }: { sender: string; connections?: Connections; inline?: boolean }) {
@@ -24,6 +25,21 @@ export function BlastSender({ sender, connections, inline = false }: { sender: s
         <span role="img" aria-label={status.label} className={`h-2 w-2 shrink-0 rounded-full ${healthy ? "bg-green-600" : connection?.status === "UNKNOWN" || !connection ? "bg-gray-400" : "bg-red-600"}`} />
         <span className="truncate">{label}</span>
     </span>;
+}
+
+export function BlastMessagePreview({ row }: { row: Pick<Automation, "id" | "message" | "messages"> }) {
+    const variants: readonly MessageVariant[] = row.messages?.length ? row.messages : row.message ? [{ message: row.message }] : [];
+    const unique = variants.filter((variant, index) => variants.findIndex(item => item.message === variant.message) === index);
+    if (!unique.length) return <span className="text-xs text-gray-600">{row.id === "manual" ? "Definida no envio" : row.id === "followup" ? "Gerada pela IA" : "Sem histórico disponível"}</span>;
+    return <details>
+        <summary className="cursor-pointer whitespace-nowrap text-xs font-medium text-gray-600">{unique.length === 1 ? "Mensagem (1)" : `Mensagens (${unique.length})`}</summary>
+        <div className="mt-2 min-w-[180px] space-y-3">
+            {unique.map((variant, index) => <div key={index} className={index > 0 ? "border-t border-gray-200 pt-3" : ""}>
+                {unique.length > 1 && <p className="mb-1 text-xs font-semibold text-gray-700">{variant.label || `Mensagem ${index + 1}`}</p>}
+                <p className={`${styles.blastMessage} text-xs leading-5`}>{variant.message}</p>
+            </div>)}
+        </div>
+    </details>;
 }
 
 export default function BlastAutomation({ automations, connections, loading, group }: {
@@ -47,7 +63,7 @@ export default function BlastAutomation({ automations, connections, loading, gro
         { key: "criteria", label: "Critérios", className: "min-w-[210px] align-top", render: row => <p className="max-w-80 text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.criteria}</p> },
         { key: "trigger", label: "Gatilho / envio", className: "min-w-[160px] align-top", render: row => <span className="text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{row.trigger}</span> },
         { key: "limit", label: "Limite", className: "min-w-[180px] align-top", render: row => <div className="space-y-1"><p className="font-medium">{row.limitLabel ?? (row.limit === null ? <span title="Sem teto diário global">∞</span> : `${row.limit}/dia${row.sharedLimit ? " (compartilhado)" : ""}`)}</p><p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">{row.cooldown}</p></div> },
-        { key: "message", label: "Mensagem", className: "min-w-[130px] align-top", render: row => row.message ? <details><summary className="cursor-pointer text-xs font-medium text-gray-600">Ver mensagem</summary><p className={`${styles.blastMessage} mt-2 min-w-[180px] text-xs leading-5`}>{row.message}</p></details> : <span className="text-xs text-gray-600">{row.id === "manual" ? "Definida no envio" : row.id === "followup" ? "Gerada pela IA" : "Sem histórico disponível"}</span> },
+        { key: "message", label: "Mensagem", className: "min-w-[130px] align-top", render: row => <BlastMessagePreview row={row} /> },
         { key: "sender", label: "Remetente", className: "min-w-[110px] align-top", render: row => <BlastSender sender={row.sender} connections={connections} /> },
     ]} />;
     const className = `${styles.tableSection} min-w-0`;
