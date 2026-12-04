@@ -997,7 +997,7 @@ export default function CreatePanelOrderModal({
                                                     className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                                 />}
 
-                                                <div className={isCounterOrder ? "grid grid-cols-1" : "grid grid-cols-1 gap-3 md:grid-cols-2"}>
+                                                <div className={isCounterOrder ? "grid grid-cols-1" : "grid grid-cols-1 items-end gap-3 md:grid-cols-2"}>
                                                     <div className="relative w-full">
                                                         <Dropdown
                                                             label="Tipo de Pagamento" value={paymentMethod}

@@ -13,6 +13,7 @@ type NeighborhoodInputProps = {
     rules: NeighborhoodDeliveryRule[];
     onChange: (value: string) => void;
     className?: string;
+    placeholder?: string;
 };
 
 export default function NeighborhoodInput({
@@ -20,6 +21,7 @@ export default function NeighborhoodInput({
     rules,
     onChange,
     className = "",
+    placeholder = "Centro",
 }: NeighborhoodInputProps) {
     const [open, setOpen] = useState(false);
     const listId = useId();
@@ -57,7 +59,7 @@ export default function NeighborhoodInput({
             <Input
                 autoComplete="address-level3"
                 label="Bairro"
-                placeholder="Centro"
+                placeholder={placeholder}
                 value={value}
                 role="combobox"
                 aria-autocomplete="list"

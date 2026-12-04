@@ -607,7 +607,7 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
         loadingUseMyLocation, handleCepInput, handleUseMyLocation } = delivery;
     return (
         <>
-                        <div className={"md:flex md:justify-between md:pr-4 md:mx-1 md:mb-4"}>
+                        {!placeholderOnlyOptional && <div className={"md:flex md:justify-between md:pr-4 md:mx-1 md:mb-4"}>
                             <h2 className="font-semibold text-md 2xl:text-lg mb-4 md:mb-0">
                                 Entregar no endereço
                             </h2>
@@ -620,7 +620,7 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
                                 {loadingUseMyLocation && (<Loader className={"scale-75 absolute -right-9 md:-left-9 md:right-0"}/>)}
                                 <FontAwesomeIcon icon={icons.faLocationCrosshairs}/> Usar minha localização
                             </button>
-                        </div>
+                        </div>}
 
                         {!missingDeliveryOrigin && missingDeliveryConfig && (
                             <WarningBox
@@ -646,66 +646,67 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
                                         ? "Bairro não encontrado, verifique a grafia."
                                         : !neighborhoodMode && !cepLocationError
                                             ? "O restaurante está muito longe deste endereço para entrega!"
-                                            : "Verifique se o endereço está correto ou tente usar sua localização."}
+                                            : placeholderOnlyOptional ? "Verifique se o endereço está correto." : "Verifique se o endereço está correto ou tente usar sua localização."}
                             </WarningBox>
                         }
 
-                        <div className="flex-1 2xl:mt-2 md:text-sm ">
+                        <div className={placeholderOnlyOptional ? "min-w-0" : "flex-1 2xl:mt-2 md:text-sm "}>
                             <Input
                                 autoComplete="postal-code"
-                                label={placeholderOnlyOptional && smallCityMode ? undefined : "CEP"}
+                                label="CEP"
                                  aria-label="CEP"
-                                placeholder={smallCityMode ? "12345-123 (opcional)" : "12345-123"}
+                                placeholder={placeholderOnlyOptional || smallCityMode ? "12345-123 (opcional)" : "12345-123"}
                                 value={formatCep(cep)}
                                 onChange={(e) => handleCepInput(formatCep(e.target.value))}
-                                className="mb-3 2xl:text-lg 2xl:mb-6"
+                                className={placeholderOnlyOptional ? "" : "mb-3 2xl:text-lg 2xl:mb-6"}
                             />
 
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3 2xl:gap-6 md:text-sm">
+                        <div className={placeholderOnlyOptional ? "grid grid-cols-2 gap-3 items-end" : "grid grid-cols-2 gap-3 2xl:gap-6 md:text-sm"}>
                             <Input
                                 autoComplete="address-line1"
                                 label="Rua"
-                                placeholder="Rua das Flores"
+                                placeholder={placeholderOnlyOptional ? "Rua das Flores (opcional)" : "Rua das Flores"}
                                 value={rua}
                                 onChange={(e) => setField("rua", e.target.value)}
-                                className="min-w-0 mb-3 2xl:text-lg 2xl:mb-6"
+                                className={placeholderOnlyOptional ? "min-w-0" : "min-w-0 mb-3 2xl:text-lg 2xl:mb-6"}
                             />
 
                             {neighborhoodMode ? (
                                 <NeighborhoodInput
                                     value={bairro}
                                     rules={neighborhoodDeliveryRules || []}
+                                    placeholder={placeholderOnlyOptional ? "Centro (opcional)" : undefined}
                                     onChange={(value) => setField("bairro", value)}
-                                    className="min-w-0 mb-3 2xl:text-lg 2xl:mb-6"
+                                    className={placeholderOnlyOptional ? "min-w-0" : "min-w-0 mb-3 2xl:text-lg 2xl:mb-6"}
                                 />
                             ) : (
                                 <Input
                                     autoComplete="address-level3"
                                     label="Bairro"
-                                    placeholder="Centro"
+                                    placeholder={placeholderOnlyOptional ? "Centro (opcional)" : "Centro"}
                                     value={bairro}
                                     onChange={(e) => setField("bairro", e.target.value)}
-                                    className="min-w-0 mb-3 2xl:text-lg 2xl:mb-6"
+                                    className={placeholderOnlyOptional ? "min-w-0" : "min-w-0 mb-3 2xl:text-lg 2xl:mb-6"}
                                 />
                             )}
                         </div>
 
-                        <div className="flex  gap-3 2xl:gap-6 md:text-sm ">
+                        <div className={placeholderOnlyOptional ? "grid grid-cols-2 gap-3 items-end" : "flex  gap-3 2xl:gap-6 md:text-sm "}>
                             <Input
                                 autoComplete="address-line2"
                                 label={"Número"}
-                                placeholder="1234"
+                                placeholder={placeholderOnlyOptional ? "1234 (opcional)" : "1234"}
                                 value={numero}
                                 onChange={(e) => setField("numero", e.target.value)}
-                                className="mb-3 2xl:text-lg 2xl:mb-6"
+                                className={placeholderOnlyOptional ? "" : "mb-3 2xl:text-lg 2xl:mb-6"}
                             />
                             <Input
                                 autoComplete="address-line3"
-                                label={placeholderOnlyOptional ? undefined : "Complemento"}
+                                label="Complemento"
                                  aria-label="Complemento"
-                                placeholder={placeholderOnlyOptional ? "Complemento (opcional)" : "Apto 123 (Opcional)"}
+                                placeholder={placeholderOnlyOptional ? "Apto 123 (opcional)" : "Apto 123 (Opcional)"}
                                 value={complemento}
                                 onChange={(e) =>
                                     setField("complemento", e.target.value)
@@ -713,12 +714,12 @@ export default function CheckoutDeliveryFields({ delivery, placeholderOnlyOption
                             />
                         </div>
                         {smallCityMode && (
-                            <div className="mt-3 md:text-sm">
+                            <div className={placeholderOnlyOptional ? "min-w-0" : "mt-3 md:text-sm"}>
                                 <Input
                                     autoComplete="off"
-                                    label={placeholderOnlyOptional ? undefined : "Ponto de referência do endereço"}
+                                    label="Ponto de referência do endereço"
                                      aria-label="Ponto de referência do endereço"
-                                    placeholder={placeholderOnlyOptional ? "Ponto de referência (opcional)" : "Ex: Próximo à praça (opcional)"}
+                                    placeholder="Ex: Próximo à praça (opcional)"
                                     value={referencia}
                                     onChange={(event) => setField("referencia", event.target.value)}
                                 />
