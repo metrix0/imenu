@@ -433,6 +433,7 @@ export default function QrCodeMesaSettingsSection({
                 restaurantId={restaurantId}
                 source="settings"
                 renewal
+                currentPeriodEndsAt={plusHistory?.active && isPrepaid(plusHistory.addon) ? plusHistory.addon.current_period_ends_at : null}
                 onPaid={async () => {
                     setRenewalOpen(false);
                     setToast({

@@ -91,6 +91,7 @@ export async function updateQrTableDesign(
 }
 
 export type QrTableReconcileResult = {
+    transactionId?: string;
     active: boolean;
     activatedNow: boolean;
     status: string;
