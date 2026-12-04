@@ -288,6 +288,7 @@ export default function AnalysisReport({
           onRequest?.();
         }}
         title="Solicitar nova análise?"
+        icon={RefreshCw}
         description="Já realizamos análises automaticamente a cada 28 dias para reunir mais dados de pedidos e gerar recomendações mais precisas. Uma nova análise pode levar algumas horas para ser concluída."
         confirmLabel="Solicitar análise"
         confirmDisabled={disabled || locked || !requestable || coolingDown || pendingAnalysis}
