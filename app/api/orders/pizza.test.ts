@@ -1,5 +1,7 @@
 jest.mock("next/server", () => ({ ...jest.requireActual("next/server"), after: jest.fn() }));
 jest.mock("@/lib/push/server", () => ({ notifyOrderReady: jest.fn() }));
+jest.mock("@/lib/delivery/integrations", () => ({ dispatchCourier: jest.fn() }));
+jest.mock("@/lib/services/whatsappNotification", () => ({ notifyOrderStatusUpdate: jest.fn() }));
 import { POST } from "./route";
 import type { CategorySchedule } from "@/lib/menu/categorySchedule";
 import { query, withTransaction } from "@/lib/database/sql";
@@ -20,6 +22,7 @@ const payload = { restaurantId: restaurant, customer_name: "Teste", customer_pho
 let writes: Array<{ sql: string; values: any[] }>;
 let rollback: boolean;
 let pausedAt: string | null;
+let autoAccept: boolean;
 let secondaryStock: number;
 let secondaryAvailability: {
     available_for_delivery?: boolean;
@@ -28,13 +31,13 @@ let secondaryAvailability: {
     category_schedule?: CategorySchedule;
 };
 beforeEach(() => {
-    writes = []; rollback = false; pausedAt = null; secondaryStock = 5; secondaryAvailability = {};
+    writes = []; rollback = false; pausedAt = null; autoAccept = false; secondaryStock = 5; secondaryAvailability = {};
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     (query as jest.Mock).mockResolvedValue({ rows: [] });
     (createMercadoPagoPixCharge as jest.Mock).mockResolvedValue({ id: "test", qrCodeText: "test" });
     const client = { query: jest.fn(async (sql: string, values: any[]) => {
         if (/INSERT|UPDATE/.test(sql) && !sql.includes("FOR UPDATE")) writes.push({ sql, values });
-        if (sql.includes("SELECT url_slug")) return { rows: [{ url_slug: "test", automatic_promotions: [], pizza_settings: settings, paused_at: pausedAt }] };
+        if (sql.includes("SELECT url_slug")) return { rows: [{ url_slug: "test", automatic_promotions: [], pizza_settings: settings, paused_at: pausedAt, auto_accept_orders: autoAccept }] };
         if (sql.includes("FROM items i JOIN categories")) return { rows: [a, b].map((id, index) => ({ id, name: index ? "Calabresa" : "Portuguesa", price_cents: 5000 + index * 1000, category_id: "pizza", is_available: true, subcategories: [] })) };
         if (/FROM items\s+WHERE id/.test(sql)) return { rows: [{ id: values[0], restaurant_id: restaurant, name: "Pizza", stock_enabled: true, stock_quantity: values[0] === b ? secondaryStock : 5, is_available: true, ...(values[0] === b ? secondaryAvailability : {}) }] };
         if (sql.includes("FROM public.restaurant_tables AS table_entry")) return { rows: [{ id: table, name: "Mesa 1" }] };
@@ -162,4 +165,21 @@ it("blocks stock preflight for a paused restaurant", async () => {
     }));
     expect(response.status).toBe(409);
     expect(writes).toHaveLength(0);
+});
+
+it("accepts a new offline order when the restaurant opted in", async () => {
+    autoAccept = true;
+    expect((await send()).status).toBe(200);
+    const acceptance = writes.find(w => w.sql.includes("r.auto_accept_orders IS TRUE"));
+    expect(acceptance?.values).toEqual(["order-test", "pending_physical_payment"]);
+    expect(acceptance?.sql).toContain("SET status = 'preparing'");
+});
+it("does not accept an unpaid online Pix or an order when the setting is off", async () => {
+    expect((await send()).status).toBe(200);
+    expect(writes.some(w => w.sql.includes("r.auto_accept_orders IS TRUE"))).toBe(false);
+    writes = [];
+    autoAccept = true;
+    expect((await send({ paymentMethod: "pix" })).status).toBe(200);
+    expect(writes.some(w => w.sql.includes("r.auto_accept_orders IS TRUE"))).toBe(false);
+    expect(writes.find(w => w.sql.includes("INSERT INTO orders"))?.values[1]).toBe("pending_online_payment");
 });

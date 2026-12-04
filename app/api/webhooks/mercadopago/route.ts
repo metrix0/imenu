@@ -16,6 +16,7 @@ import {
     saveMercadoPagoQrTablePayment,
 } from "@/lib/qr-table/mercadoPagoBilling";
 import { notifyOrderReady } from "@/lib/push/server";
+import { autoAcceptNewOrder, runAutomaticAcceptanceEffects } from "@/lib/services/autoAcceptOrders";
 import { reconcileCreditPayment } from "@/lib/ia-vendas/creditPayments";
 
 function qrTableAddonId(externalReference: string): string | null {
@@ -192,7 +193,7 @@ async function processOrderPix(
 
         if (!["pending_online_payment", "paid"].includes(current.status)) {
             return current.payment_paid_at && current.payment_ref === payment.id
-                ? { notify: false, paidAt: current.payment_paid_at }
+                ? { notify: false, autoAccepted: false, paidAt: current.payment_paid_at }
                 : null;
         }
 
@@ -215,7 +216,10 @@ async function processOrderPix(
              )
              RETURNING id`, [current.restaurant_id, order.id]
         );
-        return { notify: Boolean(updateResult.rowCount || printResult.rowCount), paidAt };
+        const autoAccepted = updateResult.rowCount
+            ? await autoAcceptNewOrder((sql, params) => client.query(sql, params), order.id, "paid")
+            : false;
+        return { notify: Boolean(updateResult.rowCount || printResult.rowCount), autoAccepted, paidAt };
     });
     if (!confirmed) return;
 
@@ -226,6 +230,7 @@ async function processOrderPix(
             console.error("[OWNER_PUSH] Failed after Mercado Pago payment:", pushError);
         }
     }
+    if (confirmed.autoAccepted) await runAutomaticAcceptanceEffects(order.id);
     if (order.meta_capi_enabled) {
         await sendConfirmedMetaPixPurchase(order.id, order.restaurant_id, confirmed.paidAt);
     }

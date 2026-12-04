@@ -1,6 +1,7 @@
 "use client";
 
 import { PageSaveHeader } from "@/components/ui/SaveStatus";
+import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -45,11 +46,14 @@ type Restaurant = {
     latitude: number | null;
     longitude: number | null;
     force_whatsapp_order_confirmation?: boolean | null;
+    auto_accept_orders?: boolean | null;
     vitrine_enabled?: boolean;
     dark_menu_enabled?: boolean;
     delivery_fee_mode?: "radius" | "neighborhood" | null;
     small_city_mode_enabled?: boolean | null;
 };
+
+const AUTO_ACCEPT_WARNING = "Pedidos podem ser aceitos mesmo quando a loja não consegue atendê-los. Se houver integração de entrega, o entregador poderá ser solicitado automaticamente. Reembolsos de Pix Online após a aceitação são de responsabilidade da loja.";
 
 const SETTINGS_SECTIONS = {
     modos: { label: "Modos", icon: LucideSettings },
@@ -355,6 +359,7 @@ export default function ConfiguracoesPage() {
     const [isSavingWhatsappConfirmation, setIsSavingWhatsappConfirmation] =
         useState(false);
     const [isSavingVitrine, setIsSavingVitrine] = useState(false);
+    const [confirmAutoAcceptOpen, setConfirmAutoAcceptOpen] = useState(false);
     const [isSavingSmallCityMode, setIsSavingSmallCityMode] = useState(false);
     const [confirmSmallCityModeOpen, setConfirmSmallCityModeOpen] = useState(false);
     const [isExportingMenu, setIsExportingMenu] = useState(false);
@@ -425,7 +430,7 @@ export default function ConfiguracoesPage() {
                     const { data: restData } = await supabase
                         .from("restaurants")
                         .select(
-                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, vitrine_enabled, dark_menu_enabled, delivery_fee_mode, small_city_mode_enabled, paused_at",
+                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, vitrine_enabled, dark_menu_enabled, delivery_fee_mode, small_city_mode_enabled, paused_at",
                         )
                         .eq("id", targetId)
                         .single();
@@ -454,6 +459,15 @@ export default function ConfiguracoesPage() {
     }, [restaurantId, router, setRestaurantId]);
 
     const currentRestaurantId = restaurant?.id;
+    const autoAcceptSave = useAutoSave<boolean>(currentRestaurantId ?? null, async (enabled) => {
+        if (!currentRestaurantId) throw new Error("Restaurante não encontrado.");
+        const { data, error } = await supabase.from("restaurants")
+            .update({ auto_accept_orders: enabled }).eq("id", currentRestaurantId)
+            .select("auto_accept_orders").single();
+        if (error || !data) throw new Error(error?.message || "Não foi possível salvar.");
+        setRestaurant(current => current?.id === currentRestaurantId
+            ? { ...current, auto_accept_orders: data.auto_accept_orders === true } : current);
+    });
     const saveAddress = useCallback(async (data: AddressData) => {
         if (!currentRestaurantId) return;
         await saveRestaurantAddress(currentRestaurantId, data);
@@ -841,6 +855,16 @@ export default function ConfiguracoesPage() {
 
     return (
         <>
+            <ConfirmModal
+                open={confirmAutoAcceptOpen}
+                onClose={() => setConfirmAutoAcceptOpen(false)}
+                onConfirm={() => { setConfirmAutoAcceptOpen(false); autoAcceptSave.schedule(true); }}
+                title="Aceitar pedidos automaticamente?"
+                description={AUTO_ACCEPT_WARNING}
+                confirmLabel="Ativar"
+                variant="primary"
+            />
+
             <SmallCityModeConfirmModal
                 open={confirmSmallCityModeOpen}
                 onClose={() => setConfirmSmallCityModeOpen(false)}
@@ -1088,6 +1112,27 @@ export default function ConfiguracoesPage() {
                             onChange={enabled => void saveWhatsappOrderConfirmation(enabled)}
                             footer={<SaveStatus status={saveErrors.whatsapp ? "error" : isSavingWhatsappConfirmation ? "saving" : "saved"} />}
                         />
+
+                        {restaurant && (
+                            <ConfigurationCard
+                                title="Aceitar pedidos automaticamente"
+                                titleBadge={
+                                    <Tooltip text={AUTO_ACCEPT_WARNING} position="top" size="medium" showOnClick parentClassName="inline-flex items-center self-center leading-none">
+                                        <button type="button" aria-label="Por que aceitar pedidos automaticamente não é recomendado?" className="inline-flex cursor-help rounded-full">
+                                            <Badge variant="notRecommended" className="gap-1">
+                                                Não recomendado
+                                                <PanelIcon icon={LucideInfo} className="text-[11px] leading-none text-yellow-700" aria-hidden="true" />
+                                            </Badge>
+                                        </button>
+                                    </Tooltip>
+                                }
+                                description="Novos pedidos do iMenu passam diretamente para Em preparo, sem confirmação manual. Pix Online somente após pagamento confirmado."
+                                checked={restaurant.auto_accept_orders === true}
+                                disabled={autoAcceptSave.status === "saving"}
+                                onChange={enabled => enabled ? setConfirmAutoAcceptOpen(true) : autoAcceptSave.schedule(false)}
+                                footer={<SaveStatus status={autoAcceptSave.status} />}
+                            />
+                        )}
 
                         {restaurant && (
                             <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
