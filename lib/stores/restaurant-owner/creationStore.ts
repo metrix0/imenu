@@ -33,6 +33,7 @@ type CreationState = {
 
 const emptyCreation = {
     restaurantId: null,
+    restaurantSlug: null,
     email: null,
     productSelectionCompleted: false,
     onboardingCompletion: null,
@@ -45,7 +46,7 @@ export const useCreationStore = create<CreationState>()(
     persist(
         (set) => ({
             ...emptyCreation,
-            setRestaurantId: (id) => set(state => state.restaurantId === id ? { restaurantId: id } : { restaurantId: id, plusSnapshot: null, fiscalSnapshot: null, mobilePrintSnapshot: null }),
+            setRestaurantId: (id) => set(state => state.restaurantId === id ? { restaurantId: id } : { restaurantId: id, restaurantSlug: null, plusSnapshot: null, fiscalSnapshot: null, mobilePrintSnapshot: null }),
             rememberPlus: (restaurantId, active, checkedAt) => set(state =>
                 state.restaurantId !== restaurantId || (state.plusSnapshot?.checkedAt ?? 0) > checkedAt
                     ? state : { plusSnapshot: { restaurantId, active, checkedAt } }),
@@ -65,7 +66,6 @@ export const useCreationStore = create<CreationState>()(
                 restaurantSlug: slug,
                 onboardingCompletion: completedAt ? { restaurantId, slug, completedAt } : null,
             }),
-            restaurantSlug : null,
             setRestaurantSlug: (slug) => set({ restaurantSlug: slug }),
         }),
         {
