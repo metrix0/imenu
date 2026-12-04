@@ -24,10 +24,10 @@ WITH plus AS (
     ORDER BY a.restaurant_id, a.activated_at DESC NULLS LAST, a.id DESC
 )`;
 
-export function buildPlusUsageSql(source = activeUsageSource, extraColumns = "") {
+export function buildPlusUsageSql(source = activeUsageSource, extraColumns = "", includeGmv = true) {
     return `${source}
 SELECT p.restaurant_id::text AS id, p.name, p.activated_at, ${extraColumns}
-    COALESCE(o.gmv, 0) AS gmv, COALESCE(o.previous_gmv, 0) AS previous_gmv,
+    ${includeGmv ? "COALESCE(o.gmv, 0) AS gmv, COALESCE(o.previous_gmv, 0) AS previous_gmv," : ""}
     COALESCE(w.marketing, 0)::int AS marketing,
     COALESCE(w.bot, 0)::int AS whatsapp_ai,
     COALESCE(w.notifications, 0)::int AS order_notifications,
@@ -49,13 +49,13 @@ SELECT p.restaurant_id::text AS id, p.name, p.activated_at, ${extraColumns}
 FROM plus p
 LEFT JOIN public.whatsapp_bot_settings ws ON ws.restaurant_id = p.restaurant_id
 LEFT JOIN public.whatsapp_connections wc ON wc.restaurant_id = p.restaurant_id
-LEFT JOIN LATERAL (
+${includeGmv ? `LEFT JOIN LATERAL (
     SELECT SUM(total_cents) FILTER (WHERE created_at >= p.usage_end - INTERVAL '30 days') AS gmv,
         SUM(total_cents) FILTER (WHERE created_at < p.usage_end - INTERVAL '30 days') AS previous_gmv
     FROM public.orders WHERE restaurant_id = p.restaurant_id
       AND created_at >= p.usage_end - INTERVAL '60 days' AND created_at < p.usage_end
       AND status IS DISTINCT FROM 'canceled' AND status IS DISTINCT FROM 'pending_online_payment'
-) o ON TRUE
+) o ON TRUE` : ""}
 LEFT JOIN LATERAL (
     SELECT COUNT(*) FILTER (WHERE automation_type IN ('cart','habit','reactivation')) AS marketing,
         COUNT(*) FILTER (WHERE dedupe_key LIKE '%:ai' AND COALESCE(sent_at, updated_at, created_at) >= p.bot_usage_start) AS bot,
@@ -101,4 +101,31 @@ ORDER BY p.restaurant_id
 }
 
 export const usageSql = buildPlusUsageSql();
+
+// The owner route already authenticated the restaurant and selected its expiring add-on.
+// Unlike developer reporting, this includes test accounts and plans ending earlier today.
+const expiryUsageSource = `
+WITH plus AS (
+    SELECT a.restaurant_id, a.activated_at, r.name, r.dark_menu_enabled,
+        NOW() AS usage_end, NOW() - INTERVAL '48 hours' AS bot_usage_start,
+        GREATEST(NOW() - INTERVAL '30 days', COALESCE(a.activated_at, NOW() - INTERVAL '30 days')) AS usage_start
+    FROM public.restaurant_addons a
+    JOIN public.restaurants r ON r.id = a.restaurant_id
+    WHERE a.restaurant_id = $1::uuid AND a.product_key = 'ia_plus'
+      AND a.id::text = ANY($2::text[])
+)`;
+
+export const expiryUsageSql = buildPlusUsageSql(expiryUsageSource, "", false);
+
+type FeatureUsageRow = Pick<UsageRow, Feature | "marketing_ready" | "bot_ready" | "notifications_ready">;
+
+export function getUsedPlusFeatures(row: FeatureUsageRow | undefined): Feature[] {
+    if (!row) return [];
+    const ready: Partial<Record<Feature, boolean>> = {
+        marketing: row.marketing_ready,
+        whatsapp_ai: row.bot_ready,
+        order_notifications: row.notifications_ready,
+    };
+    return measuredFeatures.filter(key => Number(row[key] ?? 0) > 0 || ready[key] === true);
+}
 

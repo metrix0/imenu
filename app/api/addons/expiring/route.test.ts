@@ -14,12 +14,13 @@ beforeEach(() => {
 });
 
 it("retorna alertas de Pix e cartão Asaas cancelado com pagamento confirmado", async () => {
-    (query as jest.Mock).mockResolvedValue({
+    (query as jest.Mock).mockResolvedValueOnce({
         rows: [
             { id: "pix-1", product_key: "ia_plus", reminder_kind: "pix", current_period_ends_at: "2026-11-22T23:59:00Z" },
             { id: "card-1", product_key: "ia_plus", reminder_kind: "card", current_period_ends_at: "2026-11-22T23:59:00Z" },
         ],
     });
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ marketing: 3, assistant: 1, bot_ready: true, dark_menu: 1, nfce: null, sales: 0 }] });
     const result = await GET(new Request("https://example.com/api/addons/expiring?restaurantId=restaurant-1"));
     expect(result.status).toBe(200);
     const body = await result.json();
@@ -35,4 +36,33 @@ it("retorna alertas de Pix e cartão Asaas cancelado com pagamento confirmado", 
     expect(sql).toContain("payment.paid_at IS NOT NULL");
     expect(sql).toContain("current_period_ends_at AT TIME ZONE 'America/Sao_Paulo'");
     expect(params).toEqual(["restaurant-1"]);
+    expect(body.usedFeatures).toEqual(["marketing", "assistant", "whatsapp_ai", "dark_menu"]);
+    const [usageSql, usageParams] = (query as jest.Mock).mock.calls[1];
+    expect(usageParams).toEqual(["restaurant-1", ["pix-1", "card-1"]]);
+    expect(usageSql).toContain("a.restaurant_id = $1::uuid");
+    expect(usageSql).not.toContain("public.orders");
+    expect(usageSql).not.toContain("auth.users");
+});
+
+it("não consulta adoção quando não há vencimento", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [] });
+    const response = await GET(new Request("https://example.com/api/addons/expiring?restaurantId=restaurant-1"));
+    expect(await response.json()).toEqual({ notices: [], usedFeatures: [] });
+    expect(query).toHaveBeenCalledTimes(1);
+});
+
+it("preserva o aviso mesmo quando a adoção falha", async () => {
+    (query as jest.Mock)
+        .mockResolvedValueOnce({ rows: [{ id: "pix-1", product_key: "ia_plus", reminder_kind: "pix", current_period_ends_at: "2026-11-22T23:59:00Z" }] })
+        .mockRejectedValueOnce(new Error("usage unavailable"));
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+        const response = await GET(new Request("https://example.com/api/addons/expiring?restaurantId=restaurant-1"));
+        const body = await response.json();
+        expect(response.status).toBe(200);
+        expect(body.notices).toHaveLength(1);
+        expect(body.usedFeatures).toEqual([]);
+    } finally {
+        log.mockRestore();
+    }
 });

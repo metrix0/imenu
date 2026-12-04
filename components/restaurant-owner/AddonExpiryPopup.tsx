@@ -8,6 +8,7 @@ import {
 } from "@/components/common/AutoPopupProvider";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import Modal from "@/components/ui/Modal";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
@@ -25,6 +26,7 @@ type ExpiringAddonNotice = {
 
 type ExpiringAddonPayload = {
     notices?: ExpiringAddonNotice[];
+    usedFeatures?: string[];
     error?: string;
 };
 
@@ -44,6 +46,7 @@ export default function AddonExpiryPopup() {
     const restaurantId = useCreationStore((state) => state.restaurantId);
     const [notices, setNotices] = useState<ExpiringAddonNotice[]>([]);
     const [eligible, setEligible] = useState(false);
+    const [usedFeatures, setUsedFeatures] = useState<string[]>([]);
     const markedShownRef = useRef(false);
     const dateKey = useMemo(() => saoPauloDateKey(), []);
 
@@ -51,11 +54,13 @@ export default function AddonExpiryPopup() {
         if (!restaurantId) return;
 
         let active = true;
-        const cacheKey = `imenu:addon-expiry-check:v2:${restaurantId}:${dateKey}`;
+        const cacheKey = `imenu:addon-expiry-check:v3:${restaurantId}:${dateKey}`;
         const shownKey = `imenu:addon-expiry-shown:${restaurantId}:${dateKey}`;
 
-        const useNotices = (items: ExpiringAddonNotice[]) => {
+        const useNotices = (payload: ExpiringAddonPayload) => {
             if (!active) return;
+            const items = Array.isArray(payload?.notices) ? payload.notices : [];
+            setUsedFeatures(Array.isArray(payload?.usedFeatures) ? payload.usedFeatures : []);
             const eligibleItems = items.filter((item) => item.productKey !== "qr_code_mesa");
             setNotices(eligibleItems);
 
@@ -71,8 +76,8 @@ export default function AddonExpiryPopup() {
         try {
             const cached = window.localStorage.getItem(cacheKey);
             if (cached !== null) {
-                const parsed = JSON.parse(cached) as ExpiringAddonNotice[];
-                useNotices(Array.isArray(parsed) ? parsed : []);
+                const parsed = JSON.parse(cached) as ExpiringAddonPayload;
+                useNotices(parsed);
                 return () => {
                     active = false;
                 };
@@ -101,14 +106,12 @@ export default function AddonExpiryPopup() {
             if (!response.ok || !active) return;
 
             const payload = (await response.json()) as ExpiringAddonPayload;
-            const items = Array.isArray(payload.notices) ? payload.notices : [];
-
             try {
-                window.localStorage.setItem(cacheKey, JSON.stringify(items));
+                window.localStorage.setItem(cacheKey, JSON.stringify(payload));
             } catch {
                 // The notice still works without the daily browser cache.
             }
-            useNotices(items);
+            useNotices(payload);
         })();
 
         return () => {
@@ -203,7 +206,12 @@ export default function AddonExpiryPopup() {
                                     {benefits.map(({ id, title, icon: Icon }) => (
                                         <li key={id} className="flex items-start gap-3">
                                             <Icon size={18} strokeWidth={1.8} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
-                                            <span>{title}</span>
+                                            <span className="min-w-0 flex-1">
+                                                {title}
+                                                {usedFeatures.includes(id) && (
+                                                    <Badge variant="success" className="ml-2 whitespace-nowrap">Usando</Badge>
+                                                )}
+                                            </span>
                                         </li>
                                     ))}
                                 </ul>
@@ -214,7 +222,12 @@ export default function AddonExpiryPopup() {
                                     {bonuses.map(({ id, title, icon: Icon }) => (
                                         <li key={id} className="flex items-start gap-3">
                                             <Icon size={18} strokeWidth={1.8} className="mt-0.5 shrink-0 text-gray-500 panel-text-secondary" aria-hidden="true" />
-                                            <span>{title}</span>
+                                            <span className="min-w-0 flex-1">
+                                                {title}
+                                                {usedFeatures.includes(id) && (
+                                                    <Badge variant="success" className="ml-2 whitespace-nowrap">Usando</Badge>
+                                                )}
+                                            </span>
                                         </li>
                                     ))}
                                 </ul>
