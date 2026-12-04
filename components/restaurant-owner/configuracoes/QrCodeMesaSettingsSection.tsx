@@ -682,9 +682,9 @@ export default function QrCodeMesaSettingsSection({
                                                                                 type="button"
                                                                                 disabled={downloadingReceipt !== null}
                                                                                 onClick={() => void downloadReceipt(payment)}
-                                                                                className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold panel-weight-medium text-brand panel-accent hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+                                                                                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs panel-type-xs font-medium panel-weight-medium leading-4 text-brand panel-accent no-underline hover:no-underline hover:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed"
                                                                             >
-                                                                                <PanelIcon icon={LucideDownload} className="text-xs panel-type-xs" />
+                                                                                <PanelIcon icon={LucideDownload} className="block shrink-0" style={{ fontSize: 14, verticalAlign: "middle" }} />
                                                                                 {downloadingReceipt === payment.id ? "Baixando..." : "Baixar recibo"}
                                                                             </button>
                                                                         ) : !payment.invoice_url ? <span className="text-gray-400">—</span> : null}

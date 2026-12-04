@@ -46,7 +46,7 @@ export function renderPlusReceiptHtml({ payment, restaurantName }: ReceiptInput,
 <h2 class="section-title">Dados do pagamento</h2><dl class="details">
 ${detail("Estabelecimento", restaurantName)}${detail("Data do pagamento", receiptPaymentDate(payment.paid_at!))}${detail("Forma de pagamento", receiptPaymentMethod(payment.billing_type))}${detail("Identificador do pagamento", payment.id, true)}
 </dl><section class="items"><h2 class="section-title">Descrição</h2><div class="row"><span>iMenu Plus · assinatura mensal</span><span class="value">${escapeHtml(amount)}</span></div><div class="row final"><span>Total pago</span><span class="value">${escapeHtml(amount)}</span></div></section>
-<footer><div><strong>iMenu</strong><a href="https://imenuapp.com.br">imenuapp.com.br</a></div><div>Recibo de pagamento.<br>Não substitui nota fiscal.</div></footer>
+<footer><div><strong>iMenu</strong><a href="https://imenuapp.com.br">imenuapp.com.br</a></div></footer>
 </article></body></html>`;
 }
 

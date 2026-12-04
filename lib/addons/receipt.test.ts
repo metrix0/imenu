@@ -12,6 +12,9 @@ test("uses historical amount, Pix and São Paulo date without inventing discount
     expect(html).toContain("03/12/2026");
     expect(html).toContain(">Pix<");
     expect(html).toContain("Café &amp; &lt;Bistrô&gt;");
+    expect(html).not.toContain("Não substitui nota fiscal");
+    expect(html).not.toContain("Recibo de pagamento.");
+    expect(html).toContain("<footer><div><strong>iMenu</strong>");
 });
 test("supports credit card and date-only records", () => {
     expect(receiptPaymentMethod("CREDIT_CARD")).toBe("Cartão de crédito");
