@@ -209,7 +209,7 @@ export default function AddonExpiryPopup() {
                                             <span className="min-w-0 flex-1">
                                                 {title}
                                                 {usedFeatures.includes(id) && (
-                                                    <Badge variant="success" className="ml-2 whitespace-nowrap">Usando</Badge>
+                                                    <Badge variant="success" className="ml-2 whitespace-nowrap">Em uso</Badge>
                                                 )}
                                             </span>
                                         </li>
@@ -225,7 +225,7 @@ export default function AddonExpiryPopup() {
                                             <span className="min-w-0 flex-1">
                                                 {title}
                                                 {usedFeatures.includes(id) && (
-                                                    <Badge variant="success" className="ml-2 whitespace-nowrap">Usando</Badge>
+                                                    <Badge variant="success" className="ml-2 whitespace-nowrap">Em uso</Badge>
                                                 )}
                                             </span>
                                         </li>
