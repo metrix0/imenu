@@ -1,5 +1,5 @@
 "use client";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { CircleHelp, ClipboardList, History, MessageSquare, Rocket, Sparkles, Target } from "lucide-react";
 import Tooltip from "@/components/ui/Tooltip";
@@ -16,14 +16,22 @@ const levels: Record<string, string> = { high: "alto", medium: "médio", low: "b
 const confidenceLevels: Record<string, string> = { high: "alta", medium: "média", low: "baixa" };
 // Historical before/after results are intentionally hidden for now; keep the implementation for future use.
 const SHOW_MEASUREMENT_HISTORY = false;
+const REQUEST_COOLDOWN_MS = 7 * 86400000;
+const analysisDate = (value: string) => new Date(value).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+function analysisLabel(analysis: Data) {
+  const date = analysis.finished_at || analysis.created_at || analysis.result?.report?.generated_at;
+  const count = analysis.result?.report?.sales_snapshot?.orders;
+  const orders = typeof count === "number" ? `${count.toLocaleString("pt-BR")} pedidos` : "Base não registrada";
+  return `${date && Number.isFinite(Date.parse(date)) ? analysisDate(date) : "Data não registrada"} · ${orders}`;
+}
 
 export default function AnalysisReport({
   analyses, selected, actions, refs, disabled, loading, generating, locked = false, onUpgrade,
   activeOpportunityId, onSelect, onDiscuss, onChat, onHistory, onAction, onBatch,
-  requestable = false, requestedAt, onRequest,
+  requestable = false, requestedAt, latestFinishedAt, onRequest,
 }: {
   locked?: boolean; onUpgrade?: (ids?: string[]) => void;
-  requestable?: boolean; requestedAt?: string | null; onRequest?: () => void;
+  requestable?: boolean; requestedAt?: string | null; latestFinishedAt?: string | null; onRequest?: () => void;
   analyses: Data[]; selected?: Data; actions: Action[]; refs: Record<string, string>;
   disabled: boolean; loading: boolean; generating: boolean;
   activeOpportunityId?: string;
@@ -31,6 +39,16 @@ export default function AnalysisReport({
   onHistory: () => void; onAction: (command: string, ids: string[], operationIndex?: number) => void; onBatch: (ids: string[]) => void;
 }) {
   const report = selected?.result?.report, legacy = selected && !report;
+  const [now, setNow] = useState(() => Date.now());
+  const lastFinished = Math.max(0, ...[latestFinishedAt, ...analyses.map(a => a.finished_at || a.created_at), selected?.finished_at || selected?.created_at].map(value => value ? Date.parse(value) || 0 : 0));
+  const cooldownUntil = lastFinished ? lastFinished + REQUEST_COOLDOWN_MS : 0;
+  const coolingDown = now < cooldownUntil;
+  const pendingAnalysis = generating || !!requestedAt;
+  useEffect(() => {
+    if (!coolingDown) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(1, cooldownUntil - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [coolingDown, cooldownUntil]);
   const paperRef = useRef<HTMLDivElement>(null);
   const structuredContentRef = useRef<HTMLDivElement>(null);
 
@@ -155,7 +173,7 @@ export default function AnalysisReport({
               </div>
             </div>
           </section>
-        ) : requestable && !generating ? (
+        ) : requestable && !pendingAnalysis ? (
           <section className={styles.noAnalysisState}>
             <div className={styles.stateIcon}><Rocket size={24} aria-hidden="true" /></div>
             <div className={styles.noAnalysisIntro}>
@@ -167,7 +185,7 @@ export default function AnalysisReport({
             <Button disabled={disabled} onClick={onRequest}>Solicitar análise</Button>
           </section>
         ) : (
-          <section className={styles.noAnalysisState} role="status" aria-live="polite" aria-busy={generating}>
+          <section className={styles.noAnalysisState} role="status" aria-live="polite" aria-busy={pendingAnalysis}>
             <div className={styles.preparingIcon}><Loader /></div>
             <h2>Preparando sua análise</h2>
             <p>A IA está analisando seus pedidos, cardápio e oportunidades de venda. A análise profunda pode levar até 1 hora para ser concluída {requestedAt ? "após a solicitação" : "após ativar o plano"}. Seu relatório aparecerá aqui assim que estiver pronto.</p>
@@ -238,16 +256,23 @@ export default function AnalysisReport({
           <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">Análise de vendas</h1>
           <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
         </div>
-        <div className="panel-page-actions flex flex-row items-center gap-2 sm:gap-3">
-          {analyses.length > 1 && <div className={styles.historySelect}>
+        <div className="panel-page-actions flex flex-wrap items-center gap-2 sm:gap-3">
+          {!locked && <div className="flex flex-col items-start gap-1">
+            <span className="text-xs panel-type-xs panel-text-secondary">Análise automática a cada mês.</span>
+            <Button variant="secondary" type="button" disabled={disabled || !requestable || coolingDown || pendingAnalysis} onClick={onRequest}>
+              {pendingAnalysis ? "Análise em andamento..." : "Solicitar nova análise"}
+            </Button>
+            {!pendingAnalysis && coolingDown && <span className="text-xs panel-type-xs panel-text-secondary">Disponível em {analysisDate(new Date(cooldownUntil).toISOString())}</span>}
+          </div>}
+          {analyses.length > 1 ? <div className="w-full max-w-[290px] sm:w-[290px]">
             <Dropdown aria-label="Histórico de análises" value={selected?.id || ""} disabled={disabled}
               onChange={(e) => onSelect(e.target.value)} options={[
                 { value: "", label: "Visão atual" },
                 ...analyses.map((a, i) => ({ value: a.id,
-                  label: (i === 0 ? "Mais recente · " : "") + new Date(a.created_at).toLocaleString("pt-BR") + (a.status !== "completed" ? " · Não concluída" : ""),
+                  label: (i === 0 ? "Mais recente · " : "") + analysisLabel(a) + (a.status !== "completed" ? " · Não concluída" : ""),
                 })),
               ]} />
-          </div>}
+          </div> : <span className="text-sm panel-type-sm panel-text-secondary" aria-label="Data e pedidos da análise">{analysisLabel(selected)}</span>}
           <Button variant="secondary" aria-label="Histórico de ações" title="Histórico de ações" onClick={onHistory}><History size={16} /></Button>
         </div>
       </header>

@@ -79,6 +79,7 @@ export default function SalesPage() {
     isAnalysisRoute = pathname === "/painel/vendas-ia",
     restaurant = useCreationStore((s) => s.restaurantId),
     [selectedReportId, setSelectedReportId] = useState(""),
+    [requestingAnalysis, setRequestingAnalysis] = useState(false),
     [opportunity, setOpportunity] = useState<Data | null>(null),
     [analysisChatOpen, setAnalysisChatOpen] = useState(false),
     [wideAnalysis, setWideAnalysis] = useState(false),
@@ -221,7 +222,7 @@ export default function SalesPage() {
     input.current.style.height = `${input.current.scrollHeight}px`;
   }, [text, wideAnalysis, analysisChatOpen]);
   useEffect(() => {
-    const waitingForAnalysis = isAnalysisRoute && plus === true && sales.analysis_requestable !== null && !sales.analyses.length;
+    const waitingForAnalysis = isAnalysisRoute && plus === true && sales.analysis_requestable !== null && (!sales.analyses.length || !!sales.analysis_requested_at);
     if ((!sales.running && !waitingForAnalysis) || sales.busy || sales.acting) return;
     const timer = setInterval(() => {
       const current = useSalesStore.getState();
@@ -229,7 +230,7 @@ export default function SalesPage() {
         void current.load(restaurant, sales.conversation_id || undefined);
     }, sales.running ? 10000 : 30000);
     return () => clearInterval(timer);
-  }, [sales.running?.id, sales.busy, sales.acting, sales.conversation_id, sales.analysis_requestable, sales.analyses.length, isAnalysisRoute, plus, restaurant]);
+  }, [sales.running?.id, sales.busy, sales.acting, sales.conversation_id, sales.analysis_requestable, sales.analysis_requested_at, sales.analyses.length, isAnalysisRoute, plus, restaurant]);
   const conversation = sales.conversations.find(
       (c) => c.id === sales.conversation_id,
     ),
@@ -974,10 +975,15 @@ export default function SalesPage() {
                     refs={sales.references}
                     disabled={disabled}
                     loading={plus === null || !modeReady || (sales.loading && sales.access === null)}
-                    generating={analysisRunning}
+                    generating={analysisRunning || requestingAnalysis}
+                    latestFinishedAt={sales.usageAccess?.latest_analysis_finished_at}
                     requestable={sales.analysis_requestable === true}
                     requestedAt={sales.analysis_requested_at}
-                    onRequest={() => { void sales.command("request_analysis"); }}
+                    onRequest={() => {
+                      if (requestingAnalysis) return;
+                      setRequestingAnalysis(true);
+                      void sales.command("request_analysis").finally(() => setRequestingAnalysis(false));
+                    }}
                     activeOpportunityId={opportunity?.id}
                     onHistory={() => setModal("history")}
                     onChat={() => {

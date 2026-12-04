@@ -128,9 +128,33 @@ test("eligible Plus keeps the preparing state, including manual requests", () =>
   expect(requested).toContain("após a solicitação");
 });
 
-test("existing reports take priority over the request button", () => {
-  const html = renderToStaticMarkup(<AnalysisReport {...props} requestable />);
-  expect(html).not.toContain("Solicitar análise");
+test("completed report shows its original order count and allows a new request after seven days", () => {
+  const finished = new Date(Date.now() - 8 * 86400000).toISOString();
+  const selected = { ...props.selected, finished_at: finished, result: { report: { ...props.selected.result.report, sales_snapshot: { orders: 42 } } } };
+  const html = renderToStaticMarkup(<AnalysisReport {...props} selected={selected} analyses={[selected]} latestFinishedAt={finished} requestable />);
+  expect(html).toContain("42 pedidos");
+  expect(html).toContain("Análise automática a cada mês.");
+  expect(html).toMatch(/<button[^>]*>Solicitar nova análise<\/button>/);
+  expect(html).not.toContain("Disponível em");
+});
+test("refresh cooldown uses latest analysis even when viewing an older one", () => {
+  const latest = new Date(Date.now() - 86400000).toISOString();
+  const selected = { ...props.selected, finished_at: new Date(Date.now() - 30 * 86400000).toISOString() };
+  const html = renderToStaticMarkup(<AnalysisReport {...props} selected={selected} latestFinishedAt={latest} requestable />);
+  expect(html).toContain("Disponível em");
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Solicitar nova análise<\/button>/);
+});
+test("pending request retains the old report and shows processing", () => {
+  const html = renderToStaticMarkup(<AnalysisReport {...props} requestedAt={new Date().toISOString()} />);
+  expect(html).toContain("Análise em andamento...");
+  expect(html).toContain('aria-label="Potencial estimado"');
+  expect(html).not.toContain("Disponível em");
+});
+test("free report does not promise monthly analysis", () => {
+  const html = renderToStaticMarkup(<AnalysisReport {...props} locked />);
+  expect(html).toContain("Base não registrada");
+  expect(html).not.toContain("Análise automática a cada mês.");
+  expect(html).not.toContain("Solicitar nova análise");
 });
 
 test("free analysis preview keeps the complete report", () => {

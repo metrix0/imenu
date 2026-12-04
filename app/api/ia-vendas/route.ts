@@ -27,16 +27,20 @@ async function latestCompletedAnalysisAt(restaurant: string): Promise<string | n
 const ANALYSIS_REQUEST_CARD = JSON.stringify([{ type: "analysis_request" }]);
 
 async function analysisRequestState(restaurant: string, conversation: string, client?: Pick<PoolClient, "query">) {
-  const sql = `SELECT
+  const sql = `WITH latest AS (
+    SELECT max(finished_at) AS finished_at FROM public.ia_vendas_runs
+    WHERE restaurant_id=$1 AND kind='analysis' AND status='completed' AND result->>'detached_at' IS NULL AND result->'report'->>'status'='complete'
+  ) SELECT latest.finished_at,
     (SELECT count(*) FROM (SELECT 1 FROM public.orders WHERE restaurant_id=$1 AND status='done' LIMIT 10) completed_orders) < 10 AS below_threshold,
-    (SELECT min(m.created_at) FROM public.ia_vendas_messages m
+    (SELECT max(m.created_at) FROM public.ia_vendas_messages m
       JOIN public.restaurant_addons a ON a.restaurant_id=m.restaurant_id AND a.product_key='ia_plus'
       WHERE m.restaurant_id=$1 AND m.conversation_id=$2 AND m.role='user'
-        AND m.cards @> $3::jsonb AND m.created_at>=coalesce(a.activated_at,a.created_at)) AS requested_at`;
+        AND m.cards @> $3::jsonb AND m.created_at>=coalesce(a.activated_at,a.created_at)
+        AND (latest.finished_at IS NULL OR m.created_at>latest.finished_at)) AS requested_at FROM latest`;
   const params = [restaurant, conversation, ANALYSIS_REQUEST_CARD];
   const result = client ? await client.query(sql, params) : await query(sql, params);
   const row = result.rows[0];
-  return { below_threshold: row?.below_threshold === true, requested_at: row?.requested_at ?? null };
+  return { below_threshold: row?.below_threshold === true, requested_at: row?.requested_at ?? null, finished_at: row?.finished_at ?? null };
 }
 
 export async function GET(request: Request) {
@@ -196,10 +200,10 @@ export async function GET(request: Request) {
     const access = await aiAccess(restaurant);
     const visibleAnalyses = access.plus ? hydratedAnalyses : hydratedAnalyses.map(analysisPreview);
     const latest_analysis_finished_at = await latestCompletedAnalysisAt(restaurant);
-    const requestState = analysisConversation && access.plus && !hydratedAnalyses.length
+    const requestState = analysisConversation && access.plus
       ? await analysisRequestState(restaurant, id)
       : null;
-    const analysis_requestable = !!(requestState?.below_threshold && !requestState.requested_at &&
+    const analysis_requestable = !!(requestState && (requestState.below_threshold || requestState.finished_at) && !requestState.requested_at &&
       !running.rows.some((run) => run.kind === "analysis"));
     const visibleIds = new Set(visibleAnalyses.flatMap(a => [...(a.result?.report?.opportunities || []), ...(a.result?.report?.review_items || [])].flatMap(o => o.action_ids || [])));
     return Response.json(
@@ -255,13 +259,13 @@ export async function POST(request: Request) {
         await c.query("SELECT id FROM public.ia_vendas_conversations WHERE restaurant_id=$1 AND id=$2 FOR UPDATE", [restaurant, conversation]);
         if (!(await hasIMenuPlusAccess(restaurant, c))) throw new IaPlusRequired();
         const existing = await c.query(
-          "SELECT 1 FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND kind='analysis' AND (status='running' OR (status='completed' AND result->>'detached_at' IS NULL AND result->'report'->>'status'='complete')) LIMIT 1",
+          "SELECT 1 FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND kind='analysis' AND status='running' LIMIT 1",
           [restaurant],
         );
         if (existing.rowCount) return false;
         const state = await analysisRequestState(restaurant, conversation, c);
         if (state.requested_at) return true;
-        if (!state.below_threshold) return false;
+        if (!state.below_threshold && !state.finished_at) return false;
         await c.query(
           "INSERT INTO public.ia_vendas_messages (restaurant_id,conversation_id,role,content,cards) VALUES ($1,$2,'user','Solicitar análise',$3::jsonb)",
           [restaurant, conversation, ANALYSIS_REQUEST_CARD],
