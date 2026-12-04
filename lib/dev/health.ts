@@ -17,7 +17,7 @@ export const INTEGRATIONS = [
     { id: "arcgis", name: "ArcGIS", priority: 3 },
     { id: "nominatim", name: "OpenStreetMap", priority: 3 },
     { id: "ibge", name: "IBGE / CNEFE", priority: 1 },
-    { id: "brasilapi", name: "BrasilAPI / CEP", priority: 3 },
+    { id: "brasilapi", name: "BrasilAPI / CEP", priority: 2 },
     { id: "ntfy", name: "Ntfy", priority: 2 },
 ] as const;
 
@@ -332,8 +332,9 @@ export async function recordIntegrationProbe(result: ProbeResult) {
             try { await syncAiFunctionalIncidents(result.functionalFailures); }
             catch { console.error("[AI_FUNCTIONAL_HEALTH] Falha ao consultar incidentes."); }
         }
-        // Start PostHog's one-hour timer at the first failed probe, even while degraded.
-        if ((state === "failed" || (result.id === "posthog" && result.state === "failed")) && !functionalOutage) {
+        // Start the one-hour timer at the first failed probe, even while degraded.
+        const delayedNotification = result.id === "posthog" || result.id === "brasilapi";
+        if ((state === "failed" || (delayedNotification && result.state === "failed")) && !functionalOutage) {
             await recordDevAlert({
                 source: result.id,
                 operation: result.operation,
@@ -342,7 +343,7 @@ export async function recordIntegrationProbe(result: ProbeResult) {
                 httpStatus: result.status,
                 incidentKey: key,
                 severity: result.id === "ibge" ? "critical" : "warning",
-                ...(result.id === "posthog" ? { notificationDelayMinutes: 60 } : {}),
+                ...(delayedNotification ? { notificationDelayMinutes: 60 } : {}),
                 trigger: result.id === "ibge" ? "alarm" :
                     (INTEGRATIONS.find(item => item.id === result.id)?.priority || 3) <= 2 ? "notification" : "none",
             });

@@ -279,60 +279,60 @@ test("functional image alarm reuses the immediate aggregate image alarm key", as
         expect.arrayContaining([expect.stringMatching(/^openai:image:aggregate:/)]));
 });
 
-const posthogFailure = { id: "posthog", state: "failed" as const, operation: "Consulta de dados", status: null, detail: "Timeout" };
+describe.each([
+    { id: "posthog", name: "PostHog", operation: "Consulta de dados", status: null, detail: "Timeout" },
+    { id: "brasilapi", name: "BrasilAPI / CEP", operation: "Consulta CEP pública", status: 404, detail: "HTTP 404" },
+])("$name delayed outage notifications", ({id,name,operation,status,detail}) => {
+    const failure = { id, state: "failed" as const, operation, status, detail };
+    const key = "integration:" + id;
+    const title = "Integração indisponível: " + name;
+    const alertId = id + "-incident";
 
-test("PostHog starts a silent incident on the first failure", async () => {
-    mockQuery.mockResolvedValueOnce({rows:[]})
-        .mockResolvedValueOnce({rows:[]})
-        .mockResolvedValueOnce({rows:[{id:"posthog-incident",trigger_type:"none"}]});
-    expect((await recordIntegrationProbe(posthogFailure)).state).toBe("degraded");
-    expect(mockQuery).toHaveBeenCalledWith(
-        expect.stringContaining("created_at <= NOW() - ($10::int * INTERVAL '1 minute')"),
-        ["posthog","Integração indisponível: PostHog","Timeout","warning","none","Consulta de dados",null,"integration:posthog",null,60]);
-    expect(global.fetch).not.toHaveBeenCalled();
-});
+    test("starts a silent incident on the first failure", async () => {
+        mockQuery.mockResolvedValueOnce({rows:[]})
+            .mockResolvedValueOnce({rows:[]})
+            .mockResolvedValueOnce({rows:[{id:alertId,trigger_type:"none"}]});
+        expect((await recordIntegrationProbe(failure)).state).toBe("degraded");
+        expect(mockQuery).toHaveBeenCalledWith(
+            expect.stringContaining("created_at <= NOW() - ($10::int * INTERVAL '1 minute')"),
+            [id,title,detail,"warning","none",operation,status,key,null,60]);
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
 
-test("PostHog does not notify before the hour or after successful delivery", async () => {
-    mockQuery.mockResolvedValueOnce({rows:[{state:"degraded",check_kind:"probe"}]})
-        .mockResolvedValueOnce({rows:[]})
-        .mockResolvedValueOnce({rows:[]})
-        .mockResolvedValueOnce({rows:[]});
-    expect((await recordIntegrationProbe(posthogFailure)).state).toBe("failed");
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("dev_alerts.phone_notified IS NOT TRUE"),
-        expect.arrayContaining(["integration:posthog",60]));
-});
+    test("does not notify before the hour or after successful delivery", async () => {
+        mockQuery.mockResolvedValueOnce({rows:[{state:"degraded",check_kind:"probe"}]})
+            .mockResolvedValueOnce({rows:[]})
+            .mockResolvedValueOnce({rows:[]})
+            .mockResolvedValueOnce({rows:[]});
+        expect((await recordIntegrationProbe(failure)).state).toBe("failed");
+        expect(global.fetch).not.toHaveBeenCalled();
+        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("dev_alerts.phone_notified IS NOT TRUE"),
+            expect.arrayContaining([key,60]));
+    });
 
-test("PostHog claims the existing incident after one hour and sends a normal notification", async () => {
-    mockQuery.mockResolvedValueOnce({rows:[{state:"failed",check_kind:"probe"}]})
-        .mockResolvedValueOnce({rows:[]})
-        .mockResolvedValueOnce({rows:[{id:"posthog-incident",trigger_type:"notification"}]});
-    await recordIntegrationProbe(posthogFailure);
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    expect((global.fetch as jest.Mock).mock.calls[0][1].headers).toMatchObject({Priority:"4",Title:"Integração indisponível: PostHog"});
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("UPDATE public.dev_alerts SET phone_notified"),
-        ["posthog-incident",true,false,null]);
-});
+    test("claims the existing incident after one hour and sends a normal notification", async () => {
+        mockQuery.mockResolvedValueOnce({rows:[{state:"failed",check_kind:"probe"}]})
+            .mockResolvedValueOnce({rows:[]})
+            .mockResolvedValueOnce({rows:[{id:alertId,trigger_type:"notification"}]});
+        await recordIntegrationProbe(failure);
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect((global.fetch as jest.Mock).mock.calls[0][1].headers).toMatchObject({Priority:"4",Title:title});
+        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("UPDATE public.dev_alerts SET phone_notified"),
+            [alertId,true,false,null]);
+    });
 
-test("PostHog recovery resolves the timer", async () => {
-    mockQuery.mockResolvedValueOnce({rows:[{state:"failed",check_kind:"probe"}]});
-    await recordIntegrationProbe({...posthogFailure,state:"connected",status:200});
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("resolved_at=NOW()"),["integration:posthog"]);
-    expect(global.fetch).not.toHaveBeenCalled();
-});
+    test("recovery resolves the timer", async () => {
+        mockQuery.mockResolvedValueOnce({rows:[{state:"failed",check_kind:"probe"}]});
+        await recordIntegrationProbe({...failure,state:"connected",status:200});
+        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("resolved_at=NOW()"),[key]);
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
 
-test("PostHog storage failure cannot bypass the notification delay", async () => {
-    mockQuery.mockResolvedValueOnce({rows:[{state:"failed",check_kind:"probe"}]})
-        .mockResolvedValueOnce({rows:[]})
-        .mockRejectedValueOnce(new Error("DB unavailable"));
-    await recordIntegrationProbe(posthogFailure);
-    expect(global.fetch).not.toHaveBeenCalled();
-});
-
-test("BrasilAPI stays at priority 3 and does not notify", async () => {
-    mockQuery.mockResolvedValueOnce({rows:[{state:"degraded",check_kind:"probe"}]});
-    await recordIntegrationProbe({...posthogFailure,id:"brasilapi",status:404});
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"),
-        expect.arrayContaining(["brasilapi","none","integration:brasilapi"]));
-    expect(global.fetch).not.toHaveBeenCalled();
+    test("storage failure cannot bypass the notification delay", async () => {
+        mockQuery.mockResolvedValueOnce({rows:[{state:"failed",check_kind:"probe"}]})
+            .mockResolvedValueOnce({rows:[]})
+            .mockRejectedValueOnce(new Error("DB unavailable"));
+        await recordIntegrationProbe(failure);
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
 });
