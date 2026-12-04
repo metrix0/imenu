@@ -36,7 +36,7 @@ const automationGroups = [
 
 function groupLabel(row: Group) {
     if (row.id.startsWith("payout-pix-warning:")) return "Aviso preventivo de Pix";
-    return row.id.startsWith("automation:recovery:") ? "Recuperação e ativação" : row.id === "automation:plus-feedback" ? "Feedback · 1º mês Plus" : row.id === "automation:plus-activation" ? "Ativação · 8º dia Plus" : row.id.startsWith("congratulations:") ? "Boas-vindas iMenu Plus" : row.id.startsWith("followup:") ? "Follow-up" : row.id.startsWith("customer:") ? "Automação de clientes" : row.id.startsWith("payout:") ? "Problemas com repasse" : row.id.startsWith("expiry:") ? "Vencimento iMenu Plus" : null;
+    return row.id.startsWith("automation:recovery:") ? "Recuperação e ativação" : row.id === "automation:plus-feedback" ? "Feedback · 1º mês Plus" : row.id === "automation:plus-activation" ? "Ativação · 8º dia Plus" : row.id.startsWith("congratulations:") ? "Boas-vindas iMenu Plus" : row.id.startsWith("followup:") ? "Follow-up" : row.id.startsWith("customer:") ? "Automação de clientes" : row.id.startsWith("payout:") ? "Problemas com repasse" : row.id.startsWith("expiry:") ? "Vencimento iMenu Plus" : row.id.startsWith("renewal-failure:") ? "Falha na renovação iMenu Plus · Cartão" : null;
 }
 function SendProgress({ row }: { row: Group }) {
     return <div className="tabular-nums"><span className="whitespace-nowrap">{row.sent} / {row.total}</span>{row.failed > 0 && <p className="text-xs text-red-700">{row.failed} falha(s)</p>}</div>;

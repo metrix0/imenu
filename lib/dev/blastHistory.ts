@@ -2,7 +2,7 @@ import { SUPPORT_FOLLOWUP_DAILY_LIMIT, SUPPORT_FOLLOWUP_LIMIT_LABEL } from "./su
 import { ANALYSIS_OUTREACH_MESSAGE, SALES_POTENTIAL_BLAST_MESSAGE } from "./analysisOutreach";
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE } from "./plusCheckoutRecovery";
 import { PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS } from "./plusFeedbackBlast";
-import {buildExpiryMessage} from "@/lib/services/addonExpiryMessage";
+import {buildExpiryMessage,CARD_RENEWAL_FAILURE_MESSAGE} from "@/lib/services/addonExpiryMessage";
 import { PAYOUT_BLAST_AUTOMATIONS } from "@/lib/services/payoutAutomation";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, CHURN_BLASTS } from "./abandonedBlast";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "./plusFeedbackBlast";
@@ -46,6 +46,7 @@ export const AUTOMATED_BLASTS = [
         {label:"Cartão cancelado",message:buildExpiryMessage({pix:[],card:["ia_plus"]})},
         {label:"Pix e cartão cancelado",message:buildExpiryMessage({pix:["ia_plus"],card:["ia_plus"]})},
     ],criteria:"Plus Pix ou cartão cancelado · 1 dia antes do fim do período pago",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus-lifecycle",priority:null},
+    {id:"renewal-failure",name:"Falha na renovação iMenu Plus · Cartão",sender:"support",message:CARD_RENEWAL_FAILURE_MESSAGE,criteria:"Cartão recorrente Asaas · renovação não paga confirmada · período pago vencido há até 7 dias · sem cancelamento ou Plus ativo",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus-lifecycle",priority:null,cooldown:"Uma tentativa por renovação"},
     {id:"congratulations",name:"Boas-vindas iMenu Plus",sender:"support",message:null,criteria:"Primeiro pagamento do Plus confirmado",trigger:"Confirmação do pagamento · envio direto",limit:null,category:"plus-lifecycle",priority:null},
     ...Object.values(PAYOUT_BLAST_AUTOMATIONS).map(row => ({
         ...row, trigger: row.trigger + " · envio direto", priority: null,
@@ -73,8 +74,8 @@ const RECOVERY_CAMPAIGN_DAYS = `
 
 
 
-const standaloneSender = `COALESCE(o.context->>'sender',CASE WHEN o.dedupe_key LIKE 'support:bulk:support:%' OR o.dedupe_key LIKE 'support:addon-expiry:%' THEN 'support' ELSE 'blast' END)`;
-const standaloneBlast = `(o.dedupe_key LIKE 'support:bulk:%' OR o.dedupe_key LIKE 'support:payout:%' OR o.dedupe_key LIKE 'support:payout-pix-warning:%' OR o.dedupe_key LIKE 'support:addon-expiry:%')
+const standaloneSender = `COALESCE(o.context->>'sender',CASE WHEN o.dedupe_key LIKE 'support:bulk:support:%' OR o.dedupe_key LIKE 'support:addon-expiry:%' OR o.dedupe_key LIKE 'support:addon-renewal-failure:%' THEN 'support' ELSE 'blast' END)`;
+const standaloneBlast = `(o.dedupe_key LIKE 'support:bulk:%' OR o.dedupe_key LIKE 'support:payout:%' OR o.dedupe_key LIKE 'support:payout-pix-warning:%' OR o.dedupe_key LIKE 'support:addon-expiry:%' OR o.dedupe_key LIKE 'support:addon-renewal-failure:%')
     AND NOT EXISTS(SELECT 1 FROM support_blast_campaigns c WHERE c.id::text=split_part(o.dedupe_key,':',4))`;
 const legacyRecovery = `c.chat_id LIKE 'imenu-blast:%' AND m.direction='outbound'
     AND m.dedupe_key IS NULL AND regexp_replace(trim(m.body),'\\s+',' ','g') ~ANY($1::text[])
@@ -93,6 +94,7 @@ const EVENTS = `WITH notifications AS (${MESSAGE_ROWS_SQL}),recovery_days AS (${
     UNION ALL
     SELECT CASE WHEN o.dedupe_key LIKE 'support:payout-pix-warning:%' THEN 'payout-pix-warning:'||split_part(o.dedupe_key,':',3)
         WHEN o.dedupe_key LIKE 'support:payout:%' THEN 'payout:'||split_part(o.dedupe_key,':',3)
+        WHEN o.dedupe_key LIKE 'support:addon-renewal-failure:%' THEN 'renewal-failure:'||(o.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text
         WHEN o.dedupe_key LIKE 'support:addon-expiry:%' THEN 'expiry:'||split_part(o.dedupe_key,':',4) ELSE 'manual:'||split_part(o.dedupe_key,':',4) END,
         o.created_at,COALESCE(o.context->>'message','Texto não registrado no histórico antigo.'),
         ${standaloneSender},

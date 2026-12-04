@@ -1,5 +1,5 @@
 import { AUTOMATED_BLASTS } from "./blastHistory";
-import { buildExpiryMessage } from "@/lib/services/addonExpiryMessage";
+import { buildExpiryMessage, CARD_RENEWAL_FAILURE_MESSAGE } from "@/lib/services/addonExpiryMessage";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 
@@ -14,4 +14,15 @@ test("shows one expiry automation with all supported payment-message variants", 
             { label: "Pix e cartão cancelado", message: buildExpiryMessage({ pix: ["ia_plus"], card: ["ia_plus"] }) },
         ],
     })]);
+});
+
+test("lists card renewal failures separately from expiry variants", () => {
+    expect(AUTOMATED_BLASTS.filter(row => row.id === "renewal-failure")).toEqual([
+        expect.objectContaining({
+            sender: "support", category: "plus-lifecycle",
+            message: CARD_RENEWAL_FAILURE_MESSAGE,
+            trigger: "Diário às 15:00 · envio direto",
+            cooldown: "Uma tentativa por renovação",
+        }),
+    ]);
 });

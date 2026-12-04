@@ -34,3 +34,14 @@ export function buildExpiryMessage(products: ReminderProducts): string {
         "Fico à disposição caso precise de ajuda!",
     ].join("\n");
 }
+
+export const CARD_RENEWAL_FAILURE_MESSAGE = [
+    "Olá! Tudo bem? 😊",
+    "",
+    "O pagamento da renovação do seu *iMenu Plus* não foi concluído e seus benefícios estão temporariamente suspensos.",
+    "",
+    "Você pode regularizar o pagamento na aba iMenu Plus do seu painel:",
+    "imenuapp.com.br/painel/planos",
+    "",
+    "Precisa de ajuda? Estamos à disposição!",
+].join("\n");
