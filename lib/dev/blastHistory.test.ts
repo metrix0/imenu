@@ -27,6 +27,14 @@ test("lists card renewal failures separately from expiry variants", () => {
     ]);
 });
 
-test.each(["plus-activation", "plus-feedback", "congratulations"])("shows a single-event limit for %s without imposing a daily cap", id => {
-    expect(AUTOMATED_BLASTS.find(row => row.id === id)).toMatchObject({ limit: null, limitLabel: "1" });
+test.each(["plus-activation", "plus-feedback", "congratulations"])("shows the unlimited sending limit for %s", id => {
+    const row = AUTOMATED_BLASTS.find(row => row.id === id);
+    expect(row).toMatchObject({ limit: null });
+    expect(row).not.toHaveProperty("limitLabel");
+});
+
+test("describes the activation eligibility without a redundant limit subtitle", () => {
+    const row = AUTOMATED_BLASTS.find(row => row.id === "plus-activation");
+    expect(row).toMatchObject({ criteria: expect.stringContaining("8 dias ou mais, não recebeu essa mensagem ainda") });
+    expect(row).not.toHaveProperty("cooldown");
 });
