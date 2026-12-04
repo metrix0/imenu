@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { query } from "@/lib/database/sql";
+import { populateWhatsAppStorePhone } from "@/lib/services/whatsappStorePhone";
 import {
     extractWahaPhone,
     getWahaQrCode,
@@ -374,6 +375,10 @@ async function updateSessionStatus({
             .eq("restaurant_id", connection.restaurant_id);
 
         if (error) throw error;
+    }
+
+    if (status === "WORKING" && event.me?.id) {
+        await populateWhatsAppStorePhone(connection.restaurant_id, event.me.id).catch(error => console.warn("[WHATSAPP_STORE_PHONE]", error));
     }
 
     // Scheduled recovery owns retries; duplicate webhooks cannot accelerate backoff.

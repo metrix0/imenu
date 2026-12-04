@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
+import { populateWhatsAppStorePhone } from "@/lib/services/whatsappStorePhone";
 import {
     buildWahaSessionName,
     ensureWahaSession,
@@ -109,12 +110,14 @@ async function updateFromWahaSession({
     sessionName,
     session,
     connection,
+    storePhoneMissing,
 }: {
     supabase: ReturnType<typeof createSupabaseServerClient>;
     restaurantId: string;
     sessionName: string;
     session: WahaSession;
     connection?: ConnectionRow;
+    storePhoneMissing: boolean;
 }): Promise<ConnectionRow> {
     const status = session.status || "STARTING";
     const now = new Date().toISOString();
@@ -132,6 +135,12 @@ async function updateFromWahaSession({
         ),
     };
 
+    const syncStorePhone = async () => {
+        if (status === "WORKING" && storePhoneMissing) {
+            // A contact write must not restart or reconfigure a healthy WAHA session.
+            await populateWhatsAppStorePhone(restaurantId, session.me?.id).catch(error => console.warn("[WHATSAPP_STORE_PHONE]", error));
+        }
+    };
     const phone = extractWahaPhone(session.me?.id);
     if (phone) update.phone = phone;
     if (session.me?.pushName) update.push_name = session.me.pushName;
@@ -169,6 +178,7 @@ async function updateFromWahaSession({
         (status !== "WORKING" || (connection.last_connected_at !== null && connection.automatic_restart_attempts === 0)) &&
         ((status !== "FAILED" && status !== "STOPPED") || connection.last_disconnected_at !== null)
     ) {
+        await syncStorePhone();
         return connection;
     }
 
@@ -179,6 +189,7 @@ async function updateFromWahaSession({
         .single();
 
     if (error) throw error;
+    await syncStorePhone();
     return parseConnectionRow(data);
 }
 
@@ -251,6 +262,7 @@ export async function GET(request: NextRequest) {
                             sessionName: connection.session_name,
                             session,
                             connection,
+                            storePhoneMissing: !restaurant.store_whatsapp?.trim(),
                         });
                     } else {
                         const now = new Date().toISOString();
@@ -458,6 +470,7 @@ export async function POST(request: NextRequest) {
                 sessionName,
                 session,
                 connection: await readConnection(supabase, restaurantId) || undefined,
+                storePhoneMissing: !restaurant.store_whatsapp?.trim(),
             });
 
             return NextResponse.json({ restaurant, connection });

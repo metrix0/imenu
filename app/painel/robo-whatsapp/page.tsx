@@ -28,6 +28,9 @@ import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { TemplateEditor, VariablePicker, type TemplateEditorHandle, type TemplateVariable } from "@/components/ui/WhatsAppTemplateEditor";
 import { supabase } from "@/lib/database/supabaseClient";
+import OwnerPhonePrompt, { ownerPhonePromptDismissed } from "@/components/restaurant-owner/loja/OwnerPhonePrompt";
+import { restaurantContactPhones } from "@/lib/api/restaurantContactPhones";
+import { normalizeContactPhone, ownerPhoneIssue, type ContactPhones } from "@/lib/utils/contactPhones";
 import type {
     WhatsAppMessageTemplates,
     WhatsAppTemplateKey,
@@ -242,6 +245,7 @@ export default function RoboWhatsAppPage() {
         "connect" | "reconnect" | "refresh_qr" | "disconnect" | null
     >(null);
     const [restaurant, setRestaurant] = useState<RestaurantInfo | null>(null);
+    const [ownerPhonePrompt, setOwnerPhonePrompt] = useState<ContactPhones | null>(null);
     const [connection, setConnection] = useState<WhatsAppConnection | null>(null);
     const [showPhonePairing, setShowPhonePairing] = useState(false);
     const [pairingPhone, setPairingPhone] = useState("");
@@ -402,6 +406,40 @@ export default function RoboWhatsAppPage() {
             void supabase.removeChannel(channel);
         };
     }, [restaurantId]);
+
+    useEffect(() => {
+        setOwnerPhonePrompt(null);
+    }, [restaurantId]);
+
+    useEffect(() => {
+        if (loading || !restaurantId || connection?.restaurant_id !== restaurantId ||
+            connection?.desired_state !== "connected" || connection.status !== "WORKING") return;
+        const connectedPhone = normalizeContactPhone(connection.phone);
+        if (!connectedPhone) return;
+        let active = true;
+        const check = async () => {
+            let contact = await restaurantContactPhones(restaurantId);
+            if (!contact.storeWhatsapp) {
+                // Reconcile with the confirmed WAHA identity if realtime arrived
+                // just before the webhook initialized the store phone.
+                const { data: { session } } = await supabase.auth.getSession();
+                if (!session || !active) return;
+                const response = await fetch(`/api/whatsapp/connection?restaurantId=${encodeURIComponent(restaurantId)}`, {
+                    headers: { Authorization: `Bearer ${session.access_token}` }, cache: "no-store",
+                });
+                if (!response.ok || !active) return;
+                contact = await restaurantContactPhones(restaurantId);
+            }
+            if (!active) return;
+            setRestaurant(current => current?.id === restaurantId ? {
+                ...current, store_whatsapp: contact.storeWhatsapp, phone: contact.ownerPhone,
+            } : current);
+            if (contact.storeWhatsapp === connectedPhone && ownerPhoneIssue(contact) &&
+                !ownerPhonePromptDismissed(restaurantId, contact)) setOwnerPhonePrompt(contact);
+        };
+        void check().catch(error => console.warn("[STORE_PHONE_CHECK]", error));
+        return () => { active = false; };
+    }, [restaurantId, loading, connection?.restaurant_id, connection?.desired_state, connection?.status, connection?.phone]);
 
     useEffect(() => {
         setHandoffPage(0);
@@ -976,6 +1014,8 @@ export default function RoboWhatsAppPage() {
 
                 <PanelFeatureCallout feature="marketing" />
             </div>
+
+            {restaurantId && ownerPhonePrompt && <OwnerPhonePrompt key={ownerPhonePrompt.storeWhatsapp + ':' + ownerPhonePrompt.ownerPhone} restaurantId={restaurantId} contact={ownerPhonePrompt} onClose={() => setOwnerPhonePrompt(null)} />}
 
             {showToast && (
                 <Toast

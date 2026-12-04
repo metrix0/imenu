@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/database/supabaseClient";
+import { OWNER_PHONE_UPDATED_EVENT, type OwnerPhoneUpdatedDetail } from "@/lib/api/restaurantContactPhones";
 import { generateUnnamedRestaurantName } from "@/lib/restaurantCreation";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import StoreSettings, {
@@ -99,6 +100,17 @@ export default function LojaPage() {
             setLoading(false);
         })();
     }, [router, setRestaurantId]);
+
+    useEffect(() => {
+        const onPhone = (event: Event) => {
+            const detail = (event as CustomEvent<OwnerPhoneUpdatedDetail>).detail;
+            if (detail.restaurantId !== restaurant?.id) return;
+            setResponsiblePhone(formatPhone(detail.phone));
+            setNeedsResponsiblePhone(false);
+        };
+        window.addEventListener(OWNER_PHONE_UPDATED_EVENT, onPhone);
+        return () => window.removeEventListener(OWNER_PHONE_UPDATED_EVENT, onPhone);
+    }, [restaurant?.id]);
 
     const missingPixPayoutKey = methods.includes("pix") && !paymentInfo.trim();
     const missingPixPayoutType = methods.includes("pix") && hasInvalidPixPayout;

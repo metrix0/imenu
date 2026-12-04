@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Input from "@/components/ui/Input";
 import SaveStatus, { type SaveState } from "@/components/ui/SaveStatus";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
+import { restaurantContactPhones, OWNER_PHONE_UPDATED_EVENT, type OwnerPhoneUpdatedDetail } from "@/lib/api/restaurantContactPhones";
+import { ownerPhoneIssue, type ContactPhones } from "@/lib/utils/contactPhones";
+import OwnerPhonePrompt from "./OwnerPhonePrompt";
 
-function formatPhone(value: string, field: PhoneField): string {
+function formatPhone(value: string, _field: PhoneField): string {
     let digits = value.replace(/\D/g, "");
-    if (field === "store_whatsapp" && digits.startsWith("55") && digits.length > 11) digits = digits.slice(2);
+    if (digits.startsWith("55") && digits.length > 11) digits = digits.slice(2);
     digits = digits.slice(0, 11);
     if (digits.length <= 2) return digits ? `(${digits}` : "";
     if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
@@ -38,28 +41,44 @@ const phoneFields = {
 
 function RestaurantPhoneField({ restaurantId, initialValue, onSaveStatusChange, labelAction, field }: Props & { field: PhoneField }) {
     const feedbackId = useId();
-    const { label, invalidMessage, saveError } = phoneFields[field];
+    const { label, invalidMessage } = phoneFields[field];
     const [value, setValue] = useState(() => formatPhone(initialValue || "", field));
     const [invalid, setInvalid] = useState(false);
     const [showInvalid, setShowInvalid] = useState(false);
+    const [prompt, setPrompt] = useState<ContactPhones | null>(null);
+    const latestDigits = useRef(value.replace(/\D/g, ""));
     const save = useCallback(async (digits: string) => {
-        const response = await fetch(`/api/restaurants/${restaurantId}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ [field]: digits }),
-        });
-        if (!response.ok) throw new Error(saveError);
-    }, [field, restaurantId, saveError]);
+        const contact = await restaurantContactPhones(restaurantId, { field, value: digits });
+        if (field === "store_whatsapp" && latestDigits.current === digits && digits && ownerPhoneIssue(contact)) {
+            setPrompt(contact);
+        }
+    }, [field, restaurantId]);
     const { error, status, schedule, reset } = useAutoSave(restaurantId, save);
 
     useEffect(() => {
         onSaveStatusChange?.(status);
     }, [onSaveStatusChange, status]);
 
+    useEffect(() => {
+        if (field !== "phone") return;
+        const onOwnerPhone = (event: Event) => {
+            const detail = (event as CustomEvent<OwnerPhoneUpdatedDetail>).detail;
+            if (detail.restaurantId !== restaurantId) return;
+            latestDigits.current = detail.phone;
+            setValue(formatPhone(detail.phone, field));
+            setInvalid(false);
+            setShowInvalid(false);
+            reset("saved");
+        };
+        window.addEventListener(OWNER_PHONE_UPDATED_EVENT, onOwnerPhone);
+        return () => window.removeEventListener(OWNER_PHONE_UPDATED_EVENT, onOwnerPhone);
+    }, [restaurantId, field, reset]);
+
     const changeValue = (rawValue: string) => {
         const formatted = formatPhone(rawValue, field);
         if (formatted === value) return;
         const digits = formatted.replace(/\D/g, "");
+        latestDigits.current = digits;
         setValue(formatted);
         const isInvalid = field === "phone" ? digits.length !== 11 : digits.length > 0 && digits.length < 10;
         setInvalid(isInvalid);
@@ -91,6 +110,7 @@ function RestaurantPhoneField({ restaurantId, initialValue, onSaveStatusChange, 
             />
             {feedback && <p id={feedbackId} className="mt-1 text-sm panel-type-sm text-red-600">{feedback}</p>}
             {!onSaveStatusChange && <SaveStatus status={status} />}
+            {prompt && <OwnerPhonePrompt key={prompt.storeWhatsapp + ':' + prompt.ownerPhone} restaurantId={restaurantId} contact={prompt} onClose={() => setPrompt(null)} />}
         </div>
     );
 }
