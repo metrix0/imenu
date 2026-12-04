@@ -232,6 +232,7 @@ test("confirmed Plus receipts remain downloadable after expiry, never for unpaid
         ],
     }] });
     expect(html.match(/Baixar recibo/g)).toHaveLength(1);
+    expect(html).toMatch(/<button[^>]*aria-busy="false"[^>]*>[\s\S]*?Baixar recibo<\/button>/);
     expect(html).not.toContain("4 cobranças");
     expect(html).toContain("https://example.com/invoice");
 });

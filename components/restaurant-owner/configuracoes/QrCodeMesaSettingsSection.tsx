@@ -21,7 +21,7 @@ import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isSupportC
 import { IA_PLUS } from "@/lib/addons/products";
 import { canDownloadPlusReceipt } from "@/lib/addons/receipt";
 import { faPix } from "@fortawesome/free-brands-svg-icons";
-import { QrCode as LucideQrCode, Crown as LucideCrown, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink, Download as LucideDownload } from "lucide-react";
+import { QrCode as LucideQrCode, Crown as LucideCrown, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink, Download as LucideDownload, LoaderCircle as LucideLoaderCircle } from "lucide-react";
 type Addon = {
     id: string;
     restaurant_id: string;
@@ -681,11 +681,12 @@ export default function QrCodeMesaSettingsSection({
                                                                             <button
                                                                                 type="button"
                                                                                 disabled={downloadingReceipt !== null}
+                                                                                aria-busy={downloadingReceipt === payment.id}
                                                                                 onClick={() => void downloadReceipt(payment)}
                                                                                 className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs panel-type-xs font-medium panel-weight-medium leading-4 text-brand panel-accent no-underline hover:no-underline hover:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed"
                                                                             >
-                                                                                <PanelIcon icon={LucideDownload} className="block shrink-0" style={{ fontSize: 14, verticalAlign: "middle" }} />
-                                                                                {downloadingReceipt === payment.id ? "Baixando..." : "Baixar recibo"}
+                                                                                <PanelIcon icon={downloadingReceipt === payment.id ? LucideLoaderCircle : LucideDownload} spin={downloadingReceipt === payment.id} className="block shrink-0" style={{ fontSize: 14, verticalAlign: "middle" }} />
+                                                                                Baixar recibo
                                                                             </button>
                                                                         ) : !payment.invoice_url ? <span className="text-gray-400">—</span> : null}
                                                                         </div>
