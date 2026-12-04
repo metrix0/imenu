@@ -511,11 +511,13 @@ export default function QrCodeMesaSettingsSection({
                     <div className={presentation === "plans" ? "plans-section-heading" : "border-b border-gray-100 panel-border-standard pb-5"}>
                         <div>
                             <h2 className="text-xl panel-type-xl font-medium text-gray-900 panel-text-primary">
-                                {presentation === "plans" ? "Suas assinaturas" : "Assinaturas e pagamentos"}
+                                {presentation === "plans" ? "Sua assinatura" : "Assinaturas e pagamentos"}
                             </h2>
-                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                Acompanhe o acesso, as renovações e os pagamentos dos seus planos.
-                            </p>
+                            {presentation !== "plans" && (
+                                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                                    Acompanhe o acesso, as renovações e os pagamentos dos seus planos.
+                                </p>
+                            )}
                         </div>
                     </div>
 
@@ -714,8 +716,7 @@ export default function QrCodeMesaSettingsSection({
                 <section id="suas-assinaturas" className="plans-subscriptions">
                     <div className="plans-section-heading">
                         <div>
-                            <h2>Suas assinaturas</h2>
-                            <p>Acompanhe o acesso, as renovações e os pagamentos dos seus planos.</p>
+                            <h2>Sua assinatura</h2>
                         </div>
                     </div>
                     <div className="plans-subscription-card plans-subscription-empty">

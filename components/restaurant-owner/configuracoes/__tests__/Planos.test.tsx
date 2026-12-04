@@ -89,7 +89,7 @@ test("plans separate discovery from billing without selection checkboxes", () =>
     expect(html).not.toContain("aria-pressed");
     expect(html).not.toContain("Selecionar iMenu");
     expect(html.match(/Quero iMenu Plus/g)).toHaveLength(1);
-    expect(html).toContain("Usuários iMenu Plus vendem <em>3 vezes</em> mais que outros restaurantes.");
+    expect(html).toContain("Usuários iMenu Plus vendem <strong>3 vezes</strong> mais que outros restaurantes.");
     expect(html).toContain('aria-label="Bônus do iMenu Plus"');
     expect(html).toContain(`+${IA_PLUS_BONUSES.length} Bônus no Plus`);
     expect(html).toContain('class="plans-product plans-plus"');
@@ -185,7 +185,8 @@ test.each(Object.entries(fixtures))("render the actual plans page for visual QA:
     const html = renderBilling(payload, true);
     expect(html).toContain("Planos iMenu");
     expect(html).not.toContain("FEITO PARA O SEU RESTAURANTE");
-    expect(html).not.toContain("Suas assinaturas ↓");
+    expect(html).toContain(">Sua assinatura</h2>");
+    expect(html).not.toContain("Acompanhe o acesso, as renovações e os pagamentos dos seus planos.");
     expect(html).not.toContain("Disponível no seu painel");
     expect(html).toMatch(/<h3>iMenu<\/h3><span data-ui="badge"[^>]*>Grátis para sempre, sem limites<\/span>/);
     expect(html).toContain("Atendimento exclusivo");
