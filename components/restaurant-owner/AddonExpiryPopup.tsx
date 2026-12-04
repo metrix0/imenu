@@ -205,7 +205,7 @@ export default function AddonExpiryPopup() {
                 {hasPlus && (
                     <section className="px-6 pb-6 pt-2 sm:px-8" aria-label={expired ? "Benefícios do Plus que você perdeu" : "Benefícios do Plus que serão perdidos"}>
                         <h3 className="mb-5 text-base panel-type-base font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                            {expired ? "Benefícios que você perdeu:" : "Sem renovar, você perde:"}
+                            Sem renovar, você perde:
                         </h3>
                         <div className="grid gap-5 sm:grid-cols-2 sm:gap-7">
                             <div>
