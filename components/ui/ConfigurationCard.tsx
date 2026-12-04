@@ -100,7 +100,7 @@ export default function ConfigurationCard({
                 </span>
             </span>
         </div>}
-        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 text-xs panel-type-xs" : "mt-1 text-sm panel-type-sm"} text-gray-500 panel-text-secondary`}>{description}</div>}
+        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 text-xs panel-type-xs" : "mt-1 md:pointer-fine:mt-0 text-sm panel-type-sm"} text-gray-500 panel-text-secondary`}>{description}</div>}
         {collapse ? <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded} className="[overflow-anchor:none]">
             <div className="min-w-0 space-y-3 pt-3">{children}</div>
         </CollapsibleContent> : children}
