@@ -13,6 +13,7 @@ export type GeoAddress = {
     street: string;
     number?: string;
     complement?: string;
+    postalMatchOnly?: true;
     latitude?: number | null;
     longitude?: number | null;
 };
@@ -52,7 +53,7 @@ async function lookupPostalStreet(city: string, uf: string, cep: string, timeout
 /**
  * 1. Busca dados do endereço via CEP. BrasilAPI remains the primary source.
  * If it fails, use an exact ArcGIS postal match to identify the municipality,
- * then resolve the street using the existing IBGE address index.
+ * then resolve the street using the existing IBGE address index when available.
  */
 export async function fetchAddressByCEP(
     cep: string,
@@ -95,14 +96,18 @@ export async function fetchAddressByCEP(
         if (!first || matches.some((candidate: any) =>
             candidate.attributes.City !== first.City || candidate.attributes.RegionAbbr !== first.RegionAbbr)) return null;
 
-        const local = await lookupLocal(first.City, first.RegionAbbr, cleanCep);
-        if (typeof local?.street !== "string" || !local.street.trim() ||
-            typeof local.neighborhood !== "string" || !local.neighborhood.trim()) return null;
-        return {
+        const local = await lookupLocal(first.City, first.RegionAbbr, cleanCep).catch(() => null);
+        const base = {
             cep: cleanCep, state: first.RegionAbbr, city: first.City,
-            neighborhood: local.neighborhood, street: local.street,
             latitude: null, longitude: null,
         };
+        if (typeof local?.street !== "string" || !local.street.trim() ||
+            typeof local.neighborhood !== "string" || !local.neighborhood.trim()) {
+            // An exact postal match confirms the municipality, not a citywide CEP.
+            // Never use postal centroid coordinates as a restaurant or delivery address.
+            return { ...base, neighborhood: "", street: "", postalMatchOnly: true };
+        }
+        return { ...base, neighborhood: local.neighborhood, street: local.street };
     } catch {
         return null;
     }

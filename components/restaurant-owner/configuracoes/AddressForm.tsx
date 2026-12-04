@@ -65,7 +65,7 @@ export async function saveRestaurantSmallCityMode(restaurantId: string, enabled:
 
 const cleanCep = (cep?: string | null) => (cep || "").replace(/\D/g, "");
 const isCityWideCep = (address: GeoAddress | null, cep: string) => Boolean(
-    address && cleanCep(address.cep) === cep && address.city?.trim() && address.state?.trim()
+    address && !address.postalMatchOnly && cleanCep(address.cep) === cep && address.city?.trim() && address.state?.trim()
     && !address.street?.trim() && !address.neighborhood?.trim()
 );
 const suggestionKey = (restaurantId: string, cep: string) => `imenu:small-city-suggestion:${restaurantId}:${cep}`;

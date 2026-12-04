@@ -437,9 +437,32 @@ describe("CEP lookup fallback — Primicias Forno & Afeto", () => {
         expect(lookup).not.toHaveBeenCalled();
     });
 
-    it("does not substitute a municipal reference for a missing IBGE street", async () => {
+    it("retains the confirmed municipality without inventing a street, neighborhood or coordinates", async () => {
         providers(url => url.hostname.includes("arcgis.com") ? reply({ candidates: [postal] }) : reply({}, false));
-        expect(await fetchAddressByCEP("07179487", async () => null)).toBeNull();
+        expect(await fetchAddressByCEP("07179487", async () => null)).toEqual({
+            cep: "07179487", city: "Guarulhos", state: "SP", street: "", neighborhood: "",
+            latitude: null, longitude: null, postalMatchOnly: true,
+        });
+    });
+
+    it("retains the reported exact Rio Claro CEP when the IBGE lookup rejects", async () => {
+        const exactPostal = { score: 100, attributes: {
+            Addr_type: "PostalExt", City: "Rio Claro", RegionAbbr: "SP", Postal: "13506-751",
+        }, location: { x: -47.54657232554, y: -22.403038908915 } };
+        providers(url => url.hostname.includes("arcgis.com") ? reply({ candidates: [exactPostal] }) : reply({}, false));
+        expect(await fetchAddressByCEP("13506-751", async () => { throw new Error("IBGE unavailable"); })).toEqual({
+            cep: "13506751", city: "Rio Claro", state: "SP", street: "", neighborhood: "",
+            latitude: null, longitude: null, postalMatchOnly: true,
+        });
+    });
+
+    it("rejects conflicting municipalities even for exact postal matches", async () => {
+        providers(url => url.hostname.includes("arcgis.com") ? reply({ candidates: [
+            postal, { ...postal, attributes: { ...postal.attributes, City: "Outra cidade" } },
+        ] }) : reply({}, false));
+        const lookup = jest.fn();
+        expect(await fetchAddressByCEP("07179487", lookup)).toBeNull();
+        expect(lookup).not.toHaveBeenCalled();
     });
 });
 

@@ -167,7 +167,7 @@ export function useCheckoutDeliveryConfig(sourceRestaurant: any, store: ReturnTy
 }
 
 function isCitywideCep(address: GeoAddress | null) {
-    return Boolean(address && !address.street?.trim() && !address.neighborhood?.trim());
+    return Boolean(address && !address.postalMatchOnly && !address.street?.trim() && !address.neighborhood?.trim());
 }
 
 
