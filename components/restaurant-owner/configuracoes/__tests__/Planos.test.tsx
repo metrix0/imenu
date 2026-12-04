@@ -219,3 +219,18 @@ test("verified support coupon displays the signed discount and invalid coupons d
     expect(renderBilling(fixtures.empty, false, coupon, false)).not.toContain("39,99");
     expect(renderBilling(fixtures.active, false, coupon, true)).not.toContain("Cupom aplicado!");
 });
+
+
+test("confirmed Plus receipts remain downloadable after expiry, never for unpaid or refunded charges", () => {
+    const html = renderBilling({ addons: [{
+        ...fixtures.expiredPlus.addons[0],
+        payments: [
+            payment,
+            { ...payment, id: "pending", status: "PENDING" },
+            { ...payment, id: "refunded", status: "REFUNDED" },
+            { ...payment, id: "missing-date", paid_at: null as unknown as string },
+        ],
+    }] });
+    expect(html.match(/Baixar recibo/g)).toHaveLength(1);
+    expect(html).toContain("https://example.com/invoice");
+});

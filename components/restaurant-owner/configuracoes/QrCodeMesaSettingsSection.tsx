@@ -19,8 +19,9 @@ import { captureQrTableEvent } from "@/lib/qr-table/analytics";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
 import { IA_PLUS } from "@/lib/addons/products";
+import { canDownloadPlusReceipt } from "@/lib/addons/receipt";
 import { faPix } from "@fortawesome/free-brands-svg-icons";
-import { QrCode as LucideQrCode, Crown as LucideCrown, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink } from "lucide-react";
+import { QrCode as LucideQrCode, Crown as LucideCrown, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink, Download as LucideDownload } from "lucide-react";
 type Addon = {
     id: string;
     restaurant_id: string;
@@ -231,6 +232,32 @@ export default function QrCodeMesaSettingsSection({
         message: string;
         type: "success" | "error" | "info";
     } | null>(null);
+
+    const [downloadingReceipt, setDownloadingReceipt] = useState<string | null>(null);
+    const downloadReceipt = async (payment: Payment) => {
+        if (downloadingReceipt) return;
+        setDownloadingReceipt(payment.id);
+        try {
+            const params = new URLSearchParams({ restaurantId, paymentId: payment.id });
+            const response = await qrTableAuthenticatedFetch("/api/addons/receipt?" + params, { cache: "no-store" });
+            if (!response.ok) {
+                const payload = await response.json().catch(() => ({}));
+                throw new Error(payload.error || "Não foi possível baixar o recibo.");
+            }
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "recibo-imenu-plus-" + payment.id + ".pdf";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            setToast({ message: error instanceof Error ? error.message : "Não foi possível baixar o recibo.", type: "error" });
+        } finally {
+            setDownloadingReceipt(null);
+        }
+    };
 
     const loadBilling = useCallback(async () => {
         setLoading(true);
@@ -617,7 +644,7 @@ export default function QrCodeMesaSettingsSection({
                                                                 Valor
                                                             </th>
                                                             <th className="px-4 py-3 text-right font-semibold panel-weight-medium">
-                                                                Cobrança
+                                                                {presentation === "plans" && itemAddon.product_key === IA_PLUS.key ? "Documentos" : "Cobrança"}
                                                             </th>
                                                         </tr>
                                                     </thead>
@@ -641,6 +668,7 @@ export default function QrCodeMesaSettingsSection({
                                                                         )}
                                                                     </td>
                                                                     <td className="px-4 py-3 text-right">
+                                                                        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
                                                                         {payment.invoice_url ? (
                                                                             <a
                                                                                 href={payment.invoice_url}
@@ -654,11 +682,19 @@ export default function QrCodeMesaSettingsSection({
                                                                                     className="text-xs panel-type-xs"
                                                                                 />
                                                                             </a>
-                                                                        ) : (
-                                                                            <span className="text-gray-400">
-                                                                                —
-                                                                            </span>
-                                                                        )}
+                                                                        ) : null}
+                                                                        {presentation === "plans" && canDownloadPlusReceipt(itemAddon.product_key, payment) ? (
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={downloadingReceipt !== null}
+                                                                                onClick={() => void downloadReceipt(payment)}
+                                                                                className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold panel-weight-medium text-brand panel-accent hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+                                                                            >
+                                                                                <PanelIcon icon={LucideDownload} className="text-xs panel-type-xs" />
+                                                                                {downloadingReceipt === payment.id ? "Baixando..." : "Baixar recibo"}
+                                                                            </button>
+                                                                        ) : !payment.invoice_url ? <span className="text-gray-400">—</span> : null}
+                                                                        </div>
                                                                     </td>
                                                                 </tr>
                                                             )
