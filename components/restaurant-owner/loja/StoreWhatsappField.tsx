@@ -139,12 +139,25 @@ export default function StoreWhatsappField(props: Props) {
 
 function OwnerPhonePrompt({ restaurantId, phone, onClose }: {restaurantId: string; phone: string; onClose: () => void}) {
     const [value, setValue] = useState(() => formatPhone(phone, "phone"));
+    const [open, setOpen] = useState(true);
+    const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const digits = value.replace(/\D/g, "");
 
+    useEffect(() => () => {
+        if (closeTimer.current !== null) clearTimeout(closeTimer.current);
+    }, []);
+
+    const close = () => {
+        if (closeTimer.current !== null) return;
+        setOpen(false);
+        // Let Modal finish its 200 ms exit transition before unmounting it.
+        closeTimer.current = setTimeout(onClose, 220);
+    };
+
     const save = async () => {
-        if (saving || digits.length !== 11) return;
+        if (!open || saving || digits.length !== 11) return;
         setSaving(true);
         setError("");
         try {
@@ -155,7 +168,7 @@ function OwnerPhonePrompt({ restaurantId, phone, onClose }: {restaurantId: strin
             });
             if (!response.ok) throw new Error(phoneFields.phone.saveError);
             window.dispatchEvent(new CustomEvent("imenu:responsible-phone-saved", { detail: { restaurantId, digits } }));
-            onClose();
+            close();
         } catch {
             setError(phoneFields.phone.saveError);
         } finally {
@@ -165,13 +178,13 @@ function OwnerPhonePrompt({ restaurantId, phone, onClose }: {restaurantId: strin
 
     return (
         <ConfirmModal
-            open
-            onClose={() => { if (!saving) onClose(); }}
+            open={open}
+            onClose={() => { if (!saving) close(); }}
             onConfirm={() => void save()}
-            title="WhatsApp e celular iguais"
-            description="Informe seu celular pessoal para receber nosso suporte e avisos importantes."
+            title="Celulares da Loja e Responsável iguais"
+            description="Seu celular pessoal é importante para receber avisos críticos sobre o sistema, e para poder requisitar suporte mais rapidamente."
             variant="primary"
-            cancelLabel="Fechar"
+            cancelLabel="Manter assim"
             confirmLabel="Salvar"
             isLoading={saving}
             confirmDisabled={digits.length !== 11 || digits === phone}
