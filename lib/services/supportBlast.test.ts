@@ -23,6 +23,18 @@ beforeEach(() => {
     jest.clearAllMocks();
 });
 
+// Unit tests exercise queue outcomes without waiting for the randomized send delay.
+async function runMockedQueue() {
+    jest.useFakeTimers();
+    try {
+        const run = processSupportBlastQueue();
+        const [result] = await Promise.all([run, jest.runAllTimersAsync()]);
+        return result;
+    } finally {
+        jest.useRealTimers();
+    }
+}
+
 test("dispatch applies the 60-day cooldown only within recovery", async () => {
     let claimCount = 0;
     (query as jest.Mock).mockImplementation(async (sql: string, params: unknown[] = []) => {
@@ -65,7 +77,7 @@ test("dispatch applies the 60-day cooldown only within recovery", async () => {
         return { rows: [], rowCount: 1 };
     });
 
-    const outcome = await processSupportBlastQueue();
+    const outcome = await runMockedQueue();
     expect(outcome).toEqual({ sent: 0, failed: 0, skipped: 1, disconnected: false });
     expect(sendWahaText).not.toHaveBeenCalled();
     const skipCall = (query as jest.Mock).mock.calls.find(([sql, params]) =>
@@ -127,7 +139,7 @@ test.each([{eligible:true,fallback:false},{eligible:false,fallback:false},{eligi
     (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: true, chatId: candidate.owner_phone + "@c.us" });
     if (fallback) (checkWahaPhoneExists as jest.Mock).mockResolvedValueOnce({ numberExists: false, chatId: null }).mockResolvedValueOnce({ numberExists: true, chatId: "store@lid" });
     (sendWahaText as jest.Mock).mockResolvedValue(undefined);
-    const result = await processSupportBlastQueue();
+    const result = await runMockedQueue();
     expect(result).toMatchObject({ sent: Number(eligible), skipped: Number(!eligible) });
     expect(sendWahaText).toHaveBeenCalledTimes(Number(eligible));
     if (fallback) {
@@ -148,7 +160,7 @@ test.each(PLUS_EXPIRY_BLAST_MESSAGES)("legacy Plus expiry campaigns no longer se
         if (sql.includes("FROM support_whatsapp_connection")) return { rows: [{ session_name: "imenu-blast", status: "WORKING", desired_state: "connected" }], rowCount: 1 };
         return { rows: [], rowCount: 1 };
     });
-    expect(await processSupportBlastQueue()).toMatchObject({ sent: 0, skipped: 1 });
+    expect(await runMockedQueue()).toMatchObject({ sent: 0, skipped: 1 });
     expect(sendWahaText).not.toHaveBeenCalled();
 });
 
@@ -219,7 +231,7 @@ test("image blast sends once with caption and uses a signed private URL", async 
         storage: { from: jest.fn().mockReturnValue({ createSignedUrl }) },
     });
 
-    const result = await processSupportBlastQueue();
+    const result = await runMockedQueue();
     expect(result).toEqual({ sent: 1, failed: 0, skipped: 0, disconnected: false });
     expect(sendWahaImage).toHaveBeenCalledTimes(1);
     expect(sendWahaImage).toHaveBeenCalledWith(
@@ -235,7 +247,7 @@ test("image blast sends once with caption and uses a signed private URL", async 
 
 test("recovery ignores stale and out-of-hours campaigns even when daily_limit is NULL", async () => {
     (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 0 });
-    const result = await processSupportBlastQueue();
+    const result = await runMockedQueue();
     const expiry = (query as jest.Mock).mock.calls.find(([sql]) =>
         String(sql).includes("Campanha de recuperação expirada.")
     );

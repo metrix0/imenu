@@ -133,13 +133,18 @@ it("sends the Pix conversion after the approved payment transaction", async () =
     const sql = jest.fn()
         .mockResolvedValueOnce({ rows: [trackedOrder], rowCount: 1 })
         .mockResolvedValueOnce({ rows: [{ id }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [], rowCount: 0 });
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 }) // print job already exists
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 }); // auto-accept disabled
     jest.mocked(withTransaction).mockImplementation(async callback => {
         const result = await callback({ query: sql } as never);
         expect(sendConfirmedMetaPixPurchase).not.toHaveBeenCalled();
         return result;
     });
     expect((await send()).status).toBe(200);
+    expect(sql).toHaveBeenCalledTimes(4);
+    expect(sql.mock.calls[3][0]).toContain("r.auto_accept_orders IS TRUE");
+    expect(sql.mock.calls[3][1]).toEqual([id, "paid"]);
+    expect(dispatchCourier).not.toHaveBeenCalled();
     expect(sendConfirmedMetaPixPurchase).toHaveBeenCalledWith(id, order.restaurant_id, payment.paidAt);
 });
 
