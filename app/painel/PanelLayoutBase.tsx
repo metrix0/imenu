@@ -20,6 +20,7 @@ import { ensureOwnerPushSubscription, readStoredDeviceToken } from "@/lib/push/c
 import { supabase } from "@/lib/database/supabaseClient";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, PANEL_HOURS_FRESH_MS, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
 import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, Power as LucidePower, CircleHelp as LucideCircleHelp, PauseCircle as LucidePauseCircle } from "lucide-react";
 
 type ScreenWakeLockSentinel = {
@@ -168,13 +169,16 @@ export default function PainelLayout({
 
     useEffect(() => {
         if (!targetRestaurantId || isChecking) return;
-        const refresh = () => { if (document.visibilityState === "visible") void refreshUsage(targetRestaurantId); };
+        const refresh = () => { if (document.visibilityState === "visible") void refreshUsage(targetRestaurantId, false); };
+        const activated = () => { void refreshUsage(targetRestaurantId); };
         refresh();
+        const interval = window.setInterval(refresh, 60_000);
         window.addEventListener("focus", refresh);
-        window.addEventListener("imenu:ia-plus-activated", refresh);
+        window.addEventListener("imenu:ia-plus-activated", activated);
         return () => {
+            window.clearInterval(interval);
             window.removeEventListener("focus", refresh);
-            window.removeEventListener("imenu:ia-plus-activated", refresh);
+            window.removeEventListener("imenu:ia-plus-activated", activated);
         };
     }, [targetRestaurantId, pathname, isChecking, refreshUsage]);
 
@@ -239,22 +243,34 @@ export default function PainelLayout({
     useEffect(() => {
         if (!targetRestaurantId) return;
         let active = true;
-        const version = storeChangeVersion.current;
-        void supabase.from("restaurants")
-            .select("is_closed, manual_open_until, paused_at, availability_json, url_slug, first_time, onboarding_completed_at")
-            .eq("id", targetRestaurantId)
-            .single()
-            .then(({ data, error }) => {
-                if (!active || error || !data) return;
-                setAvailability((data.availability_json as Availability | null) ?? null);
+        const refresh = () => {
+            if (document.visibilityState !== "visible") return;
+            const version = storeChangeVersion.current;
+            void readPanelHours(targetRestaurantId).then(data => {
+                if (!active) return;
+                setAvailability(data.availability_json);
                 if (version === storeChangeVersion.current) setStoreOverride(data);
-
                 const expiresAt = Date.parse(data.onboarding_completed_at ?? "") + MENU_SHORTCUT_DURATION;
-                setSavedMenuShortcut(data.first_time === false && data.url_slug && expiresAt > Date.now()
-                    ? { restaurantId: targetRestaurantId, slug: data.url_slug, expiresAt }
+                const slug = useCreationStore.getState().restaurantSlug || data.url_slug;
+                setSavedMenuShortcut(data.first_time === false && slug && expiresAt > Date.now()
+                    ? { restaurantId: targetRestaurantId, slug, expiresAt }
                     : null);
-            });
-        return () => { active = false; };
+            }).catch(() => { /* Keep last known status; retry on focus or interval. */ });
+        };
+        const changed = (event: Event) => {
+            const { restaurantId: id, patch } = (event as CustomEvent<{ restaurantId: string; patch: Partial<PanelHours> }>).detail;
+            if (id === targetRestaurantId && "availability_json" in patch) setAvailability(patch.availability_json ?? null);
+        };
+        refresh();
+        const interval = window.setInterval(refresh, PANEL_HOURS_FRESH_MS);
+        window.addEventListener("focus", refresh);
+        window.addEventListener(PANEL_HOURS_CHANGED, changed);
+        return () => {
+            active = false;
+            window.clearInterval(interval);
+            window.removeEventListener("focus", refresh);
+            window.removeEventListener(PANEL_HOURS_CHANGED, changed);
+        };
     }, [targetRestaurantId, restaurantSlug, pathname]);
 
     useEffect(() => {
@@ -318,6 +334,7 @@ export default function PainelLayout({
             const { restaurantId: id, pausedAt } = (event as CustomEvent<{ restaurantId: string; pausedAt: string | null }>).detail;
             if (id !== targetRestaurantId) return;
             storeChangeVersion.current += 1;
+            updatePanelHours(id, { paused_at: pausedAt });
             setStoreOverride(current => ({ is_closed: current?.is_closed ?? null, manual_open_until: current?.manual_open_until ?? null, paused_at: pausedAt }));
         };
         window.addEventListener("imenu:store-pause-changed", listener);
@@ -341,6 +358,11 @@ export default function PainelLayout({
 
             const updatedOverride = await response.json();
             storeChangeVersion.current += 1;
+            updatePanelHours(targetRestaurantId, {
+                is_closed: updatedOverride.is_closed,
+                manual_open_until: updatedOverride.manual_open_until,
+                paused_at: updatedOverride.paused_at,
+            });
             setStoreOverride(updatedOverride);
             if (action === "unpause") window.dispatchEvent(new CustomEvent("imenu:store-pause-changed", { detail: { restaurantId: targetRestaurantId, pausedAt: updatedOverride.paused_at } }));
             setScheduleNow(new Date());

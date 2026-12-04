@@ -28,10 +28,13 @@ export async function recordAnalysisView(restaurant: string, analysisId: string)
 
 let version = 0;
 let usageVersion = 0;
+let usageCheckedAt = 0;
+let pendingUsage: { restaurant: string; promise: Promise<void> } | null = null;
+const USAGE_CACHE_MS = 60_000;
 type State = {
   access: Awaited<ReturnType<typeof aiAccess>> | null;
   usageAccess: { restaurant_id: string; access: Awaited<ReturnType<typeof aiAccess>>; latest_analysis_finished_at: string | null } | null;
-  refreshUsage: (restaurant: string) => Promise<void>;
+  refreshUsage: (restaurant: string, force?: boolean) => Promise<void>;
   upgradeRequired: boolean;
   clearUpgrade: () => void;
   restaurant_id: string | null;
@@ -71,16 +74,26 @@ type State = {
 export const useSalesStore = create<State>((set, get) => ({
   access: null,
   usageAccess: null,
-  refreshUsage: async (restaurant) => {
+  refreshUsage: (restaurant, force = true) => {
+    if (!force) {
+      if (pendingUsage?.restaurant === restaurant) return pendingUsage.promise;
+      if (get().usageAccess?.restaurant_id === restaurant && Date.now() - usageCheckedAt < USAGE_CACHE_MS) return Promise.resolve();
+    }
     const request = ++usageVersion;
     const checkedAt = Date.now();
-    try {
-      const data = await api(`/api/ia-vendas?usage_only=1&restaurant_id=${encodeURIComponent(restaurant)}`);
-      if (request === usageVersion && typeof data?.access?.plus === "boolean") {
-        useCreationStore.getState().rememberPlus(restaurant, data.access.plus, checkedAt);
-        set({ usageAccess: { restaurant_id: restaurant, access: data.access, latest_analysis_finished_at: data.latest_analysis_finished_at ?? null } });
-      }
-    } catch { /* Preserve the last known usage on transient network failures. */ }
+    const promise = (async () => {
+      try {
+        const data = await api(`/api/ia-vendas?usage_only=1&restaurant_id=${encodeURIComponent(restaurant)}`);
+        if (request === usageVersion && typeof data?.access?.plus === "boolean") {
+          usageCheckedAt = Date.now();
+          useCreationStore.getState().rememberPlus(restaurant, data.access.plus, checkedAt);
+          set({ usageAccess: { restaurant_id: restaurant, access: data.access, latest_analysis_finished_at: data.latest_analysis_finished_at ?? null } });
+        }
+      } catch { /* Preserve the last known usage on transient network failures. */ }
+      finally { if (pendingUsage?.promise === promise) pendingUsage = null; }
+    })();
+    pendingUsage = { restaurant, promise };
+    return promise;
   },
   upgradeRequired: false,
   clearUpgrade: () => set({ upgradeRequired: false }),
@@ -142,6 +155,7 @@ export const useSalesStore = create<State>((set, get) => ({
       const data = await api(`/api/ia-vendas?${params}`);
       if (request === version) {
         usageVersion += 1;
+        usageCheckedAt = Date.now();
         if (typeof data.access?.plus === "boolean") useCreationStore.getState().rememberPlus(data.restaurant_id, data.access.plus, checkedAt);
         set({
           ...data,
