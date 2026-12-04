@@ -163,8 +163,8 @@
 .panel-essencial .plans-product.plans-plus,
 .panel-essencial .plans-product.plans-plus[data-active="true"] { gap: 0; padding: 0; overflow: hidden; border-color: var(--panel-border); background: var(--panel-surface); }
 .panel-essencial .plans-plus-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 24px; background: linear-gradient(110deg, var(--panel-tint), var(--panel-surface) 85%); border-bottom: 1px solid var(--panel-border); }
-.panel-essencial .plans-plus-identity { display: flex; align-items: center; gap: 16px; min-width: 0; }
-.panel-essencial .plans-plus-logo { position: relative; flex: 0 0 112px; width: 112px; height: 42px; }
+.panel-essencial .plans-plus-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.panel-essencial .plans-plus-logo { position: relative; flex: 0 0 96px; width: 96px; height: 42px; }
 .panel-essencial .plans-plus-intro { min-width: 0; }
 .panel-essencial .plans-plus-title h3 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 700; }
 .panel-essencial .plans-plus-intro .plans-product-description { margin: 6px 0 0; min-height: 0; font-size: 14px; line-height: 21px; }

@@ -47,7 +47,7 @@ test("Planos shows one free base plan and a full-width Plus plan without a separ
     expect(html).toContain("<h3>iMenu</h3>");
     expect(html).toContain("Seu cardápio delivery com produtos, pedidos e gestão pelo painel.");
     expect(html).not.toContain("iMenu Cardápio Digital");
-    expect(html).toContain("Venda mais com iMenu Plus.");
+    expect(html).toContain("Usuários iMenu Plus vendem <em>3 vezes</em> mais que outros restaurantes.");
     expect(html).toContain("PlusCombinationMarkLogo_Brand.png");
     expect(html).not.toContain("iMenu QR Code Mesa");
     expect(html).toContain("Atualizações de pedidos pelo WhatsApp");
