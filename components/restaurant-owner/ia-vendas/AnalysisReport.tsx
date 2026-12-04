@@ -262,7 +262,7 @@ export default function AnalysisReport({
         </div>
         <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center xl:w-auto xl:shrink-0">
           {!locked && <Tooltip text={!pendingAnalysis && coolingDown ? `Disponível em ${remainingDays} ${remainingDays === 1 ? "dia" : "dias"} (a cada 7 dias)` : ""} showOnClick parentClassName="shrink-0">
-            <Button variant="secondary" type="button" className="whitespace-nowrap" disabled={disabled || !requestable || coolingDown || pendingAnalysis}
+            <Button variant="secondary" size="field" type="button" className="whitespace-nowrap" disabled={disabled || !requestable || coolingDown || pendingAnalysis}
               leftIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={() => setRequestConfirmationOpen(true)}>
               {pendingAnalysis ? "Análise em andamento..." : "Solicitar nova análise"}
             </Button>
@@ -274,7 +274,7 @@ export default function AnalysisReport({
                 value: a.id, label: analysisLabel(a),
               }))} />
             </div>
-            <Button variant="secondary" className="shrink-0" aria-label="Histórico de ações" title="Histórico de ações" onClick={onHistory}><History size={16} /></Button>
+            <Button variant="secondary" size="field" className="shrink-0" aria-label="Histórico de ações" title="Histórico de ações" onClick={onHistory}><History size={16} /></Button>
           </div>
         </div>
       </header>

@@ -16,7 +16,7 @@ This is a **navigation aid, not a new design system**. It summarizes `/design-sy
 | Secondary text | `#626973` |
 | Active navigation tint | `#fff1ea`, with accent text `#c43700` in the design study |
 | Radius | Cards `10px`, most controls `8px` |
-| Standard control height | `42px` for panel buttons, single-line inputs, dropdowns and full-width date-picker triggers, desktop and mobile. Preserve intentionally compact or larger controls, multiline fields, and storefront styles. |
+| Control heights | Standard buttons `40px` (mobile `44px`), fields and full-width date pickers `44px`. Use `Button size="field"` for buttons sharing a row with a field. Preserve specialized sizing. |
 | Base spacing | Study tokens: `16px` gap, `18px` section padding; **follow the existing component's spacing when it differs** |
 | Typography | App-wide `iFoodRCTextos` from `app/globals.css`. Preserve sizes/weights of neighboring controls |
 

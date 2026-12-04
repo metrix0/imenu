@@ -1,10 +1,10 @@
 "use client";
 import * as React from "react";
 import { useParams, usePathname } from "next/navigation";
-import { usePanelAppearance } from "./PanelAppearance";
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: "primary" | "secondary";
+    size?: "default" | "field";
     loading?: boolean;
     leftIcon?: React.ReactNode;
     rightIcon?: React.ReactNode;
@@ -13,6 +13,7 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 export default function Button({
                                    children,
                                    variant = "primary",
+                                   size = "default",
                                    loading = false,
                                    leftIcon,
                                    rightIcon,
@@ -26,7 +27,6 @@ export default function Button({
             {rightIcon && <span className="inline-flex shrink-0 items-center justify-center text-base panel-type-base leading-none">{rightIcon}</span>}
         </span>
     ) : children;
-    const panel = usePanelAppearance();
     const params = useParams<{ slug?: string | string[] }>();
     const pathname = usePathname();
     const routeSlug = params?.slug;
@@ -95,10 +95,10 @@ export default function Button({
         effectiveClassTokens.some((token) => /^!?bg-(?!transparent$)/.test(token));
 
     const base = [
-        panel ? "min-h-[42px]" : "min-h-10",
+        size === "field" ? "min-h-11" : "min-h-10",
         "inline-flex cursor-pointer items-center justify-center rounded-[8px] border panel-control-border border-[#e2e5e9] font-[inherit] text-[13px] font-medium leading-5 shadow-none transition-[background-color,border-color,color] duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-[0.48]",
         hasContextualHorizontalPadding ? "" : "px-[14px]",
-        hasContextualVerticalPadding ? "" : panel ? "py-[10px]" : "py-[9px]",
+        hasContextualVerticalPadding ? "" : size === "field" ? "py-[11px]" : "py-[9px]",
     ].join(" ");
 
     const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
