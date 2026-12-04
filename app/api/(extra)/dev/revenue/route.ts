@@ -13,7 +13,7 @@ const PAGE_SIZE = 10;
 
 // Every confirmed Plus payment, with its sequence within the subscription.
 const confirmedPurchases = `
-    WITH paid AS (
+    WITH RECURSIVE paid AS (
         SELECT payment.id::text AS id,
             addon.id AS addon_id,
             addon.restaurant_id::text AS restaurant_id,
@@ -50,6 +50,9 @@ type SummaryRow = {
     card30: number | string;
     card_gross30: number | string;
     other30: number | string;
+    new_month: number | string;
+    renewal_opportunities: number | string;
+    renewed_opportunities: number | string;
 };
 type PurchaseRow = {
     id: string;
@@ -82,7 +85,45 @@ export async function GET(request: Request) {
         }
         const page = Number(pageParam);
         const [summaryResult, purchasesResult] = await Promise.all([
-            query<SummaryRow>(`${confirmedPurchases}
+            query<SummaryRow>(`${confirmedPurchases},
+                payment_cycles AS (
+                    SELECT paid.*, payment.due_date, addon.current_period_ends_at,
+                        LEAD(paid.paid_at) OVER (PARTITION BY paid.addon_id ORDER BY paid.purchase_rank) AS next_paid_at,
+                        CASE WHEN payment.asaas_payment_id LIKE 'pay_%' AND payment.due_date IS NOT NULL
+                            THEN payment.due_date::timestamp AT TIME ZONE 'UTC' + INTERVAL '1 month'
+                            ELSE NULL END AS asaas_end
+                    FROM paid
+                    JOIN restaurant_addon_payments payment ON payment.id::text = paid.id
+                    JOIN restaurant_addons addon ON addon.id = paid.addon_id
+                ), periods AS (
+                    SELECT addon_id, purchase_rank, next_paid_at,
+                        COALESCE(asaas_end, paid_at + INTERVAL '1 month 1 day') AS period_end
+                    FROM payment_cycles WHERE purchase_rank = 1
+                    UNION ALL
+                    SELECT p.addon_id, p.purchase_rank, p.next_paid_at,
+                        CASE WHEN p.asaas_end IS NOT NULL THEN GREATEST(previous.period_end, p.asaas_end)
+                             WHEN p.paid_at < previous.period_end THEN previous.period_end + INTERVAL '30 days'
+                             ELSE p.paid_at + INTERVAL '1 month 1 day' END
+                    FROM periods previous
+                    JOIN payment_cycles p ON p.addon_id = previous.addon_id AND p.purchase_rank = previous.purchase_rank + 1
+                ), renewal_opportunities AS (
+                    SELECT periods.next_paid_at,
+                        CASE WHEN periods.next_paid_at IS NULL
+                            THEN COALESCE(payment_cycles.current_period_ends_at, periods.period_end)
+                            ELSE periods.period_end END AS expires_at
+                    FROM periods
+                    JOIN payment_cycles USING (addon_id, purchase_rank)
+                ), first_customers AS (
+                    SELECT MIN(CASE WHEN paid.asaas_end IS NOT NULL AND (paid.paid_at AT TIME ZONE 'UTC')::time = TIME '00:00'
+                        THEN (paid.paid_at AT TIME ZONE 'UTC')::date
+                        ELSE (paid.paid_at AT TIME ZONE 'America/Sao_Paulo')::date END) AS first_paid_date
+                    FROM payment_cycles paid JOIN restaurants r ON r.id::text = paid.restaurant_id
+                    GROUP BY COALESCE(r.user_id, r.id)
+                ), renewal_totals AS (
+                    SELECT COUNT(*) FILTER (WHERE expires_at <= NOW())::int AS opportunities,
+                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND next_paid_at <= expires_at)::int AS renewed
+                    FROM renewal_opportunities
+                )
                 SELECT
                     COUNT(*) FILTER (WHERE paid_at >= NOW() - INTERVAL '30 days')::int AS purchases30,
                     COUNT(*) FILTER (WHERE paid_at >= NOW() - INTERVAL '30 days' AND purchase_rank = 1)::int AS new30,
@@ -92,7 +133,10 @@ export async function GET(request: Request) {
                     COALESCE(SUM(amount_cents) FILTER (WHERE paid_at >= NOW() - INTERVAL '30 days' AND method = 'Pix'), 0)::bigint AS pix_gross30,
                     COUNT(*) FILTER (WHERE paid_at >= NOW() - INTERVAL '30 days' AND method = 'Cartão')::int AS card30,
                     COALESCE(SUM(amount_cents) FILTER (WHERE paid_at >= NOW() - INTERVAL '30 days' AND method = 'Cartão'), 0)::bigint AS card_gross30,
-                    COUNT(*) FILTER (WHERE paid_at >= NOW() - INTERVAL '30 days' AND method = 'Outro')::int AS other30
+                    COUNT(*) FILTER (WHERE paid_at >= NOW() - INTERVAL '30 days' AND method = 'Outro')::int AS other30,
+                    (SELECT COUNT(*) FROM first_customers WHERE first_paid_date >= date_trunc('month', NOW() AT TIME ZONE 'America/Sao_Paulo')::date AND first_paid_date <= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date)::int AS new_month,
+                    (SELECT opportunities FROM renewal_totals) AS renewal_opportunities,
+                    (SELECT renewed FROM renewal_totals) AS renewed_opportunities
                 FROM paid
             `),
             query<PurchaseRow>(`${confirmedPurchases},
@@ -159,6 +203,9 @@ export async function GET(request: Request) {
                 card30: Number(summary?.card30 || 0),
                 cardGross30: Number(summary?.card_gross30 || 0),
                 other30: Number(summary?.other30 || 0),
+                newMonth: Number(summary?.new_month || 0),
+                renewalOpportunities: Number(summary?.renewal_opportunities || 0),
+                renewedOpportunities: Number(summary?.renewed_opportunities || 0),
             },
             purchases: {
                 rows: purchasesResult.rows.map(row => ({

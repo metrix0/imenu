@@ -45,6 +45,9 @@ type RevenueData = {
         card30: number;
         cardGross30: number;
         other30: number;
+        newMonth: number;
+        renewalOpportunities: number;
+        renewedOpportunities: number;
     };
     purchases: PageData<Purchase> & { purchaseTotal: number };
 };
@@ -96,7 +99,7 @@ export default function RevenueSection() {
     return <div className="space-y-6">
         {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         {data && <>
-            <dl className={styles.metricStrip} aria-label="Receita iMenu Plus nos últimos 30 dias">
+            <dl className={styles.metricStrip} aria-label="Indicadores de receita iMenu Plus">
                 <div>
                     <dt>Pagamentos Plus</dt>
                     <dd className="tabular-nums">{formatCount(data.summary.purchases30)}</dd>
@@ -108,14 +111,14 @@ export default function RevenueSection() {
                     <p>Todos os pagamentos confirmados · 30 dias</p>
                 </div>
                 <div>
-                    <dt>Pix</dt>
-                    <dd className="tabular-nums">{formatCurrencyFromCents(data.summary.pixGross30)}</dd>
-                    <p>{formatCount(data.summary.pix30)} compras · {share(data.summary.pixGross30, data.summary.gross30)} da receita</p>
+                    <dt>Novos clientes neste mês</dt>
+                    <dd className="tabular-nums">{formatCount(data.summary.newMonth)}</dd>
+                    <p>Primeira compra Plus · mês atual</p>
                 </div>
                 <div>
-                    <dt>Cartão</dt>
-                    <dd className="tabular-nums">{formatCurrencyFromCents(data.summary.cardGross30)}</dd>
-                    <p>{formatCount(data.summary.card30)} compras · {share(data.summary.cardGross30, data.summary.gross30)} da receita</p>
+                    <dt>Churn</dt>
+                    <dd className="tabular-nums">{data.summary.renewalOpportunities ? share(data.summary.renewalOpportunities - data.summary.renewedOpportunities, data.summary.renewalOpportunities) : "—"}</dd>
+                    <p>{formatCount(data.summary.renewedOpportunities)} de {formatCount(data.summary.renewalOpportunities)} renovações possíveis · histórico</p>
                 </div>
             </dl>
             <section className={`${styles.tableSection} ${styles.revenueTable}`}>
