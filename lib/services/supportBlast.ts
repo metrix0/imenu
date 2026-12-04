@@ -2,7 +2,7 @@ import { automationPhones, resolveAutomationRecipient, type AutomationContact } 
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { randomUUID } from "node:crypto";
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutRecoveryCampaignId, getCheckoutRecoveryCandidates, getFreeCheckoutRestaurants, isCheckoutRecoveryEnabled, isCheckoutRecoveryReady, type CheckoutRecoveryCandidate } from "@/lib/dev/plusCheckoutRecovery";
-import { SALES_POTENTIAL_BLAST_MESSAGE, buildSalesPotentialBlastMessage, getSalesPotentialBlastCandidates, meetsSalesPotentialBlastMinimum, ANALYSIS_OUTREACH_MESSAGE, alertAnalysisOutreachBlocked, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
+import { SALES_POTENTIAL_BLAST_MESSAGE, buildSalesPotentialBlastMessage, getSalesPotentialBlastCandidates, meetsSalesPotentialBlastMinimum, ANALYSIS_OUTREACH_MESSAGE, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES, PLUS_CHURN_MESSAGES, ABANDONED_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { getPlusChurnRecoveryCandidates } from "@/lib/dev/plusChurn";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
@@ -428,7 +428,6 @@ async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, 
     if (isAnalysisOutreach) {
         const [candidate] = isAnalysisOutreachEnabled() ? await getAnalysisOutreachCandidates(item.campaign_id) : [];
         if (candidate && !meetsAnalysisOutreachMinimum(candidate.potential)) {
-            await alertAnalysisOutreachBlocked(candidate);
             await finishRecipient(item.id, "skipped_reactivated", "Potencial abaixo do mínimo ou indisponível.");
             return "skipped";
         }
@@ -728,7 +727,6 @@ async function queueAnalysisOutreach() {
     const candidates = await getAnalysisOutreachCandidates();
     for (const candidate of candidates) {
         if (!meetsAnalysisOutreachMinimum(candidate.potential)) {
-            await alertAnalysisOutreachBlocked(candidate);
             continue;
         }
         const phone = automationPhones(candidate)[0];
