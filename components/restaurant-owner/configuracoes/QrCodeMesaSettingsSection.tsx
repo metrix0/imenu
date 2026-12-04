@@ -170,8 +170,7 @@ function planLabel(addon: Addon | null): string {
     return formatMoney(addon.price_cents);
 }
 
-function PaymentHistory({ count, inPlans, children }: {
-    count: number;
+function PaymentHistory({ inPlans, children }: {
     inPlans: boolean;
     children: ReactNode;
 }) {
@@ -179,11 +178,6 @@ function PaymentHistory({ count, inPlans, children }: {
         <section className={inPlans ? "plans-payment-history" : "pt-5"}>
             <div className={`${inPlans ? "plans-payment-history-heading " : ""}flex items-center justify-between gap-3 font-semibold panel-weight-medium text-gray-900 panel-text-primary`}>
                 <h4 className="text-sm panel-type-sm font-medium">Histórico de pagamentos</h4>
-                {inPlans && (
-                    <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                        {count} {count === 1 ? "cobrança" : "cobranças"}
-                    </span>
-                )}
             </div>
             {children}
         </section>
@@ -628,7 +622,7 @@ export default function QrCodeMesaSettingsSection({
                                         </div>
                                     </div>
 
-                                    <PaymentHistory count={item.payments.length} inPlans={presentation === "plans"}>
+                                    <PaymentHistory inPlans={presentation === "plans"}>
                                         {item.payments.length ? (
                                             <div className="mt-4 overflow-x-auto rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard">
                                                 <table className="w-full min-w-[620px] text-left text-sm panel-type-sm">

@@ -157,7 +157,7 @@ test("prepaid Plus separates renewal price from a cancelled, unpaid Pix charge",
     expect(html).toContain("04/12/2026 às 23:59");
     expect(html).not.toContain("16/10/2026 às");
     expect(html).toContain("16/10/2026");
-    expect(html).toContain("1 cobrança");
+    expect(html).not.toContain("1 cobrança");
     expect(html).toMatch(/data-variant="neutral"[^>]*>Cancelado<\/span>/);
     expect(html).not.toContain("CANCELLED");
     expect(html).toMatch(/data-variant="success"[^>]*>Ativo<\/span>/);
@@ -232,5 +232,6 @@ test("confirmed Plus receipts remain downloadable after expiry, never for unpaid
         ],
     }] });
     expect(html.match(/Baixar recibo/g)).toHaveLength(1);
+    expect(html).not.toContain("4 cobranças");
     expect(html).toContain("https://example.com/invoice");
 });
