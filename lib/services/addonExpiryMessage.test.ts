@@ -11,7 +11,7 @@ it.each([
     const { benefits, bonuses } = getIMenuPlusExpiryFeatures();
     expect(benefits).toBe(IA_PLUS_BENEFITS);
     expect(bonuses).toBe(IA_PLUS_BONUSES);
-    expect(benefits.find(({ id }) => id === "assistant")?.title).toBe("Assistente IA");
+    expect(benefits.find(({ id }) => id === "assistant")?.title).toBe("Assistente IA: para Melhorar o Cardápio");
     expect(message).not.toContain("Limites ampliados do Assistente IA");
     for (const item of [...benefits, ...bonuses]) {
         expect(message).toContain(`• ${item.title}`);
