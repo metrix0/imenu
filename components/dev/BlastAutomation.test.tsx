@@ -11,6 +11,9 @@ test("one dropdown shows every distinct message and the correct count", () => {
     expect(html).not.toContain("Fallback");
 });
 test("single and unavailable messages retain their original content and state", () => {
-    expect(renderToStaticMarkup(<BlastMessagePreview row={{ id: "test", message: "Texto único" }} />)).toContain("Mensagem (1)");
+    const html = renderToStaticMarkup(<BlastMessagePreview row={{ id: "test", message: "Texto único" }} />);
+    expect(html).toContain(">Mensagem</summary>");
+    expect(html).not.toContain("Mensagem (1)");
+    expect(html).toContain("Texto único");
     expect(renderToStaticMarkup(<BlastMessagePreview row={{ id: "manual", message: null }} />)).toContain("Definida no envio");
 });

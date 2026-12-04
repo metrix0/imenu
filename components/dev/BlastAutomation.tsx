@@ -32,7 +32,7 @@ export function BlastMessagePreview({ row }: { row: Pick<Automation, "id" | "mes
     const unique = variants.filter((variant, index) => variants.findIndex(item => item.message === variant.message) === index);
     if (!unique.length) return <span className="text-xs text-gray-600">{row.id === "manual" ? "Definida no envio" : row.id === "followup" ? "Gerada pela IA" : "Sem histórico disponível"}</span>;
     return <details>
-        <summary className="cursor-pointer whitespace-nowrap text-xs font-medium text-gray-600">{unique.length === 1 ? "Mensagem (1)" : `Mensagens (${unique.length})`}</summary>
+        <summary className="cursor-pointer whitespace-nowrap text-xs font-medium text-gray-600">{unique.length === 1 ? "Mensagem" : `Mensagens (${unique.length})`}</summary>
         <div className="mt-2 min-w-[180px] space-y-3">
             {unique.map((variant, index) => <div key={index} className={index > 0 ? "border-t border-gray-200 pt-3" : ""}>
                 {unique.length > 1 && <p className="mb-1 text-xs font-semibold text-gray-700">{variant.label || `Mensagem ${index + 1}`}</p>}
