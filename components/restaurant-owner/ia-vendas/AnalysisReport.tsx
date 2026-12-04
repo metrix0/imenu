@@ -21,8 +21,8 @@ const analysisDate = (value: string) => new Date(value).toLocaleDateString("pt-B
 function analysisLabel(analysis: Data) {
   const date = analysis.finished_at || analysis.created_at || analysis.result?.report?.generated_at;
   const count = analysis.result?.report?.sales_snapshot?.orders;
-  const orders = typeof count === "number" ? `${count.toLocaleString("pt-BR")} pedidos` : "Base não registrada";
-  return `${date && Number.isFinite(Date.parse(date)) ? analysisDate(date) : "Data não registrada"} · ${orders}`;
+  const dateLabel = date && Number.isFinite(Date.parse(date)) ? analysisDate(date) : "Data não registrada";
+  return typeof count === "number" ? `${dateLabel} · ${count.toLocaleString("pt-BR")} pedidos` : dateLabel;
 }
 
 export default function AnalysisReport({
@@ -251,28 +251,24 @@ export default function AnalysisReport({
       const applyIds = rawIds.split(",").filter(Boolean);
       onUpgrade?.(applyIds.length ? applyIds : undefined);
     } : undefined}>
-      <header className="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-end gap-4 mb-8">
+      <header className="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-8">
         <div>
           <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">Análise de vendas</h1>
           <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
         </div>
-        <div className="panel-page-actions flex flex-wrap items-center gap-2 sm:gap-3">
-          {!locked && <div className="flex flex-col items-start gap-1">
-            <span className="text-xs panel-type-xs panel-text-secondary">Análise automática a cada mês.</span>
-            <Button variant="secondary" type="button" disabled={disabled || !requestable || coolingDown || pendingAnalysis} onClick={onRequest}>
+        <div className="panel-page-actions flex w-full min-w-0 flex-wrap items-center gap-2 sm:gap-3 xl:w-auto">
+          <div className="min-w-0 flex-1 sm:flex-none sm:w-[230px]">
+            <Dropdown aria-label="Histórico de análises" value={selected.id} disabled={disabled}
+              onChange={(e) => onSelect(e.target.value)} options={(analyses.length ? analyses : [selected]).map(a => ({
+                value: a.id, label: analysisLabel(a),
+              }))} />
+          </div>
+          {!locked && <Tooltip text={!pendingAnalysis && coolingDown ? `Disponível em ${analysisDate(new Date(cooldownUntil).toISOString())}` : ""} showOnClick>
+            <Button variant="secondary" type="button" className="whitespace-nowrap" disabled={disabled || !requestable || coolingDown || pendingAnalysis}
+              title={!pendingAnalysis && coolingDown ? `Disponível em ${analysisDate(new Date(cooldownUntil).toISOString())}` : undefined} onClick={onRequest}>
               {pendingAnalysis ? "Análise em andamento..." : "Solicitar nova análise"}
             </Button>
-            {!pendingAnalysis && coolingDown && <span className="text-xs panel-type-xs panel-text-secondary">Disponível em {analysisDate(new Date(cooldownUntil).toISOString())}</span>}
-          </div>}
-          {analyses.length > 1 ? <div className="w-full max-w-[290px] sm:w-[290px]">
-            <Dropdown aria-label="Histórico de análises" value={selected?.id || ""} disabled={disabled}
-              onChange={(e) => onSelect(e.target.value)} options={[
-                { value: "", label: "Visão atual" },
-                ...analyses.map((a, i) => ({ value: a.id,
-                  label: (i === 0 ? "Mais recente · " : "") + analysisLabel(a) + (a.status !== "completed" ? " · Não concluída" : ""),
-                })),
-              ]} />
-          </div> : <span className="text-sm panel-type-sm panel-text-secondary" aria-label="Data e pedidos da análise">{analysisLabel(selected)}</span>}
+          </Tooltip>}
           <Button variant="secondary" aria-label="Histórico de ações" title="Histórico de ações" onClick={onHistory}><History size={16} /></Button>
         </div>
       </header>
