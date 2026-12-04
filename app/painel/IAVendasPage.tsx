@@ -89,15 +89,23 @@ export default function SalesPage() {
     [attachments, setAttachments] = useState<Data[]>([]),
     [uploading, setUploading] = useState(false),
     [localError, setLocalError] = useState(""),
-    [modal, setModal] = useState<
-      "batch" | "history" | "instructions" | "rename" | "buy_tokens" | null
-    >(null),
+    [{ modal, renderedModal }, setModalState] = useState<{
+      modal: "batch" | "history" | "instructions" | "rename" | "buy_tokens" | null;
+      renderedModal: "batch" | "history" | "instructions" | "rename" | null;
+    }>({ modal: null, renderedModal: null }),
     [renameConversationId, setRenameConversationId] = useState(""),
     [renameTitle, setRenameTitle] = useState(""),
     [instructions, setInstructions] = useState(""),
     [batchIds, setBatchIds] = useState<string[]>([]),
     [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]),
     [newConversation, setNewConversation] = useState(false);
+  // Keep the dialog content and dimensions stable until Modal finishes its exit animation.
+  const setModal = useCallback((next: typeof modal) => {
+    setModalState((previous) => ({
+      modal: next,
+      renderedModal: next && next !== "buy_tokens" ? next : previous.renderedModal,
+    }));
+  }, []);
   const plus = useRestaurantPlus(restaurant);
   const analysisExposureRef = usePlusExposure("sales_section", isAnalysisRoute);
   const chatScroll = useRef<HTMLDivElement>(null),
@@ -1206,13 +1214,13 @@ export default function SalesPage() {
         onClose={() => {
           if (!sales.acting) setModal(null);
         }}
-        height={modal === "rename" || (modal === "history" && !sales.actions.length) ? 260 : "80dvh"}
-        className={modal === "rename" || (modal === "history" && !sales.actions.length) ? "!max-w-md" : ""}
+        height={renderedModal === "rename" || (renderedModal === "history" && !sales.actions.length) ? 260 : "80dvh"}
+        className={renderedModal === "rename" || (renderedModal === "history" && !sales.actions.length) ? "!max-w-md" : ""}
         showCloseButton
       >
         <div className="p-5 md:p-6">
 
-          {modal === "rename" && (
+          {renderedModal === "rename" && (
             <>
               <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">Renomear conversa</h2>
               <form
@@ -1257,7 +1265,7 @@ export default function SalesPage() {
               </form>
             </>
           )}
-          {modal === "batch" && (
+          {renderedModal === "batch" && (
             <>
               <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
                 Revisar todas as mudanças
@@ -1319,7 +1327,7 @@ export default function SalesPage() {
               </Tooltip>
             </>
           )}
-          {modal === "history" && (
+          {renderedModal === "history" && (
             <>
               <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
                 Histórico de ações da IA
@@ -1357,7 +1365,7 @@ export default function SalesPage() {
               )}
             </>
           )}
-          {modal === "instructions" && (
+          {renderedModal === "instructions" && (
             <>
               <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">Contexto do restaurante</h2>
               <p className="my-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">
