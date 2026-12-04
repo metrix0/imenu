@@ -32,7 +32,7 @@ import AddressForm, { saveRestaurantAddress, saveRestaurantSmallCityMode, SmallC
 import StoreWhatsappField, { ResponsiblePhoneField } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import type { AddressData } from "@/lib/types/types";
-import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle } from "lucide-react";
+import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert } from "lucide-react";
 
 type Restaurant = {
     id: string;
@@ -58,6 +58,7 @@ const AUTO_ACCEPT_WARNING = "Pedidos podem ser aceitos mesmo quando a loja não 
 const SETTINGS_SECTIONS = {
     modos: { label: "Modos", icon: LucideSettings },
     pedidos: { label: "Pedidos", icon: LucideReceipt },
+    conta: { label: "Ações sensíveis da conta", icon: LucideTriangleAlert },
 };
 
 function SettingsSection({ id, children }: { id: keyof typeof SETTINGS_SECTIONS; children: ReactNode }) {
@@ -877,10 +878,10 @@ export default function ConfiguracoesPage() {
                 onClose={() => { if (!isPausing) setPauseModalOpen(false); }}
                 onConfirm={() => void handlePauseAccount()}
                 title={restaurant?.paused_at ? "Reativar conta?" : "Pausar conta?"}
-                description={restaurant?.paused_at ? "Seu cardápio voltará a ficar disponível e os recursos que estavam ativos serão retomados." : "Seu cardápio ficará oculto, sem novos pedidos, e o robô WhatsApp, as automações e a impressora serão pausados. Seus dados serão preservados. Pausar não cancela a assinatura iMenu Plus."}
+                description={restaurant?.paused_at ? "Seu cardápio voltará a ficar disponível e os recursos que estavam ativos serão retomados." : "Seu cardápio ficará oculto, sem novos pedidos, e o robô WhatsApp, as automações e a impressora serão pausados. Seus dados serão preservados. Para reativar, basta clicar em Loja pausada no painel."}
                 confirmLabel={restaurant?.paused_at ? "Reativar conta" : "Pausar conta"}
                 isLoading={isPausing}
-                variant="neutral"
+                variant={restaurant?.paused_at ? "neutral" : "primary"}
                 confirmTone={restaurant?.paused_at ? "success" : undefined}
             />
             <ConfirmModal
@@ -1194,48 +1195,52 @@ export default function ConfiguracoesPage() {
                         {restaurant && <ResetOrderCountSection restaurantId={restaurant.id} />}
                     </SettingsSection>
 
-                    {restaurant && (
-                        <Card className="border-yellow-200 bg-yellow-50">
-                            <div id="pausar-conta" className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                                <div>
-                                    <h3 className="mb-2 text-lg panel-type-lg font-medium text-yellow-800">
-                                        {restaurant.paused_at ? "Conta pausada" : "Pausar conta"}
-                                    </h3>
-                                    <p className="text-sm panel-type-sm text-yellow-800">
-                                        Oculte seu cardápio, suspenda novos pedidos, o robô WhatsApp, as automações e a impressora, sem apagar seus dados. Você pode reativar a qualquer momento. Isso não cancela sua assinatura iMenu Plus.
-                                    </p>
-                                </div>
-                                <Button variant="secondary" className="shrink-0 border-yellow-400 bg-yellow-300 text-yellow-950 hover:bg-yellow-400" onClick={() => setPauseModalOpen(true)}>
-                                    <PanelIcon icon={restaurant.paused_at ? LucidePlayCircle : LucidePauseCircle} className="mr-2" />
-                                    {restaurant.paused_at ? "Reativar conta" : "Pausar conta"}
-                                </Button>
-                            </div>
-                        </Card>
-                    )}
-                    <Card className="border-red-200 bg-red-50/30">
-                            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                                <div>
-                                    <h3 className="mb-2 text-lg panel-type-lg font-medium text-red-700">
-                                        Deletar Conta
-                                    </h3>
-                                    <p className="text-sm panel-type-sm text-red-600/70">
-                                        Ação irreversível. Todos os seus dados serão
-                                        apagados.
-                                    </p>
-                                </div>
-                                <Button
-                                    variant="secondary"
-                                    className="shrink-0 bg-red-600 text-white hover:bg-red-700"
-                                    onClick={() => setDeleteModalOpen(true)}
-                                >
-                                    <PanelIcon
-                                        icon={LucideTrash2}
-                                        className="mr-2"
-                                    />
-                                    Deletar Conta
-                                </Button>
-                            </div>
-                        </Card>
+                    <div className="mt-4 border-t border-gray-200 panel-border-standard pt-6">
+                        <SettingsSection id="conta">
+                            {restaurant && (
+                                <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                                    <div id="pausar-conta" className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                                        <div>
+                                            <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                                                {restaurant.paused_at ? "Conta pausada" : "Pausar conta"}
+                                            </h3>
+                                            <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                                                Oculte seu cardápio, suspenda novos pedidos, o robô WhatsApp, as automações e a impressora, sem apagar seus dados. Para reativar, basta clicar em Loja pausada no painel ou em Reativar conta aqui.
+                                            </p>
+                                        </div>
+                                        <Button variant="secondary" className="shrink-0 gap-2 sm:min-w-36 !border-yellow-200 bg-white text-yellow-800 hover:bg-yellow-50 hover:!border-yellow-300" onClick={() => setPauseModalOpen(true)}>
+                                            <PanelIcon icon={restaurant.paused_at ? LucidePlayCircle : LucidePauseCircle} className="shrink-0" />
+                                            {restaurant.paused_at ? "Reativar conta" : "Pausar conta"}
+                                        </Button>
+                                    </div>
+                                </Card>
+                            )}
+                            <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                                        <div>
+                                            <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                                                Deletar Conta
+                                            </h3>
+                                            <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                                                Ação irreversível. Todos os seus dados serão
+                                                apagados.
+                                            </p>
+                                        </div>
+                                        <Button
+                                            variant="secondary"
+                                            className="shrink-0 gap-2 sm:min-w-36 !border-red-200 bg-white text-red-700 hover:bg-red-50 hover:!border-red-300"
+                                            onClick={() => setDeleteModalOpen(true)}
+                                        >
+                                            <PanelIcon
+                                                icon={LucideTrash2}
+                                                className="shrink-0"
+                                            />
+                                            Deletar Conta
+                                        </Button>
+                                    </div>
+                                </Card>
+                        </SettingsSection>
+                    </div>
                 </div>
             </div>
         </>
