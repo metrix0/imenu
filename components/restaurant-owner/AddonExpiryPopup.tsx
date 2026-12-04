@@ -13,7 +13,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { getIMenuPlusExpiryFeatures } from "@/lib/addons/products";
 import Image from "next/image";
-import { TriangleAlert } from "lucide-react";
+import { ArrowRight, TriangleAlert } from "lucide-react";
 
 type ExpiringAddonNotice = {
     addonId: string;
@@ -153,78 +153,84 @@ export default function AddonExpiryPopup() {
 
     return (
         <Modal
-            height={700}
+            height={720}
             open={popup.open}
             onClose={close}
-            className="max-w-lg !overflow-hidden"
+            className="!max-w-[640px] !overflow-hidden"
             bodyClassName="flex min-h-0 flex-1 flex-col !h-auto !overflow-hidden"
             showCloseButton
         >
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-3 pt-5 text-center sm:px-7">
-                {hasPlus ? (
-                    <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" width={140} height={42} className="mx-auto h-8 w-auto object-contain" />
-                ) : (
-                    <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-brand/10 text-brand panel-accent">
-                        <PanelIcon icon={TriangleAlert} className="text-xl" aria-hidden="true" />
-                    </div>
-                )}
-                <h2 className="mt-3 !pr-0 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                    {single
-                        ? `Seu ${notices[0]?.productName} vence hoje`
-                        : `${notices.length} adicionais vencem hoje`}
-                </h2>
-                <p className="mt-2 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
-                    {canceledCard && !prepaidPix
-                        ? "Sua assinatura foi cancelada. Renove hoje para manter seu acesso."
-                        : "O Pix não renova automaticamente. Renove hoje para manter seu acesso."}
-                </p>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                <header className="bg-gradient-to-br from-[#fff1ea] to-white px-6 pb-6 pt-7 sm:px-8 sm:pt-8">
+                    {hasPlus ? (
+                        <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" width={140} height={42} className="mb-5 h-7 w-auto object-contain" />
+                    ) : (
+                        <div className="mb-4 flex size-10 items-center justify-center rounded-full bg-brand/10 text-brand panel-accent">
+                            <PanelIcon icon={TriangleAlert} className="text-xl" aria-hidden="true" />
+                        </div>
+                    )}
+                    <h2 className="!pr-0 text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary">
+                        {single
+                            ? `Seu ${notices[0]?.productName} vence hoje`
+                            : `${notices.length} adicionais vencem hoje`}
+                    </h2>
+                    <p className="mt-2 max-w-md text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
+                        {canceledCard && !prepaidPix
+                            ? "Sua assinatura foi cancelada. Renove para continuar usando seus recursos."
+                            : "O Pix não renova automaticamente. Renove hoje para manter seus benefícios."}
+                    </p>
+                </header>
 
                 {!single && (
-                    <div className="mt-4 space-y-2 rounded-xl panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-gray-50 panel-bg-canvas p-3 text-left">
+                    <div className="space-y-2 px-6 pt-5 sm:px-8">
                         {notices.map((notice) => (
-                            <div key={notice.addonId} className="text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
+                            <p key={notice.addonId} className="text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
                                 {notice.productName}
-                            </div>
+                            </p>
                         ))}
                     </div>
                 )}
 
                 {hasPlus && (
-                    <section className="mt-3 rounded-[10px] border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-3 text-left" aria-label="Benefícios do Plus que serão perdidos">
-                        <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                    <section className="px-6 pb-6 pt-2 sm:px-8" aria-label="Benefícios do Plus que serão perdidos">
+                        <h3 className="mb-5 text-base panel-type-base font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Sem renovar, você perde:
                         </h3>
-                        <ul className="mt-2 space-y-1 text-sm panel-type-sm text-gray-700 panel-text-primary">
-                            {benefits.map(({ id, title, icon: Icon }) => (
-                                <li key={id} className="flex items-start gap-2">
-                                    <Icon size={16} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
-                                    <span>{title}</span>
-                                </li>
-                            ))}
-                        </ul>
-                        <p className="mt-2 border-t border-gray-200 panel-border-standard pt-2 text-xs panel-type-xs font-semibold text-gray-600 panel-text-secondary">
-                            +{bonuses.length} bônus
-                        </p>
-                        <ul className="mt-1 grid grid-cols-1 gap-x-3 gap-y-1 text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary min-[420px]:grid-cols-2">
-                            {bonuses.map(({ id, title }) => (
-                                <li key={id} className="flex items-start gap-2">
-                                    <span className="text-brand panel-accent" aria-hidden="true">•</span>
-                                    <span>{title}</span>
-                                </li>
-                            ))}
-                        </ul>
+                        <div className="grid gap-5 sm:grid-cols-2 sm:gap-7">
+                            <div>
+                                <p className="mb-3 text-xs panel-type-xs font-semibold text-gray-500 panel-text-secondary">Recursos principais</p>
+                                <ul className="grid gap-3 text-sm panel-type-sm leading-5 text-gray-800 panel-text-primary">
+                                    {benefits.map(({ id, title, icon: Icon }) => (
+                                        <li key={id} className="flex items-start gap-3">
+                                            <Icon size={18} strokeWidth={1.8} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
+                                            <span>{title}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                            <div className="border-t border-gray-200 panel-border-standard pt-4 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+                                <p className="mb-3 text-xs panel-type-xs font-semibold text-gray-500 panel-text-secondary">Bônus inclusos</p>
+                                <ul className="grid gap-3 text-sm panel-type-sm leading-5 text-gray-800 panel-text-primary">
+                                    {bonuses.map(({ id, title, icon: Icon }) => (
+                                        <li key={id} className="flex items-start gap-3">
+                                            <Icon size={18} strokeWidth={1.8} className="mt-0.5 shrink-0 text-gray-500 panel-text-secondary" aria-hidden="true" />
+                                            <span>{title}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </div>
                     </section>
                 )}
-
             </div>
-            <div className="flex shrink-0 flex-col gap-2 border-t border-gray-100 panel-border-standard bg-white px-5 py-3 sm:flex-row-reverse sm:px-7">
-                <Button type="button" className="w-full sm:flex-1" onClick={renew}>
-                    {hasPlus ? "Renovar iMenu Plus" : "Gerenciar pagamentos"}
-                </Button>
-                <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={close}>
+            <footer className="flex shrink-0 flex-col gap-3 border-t border-gray-100 panel-border-standard bg-white px-6 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-8">
+                <Button type="button" variant="secondary" className="order-2 w-full sm:order-1 sm:w-auto sm:min-w-32" onClick={close}>
                     Agora não
                 </Button>
-            </div>
+                <Button type="button" className="order-1 w-full sm:order-2 sm:w-auto sm:min-w-56" onClick={renew} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>
+                    {hasPlus ? "Renovar iMenu Plus" : "Gerenciar pagamentos"}
+                </Button>
+            </footer>
         </Modal>
     );
 }
