@@ -1321,9 +1321,12 @@ export default function SalesPage() {
           )}
           {modal === "history" && (
             <>
-              <h2 className="mb-4 text-xl panel-type-xl font-semibold panel-weight-medium">
-                Histórico desta conversa
+              <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
+                Histórico de ações da IA
               </h2>
+              <p className="mt-1 mb-4 text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                Acompanhe as propostas e as alterações que a IA aplica automaticamente após sua aprovação.
+              </p>
               {sales.actions.length ? (
                 sales.actions.map((a) => (
                   <div key={a.id}>
@@ -1347,10 +1350,9 @@ export default function SalesPage() {
                   </div>
                 ))
               ) : (
-                <div className="flex flex-col items-center gap-2 py-7 text-center">
+                <div className="flex flex-col items-center gap-2 py-5 text-center">
                   <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--panel-background)] text-[var(--panel-muted)]"><History size={24} aria-hidden="true" /></span>
-                  <h3 className="text-base panel-type-base font-semibold panel-weight-medium">Nenhuma alteração ainda</h3>
-                  <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">As propostas e mudanças aparecerão aqui.</p>
+                  <h3 className="text-base panel-type-base font-semibold panel-weight-medium">Nenhuma ação registrada</h3>
                 </div>
               )}
             </>
