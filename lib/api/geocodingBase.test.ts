@@ -231,7 +231,7 @@ it("bounds CEP lookups used by neighborhood delivery too", async () => {
     jest.useFakeTimers();
     providers(() => new Promise<Response>(() => {}));
     const result = fetchAddressByCEP("12760142");
-    await jest.advanceTimersByTimeAsync(8000);
+    await jest.advanceTimersByTimeAsync(12000);
     expect(await result).toBeNull();
 });
 
@@ -409,10 +409,49 @@ describe("CEP lookup fallback — Primicias Forno & Afeto", () => {
         expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 
-    it("falls back from a real BrasilAPI 404 to ArcGIS and the local IBGE route", async () => {
+    const via = { cep: "07179-487", localidade: "Guarulhos", uf: "SP", logradouro: local.street, bairro: local.neighborhood };
+
+    it("uses ViaCEP after BrasilAPI fails, without ArcGIS or IBGE", async () => {
+        providers(url => url.hostname === "viacep.com.br" ? reply(via) : reply({}, false));
+        const lookup = jest.fn();
+        expect(await fetchAddressByCEP("07179-487", lookup)).toEqual(expected);
+        expect(lookup).not.toHaveBeenCalled();
+        expect((global.fetch as jest.Mock).mock.calls.map(([url]) => new URL(String(url)).hostname))
+            .toEqual(["brasilapi.com.br", "viacep.com.br"]);
+    });
+
+    it("preserves verified citywide CEPs and does not invent street or neighborhood", async () => {
+        providers(url => url.hostname === "viacep.com.br" ? reply({
+            cep: "12345-000", localidade: "Guarulhos", uf: "SP", logradouro: "", bairro: "",
+        }) : reply({}, false));
+        expect(await fetchAddressByCEP("12345000")).toEqual({
+            cep: "12345000", city: "Guarulhos", state: "SP", street: "", neighborhood: "",
+            latitude: null, longitude: null,
+        });
+    });
+
+    it.each([{ erro: true }, { erro: "true" }, { cep: "00000-000" }, { uf: "XX" }, { localidade: "" }, { logradouro: null }])
+    ("rejects invalid ViaCEP results %j and retains ArcGIS + IBGE fallback", async overrides => {
+        providers(url => url.hostname === "viacep.com.br" ? reply({...via,...overrides}) :
+            url.hostname.includes("arcgis.com") ? reply({ candidates: [postal] }) : reply({}, false));
+        const lookup = jest.fn().mockResolvedValue(local);
+        expect(await fetchAddressByCEP("07179487", lookup)).toEqual(expected);
+        expect(lookup).toHaveBeenCalledWith("Guarulhos", "SP", "07179487");
+    });
+
+    it("falls back after a hung ViaCEP response", async () => {
+        jest.useFakeTimers();
+        providers(url => url.hostname === "viacep.com.br" ? new Promise<Response>(() => {}) :
+            url.hostname.includes("arcgis.com") ? reply({ candidates: [postal] }) : reply({}, false));
+        const result = fetchAddressByCEP("07179487", async () => local);
+        await jest.advanceTimersByTimeAsync(4000);
+        expect(await result).toEqual(expected);
+    });
+
+    it("falls back from BrasilAPI and ViaCEP failures to ArcGIS and the local IBGE route", async () => {
         global.fetch = jest.fn(async input => {
             const url = new URL(String(input), "https://imenuapp.com.br");
-            if (url.hostname === "brasilapi.com.br") return reply({}, false);
+            if (url.hostname === "brasilapi.com.br" || url.hostname === "viacep.com.br") return reply({}, false);
             if (url.hostname.includes("arcgis.com")) return reply({ candidates: [postal] });
             expect(url.pathname).toBe("/api/checkout/geocode-ibge");
             expect(Object.fromEntries(url.searchParams)).toEqual({ city: "Guarulhos", uf: "SP", cep: "07179487" });

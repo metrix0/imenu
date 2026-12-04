@@ -18,6 +18,7 @@ export const INTEGRATIONS = [
     { id: "nominatim", name: "OpenStreetMap", priority: 3 },
     { id: "ibge", name: "IBGE / CNEFE", priority: 1 },
     { id: "brasilapi", name: "BrasilAPI / CEP", priority: 2 },
+    { id: "viacep", name: "ViaCEP / CEP", priority: 2 },
     { id: "ntfy", name: "Ntfy", priority: 2 },
 ] as const;
 
@@ -333,7 +334,7 @@ export async function recordIntegrationProbe(result: ProbeResult) {
             catch { console.error("[AI_FUNCTIONAL_HEALTH] Falha ao consultar incidentes."); }
         }
         // Start the one-hour timer at the first failed probe, even while degraded.
-        const delayedNotification = result.id === "posthog" || result.id === "brasilapi";
+        const delayedNotification = result.id === "posthog" || result.id === "brasilapi" || result.id === "viacep";
         if ((state === "failed" || (delayedNotification && result.state === "failed")) && !functionalOutage) {
             await recordDevAlert({
                 source: result.id,

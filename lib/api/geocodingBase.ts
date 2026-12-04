@@ -52,8 +52,8 @@ async function lookupPostalStreet(city: string, uf: string, cep: string, timeout
 
 /**
  * 1. Busca dados do endereço via CEP. BrasilAPI remains the primary source.
- * If it fails, use an exact ArcGIS postal match to identify the municipality,
- * then resolve the street using the existing IBGE address index when available.
+ * ViaCEP supplies postal address data if BrasilAPI fails. Only then use an
+ * exact ArcGIS postal match and the existing IBGE address index.
  */
 export async function fetchAddressByCEP(
     cep: string,
@@ -73,6 +73,23 @@ export async function fetchAddressByCEP(
                 street: data.street,
                 latitude: null,
                 longitude: null
+            };
+        }
+
+        const via = await requestJson(`https://viacep.com.br/ws/${cleanCep}/json/`);
+        if (via && !via.erro &&
+            typeof via.cep === "string" && via.cep.replace(/\D/g, "") === cleanCep &&
+            typeof via.localidade === "string" && via.localidade.trim() &&
+            states.some(([uf]) => uf === via.uf) &&
+            typeof via.logradouro === "string" && typeof via.bairro === "string") {
+            return {
+                cep: cleanCep,
+                state: via.uf,
+                city: via.localidade.trim(),
+                neighborhood: via.bairro.trim(),
+                street: via.logradouro.trim(),
+                latitude: null,
+                longitude: null,
             };
         }
 
@@ -613,4 +630,3 @@ export function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lo
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
 }
-
