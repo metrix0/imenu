@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import {buildExpiryMessage as buildMessage,CARD_RENEWAL_FAILURE_MESSAGE,type ReminderProducts} from "@/lib/services/addonExpiryMessage";
 import { automationPhones, resolveAutomationRecipient, type AutomationContact } from "@/lib/services/automationRecipient";
 import { query } from "@/lib/database/sql";
+import { expiryUsageSql, getUsedPlusFeatures, type UsageRow } from "@/lib/dev/plusUsage";
 import { sendWahaText } from "@/lib/services/wahaClient";
 
 export const runtime = "nodejs";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 const BUSINESS_TIME_ZONE = "America/Sao_Paulo";
 
 type ExpiringAddonRow = {
+    addon_id: string;
     restaurant_id: string;
     product_key: string;
     reminder_kind: "pix" | "card";
@@ -70,6 +72,7 @@ export async function GET(request: Request) {
         `
         SELECT
             ra.restaurant_id,
+            ra.id::text AS addon_id,
             ra.product_key,
             CASE WHEN ra.payment_provider = 'asaas' THEN 'card' ELSE 'pix' END AS reminder_kind,
             u.raw_user_meta_data->>'phone' AS owner_phone,
@@ -116,16 +119,18 @@ export async function GET(request: Request) {
 
     const grouped = new Map<
         string,
-        { contact: AutomationContact; products: ReminderProducts }
+        { contact: AutomationContact; products: ReminderProducts; addonIds: string[] }
     >();
 
     for (const row of expiring.rows) {
         const current = grouped.get(row.restaurant_id) || {
             contact: { owner_phone: row.owner_phone, store_phone: row.store_phone },
             products: { pix: [], card: [] },
+            addonIds: [],
         };
 
         current.products[row.reminder_kind].push(row.product_key);
+        current.addonIds.push(row.addon_id);
         grouped.set(row.restaurant_id, current);
     }
 
@@ -184,12 +189,14 @@ export async function GET(request: Request) {
             restaurantId, contact: notice.contact,
             dedupeKey: "support:addon-expiry:" + restaurantId + ":" + date,
             message: buildMessage(notice.products),
+            expiry: notice,
         })),
         ...failures.rows.map(row => ({
             restaurantId: row.restaurant_id,
             contact: { owner_phone: row.owner_phone, store_phone: row.store_phone },
             dedupeKey: "support:addon-renewal-failure:" + row.restaurant_id + ":" + row.addon_id + ":" + row.renewal_date,
             message: CARD_RENEWAL_FAILURE_MESSAGE,
+            expiry: null,
         })),
     ];
 
@@ -197,7 +204,7 @@ export async function GET(request: Request) {
     let skipped = 0;
     let failed = 0;
 
-    for (const { restaurantId, contact, dedupeKey, message } of notifications) {
+    for (const { restaurantId, contact, dedupeKey, message: defaultMessage, expiry } of notifications) {
         const phone = automationPhones(contact)[0];
         if (!phone) {
             skipped += 1;
@@ -217,6 +224,18 @@ export async function GET(request: Request) {
         }
 
         try {
+            let message = defaultMessage;
+            if (expiry) {
+                // Reuse the popup adoption calculation, only for newly claimed expiry reminders.
+                // No GMV reads; metric errors must not prevent the renewal notice.
+                try {
+                    const usage = await query<UsageRow>(expiryUsageSql, [restaurantId, expiry.addonIds]);
+                    const used = [...new Set(usage.rows.flatMap(row => getUsedPlusFeatures(row)))];
+                    message = buildMessage(expiry.products, used);
+                } catch (error) {
+                    console.error("[ADDON_EXPIRY_WHATSAPP] Falha ao verificar uso:", error);
+                }
+            }
             await query("UPDATE whatsapp_outbound_messages SET context=$2::jsonb WHERE dedupe_key=$1", [dedupeKey, JSON.stringify({ message, sender: "support" })]);
             const resolved = await resolveAutomationRecipient(sessionName, contact);
             if (!resolved) throw new Error("Número não existe no WhatsApp.");
