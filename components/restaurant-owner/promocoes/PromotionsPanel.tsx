@@ -88,6 +88,7 @@ function BulkEditBar({
                 </div>
             <div className="col-span-2 flex flex-wrap items-center gap-2 lg:col-span-1">
                 <Button
+                    size="field"
                     onClick={() =>
                         items.forEach(item =>
                             onBulkChange({ active: false } as Promotion, item.id)
@@ -100,6 +101,7 @@ function BulkEditBar({
                 </Button>
 
                 <Button
+                    size="field"
                     onClick={apply}
                     disabled={value <= 0}
                     className="text-sm panel-type-sm"

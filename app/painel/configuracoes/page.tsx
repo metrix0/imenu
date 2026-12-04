@@ -170,14 +170,14 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
                 <div className="min-w-0 flex-1">
                     <Input value={url} readOnly aria-label={`Link do cardápio ${label}`} className="min-w-0" />
                 </div>
-                <Button variant="secondary" onClick={() => void onCopy()} className="shrink-0">
+                <Button variant="secondary" size="field" onClick={() => void onCopy()} className="shrink-0">
                     <PanelIcon icon={LucideCopy} className="mr-2" />
                     Copiar link
                 </Button>
-                <Button variant="secondary" onClick={() => window.open(url, "_blank", "noopener,noreferrer")} className="shrink-0">
+                <Button variant="secondary" size="field" onClick={() => window.open(url, "_blank", "noopener,noreferrer")} className="shrink-0">
                     Abrir cardápio
                 </Button>
-                <Button variant="secondary" aria-expanded={showQr} aria-controls={qrId}
+                <Button variant="secondary" size="field" aria-expanded={showQr} aria-controls={qrId}
                     onClick={() => setShowQr((current) => !current)} className="shrink-0">
                     <PanelIcon icon={LucideQrCode} className="mr-2" />
                     QR Code
@@ -953,6 +953,7 @@ export default function ConfiguracoesPage() {
                                         <Button
                                             type="button"
                                             variant="secondary"
+                                            size="field"
                                             className="flex-1 sm:flex-none"
                                             onClick={() => router.push("/painel/configuracoes/atualizando-email")}
                                         >
@@ -961,6 +962,7 @@ export default function ConfiguracoesPage() {
                                         <Button
                                             type="button"
                                             variant="secondary"
+                                            size="field"
                                             className="flex-1 sm:flex-none"
                                             onClick={() => router.push("/painel/configuracoes/nova-senha")}
                                         >

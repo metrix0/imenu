@@ -162,7 +162,7 @@ export default function CouponForm({
                                 locked={true}
                             />
                         </div>
-                        <Button onClick={handleCopy} className="!h-11 px-3" variant="secondary" title="Copiar link" aria-label="Copiar link do cupom">
+                        <Button size="field" onClick={handleCopy} className="px-3" variant="secondary" title="Copiar link" aria-label="Copiar link do cupom">
                             <PanelIcon icon={copied ? LucideCheck : LucideCopy} />
                         </Button>
                     </div>

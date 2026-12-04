@@ -71,8 +71,8 @@ export default function PromotionRow({ item, checked, onToggle, onChange }: {
                         value={{ startDate: startsAt?.slice(0, 10) ?? "", endDate: endsAt?.startsWith("3000-") ? "" : endsAt?.slice(0, 10) ?? "" }}
                         onChange={range => { const start = range.startDate || null; const end = range.endDate || null; setStartsAt(start); setEndsAt(end); commit(type, start, end); }} />
                 </div>
-                <Button variant="secondary" disabled={!item.promotion} aria-label={`Remover promoção de ${item.name}`} title="Remove apenas a promoção; o produto continua no cardápio"
-                    className="col-span-2 !h-11 justify-self-end gap-2 whitespace-nowrap text-gray-600 panel-text-secondary sm:col-span-3 xl:col-span-1 xl:justify-self-auto"
+                <Button variant="secondary" size="field" disabled={!item.promotion} aria-label={`Remover promoção de ${item.name}`} title="Remove apenas a promoção; o produto continua no cardápio"
+                    className="col-span-2 justify-self-end gap-2 whitespace-nowrap text-gray-600 panel-text-secondary sm:col-span-3 xl:col-span-1 xl:justify-self-auto"
                     onClick={() => onChange({ active: false } as Promotion)}><BadgeX size={16} />Remover promoção</Button>
             </div>
         </div>

@@ -789,6 +789,7 @@ export default function RoboWhatsAppPage() {
                                                         </div>
                                                         <Button
                                                             type="button"
+                                                            size="field"
                                                             onClick={requestPairingCode}
                                                             loading={requestingPairingCode}
                                                             disabled={whatsAppAction !== null ||

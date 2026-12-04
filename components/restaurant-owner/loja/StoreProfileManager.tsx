@@ -339,14 +339,16 @@ export default function StoreProfileManager({
                                     variant="secondary"
                                     leftIcon={<PanelIcon icon={LucideGlobe} aria-hidden="true" />}
                                     onClick={() => setCustomDomainOpen(true)}
-                                    className="h-11 flex-1 whitespace-nowrap md:flex-none"
+                                    size="field"
+                                    className="flex-1 whitespace-nowrap md:flex-none"
                                 >
                                     {activeDomain ? "Domínio conectado" : "Usar meu domínio"}
                                 </Button>
                                 <Button
                                     type="button"
                                     variant="primary"
-                                    className="h-11 flex-1 whitespace-nowrap md:flex-none"
+                                    size="field"
+                                    className="flex-1 whitespace-nowrap md:flex-none"
                                     disabled={!menuHref || (!activeDomain && urlSlug !== savedUrlSlug)}
                                     onClick={() => window.open(menuHref, "_blank", "noopener,noreferrer")}
                                 >
