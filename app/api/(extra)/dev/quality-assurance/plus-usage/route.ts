@@ -5,7 +5,7 @@ import { query } from "@/lib/database/sql";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-import { measuredFeatures, usageSql, type UsageRow } from "@/lib/dev/plusUsage";
+import { measuredFeatures, profileUsageSql, usageSql, type UsageRow } from "@/lib/dev/plusUsage";
 
 export async function GET(request: Request) {
     try {
@@ -15,7 +15,7 @@ export async function GET(request: Request) {
         if (restaurantId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(restaurantId)) {
             return NextResponse.json({ error: "Restaurante inválido." }, { status: 400 });
         }
-        const { rows } = await query<UsageRow>(usageSql, [restaurantId ? [restaurantId] : null]);
+        const { rows } = await query<UsageRow>(restaurantId ? profileUsageSql : usageSql, [restaurantId ? [restaurantId] : null]);
         return NextResponse.json({ restaurants: rows.map(row => ({
             id: row.id,
             name: row.name,

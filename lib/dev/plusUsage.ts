@@ -102,6 +102,43 @@ ORDER BY p.restaurant_id
 
 export const usageSql = buildPlusUsageSql();
 
+// The individual restaurant profile also includes the last confirmed paid period.
+const profileUsageSource = `
+WITH plus AS (
+    SELECT DISTINCT ON (a.restaurant_id) a.restaurant_id, a.activated_at, r.name,
+        r.dark_menu_enabled, period.usage_end,
+        period.usage_end - INTERVAL '48 hours' AS bot_usage_start,
+        GREATEST(period.usage_end - INTERVAL '30 days', COALESCE(a.activated_at, period.usage_end - INTERVAL '30 days')) AS usage_start
+    FROM public.restaurant_addons a
+    JOIN public.restaurants r ON r.id = a.restaurant_id
+    JOIN auth.users owner_account ON owner_account.id = r.user_id
+    CROSS JOIN LATERAL (
+        SELECT (a.status = 'active' OR (a.status IN ('canceled', 'past_due') AND a.current_period_ends_at > NOW())) AS active
+    ) access
+    CROSS JOIN LATERAL (
+        SELECT CASE WHEN access.active THEN NOW() ELSE a.current_period_ends_at END AS usage_end
+    ) period
+    WHERE a.product_key = 'ia_plus'
+      AND a.restaurant_id = ANY($1::uuid[])
+      AND NULLIF(TRIM(owner_account.email), '') IS NOT NULL
+      AND LOWER(SPLIT_PART(TRIM(owner_account.email), '@', 2)) NOT IN ('johnvitor.com', 'imenuapp.com.br')
+      AND (access.active OR (
+          a.current_period_ends_at <= NOW()
+          AND (EXISTS (
+              SELECT 1 FROM public.restaurant_addon_payments payment
+              WHERE payment.addon_id = a.id AND payment.paid_at < a.current_period_ends_at
+                AND payment.amount_cents > 0
+                AND UPPER(payment.status) IN ('CONFIRMED','RECEIVED','RECEIVED_IN_CASH','PAID','COMPLETED','APPROVED')
+          ) OR (a.activated_at < a.current_period_ends_at
+              AND UPPER(a.payzu_payment_status) IN ('PAID','COMPLETED','CONFIRMED')))
+      ))
+    ORDER BY a.restaurant_id, access.active DESC NULLS LAST,
+        CASE WHEN NOT access.active THEN a.current_period_ends_at END DESC NULLS LAST,
+        a.activated_at DESC NULLS LAST, a.id DESC
+)`;
+
+export const profileUsageSql = buildPlusUsageSql(profileUsageSource);
+
 // The owner route already authenticated the restaurant and selected its expiring add-on.
 // Unlike developer reporting, this includes test accounts and plans ending earlier today.
 const expiryUsageSource = `
