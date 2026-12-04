@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 
 import {
     AUTO_POPUP_PRIORITY,
@@ -41,7 +40,6 @@ function saoPauloDateKey(): string {
 }
 
 export default function AddonExpiryPopup() {
-    const router = useRouter();
     const restaurantId = useCreationStore((state) => state.restaurantId);
     const [notices, setNotices] = useState<ExpiringAddonNotice[]>([]);
     const [eligible, setEligible] = useState(false);
@@ -147,7 +145,7 @@ export default function AddonExpiryPopup() {
     const { benefits, bonuses } = getIMenuPlusExpiryFeatures();
     const renew = () => {
         close();
-        router.push("/painel/configuracoes");
+        window.location.assign(prepaidPix ? "/painel/planos?checkout=renew" : "/painel/planos");
     };
 
     return (

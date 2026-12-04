@@ -277,9 +277,10 @@ export default function QrCodeMesaSettingsSection({
         });
     };
 
-    const openRenewal = () => {
+    const openRenewal = useCallback(() => {
+        setRenewalProduct("ia_plus");
         setRenewalOpen(true);
-    };
+    }, []);
 
     const closeSales = () => {
         setSalesOpen(false);
@@ -340,6 +341,15 @@ export default function QrCodeMesaSettingsSection({
     const checkingCoupon = supportCoupon && couponVerification?.key !== verificationKey;
     const verifiedSupport = supportCoupon && couponVerification?.key === verificationKey && couponVerification.valid;
     const plusHistory = billing?.addons.find(item => item.addon.product_key === "ia_plus");
+
+    useEffect(() => {
+        if (presentation !== "plans" || loading || !billing) return;
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("checkout") !== "renew") return;
+        url.searchParams.delete("checkout");
+        window.history.replaceState(window.history.state, "", url);
+        if (isPrepaid(plusHistory?.addon || null)) openRenewal();
+    }, [presentation, loading, billing, plusHistory, openRenewal]);
     const eligiblePromo = ((promoQr && isPromoQrDate()) || verifiedSupport) && !loading && billing !== null &&
         !plusHistory?.active && !plusHistory?.payments.some(p => p.amount_cents === getCouponPriceCents(normalizedCoupon) && (supportIssuedAt === undefined || Date.parse(p.paid_at || p.created_at) >= supportIssuedAt) && ["APPROVED", "COMPLETED", "CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(p.status.toUpperCase()));
     const appliedCoupon = eligiblePromo ? normalizedCoupon : undefined;
@@ -524,7 +534,7 @@ export default function QrCodeMesaSettingsSection({
                                                 <Button
                                                     type="button"
                                                     variant="primary"
-                                                    onClick={() => { setRenewalProduct("ia_plus"); openRenewal(); }}
+                                                    onClick={openRenewal}
                                                 >
                                                     Renovar
                                                 </Button>
