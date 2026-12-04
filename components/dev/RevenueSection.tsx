@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Info } from "lucide-react";
 import { useDevProfile } from "./DevProfileProvider";
 import PagedTable, { type PageData } from "./PagedTable";
 import { PageLoader } from "@/components/ui/Loader";
 import Badge from "@/components/ui/Badge";
-import Tooltip from "@/components/ui/Tooltip";
+import BlastSummaryBadge from "./BlastSummaryBadge";
 import { devJson } from "@/lib/dev/client";
 import { formatCount, formatCurrencyFromCents, formatDateTime, formatPurchaseElapsedTime, formatRatio } from "@/lib/dev/dashboardFormat";
 import styles from "./dashboard.module.css";
@@ -137,12 +136,10 @@ export default function RevenueSection() {
                         { key: "notificationStatus", label: "Notificação", className: "whitespace-nowrap", render: row => {
                             if (row.isCancellation) {
                                 const complete = row.feedbackNotificationSent && row.churnNotificationSent;
-                                return <Tooltip text={<div className="space-y-1">
+                                return <BlastSummaryBadge complete={complete} details={<>
                                     <div>7d: {row.feedbackNotificationSent ? "Enviada" : "Não enviada"}</div>
                                     <div>Dia do churn: {row.churnNotificationSent ? "Enviada" : "Não enviada"}</div>
-                                </div>}>
-                                    <Badge variant={complete ? "success" : "warning"} className={!complete ? "gap-1" : ""}>{complete ? "Completa" : <>Parcial <Info size={12} aria-hidden="true" /></>}</Badge>
-                                </Tooltip>;
+                                </>} />;
                             }
                             if (row.isRenewal) return "—";
                             const status = row.notificationStatus && notificationStatuses[row.notificationStatus];
