@@ -12,6 +12,16 @@ Não gostou de algo ou sentiu falta de alguma funcionalidade? Com seu atendiment
 
 Quer ajuda para ativar alguma dessas funções?`;
 
+export const PLUS_NO_GMV_MESSAGE = `Oi! Tudo bem? Aqui é a Júlia do iMenu 😊
+
+Vimos que vocês ainda estão sem pedidos pelo iMenu. Queríamos entender, podemos ajudar vocês de alguma forma? 🧡`;
+
+export const PLUS_LOW_GMV_MESSAGE = `Oi! Tudo bem? Aqui é a Júlia do iMenu 😊
+
+Vimos que vocês ainda estão com um volume baixo de pedidos pelo iMenu. Queríamos entender, podemos ajudar vocês de alguma forma? 🧡`;
+
+const MIN_DAILY_GMV_CENTS = 7000;
+
 const excluded = new Set(["nfce", "exclusive_support", "menu_pdf"]);
 const emojis: Record<string, string> = {
     marketing: "📢", assistant: "✨", sales: "📈", whatsapp_ai: "🤖",
@@ -33,7 +43,13 @@ export function buildPlusActivationMessage(usage: Partial<Record<typeof measured
 
 export const PLUS_ACTIVATION_KEY_PREFIX = "support:plus-activation:";
 
-type Candidate = { restaurant_id: string; account_id: string; owner_phone: string | null; campaign_id: string };
+type Candidate = { restaurant_id: string; account_id: string; owner_phone: string | null; campaign_id: string;
+    best_day_gmv: number | string; total_gmv: number | string };
+
+function lowGmvMessage(candidate: Candidate): string | null {
+    if (Number(candidate.best_day_gmv) >= MIN_DAILY_GMV_CENTS) return null;
+    return Number(candidate.total_gmv) === 0 ? PLUS_NO_GMV_MESSAGE : PLUS_LOW_GMV_MESSAGE;
+}
 
 // Identify the first paid Plus month across every restaurant of the owner,
 // not the latest addon activation (which can be reset by reactivation).
@@ -73,21 +89,35 @@ WITH first_paid AS (
           WHERE w.dedupe_key = $3 || f.account_id::text
       )
 )
-SELECT restaurant_id, account_id, owner_phone, campaign_id
+SELECT eligible.restaurant_id, eligible.account_id, eligible.owner_phone, eligible.campaign_id,
+    COALESCE(gmv.best_day_gmv, 0) AS best_day_gmv,
+    COALESCE(gmv.total_gmv, 0) AS total_gmv
 FROM eligible
-WHERE CASE WHEN $2::uuid IS NOT NULL THEN campaign_id = $2::uuid
+LEFT JOIN LATERAL (
+    SELECT MAX(daily.gmv) AS best_day_gmv, SUM(daily.gmv) AS total_gmv
+    FROM (
+        SELECT SUM(o.total_cents) AS gmv
+        FROM public.orders o
+        WHERE o.restaurant_id = eligible.restaurant_id
+          AND o.created_at >= NOW() - INTERVAL '30 days' AND o.created_at < NOW()
+          AND o.status IS DISTINCT FROM 'canceled' AND o.status IS DISTINCT FROM 'pending_online_payment'
+        GROUP BY (o.created_at AT TIME ZONE 'America/Sao_Paulo')::date
+    ) daily
+) gmv ON TRUE
+WHERE CASE WHEN $2::uuid IS NOT NULL THEN eligible.campaign_id = $2::uuid
            ELSE NOT EXISTS (SELECT 1 FROM public.support_blast_campaigns c WHERE c.id = eligible.campaign_id) END
-ORDER BY first_paid_at, account_id
+ORDER BY eligible.first_paid_at, eligible.account_id
 `;
 
 export async function getPlusActivationCandidates(day: string | null = null, campaignId: string | null = null) {
     const { rows: candidates } = await query<Candidate>(plusActivationCandidatesSql, [day, campaignId, PLUS_ACTIVATION_KEY_PREFIX]);
     if (!candidates.length) return [];
-    const { rows: usages } = await query<UsageRow>(usageSql, [candidates.map(candidate => candidate.restaurant_id)]);
+    const adoptionIds = candidates.filter(candidate => !lowGmvMessage(candidate)).map(candidate => candidate.restaurant_id);
+    const usages = adoptionIds.length ? (await query<UsageRow>(usageSql, [adoptionIds])).rows : [];
     const byId = new Map(usages.map(row => [row.id, row]));
     return candidates.flatMap(candidate => {
         const usage = byId.get(candidate.restaurant_id);
-        const message = usage && buildPlusActivationMessage(usage);
+        const message = lowGmvMessage(candidate) ?? (usage && buildPlusActivationMessage(usage));
         return message ? [{ ...candidate, message }] : [];
     });
 }

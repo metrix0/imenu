@@ -1,4 +1,5 @@
-import { buildPlusActivationMessage, PLUS_ACTIVATION_MESSAGE } from "./plusActivationBlast";
+import { buildPlusActivationMessage, getPlusActivationCandidates, PLUS_ACTIVATION_MESSAGE, PLUS_LOW_GMV_MESSAGE, PLUS_NO_GMV_MESSAGE } from "./plusActivationBlast";
+import { query } from "@/lib/database/sql";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES } from "@/lib/addons/products";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
@@ -26,4 +27,38 @@ test("skips NFC-e even when measurable and skips already used top-ranked feature
 test("excludes adoption of exactly 50 percent or more", () => {
     expect(buildPlusActivationMessage({ ...unused, marketing: 1, assistant: 1, sales: 1, whatsapp_ai: 1 })).toBeNull();
     expect(buildPlusActivationMessage({ ...unused, marketing: 1, assistant: 1, sales: 1, whatsapp_ai: 1, menu_media: 1 })).toBeNull();
+});
+
+test("prioritizes low GMV regardless of adoption and keeps the existing adoption fallback at R$70", async () => {
+    const candidate = (id: string, best: string, total: string) => ({
+        restaurant_id: id, account_id: id, owner_phone: "5511999999999", campaign_id: id,
+        best_day_gmv: best, total_gmv: total,
+    });
+    const mockQuery = query as jest.Mock;
+    mockQuery.mockResolvedValueOnce({ rows: [
+        candidate("zero", "0", "0"),
+        candidate("low", "6999", "9000"),
+        candidate("boundary", "7000", "7000"),
+        candidate("healthy", "10000", "10000"),
+    ] }).mockResolvedValueOnce({ rows: [
+        { id: "boundary", ...unused },
+        { id: "healthy", ...unused, marketing: 1, assistant: 1, sales: 1, whatsapp_ai: 1 },
+    ] });
+    const result = await getPlusActivationCandidates();
+    expect(result.map(({ restaurant_id, message }) => [restaurant_id, message])).toEqual([
+        ["zero", PLUS_NO_GMV_MESSAGE],
+        ["low", PLUS_LOW_GMV_MESSAGE],
+        ["boundary", buildPlusActivationMessage(unused)],
+    ]);
+    expect(mockQuery.mock.calls[1][1]).toEqual([["boundary", "healthy"]]);
+});
+
+test("does not query feature adoption when every eligible candidate has low GMV", async () => {
+    const mockQuery = query as jest.Mock;
+    mockQuery.mockResolvedValueOnce({ rows: [{
+        restaurant_id: "low", account_id: "low", owner_phone: null, campaign_id: "low",
+        best_day_gmv: 6900, total_gmv: 9000,
+    }] });
+    expect(await getPlusActivationCandidates()).toEqual([expect.objectContaining({ message: PLUS_LOW_GMV_MESSAGE })]);
+    expect(mockQuery).toHaveBeenCalledTimes(1);
 });
