@@ -1,3 +1,4 @@
+import { automationPhones, resolveAutomationRecipient, type AutomationContact } from "@/lib/services/automationRecipient";
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { randomUUID } from "node:crypto";
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutRecoveryCampaignId, getCheckoutRecoveryCandidates, getFreeCheckoutRestaurants, isCheckoutRecoveryEnabled, isCheckoutRecoveryReady, type CheckoutRecoveryCandidate } from "@/lib/dev/plusCheckoutRecovery";
@@ -402,20 +403,24 @@ async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, 
         return "skipped";
     }
 
-    const phone = item.phone;
+    let phone = item.phone;
+    const automatic = [...ABANDONED_MESSAGES, ...AUTOMATIC_GROUP_MESSAGES].includes(item.campaign_message);
+    let automationContact: AutomationContact | undefined;
     const chatId = phone + "@c.us";
     const localPhone = phone.slice(2);
-    const matched = await query<{ restaurant_id: string; account_id: string }>(
+    const matched = await query<{ restaurant_id: string; account_id: string; restaurant_name: string; owner_phone: string | null; store_phone: string | null }>(
         `
         SELECT DISTINCT r.id AS restaurant_id,
-               COALESCE(r.user_id, r.id)::text AS account_id
+               COALESCE(r.user_id, r.id)::text AS account_id,
+               COALESCE(NULLIF(BTRIM(r.name), ''), 'Restaurante') AS restaurant_name,
+               u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone
         FROM restaurants r LEFT JOIN auth.users u ON u.id = r.user_id
         WHERE regexp_replace(COALESCE(u.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g') = ANY($1::text[])
            OR regexp_replace(COALESCE(r.phone, ''), '[^0-9]', '', 'g') = ANY($1::text[])
            OR regexp_replace(COALESCE(r.store_whatsapp, ''), '[^0-9]', '', 'g') = ANY($1::text[])
         ORDER BY r.id
         `,
-        [[phone, localPhone]]
+        [automatic ? [phone, localPhone, "00" + phone, "0" + phone] : [phone, localPhone]]
     );
     const restaurantIds = matched.rows.map((row) => row.restaurant_id);
     let restaurantId = restaurantIds[0] || null;
@@ -427,24 +432,26 @@ async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, 
             await finishRecipient(item.id, "skipped_reactivated", "Potencial abaixo do mínimo ou indisponível.");
             return "skipped";
         }
-        const currentPhone = normalizeBlastPhone(candidate?.owner_phone || "") ?? normalizeBlastPhone(candidate?.store_phone || "");
-        if (item.sender !== "support" || !candidate || currentPhone !== phone || buildAnalysisOutreachMessage(candidate) !== item.message) {
+        const currentPhones = automationPhones(candidate);
+        if (item.sender !== "support" || !candidate || !currentPhones.includes(phone) || buildAnalysisOutreachMessage(candidate) !== item.message) {
             await finishRecipient(item.id, "skipped_reactivated", "Análise ou destinatário não está mais elegível.");
             return "skipped";
         }
         restaurantId = candidate.restaurant_id;
+        automationContact = candidate;
     }
 
     let analysisOutreachCreditRunId: string | null = null;
     const isSalesPotential = item.campaign_message === SALES_POTENTIAL_BLAST_MESSAGE;
     if (isSalesPotential) {
         const [candidate] = isAnalysisOutreachEnabled() ? await getSalesPotentialBlastCandidates(item.campaign_id) : [];
-        const currentPhone = normalizeBlastPhone(candidate?.owner_phone || "") ?? normalizeBlastPhone(candidate?.store_phone || "");
-        if (item.sender !== "support" || !candidate || !meetsSalesPotentialBlastMinimum(candidate.potential) || currentPhone !== phone || buildSalesPotentialBlastMessage(candidate) !== item.message) {
+        const currentPhones = automationPhones(candidate);
+        if (item.sender !== "support" || !candidate || !meetsSalesPotentialBlastMinimum(candidate.potential) || !currentPhones.includes(phone) || buildSalesPotentialBlastMessage(candidate) !== item.message) {
             await finishRecipient(item.id, "skipped_reactivated", "Análise ou destinatário não está mais elegível.");
             return "skipped";
         }
         restaurantId = candidate.restaurant_id;
+        automationContact = candidate;
         if (!restaurantIds.includes(restaurantId)) restaurantIds.push(restaurantId);
         if (candidate.first_contact) analysisOutreachCreditRunId = candidate.run_id;
     }
@@ -454,12 +461,13 @@ async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, 
         const candidate = checkoutReady.get(item.campaign_id);
         const [current] = candidate && isCheckoutRecoveryEnabled() && isCheckoutRecoveryReady(candidate.last_open)
             ? await getFreeCheckoutRestaurants([candidate]) : [];
-        const currentPhone = normalizeBlastPhone(current?.owner_phone || "") ?? normalizeBlastPhone(current?.store_phone || "");
-        if (item.sender !== "support" || !current || currentPhone !== phone || item.message !== PLUS_CHECKOUT_RECOVERY_MESSAGE) {
+        const currentPhones = automationPhones(current);
+        if (item.sender !== "support" || !current || !currentPhones.includes(phone) || item.message !== PLUS_CHECKOUT_RECOVERY_MESSAGE) {
             await finishRecipient(item.id, "skipped_reactivated", "Checkout ou destinatário não está mais elegível.");
             return "skipped";
         }
         restaurantId = current.restaurant_id;
+        automationContact = current;
     }
 
     // A restaurant that resumed ordering after scheduling must not be contacted.
@@ -484,12 +492,13 @@ async function sendRecipient(item: ClaimedRecipient, checkoutReady: Map<string, 
     }
     if (item.campaign_message === PLUS_ABANDONED_BLAST_MESSAGE) {
         const candidates = await getPlusChurnRecoveryCandidates(restaurantIds);
-        const candidate = candidates.find(row => normalizeBlastPhone(row.owner_phone || "") === phone && row.message === item.message);
+        const candidate = candidates.find(row => automationPhones(row).includes(phone) && row.message === item.message);
         if (item.sender !== "blast" || !candidate) {
             await finishRecipient(item.id, "skipped_reactivated", "Assinatura, recursos ou destinatário não está mais elegível.");
             return "skipped";
         }
         restaurantId = candidate.id;
+        automationContact = candidate;
     }
 
     if (item.campaign_message === SINGLE_ORDER_DAY_RECOVERY_MESSAGE ||
@@ -524,11 +533,12 @@ LIMIT 1`, [accountIds]);
     let plusActivationAccountId: string | null = null;
     if (isPlusActivation) {
         const [candidate] = await getPlusActivationCandidates(item.campaign_day, item.campaign_id);
-        if (item.sender !== "support" || !candidate || normalizeBlastPhone(candidate.owner_phone || "") !== phone || candidate.message !== item.message) {
+        if (item.sender !== "support" || !candidate || !automationPhones(candidate).includes(phone) || candidate.message !== item.message) {
             await finishRecipient(item.id, "skipped_reactivated", "Adoção, assinatura ou destinatário não está mais elegível.");
             return "skipped";
         }
         restaurantId = candidate.restaurant_id;
+        automationContact = candidate;
         plusActivationAccountId = candidate.account_id;
     }
 
@@ -554,6 +564,20 @@ LIMIT 1`, [accountIds]);
         }
     }
 
+    if (automatic && !automationContact) {
+        // Legacy queued phone is only an identity anchor. Never redirect a shared
+        // number to an arbitrary restaurant or a different account.
+        const accounts = new Set(matched.rows.map(row => row.account_id));
+        const named = matched.rows.filter(row =>
+            item.campaign_message.replaceAll("{{Nome Restaurante}}", row.restaurant_name) === item.message);
+        const selected = named.length === 1 ? named[0] : matched.rows.length === 1 ? matched.rows[0] : undefined;
+        if (accounts.size !== 1 || !selected) {
+            await finishRecipient(item.id, "skipped_reactivated", "Destinatário automático não identificado com segurança.");
+            return "skipped";
+        }
+        restaurantId = selected.restaurant_id;
+        automationContact = selected;
+    }
     const cooldownGroup = RECOVERY_MESSAGES.includes(item.campaign_message) ? "recovery"
         : isAnalysisOutreach ? "plus-analysis"
         : isCheckoutRecovery ? "plus-checkout"
@@ -587,11 +611,30 @@ LIMIT 1`, [accountIds]);
 
     let activationDispatchStarted = false;
     try {
-        const contact = await checkWahaPhoneExists(session.session_name, phone);
-        if (!contact.numberExists) {
-            throw new Error("Número não existe no WhatsApp.");
+        let resolvedChatId: string;
+        if (automatic && automationContact) {
+            const resolved = await resolveAutomationRecipient(session.session_name, automationContact);
+            if (!resolved) throw new Error("Número não existe no WhatsApp.");
+            if (resolved.phone !== phone) {
+                if (cooldownGroup && await hasRecentGroupBlast(cooldownGroup, resolved.phone, restaurantIds)) {
+                    await query("UPDATE whatsapp_outbound_messages SET status='failed', last_error='Contato já abordado.', updated_at=NOW() WHERE dedupe_key=$1", [dedupeKey]);
+                    await finishRecipient(item.id, "skipped_recent", "O contato recebeu um blast recente do mesmo grupo.");
+                    return "skipped";
+                }
+                const updated = await query("UPDATE support_blast_recipients SET phone=$2 WHERE id=$1 AND status='processing' RETURNING id", [item.id, resolved.phone]);
+                if (!updated.rowCount) {
+                    await query("UPDATE whatsapp_outbound_messages SET status='failed', last_error='Envio cancelado.', updated_at=NOW() WHERE dedupe_key=$1", [dedupeKey]);
+                    return "skipped";
+                }
+                phone = resolved.phone;
+            }
+            resolvedChatId = resolved.chatId;
+            await query("UPDATE whatsapp_outbound_messages SET chat_id=$2, updated_at=NOW() WHERE dedupe_key=$1", [dedupeKey, resolvedChatId]);
+        } else {
+            const contact = await checkWahaPhoneExists(session.session_name, phone);
+            if (!contact.numberExists) throw new Error("Número não existe no WhatsApp.");
+            resolvedChatId = contact.chatId || chatId;
         }
-        const resolvedChatId = contact.chatId || chatId;
         // Deletion may cancel a recipient after the queue worker claimed it.
         const active = await query(
             "SELECT 1 FROM support_blast_recipients WHERE id = $1 AND status = 'processing'",
@@ -626,7 +669,7 @@ LIMIT 1`, [accountIds]);
             } catch (firstError) {
                 // A 500 response may still mean WhatsApp delivered the message.
                 // Never retry abandonment outreach: at-most-once is more important.
-                if (isPlusActivation || isAbandonedBlast || isAnalysisOutreach || isSalesPotential || isCheckoutRecovery || !isWahaHttpErrorStatus(firstError, 500)) {
+                if (automatic || !isWahaHttpErrorStatus(firstError, 500)) {
                     throw firstError;
                 }
                 await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -688,7 +731,7 @@ async function queueAnalysisOutreach() {
             await alertAnalysisOutreachBlocked(candidate);
             continue;
         }
-        const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
+        const phone = automationPhones(candidate)[0];
         if (!phone || await isSupportContactExcluded({ phone })) continue;
         if (await hasRecentGroupBlast("plus-analysis", phone, [candidate.restaurant_id])) continue;
         // Run UUID is the stable campaign ID; campaign creation is atomic and idempotent.
@@ -708,7 +751,7 @@ async function queueSalesPotentialBlast() {
     const candidates = await getSalesPotentialBlastCandidates();
     for (const candidate of candidates) {
         if (!meetsSalesPotentialBlastMinimum(candidate.potential)) continue;
-        const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
+        const phone = automationPhones(candidate)[0];
         if (!phone || await isSupportContactExcluded({ phone })) continue;
         await createSupportBlast({
             campaignId: candidate.campaign_id, sender: "support", message: SALES_POTENTIAL_BLAST_MESSAGE,
@@ -745,7 +788,7 @@ async function queueCheckoutRecovery(): Promise<Map<string, CheckoutRecoveryCand
     // One stable ID per checkout opening permits another eligible opening after the interval.
     // The existing support queue sends at most three messages per execution.
     for (const [id, candidate] of [...ready].filter(([id]) => !existing.has(id)).slice(0, 10)) {
-        const phone = normalizeBlastPhone(candidate.owner_phone || "") ?? normalizeBlastPhone(candidate.store_phone || "");
+        const phone = automationPhones(candidate)[0];
         if (!phone || await isSupportContactExcluded({ phone })) continue;
         if (await hasRecentGroupBlast("plus-checkout", phone, [candidate.restaurant_id])) continue;
         try {
@@ -779,7 +822,7 @@ async function queuePlusActivationBlast() {
     const seen = new Set(pending.rows.map(row => row.phone));
     let slot = 0;
     for (const candidate of candidates) {
-        const phone = normalizeBlastPhone(candidate.owner_phone || "");
+        const phone = automationPhones(candidate)[0];
         if (!phone || seen.has(phone)) continue;
         seen.add(phone);
         await createSupportBlast({

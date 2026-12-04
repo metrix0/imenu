@@ -1,9 +1,10 @@
 import { GET } from "./route";
 import { query } from "@/lib/database/sql";
-import { sendWahaText } from "@/lib/services/wahaClient";
+import { checkWahaPhoneExists, sendWahaText } from "@/lib/services/wahaClient";
 
+jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn().mockResolvedValue(false) }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
-jest.mock("@/lib/services/wahaClient", () => ({ sendWahaText: jest.fn() }));
+jest.mock("@/lib/services/wahaClient", () => ({ sendWahaText: jest.fn(), checkWahaPhoneExists: jest.fn() }));
 
 const makeRequest = (authorized = true) =>
     new Request("https://example.com/api/cron/addon-expiry-whatsapp", {
@@ -13,7 +14,7 @@ const baseRow = {
     restaurant_id: "restaurant-1",
     product_key: "ia_plus",
     owner_phone: "11912345678",
-    restaurant_phone: null,
+    store_phone: null as string | null,
 };
 
 function mockDatabase(rows: Array<typeof baseRow & { reminder_kind: "pix" | "card" }>, claimed = true) {
@@ -33,6 +34,8 @@ function mockDatabase(rows: Array<typeof baseRow & { reminder_kind: "pix" | "car
 
 beforeEach(() => {
     jest.resetAllMocks();
+    (require("@/lib/services/supportExclusions").isSupportContactExcluded as jest.Mock).mockResolvedValue(false);
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: true, chatId: null });
     process.env.CRON_SECRET = "cron-test-secret";
     (sendWahaText as jest.Mock).mockResolvedValue({});
 });
@@ -95,4 +98,13 @@ it("keeps the existing per-restaurant daily deduplication", async () => {
         restaurants: 1, sent: 0, skipped: 1,
     }));
     expect(sendWahaText).not.toHaveBeenCalled();
+});
+
+it("falls back to store WhatsApp when the owner is not on WhatsApp", async () => {
+    mockDatabase([{ ...baseRow, store_phone: "11999999999", reminder_kind: "pix" }]);
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValueOnce({ numberExists: false, chatId: null })
+        .mockResolvedValueOnce({ numberExists: true, chatId: "store@lid" });
+    expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 1 });
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect(sendWahaText).toHaveBeenCalledWith("support-session", "store@lid", expect.any(String));
 });

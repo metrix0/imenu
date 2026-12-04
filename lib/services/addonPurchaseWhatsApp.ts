@@ -1,6 +1,6 @@
+import { automationPhones, resolveAutomationRecipient } from "@/lib/services/automationRecipient";
 import { query } from "@/lib/database/sql";
 import {
-    checkWahaPhoneExists,
     sendWahaText,
 } from "@/lib/services/wahaClient";
 
@@ -8,7 +8,6 @@ type AddonPurchaseRow = {
     restaurant_id: string;
     product_key: "ia_plus" | "qr_code_mesa";
     owner_phone: string | null;
-    restaurant_phone: string | null;
     store_whatsapp: string | null;
     successful_payments: number;
     current_payment_confirmed: boolean;
@@ -41,24 +40,6 @@ const ADDON_PURCHASE_MESSAGES: Record<AddonPurchaseRow["product_key"], string> =
     ].join("\n"),
 };
 
-function normalizeBrazilianPhone(value: unknown): string | null {
-    const raw = String(value ?? "").trim();
-    let digits = raw.replace(/\D/g, "");
-    const international = raw.startsWith("+") || digits.startsWith("0055");
-    if (digits.startsWith("0055")) digits = digits.slice(2);
-    if (digits.startsWith("055") && digits.length >= 13) digits = digits.slice(1);
-
-    // Validate the subscriber number as well as its length, including local DDD 55.
-    const national = /^[1-9]\d(?:[2-9]\d{7}|9\d{8})$/;
-    if (digits.startsWith("55") && national.test(digits.slice(2))) {
-        return digits;
-    }
-    if (!international && national.test(digits)) {
-        return `55${digits}`;
-    }
-    return null;
-}
-
 export async function sendAddonPurchaseWhatsApp(input: {
     addonId: string;
     paymentId: string;
@@ -73,7 +54,6 @@ export async function sendAddonPurchaseWhatsApp(input: {
                     addon.restaurant_id,
                     addon.product_key,
                     owner.raw_user_meta_data->>'phone' AS owner_phone,
-                    restaurant.phone AS restaurant_phone,
                     restaurant.store_whatsapp,
                     (
                         SELECT COUNT(*)::int
@@ -124,12 +104,8 @@ export async function sendAddonPurchaseWhatsApp(input: {
         ) {
             return;
         }
-
-        const phones = [...new Set(
-            [addon.owner_phone, addon.restaurant_phone, addon.store_whatsapp]
-                .map(normalizeBrazilianPhone)
-                .filter((phone): phone is string => phone !== null)
-        )];
+        const contact = { owner_phone: addon.owner_phone, store_phone: addon.store_whatsapp };
+        const phones = automationPhones(contact);
         if (!phones.length) {
             console.warn("[ADDON_PURCHASE_WHATSAPP] Telefone não encontrado:", {
                 addonId: input.addonId,
@@ -167,14 +143,7 @@ export async function sendAddonPurchaseWhatsApp(input: {
             throw new Error("WhatsApp principal não está conectado.");
         }
 
-        let resolvedChatId: string | null = null;
-        for (const phone of phones) {
-            const contact = await checkWahaPhoneExists(sessionName, phone);
-            if (contact.numberExists) {
-                resolvedChatId = contact.chatId || phone + "@c.us";
-                break;
-            }
-        }
+        const resolvedChatId = (await resolveAutomationRecipient(sessionName, contact))?.chatId;
         if (!resolvedChatId) {
             throw new Error("Número não existe no WhatsApp.");
         }

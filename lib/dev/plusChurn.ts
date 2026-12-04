@@ -56,7 +56,7 @@ export const PLUS_EXPIRY_REMINDER_EVENTS = `
     WHERE NOT EXISTS (${ACTIVE_PLUS_FOR_ACCOUNT("bounds.end_at")} AND COALESCE(owned.user_id, owned.id) = COALESCE(r.user_id, r.id))
 `;
 
-type ChurnUsageRow = UsageRow & { account_id: string; restaurant_name: string; owner_phone: string | null };
+type ChurnUsageRow = UsageRow & { account_id: string; restaurant_name: string; owner_phone: string | null; store_phone: string | null };
 
 // Calendar day D+3 in São Paulo, not a rolling backlog of expired accounts.
 export const PLUS_CHURN_RECOVERY_BOUNDS = `
@@ -72,8 +72,7 @@ WITH churn_bounds AS (${PLUS_CHURN_RECOVERY_BOUNDS}), plus AS (
            COALESCE(a.activated_at, churn.event_at - INTERVAL '30 days') AS bot_usage_start,
            COALESCE(r.user_id, r.id)::text AS account_id,
            COALESCE(NULLIF(BTRIM(r.name), ''), 'Restaurante') AS restaurant_name,
-           COALESCE(NULLIF(regexp_replace(COALESCE(r.phone, ''), '[^0-9]', '', 'g'), ''),
-                    NULLIF(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g'), '')) AS owner_phone
+           u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone
     FROM (${PLUS_CHURN_EVENTS}) churn
     JOIN public.restaurants r ON r.id = churn.restaurant_id
     JOIN public.restaurant_addons a ON a.id = churn.addon_id
@@ -83,7 +82,7 @@ WITH churn_bounds AS (${PLUS_CHURN_RECOVERY_BOUNDS}), plus AS (
       AND LOWER(SPLIT_PART(TRIM(u.email), '@', 2)) NOT IN ('johnvitor.com', 'imenuapp.com.br')
       AND NOT EXISTS (${ACTIVE_PLUS_FOR_ACCOUNT()} AND COALESCE(owned.user_id, owned.id) = COALESCE(r.user_id, r.id))
 )
-`, "p.account_id, p.restaurant_name, p.owner_phone,");
+`, "p.account_id, p.restaurant_name, p.owner_phone, p.store_phone,");
 
 export function buildPlusChurnRecoveryMessage(restaurantName: string, usage: Partial<UsageRow>): string {
     const blocks = getUnusedPlusFeatureBlocks(usage);

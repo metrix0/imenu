@@ -35,7 +35,7 @@ export type AnalysisOutreachCandidate = {
 export async function getAnalysisOutreachCandidates(runId: string | null = null) {
     const { rows } = await query<AnalysisOutreachCandidate>(`
         SELECT v.id AS run_id, r.id AS restaurant_id, r.name AS restaurant_name,
-               u.raw_user_meta_data->>'phone' AS owner_phone, r.phone AS store_phone,
+               u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone,
                v.result->'report'->'potential_estimate' AS potential
         FROM public.ia_vendas_runs v
         JOIN public.restaurants r ON r.id=v.restaurant_id
@@ -156,19 +156,19 @@ WITH latest AS (
     ORDER BY v.restaurant_id, v.finished_at DESC, v.id DESC
 ), contacts AS (
     SELECT v.*, r.user_id AS owner_id, r.name AS restaurant_name,
-           u.raw_user_meta_data->>'phone' AS owner_phone, r.phone AS store_phone,
+           u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone,
            v.result->'report'->'potential_estimate' AS potential,
            COALESCE(
              CASE WHEN normalized.owner_digits ~ '^55[0-9]{10,11}$' THEN normalized.owner_digits
-                  WHEN normalized.owner_digits ~ '^[0-9]{10,11}$' AND normalized.owner_digits NOT LIKE '55%' THEN '55'||normalized.owner_digits END,
+                  WHEN normalized.owner_digits ~ '^[0-9]{10,11}$'  THEN '55'||normalized.owner_digits END,
              CASE WHEN normalized.store_digits ~ '^55[0-9]{10,11}$' THEN normalized.store_digits
-                  WHEN normalized.store_digits ~ '^[0-9]{10,11}$' AND normalized.store_digits NOT LIKE '55%' THEN '55'||normalized.store_digits END
+                  WHEN normalized.store_digits ~ '^[0-9]{10,11}$'  THEN '55'||normalized.store_digits END
            ) AS phone
     FROM latest v JOIN public.restaurants r ON r.id=v.restaurant_id
     JOIN auth.users u ON u.id=r.user_id
     CROSS JOIN LATERAL (
       SELECT regexp_replace(regexp_replace(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone',''),'[^0-9]','','g'),'^0055','55'),'^055([0-9]{10,11})$','55'||chr(92)||'1') AS owner_digits,
-             regexp_replace(regexp_replace(regexp_replace(COALESCE(r.phone,''),'[^0-9]','','g'),'^0055','55'),'^055([0-9]{10,11})$','55'||chr(92)||'1') AS store_digits
+             regexp_replace(regexp_replace(regexp_replace(COALESCE(r.store_whatsapp,''),'[^0-9]','','g'),'^0055','55'),'^055([0-9]{10,11})$','55'||chr(92)||'1') AS store_digits
     ) normalized
     WHERE EXISTS (${ACTIVE_PLUS_FOR_ACCOUNT()} AND owned.id=r.id)
       AND NULLIF(TRIM(u.email),'') IS NOT NULL

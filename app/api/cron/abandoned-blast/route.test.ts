@@ -229,11 +229,11 @@ test("first-month feedback queues all eligible customers with Pix before card", 
         if (sql.includes("WITH first_month AS")) return { rows: [
             ...Array.from({ length: 6 }, (_, i) => ({
                 addon_id: `addon-pix-${i}`, account_id: `pix-${i}`,
-                restaurant_name: `Pix ${i}`, owner_phone: `551188888${String(i).padStart(4, "0")}`, pix_first: true,
+                restaurant_name: `Pix ${i}`, owner_phone: `551198888${String(i).padStart(4, "0")}`, pix_first: true,
             })),
             ...Array.from({ length: 2 }, (_, i) => ({
                 addon_id: `addon-card-${i}`, account_id: `card-${i}`,
-                restaurant_name: `Cartao ${i}`, owner_phone: `551177777${String(i).padStart(4, "0")}`, pix_first: false,
+                restaurant_name: `Cartao ${i}`, owner_phone: `551197777${String(i).padStart(4, "0")}`, pix_first: false,
             })),
         ] };
         return { rows: [] };
@@ -252,15 +252,15 @@ test("feedback excludes previous contacts without a daily cap", async () => {
         if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: 0 }] };
         if (sql.includes("WITH first_month AS")) return { rows: Array.from({ length: 6 }, (_, i) => ({
             addon_id: `addon-${i}`, account_id: `acc-${i}`,
-            restaurant_name: `Restaurante ${i}`, owner_phone: `551166666${String(i).padStart(4, "0")}`, pix_first: true,
+            restaurant_name: `Restaurante ${i}`, owner_phone: `551196666${String(i).padStart(4, "0")}`, pix_first: true,
         })) };
-        if (sql.includes("SELECT DISTINCT recipient.phone")) return { rows: [{ phone: "5511666660000" }] };
+        if (sql.includes("SELECT DISTINCT recipient.phone")) return { rows: [{ phone: "5511966660000" }] };
         return { rows: [] };
     });
     const body = await (await GET(request())).json();
     expect(body).toMatchObject({ feedbackQueued: 5 });
     const args = mockBlast.mock.calls[0][0];
-    expect(args.recipients.map((r: { phone: string }) => r.phone)).toEqual(["5511666660001", "5511666660002", "5511666660003", "5511666660004", "5511666660005"]);
+    expect(args.recipients.map((r: { phone: string }) => r.phone)).toEqual(["5511966660001", "5511966660002", "5511966660003", "5511966660004", "5511966660005"]);
 });
 
 test("Plus churn bypasses recovery cooldown even for the same account", async () => {

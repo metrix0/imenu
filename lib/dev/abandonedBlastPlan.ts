@@ -3,13 +3,14 @@ import { createHash } from "node:crypto";
 import { CHURN_BLAST_AUTOMATIONS, ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "@/lib/dev/plusFeedbackBlast";
 import { query } from "@/lib/database/sql";
-import { normalizeBlastPhone } from "@/lib/services/supportBlast";
+import { automationPhones } from "@/lib/services/automationRecipient";
 import { getPlusChurnRecoveryCandidates, RECOVERY_CUTOFF } from "./plusChurn";
 
 type NewlyAbandoned = {
     account_id: string;
     restaurant_name: string;
     owner_phone: string | null;
+    store_phone: string | null;
     has_plus?: boolean;
     message?: string;
 };
@@ -19,6 +20,7 @@ type FirstMonthCandidate = {
     account_id: string;
     restaurant_name: string;
     owner_phone: string | null;
+    store_phone: string | null;
     pix_first: boolean;
 };
 
@@ -56,10 +58,7 @@ export async function getFirstMonthFeedbackRecipients(day: string) {
                     a.id::text AS addon_id,
                     COALESCE(r.user_id, r.id)::text AS account_id,
                     COALESCE(NULLIF(BTRIM(r.name), ''), 'Restaurante') AS restaurant_name,
-                    COALESCE(
-                        NULLIF(regexp_replace(COALESCE(r.phone, ''), '[^0-9]', '', 'g'), ''),
-                        NULLIF(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g'), '')
-                    ) AS owner_phone,
+                    u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone,
                     (UPPER(COALESCE(NULLIF(first_paid.billing_type, ''), NULLIF(a.payzu_payment_method, ''), '')) = 'PIX'
                         OR a.payment_provider = 'mercadopago') AS pix_first,
                     a.activated_at,
@@ -88,7 +87,7 @@ export async function getFirstMonthFeedbackRecipients(day: string) {
                        (a.status IN ('canceled', 'past_due') AND a.current_period_ends_at > NOW()))
                 ORDER BY COALESCE(r.user_id, r.id), pix_first DESC, a.activated_at, a.id
             )
-            SELECT addon_id, account_id, restaurant_name, owner_phone, pix_first
+            SELECT addon_id, account_id, restaurant_name, owner_phone, store_phone, pix_first
             FROM first_month
             ORDER BY pix_first DESC, current_period_ends_at, activated_at, addon_id
         `),
@@ -98,22 +97,31 @@ export async function getFirstMonthFeedbackRecipients(day: string) {
 
     const unique = new Set<string>();
     const eligible = candidates.rows.flatMap(row => {
-        const phone = normalizeBlastPhone(row.owner_phone || "");
+        const phone = automationPhones(row)[0];
         if (!phone || unique.has(phone)) return [];
         unique.add(phone);
-        return [{ phone, message: PLUS_FIRST_MONTH_FEEDBACK_MESSAGE.replaceAll("{{Nome Restaurante}}", row.restaurant_name) }];
+        return [{ phone, phones: automationPhones(row), accountId: row.account_id, message: PLUS_FIRST_MONTH_FEEDBACK_MESSAGE.replaceAll("{{Nome Restaurante}}", row.restaurant_name) }];
     });
     if (!eligible.length) return [];
     // Never request first-month feedback twice, even if the period end date changes.
-    const priorFeedback = await query<{ phone: string }>(
-        `SELECT DISTINCT recipient.phone
+    const priorFeedback = await query<{ phone: string; account_id?: string }>(
+        `SELECT DISTINCT recipient.phone, NULL::text AS account_id
          FROM support_blast_recipients recipient
          JOIN support_blast_campaigns campaign ON campaign.id = recipient.campaign_id
-         WHERE campaign.message = ANY($1::text[]) AND recipient.phone = ANY($2::text[])`,
-        [PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, eligible.map(row => row.phone)]
+         WHERE campaign.message = ANY($1::text[]) AND recipient.phone = ANY($2::text[])
+         UNION
+         SELECT NULL::text AS phone, COALESCE(owned.user_id, owned.id)::text AS account_id
+         FROM whatsapp_outbound_messages outbound
+         JOIN support_blast_campaigns campaign ON campaign.id::text = split_part(outbound.dedupe_key, ':', 4)
+         JOIN restaurants owned ON owned.id = outbound.restaurant_id
+         WHERE outbound.dedupe_key LIKE 'support:bulk:%' AND outbound.status = 'sent'
+           AND campaign.message = ANY($1::text[])
+           AND COALESCE(owned.user_id, owned.id)::text = ANY($3::text[])`,
+        [PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, [...new Set(eligible.flatMap(row => row.phones))], eligible.map(row => row.accountId)]
     );
     const alreadyContacted = new Set(priorFeedback.rows.map(row => row.phone));
-    const selected = eligible.filter(row => !alreadyContacted.has(row.phone));
+    const contactedAccounts = new Set(priorFeedback.rows.map(row => row.account_id));
+    const selected = eligible.filter(row => !contactedAccounts.has(row.accountId) && !row.phones.some(phone => alreadyContacted.has(phone))).map(({ phone, message }) => ({ phone, message }));
     return selected;
 }
 
@@ -159,10 +167,7 @@ export async function getRecoveryPlan(day: string) {
                        (addon.status IN ('canceled', 'past_due') AND addon.current_period_ends_at > ${RECOVERY_CUTOFF}))
             ) AS has_plus,
             COALESCE(NULLIF(BTRIM(r.name), ''), 'Restaurante') AS restaurant_name,
-            COALESCE(
-                NULLIF(regexp_replace(COALESCE(r.phone, ''), '[^0-9]', '', 'g'), ''),
-                NULLIF(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g'), '')
-            ) AS owner_phone
+            u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone
         FROM qualified q
         JOIN activity a ON a.account_id = q.account_id
         JOIN restaurants r ON r.id = a.restaurant_id
@@ -178,10 +183,7 @@ SELECT ${RECOVERY_CUTOFF} AS as_of
 SELECT
     COALESCE(r.user_id::text, r.id::text) AS account_id,
     COALESCE(NULLIF(BTRIM(r.name), ''), 'Restaurante') AS restaurant_name,
-    COALESCE(
-        NULLIF(regexp_replace(COALESCE(r.phone, ''), '[^0-9]', '', 'g'), ''),
-        NULLIF(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g'), '')
-    ) AS owner_phone,
+    u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone,
     EXISTS (
         SELECT 1 FROM public.restaurant_addons addon
         JOIN public.restaurants owned ON owned.id = addon.restaurant_id
@@ -199,10 +201,10 @@ WHERE r.creation_step >= 4 AND r.first_time = false
   AND o.table_id IS NULL
   AND o.created_at >= clock.as_of - INTERVAL '14 days'
   AND o.created_at < clock.as_of
-GROUP BY r.id, r.user_id, r.name, r.phone, u.raw_user_meta_data
+GROUP BY r.id, r.user_id, r.name, r.store_whatsapp, u.raw_user_meta_data
 HAVING COUNT(DISTINCT (o.created_at AT TIME ZONE 'America/Sao_Paulo')::date) = 1
 )
-SELECT DISTINCT ON (account_id) account_id, restaurant_name, owner_phone, has_plus
+SELECT DISTINCT ON (account_id) account_id, restaurant_name, owner_phone, store_phone, has_plus
 FROM per_restaurant
 ORDER BY account_id, last_order_at DESC`),
         query<NewlyAbandoned>(`WITH clock AS (
@@ -211,10 +213,7 @@ SELECT ${RECOVERY_CUTOFF} AS as_of
 SELECT DISTINCT ON (COALESCE(r.user_id, r.id))
 COALESCE(r.user_id::text, r.id::text) AS account_id,
 COALESCE(NULLIF(BTRIM(r.name), ''), 'Restaurante') AS restaurant_name,
-COALESCE(
-    NULLIF(regexp_replace(COALESCE(r.phone, ''), '[^0-9]', '', 'g'), ''),
-    NULLIF(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g'), '')
-) AS owner_phone
+u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone
 FROM restaurants r
 CROSS JOIN clock
 LEFT JOIN auth.users u ON u.id = r.user_id
@@ -260,7 +259,7 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
     const seenAccounts = new Set<string>();
     const uniquePhones = new Set<string>();
     const recipients = ranked.flatMap(row => {
-        const phone = normalizeBlastPhone(row.owner_phone || "");
+        const phone = automationPhones(row)[0];
         const group = row.kind === "abandoned_plus" ? "plus-lifecycle" : "recovery";
         const accountKey = group + ":" + row.account_id;
         const phoneKey = group + ":" + phone;

@@ -51,7 +51,7 @@ export function buildPlusActivationMessage(usage: FeatureUsage): string | null {
 
 export const PLUS_ACTIVATION_KEY_PREFIX = "support:plus-activation:";
 
-type Candidate = { restaurant_id: string; account_id: string; owner_phone: string | null; campaign_id: string;
+type Candidate = { restaurant_id: string; account_id: string; owner_phone: string | null; store_phone: string | null; campaign_id: string;
     best_day_gmv: number | string; total_gmv: number | string };
 
 function lowGmvMessage(candidate: Candidate): string | null {
@@ -75,8 +75,7 @@ WITH first_paid AS (
     HAVING COUNT(DISTINCT p.id) = 1
 ), eligible AS (
     SELECT f.restaurant_id, f.account_id::text,
-        COALESCE(NULLIF(regexp_replace(COALESCE(r.phone, ''), '[^0-9]', '', 'g'), ''),
-                 NULLIF(regexp_replace(COALESCE(u.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g'), '')) AS owner_phone,
+        u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone,
         md5('imenu:plus-activation:' || f.account_id::text || ':' ||
             COALESCE($1::date, (NOW() AT TIME ZONE 'America/Sao_Paulo')::date)::text)::uuid AS campaign_id,
         f.first_paid_at
@@ -97,7 +96,7 @@ WITH first_paid AS (
           WHERE w.dedupe_key = $3 || f.account_id::text
       )
 )
-SELECT eligible.restaurant_id, eligible.account_id, eligible.owner_phone, eligible.campaign_id,
+SELECT eligible.restaurant_id, eligible.account_id, eligible.owner_phone, eligible.store_phone, eligible.campaign_id,
     COALESCE(gmv.best_day_gmv, 0) AS best_day_gmv,
     COALESCE(gmv.total_gmv, 0) AS total_gmv
 FROM eligible

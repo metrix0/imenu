@@ -2,6 +2,7 @@ import { query } from "@/lib/database/sql";
 import { checkWahaPhoneExists, sendWahaText } from "@/lib/services/wahaClient";
 import { sendAddonPurchaseWhatsApp } from "./addonPurchaseWhatsApp";
 
+jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn().mockResolvedValue(false) }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/services/wahaClient", () => ({
     checkWahaPhoneExists: jest.fn(),
@@ -15,6 +16,7 @@ let claimed: boolean;
 
 beforeEach(() => {
     jest.resetAllMocks();
+    (require("@/lib/services/supportExclusions").isSupportContactExcluded as jest.Mock).mockResolvedValue(false);
     claimed = false;
     addon = {
         restaurant_id: "restaurant",
@@ -41,15 +43,16 @@ beforeEach(() => {
 
 test("rejects a truncated international number instead of adding another country code", async () => {
     addon.owner_phone = "55169928479";
-    addon.restaurant_phone = "16992847940";
+    addon.restaurant_phone = "11911112222";
+    addon.store_whatsapp = "16992847940";
     await sendAddonPurchaseWhatsApp(input);
     expect(checkWahaPhoneExists).toHaveBeenCalledTimes(1);
     expect(checkWahaPhoneExists).toHaveBeenCalledWith(session, "5516992847940");
     expect(sendWahaText).toHaveBeenCalledWith(session, "5516992847940@c.us", expect.any(String));
 });
 
-test("uses store WhatsApp if the owner and restaurant phones are missing", async () => {
-    addon.restaurant_phone = "";
+test("uses store WhatsApp instead of the legacy restaurant phone when owner is missing", async () => {
+    addon.restaurant_phone = "11999999999";
     addon.store_whatsapp = "11964641082";
     await sendAddonPurchaseWhatsApp(input);
     expect(checkWahaPhoneExists).toHaveBeenCalledWith(session, "5511964641082");

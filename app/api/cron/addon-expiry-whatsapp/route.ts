@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import {buildExpiryMessage as buildMessage,type ReminderProducts} from "@/lib/services/addonExpiryMessage";
+import { automationPhones, resolveAutomationRecipient, type AutomationContact } from "@/lib/services/automationRecipient";
 import { query } from "@/lib/database/sql";
 import { sendWahaText } from "@/lib/services/wahaClient";
 
@@ -14,7 +15,7 @@ type ExpiringAddonRow = {
     product_key: string;
     reminder_kind: "pix" | "card";
     owner_phone: string | null;
-    restaurant_phone: string | null;
+    store_phone: string | null;
 };
 
 type SupportConnectionRow = {
@@ -38,23 +39,6 @@ function businessDate(): string {
     }).formatToParts(new Date());
     const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
     return value.year + "-" + value.month + "-" + value.day;
-}
-
-function normalizeBrazilianPhone(value: unknown): string | null {
-    let digits = String(value ?? "").replace(/\D/g, "");
-
-    if (digits.startsWith("0055")) digits = digits.slice(2);
-    if (digits.startsWith("055") && digits.length >= 13) digits = digits.slice(1);
-
-    if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) {
-        return digits;
-    }
-
-    if (digits.length === 10 || digits.length === 11) {
-        return "55" + digits;
-    }
-
-    return null;
 }
 
 export async function GET(request: Request) {
@@ -81,7 +65,7 @@ export async function GET(request: Request) {
             ra.product_key,
             CASE WHEN ra.payment_provider = 'asaas' THEN 'card' ELSE 'pix' END AS reminder_kind,
             u.raw_user_meta_data->>'phone' AS owner_phone,
-            r.phone AS restaurant_phone
+            r.store_whatsapp AS store_phone
         FROM public.restaurant_addons ra
         JOIN public.restaurants r ON r.id = ra.restaurant_id
         LEFT JOIN auth.users u ON u.id = r.user_id
@@ -124,14 +108,12 @@ export async function GET(request: Request) {
 
     const grouped = new Map<
         string,
-        { phone: string | null; products: ReminderProducts }
+        { contact: AutomationContact; products: ReminderProducts }
     >();
 
     for (const row of expiring.rows) {
         const current = grouped.get(row.restaurant_id) || {
-            phone:
-                normalizeBrazilianPhone(row.owner_phone) ||
-                normalizeBrazilianPhone(row.restaurant_phone),
+            contact: { owner_phone: row.owner_phone, store_phone: row.store_phone },
             products: { pix: [], card: [] },
         };
 
@@ -145,12 +127,13 @@ export async function GET(request: Request) {
     let failed = 0;
 
     for (const [restaurantId, notification] of grouped) {
-        if (!notification.phone) {
+        const phone = automationPhones(notification.contact)[0];
+        if (!phone) {
             skipped += 1;
             continue;
         }
 
-        const chatId = notification.phone + "@c.us";
+        const chatId = phone + "@c.us";
         const dedupeKey =
             "support:addon-expiry:" + restaurantId + ":" + date;
 
@@ -166,15 +149,17 @@ export async function GET(request: Request) {
 
         try {
             await query("UPDATE whatsapp_outbound_messages SET context=$2::jsonb WHERE dedupe_key=$1", [dedupeKey, JSON.stringify({ message: buildMessage(notification.products), sender: "support" })]);
+            const resolved = await resolveAutomationRecipient(sessionName, notification.contact);
+            if (!resolved) throw new Error("Número não existe no WhatsApp.");
             await sendWahaText(
                 sessionName,
-                chatId,
+                resolved.chatId,
                 buildMessage(notification.products)
             );
 
             await query(
-                "UPDATE public.whatsapp_outbound_messages SET status = 'sent', last_error = NULL, updated_at = NOW() WHERE dedupe_key = $1",
-                [dedupeKey]
+                "UPDATE public.whatsapp_outbound_messages SET status = 'sent', chat_id = $2, last_error = NULL, updated_at = NOW() WHERE dedupe_key = $1",
+                [dedupeKey, resolved.chatId]
             );
             sent += 1;
         } catch (error) {

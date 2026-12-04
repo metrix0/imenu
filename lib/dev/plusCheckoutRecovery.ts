@@ -35,7 +35,7 @@ export async function getFreeCheckoutRestaurants(opens: CheckoutOpen[]): Promise
     if (!opens.length) return [];
     const { rows } = await query<CheckoutRecoveryCandidate>(`
         SELECT r.id AS restaurant_id, r.user_id AS owner_id, e.last_open::double precision AS last_open,
-               u.raw_user_meta_data->>'phone' AS owner_phone, r.phone AS store_phone
+               u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone
         FROM jsonb_to_recordset($1::jsonb) AS e(restaurant_id uuid, owner_id uuid, last_open bigint)
         JOIN restaurants r ON r.id=e.restaurant_id AND r.user_id=e.owner_id
         JOIN auth.users u ON u.id=r.user_id
