@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
     AUTO_POPUP_PRIORITY,
@@ -30,13 +30,13 @@ type ExpiringAddonPayload = {
     error?: string;
 };
 
-function saoPauloDateKey(): string {
+function saoPauloDateKey(date = new Date()): string {
     const parts = new Intl.DateTimeFormat("en", {
         timeZone: "America/Sao_Paulo",
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
-    }).formatToParts(new Date());
+    }).formatToParts(date);
     const value = (type: Intl.DateTimeFormatPartTypes) =>
         parts.find((part) => part.type === type)?.value || "";
     return `${value("year")}-${value("month")}-${value("day")}`;
@@ -44,106 +44,114 @@ function saoPauloDateKey(): string {
 
 export default function AddonExpiryPopup() {
     const restaurantId = useCreationStore((state) => state.restaurantId);
-    const [notices, setNotices] = useState<ExpiringAddonNotice[]>([]);
-    const [eligible, setEligible] = useState(false);
-    const [usedFeatures, setUsedFeatures] = useState<string[]>([]);
-    const markedShownRef = useRef(false);
-    const dateKey = useMemo(() => saoPauloDateKey(), []);
+    const [result, setResult] = useState<{
+        restaurantId: string;
+        notices: ExpiringAddonNotice[];
+        usedFeatures: string[];
+    } | null>(null);
+    const [dateKey, setDateKey] = useState(saoPauloDateKey);
+    const markedShownRef = useRef<string | null>(null);
+    const notices = result?.restaurantId === restaurantId ? result?.notices ?? [] : [];
+    const usedFeatures = result?.restaurantId === restaurantId ? result?.usedFeatures ?? [] : [];
+
+    useEffect(() => {
+        const refreshDate = () => setDateKey(saoPauloDateKey());
+        const timer = window.setInterval(refreshDate, 60_000);
+        window.addEventListener("focus", refreshDate);
+        document.addEventListener("visibilitychange", refreshDate);
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refreshDate);
+            document.removeEventListener("visibilitychange", refreshDate);
+        };
+    }, []);
 
     useEffect(() => {
         if (!restaurantId) return;
-
         let active = true;
-        const cacheKey = `imenu:addon-expiry-check:v3:${restaurantId}:${dateKey}`;
-        const shownKey = `imenu:addon-expiry-shown:${restaurantId}:${dateKey}`;
-
-        const useNotices = (payload: ExpiringAddonPayload) => {
-            if (!active) return;
-            const items = Array.isArray(payload?.notices) ? payload.notices : [];
-            setUsedFeatures(Array.isArray(payload?.usedFeatures) ? payload.usedFeatures : []);
-            const eligibleItems = items.filter((item) => item.productKey !== "qr_code_mesa");
-            setNotices(eligibleItems);
-
-            let alreadyShown = false;
-            try {
-                alreadyShown = window.localStorage.getItem(shownKey) === "true";
-            } catch {
-                // Show normally when storage is unavailable.
-            }
-            setEligible(eligibleItems.length > 0 && !alreadyShown);
-        };
-
+        const cacheKey = `imenu:addon-expiry-empty:v4:${restaurantId}:${dateKey}`;
+        const seenKey = `imenu:addon-expiry-last-shown:v1:${restaurantId}`;
+        let seenExpiryDate: string | null = null;
         try {
-            const cached = window.localStorage.getItem(cacheKey);
-            if (cached !== null) {
-                const parsed = JSON.parse(cached) as ExpiringAddonPayload;
-                useNotices(parsed);
-                return () => {
-                    active = false;
-                };
+            if (window.localStorage.getItem(cacheKey) === "true") {
+                setResult(null);
+                return;
             }
+            seenExpiryDate = window.localStorage.getItem(seenKey);
         } catch {
-            // Fall through to the authenticated check.
+            // Storage is optional; a missed notice must still be eligible.
         }
 
         void (async () => {
-            const {
-                data: { session },
-            } = await supabase.auth.getSession();
-            if (!session?.access_token || !active) return;
-
-            const response = await fetch(
-                `/api/addons/expiring?restaurantId=${encodeURIComponent(
-                    restaurantId
-                )}`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${session.access_token}`,
-                    },
-                    cache: "no-store",
-                }
-            );
-            if (!response.ok || !active) return;
-
-            const payload = (await response.json()) as ExpiringAddonPayload;
             try {
-                window.localStorage.setItem(cacheKey, JSON.stringify(payload));
+                const { data: { session } } = await supabase.auth.getSession();
+                if (!session?.access_token || !active) return;
+                const params = new URLSearchParams({ restaurantId });
+                if (seenExpiryDate) params.set("seenExpiryDate", seenExpiryDate);
+                const response = await fetch(`/api/addons/expiring?${params}`, {
+                    headers: { Authorization: `Bearer ${session.access_token}` },
+                    cache: "no-store",
+                });
+                if (!response.ok || !active) return;
+                const payload = await response.json() as ExpiringAddonPayload;
+                if (!active) return;
+                const items = Array.isArray(payload.notices) ? payload.notices : [];
+                const eligibleItems = items.filter(item => {
+                    if (item.productKey === "qr_code_mesa") return false;
+                    const expiryDate = saoPauloDateKey(new Date(item.expiresAt));
+                    const periodKey = `${restaurantId}:${expiryDate}`;
+                    if (markedShownRef.current === periodKey) return false;
+                    try {
+                        // Preserve existing display history for the original expiry day.
+                        if (window.localStorage.getItem(`imenu:addon-expiry-shown:${periodKey}`) === "true") {
+                            window.localStorage.setItem(seenKey, expiryDate);
+                            return false;
+                        }
+                    } catch {
+                        // A storage error must not suppress an unseen notice.
+                    }
+                    return true;
+                });
+                setResult({ restaurantId, notices: eligibleItems,
+                    usedFeatures: Array.isArray(payload.usedFeatures) ? payload.usedFeatures : [] });
+                if (eligibleItems.length === 0) {
+                    try { window.localStorage.setItem(cacheKey, "true"); } catch { /* optional cache */ }
+                }
             } catch {
-                // The notice still works without the daily browser cache.
+                // A failed request is not a successful check; retry on the next visit.
             }
-            useNotices(payload);
         })();
-
-        return () => {
-            active = false;
-        };
+        return () => { active = false; };
     }, [dateKey, restaurantId]);
 
     const popup = useAutoPopup({
-        id: `addon-expiry:${restaurantId || "unknown"}:${dateKey}`,
+        id: `addon-expiry:${restaurantId || "unknown"}:${notices[0]?.expiresAt || "none"}`,
         priority: AUTO_POPUP_PRIORITY.addonExpiry,
-        enabled: eligible && notices.length > 0,
+        enabled: notices.length > 0,
+        bypassSessionLimit: true,
     });
 
     useEffect(() => {
-        if (!popup.open || !restaurantId || markedShownRef.current) return;
-        markedShownRef.current = true;
+        if (!popup.open || !restaurantId || !notices[0]) return;
+        const expiryDate = saoPauloDateKey(new Date(notices[0].expiresAt));
+        const periodKey = `${restaurantId}:${expiryDate}`;
+        if (markedShownRef.current === periodKey) return;
+        markedShownRef.current = periodKey;
         try {
-            window.localStorage.setItem(
-                `imenu:addon-expiry-shown:${restaurantId}:${dateKey}`,
-                "true"
-            );
+            window.localStorage.setItem(`imenu:addon-expiry-shown:${periodKey}`, "true");
+            window.localStorage.setItem(`imenu:addon-expiry-last-shown:v1:${restaurantId}`, expiryDate);
         } catch {
-            // Current display still counts even without persistence.
+            // Still show only once per period during this mount.
         }
-    }, [dateKey, popup.open, restaurantId]);
+    }, [popup.open, restaurantId, notices]);
 
     const close = () => {
         popup.dismiss();
-        setEligible(false);
+        setResult(null);
     };
 
     const single = notices.length === 1;
+    const expired = notices.length > 0 && notices.every(notice => new Date(notice.expiresAt).getTime() <= Date.now());
     const canceledCard = notices.some((notice) => notice.reminderKind === "card");
     const prepaidPix = notices.some((notice) => notice.reminderKind === "pix");
     const { benefits, bonuses } = getIMenuPlusExpiryFeatures();
@@ -174,13 +182,13 @@ export default function AddonExpiryPopup() {
                     )}
                     <h2 className="!pr-0 text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary">
                         {single
-                            ? `Seu ${notices[0]?.productName} vence hoje`
-                            : `${notices.length} adicionais vencem hoje`}
+                            ? `Seu ${notices[0]?.productName} ${expired ? "venceu" : "vence hoje"}`
+                            : `${notices.length} adicionais ${expired ? "venceram" : "vencem hoje"}`}
                     </h2>
                     <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                         {canceledCard && !prepaidPix
-                            ? "Sua assinatura foi cancelada. Renove para continuar usando seus recursos."
-                            : "O Pix não renova automaticamente. Renove hoje para manter seus benefícios."}
+                            ? (expired ? "Sua assinatura foi cancelada. Renove para recuperar seus recursos." : "Sua assinatura foi cancelada. Renove para continuar usando seus recursos.")
+                            : (expired ? "O Pix não renova automaticamente. Renove para recuperar seus benefícios." : "O Pix não renova automaticamente. Renove hoje para manter seus benefícios.")}
                     </p>
                 </header>
 
@@ -195,9 +203,9 @@ export default function AddonExpiryPopup() {
                 )}
 
                 {hasPlus && (
-                    <section className="px-6 pb-6 pt-2 sm:px-8" aria-label="Benefícios do Plus que serão perdidos">
+                    <section className="px-6 pb-6 pt-2 sm:px-8" aria-label={expired ? "Benefícios do Plus que você perdeu" : "Benefícios do Plus que serão perdidos"}>
                         <h3 className="mb-5 text-base panel-type-base font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                            Sem renovar, você perde:
+                            {expired ? "Benefícios que você perdeu:" : "Sem renovar, você perde:"}
                         </h3>
                         <div className="grid gap-5 sm:grid-cols-2 sm:gap-7">
                             <div>

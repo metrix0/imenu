@@ -35,6 +35,8 @@ export async function GET(request: Request) {
     try {
         const url = new URL(request.url);
         const restaurantId = url.searchParams.get("restaurantId")?.trim() || "";
+        const seen = url.searchParams.get("seenExpiryDate");
+        const seenExpiryDate = seen && /^\d{4}-\d{2}-\d{2}$/.test(seen) ? seen : null;
 
         if (!restaurantId) {
             return NextResponse.json(
@@ -87,12 +89,13 @@ export async function GET(request: Request) {
               )
               AND (
                     current_period_ends_at AT TIME ZONE 'America/Sao_Paulo'
-                  )::date = (
+                  )::date <= (
                     NOW() AT TIME ZONE 'America/Sao_Paulo'
                   )::date
+              AND ($2::text IS NULL OR TO_CHAR(current_period_ends_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') <> $2)
             ORDER BY current_period_ends_at ASC, product_key ASC
             `,
-            [restaurantId]
+            [restaurantId, seenExpiryDate]
         );
 
         // Only compute adoption for a confirmed expiry, never for ordinary panel visits.
