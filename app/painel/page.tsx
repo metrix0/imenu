@@ -236,7 +236,7 @@ export default function PainelPedidosAtivosPage() {
         };
     }, [restaurantId]);
 
-    if (isLoading) {
+    if (isLoading || (restaurantId && !mobilePrint)) {
         return (
             <PageLoader label="Carregando painel" />
         );

@@ -5,25 +5,47 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Toast from "@/components/ui/Toast";
 import { supabase } from "@/lib/database/supabaseClient";
-import { buildMobileReceiptPdf, parseMobilePrintSettings, type MobilePrintSettings, type ReceiptData } from "@/lib/printer/mobileReceipt";
+import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import { buildMobileReceiptPdf, DEFAULT_MOBILE_PRINT, parseMobilePrintSettings, type MobilePrintSettings, type ReceiptData } from "@/lib/printer/mobileReceipt";
 import { Printer as LucidePrinter } from "lucide-react";
 
+const MOBILE_PRINT_CACHE_MS = 5 * 60 * 1000;
+const pendingSettings = new Map<string, Promise<void>>();
+
+function refreshMobilePrintSettings(restaurantId: string) {
+    const cached = useCreationStore.getState().mobilePrintSnapshot;
+    const checkedAt = Date.now();
+    if (cached?.restaurantId === restaurantId && checkedAt - cached.checkedAt < MOBILE_PRINT_CACHE_MS) return Promise.resolve();
+    const pending = pendingSettings.get(restaurantId);
+    if (pending) return pending;
+    const request = Promise.resolve(supabase.from("restaurants").select("mobile_print_settings").eq("id", restaurantId).single())
+        .then(({ data, error }) => {
+            if (error || !data) throw error ?? new Error("Mobile print settings unavailable");
+            useCreationStore.getState().rememberMobilePrint({ restaurantId, settings: parseMobilePrintSettings(data.mobile_print_settings), checkedAt });
+        })
+        .finally(() => pendingSettings.delete(restaurantId));
+    pendingSettings.set(restaurantId, request);
+    return request;
+}
+
 export function useMobilePrintSettings(restaurantId: string | null | undefined) {
-    const [loaded, setLoaded] = useState<{ id: string; settings: MobilePrintSettings } | null>(null);
+    const snapshot = useCreationStore(state => state.mobilePrintSnapshot);
+    const [failedId, setFailedId] = useState<string | null>(null);
     useEffect(() => {
         if (!restaurantId) return;
         let active = true;
-        let requestId = 0;
-        const refresh = async () => {
-            const id = ++requestId;
-            const { data, error } = await supabase.from("restaurants").select("mobile_print_settings").eq("id", restaurantId).single();
-            if (active && id === requestId) setLoaded(error ? null : { id: restaurantId, settings: parseMobilePrintSettings(data?.mobile_print_settings) });
+        const refresh = () => {
+            void refreshMobilePrintSettings(restaurantId).then(
+                () => { if (active) setFailedId(null); },
+                () => { if (active) setFailedId(restaurantId); },
+            );
         };
-        void refresh();
+        refresh();
         window.addEventListener("focus", refresh);
         return () => { active = false; window.removeEventListener("focus", refresh); };
     }, [restaurantId]);
-    return loaded && loaded.id === restaurantId ? loaded.settings : null;
+    return snapshot && snapshot.restaurantId === restaurantId ? snapshot.settings
+        : restaurantId && failedId === restaurantId ? DEFAULT_MOBILE_PRINT : null;
 }
 export function downloadReceipt(data: ReceiptData, settings: MobilePrintSettings, filename: string) {
     const blob = new Blob([buildMobileReceiptPdf(data, settings)], { type: "application/pdf" });

@@ -12,6 +12,7 @@ import ListLoader from "@/components/ui/ListLoader";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
+import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { DEFAULT_MOBILE_PRINT, layoutMobileReceipt, parseMobilePrintSettings, RECEIPT_FIELDS, SAMPLE_RECEIPT, type MobilePrintSettings } from "@/lib/printer/mobileReceipt";
 import { downloadReceipt } from "@/components/restaurant-owner/pedidos/MobilePrintButton";
 import { Info as LucideInfo, Printer as LucidePrinter, Download as LucideDownload, RotateCcw as LucideRotateCcw } from "lucide-react";
@@ -24,14 +25,18 @@ export default function MobilePrintSettingsSection({ restaurantId }: { restauran
         const { data, error } = await supabase.from("restaurants").update({ mobile_print_settings: next })
             .eq("id", restaurantId).select("id").single();
         if (error || !data) throw new Error("Não foi possível salvar a impressão pelo celular.");
+        useCreationStore.getState().rememberMobilePrint({ restaurantId, settings: next, checkedAt: Date.now() });
     }, [restaurantId]);
     const autosave = useAutoSave(restaurantId, save);
     useEffect(() => {
         let active = true;
+        const checkedAt = Date.now();
         void supabase.from("restaurants").select("mobile_print_settings").eq("id", restaurantId).single().then(({ data, error }) => {
             if (!active) return;
             if (error || !data) { setLoadError("Não foi possível carregar a impressão pelo celular."); return; }
-            setSettings(parseMobilePrintSettings(data.mobile_print_settings)); setLoaded(true);
+            const settings = parseMobilePrintSettings(data.mobile_print_settings);
+            useCreationStore.getState().rememberMobilePrint({ restaurantId, settings, checkedAt });
+            setSettings(settings); setLoaded(true);
         });
         return () => { active = false; };
     }, [restaurantId]);
