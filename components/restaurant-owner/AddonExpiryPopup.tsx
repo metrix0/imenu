@@ -12,7 +12,8 @@ import Modal from "@/components/ui/Modal";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { getIMenuPlusExpiryFeatures } from "@/lib/addons/products";
-import { Clock as LucideClock } from "lucide-react";
+import Image from "next/image";
+import { TriangleAlert } from "lucide-react";
 
 type ExpiringAddonNotice = {
     addonId: string;
@@ -148,28 +149,34 @@ export default function AddonExpiryPopup() {
         window.location.assign(prepaidPix ? "/painel/planos?checkout=renew" : "/painel/planos");
     };
 
+    const hasPlus = notices.some((notice) => notice.productKey === "ia_plus");
+
     return (
         <Modal
-            height={630}
+            height={700}
             open={popup.open}
             onClose={close}
-            className="max-w-lg"
+            className="max-w-lg !overflow-hidden"
+            bodyClassName="flex min-h-0 flex-1 flex-col !h-auto !overflow-hidden"
             showCloseButton
         >
-            <div className="p-6 text-center sm:p-7">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-50 text-amber-700">
-                    <PanelIcon icon={LucideClock} className="text-[28px]" />
-                </div>
-                <h2 className="mt-4 !pr-0 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-3 pt-5 text-center sm:px-7">
+                {hasPlus ? (
+                    <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" width={140} height={42} className="mx-auto h-8 w-auto object-contain" />
+                ) : (
+                    <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-brand/10 text-brand panel-accent">
+                        <PanelIcon icon={TriangleAlert} className="text-xl" aria-hidden="true" />
+                    </div>
+                )}
+                <h2 className="mt-3 !pr-0 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     {single
                         ? `Seu ${notices[0]?.productName} vence hoje`
                         : `${notices.length} adicionais vencem hoje`}
                 </h2>
-                <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
+                <p className="mt-2 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
                     {canceledCard && !prepaidPix
-                        ? "Sua assinatura no cartão foi cancelada e o período pago termina hoje."
-                        : "Seu período pago via Pix termina hoje e não será renovado automaticamente."}{" "}
-                    Renove para continuar aproveitando os recursos do Plus.
+                        ? "Sua assinatura foi cancelada. Renove hoje para manter seu acesso."
+                        : "O Pix não renova automaticamente. Renove hoje para manter seu acesso."}
                 </p>
 
                 {!single && (
@@ -182,29 +189,26 @@ export default function AddonExpiryPopup() {
                     </div>
                 )}
 
-                {notices.some((notice) => notice.productKey === "ia_plus") && (
-                    <section className="mt-5 rounded-xl panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-gray-50 panel-bg-canvas p-4 text-left" aria-label="Benefícios do Plus que serão perdidos">
+                {hasPlus && (
+                    <section className="mt-3 rounded-[10px] border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-3 text-left" aria-label="Benefícios do Plus que serão perdidos">
                         <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                            Sem renovar, você perderá:
+                            Sem renovar, você perde:
                         </h3>
-                        <p className="mt-3 text-xs panel-type-xs font-semibold panel-weight-medium uppercase tracking-wide text-gray-500 panel-text-secondary">
-                            Recursos principais
-                        </p>
-                        <ul className="mt-2 space-y-1.5 text-sm panel-type-sm text-gray-700">
-                            {benefits.map(({ id, title }) => (
+                        <ul className="mt-2 space-y-1 text-sm panel-type-sm text-gray-700 panel-text-primary">
+                            {benefits.map(({ id, title, icon: Icon }) => (
                                 <li key={id} className="flex items-start gap-2">
-                                    <span className="text-amber-600" aria-hidden="true">•</span>
+                                    <Icon size={16} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
                                     <span>{title}</span>
                                 </li>
                             ))}
                         </ul>
-                        <p className="mt-4 text-xs panel-type-xs font-semibold panel-weight-medium uppercase tracking-wide text-gray-500 panel-text-secondary">
-                            Bônus
+                        <p className="mt-2 border-t border-gray-200 panel-border-standard pt-2 text-xs panel-type-xs font-semibold text-gray-600 panel-text-secondary">
+                            +{bonuses.length} bônus
                         </p>
-                        <ul className="mt-2 grid grid-cols-1 gap-x-3 gap-y-2 text-sm panel-type-sm text-gray-700 sm:grid-cols-2">
+                        <ul className="mt-1 grid grid-cols-1 gap-x-3 gap-y-1 text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary min-[420px]:grid-cols-2">
                             {bonuses.map(({ id, title }) => (
                                 <li key={id} className="flex items-start gap-2">
-                                    <span className="text-amber-600" aria-hidden="true">•</span>
+                                    <span className="text-brand panel-accent" aria-hidden="true">•</span>
                                     <span>{title}</span>
                                 </li>
                             ))}
@@ -212,14 +216,14 @@ export default function AddonExpiryPopup() {
                     </section>
                 )}
 
-                <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                    <Button type="button" variant="secondary" onClick={close}>
-                        Agora não
-                    </Button>
-                    <Button type="button" onClick={renew}>
-                        Gerenciar pagamentos
-                    </Button>
-                </div>
+            </div>
+            <div className="flex shrink-0 flex-col gap-2 border-t border-gray-100 panel-border-standard bg-white px-5 py-3 sm:flex-row-reverse sm:px-7">
+                <Button type="button" className="w-full sm:flex-1" onClick={renew}>
+                    {hasPlus ? "Renovar iMenu Plus" : "Gerenciar pagamentos"}
+                </Button>
+                <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={close}>
+                    Agora não
+                </Button>
             </div>
         </Modal>
     );
