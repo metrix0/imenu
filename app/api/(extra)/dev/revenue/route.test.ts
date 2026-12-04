@@ -82,3 +82,23 @@ it("includes cancellation events without increasing purchase counts or revenue",
     expect(sql).toContain("paid.addon_id = churn.addon_id AND paid.paid_at < churn.event_at");
     expect(sql).toContain("ORDER BY p.event_at DESC, p.id DESC");
 });
+
+it("returns historical churn by expiring payment method without loading the purchase table", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{
+        renewal_opportunities: 11, renewed_opportunities: 3,
+        pix_opportunities: 8, pix_renewed: 1,
+        card_opportunities: 3, card_renewed: 2,
+    }] });
+    const response = await GET(new Request("https://example.com/api/dev/revenue?summaryOnly=1"));
+    expect(response.status).toBe(200);
+    expect((await response.json()).summary).toMatchObject({
+        renewalOpportunities: 11, renewedOpportunities: 3,
+        pixOpportunities: 8, pixRenewed: 1,
+        cardOpportunities: 3, cardRenewed: 2,
+    });
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+    const [sql] = mockQuery.mock.calls[0];
+    expect(sql).toContain("SELECT periods.next_paid_at, payment_cycles.method");
+    expect(sql).toContain("expires_at <= NOW() AND next_paid_at <= expires_at AND method = 'Pix'");
+    expect(sql).toContain("expires_at <= NOW() AND next_paid_at <= expires_at AND method = 'Cartão'");
+});

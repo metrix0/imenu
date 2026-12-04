@@ -53,6 +53,10 @@ type SummaryRow = {
     new_month: number | string;
     renewal_opportunities: number | string;
     renewed_opportunities: number | string;
+    pix_opportunities: number | string;
+    pix_renewed: number | string;
+    card_opportunities: number | string;
+    card_renewed: number | string;
 };
 type PurchaseRow = {
     id: string;
@@ -79,7 +83,9 @@ export async function GET(request: Request) {
         const authError = await authorize(request);
         if (authError) return authError;
 
-        const pageParam = new URL(request.url).searchParams.get("page") || "0";
+        const params = new URL(request.url).searchParams;
+        const summaryOnly = params.get("summaryOnly") === "1";
+        const pageParam = params.get("page") || "0";
         if (!/^\d+$/.test(pageParam) || Number(pageParam) > 10000) {
             return NextResponse.json({ error: "Página inválida." }, { status: 400 });
         }
@@ -107,7 +113,7 @@ export async function GET(request: Request) {
                     FROM periods previous
                     JOIN payment_cycles p ON p.addon_id = previous.addon_id AND p.purchase_rank = previous.purchase_rank + 1
                 ), renewal_opportunities AS (
-                    SELECT periods.next_paid_at,
+                    SELECT periods.next_paid_at, payment_cycles.method,
                         CASE WHEN periods.next_paid_at IS NULL
                             THEN COALESCE(payment_cycles.current_period_ends_at, periods.period_end)
                             ELSE periods.period_end END AS expires_at
@@ -121,7 +127,11 @@ export async function GET(request: Request) {
                     GROUP BY COALESCE(r.user_id, r.id)
                 ), renewal_totals AS (
                     SELECT COUNT(*) FILTER (WHERE expires_at <= NOW())::int AS opportunities,
-                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND next_paid_at <= expires_at)::int AS renewed
+                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND next_paid_at <= expires_at)::int AS renewed,
+                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND method = 'Pix')::int AS pix_opportunities,
+                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND next_paid_at <= expires_at AND method = 'Pix')::int AS pix_renewed,
+                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND method = 'Cartão')::int AS card_opportunities,
+                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND next_paid_at <= expires_at AND method = 'Cartão')::int AS card_renewed
                     FROM renewal_opportunities
                 )
                 SELECT
@@ -136,10 +146,14 @@ export async function GET(request: Request) {
                     COUNT(*) FILTER (WHERE paid_at >= NOW() - INTERVAL '30 days' AND method = 'Outro')::int AS other30,
                     (SELECT COUNT(*) FROM first_customers WHERE first_paid_date >= date_trunc('month', NOW() AT TIME ZONE 'America/Sao_Paulo')::date AND first_paid_date <= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date)::int AS new_month,
                     (SELECT opportunities FROM renewal_totals) AS renewal_opportunities,
-                    (SELECT renewed FROM renewal_totals) AS renewed_opportunities
+                    (SELECT renewed FROM renewal_totals) AS renewed_opportunities,
+                    (SELECT pix_opportunities FROM renewal_totals) AS pix_opportunities,
+                    (SELECT pix_renewed FROM renewal_totals) AS pix_renewed,
+                    (SELECT card_opportunities FROM renewal_totals) AS card_opportunities,
+                    (SELECT card_renewed FROM renewal_totals) AS card_renewed
                 FROM paid
             `),
-            query<PurchaseRow>(`${confirmedPurchases},
+            summaryOnly ? Promise.resolve({ rows: [] as PurchaseRow[] }) : query<PurchaseRow>(`${confirmedPurchases},
                 churn_bounds AS (
                     SELECT '-infinity'::timestamptz AS start_at, NOW() AS end_at
                 ), events AS (
@@ -206,6 +220,10 @@ export async function GET(request: Request) {
                 newMonth: Number(summary?.new_month || 0),
                 renewalOpportunities: Number(summary?.renewal_opportunities || 0),
                 renewedOpportunities: Number(summary?.renewed_opportunities || 0),
+                pixOpportunities: Number(summary?.pix_opportunities || 0),
+                pixRenewed: Number(summary?.pix_renewed || 0),
+                cardOpportunities: Number(summary?.card_opportunities || 0),
+                cardRenewed: Number(summary?.card_renewed || 0),
             },
             purchases: {
                 rows: purchasesResult.rows.map(row => ({
