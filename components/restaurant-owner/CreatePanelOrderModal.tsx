@@ -1022,7 +1022,7 @@ export default function CreatePanelOrderModal({
                                                     {!isCounterOrder && <Input
                                                         value={deliveryFeeInput}
                                                         onChange={(e) => setDeliveryFeeInput(e.target.value)}
-                                                        aria-label="Taxa de entrega" placeholder="Taxa de entrega (opcional)"
+                                                        label="Taxa de entrega" placeholder="Taxa de entrega (opcional)"
                                                         inputMode="decimal"
                                                         className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                                     />}
