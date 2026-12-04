@@ -1,4 +1,5 @@
 "use client";
+import { formatCheckoutAddress } from "@/lib/services/crmRules";
 import { useCheckoutSession } from "@/components/costumer/CheckoutCustomerFields";
 
 import {
@@ -461,7 +462,7 @@ export default function CartBar({
             customer_phone: isTableOrder ? null : checkout.celular,
             customer_address: pickup || isTableOrder
                 ? null
-                : `${checkout.rua}, ${checkout.numero} - ${checkout.bairro}${checkout.cep ? ` - ${checkout.cep}` : ""}${checkout.complemento ? ` (${checkout.complemento})` : ""}${checkout.referencia ? ` - Referência: ${checkout.referencia}` : ""}`,
+                : formatCheckoutAddress(checkout),
             delivery_fee_cents,
             is_delivery: isTableOrder ? "mesa" : pickup ? "retirada" : "entrega",
             paymentMethod: isTableOrder ? null : checkout.pagamento,
