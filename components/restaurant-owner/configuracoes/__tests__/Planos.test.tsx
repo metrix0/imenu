@@ -107,14 +107,16 @@ test("plans separate discovery from billing without selection checkboxes", () =>
     expect(plusCard.slice(plusCard.indexOf('class="plans-plus-footer"'))).not.toContain('class="plans-plus-price"');
 });
 
-test("active plans keep recurring cancellation and prepaid renewal with collapsed history", () => {
+test("active plans keep recurring cancellation and prepaid renewal with permanently visible history", () => {
     const html = renderBilling(fixtures.active);
     expect(html.match(/data-active="true"/g)).toHaveLength(1);
     expect(html.match(/Conhecer meu plano/g)).toHaveLength(1);
     expect(html.match(/Descadastrar do plano/g)).toHaveLength(1);
     expect(html).not.toContain(">Renovar<");
     expect(html.match(/class="plans-payment-history"/g)).toHaveLength(1);
-    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>.*?Histórico de pagamentos/);
+    expect(html).toMatch(/<h4[^>]*>Histórico de pagamentos<\/h4>/);
+    expect(html).not.toMatch(/<button[^>]*>[^<]*Histórico de pagamentos/);
+    expect(html).not.toContain("plans-payment-history-trigger");
     expect(html.match(/class="plans-subscription-card"/g)).toHaveLength(1);
     expect(html).not.toContain("iMenu QR Code Mesa");
     expect(html).toContain("plans-subscription-identity");

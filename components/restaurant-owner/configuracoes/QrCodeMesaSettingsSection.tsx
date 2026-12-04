@@ -9,7 +9,6 @@ import IaPlusProductCard from "@/components/restaurant-owner/ia-vendas/IaPlusPro
 import MenuProductCards from "@/components/restaurant-owner/mesas/MenuProductCards";
 import QrCodeMesaCheckoutModal from "@/components/restaurant-owner/mesas/QrCodeMesaCheckoutModal";
 import QrCodeMesaSalesModal from "@/components/restaurant-owner/mesas/QrCodeMesaSalesModal";
-import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import Badge, { type BadgeVariant } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
@@ -175,30 +174,18 @@ function PaymentHistory({ count, inPlans, children }: {
     inPlans: boolean;
     children: ReactNode;
 }) {
-    const history = useCollapsible();
-    if (!inPlans) return (
-        <details className="pt-5" open>
-            <summary className="flex items-center justify-between gap-3 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                <span>Histórico de pagamentos</span>
-            </summary>
-            {children}
-        </details>
-    );
     return (
-        <div className="plans-payment-history">
-            <button {...history.triggerProps} className="plans-payment-history-trigger flex w-full items-center justify-between gap-3 text-left font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                <span>Histórico de pagamentos</span>
-                <span className="flex items-center gap-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                    {count} {count === 1 ? "cobrança" : "cobranças"}
-                    <span className="relative flex h-3 w-3 shrink-0 items-center justify-center">
-                        <CollapsibleChevron expanded={history.expanded} className="absolute" />
+        <section className={inPlans ? "plans-payment-history" : "pt-5"}>
+            <div className={`${inPlans ? "plans-payment-history-heading " : ""}flex items-center justify-between gap-3 font-semibold panel-weight-medium text-gray-900 panel-text-primary`}>
+                <h4 className="text-sm panel-type-sm font-medium">Histórico de pagamentos</h4>
+                {inPlans && (
+                    <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                        {count} {count === 1 ? "cobrança" : "cobranças"}
                     </span>
-                </span>
-            </button>
-            <CollapsibleContent id={history.contentId} expanded={history.expanded}>
-                {children}
-            </CollapsibleContent>
-        </div>
+                )}
+            </div>
+            {children}
+        </section>
     );
 }
 
