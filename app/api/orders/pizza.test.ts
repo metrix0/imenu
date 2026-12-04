@@ -19,6 +19,7 @@ const line = { base_item_id: a, name: "forged", qty: 2, unit_price_cents: 5500, 
 const payload = { restaurantId: restaurant, customer_name: "Teste", customer_phone: "11999990000", items: [line], delivery_fee_cents: 800, paymentMethod: "dinheiro", is_delivery: "entrega" };
 let writes: Array<{ sql: string; values: any[] }>;
 let rollback: boolean;
+let pausedAt: string | null;
 let secondaryStock: number;
 let secondaryAvailability: {
     available_for_delivery?: boolean;
@@ -27,13 +28,13 @@ let secondaryAvailability: {
     category_schedule?: CategorySchedule;
 };
 beforeEach(() => {
-    writes = []; rollback = false; secondaryStock = 5; secondaryAvailability = {};
+    writes = []; rollback = false; pausedAt = null; secondaryStock = 5; secondaryAvailability = {};
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     (query as jest.Mock).mockResolvedValue({ rows: [] });
     (createMercadoPagoPixCharge as jest.Mock).mockResolvedValue({ id: "test", qrCodeText: "test" });
     const client = { query: jest.fn(async (sql: string, values: any[]) => {
         if (/INSERT|UPDATE/.test(sql) && !sql.includes("FOR UPDATE")) writes.push({ sql, values });
-        if (sql.includes("SELECT url_slug")) return { rows: [{ url_slug: "test", automatic_promotions: [], pizza_settings: settings }] };
+        if (sql.includes("SELECT url_slug")) return { rows: [{ url_slug: "test", automatic_promotions: [], pizza_settings: settings, paused_at: pausedAt }] };
         if (sql.includes("FROM items i JOIN categories")) return { rows: [a, b].map((id, index) => ({ id, name: index ? "Calabresa" : "Portuguesa", price_cents: 5000 + index * 1000, category_id: "pizza", is_available: true, subcategories: [] })) };
         if (/FROM items\s+WHERE id/.test(sql)) return { rows: [{ id: values[0], restaurant_id: restaurant, name: "Pizza", stock_enabled: true, stock_quantity: values[0] === b ? secondaryStock : 5, is_available: true, ...(values[0] === b ? secondaryAvailability : {}) }] };
         if (sql.includes("FROM public.restaurant_tables AS table_entry")) return { rows: [{ id: table, name: "Mesa 1" }] };
@@ -107,7 +108,7 @@ it.each([
 
 it("checks channel availability during the stock preflight too", async () => {
     (withTransaction as jest.Mock).mockClear();
-    (query as jest.Mock).mockImplementation(async (_sql, values) => ({ rows: [{
+    (query as jest.Mock).mockImplementation(async (sql, values) => sql.includes('paused_at IS NOT NULL') ? { rows: [] } : ({ rows: [{
         id: values[0], restaurant_id: restaurant, name: "Pizza", is_available: true,
         stock_enabled: false, available_for_delivery: values[0] !== b,
     }] }));
@@ -136,7 +137,7 @@ it.each(["availability_schedule", "category_schedule"] as const)(
 );
 
 it("checks a scheduled order against its chosen time in stock preflight", async () => {
-    (query as jest.Mock).mockImplementation(async (_sql, values) => ({ rows: [{
+    (query as jest.Mock).mockImplementation(async (sql, values) => sql.includes('paused_at IS NOT NULL') ? { rows: [] } : ({ rows: [{
         id: values[0], restaurant_id: restaurant, name: "Pizza", is_available: true,
         stock_enabled: false,
         availability_schedule: [{ days: [1], start: "11:00", end: "14:00" }],
@@ -147,4 +148,18 @@ it("checks a scheduled order against its chosen time in stock preflight", async 
     }));
     expect((await preflight("2026-11-23T15:00:00Z")).status).toBe(200);
     expect((await preflight("2026-11-23T20:00:00Z")).status).toBe(409);
+});
+
+it.each(["entrega", "retirada", "mesa"])("rejects order creation for a paused store (%s)", async channel => {
+    pausedAt = "2026-12-04T12:00:00Z";
+    expect((await send({ is_delivery: channel, ...(channel === "mesa" ? { table_token: table, table_id: table } : {}) })).status).toBe(409);
+    expect(writes).toHaveLength(0);
+});
+it("blocks stock preflight for a paused restaurant", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ id: restaurant }] });
+    const response = await POST(new Request("https://preview.imenuapp.com.br/api/orders?stock_check=1", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    }));
+    expect(response.status).toBe(409);
+    expect(writes).toHaveLength(0);
 });

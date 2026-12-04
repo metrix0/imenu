@@ -20,17 +20,17 @@ export async function getOrderNotificationContext(id: string) {
         id: string; restaurant_id: string; display_id: number | null; customer_phone: string | null;
         customer_name: string | null; is_delivery: string; status: string; total_cents: number;
         session_name: string | null; connection_status: string | null; desired_state: string | null;
-        enabled: boolean;
+        enabled: boolean; paused_at: string | null;
     }>(`SELECT o.id,o.restaurant_id,o.display_id,o.customer_phone,o.customer_name,o.is_delivery,o.status,o.total_cents,
-        c.session_name,c.status connection_status,c.desired_state,
+        c.session_name,c.status connection_status,c.desired_state,r.paused_at,
         COALESCE(s.automations->>'order_notifications_enabled','false')='true' enabled
-        FROM orders o LEFT JOIN whatsapp_connections c ON c.restaurant_id=o.restaurant_id
+        FROM orders o JOIN restaurants r ON r.id=o.restaurant_id LEFT JOIN whatsapp_connections c ON c.restaurant_id=o.restaurant_id
         LEFT JOIN whatsapp_bot_settings s ON s.restaurant_id=o.restaurant_id
         WHERE o.id=$1`, [id]);
     if (!order) throw new OrderNotificationError("Pedido não encontrado.", 404);
     const plus = await hasIMenuPlusAccess(order.restaurant_id);
     const phone = normalizeNotificationPhone(order.customer_phone);
-    const connected = !!order.session_name && order.connection_status === "WORKING" && order.desired_state === "connected";
+    const connected = !order.paused_at && !!order.session_name && order.connection_status === "WORKING" && order.desired_state === "connected";
     const chats = phone ? [phone + "@c.us", phone + "@s.whatsapp.net"] : [];
     if (phone && connected) {
         const lid = await getWahaPhoneLid(order.session_name!, phone);
@@ -50,7 +50,7 @@ export async function getOrderNotificationContext(id: string) {
 async function sendOnce(key: string, restaurantId: string, chatId: string, kind: "text" | "list", send: () => Promise<unknown>) {
     const claimed = await query(`INSERT INTO whatsapp_outbound_messages
         (dedupe_key,restaurant_id,chat_id,message_type,status,updated_at)
-        VALUES ($1,$2,$3,$4,'sending',NOW()) ON CONFLICT (dedupe_key) DO NOTHING RETURNING dedupe_key`,
+        SELECT $1,$2,$3,$4,'sending',NOW() WHERE EXISTS (SELECT 1 FROM restaurants WHERE id=$2 AND paused_at IS NULL) ON CONFLICT (dedupe_key) DO NOTHING RETURNING dedupe_key`,
         [key, restaurantId, chatId, kind]);
     if (!claimed.rowCount) return false;
     let response: any;
@@ -67,6 +67,7 @@ async function sendOnce(key: string, restaurantId: string, chatId: string, kind:
 
 export async function sendOrderNotification(id: string, kind: "ready" | "arrival", confirmed = false) {
     const order = await getOrderNotificationContext(id);
+    if (order.paused_at) return { skipped: true };
     if (!order.plus) throw new OrderNotificationError("Recurso exclusivo do iMenu Plus.", 402);
     if (!order.connected || !order.chatId) throw new OrderNotificationError("Conecte o WhatsApp e confira o telefone do cliente.");
     if (kind === "ready" && (!order.enabled || !order.recent)) return { skipped: true };

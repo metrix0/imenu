@@ -64,6 +64,7 @@ async function loadRestaurantSlugsWithAvailableItems(): Promise<string[]> {
             .from("restaurants")
             .select("url_slug, items!inner(id)")
             .eq("first_time", false)
+            .is("paused_at", null)
             .eq("items.is_available", true)
             .not("url_slug", "is", null)
             .limit(1, { foreignTable: "items" })
@@ -85,7 +86,7 @@ async function loadRestaurantSlugsWithAvailableItems(): Promise<string[]> {
     return [...slugs];
 },
     ["public-sitemap-eligible-restaurant-slugs-v1"],
-    { revalidate: 3600 }
+    { revalidate: 3600, tags: ["public-restaurant-discovery"] }
 );
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

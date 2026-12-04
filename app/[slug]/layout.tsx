@@ -45,6 +45,7 @@ type RestaurantSeoData = {
     latitude: number | string | null;
     longitude: number | string | null;
     first_time: boolean | null;
+    paused_at: string | null;
 };
 
 function text(value: unknown): string {
@@ -238,6 +239,7 @@ const getRestaurantSeo = cache(
                 typeof row.longitude === "string"
                     ? row.longitude
                     : null,
+            paused_at: typeof row.paused_at === "string" ? row.paused_at : null,
             first_time:
                 typeof row.first_time === "boolean" ? row.first_time : null,
         };
@@ -353,6 +355,7 @@ export async function generateMetadata({
     const { slug } = await params;
     const restaurant = await getRestaurantSeo(slug);
 
+    if (restaurant?.paused_at) return { title: "Loja temporariamente indisponível | iMenu", robots: { index: false, follow: false } };
     if (!restaurant?.name) {
         return {
             title: "Cardápio não encontrado | iMenu",
@@ -417,7 +420,7 @@ export default async function Layout({
     }
 
     const structuredData =
-        restaurant?.name && restaurant.first_time === false
+        restaurant?.name && !restaurant.paused_at && restaurant.first_time === false
             ? buildStructuredData(slug, restaurant)
             : null;
 
@@ -435,7 +438,7 @@ export default async function Layout({
                 />
             )}
 
-            {restaurant?.name && (
+            {restaurant?.name && !restaurant.paused_at && (
                 <ConsumerMenuViewTracker restaurantSlug={slug} />
             )}
 

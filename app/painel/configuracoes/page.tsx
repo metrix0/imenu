@@ -31,13 +31,14 @@ import AddressForm, { saveRestaurantAddress, saveRestaurantSmallCityMode, SmallC
 import StoreWhatsappField, { ResponsiblePhoneField } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import type { AddressData } from "@/lib/types/types";
-import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2 } from "lucide-react";
+import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle } from "lucide-react";
 
 type Restaurant = {
     id: string;
     name: string;
     url_slug?: string | null;
     user_id?: string | null;
+    paused_at?: string | null;
     phone?: string | null;
     store_whatsapp: string | null;
     address: Partial<AddressData> | null;
@@ -364,6 +365,8 @@ export default function ConfiguracoesPage() {
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [pauseModalOpen, setPauseModalOpen] = useState(false);
+    const [isPausing, setIsPausing] = useState(false);
     const [shareableUrl, setShareableUrl] = useState("");
     const [toast, setToast] = useState<{
         message: string;
@@ -422,7 +425,7 @@ export default function ConfiguracoesPage() {
                     const { data: restData } = await supabase
                         .from("restaurants")
                         .select(
-                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, vitrine_enabled, dark_menu_enabled, delivery_fee_mode, small_city_mode_enabled",
+                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, vitrine_enabled, dark_menu_enabled, delivery_fee_mode, small_city_mode_enabled, paused_at",
                         )
                         .eq("id", targetId)
                         .single();
@@ -719,6 +722,36 @@ export default function ConfiguracoesPage() {
         }
     };
 
+    useEffect(() => {
+        const listener = (event: Event) => {
+            const { restaurantId: id, pausedAt } = (event as CustomEvent<{ restaurantId: string; pausedAt: string | null }>).detail;
+            setRestaurant(current => current?.id === id ? { ...current, paused_at: pausedAt } : current);
+        };
+        window.addEventListener("imenu:store-pause-changed", listener);
+        return () => window.removeEventListener("imenu:store-pause-changed", listener);
+    }, []);
+
+    const handlePauseAccount = async () => {
+        if (!restaurant || isPausing) return;
+        setIsPausing(true);
+        try {
+            const response = await qrTableAuthenticatedFetch(`/api/restaurants/${restaurant.id}/store-hours-override`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: restaurant.paused_at ? "unpause" : "pause" }),
+            });
+            if (!response.ok) throw new Error("Não foi possível alterar o status da conta.");
+            const data = await response.json();
+            window.dispatchEvent(new CustomEvent("imenu:store-pause-changed", { detail: { restaurantId: restaurant.id, pausedAt: data.paused_at } }));
+            setPauseModalOpen(false);
+            setToast({ message: data.paused_at ? "Conta pausada." : "Conta reativada.", type: "success" });
+        } catch {
+            setToast({ message: "Não foi possível alterar o status da conta. Tente novamente.", type: "error" });
+        } finally {
+            setIsPausing(false);
+        }
+    };
+
     const handleDeleteAccount = async () => {
         if (!user) return;
         setIsDeleting(true);
@@ -815,6 +848,17 @@ export default function ConfiguracoesPage() {
                 isLoading={isSavingSmallCityMode}
             />
 
+            <ConfirmModal
+                open={pauseModalOpen}
+                onClose={() => { if (!isPausing) setPauseModalOpen(false); }}
+                onConfirm={() => void handlePauseAccount()}
+                title={restaurant?.paused_at ? "Reativar conta?" : "Pausar conta?"}
+                description={restaurant?.paused_at ? "Seu cardápio voltará a ficar disponível e os recursos que estavam ativos serão retomados." : "Seu cardápio ficará oculto, sem novos pedidos, e o robô WhatsApp, as automações e a impressora serão pausados. Seus dados serão preservados. Pausar não cancela a assinatura iMenu Plus."}
+                confirmLabel={restaurant?.paused_at ? "Reativar conta" : "Pausar conta"}
+                isLoading={isPausing}
+                variant="neutral"
+                confirmTone={restaurant?.paused_at ? "success" : undefined}
+            />
             <ConfirmModal
                 open={deleteModalOpen}
                 onClose={() => setDeleteModalOpen(false)}
@@ -1105,6 +1149,24 @@ export default function ConfiguracoesPage() {
                         {restaurant && <ResetOrderCountSection restaurantId={restaurant.id} />}
                     </SettingsSection>
 
+                    {restaurant && (
+                        <Card className="border-yellow-200 bg-yellow-50">
+                            <div id="pausar-conta" className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                                <div>
+                                    <h3 className="mb-2 text-lg panel-type-lg font-medium text-yellow-800">
+                                        {restaurant.paused_at ? "Conta pausada" : "Pausar conta"}
+                                    </h3>
+                                    <p className="text-sm panel-type-sm text-yellow-800">
+                                        Oculte seu cardápio, suspenda novos pedidos, o robô WhatsApp, as automações e a impressora, sem apagar seus dados. Você pode reativar a qualquer momento. Isso não cancela sua assinatura iMenu Plus.
+                                    </p>
+                                </div>
+                                <Button variant="secondary" className="shrink-0 border-yellow-400 bg-yellow-300 text-yellow-950 hover:bg-yellow-400" onClick={() => setPauseModalOpen(true)}>
+                                    <PanelIcon icon={restaurant.paused_at ? LucidePlayCircle : LucidePauseCircle} className="mr-2" />
+                                    {restaurant.paused_at ? "Reativar conta" : "Pausar conta"}
+                                </Button>
+                            </div>
+                        </Card>
+                    )}
                     <Card className="border-red-200 bg-red-50/30">
                             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                                 <div>

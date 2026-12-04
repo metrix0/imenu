@@ -332,6 +332,8 @@ export async function POST(request: Request) {
         }
 
         if (stockCheckOnly) {
+            const paused = await query("SELECT id FROM restaurants WHERE id = $1 AND paused_at IS NOT NULL", [restaurantId]);
+            if (paused.rows.length) throw new OrderRequestError("Esta loja está temporariamente indisponível.", 409);
             const requestedTime = !isTableOrder && scheduled_for ? new Date(scheduled_for) : null;
             const availabilityTime = requestedTime && Number.isFinite(requestedTime.getTime()) ? requestedTime : new Date();
             const requestedQuantities = new Map<string, number>();
@@ -448,10 +450,11 @@ export async function POST(request: Request) {
 
         const preorderSettings = !isTableOrder
             ? (await query(
-                "SELECT preorder_only, preorder_availability_json, preorder_min_days, delivery_disabled, delivery_fee_mode, delivery_fee_json, delivery_neighborhood_fee_json, availability_json, is_closed, manual_open_until FROM public.restaurants WHERE id = $1 LIMIT 1",
+                "SELECT preorder_only, preorder_availability_json, preorder_min_days, delivery_disabled, delivery_fee_mode, delivery_fee_json, delivery_neighborhood_fee_json, availability_json, is_closed, manual_open_until, paused_at FROM public.restaurants WHERE id = $1 LIMIT 1",
                 [restaurantId]
             )).rows[0]
             : null;
+        if (preorderSettings?.paused_at) throw new OrderRequestError("Esta loja está temporariamente indisponível.", 409);
         if (preorderSettings?.delivery_disabled === true && is_delivery !== "retirada" && !isCounterOrder) {
             throw new OrderRequestError("Este restaurante aceita apenas retiradas.");
         }
@@ -777,10 +780,11 @@ export async function POST(request: Request) {
                     }
 
                     const restaurantResult = await client.query(
-                        "SELECT url_slug, automatic_promotions, pizza_settings, allowed_payment_methods FROM restaurants WHERE id = $1",
+                        "SELECT url_slug, automatic_promotions, pizza_settings, allowed_payment_methods, paused_at FROM restaurants WHERE id = $1 FOR SHARE",
                         [restaurantId]
                     );
                     if (!restaurantResult.rows[0]) throw new OrderRequestError("Restaurante não encontrado.");
+                    if (restaurantResult.rows[0].paused_at) throw new OrderRequestError("Esta loja está temporariamente indisponível.", 409);
                     const fiscalEnvironment = process.env.NFCE_ENV && panel_order !== true && !whatsapp && !isTableOrder && !isCounterOrder && !isPickup
                         ? await (await import("@/lib/nfce/service")).deliveryFiscalEnvironment(restaurantId, client) : null;
                     const recipientCpf = fiscalEnvironment ? fiscalCpf(body.recipient_cpf) : null;

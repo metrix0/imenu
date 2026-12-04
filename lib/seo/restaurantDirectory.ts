@@ -161,6 +161,7 @@ async function loadRestaurantDirectory(): Promise<
             .from("restaurants")
             .select("name, url_slug, address, updated_at")
             .eq("first_time", false)
+            .is("paused_at", null)
             .not("url_slug", "is", null)
             .not("name", "is", null)
             .order("name", { ascending: true })
@@ -181,7 +182,7 @@ async function loadRestaurantDirectory(): Promise<
 export const getRestaurantDirectory = unstable_cache(
     loadRestaurantDirectory,
     ["public-restaurant-directory-v2"],
-    { revalidate: 3600 }
+    { revalidate: 3600, tags: ["public-restaurant-discovery"] }
 );
 
 export async function getRestaurantCityLinks(): Promise<

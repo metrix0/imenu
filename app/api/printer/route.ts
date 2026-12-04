@@ -50,11 +50,16 @@ export async function POST(request: Request) {
             headers: { "Cache-Control": "no-store" },
         });
 
+        if (body.action === "reprint_check" || body.action === "receipt") {
+            const paused = await query("SELECT id FROM public.restaurants WHERE id = $1 AND paused_at IS NOT NULL", [restaurantId]);
+            if (paused.rows.length) throw new RestaurantOwnerAuthError("A loja está pausada.", 409);
+        }
         switch (body.action) {
             case "next_job": {
                 const result = await query(
                     `SELECT * FROM public.print_jobs
                      WHERE restaurant_id = $1 AND status = 'queued'
+                       AND EXISTS (SELECT 1 FROM public.restaurants WHERE id = $1 AND paused_at IS NULL)
                      ORDER BY created_at ASC LIMIT 1`,
                     [restaurantId]
                 );
@@ -67,6 +72,7 @@ export async function POST(request: Request) {
                     `UPDATE public.print_jobs
                      SET status = 'printing', attempts = $3, last_error = NULL
                      WHERE restaurant_id = $1 AND id = $2 AND status = 'queued'
+                       AND EXISTS (SELECT 1 FROM public.restaurants WHERE id = $1 AND paused_at IS NULL)
                      RETURNING id`,
                     [restaurantId, id, count]
                 );
