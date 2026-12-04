@@ -10,7 +10,7 @@ import MenuProductCards from "@/components/restaurant-owner/mesas/MenuProductCar
 import QrCodeMesaCheckoutModal from "@/components/restaurant-owner/mesas/QrCodeMesaCheckoutModal";
 import QrCodeMesaSalesModal from "@/components/restaurant-owner/mesas/QrCodeMesaSalesModal";
 import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
-import Badge from "@/components/ui/Badge";
+import Badge, { type BadgeVariant } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -19,7 +19,9 @@ import Toast from "@/components/ui/Toast";
 import { captureQrTableEvent } from "@/lib/qr-table/analytics";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
-import { QrCode as LucideQrCode, Sparkles as LucideSparkles, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink } from "lucide-react";
+import { IA_PLUS } from "@/lib/addons/products";
+import { faPix } from "@fortawesome/free-brands-svg-icons";
+import { QrCode as LucideQrCode, Crown as LucideCrown, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink } from "lucide-react";
 type Addon = {
     id: string;
     restaurant_id: string;
@@ -56,19 +58,32 @@ type BillingPayload = {
     error?: string;
 };
 
-const PAYMENT_STATUS: Record<string, string> = {
-    CONFIRMED: "Confirmado",
-    COMPLETED: "Confirmado",
-    APPROVED: "Confirmado",
-    RECEIVED: "Recebido",
-    PENDING: "Pendente",
-    OVERDUE: "Vencido",
-    REFUNDED: "Reembolsado",
-    DENIED: "Negado",
-    FAILED: "Falhou",
-    ABORTED: "Cancelado",
-    VOIDED: "Cancelado",
+const PAYMENT_STATUS: Record<string, { label: string; variant: BadgeVariant }> = {
+    CONFIRMED: { label: "Confirmado", variant: "success" },
+    COMPLETED: { label: "Confirmado", variant: "success" },
+    APPROVED: { label: "Confirmado", variant: "success" },
+    RECEIVED: { label: "Recebido", variant: "success" },
+    RECEIVED_IN_CASH: { label: "Recebido", variant: "success" },
+    PENDING: { label: "Pendente", variant: "warning" },
+    IN_PROCESS: { label: "Em processamento", variant: "info" },
+    PROCESSING: { label: "Em processamento", variant: "info" },
+    OVERDUE: { label: "Vencido", variant: "danger" },
+    EXPIRED: { label: "Expirado", variant: "neutral" },
+    REFUNDED: { label: "Reembolsado", variant: "neutral" },
+    CHARGED_BACK: { label: "Estornado", variant: "danger" },
+    DENIED: { label: "Negado", variant: "danger" },
+    REJECTED: { label: "Negado", variant: "danger" },
+    FAILED: { label: "Falhou", variant: "danger" },
+    CANCELED: { label: "Cancelado", variant: "neutral" },
+    CANCELLED: { label: "Cancelado", variant: "neutral" },
+    ABORTED: { label: "Cancelado", variant: "neutral" },
+    VOIDED: { label: "Cancelado", variant: "neutral" },
 };
+
+function PaymentStatusBadge({ status }: { status: string }) {
+    const presentation = PAYMENT_STATUS[status.toUpperCase()] ?? { label: "Não identificado", variant: "neutral" as const };
+    return <Badge variant={presentation.variant}>{presentation.label}</Badge>;
+}
 
 function formatMoney(cents: number): string {
     return new Intl.NumberFormat("pt-BR", {
@@ -79,11 +94,14 @@ function formatMoney(cents: number): string {
 
 function formatDate(value: string | null): string {
     if (!value) return "—";
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "—";
     return new Intl.DateTimeFormat("pt-BR", {
+        timeZone: /^\d{4}-\d{2}-\d{2}$/.test(value) ? "UTC" : "America/Sao_Paulo",
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
-    }).format(new Date(value));
+    }).format(date);
 }
 
 function isPrepaid(addon: Addon | null): boolean {
@@ -131,7 +149,7 @@ function planLabel(addon: Addon | null): string {
     if (addon.product_key === "qr_code_mesa") return "Grátis";
 
     if (isPrepaid(addon)) {
-        return `Pix • ${formatMoney(addon.price_cents)} por período`;
+        return `Pix • ${formatMoney(addon.product_key === IA_PLUS.key ? IA_PLUS.priceCents : addon.price_cents)} por período`;
     }
 
     if (addon.billing_cycle === "monthly") {
@@ -162,7 +180,7 @@ function PaymentHistory({ count, inPlans, children }: {
             <button {...history.triggerProps} className="plans-payment-history-trigger flex w-full items-center justify-between gap-3 text-left font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                 <span>Histórico de pagamentos</span>
                 <span className="flex items-center gap-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                    {count} {count === 1 ? "pagamento" : "pagamentos"}
+                    {count} {count === 1 ? "cobrança" : "cobranças"}
                     <span className="relative flex h-3 w-3 shrink-0 items-center justify-center">
                         <CollapsibleChevron expanded={history.expanded} className="absolute" />
                     </span>
@@ -505,7 +523,7 @@ export default function QrCodeMesaSettingsSection({
                                         <div className={presentation === "plans" ? "plans-subscription-identity" : undefined}>
                                             {presentation === "plans" && (
                                                 <span className="plans-subscription-icon" aria-hidden="true">
-                                                    <PanelIcon icon={isQrCodeMesa ? LucideQrCode : itemAddon.product_key === "ia_plus" ? LucideSparkles : LucideCreditCard} />
+                                                    <PanelIcon icon={isQrCodeMesa ? LucideQrCode : itemAddon.product_key === "ia_plus" ? LucideCrown : LucideCreditCard} />
                                                 </span>
                                             )}
                                             <div>
@@ -558,12 +576,12 @@ export default function QrCodeMesaSettingsSection({
                                     <div className={`grid gap-4 border-b border-gray-100 panel-border-standard py-5 sm:grid-cols-2 ${presentation === "plans" ? "plans-subscription-meta" : ""}`}>
                                         <div className="flex items-center gap-3 rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4">
                                             <PanelIcon
-                                                icon={LucideCreditCard}
+                                                icon={isPrepaid(itemAddon) ? faPix : LucideCreditCard}
                                                 className="text-brand panel-accent"
                                             />
                                             <div>
                                                 <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                                    {presentation === "plans" ? "Valor do plano" : "Plano"}
+                                                    {itemCanRenew ? "Valor da renovação" : presentation === "plans" ? "Valor do plano" : "Plano"}
                                                 </p>
                                                 <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                     {planLabel(itemAddon)}
@@ -618,9 +636,7 @@ export default function QrCodeMesaSettingsSection({
                                                                         )}
                                                                     </td>
                                                                     <td className="px-4 py-3 text-gray-700">
-                                                                        {PAYMENT_STATUS[
-                                                                            payment.status
-                                                                        ] || payment.status}
+                                                                        <PaymentStatusBadge status={payment.status} />
                                                                     </td>
                                                                     <td className="px-4 py-3 text-right font-medium text-gray-900 panel-text-primary">
                                                                         {formatMoney(
@@ -655,7 +671,7 @@ export default function QrCodeMesaSettingsSection({
                                             </div>
                                         ) : (
                                             <p className="mt-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                                Nenhum pagamento registrado ainda.
+                                                Nenhuma cobrança registrada ainda.
                                             </p>
                                         )}
                                     </PaymentHistory>

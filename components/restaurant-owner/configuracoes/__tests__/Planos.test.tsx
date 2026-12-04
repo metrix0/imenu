@@ -143,6 +143,23 @@ test("prepaid Pix valid for the paid period displays an active Plus badge", () =
     expect(html).not.toMatch(/data-ui="badge"[^>]*>Cancelado<\/span>/);
 });
 
+test("prepaid Plus separates renewal price from a cancelled, unpaid Pix charge", () => {
+    const html = renderBilling({ addons: [{
+        addon: makeAddon("ia_plus", { status: "canceled", payment_provider: "mercadopago", price_cents: 0, current_period_ends_at: "2026-12-05T02:59:59Z" }),
+        active: true,
+        payments: [{ ...payment, amount_cents: 4999, status: "CANCELLED", billing_type: "PIX", paid_at: null as unknown as string, due_date: "2026-10-16" }],
+    }] });
+    expect(html).toContain("Valor da renovação");
+    expect(html).toContain("49,99");
+    expect(html).not.toContain("0,00 por período");
+    expect(html).toContain("04/12/2026");
+    expect(html).toContain("16/10/2026");
+    expect(html).toContain("1 cobrança");
+    expect(html).toMatch(/data-variant="neutral"[^>]*>Cancelado<\/span>/);
+    expect(html).not.toContain("CANCELLED");
+    expect(html).toMatch(/data-variant="success"[^>]*>Ativo<\/span>/);
+});
+
 test("expired prepaid Pix displays expired, not active, on Plus", () => {
     const html = renderBilling(fixtures.expiredPlus);
     expect(html).toMatch(/iMenu Plus<\/h3><span data-ui="badge" data-variant="neutral"[^>]*>Expirado<\/span>/);
