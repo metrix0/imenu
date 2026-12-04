@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Input from "@/components/ui/Input";
 import SaveStatus, { type SaveState } from "@/components/ui/SaveStatus";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
+import { supabase } from "@/lib/database/supabaseClient";
+import { localContactPhone, matchingContactPhones } from "@/lib/utils/contactPhones";
+import Modal from "@/components/ui/Modal";
+import Button from "@/components/ui/Button";
 
 function formatPhone(value: string, field: PhoneField): string {
     let digits = value.replace(/\D/g, "");
@@ -42,6 +46,8 @@ function RestaurantPhoneField({ restaurantId, initialValue, onSaveStatusChange, 
     const [value, setValue] = useState(() => formatPhone(initialValue || "", field));
     const [invalid, setInvalid] = useState(false);
     const [showInvalid, setShowInvalid] = useState(false);
+    const [promptPhone, setPromptPhone] = useState<string | null>(null);
+    const latestDigits = useRef(value.replace(/\D/g, ""));
     const save = useCallback(async (digits: string) => {
         const response = await fetch(`/api/restaurants/${restaurantId}`, {
             method: "PATCH",
@@ -49,6 +55,19 @@ function RestaurantPhoneField({ restaurantId, initialValue, onSaveStatusChange, 
             body: JSON.stringify({ [field]: digits }),
         });
         if (!response.ok) throw new Error(saveError);
+        if (field === "phone") {
+            window.dispatchEvent(new CustomEvent("imenu:responsible-phone-saved", { detail: { restaurantId, digits } }));
+        } else if (digits) {
+            // The advisory check is independent of autosave success.
+            void (async () => {
+                const { data } = await supabase.from("restaurants").select("phone, store_whatsapp").eq("id", restaurantId).maybeSingle();
+                if (latestDigits.current === digits && data &&
+                    localContactPhone(data.store_whatsapp) === localContactPhone(digits) &&
+                    matchingContactPhones(data.store_whatsapp, data.phone)) {
+                    setPromptPhone(localContactPhone(data.phone));
+                }
+            })().catch(() => {});
+        }
     }, [field, restaurantId, saveError]);
     const { error, status, schedule, reset } = useAutoSave(restaurantId, save);
 
@@ -56,10 +75,25 @@ function RestaurantPhoneField({ restaurantId, initialValue, onSaveStatusChange, 
         onSaveStatusChange?.(status);
     }, [onSaveStatusChange, status]);
 
+    useEffect(() => {
+        if (field !== "phone") return;
+        const update = (event: Event) => {
+            const { restaurantId: id, digits } = (event as CustomEvent<{restaurantId: string; digits: string}>).detail;
+            if (id !== restaurantId || digits === latestDigits.current) return;
+            latestDigits.current = digits;
+            setValue(formatPhone(digits, field));
+            setInvalid(false);
+            setShowInvalid(false);
+        };
+        window.addEventListener("imenu:responsible-phone-saved", update);
+        return () => window.removeEventListener("imenu:responsible-phone-saved", update);
+    }, [field, restaurantId]);
+
     const changeValue = (rawValue: string) => {
         const formatted = formatPhone(rawValue, field);
         if (formatted === value) return;
         const digits = formatted.replace(/\D/g, "");
+        latestDigits.current = digits;
         setValue(formatted);
         const isInvalid = field === "phone" ? digits.length !== 11 : digits.length > 0 && digits.length < 10;
         setInvalid(isInvalid);
@@ -91,6 +125,7 @@ function RestaurantPhoneField({ restaurantId, initialValue, onSaveStatusChange, 
             />
             {feedback && <p id={feedbackId} className="mt-1 text-sm panel-type-sm text-red-600">{feedback}</p>}
             {!onSaveStatusChange && <SaveStatus status={status} />}
+            {promptPhone && <OwnerPhonePrompt restaurantId={restaurantId} phone={promptPhone} onClose={() => setPromptPhone(null)} />}
         </div>
     );
 }
@@ -101,4 +136,47 @@ export function ResponsiblePhoneField(props: Props) {
 
 export default function StoreWhatsappField(props: Props) {
     return <RestaurantPhoneField {...props} field="store_whatsapp" />;
+}
+
+function OwnerPhonePrompt({ restaurantId, phone, onClose }: {restaurantId: string; phone: string; onClose: () => void}) {
+    return (
+        <Modal height={340} open onClose={onClose} className="max-w-md">
+            <div className="space-y-4 p-5 sm:p-7">
+                <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Celular do responsável</h2>
+                <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">O WhatsApp da loja é igual ao celular do responsável. É importante termos seu número pessoal para falar diretamente com você sobre suporte e avisos importantes, sem depender do WhatsApp da loja.</p>
+                <ResponsiblePhoneField restaurantId={restaurantId} initialValue={phone} />
+                <div className="flex justify-end">
+                    <Button type="button" variant="secondary" onClick={onClose}>Fechar</Button>
+                </div>
+            </div>
+        </Modal>
+    );
+}
+
+// Called only when the connection flow started with an empty store number.
+// No modal for an unchanged, previously configured store number.
+export function ConnectedStorePhonePrompt({ restaurantId, storeWasEmpty, connection }: {
+    restaurantId: string | null | undefined;
+    storeWasEmpty: boolean;
+    connection: { restaurant_id: string; status: string; desired_state: string; phone: string | null } | null;
+}) {
+    const [prompt, setPrompt] = useState<{ restaurantId: string; phone: string } | null>(null);
+    useEffect(() => {
+        if (!restaurantId || !storeWasEmpty || connection?.restaurant_id !== restaurantId ||
+            connection.status !== "WORKING" || connection.desired_state !== "connected") return;
+        const connected = localContactPhone(connection.phone);
+        if (!connected) return;
+        let active = true;
+        void (async () => {
+            const { data } = await supabase.from("restaurants").select("phone, store_whatsapp").eq("id", restaurantId).maybeSingle();
+            if (active && data && localContactPhone(data.store_whatsapp) === connected &&
+                matchingContactPhones(data.store_whatsapp, data.phone)) {
+                setPrompt({ restaurantId, phone: localContactPhone(data.phone) });
+            }
+        })().catch(() => {});
+        return () => { active = false; };
+    }, [restaurantId, storeWasEmpty, connection?.restaurant_id, connection?.status, connection?.desired_state, connection?.phone]);
+    return prompt && prompt.restaurantId === restaurantId && storeWasEmpty
+        ? <OwnerPhonePrompt restaurantId={prompt.restaurantId} phone={prompt.phone} onClose={() => setPrompt(null)} />
+        : null;
 }

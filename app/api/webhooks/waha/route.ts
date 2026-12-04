@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { query } from "@/lib/database/sql";
+import { populateWhatsAppStorePhone } from "@/lib/services/whatsappStorePhone";
 import {
     extractWahaPhone,
     getWahaQrCode,
@@ -366,6 +367,10 @@ async function updateSessionStatus({
         (update.last_error !== undefined && connection.last_error !== update.last_error) ||
         (status === "WORKING" && (connection.last_connected_at === null || connection.automatic_restart_attempts !== 0)) ||
         ((status === "FAILED" || status === "STOPPED") && connection.last_disconnected_at === null);
+
+    if (status === "WORKING" && (connection.status !== "WORKING" || (update.phone && connection.phone !== update.phone))) {
+        await populateWhatsAppStorePhone(connection.restaurant_id, event.me?.id).catch(error => console.warn("[WHATSAPP_STORE_PHONE]", error));
+    }
 
     if (hasMeaningfulChange) {
         const { error } = await supabase

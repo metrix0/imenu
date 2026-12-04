@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
+import { populateWhatsAppStorePhone } from "@/lib/services/whatsappStorePhone";
 import {
     buildWahaSessionName,
     ensureWahaSession,
@@ -150,6 +151,10 @@ async function updateFromWahaSession({
         } else if (status === "FAILED" || status === "STOPPED") {
             update.last_disconnected_at = now;
         }
+    }
+
+    if (status === "WORKING" && (connection?.status !== "WORKING" || (phone && connection.phone !== phone))) {
+        await populateWhatsAppStorePhone(restaurantId, session.me?.id).catch(error => console.warn("[WHATSAPP_STORE_PHONE]", error));
     }
 
     // Only persist WAHA reconciliation when it actually changes the connection.
