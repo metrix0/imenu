@@ -113,7 +113,7 @@
 }
 .panel-essencial .plans-subscription-meta p:first-child { font-size: 12px; line-height: 18px; }
 .panel-essencial .plans-subscription-meta p:last-child { margin-top: 3px; font-size: 15px; line-height: 21px; font-weight: 600; }
-.panel-essencial .plans-payment-history { margin-top: 16px; border-top: 1px solid var(--panel-border); padding-top: 4px; }
+.panel-essencial .plans-payment-history { margin-top: 16px; padding-top: 4px; }
 .panel-essencial .plans-payment-history-heading { padding-top: 8px; }
 .panel-essencial .plans-payment-history-heading h4 { font-size: 13px; line-height: 20px; }
 .panel-essencial .plans-payment-history table { min-width: 420px; }
