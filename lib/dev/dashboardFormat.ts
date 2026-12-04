@@ -191,3 +191,12 @@ export function formatPurchaseElapsedTime(seconds: number | null | undefined): s
     const minutes = totalMinutes % 60;
     return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}min`;
 }
+
+export function formatCompactAge(value?: string | null, now = new Date()): string {
+    if (!value) return "—";
+    const minutes = Math.floor((now.getTime() - new Date(value).getTime()) / 60000);
+    if (!Number.isFinite(minutes) || minutes < 0) return "—";
+    if (minutes < 60) return `${minutes}min`;
+    if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
+    return `${Math.floor(minutes / 1440)}d`;
+}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { features, adoption, percent, PlusAdoptionBadge, type Feature, type PlusUsageRestaurant as Restaurant } from "./PlusAdoptionBadge";
 import { devJson } from "@/lib/dev/client";
-import { formatCurrencyFromCents, formatCount, formatDateTime } from "@/lib/dev/dashboardFormat";
+import { formatCurrencyFromCents, formatCount, formatDateTime, formatCompactAge } from "@/lib/dev/dashboardFormat";
 import { PageLoader } from "@/components/ui/Loader";
 import PagedTable from "./PagedTable";
 import { useDevProfile } from "./DevProfileProvider";
@@ -97,7 +97,7 @@ export default function PlusUsageSection() {
                 { key: "usage", label: "Adoção", sortable: true, render: row => <PlusAdoptionBadge restaurant={row} /> },
                 { key: "features", label: "Recursos", render: row => row.used + " / " + row.total },
                 { key: "gmv", label: "GMV 30d", sortable: true, className: "whitespace-nowrap", render: row => formatCurrencyFromCents(row.gmvCents) },
-                { key: "activated", label: "Plus ativado em", className: "whitespace-nowrap", render: row => formatDateTime(row.activatedAt) },
+                { key: "activated", label: "Ativado há", className: "whitespace-nowrap", render: row => <span title={row.activatedAt ? formatDateTime(row.activatedAt) : undefined}>{formatCompactAge(row.activatedAt)}</span> },
             ]} />
         </div>
     </section>;

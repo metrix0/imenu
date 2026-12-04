@@ -1,4 +1,4 @@
-import { conversion, formatCount, formatRatio, firstPhone, normalizeWhatsappNumber, accountAge, monthsSince, formatResponseTime, formatPurchaseElapsedTime } from "../dashboardFormat";
+import { conversion, formatCount, formatRatio, firstPhone, normalizeWhatsappNumber, accountAge, monthsSince, formatResponseTime, formatPurchaseElapsedTime, formatCompactAge } from "../dashboardFormat";
 
 describe("developer dashboard formatters", () => {
     it("preserves numeric and conversion formatting", () => {
@@ -55,4 +55,18 @@ test.each([
     [-1, "—"],
 ])("formats elapsed purchase time of %s seconds", (seconds, expected) => {
     expect(formatPurchaseElapsedTime(seconds)).toBe(expected);
+});
+
+test.each([
+    [0, "0min"], [59, "59min"], [60, "1h"], [130, "2h"],
+    [1439, "23h"], [1440, "1d"], [2880, "2d"], [4320, "3d"],
+    [30 * 1440, "30d"], [45 * 1440, "45d"],
+])("formats compact activation age of %s minutes", (minutes, expected) => {
+    expect(formatCompactAge(new Date(ageNow.getTime() - minutes * 60000).toISOString(), ageNow)).toBe(expected);
+});
+
+test("handles missing, invalid and future activation dates", () => {
+    expect(formatCompactAge(null, ageNow)).toBe("—");
+    expect(formatCompactAge("invalid", ageNow)).toBe("—");
+    expect(formatCompactAge("2027-01-01", ageNow)).toBe("—");
 });
