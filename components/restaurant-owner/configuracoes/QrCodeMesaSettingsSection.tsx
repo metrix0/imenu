@@ -92,16 +92,25 @@ function formatMoney(cents: number): string {
     }).format(cents / 100);
 }
 
-function formatDate(value: string | null): string {
+function formatDate(value: string | null, includeTime = false): string {
     if (!value) return "—";
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return "—";
-    return new Intl.DateTimeFormat("pt-BR", {
-        timeZone: /^\d{4}-\d{2}-\d{2}$/.test(value) ? "UTC" : "America/Sao_Paulo",
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+    const formattedDate = new Intl.DateTimeFormat("pt-BR", {
+        timeZone: dateOnly ? "UTC" : "America/Sao_Paulo",
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
     }).format(date);
+    if (!includeTime || dateOnly) return formattedDate;
+    const time = new Intl.DateTimeFormat("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+    }).format(date);
+    return `${formattedDate} às ${time}`;
 }
 
 function isPrepaid(addon: Addon | null): boolean {
@@ -598,7 +607,7 @@ export default function QrCodeMesaSettingsSection({
                                                     Acesso atual até
                                                 </p>
                                                 <p className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                                    {isQrCodeMesa ? "Sem vencimento" : formatDate(itemAddon.current_period_ends_at)}
+                                                    {isQrCodeMesa ? "Sem vencimento" : formatDate(itemAddon.current_period_ends_at, true)}
                                                 </p>
                                             </div>
                                         </div>

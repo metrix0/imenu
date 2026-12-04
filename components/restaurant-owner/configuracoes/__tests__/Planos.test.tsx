@@ -152,7 +152,8 @@ test("prepaid Plus separates renewal price from a cancelled, unpaid Pix charge",
     expect(html).toContain("Valor da renovação");
     expect(html).toContain("49,99");
     expect(html).not.toContain("0,00 por período");
-    expect(html).toContain("04/12/2026");
+    expect(html).toContain("04/12/2026 às 23:59");
+    expect(html).not.toContain("16/10/2026 às");
     expect(html).toContain("16/10/2026");
     expect(html).toContain("1 cobrança");
     expect(html).toMatch(/data-variant="neutral"[^>]*>Cancelado<\/span>/);
