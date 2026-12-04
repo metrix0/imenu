@@ -412,7 +412,7 @@ describe("CEP lookup fallback — Primicias Forno & Afeto", () => {
     it("falls back from a real BrasilAPI 404 to ArcGIS and the local IBGE route", async () => {
         global.fetch = jest.fn(async input => {
             const url = new URL(String(input), "https://imenuapp.com.br");
-            if (url.hostname === "brasilapi.com.br") return reply({}, false);
+            if (url.hostname === "brasilapi.com.br" || url.hostname === "viacep.com.br") return reply({}, false);
             if (url.hostname.includes("arcgis.com")) return reply({ candidates: [postal] });
             expect(url.pathname).toBe("/api/checkout/geocode-ibge");
             expect(Object.fromEntries(url.searchParams)).toEqual({ city: "Guarulhos", uf: "SP", cep: "07179487" });
@@ -420,6 +420,37 @@ describe("CEP lookup fallback — Primicias Forno & Afeto", () => {
         });
         expect(await fetchAddressByCEP("07179-487")).toEqual(expected);
     });
+
+    it("recovers the reported Rio Claro CEP when BrasilAPI returns 404", async () => {
+        providers(url => url.hostname === "viacep.com.br"
+            ? reply({ cep: "13506-751", localidade: "Rio Claro", uf: "SP",
+                bairro: "Vila Bela Vista", logradouro: "Avenida 6 A", complemento: "de 1000/1001 ao fim" })
+            : reply({}, false));
+        const lookup = jest.fn();
+        expect(await fetchAddressByCEP("13506-751", lookup)).toEqual({
+            cep: "13506751", city: "Rio Claro", state: "SP", neighborhood: "Vila Bela Vista",
+            street: "Avenida 6 A", latitude: null, longitude: null,
+        });
+        expect(lookup).not.toHaveBeenCalled();
+    });
+
+    it("preserves citywide CEPs without inventing street or neighborhood", async () => {
+        providers(url => url.hostname === "viacep.com.br"
+            ? reply({ cep: "38810-000", localidade: "Rio Paranaíba", uf: "MG", bairro: "", logradouro: "" })
+            : reply({}, false));
+        expect(await fetchAddressByCEP("38810000")).toMatchObject({
+            city: "Rio Paranaíba", state: "MG", street: "", neighborhood: "",
+        });
+    });
+
+    it.each([{ erro: true }, { cep: "13506-752" }, { uf: "XX" }])(
+        "rejects invalid ViaCEP results %j and retains ArcGIS/IBGE fallback", async overrides => {
+            providers(url => url.hostname === "viacep.com.br"
+                ? reply({ cep: "07179-487", localidade: "Guarulhos", uf: "SP", ...overrides })
+                : url.hostname.includes("arcgis.com") ? reply({ candidates: [postal] }) : reply({}, false));
+            expect(await fetchAddressByCEP("07179487", async () => local)).toEqual(expected);
+        }
+    );
 
     it("supports a direct local lookup for server-side callers", async () => {
         providers(url => url.hostname.includes("arcgis.com") ? reply({ candidates: [postal] }) : reply({}, false));
