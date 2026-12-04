@@ -53,7 +53,7 @@ type Restaurant = {
     small_city_mode_enabled?: boolean | null;
 };
 
-const AUTO_ACCEPT_WARNING = "Pedidos podem ser aceitos mesmo quando a loja não consegue atendê-los. Se houver integração de entrega, o entregador poderá ser solicitado automaticamente. Reembolsos de Pix Online após a aceitação são de responsabilidade da loja.";
+const AUTO_ACCEPT_WARNING = "Pedidos podem ser aceitos mesmo quando a loja não consegue atendê-los. Reembolsos de Pix Online após a aceitação do pedido são de responsabilidade da loja.";
 
 const SETTINGS_SECTIONS = {
     modos: { label: "Modos", icon: LucideSettings },
