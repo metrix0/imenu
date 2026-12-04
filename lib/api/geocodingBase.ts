@@ -51,8 +51,8 @@ async function lookupPostalStreet(city: string, uf: string, cep: string, timeout
 
 /**
  * 1. Busca dados do endereço via CEP. BrasilAPI remains the primary source.
- * If it fails, query ViaCEP directly and start the existing ArcGIS fallback in
- * parallel to preserve the lookup time budget. ArcGIS + IBGE remain the last resort.
+ * If it fails, use an exact ArcGIS postal match to identify the municipality,
+ * then resolve the street using the existing IBGE address index.
  */
 export async function fetchAddressByCEP(
     cep: string,
@@ -80,25 +80,9 @@ export async function fetchAddressByCEP(
             f: "json", outFields: "Addr_type,City,RegionAbbr,Postal",
             sourceCountry: "BRA", maxLocations: "10", forStorage: "false",
         });
-        const arcgisLookup = requestJson(
+        const result = await requestJson(
             ARCGIS_GEOCODE_URL + "/findAddressCandidates?" + params
         );
-        const viaCep = await requestJson(`https://viacep.com.br/ws/${cleanCep}/json/`);
-        if (!viaCep?.erro && typeof viaCep?.cep === "string" &&
-            viaCep.cep.replace(/\D/g, "") === cleanCep &&
-            typeof viaCep.localidade === "string" && viaCep.localidade.trim() &&
-            states.some(([uf]) => uf === viaCep.uf)) {
-            return {
-                cep: cleanCep,
-                state: viaCep.uf,
-                city: viaCep.localidade,
-                neighborhood: typeof viaCep.bairro === "string" ? viaCep.bairro : "",
-                street: typeof viaCep.logradouro === "string" ? viaCep.logradouro : "",
-                latitude: null,
-                longitude: null,
-            };
-        }
-        const result = await arcgisLookup;
         const candidates = Array.isArray(result?.candidates) ? result.candidates : [];
         const matches = candidates.filter((candidate: any) => {
             const a = candidate.attributes;
