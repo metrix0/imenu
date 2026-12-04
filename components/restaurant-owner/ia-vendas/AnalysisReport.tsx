@@ -5,6 +5,7 @@ import { CircleHelp, ClipboardList, History, MessageSquare, RefreshCw, Rocket, S
 import Tooltip from "@/components/ui/Tooltip";
 import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import Button from "@/components/ui/Button";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import Loader from "@/components/ui/Loader";
 import Dropdown from "@/components/ui/Dropdown";
 import SalesMarkdown from "./SalesMarkdown";
@@ -40,6 +41,7 @@ export default function AnalysisReport({
 }) {
   const report = selected?.result?.report, legacy = selected && !report;
   const [now, setNow] = useState(() => Date.now());
+  const [requestConfirmationOpen, setRequestConfirmationOpen] = useState(false);
   const lastFinished = Math.max(0, ...[latestFinishedAt, ...analyses.map(a => a.finished_at || a.created_at), selected?.finished_at || selected?.created_at].map(value => value ? Date.parse(value) || 0 : 0));
   const cooldownUntil = lastFinished ? lastFinished + REQUEST_COOLDOWN_MS : 0;
   const coolingDown = now < cooldownUntil;
@@ -118,7 +120,7 @@ export default function AnalysisReport({
       <div className={styles.report}>
         <header className="panel-page-heading mb-8">
           <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">Análise de vendas</h1>
-          <p className="mt-1 text-gray-500 panel-text-secondary 2xl:mt-2 2xl:text-lg">Encontre oportunidades para vender e aplique automaticamente com IA.{!locked && " Análises automáticas a cada 28 dias."}</p>
+          <p className="mt-1 text-gray-500 panel-text-secondary 2xl:mt-2 2xl:text-lg">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
         </header>
 
         {locked ? (
@@ -256,12 +258,12 @@ export default function AnalysisReport({
       <header className="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-8">
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">Análise de vendas</h1>
-          <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">Encontre oportunidades para vender e aplique automaticamente com IA.{!locked && " Análises automáticas a cada 28 dias."}</p>
+          <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
         </div>
         <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center xl:w-auto xl:shrink-0">
           {!locked && <Tooltip text={!pendingAnalysis && coolingDown ? `Disponível em ${remainingDays} ${remainingDays === 1 ? "dia" : "dias"} (a cada 7 dias)` : ""} showOnClick parentClassName="shrink-0">
             <Button variant="secondary" type="button" className="whitespace-nowrap" disabled={disabled || !requestable || coolingDown || pendingAnalysis}
-              leftIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={onRequest}>
+              leftIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={() => setRequestConfirmationOpen(true)}>
               {pendingAnalysis ? "Análise em andamento..." : "Solicitar nova análise"}
             </Button>
           </Tooltip>}
@@ -276,6 +278,21 @@ export default function AnalysisReport({
           </div>
         </div>
       </header>
+
+      <ConfirmModal
+        open={requestConfirmationOpen && !locked}
+        onClose={() => setRequestConfirmationOpen(false)}
+        onConfirm={() => {
+          if (disabled || locked || !requestable || coolingDown || pendingAnalysis) return;
+          setRequestConfirmationOpen(false);
+          onRequest?.();
+        }}
+        title="Solicitar nova análise?"
+        description="Já realizamos análises automaticamente a cada 28 dias para reunir mais dados de pedidos e gerar recomendações mais precisas. Uma nova análise pode levar algumas horas para ser concluída."
+        confirmLabel="Solicitar análise"
+        confirmDisabled={disabled || locked || !requestable || coolingDown || pendingAnalysis}
+        variant="primary"
+      />
 
       {report?.status === "partial" && !generating && <div role="status" className={styles.notice}>
         <CircleHelp size={18} aria-hidden="true" /><p>Esta análise não foi concluída. As propostas preparadas estão disponíveis para revisão.</p>

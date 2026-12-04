@@ -134,7 +134,7 @@ test("completed report shows its original order count and allows a new request a
   const html = renderToStaticMarkup(<AnalysisReport {...props} selected={selected} analyses={[selected]} latestFinishedAt={finished} requestable />);
   expect(html).toContain("42 pedidos");
   expect(html).not.toContain("Análise automática a cada mês.");
-  expect(html).toContain("Análises automáticas a cada 28 dias.");
+  expect(html).not.toContain("Análises automáticas a cada 28 dias.");
   expect(html).toContain('aria-label="Histórico de análises"');
   expect(html).toMatch(/<button[^>]*>[^]*?Solicitar nova análise<\/span><\/button>/);
   expect(html.indexOf("Solicitar nova análise")).toBeLessThan(html.indexOf('aria-label="Histórico de análises"'));
