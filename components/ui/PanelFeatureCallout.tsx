@@ -46,7 +46,7 @@ export default function PanelFeatureCallout({ feature }: { feature: keyof typeof
     const router = useRouter();
     const { icon, label, title, description, href, action } = content[feature];
     return (
-        <Card className="overflow-hidden !border-[#efcbb8] !shadow-none bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)]">
+        <Card className="overflow-hidden !border-[#f3d7c7] !shadow-none bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)]">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-start gap-4">
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-brand/15 text-xl panel-type-xl text-[#c43700]">
