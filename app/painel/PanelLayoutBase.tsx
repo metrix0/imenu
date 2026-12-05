@@ -7,6 +7,7 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Button from "@/components/ui/Button";
 import PanelTabCard from "@/components/restaurant-owner/ia-vendas/PanelTabCard";
 import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
 import Loader from "@/components/ui/Loader";
@@ -91,6 +92,7 @@ export default function PainelLayout({
     const [storeOverride, setStoreOverride] = useState<{ is_closed: string | null; manual_open_until: string | null; paused_at?: string | null } | null>(null);
     const storeChangeVersion = useRef(0);
     const [availability, setAvailability] = useState<Availability | null>(null);
+    const [storeLogo, setStoreLogo] = useState<{ restaurantId: string; path: string | null } | null>(null);
     const [scheduleNow, setScheduleNow] = useState(() => new Date());
     const [showStoreModal, setShowStoreModal] = useState(false);
     const [isTogglingStore, setIsTogglingStore] = useState(false);
@@ -269,6 +271,7 @@ export default function PainelLayout({
             void readPanelHours(targetRestaurantId, true).then(data => {
                 if (!active) return;
                 setAvailability(data.availability_json);
+                setStoreLogo({ restaurantId: targetRestaurantId, path: data.logo_url ?? null });
                 if (version === storeChangeVersion.current) setStoreOverride(data);
                 const expiresAt = Date.parse(data.onboarding_completed_at ?? "") + MENU_SHORTCUT_DURATION;
                 const slug = useCreationStore.getState().restaurantSlug || data.url_slug;
@@ -281,6 +284,7 @@ export default function PainelLayout({
             const { restaurantId: id, patch } = (event as CustomEvent<{ restaurantId: string; patch: Partial<PanelHours> }>).detail;
             if (id !== targetRestaurantId) return;
             if ("availability_json" in patch) setAvailability(patch.availability_json ?? null);
+            if ("logo_url" in patch) setStoreLogo({ restaurantId: targetRestaurantId, path: patch.logo_url ?? null });
             if ("is_closed" in patch || "manual_open_until" in patch || "paused_at" in patch) {
                 setStoreOverride(current => ({
                     is_closed: current?.is_closed ?? null,
@@ -485,12 +489,19 @@ export default function PainelLayout({
         : storeStatus === "manual" ? "Fechada manualmente"
         : storeStatus === "open" ? "Loja aberta" : "Loja fechada";
 
+    const storeLogoUrl = storeLogo?.restaurantId === targetRestaurantId && storeLogo?.path
+        ? supabase.storage.from("restaurant-logos").getPublicUrl(storeLogo.path).data.publicUrl
+        : null;
     const storeStatusButton = (fullWidth: boolean) => (
-        <button
+        <Button
+            variant="secondary"
+            title={storeStatusLabel}
+            leftIcon={storeLogoUrl ? <img key={storeLogoUrl} src={storeLogoUrl} alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" /> : undefined}
+            rightIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePauseCircle : storeStatus === "manual" ? LucideDoorOpen : storeStatus === "open" ? LucidePower : LucideClock} />}
             type="button"
             onClick={() => setShowStoreModal(true)}
             disabled={isTogglingStore}
-            className={`panel-store-status flex cursor-pointer items-center justify-center gap-2 rounded-lg panel-radius-card border panel-control-border px-3 py-2 text-sm panel-type-sm font-medium transition-colors ${
+            className={`panel-store-status px-2 ${
                 fullWidth ? "w-full whitespace-normal" : "whitespace-nowrap"
             } ${
                 storeStatus === "paused" ? "border-yellow-300 bg-yellow-50 text-yellow-800 hover:bg-yellow-100" : storeStatus === "manual"
@@ -500,17 +511,8 @@ export default function PainelLayout({
                       : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary hover:bg-gray-100"
             }`}
         >
-            <PanelIcon
-                icon={
-                    storeStatus === "paused" ? LucidePauseCircle : storeStatus === "manual"
-                        ? LucideDoorOpen
-                        : storeStatus === "open"
-                          ? LucidePower
-                          : LucideClock
-                }
-            />
-            {storeStatusLabel}
-        </button>
+            <span className="min-w-0 whitespace-normal text-center">{storeStatusLabel}</span>
+        </Button>
     );
 
     return (
@@ -551,7 +553,7 @@ export default function PainelLayout({
                 status={storeStatusButton(true)}
                 collapsedStatus={
                             <div
-                                className="mt-2 flex h-[30px] items-center justify-center"
+                                className="mt-2 flex h-10 items-center justify-center"
                                 title={storeStatusLabel}
                             >
                                 <div

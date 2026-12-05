@@ -122,12 +122,13 @@
 /* Sidebar: same navigation and actions, new compact visual treatment. */
 .panel-essencial .panel-sidebar { width: 64px; height: 100dvh; border-color: var(--panel-border); }
 .panel-essencial .panel-sidebar[data-expanded="true"] { width: 200px; }
-.panel-essencial .panel-sidebar-header { height: 72px; padding: 12px 10px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.panel-essencial .panel-sidebar-header { height: 60px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
 .panel-essencial .panel-sidebar-logo { display: flex; align-items: center; padding-left: 4px; }
 .panel-essencial .panel-sidebar-logo img { object-fit: contain; }
 .panel-essencial .panel-sidebar-mark { width: 32px; height: auto; max-height: 24px; object-fit: contain; position: absolute; transition: opacity 150ms; }
 .panel-essencial .panel-sidebar-status { padding: 4px 10px 8px; width: 100%; height: 52px; flex-shrink: 0; margin-top: 0; overflow: hidden; }
-.panel-essencial .panel-sidebar-status .panel-store-status { white-space: nowrap; }
+.panel-essencial .panel-sidebar-status .panel-store-status { height: 40px; padding: 4px 8px; }
+.panel-essencial .panel-store-status > span { min-width: 0; max-width: 100%; }
 .panel-essencial .panel-sidebar-status > div { margin-top: 0; }
 .panel-essencial .panel-sidebar-toggle {
     position: relative;
@@ -294,7 +295,7 @@
 
 /* Shared control geometry and overlay layout. */
 .panel-essencial .panel-icon { vertical-align: middle; flex-shrink: 0; }
-.panel-essencial .panel-store-status { font-size: 13px; line-height: 20px; font-weight: 500; min-height: 36px; }
+.panel-essencial .panel-store-status { font-size: 13px; line-height: 16px; font-weight: 500; min-height: 40px; }
 .panel-essencial .panel-sidebar-toggle:hover { background: var(--panel-background); }
 .panel-essencial .panel-sidebar-toggle { border-radius: 8px; }
 .panel-essencial .panel-surface-shadow:not([role="tooltip"]) { box-shadow: none; }

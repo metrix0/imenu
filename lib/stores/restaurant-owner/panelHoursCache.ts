@@ -11,6 +11,7 @@ export type PanelHours = {
     paused_at: string | null;
     availability_json: Availability | null;
     url_slug: string | null;
+    logo_url?: string | null;
     first_time: boolean | null;
     onboarding_completed_at: string | null;
     preorder_only: boolean | null;
@@ -39,7 +40,7 @@ export function readPanelHours(id: string, refresh = false): Promise<PanelHours>
     const current = entry;
     current.changes = {};
     current.pending = Promise.resolve(supabase.from("restaurants")
-        .select("is_closed,manual_open_until,paused_at,availability_json,url_slug,first_time,onboarding_completed_at,preorder_only,allow_future_order_scheduling")
+        .select("is_closed,manual_open_until,paused_at,availability_json,url_slug,logo_url,first_time,onboarding_completed_at,preorder_only,allow_future_order_scheduling")
         .eq("id", id).single())
         .then(({ data, error }) => {
             if (error || !data) throw error ?? new Error("Restaurante não encontrado.");
