@@ -9,7 +9,7 @@ This is a **navigation aid, not a new design system**. It summarizes `/design-sy
 | Brand | `#f14400` (`--color-brand`, `--im-brand`) |
 | Primary panel action | `#d93d00` (`--im-action`); hover `#c43700` |
 | Page/canvas | `#f5f5f5` for card contrast in the main panel; contextual backgrounds remain unchanged |
-| Surface/card | White `#ffffff`; nested neutral cards use light neutral gray `#f5f5f5`; no decorative borders or shadows |
+| Surface/card | White `#ffffff`; nested neutral cards use light neutral gray `#f5f5f5`; standard cards have a single subtle outline and no shadow |
 | Soft surface | `#f1f3f5` |
 | Borders/dividers | `#e2e5e9` |
 | Text | `#1d1d1d` |
@@ -26,12 +26,12 @@ The design study contains an optional `warm` direction, but the standard neutral
 
 - `components/ui/Button.tsx`: `primary` and `secondary` variants, built-in disabled/loading behavior; the panel primary action is `#d93d00`.
 - `components/ui/Input.tsx`, `Textarea.tsx`, `Dropdown.tsx`: established field sizes, labels, outlines, and icon handling.
-- `components/ui/Card.tsx`: `10px` radius, flat white surface, context-specific padding. Keep table and semantic borders and floating dialog shadows; neutral panel cards use background contrast. Do not add a competing card shell.
+- `components/ui/Card.tsx`: `10px` radius, flat white surface, context-specific padding. Keep a single subtle border on standard cards and tables, preserve semantic borders and floating dialog shadows. Order cards use contrasting sections instead of neutral borders. Do not add a competing card shell.
 - `components/ui/Loader.tsx`: use `PageLoader` for initial page loading (one spinner, accessible label only). Use `ListLoader.tsx` for section loading, without visible loading text. Keep initial loading separate from saving; use `SaveStatus.tsx` for persistence feedback.
 - `components/ui/ConfigurationCard.tsx`: use the shared Modo Vitrine typography for feature cards, optional switch, disclosure, configuration status and Plus badge. The switch always precedes the chevron; compact is reserved for inner option rows. Reuse the existing collapse primitives.
 - `PageHeader` in `components/ui/SaveStatus.tsx`: use for panel page headings, descriptions, actions and the single aggregated save indicator.
 - `components/ui/DataTable.tsx`: standard bordered table with `13px` text, soft header, consistent padding, loading/empty states. Keep one outer border even when wrapped in a Card; no decorative shadow.
-- `components/restaurant-owner/OrderCard.tsx`: order ID 16/24 bold; customer 13/20 medium; items 14/20 normal with medium quantities/prices; delivery details 13/20 normal; totals 18/26 bold; badges 11px medium. Preserve current hierarchy.
+- `components/restaurant-owner/OrderCard.tsx`: order ID 16/24 bold; customer 13/20 medium; items 14/20 normal with medium quantities/prices; delivery details 13/20 normal; totals 18/26 bold; badges 11px medium. Preserve current hierarchy. Keep a colored status stripe, soft gray header/footer, white item area, and no neutral outline or divider lines.
 - `components/ui/Modal.tsx`, `HybridModal.tsx`, `ConfirmModal.tsx`: reuse modal conventions; as documented in `components/ui/README.md`, `Modal` requires an explicit height and `HybridModal` uses a viewport fraction.
 - `components/ui/Tabs.tsx`, `Badge.tsx`, `Switch.tsx`, `Tooltip.tsx`, `Toast.tsx`, `Pagination.tsx`: use the existing interactions and feedback patterns.
 - Existing restaurant-owner screens live under `app/painel/` and `components/restaurant-owner/`. Inspect the matching page and its siblings before editing.

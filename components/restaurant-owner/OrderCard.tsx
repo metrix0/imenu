@@ -413,7 +413,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
     return (
         <Card className={`panel-order !p-0 overflow-hidden border-l-4 ${config.borderColor} flex flex-col h-full`}>
             {/* Header do Card */}
-            <div className="panel-order-head rounded-t-xl panel-radius-top !bg-white border-b border-gray-100 panel-border-standard px-5 py-4 min-[1800px]:px-6 min-[1800px]:py-5">
+            <div className="panel-order-head bg-gray-100 panel-bg-soft px-5 py-4 min-[1800px]:px-6 min-[1800px]:py-5">
                 <div className="panel-order-heading flex items-center gap-2 min-[1800px]:gap-4">
                     <span className="panel-order-id shrink-0 font-bold text-gray-900 panel-text-primary text-lg panel-type-lg">
                         #{order.display_id || order.id.slice(0, 4)}
@@ -466,9 +466,9 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
             </div>
 
             {/* Conteúdo */}
-            <div className="panel-order-body flex flex-1 flex-col px-5 py-4 min-[1800px]:px-6 min-[1800px]:mt-2">
+            <div className="panel-order-body flex flex-1 flex-col">
                 {/* Itens */}
-                <div className="space-y-2 min-[1800px]:space-y-3">
+                <div className="panel-order-items flex-1 space-y-2 px-5 py-4 min-[1800px]:space-y-3 min-[1800px]:px-6">
                     {isScheduled ? (
                         <div className="mb-3">
                             <OrderBadge kind="scheduled">
@@ -500,8 +500,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                     )}
                 </div>
 
-                <div className="mt-auto space-y-3 pt-3">
-                    <hr className="border-gray-100 panel-border-standard" />
+                <div className="panel-order-footer mt-auto space-y-3 bg-gray-100 panel-bg-soft px-5 py-4 min-[1800px]:px-6">
 
                     {/* Dados de Entrega e Totais */}
                     <div className="text-sm panel-type-sm space-y-1 min-[1800px]:space-y-2">

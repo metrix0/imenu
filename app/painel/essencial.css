@@ -169,13 +169,13 @@
 .panel-essencial .panel-mobile-header { border-color: var(--panel-border); background: var(--panel-surface); }
 .panel-essencial .panel-store-status { border-radius: 8px; font-size: 12px; padding: 7px 10px; }
 
-/* Flat neutral cards: keep semantic borders, control outlines and floating dialogs. */
+/* Flat cards retain a single subtle outline; orders use contrasting sections instead. */
 .panel-essencial .panel-mobile-content [data-ui="card"]:not(.shadow-xl, [role="dialog"]) {
     box-shadow: none !important;
 }
 .panel-essencial .panel-mobile-content [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]),
 .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-panel-path="/painel/tempo-e-taxa"], [data-panel-path="/painel/impressora"]) div.panel-surface-shadow.panel-radius-card.bg-white.border-gray-200:not(.relative, .cursor-pointer, .cursor-move, .border-dashed, [class*="hover:border"]) {
-    border-color: transparent;
+    border-color: var(--panel-border);
     box-shadow: none !important;
 }
 .panel-essencial .panel-mobile-content [data-ui="card"] [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]) {
@@ -194,19 +194,21 @@
 .panel-essencial .panel-page-heading { margin-bottom: 24px; }
 .panel-essencial .panel-page-actions { flex-wrap: wrap; gap: 8px; }
 .panel-essencial .panel-orders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.panel-essencial .panel-order[data-ui="card"] { padding: 0; box-shadow: none; border: 1px solid transparent; border-left-width: 3px; }
+.panel-essencial .panel-order[data-ui="card"] { padding: 0; box-shadow: none !important; border: 0; border-left: 3px solid transparent; background: var(--panel-surface); }
 .panel-essencial .panel-order.border-l-yellow-500 { border-left-color: #eab308; }
 .panel-essencial .panel-order.border-l-blue-500 { border-left-color: #3b82f6; }
 .panel-essencial .panel-order.border-l-purple-500 { border-left-color: #a855f7; }
 .panel-essencial .panel-order.border-l-green-500 { border-left-color: #22c55e; }
 .panel-essencial .panel-order.border-l-red-500 { border-left-color: #ef4444; }
-.panel-essencial .panel-order-head { display: flex; flex-direction: column; padding: 14px 18px; background: var(--panel-surface); border-bottom: 1px solid var(--panel-border); }
+.panel-essencial .panel-order-head { display: flex; flex-direction: column; padding: 14px 18px; background: var(--panel-soft); border: 0; }
 .panel-essencial .panel-order-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .panel-essencial .panel-order-customer { order: 1; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 13px; }
 .panel-essencial .panel-order-meta { order: 2; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .panel-essencial .panel-order-meta .rounded-full,
 .panel-essencial .panel-order-heading .rounded-full { font-size: 11px; line-height: 16px; padding: 3px 8px; }
-.panel-essencial .panel-order-body { padding: 14px 18px; margin-top: 0; }
+.panel-essencial .panel-order-body { padding: 0; margin-top: 0; background: var(--panel-surface); }
+.panel-essencial .panel-order-items { flex: 1; padding: 14px 18px; min-width: 0; }
+.panel-essencial .panel-order-footer { padding: 14px 18px; background: var(--panel-soft); border: 0; }
 /* Use explicit typography roles rather than breakpoint-dependent utility overrides. */
 .panel-essencial .panel-order .panel-order-id { font-size:16px; line-height:24px; font-weight:700; color:var(--panel-text); }
 .panel-essencial .panel-order .panel-order-customer { font-size:13px; line-height:20px; font-weight:500; color:var(--panel-text); }
@@ -449,7 +451,7 @@
 @media (prefers-reduced-motion:reduce) { .panel-essencial.panel-date-picker { animation:none; } }
 
 /* Panel product options use the same flat surfaces as settings cards. */
-.panel-essencial .panel-product-cards > div.shadow-sm { min-width:0; border:1px solid transparent; background:var(--panel-surface); box-shadow:none; transform:none; }
+.panel-essencial .panel-product-cards > div.shadow-sm { min-width:0; border:1px solid var(--panel-border); background:var(--panel-surface); box-shadow:none; transform:none; }
 .panel-essencial .panel-product-cards > div[data-selected="true"] { border-color:var(--panel-action); background:var(--panel-tint); }
 .panel-essencial .panel-product-cards > div > div:first-child:not(.relative) { position:static; width:fit-content; align-self:flex-start; margin-bottom:16px; background:var(--panel-soft); color:var(--panel-muted); }
 .panel-essencial .panel-product-cards [class*="text-[11px]"] { font-size:12px; }
