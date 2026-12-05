@@ -224,7 +224,9 @@ test("locked assistant proposals show the iMenu Plus lock only on apply actions"
   );
   expect(html).toContain("Essa é uma função do plano iMenu Plus");
   expect(html).toContain("lucide-lock");
-  expect(html).toContain("ml-1");
+  const applyButton = html.match(/<button\b[^>]*data-ia-apply-id="proposal"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  expect(applyButton).toBeDefined();
+  expect(applyButton).toMatch(/Aplicar com iMenu Plus<span data-ui="icon-slot"[^>]*><svg[^>]*class="[^"]*lucide-lock[^"]*"/);
   expect(html).toContain(">Aplicar com iMenu Plus<");
   expect(html).toContain('data-ia-apply-id="proposal"');
   expect(html).toContain(">Descartar<");
