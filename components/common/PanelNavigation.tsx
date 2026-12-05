@@ -17,7 +17,7 @@ type PanelMenuSection = { label: string; id: string };
 
 export type PanelMenuItem =
     | { type: "divider" }
-    | { label: string; icon: PanelIconSource; href: string; sections?: PanelMenuSection[]; openInNewTab?: boolean; isNew?: boolean; notification?: string; notificationTitle?: string; type?: undefined };
+    | { label: string; icon: PanelIconSource; href: string; sections?: PanelMenuSection[]; openInNewTab?: boolean; isNew?: boolean; pill?: string; notification?: string; notificationTitle?: string; type?: undefined };
 
 type FooterAction = { label: string; icon: PanelIconSource; onClick: () => void; disabled?: boolean; error?: string };
 
@@ -415,8 +415,8 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     {item.notification && (
                                         <Badge mode="pill" className="ml-auto">{item.notification}</Badge>
                                     )}
-                                    {item.isNew && (
-                                        <Badge mode="pill" className="ml-auto">Novo</Badge>
+                                    {(item.isNew || item.pill) && (
+                                        <Badge mode="pill" className="ml-auto">{item.isNew ? "Novo" : item.pill}</Badge>
                                     )}
                                 </Link>
                                 {renderSections(item, true)}
@@ -532,7 +532,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     title={!expanded ? (item.notification ? (item.notificationTitle || item.label) : item.label) : ""}
                                     aria-current={active ? "page" : undefined}
                                     style={{ outlineColor: "#d93d00" }}
-                                    className={`panel-nav-link group relative flex cursor-pointer items-center transition-colors duration-200 ${item.isNew && expanded ? "!gap-1.5" : ""}`}
+                                    className={`panel-nav-link group relative flex cursor-pointer items-center transition-colors duration-200 ${(item.isNew || item.pill) && expanded ? "!gap-1.5" : ""}`}
                                 >
                                     <div className="relative flex h-6 w-6 shrink-0 items-center justify-center 2xl:h-10 2xl:w-12">
                                         <PanelIcon
@@ -556,14 +556,14 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     <span
                                         className={`overflow-hidden whitespace-nowrap text-sm panel-type-sm transition-[width,opacity] duration-300 2xl:text-lg ${
                                             expanded
-                                                ? `ml-0 w-auto opacity-100 ${item.isNew ? "shrink-0" : ""}`
+                                                ? `ml-0 w-auto opacity-100 ${(item.isNew || item.pill) ? "shrink-0" : ""}`
                                                 : "ml-0 w-0 opacity-0"
                                         }`}
                                     >
                                         {item.label}
                                     </span>
-                                    {item.isNew && expanded && (
-                                        <Badge mode="pill" className="ml-auto">Novo</Badge>
+                                    {(item.isNew || item.pill) && expanded && (
+                                        <Badge mode="pill" className="ml-auto">{item.isNew ? "Novo" : item.pill}</Badge>
                                     )}
                                     {item.notification && expanded && (
                                         <Badge mode="pill" className="ml-auto">{item.notification}</Badge>
