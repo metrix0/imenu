@@ -54,11 +54,10 @@
 
 ## Changes, validation, and delivery
 1. Locate and inspect only relevant code/DB/logs on the correct source branch; assess dependent behavior.
-2. Implement the complete requested outcome according to the Scope and reference-first rules; no speculative cleanups or parallel implementations.
-3. Validate with the repository's relevant existing commands/tests and, where possible, a targeted behavior check. Clearly separate pre-existing failures and unavailable validation.
-4. Create **one final commit** to the correct branch and push it. Never create extra branches, except unique temporary test branches containing `temp`, based on the target branch. Never reuse an old temporary branch.
-5. Never commit SQL migration files, temporary SQL, schema dumps, or one-off DB scripts. Requested database changes may be executed directly via @iMenu Supabase but are not committed.
-6. If the user says `preview` was merged into `main`, continue from `preview`; their system resynchronizes them.
+2. Validate with the repository's relevant existing commands/tests and, where possible, a targeted behavior check. Clearly separate pre-existing failures and unavailable validation.
+3. Create **one final commit** to the correct branch and push it. Never create extra branches, except unique temporary test branches containing `temp`, based on the target branch. Never reuse an old temporary branch.
+4. Never commit SQL migration files, temporary SQL, schema dumps, or one-off DB scripts. Requested database changes may be executed directly via @iMenu Supabase but are not committed.
+5. If the user says `preview` was merged into `main`, continue from `preview`; their system resynchronizes them.
 
 ## Final report after a commit
 Report concisely: (1) commit hash; (2) exact changed/added/removed files and total; (3) any database tables and exact modifications; (4) clickable `http://localhost:3000` links for each affected page with only that page's changes; Use `https://preview.imenuapp.com.br` only when instructed; (5) exact validation commands actually run and results. Omit sections that do not apply.
