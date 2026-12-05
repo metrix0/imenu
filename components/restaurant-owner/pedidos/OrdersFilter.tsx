@@ -4,7 +4,16 @@ import { Search } from "lucide-react";
 import Input from "@/components/ui/Input";
 import Dropdown from "@/components/ui/Dropdown";
 import DateRangePicker from "@/components/ui/DateRangePicker";
-import type { DateRange } from "@/lib/utils/dateRange";
+import { getDateRangeForDays, type DateRange, type DateFilterPreset } from "@/lib/utils/dateRange";
+
+const HISTORY_DATE_PRESETS: DateFilterPreset[] = [
+    { label: "Hoje", getRange: () => getDateRangeForDays(1) },
+    { label: "Ontem", getRange: () => {
+        const yesterday = getDateRangeForDays(2).startDate;
+        return { startDate: yesterday, endDate: yesterday };
+    } },
+    { label: "7 dias", getRange: () => getDateRangeForDays(7) },
+];
 
 interface OrdersFilterProps {
     search: string;
@@ -28,6 +37,6 @@ export default function OrdersFilter({ search, onSearchChange, range, onRangeCha
             { value: "done", label: "Concluído" },
             { value: "canceled", label: "Cancelado" },
         ]} />
-        <DateRangePicker value={range} onChange={onRangeChange} allowClear />
+        <DateRangePicker value={range} onChange={onRangeChange} presets={HISTORY_DATE_PRESETS} allowClear />
     </div>;
 }

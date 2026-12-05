@@ -58,6 +58,7 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
     const previewEnd = selectingEnd && hoverDate ? hoverDate : draft.endDate;
     const rangeStart = draft.startDate < previewEnd ? draft.startDate : previewEnd;
     const rangeEnd = draft.startDate > previewEnd ? draft.startDate : previewEnd;
+    const popupPresets = allowClear ? [...presets, { label: emptyLabel, getRange: () => ({ startDate: "", endDate: "" }) }] : presets;
     const selectedPreset = value.startDate && value.endDate
         ? presets.find(preset => {
             const range = preset.getRange();
@@ -79,9 +80,8 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
         </button>
         {mounted && createPortal(<div ref={popup} style={{ ...position, animation: "none", scrollbarWidth: "none", transformOrigin: "top", transition: "opacity 180ms cubic-bezier(0.4, 0, 0.2, 1), transform 180ms cubic-bezier(0.4, 0, 0.2, 1)" }} className={`panel-essencial panel-date-picker [&::-webkit-scrollbar]:hidden ${popupActive ? "scale-100 opacity-100" : "pointer-events-none scale-[0.985] opacity-0"}`} role="dialog" aria-label="Escolher período" aria-hidden={!open} inert={!open}
             onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}>
-            {(presets.length > 0 || allowClear) && <div className="grid grid-cols-2 gap-2 border-b border-gray-200 panel-border-standard p-4 md:p-3">
-                {presets.map(preset => <button key={preset.label} type="button" className="rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard px-3 py-2 md:py-1.5 text-left text-sm panel-type-sm hover:bg-gray-50" onClick={() => apply(preset.getRange())}>{preset.label}</button>)}
-                {allowClear && <button type="button" className="col-span-2 rounded-md panel-control-radius px-3 py-2 md:py-1.5 text-left text-sm panel-type-sm text-gray-500 panel-text-secondary hover:bg-gray-50" onClick={() => apply({ startDate: "", endDate: "" })}>{emptyLabel}</button>}
+            {popupPresets.length > 0 && <div className="grid grid-cols-2 gap-2 border-b border-gray-200 panel-border-standard p-4 md:p-3">
+                {popupPresets.map(preset => <button key={preset.label} type="button" className="rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard px-3 py-2 md:py-1.5 text-left text-sm panel-type-sm hover:bg-gray-50" onClick={() => apply(preset.getRange())}>{preset.label}</button>)}
             </div>}
             <div className="p-4 md:p-3">
                 <div className="mb-3 md:mb-2 flex items-center justify-between">
