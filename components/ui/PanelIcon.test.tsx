@@ -30,8 +30,8 @@ test("shared UI selects explicitly declared public and panel glyphs", () => {
 test("WhatsApp button icons use the optical size exception only in the panel", () => {
     const markup = renderToStaticMarkup(<PanelAppearance><WhatsAppButtonIcon /></PanelAppearance>);
     expect(markup).toContain("panel-whatsapp-button-icon");
-    expect(markup).toContain('width="20"');
-    expect(markup).toContain('height="20"');
+    expect(markup).toContain('width="18"');
+    expect(markup).toContain('height="18"');
     expect(markup).toContain('stroke-width="1.75"');
     expect(renderToStaticMarkup(<WhatsAppButtonIcon />)).toContain("svg-inline--fa");
 });

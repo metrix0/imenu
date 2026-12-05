@@ -11,14 +11,16 @@ export const MotorRacingHelmet = createLucideIcon("MotorRacingHelmet", [
     ["path", { d: "m21.8 18-10.5-4a2 2.06 0 0 1 .7-4h9.8", key: "helmet-visor" }],
 ]);
 
+// Tabler Icons: brand-whatsapp (MIT; Copyright (c) 2020-2026 Paweł Kuna).
+// https://github.com/tabler/tabler-icons/blob/main/LICENSE
 export const WhatsApp = createLucideIcon("WhatsApp", [
-    ["path", { d: "M3 21l1.5-5A9 9 0 1 1 8 19.5L3 21Z", key: "bubble" }],
-    ["path", { d: "M8 7.5 10 7l1.5 3-1.3 1.3a8 8 0 0 0 2.5 2.5l1.3-1.3 3 1.5-.5 2C11 17 7 13 8 7.5Z", key: "handset" }],
+    ["path", { d: "M3 21l1.65 -3.8a9 9 0 1 1 3.4 2.9l-5.05 .9", key: "bubble" }],
+    ["path", { d: "M9 10a.5 .5 0 0 0 1 0v-1a.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0 -1h-1a.5 .5 0 0 0 0 1", key: "handset" }],
 ]);
 
 /** Optical size compensation for WhatsApp inside panel actions. */
 export function WhatsAppButtonIcon({ className = "" }: { className?: string } = {}) {
-    return <PanelIcon icon={iconVariants(WhatsApp, faWhatsapp)} iconSize={20} className={`panel-whatsapp-button-icon ${className}`} aria-hidden="true" />;
+    return <PanelIcon icon={iconVariants(WhatsApp, faWhatsapp)} iconSize={18} className={`panel-whatsapp-button-icon ${className}`} aria-hidden="true" />;
 }
 
 // Explicit choices for shared public/panel components; no Font Awesome name lookup.

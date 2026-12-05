@@ -95,7 +95,7 @@
 .panel-essencial [data-ui="button"] [data-ui="icon-slot"] > svg.lucide { width: 16px !important; height: 16px !important; stroke-width: 1.75 !important; margin: 0 !important; }
 /* WhatsApp has a smaller drawn silhouette inside its viewBox. */
 .panel-essencial svg.lucide.panel-whatsapp-button-icon,
-.panel-essencial [data-ui="button"] [data-ui="icon-slot"] > svg.lucide.panel-whatsapp-button-icon { width: 20px !important; height: 20px !important; }
+.panel-essencial [data-ui="button"] [data-ui="icon-slot"] > svg.lucide.panel-whatsapp-button-icon { width: 18px !important; height: 18px !important; }
 .panel-essencial [data-ui="button"][data-icon-only="true"] { width: 40px !important; min-width: 40px !important; max-width: 40px !important; height: 40px !important; min-height: 40px !important; padding: 0 !important; flex: 0 0 40px; }
 .panel-essencial :is(button, a).panel-primary-action { background-color: var(--panel-action); }
 .panel-essencial :is(button, a).panel-primary-action:hover { background-color: var(--panel-action-hover); }
