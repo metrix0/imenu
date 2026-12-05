@@ -8,7 +8,6 @@ import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
-import PanelTabCard from "@/components/restaurant-owner/ia-vendas/PanelTabCard";
 import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
 import Loader from "@/components/ui/Loader";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
@@ -527,7 +526,7 @@ export default function PainelLayout({
                 className="max-w-[440px]"
             >
                 <div className="p-4 sm:p-6">
-                    <h3 className="mb-4 pr-9 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Horário da loja hoje</h3>
+                    <h3 className="mb-4 pr-9 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Status da loja</h3>
                     <div className={`flex items-center gap-3 rounded-[10px] border p-4 ${
                         storeStatus === "paused" ? "border-yellow-200 bg-yellow-50 text-yellow-800"
                         : storeStatus === "open" ? "border-green-200 bg-green-50 text-green-700"
@@ -575,9 +574,14 @@ export default function PainelLayout({
                             </Button>
                         )}
                     </div>
-                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-gray-200 panel-border-standard pt-3">
-                        {storeStatus !== "paused" ? <PanelTabCard tab="horarios" inline variant="subtle" /> : <span />}
-                        <Button type="button" variant="secondary" disabled={isTogglingStore} onClick={() => setShowStoreModal(false)}>Cancelar</Button>
+                    <div className="mt-4 flex items-center justify-end gap-3">
+                        {storeStatus !== "paused" && (
+                            <p className="flex-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                                Altere os horários da loja{" "}
+                                <a href="/painel/disponibilidade" target="_blank" rel="noopener noreferrer" className="font-medium text-brand panel-accent hover:underline">clicando aqui.</a>
+                            </p>
+                        )}
+                        <Button type="button" variant="secondary" className="shrink-0" disabled={isTogglingStore} onClick={() => setShowStoreModal(false)}>Cancelar</Button>
                     </div>
                 </div>
             </Modal>
