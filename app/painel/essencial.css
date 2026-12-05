@@ -144,6 +144,33 @@
     .panel-essencial .panel-sidebar-status-collapsed { transition: none !important; }
 }
 .panel-essencial .panel-sidebar-status .panel-store-status { height: 32px; min-height: 32px; }
+/* The same status button morphs with the sidebar; its contents never reflow. */
+.panel-essencial .panel-sidebar-status:has(> .panel-sidebar-status-persistent) { transition: padding-inline 300ms cubic-bezier(.4,0,.2,1); }
+.panel-essencial .panel-sidebar[data-expanded="false"] .panel-sidebar-status:has(> .panel-sidebar-status-persistent) { padding-inline: 15.5px; }
+.panel-essencial .panel-sidebar-status-persistent .panel-store-status { position: relative; overflow: hidden; }
+.panel-essencial .panel-sidebar-status-persistent .panel-store-status > span { position: absolute; left: 12px; width: 153px; max-width: none; opacity: 1; transition: opacity 100ms ease 155ms; }
+.panel-essencial .panel-sidebar-status-persistent .panel-store-status > span:has(> [data-ui="icon-slot"] > img) { left: 3px; width: 162px; }
+.panel-essencial .panel-sidebar[data-expanded="false"] .panel-sidebar-status-persistent .panel-store-status > span { opacity: 0; transition-delay: 0ms; }
+.panel-essencial .panel-sidebar-status-persistent [data-store-status="open"] { --store-status-dot: var(--color-green-500, #22c55e); }
+.panel-essencial .panel-sidebar-status-persistent [data-store-status="manual"] { --store-status-dot: var(--color-red-500, #ef4444); }
+.panel-essencial .panel-sidebar-status-persistent [data-store-status="paused"] { --store-status-dot: var(--color-yellow-500, #eab308); }
+.panel-essencial .panel-sidebar-status-persistent [data-store-status="scheduled-closed"] { --store-status-dot: var(--color-gray-400, #9ca3af); }
+.panel-essencial .panel-sidebar-status-persistent [data-store-status]::after {
+    content: ""; position: absolute; top: calc(50% - 6px); left: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%;
+    background: var(--store-status-dot); opacity: 0; transform: scale(.65); pointer-events: none;
+    transition: opacity 100ms ease 100ms, transform 160ms ease 100ms;
+}
+.panel-essencial .panel-sidebar[data-expanded="false"] .panel-sidebar-status-persistent [data-store-status]::after { opacity: 1; transform: scale(1); transition-delay: 65ms; }
+.panel-essencial .panel-sidebar[data-expanded="false"] .panel-sidebar-status-persistent [data-store-status="open"]::before {
+    content: ""; position: absolute; top: calc(50% - 6px); left: calc(50% - 6px); width: 12px; height: 12px;
+    border-radius: 50%; background: var(--store-status-dot); pointer-events: none; opacity: 0; animation: pulseHalo 2s 300ms infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .panel-essencial .panel-sidebar-status:has(> .panel-sidebar-status-persistent),
+    .panel-essencial .panel-sidebar-status-persistent .panel-store-status > span,
+    .panel-essencial .panel-sidebar-status-persistent [data-store-status]::after { transition: none !important; }
+    .panel-essencial .panel-sidebar-status-persistent [data-store-status]::before { animation: none !important; }
+}
 .panel-essencial .panel-store-status > span { min-width: 0; max-width: 100%; }
 .panel-essencial .panel-store-status:has(> span > [data-ui="icon-slot"] > img) { padding-left: 3px; }
 .panel-essencial .panel-store-status > span:has(> [data-ui="icon-slot"] > img) { width: 100%; }

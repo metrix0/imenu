@@ -496,6 +496,8 @@ export default function PainelLayout({
         <Button
             variant="secondary"
             title={storeStatusLabel}
+            aria-label={storeStatusLabel}
+            data-store-status={storeStatus}
             leftIcon={storeLogoUrl ? <img key={storeLogoUrl} src={storeLogoUrl} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : undefined}
             rightIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePauseCircle : storeStatus === "manual" ? LucideDoorOpen : storeStatus === "open" ? LucidePower : LucideClock} />}
             type="button"
@@ -588,26 +590,6 @@ export default function PainelLayout({
                 hasPlus={plusSnapshot?.restaurantId === targetRestaurantId && plusSnapshot?.active === true}
                 footerAction={{ label: "Ajuda", icon: LucideCircleHelp, onClick: () => supportButtonRef.current?.open() }}
                 status={storeStatusButton(true)}
-                collapsedStatus={
-                            <div
-                                className="flex h-8 items-center justify-center"
-                                title={storeStatusLabel}
-                            >
-                                <div
-                                    className={`relative h-3 w-3 rounded-full ${
-                                        storeStatus === "paused" ? "bg-yellow-500" : storeStatus === "manual"
-                                            ? "bg-red-500"
-                                            : storeStatus === "open"
-                                              ? "bg-green-500"
-                                              : "bg-gray-400"
-                                    }`}
-                                >
-                                    {storeStatus === "open" && (
-                                        <div className="absolute inset-0 animate-[pulseHalo_2s_infinite] rounded-full bg-green-500" />
-                                    )}
-                                </div>
-                            </div>
-                }
                 headerAction={
                     <button
                         type="button"
