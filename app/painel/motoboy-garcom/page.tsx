@@ -3,15 +3,13 @@
 import { PageHeader } from "@/components/ui/SaveStatus";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PanelIcon, MotorRacingHelmet, iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
+import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
-import Badge from "@/components/ui/Badge";
-import { faCheck as faBadgeCheck } from "@fortawesome/free-solid-svg-icons";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { PageLoader } from "@/components/ui/Loader";
 import { supabase } from "@/lib/database/supabaseClient";
-import { Check as LucideCheck, Copy as LucideCopy, ConciergeBell as LucideConciergeBell, Check as BadgeCheckIcon } from "lucide-react";
+import { Check as LucideCheck, Copy as LucideCopy, ConciergeBell as LucideConciergeBell } from "lucide-react";
 
 type StaffPanel = "garcom" | "motoboy";
 
@@ -82,7 +80,6 @@ export default function StaffPanelsPage() {
                             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-orange-50 text-brand panel-accent" aria-hidden="true">
                                 <PanelIcon icon={LucideConciergeBell} className="text-xl panel-type-xl" />
                             </span>
-                            <Badge variant="success" icon={badgeIconVariants(BadgeCheckIcon, faBadgeCheck)}>Grátis</Badge>
                         </div>
                         <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Painel Garçom</h2>
                         <p className="mt-2 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">
@@ -110,7 +107,6 @@ export default function StaffPanelsPage() {
                             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-orange-50 text-brand panel-accent" aria-hidden="true">
                                 <PanelIcon icon={MotorRacingHelmet} className="text-xl panel-type-xl" />
                             </span>
-                            <Badge variant="success" icon={badgeIconVariants(BadgeCheckIcon, faBadgeCheck)}>Grátis</Badge>
                         </div>
                         <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Painel Motoboy</h2>
                         <p className="mt-2 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">
