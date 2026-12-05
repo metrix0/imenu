@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
-import ConfirmModal from "@/components/ui/ConfirmModal";
+import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import PanelTabCard from "@/components/restaurant-owner/ia-vendas/PanelTabCard";
 import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
@@ -22,7 +22,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, releasePanelHours, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
-import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, Power as LucidePower, CircleHelp as LucideCircleHelp, PauseCircle as LucidePauseCircle } from "lucide-react";
+import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, DoorClosed as LucideDoorClosed, Power as LucidePower, CircleHelp as LucideCircleHelp, PauseCircle as LucidePauseCircle } from "lucide-react";
 
 type ScreenWakeLockSentinel = {
     release: () => Promise<void>;
@@ -518,30 +518,67 @@ export default function PainelLayout({
     return (
         <OrderSoundProvider>
             <OrderMilestonePlusPopup />
-            <ConfirmModal
+            <Modal
                 open={showStoreModal}
                 onClose={() => { if (!isTogglingStore) setShowStoreModal(false); }}
-                onConfirm={() => void handleStoreToggle(storeStatus === "paused" ? "unpause" : hasManualClosure ? "open" : "close")}
-                title={storeStatus === "paused" ? "Reativar conta?" : "Horário da loja hoje"}
-                description={storeStatus === "paused" ? "Seu cardápio voltará a ficar disponível e os recursos que estavam ativos serão retomados." :
-                    <>
-                        {manuallyOpen
-                            ? "Sua loja está aberta manualmente até 23h59."
-                            : "Abra ou feche a loja temporariamente. A abertura manual vale até 23h59."}
-                        <span className="mt-3 block [&_a]:![font-size:inherit]">
-                            Você pode abrir sua loja definindo horários <span className="whitespace-nowrap">na aba <PanelTabCard tab="horarios" inline variant="subtle" /></span>
-                        </span>
-                    </>
-                }
-                confirmLabel={storeStatus === "paused" ? "Reativar conta" : hasManualClosure ? "Abrir loja hoje" : "Fechar loja hoje"}
-                variant="neutral"
-                confirmTone={storeStatus === "paused" || hasManualClosure ? "success" : "danger"}
-                inlineActions
-                extraAction={storeStatus === "paused" ? undefined : canResumeSchedule
-                    ? { label: "Voltar aos horários cadastrados", onClick: () => void handleStoreToggle("resume") }
-                    : { label: "Abrir loja hoje", onClick: () => void handleStoreToggle("open"), tone: "success" }}
-                isLoading={isTogglingStore}
-            />
+                height={420}
+                className="max-w-[440px]"
+            >
+                <div className="p-4 sm:p-6">
+                    <h3 className="mb-4 pr-9 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Horário da loja hoje</h3>
+                    <div className={`flex items-center gap-3 rounded-[10px] border p-4 ${
+                        storeStatus === "paused" ? "border-yellow-200 bg-yellow-50 text-yellow-800"
+                        : storeStatus === "open" ? "border-green-200 bg-green-50 text-green-700"
+                        : hasManualClosure ? "border-red-200 bg-red-50 text-red-700"
+                        : "border-gray-200 bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary"
+                    }`}>
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-current/10">
+                            <PanelIcon icon={storeStatus === "paused" ? LucidePauseCircle : storeStatus === "open" ? LucideDoorOpen : hasManualClosure ? LucideDoorClosed : LucideClock} iconSize={24} />
+                        </div>
+                        <div className="min-w-0">
+                            <h4 className="text-base panel-type-base font-bold panel-weight-medium">{storeStatusLabel}</h4>
+                            <p className="mt-1 text-sm panel-type-sm">
+                                {storeStatus === "paused" ? "Seu cardápio está indisponível enquanto a conta estiver pausada."
+                                    : manuallyOpen ? "Aberta até 23h59, fora dos horários cadastrados."
+                                    : hasManualClosure ? "Fechada temporariamente, ignorando os horários cadastrados."
+                                    : storeStatus === "open" ? "Aberta conforme os horários cadastrados."
+                                    : "Fora dos horários de funcionamento cadastrados."}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="mt-5 flex flex-col gap-2" aria-busy={isTogglingStore}>
+                        <Button
+                            type="button"
+                            variant="primary"
+                            disabled={isTogglingStore}
+                            leftIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePower : storeStatus === "open" ? LucideDoorClosed : LucideDoorOpen} />}
+                            onClick={() => void handleStoreToggle(storeStatus === "paused" ? "unpause" : storeStatus === "open" ? "close" : "open")}
+                            className={storeStatus === "open"
+                                ? "w-full border-red-700 bg-red-700 hover:border-red-800 hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-red-700"
+                                : "w-full border-green-700 bg-green-700 hover:border-green-800 hover:bg-green-800 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-green-700"}
+                        >
+                            {isTogglingStore ? "Atualizando..." : storeStatus === "paused" ? "Reativar conta" : storeStatus === "open" ? "Fechar loja hoje" : "Abrir loja hoje"}
+                        </Button>
+                        {storeStatus !== "paused" && (
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={isTogglingStore}
+                                leftIcon={<PanelIcon icon={canResumeSchedule ? LucideClock : storeStatus === "open" ? LucideDoorOpen : LucideDoorClosed} />}
+                                onClick={() => void handleStoreToggle(canResumeSchedule ? "resume" : storeStatus === "open" ? "open" : "close")}
+                                className="w-full"
+                            >
+                                {canResumeSchedule ? "Voltar aos horários cadastrados" : storeStatus === "open" ? "Manter aberta até 23h59" : "Manter fechada hoje"}
+                            </Button>
+                        )}
+                    </div>
+                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-gray-200 panel-border-standard pt-3">
+                        {storeStatus !== "paused" ? <PanelTabCard tab="horarios" inline variant="subtle" /> : <span />}
+                        <Button type="button" variant="secondary" disabled={isTogglingStore} onClick={() => setShowStoreModal(false)}>Cancelar</Button>
+                    </div>
+                </div>
+            </Modal>
 
             <PanelNavigation
                 base={base}
