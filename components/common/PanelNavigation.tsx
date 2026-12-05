@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen, Menu as LucideMenu, X as LucideX, Crown as LucideCrown } from "lucide-react";
 
 import { PanelIcon, type PanelIconSource } from "@/components/ui/PanelIcon";
-import { CollapsibleChevron, CollapsibleContent } from "@/components/ui/CollapsibleSection";
+import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import Badge from "@/components/ui/Badge";
 import { PageSaveStatusProvider } from "@/components/ui/SaveStatus";
 import "@/app/painel/mobile.css";
@@ -121,7 +121,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
     }, [pathname, sectionIds]);
 
     const sectionIsOpen = (item: Exclude<PanelMenuItem, { type: "divider" }>) =>
-        sectionExpansion[item.href] ?? isItemActive(item);
+        sectionExpansion[item.href] ?? false;
 
     const handleMenuClick = (item: Exclude<PanelMenuItem, { type: "divider" }>, mobile: boolean, event: MouseEvent<HTMLAnchorElement>) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -147,7 +147,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
         const open = sectionIsOpen(item);
         return (
             <CollapsibleContent id={(mobile ? "mobile" : "desktop") + "-sections-" + item.href} expanded={open}>
-                <div className="ml-9 space-y-0.5 py-0.5">
+                <div className="ml-[33px] mr-2 my-1 border-l border-gray-200 panel-border-standard md:ml-[23px]">
                     {item.sections.map(section => {
                         const selected = isItemActive(item) && (sectionIds.split(" ").includes(activeSection) ? activeSection : item.sections?.[0]?.id) === section.id;
                         return (
@@ -168,7 +168,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                         trackPanelTabOpen(item);
                                     }
                                 }}
-                                className={"block rounded-lg panel-radius-card py-2 pl-2 pr-1 text-sm panel-type-sm transition-colors " + (selected ? "bg-brand/10 font-medium text-brand panel-accent" : "text-gray-600 panel-text-secondary hover:bg-gray-50 hover:text-gray-900")}
+                                className={"relative -ml-px flex min-h-9 items-center border-l-2 py-1.5 pl-3 pr-1 text-[13px] leading-5 transition-colors md:min-h-7 " + (selected ? "border-brand font-medium text-brand panel-accent" : "border-transparent text-gray-600 panel-text-secondary hover:text-gray-900")}
                             >{section.label}</Link>
                         );
                     })}
@@ -418,7 +418,6 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     {item.isNew && (
                                         <Badge mode="pill" className="ml-auto">Novo</Badge>
                                     )}
-                                    {!!item.sections?.length && <CollapsibleChevron expanded={sectionIsOpen(item)} size="sm" className="ml-auto" />}
                                 </Link>
                                 {renderSections(item, true)}
                                 </div>
@@ -569,7 +568,6 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     {item.notification && expanded && (
                                         <Badge mode="pill" className="ml-auto">{item.notification}</Badge>
                                     )}
-                                    {!!item.sections?.length && expanded && <CollapsibleChevron expanded={sectionIsOpen(item)} size="sm" className="ml-auto" />}
                                 </Link>
                                 {renderSections(item, false)}
                                 </div>
