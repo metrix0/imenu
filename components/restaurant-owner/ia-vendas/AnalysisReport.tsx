@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { CircleHelp, ClipboardList, History, MessageSquare, RefreshCw, Rocket, Sparkles, Target } from "lucide-react";
+import { ArrowRight, CircleHelp, ClipboardList, History, MessageSquare, RefreshCw, Rocket, Sparkles, Target } from "lucide-react";
 import Tooltip from "@/components/ui/Tooltip";
 import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import Button from "@/components/ui/Button";
@@ -125,57 +125,54 @@ export default function AnalysisReport({
         </header>
 
         {locked ? (
-          <section className={styles.noAnalysisState}>
-            <div className="flex flex-col items-center gap-1">
-              <Image
-                src="/images/ia-assistant-mascot.webp"
-                alt="Mascote do Assistente IA"
-                width={1448}
-                height={1086}
-                priority
-                unoptimized
-                className="h-44 w-auto object-contain sm:h-48"
-              />
-              <div className={styles.noAnalysisIntro}>
-                <h2>Sua análise ainda não foi liberada</h2>
-                <p>A Análise de vendas usa os dados reais do seu restaurante para encontrar oportunidades de aumentar suas vendas e transformar os melhores achados em melhorias prontas para aplicar.</p>
-              </div>
-            </div>
-
-            {analysisSteps}
-
-            <div className={styles.freeReleaseNote}>
-              <strong>Como funciona o acesso gratuito</strong>
-              <p>Estamos liberando análises gratuitas para alguns restaurantes por vez. Quando o seu for selecionado, a análise aparecerá aqui automaticamente. Para solicitar sua análise e aplicar as melhorias com IA, conheça o Plano iMenu Plus.</p>
-            </div>
-
+          <section className={styles.conversionState} aria-label="Conheça o Vendas IA">
             <div className={styles.upgradeState}>
               <div className={styles.upgradeMain}>
+                <span className={styles.upgradeEyebrow}>VENDAS IA · Sem esperar pela seleção gratuita</span>
+                <h2>Descubra onde seu restaurante pode vender mais</h2>
+                <p>A IA analisa seus pedidos e cardápio, identifica oportunidades de aumentar as vendas e prepara melhorias que você revisa antes de aplicar.</p>
+                <ul className={styles.upgradeBenefits}>
+                  <li>Análise automática ou sob solicitação</li>
+                  <li>Acesso completo às oportunidades encontradas</li>
+                  <li>Converse com a IA e aplique as melhorias que aprovar</li>
+                </ul>
+              </div>
+              <div className={styles.upgradeAction}>
                 <div className={styles.upgradeLogo}>
                   <Image
                     src="/logos/PlusCombinationMarkLogo_Brand.png"
                     alt="iMenu Plus"
                     fill
-                    sizes="180px"
+                    sizes="150px"
                     className="object-contain object-left"
                   />
                 </div>
-                <div>
-                  <span className={styles.upgradeEyebrow}>Sem esperar pela seleção gratuita</span>
-                  <h3>Comece sua análise agora</h3>
-                  <p>Com o iMenu Plus, sua análise começa automaticamente a partir de 10 pedidos concluídos ou pode ser solicitada antes, sem esperar pela seleção gratuita. A análise profunda pode levar até 1 hora para ser concluída.</p>
-                </div>
-                <ul className={styles.upgradeBenefits}>
-                  <li>Análise automática ou sob solicitação</li>
-                  <li>Acesso completo às oportunidades encontradas</li>
-                  <li>Converse com a IA e revise e aplique as mudanças sugeridas</li>
-                </ul>
-              </div>
-              <div className={styles.upgradeAction}>
                 <p><strong>{IA_PLUS_PRICE_LABEL}</strong><span>/mês</span></p>
-                <Button onClick={() => onUpgrade?.()}>Começar análise agora</Button>
+                <Button type="button" onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Começar análise agora</Button>
                 <small>Cartão ou Pix · cancele quando quiser</small>
+                <p className={styles.upgradeTiming}>Solicite sua análise mesmo antes de ter 10 pedidos concluídos. A análise profunda pode levar até 1 hora para ser concluída.</p>
               </div>
+            </div>
+
+            <div className={styles.conversionPreview}>
+              <div className={styles.previewVisual}>
+                <Image
+                  src="/images/macbook.webp"
+                  alt="Prévia do painel de análise de vendas do iMenu"
+                  width={600}
+                  height={424}
+                  className="h-auto w-full object-contain"
+                />
+              </div>
+              <div className={styles.previewDetails}>
+                <h3>De dados reais a melhorias prontas para aplicar</h3>
+                {analysisSteps}
+              </div>
+            </div>
+
+            <div className={styles.freeReleaseNote}>
+              <strong>Sua análise ainda não foi liberada</strong>
+              <p><span className="font-medium">Como funciona o acesso gratuito:</span> liberamos análises gratuitas para alguns restaurantes por vez. Quando o seu for selecionado, a análise aparecerá aqui automaticamente. Com o iMenu Plus, ela começa automaticamente a partir de 10 pedidos concluídos ou pode ser solicitada antes.</p>
             </div>
           </section>
         ) : requestable && !pendingAnalysis ? (

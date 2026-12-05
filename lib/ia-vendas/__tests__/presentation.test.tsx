@@ -93,7 +93,11 @@ test("report leads with potential actions, then summary, opportunities, comparis
 
 test("free restaurant without analysis explains the analysis and iMenu Plus immediate access", () => {
   const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} locked />);
+  expect(html).toContain("Descubra onde seu restaurante pode vender mais");
   expect(html).toContain("Sua análise ainda não foi liberada");
+  expect(html.indexOf("Começar análise agora")).toBeLessThan(html.indexOf("Como funciona o acesso gratuito"));
+  expect(html.indexOf("Começar análise agora")).toBeLessThan(html.indexOf("Aplica melhorias automaticamente"));
+  expect(html).toContain("macbook.webp");
   expect(html).toContain("Dados reais");
   expect(html).toContain("Encontra o que vale priorizar");
   expect(html).toContain("Aplica melhorias automaticamente");
