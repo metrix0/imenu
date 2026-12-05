@@ -228,7 +228,7 @@
 
 @container (min-width: 640px) {
     .panel-essencial .panel-orders { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0; }
-    .panel-essencial .panel-order[data-ui="card"] { display: grid; grid-row: span 3; grid-template-rows: subgrid; margin-bottom: 16px; height: auto; }
+    .panel-essencial .panel-order[data-ui="card"] { display: grid; grid-row: span 3; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin-bottom: 16px; height: auto; }
     .panel-essencial .panel-order-body { display: contents; }
     .panel-essencial .panel-order-footer { display: flex; flex-direction: column; margin-top: 0; }
     .panel-essencial .panel-order-footer > div:first-child { flex: 1; display: flex; flex-direction: column; }
