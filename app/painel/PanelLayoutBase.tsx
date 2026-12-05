@@ -496,7 +496,7 @@ export default function PainelLayout({
         <Button
             variant="secondary"
             title={storeStatusLabel}
-            leftIcon={storeLogoUrl ? <img key={storeLogoUrl} src={storeLogoUrl} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" /> : undefined}
+            leftIcon={storeLogoUrl ? <img key={storeLogoUrl} src={storeLogoUrl} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : undefined}
             rightIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePauseCircle : storeStatus === "manual" ? LucideDoorOpen : storeStatus === "open" ? LucidePower : LucideClock} />}
             type="button"
             onClick={() => setShowStoreModal(true)}
@@ -511,7 +511,7 @@ export default function PainelLayout({
                       : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary hover:bg-gray-100"
             }`}
         >
-            <span className={`min-w-0 whitespace-normal text-center ${storeLogoUrl ? "flex-1" : ""}`}>{storeStatusLabel}</span>
+            <span className={`min-w-0 whitespace-nowrap text-center ${storeLogoUrl ? "flex-1" : ""}`}>{storeStatus === "manual" ? "Fechada" : manuallyOpen ? "Aberta" : storeStatusLabel}</span>
         </Button>
     );
 
@@ -553,7 +553,7 @@ export default function PainelLayout({
                 status={storeStatusButton(true)}
                 collapsedStatus={
                             <div
-                                className="mt-2 flex h-10 items-center justify-center"
+                                className="flex h-8 items-center justify-center"
                                 title={storeStatusLabel}
                             >
                                 <div
@@ -594,8 +594,8 @@ export default function PainelLayout({
                                       : "bg-gray-400"
                             }`}
                         />
-                        {storeStatus === "paused" ? "Loja pausada" : manuallyOpen ? storeStatusLabel : storeStatus === "manual"
-                            ? "Manual"
+                        {storeStatus === "paused" ? "Loja pausada" : manuallyOpen ? "Aberta" : storeStatus === "manual"
+                            ? "Fechada"
                             : storeStatus === "open"
                               ? "Aberta"
                               : "Fechada"}

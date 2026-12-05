@@ -533,7 +533,8 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                 : "w-[4.5rem] self-start 2xl:w-20"
                         }`}
                     >
-                        {expanded ? status : collapsedStatus}
+                        <div className="panel-sidebar-status-expanded" aria-hidden={!expanded} inert={!expanded}>{status}</div>
+                        <div className="panel-sidebar-status-collapsed" aria-hidden={expanded} inert={expanded}>{collapsedStatus}</div>
                     </div>
                     )}
 
