@@ -21,7 +21,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, releasePanelHours, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
-import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, ClockArrowUp as LucideClockArrowUp, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, DoorClosed as LucideDoorClosed, Power as LucidePower, CircleHelp as LucideCircleHelp, CirclePause as LucideCirclePause } from "lucide-react";
+import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, LockOpen as LucideLockOpen, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, DoorClosed as LucideDoorClosed, Power as LucidePower, CircleHelp as LucideCircleHelp, CirclePause as LucideCirclePause } from "lucide-react";
 
 type ScreenWakeLockSentinel = {
     release: () => Promise<void>;
@@ -496,11 +496,11 @@ export default function PainelLayout({
         : isStoreOpenBySchedule(availability, scheduleNow) ? "open" : "scheduled-closed";
     const hasManualClosure = storeStatus === "manual";
     const canResumeSchedule = manuallyOpen || hasManualClosure;
-    const storeStatusLabel = storeStatus === "paused" ? "Loja pausada" : manuallyOpen ? "Aberta manualmente"
-        : storeStatus === "manual" ? "Fechada manualmente"
-        : storeStatus === "open" ? "Loja aberta" : "Loja fechada";
+    const storeStatusLabel = storeStatus === "paused" ? "Pausado" : manuallyOpen ? "Aberto manualmente"
+        : storeStatus === "manual" ? "Fechado manualmente"
+        : storeStatus === "open" ? "Aberto" : "Fechado";
     const storeStatusIcon = storeStatus === "paused" ? LucideCirclePause
-        : manuallyOpen ? LucideClockArrowUp
+        : manuallyOpen ? LucideLockOpen
         : hasManualClosure ? LucideDoorClosed
         : storeStatus === "open" ? LucideDoorOpen : LucideClock;
 
@@ -531,7 +531,7 @@ export default function PainelLayout({
                       : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary hover:bg-gray-100"
             }`}
         >
-            <span className={`min-w-0 whitespace-nowrap text-center ${storeLogoUrl ? "flex-1" : ""}`}>{storeStatus === "paused" ? "Pausada" : storeStatus === "manual" || storeStatus === "scheduled-closed" ? "Fechada" : manuallyOpen ? "Aberta" : storeStatusLabel}</span>
+            <span className={`min-w-0 whitespace-nowrap text-center ${storeLogoUrl ? "flex-1" : ""}`}>{storeStatus === "paused" ? "Pausado" : storeStatus === "manual" || storeStatus === "scheduled-closed" ? "Fechado" : manuallyOpen ? "Aberto" : storeStatusLabel}</span>
         </Button>
     );
 
@@ -559,9 +559,9 @@ export default function PainelLayout({
                             <h4 className="text-base panel-type-base font-bold panel-weight-medium">{storeStatusLabel}</h4>
                             <p className="mt-1 text-sm panel-type-sm">
                                 {storeStatus === "paused" ? "Seu cardápio está indisponível enquanto a conta estiver pausada."
-                                    : manuallyOpen ? "Aberta até 23h59, fora dos horários cadastrados."
-                                    : hasManualClosure ? "Fechada temporariamente, ignorando os horários cadastrados."
-                                    : storeStatus === "open" ? "Aberta conforme os horários cadastrados."
+                                    : manuallyOpen ? "Aberto até 23h59, fora dos horários cadastrados."
+                                    : hasManualClosure ? "Fechado temporariamente, ignorando os horários cadastrados."
+                                    : storeStatus === "open" ? "Aberto conforme os horários cadastrados."
                                     : "Fora dos horários de funcionamento cadastrados."}
                             </p>
                         </div>
@@ -572,7 +572,7 @@ export default function PainelLayout({
                             type="button"
                             variant="primary"
                             disabled={isTogglingStore}
-                            leftIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePower : storeStatus === "open" ? LucideDoorClosed : LucideClockArrowUp} />}
+                            leftIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePower : storeStatus === "open" ? LucideDoorClosed : LucideLockOpen} />}
                             onClick={() => void handleStoreToggle(storeStatus === "paused" ? "unpause" : storeStatus === "open" ? "close" : "open")}
                             className={storeStatus === "open"
                                 ? "w-full border-red-700 bg-red-700 hover:border-red-800 hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-red-700"
@@ -585,11 +585,11 @@ export default function PainelLayout({
                                 type="button"
                                 variant="secondary"
                                 disabled={isTogglingStore}
-                                leftIcon={<PanelIcon icon={canResumeSchedule ? LucideClock : storeStatus === "open" ? LucideClockArrowUp : LucideDoorClosed} />}
+                                leftIcon={<PanelIcon icon={canResumeSchedule ? LucideClock : storeStatus === "open" ? LucideLockOpen : LucideDoorClosed} />}
                                 onClick={() => void handleStoreToggle(canResumeSchedule ? "resume" : storeStatus === "open" ? "open" : "close")}
                                 className="w-full"
                             >
-                                {canResumeSchedule ? "Voltar aos horários cadastrados" : storeStatus === "open" ? "Manter aberta até 23h59" : "Manter fechada hoje"}
+                                {canResumeSchedule ? "Voltar aos horários cadastrados" : storeStatus === "open" ? "Manter aberto até 23h59" : "Manter fechado hoje"}
                             </Button>
                         )}
                     </div>
@@ -628,11 +628,11 @@ export default function PainelLayout({
                         }`}
                     >
                         <PanelIcon icon={storeStatusIcon} iconSize={16} className="shrink-0" />
-                        {storeStatus === "paused" ? "Pausada" : manuallyOpen ? "Aberta" : storeStatus === "manual"
-                            ? "Fechada"
+                        {storeStatus === "paused" ? "Pausado" : manuallyOpen ? "Aberto" : storeStatus === "manual"
+                            ? "Fechado"
                             : storeStatus === "open"
-                              ? "Aberta"
-                              : "Fechada"}
+                              ? "Aberto"
+                              : "Fechado"}
                     </button>
                 }
                 overlay={
