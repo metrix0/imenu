@@ -148,7 +148,7 @@ export default function CouponsList({
                             {copied === c.id ? "Copiado" : "Copiar link"}
                         </Button>
                         <Button variant="secondary" aria-label={`Editar cupom ${c.code}`} onClick={() => onEdit(c)} className="gap-2" leftIcon={<PanelIcon icon={LucidePencil} />}>Editar</Button>
-                        <Button variant="secondary" aria-label={`Excluir cupom ${c.code}`} onClick={() => setDeleteTarget(c)} className="!w-10 !px-0" leftIcon={<PanelIcon icon={LucideTrash2} />}></Button>
+                        <Button variant="secondary" aria-label={`Excluir cupom ${c.code}`} onClick={() => setDeleteTarget(c)} iconOnly leftIcon={<PanelIcon icon={LucideTrash2} />}></Button>
                     </>}
                 >
                     <span><strong className="font-medium text-gray-700">Usos:</strong> {c.usage_count ?? 0}{c.unlimited_quantity ? " · sem limite" : ` de ${c.quantity ?? "-"}`}</span>

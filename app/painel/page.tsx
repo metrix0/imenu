@@ -336,6 +336,7 @@ export default function PainelPedidosAtivosPage() {
                     <Button
                         onClick={() => setIsShareModalOpen(true)}
                         aria-label="Compartilhar cardápio"
+                        iconOnly
                         variant="secondary"
                      leftIcon={<PanelIcon icon={LucideShare2} />}>
 

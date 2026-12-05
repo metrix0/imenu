@@ -24,10 +24,10 @@ import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
 import { arePizzaFlavorsCompatible, prepareScannedPizza, type ScannedPizzaOption } from "@/lib/menu/scannedPizza";
 import { parsePizzaSettings } from "@/lib/pizza/pricing";
 import Loader from "@/components/ui/Loader";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 
 import { faImages } from "@fortawesome/free-solid-svg-icons";
-import { ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck } from "lucide-react";
+import { Images as LucideImages, ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck } from "lucide-react";
 
 type ScannedItem = {
     name: string;
@@ -935,7 +935,7 @@ function ScanModal({
                                         <Button
                                             variant="secondary"
                                             onClick={openFilePicker}
-                                         leftIcon={<PanelIcon icon={faImages} />}>
+                                         leftIcon={<PanelIcon icon={iconVariants(LucideImages, faImages)} />}>
                                             Adicionar fotos
                                         </Button>
                                         <Button

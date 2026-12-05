@@ -9,7 +9,7 @@ import {
     useRef,
     useState,
 } from "react";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
 
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 
@@ -910,7 +910,7 @@ export default function RoboWhatsAppPage() {
                                                 onClick={() => {
                                                     if (phone) window.open(`https://wa.me/${phone}`, "_blank", "noopener,noreferrer");
                                                 }}
-                                             leftIcon={<PanelIcon icon={faWhatsapp} />}>
+                                             leftIcon={<PanelIcon icon={WhatsApp} />}>
 
                                                 <span className="hidden @min-[720px]:inline">Abrir WhatsApp</span>
                                             </Button>

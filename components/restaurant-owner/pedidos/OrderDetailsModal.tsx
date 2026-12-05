@@ -4,7 +4,6 @@ import { cardAtDeliveryLabel, isCardAtDeliveryMethod } from "@/lib/payments/deli
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { faTimes, faBan } from "@fortawesome/free-solid-svg-icons";
 
 import Modal from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -15,7 +14,7 @@ import type { AppliedPromotion } from "@/lib/promotions/automatic";
 import { Order } from "./OrdersTable"; 
 import { withCashChangeAmount } from "./cashChange";
 import OrderBadge from "./OrderBadge";
-import { Check as LucideCheck, Bike as LucideBike, Clock as LucideClock, User as LucideUser, Phone as LucidePhone, Armchair as LucideArmchair, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, CalendarDays as LucideCalendarDays, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
+import { Ban as LucideBan, Check as LucideCheck, Bike as LucideBike, Clock as LucideClock, User as LucideUser, Phone as LucidePhone, Armchair as LucideArmchair, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, CalendarDays as LucideCalendarDays, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
 
 interface OrderDetailsModalProps {
     fiscalSection?: React.ReactNode;
@@ -459,7 +458,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                 </Button>
                             )}
                             {canReject && (
-                                <Button variant="secondary" onClick={() => setShowRefundConfirmation(true)} className="text-red-600 hover:bg-red-50 border-red-200" leftIcon={<PanelIcon icon={faBan} />}>
+                                <Button variant="secondary" onClick={() => setShowRefundConfirmation(true)} className="text-red-600 hover:bg-red-50 border-red-200" leftIcon={<PanelIcon icon={LucideBan} />}>
                                      Rejeitar
                                 </Button>
                             )}

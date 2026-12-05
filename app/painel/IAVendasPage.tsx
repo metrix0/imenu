@@ -842,7 +842,7 @@ export default function SalesPage() {
                     disabled={!text.trim() || disabled || uploading}
                     onClick={() => void send()}
                     className="h-10 min-h-10 w-10 shrink-0 !px-0 !py-0"
-                   leftIcon={<PanelIcon icon={Send} iconSize={17} />}>
+                   iconOnly leftIcon={<PanelIcon icon={Send} />}>
 
                   </Button>
                 </div>
@@ -1048,7 +1048,7 @@ export default function SalesPage() {
                 aria-label="Nova conversa"
                 disabled={disabled}
                 onClick={startNewConversation}
-               leftIcon={<PanelIcon icon={SquarePen} iconSize={17} />}>
+               iconOnly leftIcon={<PanelIcon icon={SquarePen} />}>
 
               </Button>
               <Button
@@ -1056,7 +1056,7 @@ export default function SalesPage() {
                 aria-label="Histórico de ações"
                 title="Histórico de ações"
                 onClick={() => setModal("history")}
-               leftIcon={<PanelIcon icon={History} iconSize={18} />}>
+               iconOnly leftIcon={<PanelIcon icon={History} />}>
 
               </Button>
             </div>

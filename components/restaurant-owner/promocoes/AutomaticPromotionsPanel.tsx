@@ -670,7 +670,7 @@ export default function AutomaticPromotionsPanel({
               <Button variant="secondary" aria-label={`Editar ${p.name}`} onClick={() => {
                 setError(""); setAdvancedOptions(false); setEditing(structuredClone(p));
               }} className="gap-2" leftIcon={<PanelIcon icon={LucidePencil} />}>Editar</Button>
-              <Button variant="secondary" aria-label={`Excluir ${p.name}`} onClick={() => setDeleting(p)} className="!w-10 !px-0" leftIcon={<PanelIcon icon={LucideTrash2} />}></Button>
+              <Button variant="secondary" aria-label={`Excluir ${p.name}`} onClick={() => setDeleting(p)} iconOnly leftIcon={<PanelIcon icon={LucideTrash2} />}></Button>
             </>}
           >
             {p.delivery && <span className="rounded-full bg-gray-100 panel-bg-soft px-2 py-1">Delivery e Retirada</span>}

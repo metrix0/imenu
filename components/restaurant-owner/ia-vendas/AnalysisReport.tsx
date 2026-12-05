@@ -275,7 +275,7 @@ export default function AnalysisReport({
                 value: a.id, label: analysisLabel(a),
               }))} />
             </div>
-            <Button variant="secondary" size="field" className="shrink-0" aria-label="Histórico de ações" title="Histórico de ações" onClick={onHistory} leftIcon={<PanelIcon icon={History} iconSize={16} />}></Button>
+            <Button variant="secondary" size="field" className="shrink-0" aria-label="Histórico de ações" title="Histórico de ações" onClick={onHistory} iconOnly leftIcon={<PanelIcon icon={History} />}></Button>
           </div>
         </div>
       </header>

@@ -91,6 +91,9 @@
 /* Button and Input own the sizing of their icon slots; explicit compact variants remain opt-in. */
 .panel-essencial [data-ui="icon-slot"] > svg.lucide { stroke-width: 1.75; flex-shrink: 0; }
 .panel-essencial [data-ui="icon-slot"] > svg.lucide:not([data-panel-icon-size]) { width: 16px; height: 16px; }
+/* Standard panel button slots use one fixed Lucide geometry; field slots are unchanged. */
+.panel-essencial [data-ui="button"] [data-ui="icon-slot"] > svg.lucide { width: 16px !important; height: 16px !important; stroke-width: 1.75 !important; margin: 0 !important; }
+.panel-essencial [data-ui="button"][data-icon-only="true"] { width: 40px !important; min-width: 40px !important; max-width: 40px !important; height: 40px !important; min-height: 40px !important; padding: 0 !important; flex: 0 0 40px; }
 .panel-essencial :is(button, a).panel-primary-action { background-color: var(--panel-action); }
 .panel-essencial :is(button, a).panel-primary-action:hover { background-color: var(--panel-action-hover); }
 .panel-essencial :is(button, a, label).panel-accent { color: var(--panel-accent-text); }

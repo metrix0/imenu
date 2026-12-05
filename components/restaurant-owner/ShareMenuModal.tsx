@@ -147,7 +147,7 @@ export default function ShareMenuModal({
                             className="text-xs panel-type-xs text-gray-600 panel-text-secondary bg-gray-50 panel-bg-canvas text-center"
                         />
                     </div>
-                    <Button size="field" onClick={handleCopy} className="px-3" variant="secondary" title="Copiar Link" leftIcon={<PanelIcon icon={copied ? LucideCheck : LucideCopy} />}>
+                    <Button size="field" onClick={handleCopy} className="px-3" variant="secondary" title="Copiar Link" aria-label="Copiar Link" iconOnly leftIcon={<PanelIcon icon={copied ? LucideCheck : LucideCopy} />}>
 
                     </Button>
                 </div>

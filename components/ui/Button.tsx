@@ -8,6 +8,8 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
     loading?: boolean;
     leftIcon?: React.ReactNode;
     rightIcon?: React.ReactNode;
+    /** Square panel action with an accessible name and one icon slot. */
+    iconOnly?: boolean;
 };
 
 export default function Button({
@@ -17,6 +19,7 @@ export default function Button({
                                    loading = false,
                                    leftIcon,
                                    rightIcon,
+                                   iconOnly = false,
                                    className = "",
                                    ...props
                                }: ButtonProps) {
@@ -117,13 +120,15 @@ export default function Button({
         <button
             data-ui="button"
             data-variant={variant}
+            data-icon-only={iconOnly || undefined}
+            aria-busy={loading || props["aria-busy"]}
             className={`${base} ${variants[variant]} ${effectiveClassName} ${
                 loading ? "pointer-events-none cursor-not-allowed" : "pointer-events-auto"
             }`}
             disabled={loading || props.disabled}
             {...props}
         >
-            {loading ? "Carregando..." : content}
+            {loading && !iconOnly ? "Carregando..." : content}
         </button>
     );
 }
