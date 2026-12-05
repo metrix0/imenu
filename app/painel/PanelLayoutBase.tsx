@@ -497,7 +497,7 @@ export default function PainelLayout({
             variant="secondary"
             title={storeStatusLabel}
             leftIcon={storeLogoUrl ? <img key={storeLogoUrl} src={storeLogoUrl} alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" /> : undefined}
-            rightIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePauseCircle : storeStatus === "manual" ? LucideDoorOpen : storeStatus === "open" ? LucidePower : LucideClock} />}
+            rightIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePauseCircle : storeStatus === "manual" ? LucideDoorOpen : storeStatus === "open" ? LucidePower : LucideClock} iconSize={14} />}
             type="button"
             onClick={() => setShowStoreModal(true)}
             disabled={isTogglingStore}
@@ -511,7 +511,7 @@ export default function PainelLayout({
                       : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary hover:bg-gray-100"
             }`}
         >
-            <span className="min-w-0 whitespace-normal text-center">{storeStatusLabel}</span>
+            <span className={`min-w-0 whitespace-normal ${storeLogoUrl ? "ml-auto text-right" : "text-center"}`}>{storeStatusLabel}</span>
         </Button>
     );
 

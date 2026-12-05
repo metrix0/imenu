@@ -129,6 +129,7 @@
 .panel-essencial .panel-sidebar-status { padding: 4px 10px 8px; width: 100%; height: 52px; flex-shrink: 0; margin-top: 0; overflow: hidden; }
 .panel-essencial .panel-sidebar-status .panel-store-status { height: 40px; padding: 4px 8px; }
 .panel-essencial .panel-store-status > span { min-width: 0; max-width: 100%; }
+.panel-essencial .panel-store-status > span:has(> [data-ui="icon-slot"] > img) { width: 100%; }
 .panel-essencial .panel-sidebar-status > div { margin-top: 0; }
 .panel-essencial .panel-sidebar-toggle {
     position: relative;
