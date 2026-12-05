@@ -414,7 +414,7 @@ export default function PainelLayout({
             href: `/${encodeURIComponent(menuShortcut.slug)}`,
             openInNewTab: true,
         }] : []),
-        { label: "Histórico", icon: LucidePackage, href: `${base}/historico` },
+        { label: "Histórico", icon: LucidePackage, href: `${base}/historico`, sections: [{ label: "Visão geral", id: "visao-geral" }, { label: "Fechamento caixa", id: "fechamento-caixa" }] },
         { label: "Cardápio", icon: LucideUtensils, href: cardapioHref },
         { label: "Assistente IA", icon: LucideSparkles, href: `${base}/assistente-ia` },
         { label: "Clientes", icon: LucideUsers, href: `${base}/clientes`, isNew: true },

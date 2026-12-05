@@ -123,7 +123,7 @@ function DailyCashClosing({ restaurantId, refreshKey }: {
     const report = useMemo(() => summarizeCashOrders(orders), [orders]);
 
     return (
-        <section aria-labelledby="cash-closing-heading" className="space-y-4">
+        <section id="fechamento-caixa" aria-labelledby="cash-closing-heading" className="space-y-4 scroll-mt-24 md:scroll-mt-8">
             {restaurantId && (
                 <CashRegister
                     restaurantId={restaurantId}
@@ -315,7 +315,7 @@ export default function HistoricoPage() {
     };
 
     return (
-        <div className="max-w-7xl 2xl:max-w-9xl mx-auto pb-20 space-y-8 panel-section-spacing px-4 sm:px-6 pt-8">
+        <div id="visao-geral" className="max-w-7xl 2xl:max-w-9xl mx-auto pb-20 space-y-8 panel-section-spacing px-4 sm:px-6 pt-8 scroll-mt-24 md:scroll-mt-8">
             <PageHeader>
 <div className="flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
                 <h1 ref={historyTitleRef} aria-label="Histórico de Pedidos" className="relative min-w-0 flex-1 overflow-hidden whitespace-nowrap text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
