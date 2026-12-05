@@ -71,10 +71,10 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
             className={iconOnly
                 ? `flex h-8 w-8 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary transition-colors hover:bg-gray-50 ${active ? "bg-[#f1f3f5] text-gray-900 panel-text-primary" : ""}`
                 : "flex h-11 w-full cursor-pointer items-center gap-3 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white px-3 text-left text-sm panel-type-sm font-normal text-[#1d1d1d] outline-none transition-[border-color,background-color] duration-150 focus-visible:!outline-none"} onClick={toggle}>
-            <CalendarDays size={14} className={iconOnly ? "shrink-0" : "shrink-0 text-gray-500 panel-text-secondary"} />
+            <CalendarDays size={16} strokeWidth={1.75} className={iconOnly ? "shrink-0" : "shrink-0 text-gray-500 panel-text-secondary"} />
             {!iconOnly && <>
                 <span className="min-w-0 flex-1 truncate">{value.startDate && value.endDate ? selectedPreset || `${formatRangeDate(value.startDate)} — ${formatRangeDate(value.endDate)}` : allowOpenEnd && value.startDate ? `A partir de ${formatRangeDate(value.startDate)}` : emptyLabel}</span>
-                <ChevronDown size={14} className={`transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
+                <ChevronDown size={16} strokeWidth={1.75} className={`shrink-0 text-gray-500 panel-text-secondary transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
             </>}
         </button>
         {mounted && createPortal(<div ref={popup} style={{ ...position, animation: "none", scrollbarWidth: "none", transformOrigin: "top", transition: "opacity 180ms cubic-bezier(0.4, 0, 0.2, 1), transform 180ms cubic-bezier(0.4, 0, 0.2, 1)" }} className={`panel-essencial panel-date-picker [&::-webkit-scrollbar]:hidden ${popupActive ? "scale-100 opacity-100" : "pointer-events-none scale-[0.985] opacity-0"}`} role="dialog" aria-label="Escolher período" aria-hidden={!open} inert={!open}
@@ -85,9 +85,9 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
             </div>}
             <div className="p-4">
                 <div className="mb-3 flex items-center justify-between">
-                    <button type="button" aria-label="Mês anterior" className="calendar-nav" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={16} /></button>
+                    <button type="button" aria-label="Mês anterior" className="calendar-nav" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={16} strokeWidth={1.75} /></button>
                     <span className="font-medium capitalize">{month.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</span>
-                    <button type="button" aria-label="Próximo mês" className="calendar-nav" disabled={!allowFuture && month.getFullYear() === new Date().getFullYear() && month.getMonth() === new Date().getMonth()} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={16} /></button>
+                    <button type="button" aria-label="Próximo mês" className="calendar-nav" disabled={!allowFuture && month.getFullYear() === new Date().getFullYear() && month.getMonth() === new Date().getMonth()} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={16} strokeWidth={1.75} /></button>
                 </div>
                 <div className="grid grid-cols-7 text-center text-xs panel-type-xs text-gray-500 panel-text-secondary">{["D", "S", "T", "Q", "Q", "S", "S"].map((day, index) => <span key={index} className="py-2">{day}</span>)}</div>
                 <div className="calendar-grid grid grid-cols-7" onMouseLeave={() => setHoverDate("")}>

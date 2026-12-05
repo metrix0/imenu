@@ -400,7 +400,7 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
                 }
             }}>
             <span>{option.label}</span>
-            {optionSelected && <PanelIcon icon={iconVariants(LucideCheck, faCheck)} className="h-3.5 w-3.5" />}
+            {optionSelected && <PanelIcon icon={iconVariants(LucideCheck, faCheck)} className="h-4 w-4" />}
         </button>;
     });
 
@@ -430,7 +430,7 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
             <PanelIcon
                 icon={iconVariants(LucideChevronDown, faChevronDown)}
                 className={`shrink-0 text-[#626973] ${open ? "rotate-180" : ""} ${chevronClassName || ""}`}
-                style={{ width: 14, height: 14, transition: "transform 180ms ease, rotate 180ms ease" }}
+                style={{ width: 16, height: 16, transition: "transform 180ms ease, rotate 180ms ease" }}
             />
         </button>
         {mounted && createPortal(<div className={`panel-essencial panel-dropdown-portal z-[1000] overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12] ${search ? "flex flex-col overflow-hidden" : "overflow-y-auto"} ${active ? "scale-100 opacity-100" : "pointer-events-none scale-[0.99] opacity-0"}`} style={{ position: "fixed", transformOrigin: "top", transition: "opacity 200ms cubic-bezier(0.4, 0, 0.2, 1), transform 200ms cubic-bezier(0.4, 0, 0.2, 1)" }}
