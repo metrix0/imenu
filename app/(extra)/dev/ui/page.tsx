@@ -27,13 +27,12 @@ import PageBadge from "@/components/ui/PageBadge";
 import Pagination from "@/components/ui/Pagination";
 import PanelAppearance from "@/components/ui/PanelAppearance";
 import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
-import RecommendedBadge from "@/components/ui/RecommendedBadge";
 import ShortcutDatePicker from "@/components/ui/ShortcutDatePicker";
 import Switch from "@/components/ui/Switch";
 import Textarea from "@/components/ui/Textarea";
 import WarningBox from "@/components/ui/WarningBox";
 import { CollapsibleChevron, CollapsibleContent } from "@/components/ui/CollapsibleSection";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
 import { PageLoader } from "@/components/ui/Loader";
 import SaveStatus, { PageHeader, PageSaveStatusProvider, type SaveState } from "@/components/ui/SaveStatus";
 import { TemplateEditor, VariablePicker, type TemplateEditorHandle } from "@/components/ui/WhatsAppTemplateEditor";
@@ -41,8 +40,8 @@ import OrderBadge from "@/components/restaurant-owner/pedidos/OrderBadge";
 import { getDateRangeForDays } from "@/lib/utils/dateRange";
 import { Children, cloneElement, isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
-import { Plus as LucidePlus, ArrowRight as LucideArrowRight, Star as LucideStar, TriangleAlert as LucideTriangleAlert, House as LucideHouse, Search as LucideSearch, Check as LucideCheck, Info as LucideInfo, Lock as LucideLock, Settings as LucideSettings, CalendarDays as LucideCalendarDays } from "lucide-react";
+import { faMagnifyingGlass, faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/free-solid-svg-icons";
+import { Plus as LucidePlus, ArrowRight as LucideArrowRight, Star as LucideStar, TriangleAlert as LucideTriangleAlert, House as LucideHouse, Search as LucideSearch, Check as LucideCheck, Info as LucideInfo, Lock as LucideLock, Settings as LucideSettings, CalendarDays as LucideCalendarDays, Lock as BadgeLockIcon, Check as BadgeCheckIcon, Star as BadgeStarIcon } from "lucide-react";
 
 type ShowcaseArea = "Painel" | "Menu";
 
@@ -200,9 +199,8 @@ export default function UIShowcase() {
 
             <ComponentBlock title="Badge">
                 {(["default", "pill"] as const).map(mode => <div key={mode} className="space-y-2"><p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">{mode}</p><div className="flex flex-wrap items-center gap-3">{badgeVariants.map(variant => <Badge key={variant} mode={mode} variant={variant}>{variant}</Badge>)}</div></div>)}
-                <div className="flex flex-wrap items-center gap-3"><Badge preset="plusIncluded" /><Badge preset="featureAvailable" /></div>
+                <div className="flex flex-wrap items-center gap-3"><Badge variant="orange" icon={badgeIconVariants(BadgeLockIcon, faBadgeLock)}>Incluso no iMenu Plus</Badge><Badge variant="success" icon={badgeIconVariants(BadgeCheckIcon, faBadgeCheck)}>Plano ativo</Badge><Badge variant="brand" icon={BadgeStarIcon}>Recomendado</Badge><Badge variant="brand" icon={BadgeStarIcon} infoText="Opção recomendada" infoLabel="Mais informações sobre a recomendação">Recomendado</Badge></div>
             </ComponentBlock>
-            <ComponentBlock title="RecommendedBadge"><div className="flex flex-wrap items-center gap-3"><RecommendedBadge /><RecommendedBadge infoText="Opção recomendada" /></div></ComponentBlock>
             <ComponentBlock title="OrderBadge">
                 <div className="flex flex-wrap items-center gap-3">
                     {(["pending_online_payment", "pending_physical_payment", "paid", "preparing", "delivering", "done", "canceled"] as const).map(status => <OrderBadge key={status} status={status} />)}

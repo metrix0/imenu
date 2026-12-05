@@ -6,7 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
 
 import { clearCachedAuthSession, supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
@@ -14,6 +14,7 @@ import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import ListLoader from "@/components/ui/ListLoader";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
+import { faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/free-solid-svg-icons";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
@@ -32,7 +33,7 @@ import AddressForm, { saveRestaurantAddress, saveRestaurantSmallCityMode, SmallC
 import StoreWhatsappField, { ResponsiblePhoneField } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import type { AddressData } from "@/lib/types/types";
-import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert } from "lucide-react";
+import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
 
 type Restaurant = {
     id: string;
@@ -1145,7 +1146,7 @@ export default function ConfiguracoesPage() {
                                             <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 Exportar Cardápio para Impressão
                                             </h3>
-                                            {pdfAccess !== null && <Badge preset={pdfAccess ? "featureAvailable" : "plusIncluded"} />}
+                                            {pdfAccess !== null && <Badge variant={pdfAccess ? "success" : "orange"} icon={pdfAccess ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)}>{pdfAccess ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>}
                                         </div>
                                         <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                             Baixe um PDF pronto para imprimir, com suas categorias, produtos, descrições e preços.

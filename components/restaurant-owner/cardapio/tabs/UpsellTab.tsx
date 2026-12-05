@@ -7,9 +7,10 @@ import { useEffect, useRef, useState, useMemo } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import Badge from "@/components/ui/Badge";
+import { faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/free-solid-svg-icons";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
 
 import ListLoader from "@/components/ui/ListLoader";
 import Switch from "@/components/ui/Switch";
@@ -19,7 +20,7 @@ import Tooltip from "@/components/ui/Tooltip";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
-import { Trash2 as LucideTrash2, Plus as LucidePlus } from "lucide-react";
+import { Trash2 as LucideTrash2, Plus as LucidePlus, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
 
 type Props = {
     restaurantId: string;
@@ -192,7 +193,7 @@ export default function UpsellTab({ restaurantId, items }: Props) {
                         <div className="flex flex-wrap items-center gap-2">
                             <h2 className="text-xl panel-type-xl font-medium text-gray-900 panel-text-primary">Upsell Automático</h2>
                             {plusActive !== null && (
-                                <Badge preset={plusActive ? "featureAvailable" : "plusIncluded"} />
+                                <Badge variant={plusActive ? "success" : "orange"} icon={plusActive ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)}>{plusActive ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>
                             )}
                         </div>
                         <p id="automatic-upsell-description" className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">

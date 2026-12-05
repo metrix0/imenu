@@ -1,9 +1,9 @@
 "use client";
 
-import { faCheck, faLock } from "@fortawesome/free-solid-svg-icons";
 import * as React from "react";
-import { PanelIcon, iconVariants } from "./PanelIcon";
-import { Lock as LucideLock, Check as LucideCheck } from "lucide-react";
+import { PanelIcon, type PanelIconSource } from "./PanelIcon";
+import Tooltip from "./Tooltip";
+import { Info as LucideInfo } from "lucide-react";
 
 export type BadgeVariant =
     | "brand"
@@ -19,7 +19,9 @@ export type BadgeVariant =
 export type BadgeMode = "default" | "pill";
 
 type BadgeProps = React.HTMLAttributes<HTMLSpanElement> & {
-    preset?: keyof typeof presets;
+    icon?: PanelIconSource;
+    infoText?: string;
+    infoLabel?: string;
     variant?: BadgeVariant;
     mode?: BadgeMode;
     uppercase?: boolean;
@@ -39,50 +41,40 @@ const variants: Record<BadgeVariant, string> = {
 
 const modes: Record<BadgeMode, string> = {
     default:
-        "inline-flex shrink-0 items-center align-middle rounded-full px-2 py-1 !text-[11px] leading-none font-semibold panel-weight-medium",
-    pill: "inline-flex shrink-0 items-center justify-center align-middle rounded-full px-1.5 pt-[3px] pb-px !text-[9px] leading-none font-semibold panel-weight-medium tracking-wide",
+        "inline-flex shrink-0 items-center gap-1 align-middle rounded-full px-2 py-1 !text-[11px] leading-none font-semibold panel-weight-medium",
+    pill: "inline-flex shrink-0 items-center justify-center gap-1 align-middle rounded-full px-1.5 pt-[3px] pb-px !text-[9px] leading-none font-semibold panel-weight-medium tracking-wide",
 };
-
-const presetBase = "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs panel-type-xs font-medium";
-
-const presets = {
-    plusIncluded: {
-        variant: "orange",
-        icon: iconVariants(LucideLock, faLock),
-        label: "Incluso no iMenu Plus",
-    },
-    featureAvailable: {
-        variant: "success",
-        icon: iconVariants(LucideCheck, faCheck),
-        label: "Plano ativo",
-    },
-} as const;
 
 export default function Badge({
     children,
-    preset,
+    icon,
+    infoText,
+    infoLabel = "Mais informações",
     variant = "brand",
     mode = "default",
     uppercase,
     className = "",
     ...props
 }: BadgeProps) {
-    const selectedPreset = preset ? presets[preset] : undefined;
-    const style = selectedPreset ? presetBase : modes[mode];
-    const badgeVariant = selectedPreset?.variant ?? variant;
-    const shouldUppercase = uppercase ?? (!selectedPreset && mode === "pill");
+    const shouldUppercase = uppercase ?? (mode === "pill");
 
     return (
         <span
             data-ui="badge"
-            data-variant={badgeVariant}
-            data-mode={selectedPreset ? undefined : mode}
-            data-preset={preset}
-            className={`${style} ring-1 ring-inset ${shouldUppercase ? "uppercase" : ""} ${variants[badgeVariant]} ${className}`}
+            data-variant={variant}
+            data-mode={mode}
+            className={`${modes[mode]} ring-1 ring-inset ${shouldUppercase ? "uppercase" : ""} ${variants[variant]} ${className}`}
             {...props}
         >
-            {selectedPreset && <PanelIcon icon={selectedPreset.icon} aria-hidden="true" />}
-            {children ?? selectedPreset?.label}
+            {icon && <PanelIcon icon={icon} className="shrink-0" aria-hidden="true" />}
+            {children}
+            {infoText && (
+                <Tooltip text={infoText} size="medium" showOnClick parentClassName="inline-flex shrink-0 items-center leading-none">
+                    <button type="button" aria-label={infoLabel} className="relative inline-flex h-[1em] w-[1em] items-center justify-center text-inherit after:absolute after:-inset-1 after:content-['']">
+                        <PanelIcon icon={LucideInfo} aria-hidden="true" />
+                    </button>
+                </Tooltip>
+            )}
         </span>
     );
 }

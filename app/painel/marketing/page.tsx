@@ -17,7 +17,6 @@ import Input from "@/components/ui/Input";
 import DataTable from "@/components/ui/DataTable";
 import Pagination from "@/components/ui/Pagination";
 import Badge from "@/components/ui/Badge";
-import RecommendedBadge from "@/components/ui/RecommendedBadge";
 import Dropdown from "@/components/ui/Dropdown";
 import Switch from "@/components/ui/Switch";
 import SaveStatus from "@/components/ui/SaveStatus";
@@ -31,7 +30,7 @@ import { useAutoSave } from "@/lib/utils/useAutoSave";
 import WarningBox from "@/components/ui/WarningBox";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
-import { ArrowRight, CalendarClock, ShoppingCart, UserRoundCheck, TriangleAlert as LucideTriangleAlert, Bot as LucideBot, Plus as LucidePlus } from "lucide-react";
+import { ArrowRight, CalendarClock, ShoppingCart, UserRoundCheck, TriangleAlert as LucideTriangleAlert, Bot as LucideBot, Plus as LucidePlus, Star as BadgeStarIcon } from "lucide-react";
 import { TemplateEditor, VariablePicker, type TemplateEditorHandle, type TemplateVariable } from "@/components/ui/WhatsAppTemplateEditor";
 
 const descriptions: Record<AutomationKind, (days: number) => string> = {
@@ -315,7 +314,7 @@ export default function MarketingPage() {
                         <span className="text-xs panel-type-xs font-medium leading-[18px] text-[#1d1d1d]">
                           Promoção ou cupom (opcional)
                         </span>
-                        {kind !== "cart" ? <RecommendedBadge /> : null}
+                        {kind !== "cart" ? <Badge variant="brand" icon={BadgeStarIcon}>Recomendado</Badge> : null}
                       </div>
                       <Dropdown
                         aria-label="Promoção ou cupom (opcional)"

@@ -8,6 +8,9 @@ import SaveStatus, { PageHeader, PageSaveStatusProvider, type SaveState } from "
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
+import { iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
+import { faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/free-solid-svg-icons";
+import { Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
 import Card from "@/components/ui/Card";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
@@ -221,7 +224,7 @@ function IntegracoesContent() {
                             <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 Solicitar integrações
                             </h2>
-                            {hasLoadedPlusAccess && <Badge preset={iaPlusActive ? "featureAvailable" : "plusIncluded"} />}
+                            {hasLoadedPlusAccess && <Badge variant={iaPlusActive ? "success" : "orange"} icon={iaPlusActive ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)}>{iaPlusActive ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>}
                         </div>
                         <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                             Com o iMenu Plus, solicite integrações e novas funcionalidades

@@ -2,9 +2,11 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
-import { Download, FileBadge, FileText } from "lucide-react";
+import { Download, FileBadge, FileText, Lock as BadgeLockIcon } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
+import { iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
+import { faLock as faBadgeLock } from "@fortawesome/free-solid-svg-icons";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import Modal from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -142,13 +144,13 @@ export function NfceUpgradeButton({ restaurant, onPaid, row = false, compact = f
             </button>
         ) : compact ? (
             <button type="button" className="cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" onClick={() => setOpen(true)}>
-                <Badge preset="plusIncluded">Recurso iMenu Plus</Badge>
+                <Badge variant="orange" icon={badgeIconVariants(BadgeLockIcon, faBadgeLock)}>Recurso iMenu Plus</Badge>
             </button>
         ) : row ? (
             <CollapsibleSection
                 title="Emissão automática de Notas Fiscais (NFC-e)"
                 description="Emita notas fiscais dos pedidos automaticamente com o iMenu Plus."
-                titleBadge={<Badge preset="plusIncluded" />}
+                titleBadge={<Badge variant="orange" icon={badgeIconVariants(BadgeLockIcon, faBadgeLock)}>Incluso no iMenu Plus</Badge>}
                 toggle={{ checked: false, label: "Ativar emissão automática de NFC-e", onChange: () => setOpen(true) }}
             >
                 <Button variant="secondary" onClick={() => setOpen(true)}>Ativar com iMenu Plus</Button>

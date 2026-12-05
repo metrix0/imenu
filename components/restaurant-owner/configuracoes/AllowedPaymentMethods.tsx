@@ -4,13 +4,13 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 import { faPix } from "@fortawesome/free-brands-svg-icons";
 
 import Card from "@/components/ui/Card";
-import RecommendedBadge from "@/components/ui/RecommendedBadge";
+import Badge from "@/components/ui/Badge";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { useState } from "react";
 
 import { CARD_AT_DELIVERY_LABELS, CARD_AT_DELIVERY_METHODS, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
-import { Banknote as LucideBanknote, CreditCard as LucideCreditCard } from "lucide-react";
+import { Banknote as LucideBanknote, CreditCard as LucideCreditCard, Star as BadgeStarIcon } from "lucide-react";
 
 export { DEFAULT_ALLOWED_PAYMENT_METHODS } from "@/lib/payments/deliveryMethods";
 
@@ -82,7 +82,7 @@ export default function AllowedPaymentMethods({
                             icon={<PanelIcon icon={option.icon} />}
                             titleBadge={
                                 option.recommended ? (
-                                    <RecommendedBadge infoText="Pagamentos são confirmados automaticamente e 34% dos usuários preferem pagar com Pix." />
+                                    <Badge variant="brand" icon={BadgeStarIcon} infoText="Pagamentos são confirmados automaticamente e 34% dos usuários preferem pagar com Pix." infoLabel="Mais informações sobre a recomendação">Recomendado</Badge>
                                 ) : undefined
                             }
                         />
