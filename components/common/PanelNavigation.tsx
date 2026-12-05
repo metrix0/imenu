@@ -172,7 +172,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
         const open = sectionIsOpen(item);
         return (
             <CollapsibleContent id={(mobile ? "mobile" : "desktop") + "-sections-" + item.href} expanded={open}>
-                <div className="ml-[33px] mr-2 my-1 md:ml-[23px]">
+                <div className="ml-[27px] mr-2 my-1 md:ml-[17px]">
                     {item.sections.map(section => {
                         const selected = isItemActive(item) && (sectionIds.split(" ").includes(activeSection) ? activeSection : item.sections?.[0]?.id) === section.id;
                         return (
@@ -198,7 +198,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                         trackPanelTabOpen(item);
                                     }
                                 }}
-                                className={"relative flex min-h-9 items-center gap-1.5 py-1.5 pr-1 text-[13px] font-normal leading-5 transition-colors md:min-h-7 " + (selected ? "text-brand panel-accent" : "text-gray-600 panel-text-secondary hover:text-gray-900")}
+                                className={"relative flex min-h-9 items-center gap-3 py-1.5 pr-1 text-[13px] font-normal leading-5 transition-colors md:min-h-7 " + (selected ? "text-brand panel-accent" : "text-gray-600 panel-text-secondary hover:text-gray-900")}
                             ><span aria-hidden="true" className={"h-5 w-0.5 shrink-0 rounded-full transition-colors " + (selected ? "bg-brand" : "bg-gray-200")} />{section.label}</Link>
                         );
                     })}
