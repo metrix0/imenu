@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants, WhatsApp } from "@/components/ui/PanelIcon";
 import { faLock } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import Tooltip from "@/components/ui/Tooltip";
@@ -60,9 +60,9 @@ export default function CustomerNotificationButton({orderId,restaurantId}:{order
     return <>
         <Tooltip text={plus===false?IA_PLUS_FEATURE_MESSAGE:""} parentClassName="w-full" showOnClick>
         <Button variant="secondary" className="w-full" disabled={busy||sent||plus===null} loading={busy} onClick={()=>void notify()}
-            leftIcon={<PanelIcon icon={faWhatsapp} aria-hidden="true"/>}
+            leftIcon={<PanelIcon icon={iconVariants(WhatsApp, faWhatsapp)} aria-hidden="true"/>}
             rightIcon={plus===false?<PanelIcon icon={iconVariants(LucideLock, faLock)} aria-hidden="true"/>:undefined}>
-            {sent?"Notificação solicitada":"Notificar Cliente (Pedido Chegou)"}
+            {sent?"Notificação solicitada":"Notificar Cliente"}
         </Button>
         </Tooltip>
         {message&&<p role="status" className="text-sm panel-type-sm text-gray-600 panel-text-secondary">{message}</p>}

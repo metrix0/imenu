@@ -10,6 +10,11 @@ export const MotorRacingHelmet = createLucideIcon("MotorRacingHelmet", [
     ["path", { d: "m21.8 18-10.5-4a2 2.06 0 0 1 .7-4h9.8", key: "helmet-visor" }],
 ]);
 
+export const WhatsApp = createLucideIcon("WhatsApp", [
+    ["path", { d: "M3 21l1.5-5A9 9 0 1 1 8 19.5L3 21Z", key: "bubble" }],
+    ["path", { d: "M8 7.5 10 7l1.5 3-1.3 1.3a8 8 0 0 0 2.5 2.5l1.3-1.3 3 1.5-.5 2C11 17 7 13 8 7.5Z", key: "handset" }],
+]);
+
 // Explicit choices for shared public/panel components; no Font Awesome name lookup.
 export type PanelIconSource = LucideIcon | IconDefinition | { panel: LucideIcon; legacy: IconDefinition };
 export function iconVariants(panel: LucideIcon, legacy: IconDefinition): PanelIconSource {
