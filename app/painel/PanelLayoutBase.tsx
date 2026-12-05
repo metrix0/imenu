@@ -21,7 +21,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, releasePanelHours, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
-import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, DoorClosed as LucideDoorClosed, Power as LucidePower, CircleHelp as LucideCircleHelp, PauseCircle as LucidePauseCircle } from "lucide-react";
+import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, ClockArrowUp as LucideClockArrowUp, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, DoorClosed as LucideDoorClosed, Power as LucidePower, CircleHelp as LucideCircleHelp, CirclePause as LucideCirclePause } from "lucide-react";
 
 type ScreenWakeLockSentinel = {
     release: () => Promise<void>;
@@ -487,6 +487,10 @@ export default function PainelLayout({
     const storeStatusLabel = storeStatus === "paused" ? "Loja pausada" : manuallyOpen ? "Aberta manualmente"
         : storeStatus === "manual" ? "Fechada manualmente"
         : storeStatus === "open" ? "Loja aberta" : "Loja fechada";
+    const storeStatusIcon = storeStatus === "paused" ? LucideCirclePause
+        : manuallyOpen ? LucideClockArrowUp
+        : hasManualClosure ? LucideDoorClosed
+        : storeStatus === "open" ? LucideDoorOpen : LucideClock;
 
     const storeLogoUrl = storeLogo?.restaurantId === targetRestaurantId && storeLogo?.path
         ? supabase.storage.from("restaurant-logos").getPublicUrl(storeLogo.path).data.publicUrl
@@ -498,7 +502,7 @@ export default function PainelLayout({
             aria-label={storeStatusLabel}
             data-store-status={storeStatus}
             leftIcon={storeLogoUrl ? <img key={storeLogoUrl} src={storeLogoUrl} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : undefined}
-            rightIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePauseCircle : storeStatus === "manual" ? LucideDoorOpen : storeStatus === "open" ? LucidePower : LucideClock} />}
+            rightIcon={<PanelIcon icon={storeStatusIcon} />}
             type="button"
             onClick={() => setShowStoreModal(true)}
             disabled={isTogglingStore}
@@ -534,7 +538,7 @@ export default function PainelLayout({
                         : "border-gray-200 bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary"
                     }`}>
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-current/10">
-                            <PanelIcon icon={storeStatus === "paused" ? LucidePauseCircle : storeStatus === "open" ? LucideDoorOpen : hasManualClosure ? LucideDoorClosed : LucideClock} iconSize={24} />
+                            <PanelIcon icon={storeStatusIcon} iconSize={24} />
                         </div>
                         <div className="min-w-0">
                             <h4 className="text-base panel-type-base font-bold panel-weight-medium">{storeStatusLabel}</h4>
@@ -553,7 +557,7 @@ export default function PainelLayout({
                             type="button"
                             variant="primary"
                             disabled={isTogglingStore}
-                            leftIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePower : storeStatus === "open" ? LucideDoorClosed : LucideDoorOpen} />}
+                            leftIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePower : storeStatus === "open" ? LucideDoorClosed : LucideClockArrowUp} />}
                             onClick={() => void handleStoreToggle(storeStatus === "paused" ? "unpause" : storeStatus === "open" ? "close" : "open")}
                             className={storeStatus === "open"
                                 ? "w-full border-red-700 bg-red-700 hover:border-red-800 hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-red-700"
@@ -566,7 +570,7 @@ export default function PainelLayout({
                                 type="button"
                                 variant="secondary"
                                 disabled={isTogglingStore}
-                                leftIcon={<PanelIcon icon={canResumeSchedule ? LucideClock : storeStatus === "open" ? LucideDoorOpen : LucideDoorClosed} />}
+                                leftIcon={<PanelIcon icon={canResumeSchedule ? LucideClock : storeStatus === "open" ? LucideClockArrowUp : LucideDoorClosed} />}
                                 onClick={() => void handleStoreToggle(canResumeSchedule ? "resume" : storeStatus === "open" ? "open" : "close")}
                                 className="w-full"
                             >
@@ -608,15 +612,7 @@ export default function PainelLayout({
                                   : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary"
                         }`}
                     >
-                        <span
-                            className={`h-2.5 w-2.5 rounded-full ${
-                                storeStatus === "paused" ? "bg-yellow-500" : storeStatus === "manual"
-                                    ? "bg-red-500"
-                                    : storeStatus === "open"
-                                      ? "bg-green-500"
-                                      : "bg-gray-400"
-                            }`}
-                        />
+                        <PanelIcon icon={storeStatusIcon} iconSize={16} className="shrink-0" />
                         {storeStatus === "paused" ? "Loja pausada" : manuallyOpen ? "Aberta" : storeStatus === "manual"
                             ? "Fechada"
                             : storeStatus === "open"
