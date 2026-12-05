@@ -28,7 +28,7 @@ export function IaPlusDetails() {
     <ul className="mt-5 space-y-4">{IA_PLUS_BENEFITS.map(benefit => {
       const Icon = benefit.icon;
       return <li key={benefit.title} className="flex gap-3">
-        <Icon size={20} strokeWidth={1.9} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
+        <PanelIcon icon={Icon} iconSize={20} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
         <div><h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">{benefit.title}</h3><p className="mt-1 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">{benefit.description}</p></div>
       </li>;
     })}</ul>
@@ -36,7 +36,7 @@ export function IaPlusDetails() {
     <ul className="mt-3 space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">{IA_PLUS_BONUSES.map(bonus => {
       const Icon = bonus.icon;
       return <li key={bonus.title} className="flex items-center gap-2">
-        <Icon size={18} strokeWidth={1.85} className="shrink-0 text-brand panel-accent" aria-hidden="true" />
+        <PanelIcon icon={Icon} iconSize={18} className="shrink-0 text-brand panel-accent" aria-hidden="true" />
         {bonus.title}
       </li>;
     })}</ul>
@@ -50,7 +50,7 @@ export function IaPlusLimitMessage({ onCheckout }: {
   const exposureRef = usePlusExposure("assistant_limit");
   return <article ref={exposureRef} aria-label="Limite gratuito do Assistente IA" className="mx-auto my-5 max-w-2xl rounded-xl panel-radius-card border panel-control-border border-brand/20 bg-white p-5">
     <div className="mb-4 flex items-center gap-2 text-sm panel-type-sm font-medium text-brand panel-accent">
-      <Sparkles size={18} />
+      <PanelIcon icon={Sparkles} iconSize={18} />
       <span>Seu limite gratuito foi atingido. Adquira iMenu Plus para continuar.</span>
     </div>
     <IaPlusDetails />
@@ -127,7 +127,7 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
             </div>
             {contextMessage?.trim() && (
               <div role="note" className="mt-5 flex items-start gap-3">
-                <ContextIcon size={17} strokeWidth={1.9} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
+                <PanelIcon icon={ContextIcon} iconSize={17} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
                 <p className="text-sm panel-type-sm leading-6 text-gray-700">{contextMessage.trim()}</p>
               </div>
             )}
@@ -145,7 +145,7 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
                 return <section key={benefit.title} className={`min-w-0 ${benefitCount === 1 ? "sm:col-span-6" : index < threeColumnBenefitCount ? "sm:col-span-2" : "sm:col-span-3"}`}>
                   <div className="flex flex-col items-start gap-3 text-brand panel-accent">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/5">
-                      <Icon size={21} strokeWidth={1.9} aria-hidden="true" />
+                      <PanelIcon icon={Icon} iconSize={21} aria-hidden="true" />
                     </span>
                     <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium leading-5 text-gray-900 panel-text-primary">{benefit.title}</h3>
                   </div>
@@ -157,7 +157,7 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
                 <ul className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">{IA_PLUS_BONUSES.map(bonus => {
                   const Icon = bonus.icon;
                   return <li key={bonus.title} className="flex gap-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
-                    <Icon size={21} strokeWidth={1.85} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
+                    <PanelIcon icon={Icon} iconSize={21} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
                     <div><h4 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">{bonus.title}</h4><p className="mt-1 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">{bonus.description}</p></div>
                   </li>;
                 })}</ul>
@@ -202,8 +202,8 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
               setNavigated(true);
               setStep(true);
             }}
-          >
-            {active ? "Seu iMenu Plus está ativo" : <>Assinar iMenu Plus <ArrowRight size={16} aria-hidden="true" /></>}
+           rightIcon={!active && <PanelIcon icon={ArrowRight} aria-hidden="true" />}>
+            {active ? "Seu iMenu Plus está ativo" : "Assinar iMenu Plus"}
           </Button>
         </div>
       </ModalFlowStep>}

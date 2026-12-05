@@ -171,16 +171,16 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
                 <div className="min-w-0 flex-1">
                     <Input value={url} readOnly aria-label={`Link do cardápio ${label}`} className="min-w-0" />
                 </div>
-                <Button variant="secondary" size="field" onClick={() => void onCopy()} className="shrink-0">
-                    <PanelIcon icon={LucideCopy} className="mr-2" />
+                <Button variant="secondary" size="field" onClick={() => void onCopy()} className="shrink-0" leftIcon={<PanelIcon icon={LucideCopy} />}>
+
                     Copiar link
                 </Button>
                 <Button variant="secondary" size="field" onClick={() => window.open(url, "_blank", "noopener,noreferrer")} className="shrink-0">
                     Abrir cardápio
                 </Button>
                 <Button variant="secondary" size="field" aria-expanded={showQr} aria-controls={qrId}
-                    onClick={() => setShowQr((current) => !current)} className="shrink-0">
-                    <PanelIcon icon={LucideQrCode} className="mr-2" />
+                    onClick={() => setShowQr((current) => !current)} className="shrink-0" leftIcon={<PanelIcon icon={LucideQrCode} />}>
+
                     QR Code
                 </Button>
             </div>
@@ -192,8 +192,8 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
                             alt={`QR Code do cardápio ${label}`}
                             className="mb-4 h-48 w-48 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard"
                         />
-                        <Button variant="secondary" onClick={() => void onDownload()}>
-                            <PanelIcon icon={LucideDownload} className="mr-2" />
+                        <Button variant="secondary" onClick={() => void onDownload()} leftIcon={<PanelIcon icon={LucideDownload} />}>
+
                             Baixar Imagem
                         </Button>
                     </div>
@@ -938,8 +938,8 @@ export default function ConfiguracoesPage() {
                                         onClick={handleLogout}
                                         loading={isLoggingOut}
                                         className="!min-h-0 !border-0 !bg-transparent !px-0 !py-0 text-sm panel-type-sm text-red-600 hover:!bg-transparent hover:text-red-700"
-                                    >
-                                        <PanelIcon icon={LucideLogOut} className="mr-2" />
+                                     leftIcon={<PanelIcon icon={LucideLogOut} />}>
+
                                         Sair da conta
                                     </Button>
                                 </div>
@@ -1078,11 +1078,9 @@ export default function ConfiguracoesPage() {
                                     onClick={testOrderDingle}
                                     disabled={isTestingOrderDingle}
                                     className="shrink-0 cursor-pointer bg-white"
-                                >
-                                    <PanelIcon
-                                        icon={LucideVolume2}
-                                        className="mr-2"
-                                    />
+                                 leftIcon={<PanelIcon
+                                        icon={LucideVolume2} />}>
+
                                     {isTestingOrderDingle ? "Tocando..." : "Testar som"}
                                 </Button>
                             </div>
@@ -1161,15 +1159,15 @@ export default function ConfiguracoesPage() {
                                                 onClick={() => void exportPrintableMenu()}
                                                 loading={isExportingMenu}
                                                 className="gap-2"
-                                            >
-                                                <PanelIcon icon={LucideDownload} />
+                                             leftIcon={<PanelIcon icon={LucideDownload} />}>
+
                                                 Exportar PDF
                                             </Button>
                                         ) : (
                                             <Tooltip text="Disponível com iMenu Plus. Assine o plano para exportar o cardápio." parentClassName="!block">
-                                                <Button onClick={() => setPdfSalesOpen(true)} className="gap-2">
+                                                <Button onClick={() => setPdfSalesOpen(true)} className="gap-2" rightIcon={<PanelIcon icon={LucideLock} />}>
                                                     Desbloquear exportação
-                                                    <PanelIcon icon={LucideLock} />
+
                                                 </Button>
                                             </Tooltip>
                                         )}
@@ -1210,8 +1208,8 @@ export default function ConfiguracoesPage() {
                                             Oculte seu cardápio, suspenda novos pedidos, o robô WhatsApp, as automações e a impressora, sem apagar seus dados. Para reativar, basta clicar em Loja pausada no painel ou em Reativar conta aqui.
                                         </p>
                                     </div>
-                                    <Button variant="secondary" className="shrink-0 gap-2 sm:min-w-36 !border-yellow-200 bg-white text-yellow-800 hover:bg-yellow-50 hover:!border-yellow-300" onClick={() => setPauseModalOpen(true)}>
-                                        <PanelIcon icon={restaurant.paused_at ? LucidePlayCircle : LucidePauseCircle} className="shrink-0" />
+                                    <Button variant="secondary" className="shrink-0 gap-2 sm:min-w-36 !border-yellow-200 bg-white text-yellow-800 hover:bg-yellow-50 hover:!border-yellow-300" onClick={() => setPauseModalOpen(true)} leftIcon={<PanelIcon icon={restaurant.paused_at ? LucidePlayCircle : LucidePauseCircle} />}>
+
                                         {restaurant.paused_at ? "Reativar conta" : "Pausar Conta"}
                                     </Button>
                                 </div>
@@ -1232,11 +1230,9 @@ export default function ConfiguracoesPage() {
                                         variant="secondary"
                                         className="shrink-0 gap-2 sm:min-w-36 !border-red-200 bg-white text-red-700 hover:bg-red-50 hover:!border-red-300"
                                         onClick={() => setDeleteModalOpen(true)}
-                                    >
-                                        <PanelIcon
-                                            icon={LucideTrash2}
-                                            className="shrink-0"
-                                        />
+                                     leftIcon={<PanelIcon
+                                            icon={LucideTrash2} />}>
+
                                         Deletar Conta
                                     </Button>
                                 </div>

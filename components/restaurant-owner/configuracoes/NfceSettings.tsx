@@ -252,8 +252,8 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                                 aria-label="Selecionar certificado A1"
                                 onChange={event => change({ ...value, file: event.target.files?.[0] ?? null })} />
                             <div className="flex flex-wrap items-center gap-3">
-                                <Button variant="secondary" onClick={() => fileRef.current?.click()} className="gap-2">
-                                    <FileBadge size={16} strokeWidth={1.75} aria-hidden="true" />
+                                <Button variant="secondary" onClick={() => fileRef.current?.click()} className="gap-2" leftIcon={<PanelIcon icon={FileBadge} aria-hidden="true" />}>
+
                                     {hasCertificate ? "Substituir certificado" : "Selecionar certificado"}
                                 </Button>
                                 <span className="min-w-0 truncate text-sm panel-type-sm text-gray-500 panel-text-secondary">

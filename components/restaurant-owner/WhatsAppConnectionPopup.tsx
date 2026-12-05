@@ -304,8 +304,8 @@ export default function WhatsAppConnectionPopup() {
                         <Button
                             onClick={generateNewQr}
                             loading={loadingQr}
-                        >
-                            <PanelIcon icon={LucideRotateCw} className="mr-2" />
+                         leftIcon={<PanelIcon icon={LucideRotateCw} />}>
+
                             Gerar novo QR
                         </Button>
                     )}

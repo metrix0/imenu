@@ -84,8 +84,8 @@ export default function MobilePrintButton({ restaurantId, orderId, settings, ico
     };
     return <>
         <Button type="button" variant="secondary" className={iconOnly ? "px-4 shrink-0" : ""} title="Baixar comanda (PDF)"
-            aria-label="Baixar comanda (PDF)" aria-busy={loading} disabled={loading} onClick={() => void print()}>
-            <PanelIcon icon={LucidePrinter} className={(iconOnly ? "" : "mr-2 ") + (loading ? "opacity-50" : "")} />
+            aria-label="Baixar comanda (PDF)" aria-busy={loading} disabled={loading} onClick={() => void print()} leftIcon={<PanelIcon icon={LucidePrinter} className={loading ? "opacity-50" : ""} />}>
+
             {!iconOnly && "Imprimir"}
         </Button>
         {error && <Toast message={error} type="error" onClose={() => setError("")} />}

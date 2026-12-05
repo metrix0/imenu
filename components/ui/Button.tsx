@@ -22,9 +22,9 @@ export default function Button({
                                }: ButtonProps) {
     const content = leftIcon || rightIcon ? (
         <span className="inline-flex items-center justify-center gap-2">
-            {leftIcon && <span className="inline-flex shrink-0 items-center justify-center text-base panel-type-base leading-none">{leftIcon}</span>}
+            {leftIcon && <span data-ui="icon-slot" className="inline-flex shrink-0 items-center justify-center text-base panel-type-base leading-none">{leftIcon}</span>}
             {children}
-            {rightIcon && <span className="inline-flex shrink-0 items-center justify-center text-base panel-type-base leading-none">{rightIcon}</span>}
+            {rightIcon && <span data-ui="icon-slot" className="inline-flex shrink-0 items-center justify-center text-base panel-type-base leading-none">{rightIcon}</span>}
         </span>
     ) : children;
     const params = useParams<{ slug?: string | string[] }>();

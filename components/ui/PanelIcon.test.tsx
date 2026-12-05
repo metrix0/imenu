@@ -26,3 +26,10 @@ test("shared UI selects explicitly declared public and panel glyphs", () => {
     expect(renderToStaticMarkup(icon)).toContain("svg-inline--fa");
     expect(renderToStaticMarkup(<PanelAppearance>{icon}</PanelAppearance>)).toContain("lucide-plus");
 });
+
+test("explicit Lucide icon size preserves intentional size variants", () => {
+    const markup = renderToStaticMarkup(<PanelIcon icon={Plus} iconSize={12} />);
+    expect(markup).toContain('width="12"');
+    expect(markup).toContain('height="12"');
+    expect(markup).toContain('stroke-width="1.75"');
+});

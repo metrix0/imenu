@@ -425,8 +425,8 @@ export default function CardapioTab({
             }}
             variant="primary"
             className={`gap-2 !border-violet-600 !bg-violet-600 hover:!border-violet-700 hover:!bg-violet-700 focus-visible:!outline-violet-600 ${className}`}
-        >
-            <PanelIcon icon={LucideSparkles} />
+         leftIcon={<PanelIcon icon={LucideSparkles} />}>
+
             Inteligência Artificial
         </Button>
     );
@@ -469,8 +469,8 @@ export default function CardapioTab({
                         variant="secondary"
                         onClick={onNewCategory}
                         className="text-brand panel-accent border-brand/20 hover:bg-brand/5"
-                    >
-                        <PanelIcon icon={LucidePlus} className="mr-2" />
+                     leftIcon={<PanelIcon icon={LucidePlus} />}>
+
                         Adicionar categoria
                     </Button>
                     {scanAction()}

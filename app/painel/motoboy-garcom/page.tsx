@@ -59,8 +59,8 @@ export default function StaffPanelsPage() {
     const renderCopyButton = (panel: StaffPanel, label: string) => {
         return (
             <div className="mt-2">
-                <Button variant="secondary" className="w-full gap-2" aria-label={`Copiar link do ${label}`} onClick={() => void copyPanelLink(panel)}>
-                    <PanelIcon icon={copyFeedback?.panel === panel && copyFeedback.success ? LucideCheck : LucideCopy} />
+                <Button variant="secondary" className="w-full gap-2" aria-label={`Copiar link do ${label}`} onClick={() => void copyPanelLink(panel)} leftIcon={<PanelIcon icon={copyFeedback?.panel === panel && copyFeedback.success ? LucideCheck : LucideCopy} />}>
+
                     <span aria-live="polite">{copyFeedback?.panel === panel && copyFeedback.success ? "Link copiado!" : "Copiar link"}</span>
                 </Button>
                 {copyFeedback?.panel === panel && !copyFeedback.success && <p role="alert" className="mt-2 text-xs panel-type-xs text-red-700">Não foi possível copiar o link. Tente novamente.</p>}

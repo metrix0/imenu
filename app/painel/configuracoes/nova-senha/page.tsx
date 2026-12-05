@@ -230,11 +230,9 @@ export default function NovaSenhaPage() {
                             onClick={() =>
                                 router.push("/restaurante/login")
                             }
-                        >
-                            <PanelIcon
-                                icon={LucideArrowLeft}
-                                className="mr-2"
-                            />
+                         leftIcon={<PanelIcon
+                                icon={LucideArrowLeft} />}>
+
                             Voltar para o Login
                         </Button>
                     </div>

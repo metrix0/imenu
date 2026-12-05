@@ -44,7 +44,7 @@ export default function PageBadge({
         >
             <PanelIcon icon={icon} className="text-base panel-type-base" aria-hidden="true" />
             {children}
-            <ArrowUpRight size={inline ? 12 : 14} aria-hidden="true" />
+            <PanelIcon icon={ArrowUpRight} iconSize={inline ? 12 : 14} aria-hidden="true" />
         </Link>
     );
 }

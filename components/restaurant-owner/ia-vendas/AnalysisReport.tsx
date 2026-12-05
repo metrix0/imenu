@@ -12,6 +12,7 @@ import SalesMarkdown from "./SalesMarkdown";
 import { ActionCard, DataCard, SalesDisclosure } from "./SalesWidgets";
 import type { Action, Data } from "@/lib/ia-vendas/types";
 import styles from "./AnalysisReport.module.css";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 const levels: Record<string, string> = { high: "alto", medium: "médio", low: "baixo" };
 const confidenceLevels: Record<string, string> = { high: "alta", medium: "média", low: "baixa" };
@@ -92,21 +93,21 @@ export default function AnalysisReport({
   const analysisSteps = (
     <div className={styles.analysisSteps} aria-label="Como funciona a análise">
       <article>
-        <span><Rocket size={18} aria-hidden="true" /></span>
+        <span><PanelIcon icon={Rocket} iconSize={18} aria-hidden="true" /></span>
         <div>
           <strong>Aplica melhorias automaticamente</strong>
           <p>Você só revisa e aprova as melhorias sugeridas.</p>
         </div>
       </article>
       <article>
-        <span><ClipboardList size={18} aria-hidden="true" /></span>
+        <span><PanelIcon icon={ClipboardList} iconSize={18} aria-hidden="true" /></span>
         <div>
           <strong>Dados reais</strong>
           <p>Usa dados de milhares de restaurantes no iMenu para indicar as melhores modificações.</p>
         </div>
       </article>
       <article>
-        <span><Target size={18} aria-hidden="true" /></span>
+        <span><PanelIcon icon={Target} iconSize={18} aria-hidden="true" /></span>
         <div>
           <strong>Encontra o que vale priorizar</strong>
           <p>Prioriza as melhores oportunidades, mostra as evidências e estima o impacto nas próximas 4 semanas.</p>
@@ -179,7 +180,7 @@ export default function AnalysisReport({
           </section>
         ) : requestable && !pendingAnalysis ? (
           <section className={styles.noAnalysisState}>
-            <div className={styles.stateIcon}><Rocket size={24} aria-hidden="true" /></div>
+            <div className={styles.stateIcon}><PanelIcon icon={Rocket} iconSize={24} aria-hidden="true" /></div>
             <div className={styles.noAnalysisIntro}>
               <h2>Seu restaurante não tem pedidos suficientes.</h2>
               <p>Com 10 pedidos concluídos, o Vendas IA inicia sua análise automaticamente para identificar as melhores oportunidades de aumentar suas vendas.</p>
@@ -242,7 +243,7 @@ export default function AnalysisReport({
   ) : null;
   const discuss = (entry: Data) => gate(<button type="button" className={styles.discuss} disabled={!locked && disabled}
     aria-pressed={activeOpportunityId === entry.id} onClick={() => onDiscuss(entry)}>
-    <MessageSquare size={14} aria-hidden="true" />Conversar sobre isso
+    <PanelIcon icon={MessageSquare} iconSize={14} aria-hidden="true" />Conversar sobre isso
   </button>);
 
   return (
@@ -263,7 +264,7 @@ export default function AnalysisReport({
         <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center xl:w-auto xl:shrink-0">
           {!locked && <Tooltip text={!pendingAnalysis && coolingDown ? `Disponível em ${remainingDays} ${remainingDays === 1 ? "dia" : "dias"} (a cada 7 dias)` : ""} showOnClick parentClassName="shrink-0">
             <Button variant="secondary" size="field" type="button" className="whitespace-nowrap" disabled={disabled || !requestable || coolingDown || pendingAnalysis}
-              leftIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={() => setRequestConfirmationOpen(true)}>
+              leftIcon={<PanelIcon icon={RefreshCw} aria-hidden="true" />} onClick={() => setRequestConfirmationOpen(true)}>
               {pendingAnalysis ? "Análise em andamento..." : "Solicitar nova análise"}
             </Button>
           </Tooltip>}
@@ -274,7 +275,7 @@ export default function AnalysisReport({
                 value: a.id, label: analysisLabel(a),
               }))} />
             </div>
-            <Button variant="secondary" size="field" className="shrink-0" aria-label="Histórico de ações" title="Histórico de ações" onClick={onHistory}><History size={16} /></Button>
+            <Button variant="secondary" size="field" className="shrink-0" aria-label="Histórico de ações" title="Histórico de ações" onClick={onHistory} leftIcon={<PanelIcon icon={History} iconSize={16} />}></Button>
           </div>
         </div>
       </header>
@@ -296,7 +297,7 @@ export default function AnalysisReport({
       />
 
       {report?.status === "partial" && !generating && <div role="status" className={styles.notice}>
-        <CircleHelp size={18} aria-hidden="true" /><p>Esta análise não foi concluída. As propostas preparadas estão disponíveis para revisão.</p>
+        <PanelIcon icon={CircleHelp} iconSize={18} aria-hidden="true" /><p>Esta análise não foi concluída. As propostas preparadas estão disponíveis para revisão.</p>
       </div>}
 
       <div ref={paperRef} className={`${styles.paper} ${locked && report && !legacy ? styles.paperLocked : ""}`}>
@@ -313,20 +314,20 @@ export default function AnalysisReport({
             <div className={styles.heroActions}>
               {gate(<Button disabled={!locked && (disabled || !pending.length)} data-ia-apply-ids={pending.join(",")} onClick={() => onBatch(pending)}>Revisar e aplicar tudo</Button>)}
               {gate(<Button variant="secondary" disabled={!locked && (disabled || !rejectable.length)} onClick={() => onAction("reject", rejectable)}>Rejeitar todos</Button>)}
-              {gate(<Button variant="secondary" disabled={!locked && disabled} onClick={onChat}><MessageSquare size={15} aria-hidden="true" />Conversar com Assistente de IA</Button>)}
+              {gate(<Button variant="secondary" disabled={!locked && disabled} onClick={onChat} leftIcon={<PanelIcon icon={MessageSquare} aria-hidden="true" />}>Conversar com Assistente de IA</Button>)}
               <p className={styles.approvalNote}>Você revisa cada mudança antes de confirmar.</p>
             </div>
           </section>
 
           <section aria-label="Resumo da IA" className={styles.summary}>
-            <p className={styles.eyebrow}><Sparkles size={14} aria-hidden="true" />Resumo da IA</p>
+            <p className={styles.eyebrow}><PanelIcon icon={Sparkles} iconSize={14} aria-hidden="true" />Resumo da IA</p>
             <div className={styles.summaryCopy}>{report ? <SalesMarkdown content={report.summary} /> : <p>A análise prioriza melhorias nas vendas e traz mudanças prontas para você revisar.</p>}</div>
           </section>
 
           <section aria-label="Prioridades" className={styles.opportunitiesCard}>
             <div className={styles.sectionHeader}><h2>Prioridades</h2>{!!opportunities.length && <span className={styles.count}>{report?.opportunity_count ?? opportunities.length}</span>}</div>
             {!opportunities.length && <div className={styles.empty}>
-              <Target size={28} aria-hidden="true" />
+              <PanelIcon icon={Target} iconSize={28} aria-hidden="true" />
               <h3>{report ? "Nenhuma oportunidade priorizada" : "Sua análise estará disponível aqui"}</h3>
               <p>{report ? (report.status === "partial" ? "A priorização ainda não foi concluída. Veja as propostas preservadas nos pontos para revisão." : "Não encontramos mudanças de alto impacto sustentadas pelos dados atuais.") : "As oportunidades aparecerão aqui quando seu relatório estiver disponível."}</p>
             </div>}
@@ -346,7 +347,7 @@ export default function AnalysisReport({
               <DataCard card={{ ...report?.benchmark_snapshot, reason: report?.benchmark_snapshot?.reason || "Ainda não há dados suficientes para uma comparação útil.", current: report?.sales_snapshot, type: "benchmark" }} presentation="report" />
               {SHOW_MEASUREMENT_HISTORY && <div className="mt-6">
                 {report?.measurement_snapshot?.results?.some((r: Data) => r.before.orders || r.after.orders) ? <DataCard card={{ ...report.measurement_snapshot, type: "measurement" }} expanded /> : <>
-                  <h3><ClipboardList size={16} />Resultados das mudanças</h3>
+                  <h3><PanelIcon icon={ClipboardList} iconSize={16} />Resultados das mudanças</h3>
                   <p className={styles.comparisonNote}>{report?.measurement_snapshot?.reason || report?.measurement_snapshot?.note || "Ainda não há vendas suficientes após as mudanças para comparar os resultados."}</p>
                 </>}
               </div>}

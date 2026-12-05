@@ -9,6 +9,7 @@ import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import DateRangePicker from "@/components/ui/DateRangePicker";
 import { supabase } from "@/lib/database/supabaseClient";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 export default function PromotionRow({ item, checked, onToggle, onChange }: {
     item: Item; checked: boolean; onToggle: () => void; onChange: (promo: Promotion) => void;
@@ -73,7 +74,7 @@ export default function PromotionRow({ item, checked, onToggle, onChange }: {
                 </div>
                 <Button variant="secondary" size="field" disabled={!item.promotion} aria-label={`Remover promoção de ${item.name}`} title="Remove apenas a promoção; o produto continua no cardápio"
                     className="col-span-2 justify-self-end gap-2 whitespace-nowrap text-gray-600 panel-text-secondary sm:col-span-3 xl:col-span-1 xl:justify-self-auto"
-                    onClick={() => onChange({ active: false } as Promotion)}><BadgeX size={16} />Remover promoção</Button>
+                    onClick={() => onChange({ active: false } as Promotion)} leftIcon={<PanelIcon icon={BadgeX} />}>Remover promoção</Button>
             </div>
         </div>
     );

@@ -88,6 +88,9 @@
 
 /* Explicit panel variants are selected at call sites; generic utility classes are not restyled. */
 .panel-essencial [data-ui="button"] .panel-icon { font-size: 16px; }
+/* Button and Input own the sizing of their icon slots; explicit compact variants remain opt-in. */
+.panel-essencial [data-ui="icon-slot"] > svg.lucide { stroke-width: 1.75; flex-shrink: 0; }
+.panel-essencial [data-ui="icon-slot"] > svg.lucide:not([data-panel-icon-size]) { width: 16px; height: 16px; }
 .panel-essencial :is(button, a).panel-primary-action { background-color: var(--panel-action); }
 .panel-essencial :is(button, a).panel-primary-action:hover { background-color: var(--panel-action-hover); }
 .panel-essencial :is(button, a, label).panel-accent { color: var(--panel-accent-text); }

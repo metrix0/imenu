@@ -244,8 +244,8 @@ export default function AvailabilityScheduleEditor({
                                             </div>
                                         </div>
                                     ))}
-                                    <Button variant="secondary" className="flex items-center gap-2 !text-xs" onClick={addInterval}>
-                                        <PanelIcon icon={iconVariants(LucidePlus, faPlus)} /> Adicionar intervalo
+                                    <Button variant="secondary" className="flex items-center gap-2 !text-xs" onClick={addInterval} leftIcon={<PanelIcon icon={iconVariants(LucidePlus, faPlus)} />}>
+                                         Adicionar intervalo
                                     </Button>
                                 </div>
                             </div>

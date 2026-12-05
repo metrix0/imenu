@@ -156,8 +156,8 @@ export default function StoreVisuals({
                             <Button variant="secondary" onClick={handleCloseCrop} disabled={isUploading}>
                                 Cancelar
                             </Button>
-                            <Button onClick={handleCropSave} loading={isUploading}>
-                                <PanelIcon icon={LucideCheck} className="mr-2" />
+                            <Button onClick={handleCropSave} loading={isUploading} leftIcon={<PanelIcon icon={LucideCheck} />}>
+
                                 Salvar Recorte
                             </Button>
                         </div>
@@ -185,8 +185,8 @@ export default function StoreVisuals({
                     />
 
                     {/* Overlay Banner */}
-                    <Button type="button" variant="secondary" className="absolute bottom-3 right-3 gap-2 !bg-white" onClick={() => bannerInputRef.current?.click()}>
-                        <PanelIcon icon={LucidePencil} /> Alterar capa
+                    <Button type="button" variant="secondary" className="absolute bottom-3 right-3 gap-2 !bg-white" onClick={() => bannerInputRef.current?.click()} leftIcon={<PanelIcon icon={LucidePencil} />}>
+                         Alterar capa
                     </Button>
                 </div>
                 

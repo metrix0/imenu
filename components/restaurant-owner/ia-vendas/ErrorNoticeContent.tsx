@@ -7,6 +7,7 @@ import { Coins, SquarePen } from "lucide-react";
 import LoadingBar from "@/components/ui/LoadingBar";
 import type { aiAccess } from "@/lib/ia-vendas/access";
 import { SupportWhatsappBadge } from "@/components/common/SupportButton";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 const IA_CAPACITY_SUPPORT_SUFFIX =
   "Caso precise de mais limite ou ajuda, entre em contato com o suporte.";
@@ -40,7 +41,7 @@ export function AssistantConversationLimitReply({ message, onNewConversation }: 
         <Button
           type="button"
           onClick={onNewConversation}
-          leftIcon={<SquarePen size={16} aria-hidden="true" />}
+          leftIcon={<PanelIcon icon={SquarePen} aria-hidden="true" />}
           className="!min-h-9 !px-3 !py-1.5"
         >
           Criar novo chat
@@ -118,7 +119,7 @@ export function AssistantQuotaReply({ message, onBuyCredits, onSubscribe, access
         </div>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {access?.plus !== false && <Button type="button" onClick={onBuyCredits} leftIcon={<Coins size={16} aria-hidden="true" />} className="!min-h-9 !px-3 !py-1.5">Recarregar créditos</Button>}
+        {access?.plus !== false && <Button type="button" onClick={onBuyCredits} leftIcon={<PanelIcon icon={Coins} aria-hidden="true" />} className="!min-h-9 !px-3 !py-1.5">Recarregar créditos</Button>}
         {onSubscribe && <Button type="button" variant="secondary" onClick={onSubscribe} className="!min-h-9 !px-3 !py-1.5">Assinar iMenu Plus</Button>}
         <SupportWhatsappBadge compact />
       </div>

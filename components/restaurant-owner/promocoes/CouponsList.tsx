@@ -144,11 +144,11 @@ export default function CouponsList({
                     onToggle={() => void toggleActive(c, !c.active)}
                     description={c.discount_type === "percent" ? `${Math.round(c.discount_value * 100)}% de desconto` : c.discount_type === "fixed" ? `${Number(c.discount_value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de desconto` : "Entrega grátis"}
                     actions={<>
-                        <Button variant="secondary" onClick={() => handleCopy(c)} aria-label={`Copiar link de ${c.code}`} className="gap-2">
-                            <PanelIcon icon={copied === c.id ? LucideCheck : LucideLink} />{copied === c.id ? "Copiado" : "Copiar link"}
+                        <Button variant="secondary" onClick={() => handleCopy(c)} aria-label={`Copiar link de ${c.code}`} className="gap-2" leftIcon={<PanelIcon icon={copied === c.id ? LucideCheck : LucideLink} />}>
+                            {copied === c.id ? "Copiado" : "Copiar link"}
                         </Button>
-                        <Button variant="secondary" aria-label={`Editar cupom ${c.code}`} onClick={() => onEdit(c)} className="gap-2"><PanelIcon icon={LucidePencil} />Editar</Button>
-                        <Button variant="secondary" aria-label={`Excluir cupom ${c.code}`} onClick={() => setDeleteTarget(c)} className="!w-10 !px-0"><PanelIcon icon={LucideTrash2} /></Button>
+                        <Button variant="secondary" aria-label={`Editar cupom ${c.code}`} onClick={() => onEdit(c)} className="gap-2" leftIcon={<PanelIcon icon={LucidePencil} />}>Editar</Button>
+                        <Button variant="secondary" aria-label={`Excluir cupom ${c.code}`} onClick={() => setDeleteTarget(c)} className="!w-10 !px-0" leftIcon={<PanelIcon icon={LucideTrash2} />}></Button>
                     </>}
                 >
                     <span><strong className="font-medium text-gray-700">Usos:</strong> {c.usage_count ?? 0}{c.unlimited_quantity ? " · sem limite" : ` de ${c.quantity ?? "-"}`}</span>

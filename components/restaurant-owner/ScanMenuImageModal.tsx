@@ -935,30 +935,21 @@ function ScanModal({
                                         <Button
                                             variant="secondary"
                                             onClick={openFilePicker}
-                                        >
-                                            <span className="inline-flex items-center gap-2">
-                                                <PanelIcon icon={faImages} />
-                                                Adicionar fotos
-                                            </span>
+                                         leftIcon={<PanelIcon icon={faImages} />}>
+                                            Adicionar fotos
                                         </Button>
                                         <Button
                                             variant="secondary"
                                             onClick={openCamera}
-                                        >
-                                            <span className="inline-flex items-center gap-2">
-                                                <PanelIcon icon={LucideCamera} />
-                                                Abrir câmera
-                                            </span>
+                                         leftIcon={<PanelIcon icon={LucideCamera} />}>
+                                            Abrir câmera
                                         </Button>
                                         {uploads.length === 0 && (
                                             <Button
                                                 variant="secondary"
                                                 onClick={() => setShowLinkField(true)}
-                                            >
-                                                <span className="inline-flex items-center gap-2">
-                                                    <PanelIcon icon={LucideLink} />
-                                                    Importar cardápio usando um Link
-                                                </span>
+                                             leftIcon={<PanelIcon icon={LucideLink} />}>
+                                                Importar cardápio usando um Link
                                             </Button>
                                         )}
                                     </div>

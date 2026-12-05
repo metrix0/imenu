@@ -537,8 +537,8 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                                     disabled={loading}
                                     title="Voltar status anterior"
                                     aria-label="Voltar status anterior"
-                                >
-                                    <PanelIcon icon={iconVariants(LucideArrowLeft, faArrowLeft)} />
+                                 leftIcon={<PanelIcon icon={iconVariants(LucideArrowLeft, faArrowLeft)} />}>
+
                                 </Button>
                             )}
                             
@@ -562,8 +562,8 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                                 title="Ver detalhes do pedido"
                                 aria-label="Ver detalhes do pedido"
                                 disabled={loading}
-                            >
-                                <PanelIcon icon={iconVariants(LucideEye, faEye)} />
+                             leftIcon={<PanelIcon icon={iconVariants(LucideEye, faEye)} />}>
+
                             </Button>
                         </div>
                     )}

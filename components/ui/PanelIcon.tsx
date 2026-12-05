@@ -21,12 +21,13 @@ export function iconVariants(panel: LucideIcon, legacy: IconDefinition): PanelIc
     return { panel, legacy };
 }
 
-type PanelIconProps = Omit<FontAwesomeIconProps, "icon"> & { icon: PanelIconSource };
+type PanelIconProps = Omit<FontAwesomeIconProps, "icon"> & { icon: PanelIconSource; iconSize?: number | string };
 export function PanelIcon(props: PanelIconProps) {
     const panel = usePanelAppearance();
-    const { icon, className = "", size, spin, pulse, title, style, ...rest } = props;
+    const { iconSize, ...compatibleProps } = props;
+    const { icon, className = "", size, spin, pulse, title, style, ...rest } = compatibleProps;
     const selected = "panel" in icon ? (panel ? icon.panel : icon.legacy) : icon;
-    if ("iconName" in selected) return <FontAwesomeIcon {...props} icon={selected} />;
+    if ("iconName" in selected) return <FontAwesomeIcon {...compatibleProps} icon={selected} />;
     const Icon = selected;
 
     const { mask: _mask, transform: _transform, symbol: _symbol, ...svgProps } = rest;
@@ -35,7 +36,8 @@ export function PanelIcon(props: PanelIconProps) {
         <Icon
             {...svgProps}
             className={`panel-icon ${spin || pulse ? "animate-spin" : ""} ${className}`}
-            size="1em"
+            size={iconSize ?? "1em"}
+            data-panel-icon-size={iconSize !== undefined ? "explicit" : undefined}
             strokeWidth={1.75}
             style={{ ...(size === "2x" ? { fontSize: "2em" } : {}), ...style }}
             aria-hidden={title || props["aria-label"] ? undefined : true}

@@ -45,6 +45,7 @@ import ErrorNoticeContent, { AssistantConversationLimitReply, AssistantQuotaRepl
 import { SupportWhatsappBadge } from "@/components/common/SupportButton";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { usePlusExposure } from "@/lib/analytics/plusExposure";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 type MessagePart =
   | { type: "text"; content: string }
@@ -564,7 +565,7 @@ export default function SalesPage() {
                           aria-hidden="true"
                           className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--panel-tint)] text-[var(--panel-accent-text)]"
                         >
-                          <Sparkles size={14} />
+                          <PanelIcon icon={Sparkles} iconSize={14} />
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
@@ -677,7 +678,7 @@ export default function SalesPage() {
                         return <div key={i} className="mt-3 flex flex-wrap items-center gap-2">
                           {plus
                             ? <Button variant="secondary" onClick={() => setModal("buy_tokens")}>Comprar tokens</Button>
-                            : <Button variant="primary" leftIcon={<Crown size={16} aria-hidden="true" />} onClick={() => setPlusModal("checkout")}>iMenu Plus</Button>}
+                            : <Button variant="primary" leftIcon={<PanelIcon icon={Crown} aria-hidden="true" />} onClick={() => setPlusModal("checkout")}>iMenu Plus</Button>}
                           {plus && <SupportWhatsappBadge />}
                         </div>;
                       return card.type !== "action" ? (
@@ -701,9 +702,9 @@ export default function SalesPage() {
                             setSelectedBatchIds(pendingIds);
                             setModal("batch");
                           }}
-                        >
+                         rightIcon={locked && <PanelIcon icon={Lock} iconSize={14} aria-hidden="true" />}>
                           Revisar e aplicar todos ({pendingIds.length})
-                          {locked && <Lock size={14} aria-hidden="true" />}
+
                         </Button>
                       </Tooltip>}
                       {rejectableIds.length > 1 && <Button
@@ -724,7 +725,7 @@ export default function SalesPage() {
                   role="status"
                   className="flex animate-pulse items-center gap-2 py-3 text-sm panel-type-sm text-gray-500 panel-text-secondary"
                 >
-                  <Sparkles size={16} />
+                  <PanelIcon icon={Sparkles} iconSize={16} />
                   {sales.status || "Processamento em andamento…"}
                 </p>
               )}
@@ -748,7 +749,7 @@ export default function SalesPage() {
                   sales.clearError();
                 }}
               >
-                <X size={16} />
+                <PanelIcon icon={X} iconSize={16} />
               </button>
             </div>
           )}
@@ -766,7 +767,7 @@ export default function SalesPage() {
                     onClick={() => setOpportunity(null)}
                     className="p-1"
                   >
-                    <X size={14} />
+                    <PanelIcon icon={X} iconSize={14} />
                   </button>
                 </div>
               )}
@@ -787,7 +788,7 @@ export default function SalesPage() {
                           )
                         }
                       >
-                        <X size={12} />
+                        <PanelIcon icon={X} iconSize={12} />
                       </button>
                     </span>
                   ))}
@@ -809,7 +810,7 @@ export default function SalesPage() {
                     onClick={() => file.current?.click()}
                     className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <Paperclip size={19} />
+                    <PanelIcon icon={Paperclip} iconSize={19} />
                   </button>
                   <textarea
                     ref={input}
@@ -841,8 +842,8 @@ export default function SalesPage() {
                     disabled={!text.trim() || disabled || uploading}
                     onClick={() => void send()}
                     className="h-10 min-h-10 w-10 shrink-0 !px-0 !py-0"
-                  >
-                    <Send size={17} />
+                   leftIcon={<PanelIcon icon={Send} iconSize={17} />}>
+
                   </Button>
                 </div>
               </div>
@@ -862,12 +863,12 @@ export default function SalesPage() {
         onClick={closeAnalysisChat}
         className="absolute right-3 top-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--panel-surface)] text-[var(--panel-muted)] transition-colors hover:bg-[var(--panel-background)] hover:text-[var(--panel-text)] focus-visible:outline-2 focus-visible:outline-[var(--panel-action)]"
       >
-        <X size={18} />
+        <PanelIcon icon={X} iconSize={18} />
       </button>
       <div ref={chatScroll} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pt-14" aria-label="Respostas contextuais">
         {sales.has_more && <Button variant="secondary" disabled={sales.loading} onClick={() => void sales.load(restaurant, sales.conversation_id || undefined, true)}>Conversas anteriores</Button>}
         {!threadMessages.length && <div className="py-6">
-          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--panel-tint)] text-[var(--panel-accent-text)]"><MessageSquare size={20} /></div>
+          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--panel-tint)] text-[var(--panel-accent-text)]"><PanelIcon icon={MessageSquare} iconSize={20} /></div>
           <h3 className="!text-sm">{opportunity ? "Vamos entender esta oportunidade" : "Converse sobre seu relatório"}</h3>
           <p className="mt-2 text-sm panel-type-sm leading-6 text-[var(--panel-muted)]">{opportunity ? "Tire dúvidas sobre as evidências ou as mudanças propostas." : "As respostas ficam aqui, junto da análise que você está consultando."}</p>
           <div className="mt-4 flex flex-col items-start gap-2">
@@ -875,7 +876,7 @@ export default function SalesPage() {
               setText(question);
               openAnalysisChat();
               input.current?.focus();
-            }}>{question}<ArrowUpRight size={14} className="ml-2 shrink-0" /></Button>)}
+            }} rightIcon={<PanelIcon icon={ArrowUpRight} />}>{question}</Button>)}
           </div>
         </div>}
         {messageList}
@@ -900,8 +901,8 @@ export default function SalesPage() {
                 variant="secondary"
                 disabled={disabled}
                 onClick={startNewConversation}
-              >
-                <SquarePen size={16} className="mr-2" />
+               leftIcon={<PanelIcon icon={SquarePen} />}>
+
                 Nova conversa
               </Button>
               <nav
@@ -937,7 +938,7 @@ export default function SalesPage() {
                           }}
                           className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-black/5 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                          <Pencil size={12} />
+                          <PanelIcon icon={Pencil} iconSize={12} />
                         </button>
                         <button
                           title="Arquivar"
@@ -950,7 +951,7 @@ export default function SalesPage() {
                           }
                           className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-black/5 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                          <Archive size={12} />
+                          <PanelIcon icon={Archive} iconSize={12} />
                         </button>
                       </div>
                     </div>
@@ -963,7 +964,7 @@ export default function SalesPage() {
                 />
               </div>
               {plus === false && (
-                <Button className="mt-3 shrink-0" variant="primary" onClick={() => openPlus()}><Crown size={16} className="mr-2" />iMenu Plus</Button>
+                <Button className="mt-3 shrink-0" variant="primary" onClick={() => openPlus()} leftIcon={<PanelIcon icon={Crown} />}>iMenu Plus</Button>
               )}
             </div>
           </aside>
@@ -1038,7 +1039,7 @@ export default function SalesPage() {
             <div className="ml-auto flex shrink-0 gap-2">
               {plus === false && (
                 <span className="hidden md:inline-flex lg:hidden">
-                  <Button variant="primary" onClick={() => openPlus()}><Crown size={16} className="mr-2" />iMenu Plus</Button>
+                  <Button variant="primary" onClick={() => openPlus()} leftIcon={<PanelIcon icon={Crown} />}>iMenu Plus</Button>
                 </span>
               )}
               <Button
@@ -1047,16 +1048,16 @@ export default function SalesPage() {
                 aria-label="Nova conversa"
                 disabled={disabled}
                 onClick={startNewConversation}
-              >
-                <SquarePen size={17} />
+               leftIcon={<PanelIcon icon={SquarePen} iconSize={17} />}>
+
               </Button>
               <Button
                 variant="secondary"
                 aria-label="Histórico de ações"
                 title="Histórico de ações"
                 onClick={() => setModal("history")}
-              >
-                <History size={18} />
+               leftIcon={<PanelIcon icon={History} iconSize={18} />}>
+
               </Button>
             </div>
           </div>
@@ -1147,16 +1148,12 @@ export default function SalesPage() {
                     >
                       <div className="flex items-center gap-2.5">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--panel-tint)] text-[var(--panel-accent-text)]">
-                          <Icon size={17} aria-hidden="true" />
+                          <PanelIcon icon={Icon} iconSize={17} aria-hidden="true" />
                         </span>
                         <h3 className="min-w-0 flex-1 text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                           {title}
                         </h3>
-                        <ArrowUpRight
-                          size={14}
-                          className="shrink-0 text-gray-400 transition-colors group-hover:text-[var(--panel-accent-text)]"
-                          aria-hidden="true"
-                        />
+                        <PanelIcon icon={ArrowUpRight} iconSize={14} className="shrink-0 text-gray-400 transition-colors group-hover:text-[var(--panel-accent-text)]" aria-hidden="true" />
                       </div>
                       <p className="mt-2 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">
                         <span className="font-semibold panel-weight-medium text-gray-700">Pedir à IA:</span>{" "}
@@ -1320,9 +1317,9 @@ export default function SalesPage() {
                     await sales.command("apply", { ids: selectedBatchIds });
                     setModal(null);
                   }}
-                >
+                 rightIcon={locked && <PanelIcon icon={Lock} iconSize={14} aria-hidden="true" />}>
                   {batchActionLabel} ({batchActionCount})
-                  {locked && <Lock size={14} aria-hidden="true" />}
+
                 </Button>
               </Tooltip>
             </>
@@ -1359,7 +1356,7 @@ export default function SalesPage() {
                 ))
               ) : (
                 <div className="flex flex-col items-center gap-2 py-5 text-center">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--panel-background)] text-[var(--panel-muted)]"><History size={24} aria-hidden="true" /></span>
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--panel-background)] text-[var(--panel-muted)]"><PanelIcon icon={History} iconSize={24} aria-hidden="true" /></span>
                   <h3 className="text-base panel-type-base font-semibold panel-weight-medium">Nenhuma ação registrada</h3>
                 </div>
               )}

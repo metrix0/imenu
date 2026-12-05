@@ -670,8 +670,8 @@ export default function RoboWhatsAppPage() {
                                         onClick={() => runWhatsAppAction("connect")}
                                         loading={whatsAppAction === "connect"}
                                         className="w-full @min-[480px]:w-auto"
-                                    >
-                                        <PanelIcon icon={LucideQrCode} className="mr-2" />
+                                     leftIcon={<PanelIcon icon={LucideQrCode} />}>
+
                                         Conectar WhatsApp
                                     </Button>
                                 </div>
@@ -682,8 +682,8 @@ export default function RoboWhatsAppPage() {
                                         <Button
                                             onClick={() => runWhatsAppAction("reconnect")}
                                             loading={whatsAppAction === "reconnect"}
-                                        >
-                                            <PanelIcon icon={LucideRotateCw} className="mr-2" />
+                                         leftIcon={<PanelIcon icon={LucideRotateCw} />}>
+
                                             Tentar reconectar
                                         </Button>
                                     )}
@@ -694,8 +694,8 @@ export default function RoboWhatsAppPage() {
                                             variant={connection.status === "FAILED" ? "secondary" : undefined}
                                             onClick={() => runWhatsAppAction("refresh_qr")}
                                             loading={whatsAppAction === "refresh_qr"}
-                                        >
-                                            <PanelIcon icon={LucideRotateCw} className="mr-2" />
+                                         leftIcon={<PanelIcon icon={LucideRotateCw} />}>
+
                                             Gerar novo QR Code
                                         </Button>
                                     )}
@@ -703,8 +703,8 @@ export default function RoboWhatsAppPage() {
                                         variant="secondary"
                                         onClick={() => runWhatsAppAction("disconnect")}
                                         loading={whatsAppAction === "disconnect"}
-                                    >
-                                        <PanelIcon icon={LucidePower} className="mr-2" />
+                                     leftIcon={<PanelIcon icon={LucidePower} />}>
+
                                         Desconectar
                                     </Button>
                                 </div>
@@ -910,8 +910,8 @@ export default function RoboWhatsAppPage() {
                                                 onClick={() => {
                                                     if (phone) window.open(`https://wa.me/${phone}`, "_blank", "noopener,noreferrer");
                                                 }}
-                                            >
-                                                <PanelIcon icon={faWhatsapp} className="@min-[720px]:mr-2" />
+                                             leftIcon={<PanelIcon icon={faWhatsapp} />}>
+
                                                 <span className="hidden @min-[720px]:inline">Abrir WhatsApp</span>
                                             </Button>
                                         );

@@ -444,8 +444,8 @@ export default function AutomaticPromotionsPanel({
                   ],
                 })
               }
-            >
-              <PanelIcon icon={LucidePlus} />
+             leftIcon={<PanelIcon icon={LucidePlus} />}>
+
               Adicionar regra
             </Button>
           </Card>
@@ -559,8 +559,8 @@ export default function AutomaticPromotionsPanel({
                   benefits: [...editing.benefits, { type: "delivery" }],
                 })
               }
-            >
-              <PanelIcon icon={LucidePlus} />
+             leftIcon={<PanelIcon icon={LucidePlus} />}>
+
               Adicionar benefício
             </Button>
           </Card>
@@ -640,8 +640,8 @@ export default function AutomaticPromotionsPanel({
   return (
     <div className="mt-6 space-y-4">
       <div className="flex justify-end">
-        <Button onClick={create} className="min-h-11 w-full sm:w-auto gap-2">
-          <PanelIcon icon={LucidePlus} />
+        <Button onClick={create} className="min-h-11 w-full sm:w-auto gap-2" leftIcon={<PanelIcon icon={LucidePlus} />}>
+
           Nova promoção
         </Button>
       </div>
@@ -669,8 +669,8 @@ export default function AutomaticPromotionsPanel({
             actions={<>
               <Button variant="secondary" aria-label={`Editar ${p.name}`} onClick={() => {
                 setError(""); setAdvancedOptions(false); setEditing(structuredClone(p));
-              }} className="gap-2"><PanelIcon icon={LucidePencil} />Editar</Button>
-              <Button variant="secondary" aria-label={`Excluir ${p.name}`} onClick={() => setDeleting(p)} className="!w-10 !px-0"><PanelIcon icon={LucideTrash2} /></Button>
+              }} className="gap-2" leftIcon={<PanelIcon icon={LucidePencil} />}>Editar</Button>
+              <Button variant="secondary" aria-label={`Excluir ${p.name}`} onClick={() => setDeleting(p)} className="!w-10 !px-0" leftIcon={<PanelIcon icon={LucideTrash2} />}></Button>
             </>}
           >
             {p.delivery && <span className="rounded-full bg-gray-100 panel-bg-soft px-2 py-1">Delivery e Retirada</span>}

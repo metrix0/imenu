@@ -379,8 +379,8 @@ export default function ApplicationSetup() {
                             onClick={() => void installApplication()}
                             loading={busyAction === "install"}
                             className="mt-6 w-full"
-                        >
-                            <PanelIcon icon={LucideSmartphone} className="mr-2" />
+                         leftIcon={<PanelIcon icon={LucideSmartphone} />}>
+
                             Instalar aplicativo
                         </Button>
                     ) : (
@@ -467,8 +467,8 @@ export default function ApplicationSetup() {
                         onClick={openInstallInstructions}
                         loading={false}
                         className="mt-5 w-full"
-                    >
-                        <PanelIcon icon={LucideSmartphone} className="mr-2" />
+                     leftIcon={<PanelIcon icon={LucideSmartphone} />}>
+
                         {installed ? "Aplicativo instalado" : "Adicionar à tela inicial"}
                     </Button>
                 </Card>
@@ -524,8 +524,8 @@ export default function ApplicationSetup() {
                             onClick={() => void enableNotifications()}
                             loading={busyAction === "enable"}
                             className="flex-1"
-                        >
-                            <PanelIcon icon={LucideBell} className="mr-2" />
+                         leftIcon={<PanelIcon icon={LucideBell} />}>
+
                             Ativar notificações
                         </Button>
                         <Button
@@ -534,8 +534,8 @@ export default function ApplicationSetup() {
                             loading={busyAction === "test"}
                             disabled={!notificationEnabled}
                             className="flex-1"
-                        >
-                            <PanelIcon icon={LucideSend} className="mr-2" />
+                         leftIcon={<PanelIcon icon={LucideSend} />}>
+
                             Enviar teste
                         </Button>
                     </div>

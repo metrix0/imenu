@@ -11,6 +11,7 @@ import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { operationReviewStatus, supportsIndividualReview, type Action, type Data, type Operation } from "@/lib/ia-vendas/types";
 import { categoryScheduleDetails } from "@/lib/menu/categorySchedule";
 import { descriptionDiff } from "@/lib/ia-vendas/descriptionDiff";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 export function SalesDisclosure({ label, children }: { label: string; children: ReactNode }) {
   const disclosure = useCollapsible();
 
@@ -1100,8 +1101,8 @@ export function ActionCard({
       type="button" variant="primary"
       className={header ? styles.batchTopApply : undefined}
       disabled={!locked && disabled}
-      data-ia-apply-id={action.id} onClick={() => approve()}>
-      Aplicar todos{locked && <Lock size={13} className="ml-1" aria-hidden="true" />}
+      data-ia-apply-id={action.id} onClick={() => approve()} rightIcon={locked && <PanelIcon icon={Lock} iconSize={13} aria-hidden="true" />}>
+      Aplicar todos
     </Button>) : null;
     const reviewRow = (op: Operation, index: number) => {
       const state = operationReviewStatus(action, op);
@@ -1111,7 +1112,7 @@ export function ActionCard({
         {(op.review_attempts ?? 0) < 2 && gateApply(<Button
           type="button" className={styles.batchRowButton} disabled={!locked && disabled}
           data-ia-apply-id={action.id} aria-label={`Aplicar: ${op.label}`}
-          onClick={() => approve(index)}>Aplicar{locked && <Lock size={11} aria-hidden="true" />}</Button>)}
+          onClick={() => approve(index)} rightIcon={locked && <PanelIcon icon={Lock} iconSize={11} aria-hidden="true" />}>Aplicar</Button>)}
         <Button type="button" variant="secondary" className={styles.batchRowButton} disabled={disabled} aria-label={`Ignorar: ${op.label}`} onClick={() => onAction("reject", [action.id], index)}>Ignorar</Button>
       </div>;
     };
@@ -1150,7 +1151,7 @@ export function ActionCard({
                 onClick={() =>
                   locked ? onUpgrade?.([action.id]) : onAction("apply", [action.id])
                 }
-              >
+               rightIcon={locked && <PanelIcon icon={Lock} iconSize={14} aria-hidden="true" />}>
                 {retry
                   ? imageBatch
                     ? "Tentar gerar novamente"
@@ -1162,7 +1163,7 @@ export function ActionCard({
                     : imagePreview
                       ? "Publicar imagem"
                       : locked && lockedLabel ? lockedLabel : "Aplicar"}
-                {locked && <Lock size={14} className="ml-1" aria-hidden="true" />}
+
               </Button>,
             )}
             {freeApply && !imageBatch && <span className={`self-center text-xs panel-type-xs text-gray-500 panel-text-secondary${imagePreview ? " min-[1920px]:text-sm" : ""}`}>Primeira aplicação grátis</span>}
@@ -1200,12 +1201,12 @@ export function ActionCard({
                       ),
                     )
               }
-            >
+             rightIcon={locked && <PanelIcon icon={Lock} iconSize={14} aria-hidden="true" />}>
               {publishedGeneratedCount > 0
                 ? "Publicar restantes"
                 : "Publicar todas"}{" "}
               ({publishableGeneratedActions.length})
-              {locked && <Lock size={14} className="ml-1" aria-hidden="true" />}
+
             </Button>,
           )}
         {action.status === "applied" && (!imageBatch || hasDiscardablePreviews) &&
@@ -1322,7 +1323,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
         {card.available ? <>
           <p className={`${styles.gain} ${hasRange ? styles.range : ""}`}><span>+{money(minCents)}</span>{hasRange && <span className={styles.rangeEnd}><span className={styles.rangeSeparator}>a</span><span>{money(maxCents)}</span></span>}</p>
           {Number.isFinite(minPercent) && Number.isFinite(maxPercent) && <p className={styles.growth}>
-            <strong><TrendingUp size={14} aria-hidden="true" />+{minPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}{maxPercent > minPercent ? ` a ${maxPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : ""}</strong><span>de receita estimada</span>
+            <strong><PanelIcon icon={TrendingUp} iconSize={14} aria-hidden="true" />+{minPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}{maxPercent > minPercent ? ` a ${maxPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : ""}</strong><span>de receita estimada</span>
           </p>}
           {card.floor_applied && <p className={styles.comparisonNote}>Piso de estimativa aplicado.</p>}
           <SalesDisclosure label="Como estimamos">
@@ -1385,7 +1386,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
           ? value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
           : value.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
     return <>
-      <h3><TrendingUp size={17} aria-hidden="true" />Restaurantes parecidos no iMenu</h3>
+      <h3><PanelIcon icon={TrendingUp} iconSize={17} aria-hidden="true" />Restaurantes parecidos no iMenu</h3>
       <p className={styles.comparisonNote}>{card.available ? card.method : card.reason || card.method}</p>
       {card.available && <>
         <dl className={styles.comparisonMetrics}>{Object.entries(card.medians || {}).map(([key, value]) => {
@@ -1404,7 +1405,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
         })}</dl>
         {!!card.public_menus?.length && <div className={styles.menuLinks}><span>Cardápios para referência</span><div className={styles.menuBadges}>{card.public_menus.map((menu: Data) => <a className={styles.menuBadge} key={menu.url} href={menu.url} target="_blank" rel="noreferrer">
           {menu.logo_url ? <Image src={menu.logo_url} alt="" width={24} height={24} unoptimized className={styles.menuBadgeLogo} /> : <span className={styles.menuBadgeFallback} aria-hidden="true">{String(menu.name || "?").trim().slice(0, 1).toUpperCase()}</span>}
-          <span>{menu.name}</span><ArrowUpRight size={13} aria-hidden="true" />
+          <span>{menu.name}</span><PanelIcon icon={ArrowUpRight} iconSize={13} aria-hidden="true" />
         </a>)}</div></div>}
       </>}
     </>;

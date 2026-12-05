@@ -5,7 +5,7 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { Download, FileBadge, FileText, Lock as BadgeLockIcon } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
-import { iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
 import { faLock as faBadgeLock } from "@fortawesome/free-solid-svg-icons";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import Modal from "@/components/ui/Modal";
@@ -140,7 +140,7 @@ export function NfceUpgradeButton({ restaurant, onPaid, row = false, compact = f
                 className="panel-history-action inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 onKeyDown={event => event.stopPropagation()}
                 onClick={event => { event.stopPropagation(); setOpen(true); }}>
-                <FileBadge className="panel-icon" size="1em" strokeWidth={1.75} aria-hidden="true" />
+                <PanelIcon icon={FileBadge} aria-hidden="true" />
             </button>
         ) : compact ? (
             <button type="button" className="cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" onClick={() => setOpen(true)}>
@@ -157,7 +157,7 @@ export function NfceUpgradeButton({ restaurant, onPaid, row = false, compact = f
             </CollapsibleSection>
         ) : (
             <Tooltip text="Recurso exclusivo do iMenu Plus" parentClassName="inline-flex">
-                <Button variant="secondary" leftIcon={<FileBadge className="panel-icon" size="1em" strokeWidth={1.75} aria-hidden="true" />} onClick={() => setOpen(true)}>
+                <Button variant="secondary" leftIcon={<PanelIcon icon={FileBadge} aria-hidden="true" />} onClick={() => setOpen(true)}>
                     Notas Fiscais
                 </Button>
             </Tooltip>
@@ -236,7 +236,7 @@ export function NfceHistoryButton({ restaurant, history, onPaid }: { restaurant:
     const showPlusOffer = history.ready && !history.error && history.plus === false && (!history.archive || removed);
     return <>
         <Tooltip text="Recurso exclusivo do iMenu Plus" disabled={history.plus !== false} parentClassName="inline-flex">
-            <Button variant="secondary" leftIcon={<FileBadge className="panel-icon" size="1em" strokeWidth={1.75} aria-hidden="true" />}
+            <Button variant="secondary" leftIcon={<PanelIcon icon={FileBadge} aria-hidden="true" />}
                 onClick={() => { setError(""); setListError(""); setInvoiceList({ notes: [], pageCount: 0 }); setListLoading(true); setRange(thisMonth()); setPage(0); setOpen(true); }}>
                 Notas Fiscais
             </Button>
@@ -253,7 +253,7 @@ export function NfceHistoryButton({ restaurant, history, onPaid }: { restaurant:
                     <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Notas Fiscais</h2>
                     {showTable && <div className="flex flex-wrap items-center gap-2">
                         <Button variant="secondary" size="field" className="px-2.5" leftIcon={<PdfFileIcon />} onClick={() => void exportPeriod(range, true)} loading={loading && exportingPdf} disabled={loading || downloading || listLoading || !!listError || invoiceList.pageCount === 0}>Baixar todos PDFs</Button>
-                        <Button size="field" leftIcon={<Download size={16} />} onClick={() => void exportPeriod(range)} loading={loading && !exportingPdf} disabled={loading || downloading || listLoading || !!listError || invoiceList.pageCount === 0}>Baixar todas</Button>
+                        <Button size="field" leftIcon={<PanelIcon icon={Download} />} onClick={() => void exportPeriod(range)} loading={loading && !exportingPdf} disabled={loading || downloading || listLoading || !!listError || invoiceList.pageCount === 0}>Baixar todas</Button>
                         <div className="w-40 sm:w-48">
                             <DateRangePicker value={range} showLabel={false} presets={[{ label: "Este mês", getRange: thisMonth }, { label: "Mês anterior", getRange: getPreviousMonthRange }]}
                                 onChange={value => { setRange(value); setPage(0); setError(""); }} />
@@ -267,7 +267,7 @@ export function NfceHistoryButton({ restaurant, history, onPaid }: { restaurant:
                 ) : history.plus && !showTable ? (
                     <div className="flex items-start gap-3 rounded-[10px] border panel-control-border border-gray-200 panel-border-standard bg-gray-50/70 p-4 sm:gap-4 sm:p-5">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/10 text-brand panel-accent" aria-hidden="true">
-                            <FileText className="panel-icon text-xl panel-type-xl" size="1em" strokeWidth={1.75} aria-hidden="true" />
+                            <PanelIcon icon={FileText} className="text-xl panel-type-xl" aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
                             <h3 className="text-base panel-type-base font-semibold panel-weight-medium text-gray-900 panel-text-primary">Configure a emissão de NFC-e</h3>
@@ -300,7 +300,7 @@ export function NfceHistoryButton({ restaurant, history, onPaid }: { restaurant:
                                         <button type="button" title="Baixar XML" aria-label={`Baixar XML da nota fiscal ${note.number ?? ""}`}
                                             className="panel-fiscal-download inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary transition-colors focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
                                             disabled={loading || downloading} onClick={() => void downloadNote(note.order_id, "xml")}>
-                                            <Download size={16} strokeWidth={1.75} aria-hidden="true" />
+                                            <PanelIcon icon={Download} iconSize={16} aria-hidden="true" />
                                         </button>
                                     </div> },
                                 ]} />
@@ -390,7 +390,7 @@ export function NfceOrderSection({ order, note, restaurant, configured, channels
                     <button type="button" title="Baixar XML" aria-label="Baixar XML da nota fiscal"
                         className="panel-fiscal-download inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md panel-control-radius text-gray-500 panel-text-secondary transition-colors focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
                         disabled={busy} onClick={() => void run(async () => { await download(restaurant, { action: "xml", order: order.id }, "nfce.xml"); })}>
-                        <Download size={16} strokeWidth={1.75} aria-hidden="true" />
+                        <PanelIcon icon={Download} iconSize={16} aria-hidden="true" />
                     </button>
                 )}
             </div>

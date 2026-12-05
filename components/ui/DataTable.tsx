@@ -3,11 +3,12 @@
 import type { ReactNode } from "react";
 import ListLoader from "./ListLoader";
 import { ArrowDown, ArrowUp, ArrowUpDown, Inbox } from "lucide-react";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 export function DataTableEmptyState({ message }: { message: ReactNode }) {
     return <div className="flex min-h-[184px] flex-col items-center justify-center gap-4 px-4 py-8 sm:min-h-[200px]">
         <div className="flex h-14 w-14 items-center justify-center rounded-[12px] border panel-control-border border-[#e2e5e9] bg-[#f7f8fa]">
-            <Inbox size={26} strokeWidth={1.5} className="text-[#818994]" aria-hidden="true" />
+            <PanelIcon icon={Inbox} iconSize={26} className="text-[#818994]" aria-hidden="true" />
         </div>
         <div className="max-w-lg text-sm panel-type-sm font-normal leading-6 text-[#626973]">{message}</div>
     </div>;
@@ -31,8 +32,8 @@ export default function DataTable<T>({ columns, rows, rowKey, onRowClick, loadin
                         className="group inline-flex cursor-pointer items-center gap-1.5 text-left transition-colors hover:text-[#1d1d1d] focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d93d00]">
                         <span>{column.label}</span>
                         {sortKey === column.key
-                            ? sortDirection === "asc" ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" />
-                            : <ArrowUpDown size={13} aria-hidden="true" className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />}
+                            ? sortDirection === "asc" ? <PanelIcon icon={ArrowUp} iconSize={13} aria-hidden="true" /> : <PanelIcon icon={ArrowDown} iconSize={13} aria-hidden="true" />
+                            : <PanelIcon icon={ArrowUpDown} iconSize={13} aria-hidden="true" className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />}
                     </button>
                 ) : column.header ?? column.label}
             </th>

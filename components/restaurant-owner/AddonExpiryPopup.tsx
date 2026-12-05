@@ -213,7 +213,7 @@ export default function AddonExpiryPopup() {
                                 <ul className="grid gap-3 text-sm panel-type-sm leading-5 text-gray-800 panel-text-primary">
                                     {benefits.map(({ id, title, icon: Icon }) => (
                                         <li key={id} className="flex items-start gap-3">
-                                            <Icon size={18} strokeWidth={1.8} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
+                                            <PanelIcon icon={Icon} iconSize={18} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
                                             <span className="min-w-0 flex-1">
                                                 {title}
                                                 {usedFeatures.includes(id) && (
@@ -229,7 +229,7 @@ export default function AddonExpiryPopup() {
                                 <ul className="grid gap-3 text-sm panel-type-sm leading-5 text-gray-800 panel-text-primary">
                                     {bonuses.map(({ id, title, icon: Icon }) => (
                                         <li key={id} className="flex items-start gap-3">
-                                            <Icon size={18} strokeWidth={1.8} className="mt-0.5 shrink-0 text-gray-500 panel-text-secondary" aria-hidden="true" />
+                                            <PanelIcon icon={Icon} iconSize={18} className="mt-0.5 shrink-0 text-gray-500 panel-text-secondary" aria-hidden="true" />
                                             <span className="min-w-0 flex-1">
                                                 {title}
                                                 {usedFeatures.includes(id) && (
@@ -248,7 +248,7 @@ export default function AddonExpiryPopup() {
                 <Button type="button" variant="secondary" className="order-2 w-full sm:order-1 sm:w-auto sm:min-w-32" onClick={close}>
                     Agora não
                 </Button>
-                <Button type="button" className="order-1 w-full sm:order-2 sm:w-auto sm:min-w-56" onClick={renew} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>
+                <Button type="button" className="order-1 w-full sm:order-2 sm:w-auto sm:min-w-56" onClick={renew} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>
                     {hasPlus ? "Renovar iMenu Plus" : "Gerenciar pagamentos"}
                 </Button>
             </footer>

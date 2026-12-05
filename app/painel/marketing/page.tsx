@@ -409,7 +409,7 @@ export default function MarketingPage() {
               <div className="mt-6 space-y-4">
                 <div className="flex items-start gap-3">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-orange-50 text-brand panel-accent">
-                    <ShoppingCart size={20} strokeWidth={1.8} aria-hidden="true" />
+                    <PanelIcon icon={ShoppingCart} iconSize={20} aria-hidden="true" />
                   </span>
                   <div>
                     <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Recupere carrinhos abandonados</h3>
@@ -420,7 +420,7 @@ export default function MarketingPage() {
                 </div>
                 <div className="flex items-start gap-3">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-orange-50 text-brand panel-accent">
-                    <UserRoundCheck size={20} strokeWidth={1.8} aria-hidden="true" />
+                    <PanelIcon icon={UserRoundCheck} iconSize={20} aria-hidden="true" />
                   </span>
                   <div>
                     <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Reative clientes inativos</h3>
@@ -431,7 +431,7 @@ export default function MarketingPage() {
                 </div>
                 <div className="flex items-start gap-3">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-orange-50 text-brand panel-accent">
-                    <CalendarClock size={20} strokeWidth={1.8} aria-hidden="true" />
+                    <PanelIcon icon={CalendarClock} iconSize={20} aria-hidden="true" />
                   </span>
                   <div>
                     <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Aproveite hábitos de compra</h3>
@@ -450,9 +450,9 @@ export default function MarketingPage() {
                 type="button"
                 className="mt-6 w-full gap-2"
                 onClick={() => setPlusOpen(true)}
-              >
+               rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>
                 Conhecer iMenu Plus
-                <ArrowRight size={16} aria-hidden="true" />
+
               </Button>
               <p className="mt-3 text-center text-xs panel-type-xs text-gray-500 panel-text-secondary">
                 Incluído no iMenu Plus · {IA_PLUS_PRICE_LABEL}/mês

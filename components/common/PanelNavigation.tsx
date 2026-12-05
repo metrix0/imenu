@@ -492,7 +492,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                 width={32}
                                 height={32}
                             />
-                            {expanded ? <PanelLeftClose aria-hidden="true" strokeWidth={1.75} /> : <PanelLeftOpen aria-hidden="true" strokeWidth={1.75} />}
+                            {expanded ? <PanelIcon icon={PanelLeftClose} iconSize={24} aria-hidden="true" /> : <PanelIcon icon={PanelLeftOpen} iconSize={24} aria-hidden="true" />}
                         </button>
                     </div>
 

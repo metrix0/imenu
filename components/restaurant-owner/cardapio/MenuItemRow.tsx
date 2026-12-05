@@ -471,8 +471,8 @@ export default function MenuItemRow({
                                     }}
                                     className="px-3 py-1.5 h-auto text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary hover:border-brand gap-2"
                                     title="Editar item"
-                                >
-                                    <PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />
+                                 leftIcon={<PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />}>
+
                                     <span className="hidden sm:inline">Editar</span>
                                 </Button>
 
@@ -484,8 +484,8 @@ export default function MenuItemRow({
                                     }}
                                     className="px-3 py-1.5 h-auto text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary hover:border-brand gap-2"
                                     title="Gerenciar complementos e opções"
-                                >
-                                    <PanelIcon icon={iconVariants(LucideLayers, faLayerGroup)} />
+                                 leftIcon={<PanelIcon icon={iconVariants(LucideLayers, faLayerGroup)} />}>
+
                                     <span className="hidden sm:inline">
                                         Complementos
                                     </span>
@@ -680,14 +680,8 @@ export default function MenuItemRow({
                     onClick={handleSave}
                     loading={isLoading}
                     className="h-auto px-3 py-1.5 text-sm panel-type-sm gap-2"
-                >
-                    {isLoading ? (
-                        "..."
-                    ) : (
-                        <>
-                            <PanelIcon icon={iconVariants(LucideCheck, icons.faCheck)} /> Salvar
-                        </>
-                    )}
+                 leftIcon={<PanelIcon icon={iconVariants(LucideCheck, icons.faCheck)} />}>
+                    {isLoading ? "..." : "Salvar"}
                 </Button>
             </div>
         </div>
