@@ -58,7 +58,7 @@ export default function ConfigurationCard({
             aria-describedby={description ? descriptionId : undefined}
             onClick={() => {
                 onChange(!checked);
-                if (!checked && collapse && !collapse.disabled) disclosure.setExpanded(true);
+                if (!checked && collapse && !collapse.disabled && plus !== false) disclosure.setExpanded(true);
             }} />
     ) : null;
     const content = <>

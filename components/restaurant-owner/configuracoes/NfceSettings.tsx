@@ -6,6 +6,8 @@ import { FileBadge, Info as LucideInfo } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
+import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
+import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Dropdown from "@/components/ui/Dropdown";
@@ -94,6 +96,7 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
     const [items, setItems] = useState<{ id: string; name: string }[]>([]);
     const [itemId, setItemId] = useState("");
     const [confirmDelivery, setConfirmDelivery] = useState(false);
+    const [plusSalesOpen, setPlusSalesOpen] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
     const editor = useCollapsible({ defaultOpen: locked });
     const effective = withStoreAddress(value, address);
@@ -179,8 +182,13 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                 configured={!locked ? ready(effective, hasCertificate) : undefined}
                 collapse={{ open: editor.expanded, onOpenChange: editor.setExpanded }}
                 checked={!locked && value.enabled}
-                disabled={locked || !environment}
+                disabled={!locked && !environment}
+                toggleTooltip={locked ? "Disponível com iMenu Plus. Assine o plano para ativar a emissão de notas fiscais." : undefined}
                 onChange={enabled => {
+                    if (locked) {
+                        setPlusSalesOpen(true);
+                        return;
+                    }
                     change({ ...value, enabled });
                     if (enabled) editor.setExpanded(true);
                 }}
@@ -278,6 +286,17 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                     setConfirmDelivery(false);
                     change({ ...value, channels: { ...value.channels, delivery: true } });
                 }} />
+            {locked && <IaPlusSalesModal
+                open={plusSalesOpen}
+                onClose={() => setPlusSalesOpen(false)}
+                restaurantId={restaurant}
+                contextFeature="nfce"
+                contextMessage="Com o iMenu Plus, emita notas fiscais automaticamente, sem limites."
+                onPaid={() => {
+                    setPlusSalesOpen(false);
+                    return useSalesStore.getState().refreshPlus(restaurant);
+                }}
+            />}
             {!locked && <SaveStatus status={status} />}
         </>
     );
