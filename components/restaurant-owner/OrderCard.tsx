@@ -492,7 +492,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                     {/* Indicador de mais itens */}
                     {remainingItems > 0 && (
                         <div 
-                            className="text-xs panel-type-xs text-gray-400 italic mt-1 "
+                            className="text-xs panel-type-xs text-gray-500 panel-text-secondary italic mt-1 "
                             
                         >
                             ...e mais {remainingItems} item(s). 
@@ -500,7 +500,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                     )}
                 </div>
 
-                <div className="mt-auto space-y-4 pt-4">
+                <div className="mt-auto space-y-3 pt-3">
                     <hr className="border-gray-100 panel-border-standard" />
 
                     {/* Dados de Entrega e Totais */}

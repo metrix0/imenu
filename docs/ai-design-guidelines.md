@@ -8,8 +8,8 @@ This is a **navigation aid, not a new design system**. It summarizes `/design-sy
 | --- | --- |
 | Brand | `#f14400` (`--color-brand`, `--im-brand`) |
 | Primary panel action | `#d93d00` (`--im-action`); hover `#c43700` |
-| Page/canvas | `#f7f8fa` in the design study; existing panels may have contextual backgrounds |
-| Surface/card | White `#ffffff` |
+| Page/canvas | `#f4f2ef` for card contrast in the main panel; contextual backgrounds remain unchanged |
+| Surface/card | White `#ffffff`; nested neutral cards use warm gray `#f5f3f0`; no decorative borders or shadows |
 | Soft surface | `#f1f3f5` |
 | Borders/dividers | `#e2e5e9` |
 | Text | `#1d1d1d` |
@@ -18,15 +18,15 @@ This is a **navigation aid, not a new design system**. It summarizes `/design-sy
 | Radius | Cards `10px`, most controls `8px` |
 | Control heights | Standard buttons `40px` (mobile `44px`), fields and full-width date pickers `44px`. Use `Button size="field"` for buttons sharing a row with a field. Preserve specialized sizing. |
 | Base spacing | Study tokens: `16px` gap, `18px` section padding; **follow the existing component's spacing when it differs** |
-| Typography | App-wide `iFoodRCTextos` from `app/globals.css`. Preserve sizes/weights of neighboring controls |
+| Typography | App-wide `iFoodRCTextos` from `app/globals.css`. Preserve sizes/weights of neighboring controls and existing heading usage; use the primary/secondary text roles consistently |
 
-The design study contains an optional `warm` direction, but the standard `#f7f8fa` / white / orange scheme above is the default; do not switch directions unless requested. Some colors have dark-mode equivalents in `design-system.html`; preserve any dark-mode behavior already present.
+The design study contains an optional `warm` direction, but the standard warm-neutral canvas / white cards / orange scheme above is the default; do not switch to the alternate spacing, radius or typography direction unless requested. Some colors have dark-mode equivalents in `design-system.html`; preserve any dark-mode behavior already present.
 
 ## Existing UI primitives — reuse before writing custom UI
 
 - `components/ui/Button.tsx`: `primary` and `secondary` variants, built-in disabled/loading behavior; the panel primary action is `#d93d00`.
 - `components/ui/Input.tsx`, `Textarea.tsx`, `Dropdown.tsx`: established field sizes, labels, outlines, and icon handling.
-- `components/ui/Card.tsx`: `10px` radius, subtle border, white background, context-specific padding. Do not add a competing card shell.
+- `components/ui/Card.tsx`: `10px` radius, flat white surface, context-specific padding. Keep semantic borders and floating dialog shadows; neutral panel cards use background contrast. Do not add a competing card shell.
 - `components/ui/Loader.tsx`: use `PageLoader` for initial page loading (one spinner, accessible label only). Use `ListLoader.tsx` for section loading, without visible loading text. Keep initial loading separate from saving; use `SaveStatus.tsx` for persistence feedback.
 - `components/ui/ConfigurationCard.tsx`: use the shared Modo Vitrine typography for feature cards, optional switch, disclosure, configuration status and Plus badge. The switch always precedes the chevron; compact is reserved for inner option rows. Reuse the existing collapse primitives.
 - `PageHeader` in `components/ui/SaveStatus.tsx`: use for panel page headings, descriptions, actions and the single aggregated save indicator.
