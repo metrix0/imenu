@@ -9,6 +9,7 @@ type PlusSnapshot = { restaurantId: string; active: boolean; checkedAt: number; 
 export type FiscalSnapshot = { restaurantId: string; available: boolean; archive: boolean; configured: boolean; enabled: boolean; channels: FiscalChannels; checkedAt: number };
 
 type MobilePrintSnapshot = { restaurantId: string; settings: MobilePrintSettings; checkedAt: number };
+type StoreLogoSnapshot = { restaurantId: string; path: string | null };
 type OnboardingCompletion = { restaurantId: string; slug: string; completedAt: string };
 
 type CreationState = {
@@ -22,6 +23,8 @@ type CreationState = {
     plusSnapshot: PlusSnapshot | null;
     fiscalSnapshot: FiscalSnapshot | null;
     mobilePrintSnapshot: MobilePrintSnapshot | null;
+    storeLogoSnapshot: StoreLogoSnapshot | null;
+    rememberStoreLogo: (snapshot: StoreLogoSnapshot) => void;
     rememberMobilePrint: (snapshot: MobilePrintSnapshot) => void;
     rememberPlus: (restaurantId: string, active: boolean, checkedAt: number, periodEndsAt?: string | null) => void;
     rememberFiscal: (snapshot: FiscalSnapshot) => void;
@@ -40,13 +43,14 @@ const emptyCreation = {
     plusSnapshot: null,
     fiscalSnapshot: null,
     mobilePrintSnapshot: null,
+    storeLogoSnapshot: null,
 };
 
 export const useCreationStore = create<CreationState>()(
     persist(
         (set) => ({
             ...emptyCreation,
-            setRestaurantId: (id) => set(state => state.restaurantId === id ? { restaurantId: id } : { restaurantId: id, restaurantSlug: null, plusSnapshot: null, fiscalSnapshot: null, mobilePrintSnapshot: null }),
+            setRestaurantId: (id) => set(state => state.restaurantId === id ? { restaurantId: id } : { restaurantId: id, restaurantSlug: null, plusSnapshot: null, fiscalSnapshot: null, mobilePrintSnapshot: null, storeLogoSnapshot: null }),
             rememberPlus: (restaurantId, active, checkedAt, periodEndsAt) => set(state => {
                 if (state.restaurantId !== restaurantId) return state;
                 const previous = state.plusSnapshot?.restaurantId === restaurantId ? state.plusSnapshot : null;
@@ -63,6 +67,9 @@ export const useCreationStore = create<CreationState>()(
                     periodCheckedAt: periodEndsAt !== undefined ? checkedAt : sameAccess ? previous?.periodCheckedAt : undefined,
                 } };
             }),
+            rememberStoreLogo: snapshot => set(state =>
+                state.restaurantId !== snapshot.restaurantId || (state.storeLogoSnapshot?.restaurantId === snapshot.restaurantId && state.storeLogoSnapshot.path === snapshot.path)
+                    ? state : { storeLogoSnapshot: snapshot }),
             rememberFiscal: snapshot => set(state =>
                 state.restaurantId !== snapshot.restaurantId || (state.fiscalSnapshot?.checkedAt ?? 0) > snapshot.checkedAt
                     ? state : { fiscalSnapshot: snapshot }),

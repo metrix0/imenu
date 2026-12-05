@@ -147,10 +147,15 @@
 /* The same status button morphs with the sidebar; its contents never reflow. */
 .panel-essencial .panel-sidebar-status:has(> .panel-sidebar-status-persistent) { transition: padding-inline 300ms cubic-bezier(.4,0,.2,1); }
 .panel-essencial .panel-sidebar[data-expanded="false"] .panel-sidebar-status:has(> .panel-sidebar-status-persistent) { padding-inline: 15.5px; }
-.panel-essencial .panel-sidebar-status-persistent .panel-store-status { position: relative; overflow: hidden; }
-.panel-essencial .panel-sidebar-status-persistent .panel-store-status > span { position: absolute; left: 12px; width: 153px; max-width: none; opacity: 1; transition: opacity 100ms ease 155ms; }
+.panel-essencial .panel-sidebar-status-persistent .panel-store-status { position: relative; overflow: hidden; transition: background-color 220ms ease, border-color 220ms ease, color 150ms ease; }
+.panel-essencial .panel-sidebar[data-expanded="false"] .panel-sidebar-status-persistent .panel-store-status { background-color: transparent; border-color: transparent; }
+.panel-essencial .panel-sidebar-status-persistent .panel-store-status > span { position: absolute; left: 12px; width: 153px; max-width: none; opacity: 1; transform: translateX(0); transition: opacity 200ms ease 75ms, transform 260ms cubic-bezier(.4,0,.2,1) 25ms; }
+.panel-essencial .panel-sidebar-status-persistent .panel-store-status img { transform: scale(1); opacity: 1; transition: opacity 220ms ease 40ms, transform 260ms cubic-bezier(.4,0,.2,1); }
+.panel-essencial .panel-sidebar[data-expanded="false"] .panel-sidebar-status-persistent .panel-store-status img { transform: scale(.65); opacity: 0; transition-delay: 0ms; }
 .panel-essencial .panel-sidebar-status-persistent .panel-store-status > span:has(> [data-ui="icon-slot"] > img) { left: 3px; width: 162px; }
-.panel-essencial .panel-sidebar[data-expanded="false"] .panel-sidebar-status-persistent .panel-store-status > span { opacity: 0; transition-delay: 0ms; }
+.panel-essencial .panel-sidebar[data-expanded="false"] .panel-sidebar-status-persistent .panel-store-status > span { opacity: 0; transform: translateX(-6px); transition: opacity 120ms ease, transform 180ms ease; }
+/* On an uncached visit, wait for the logo slot to be known rather than shifting text. */
+.panel-essencial .panel-store-status[data-logo-pending] > span { visibility: hidden; }
 .panel-essencial .panel-sidebar-status-persistent [data-store-status="open"] { --store-status-dot: var(--color-green-500, #22c55e); }
 .panel-essencial .panel-sidebar-status-persistent [data-store-status="manual"] { --store-status-dot: var(--color-red-500, #ef4444); }
 .panel-essencial .panel-sidebar-status-persistent [data-store-status="paused"] { --store-status-dot: var(--color-yellow-500, #eab308); }
@@ -167,7 +172,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
     .panel-essencial .panel-sidebar-status:has(> .panel-sidebar-status-persistent),
+    .panel-essencial .panel-sidebar-status-persistent .panel-store-status,
     .panel-essencial .panel-sidebar-status-persistent .panel-store-status > span,
+    .panel-essencial .panel-sidebar-status-persistent .panel-store-status img,
     .panel-essencial .panel-sidebar-status-persistent [data-store-status]::after { transition: none !important; }
     .panel-essencial .panel-sidebar-status-persistent [data-store-status]::before { animation: none !important; }
 }

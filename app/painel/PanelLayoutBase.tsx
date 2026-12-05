@@ -85,6 +85,7 @@ export default function PainelLayout({
     const refreshAnalysis = useSalesStore(state => state.refreshAnalysis);
     const analysisSnapshot = useSalesStore(state => state.analysisSnapshot);
     const plusSnapshot = useCreationStore(state => state.plusSnapshot);
+    const cachedStoreLogo = useCreationStore(state => state.storeLogoSnapshot);
     const supportButtonRef = useRef<SupportButtonRef>(null);
     const productPageViewRef = useRef<string | null>(null);
 
@@ -270,20 +271,31 @@ export default function PainelLayout({
             void readPanelHours(targetRestaurantId, true).then(data => {
                 if (!active) return;
                 setAvailability(data.availability_json);
-                setStoreLogo({ restaurantId: targetRestaurantId, path: data.logo_url ?? null });
+                const logo = { restaurantId: targetRestaurantId, path: data.logo_url ?? null };
+                setStoreLogo(logo);
+                useCreationStore.getState().rememberStoreLogo(logo);
                 if (version === storeChangeVersion.current) setStoreOverride(data);
                 const expiresAt = Date.parse(data.onboarding_completed_at ?? "") + MENU_SHORTCUT_DURATION;
                 const slug = useCreationStore.getState().restaurantSlug || data.url_slug;
                 setSavedMenuShortcut(data.first_time === false && slug && expiresAt > Date.now()
                     ? { restaurantId: targetRestaurantId, slug, expiresAt }
                     : null);
-            }).catch(() => { /* Keep last known status; a new panel mount retries. */ });
+            }).catch(() => {
+                // Failed requests must not overwrite the persisted logo.
+                if (active && useCreationStore.getState().storeLogoSnapshot?.restaurantId !== targetRestaurantId) {
+                    setStoreLogo(current => current?.restaurantId === targetRestaurantId ? current : { restaurantId: targetRestaurantId, path: null });
+                }
+            });
         };
         const changed = (event: Event) => {
             const { restaurantId: id, patch } = (event as CustomEvent<{ restaurantId: string; patch: Partial<PanelHours> }>).detail;
             if (id !== targetRestaurantId) return;
             if ("availability_json" in patch) setAvailability(patch.availability_json ?? null);
-            if ("logo_url" in patch) setStoreLogo({ restaurantId: targetRestaurantId, path: patch.logo_url ?? null });
+            if ("logo_url" in patch) {
+                const logo = { restaurantId: targetRestaurantId, path: patch.logo_url ?? null };
+                setStoreLogo(logo);
+                useCreationStore.getState().rememberStoreLogo(logo);
+            }
             if ("is_closed" in patch || "manual_open_until" in patch || "paused_at" in patch) {
                 setStoreOverride(current => ({
                     is_closed: current?.is_closed ?? null,
@@ -492,8 +504,10 @@ export default function PainelLayout({
         : hasManualClosure ? LucideDoorClosed
         : storeStatus === "open" ? LucideDoorOpen : LucideClock;
 
-    const storeLogoUrl = storeLogo?.restaurantId === targetRestaurantId && storeLogo?.path
-        ? supabase.storage.from("restaurant-logos").getPublicUrl(storeLogo.path).data.publicUrl
+    const currentStoreLogo = storeLogo?.restaurantId === targetRestaurantId ? storeLogo
+        : cachedStoreLogo?.restaurantId === targetRestaurantId ? cachedStoreLogo : null;
+    const storeLogoUrl = currentStoreLogo?.path
+        ? supabase.storage.from("restaurant-logos").getPublicUrl(currentStoreLogo.path).data.publicUrl
         : null;
     const storeStatusButton = (fullWidth: boolean) => (
         <Button
@@ -501,6 +515,7 @@ export default function PainelLayout({
             title={storeStatusLabel}
             aria-label={storeStatusLabel}
             data-store-status={storeStatus}
+            data-logo-pending={!currentStoreLogo || undefined}
             leftIcon={storeLogoUrl ? <img key={storeLogoUrl} src={storeLogoUrl} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : undefined}
             rightIcon={<PanelIcon icon={storeStatusIcon} />}
             type="button"
@@ -516,7 +531,7 @@ export default function PainelLayout({
                       : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary hover:bg-gray-100"
             }`}
         >
-            <span className={`min-w-0 whitespace-nowrap text-center ${storeLogoUrl ? "flex-1" : ""}`}>{storeStatus === "manual" ? "Fechada" : manuallyOpen ? "Aberta" : storeStatusLabel}</span>
+            <span className={`min-w-0 whitespace-nowrap text-center ${storeLogoUrl ? "flex-1" : ""}`}>{storeStatus === "paused" ? "Pausada" : storeStatus === "manual" || storeStatus === "scheduled-closed" ? "Fechada" : manuallyOpen ? "Aberta" : storeStatusLabel}</span>
         </Button>
     );
 
@@ -613,7 +628,7 @@ export default function PainelLayout({
                         }`}
                     >
                         <PanelIcon icon={storeStatusIcon} iconSize={16} className="shrink-0" />
-                        {storeStatus === "paused" ? "Loja pausada" : manuallyOpen ? "Aberta" : storeStatus === "manual"
+                        {storeStatus === "paused" ? "Pausada" : manuallyOpen ? "Aberta" : storeStatus === "manual"
                             ? "Fechada"
                             : storeStatus === "open"
                               ? "Aberta"
