@@ -5,8 +5,8 @@
     --panel-action-hover: #c43700;
     --panel-background: #f7f8fa;
     --panel-surface: #fff;
-    --panel-card-canvas: #f4f2ef;
-    --panel-card-inset: #f5f3f0;
+    --panel-card-canvas: #f5f5f5;
+    --panel-card-inset: #f5f5f5;
     --panel-soft: #f1f3f5;
     --panel-border: #e2e5e9;
     --panel-text: #1d1d1d;
@@ -25,7 +25,6 @@
 .panel-essencial :where(h1, h2, h3, p, section, article, form, fieldset) { min-width: 0; }
 .panel-essencial :where(button, input, select, textarea) { font-family: inherit; }
 .panel-essencial .panel-weight-medium:not(h1, h2, h3) { font-weight: 500; }
-.panel-essencial .panel-order .font-bold.text-lg { font-weight: 600; }
 .panel-essencial :where(h1) { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: normal; }
 .panel-essencial :where(h2) { font-size: 21px; line-height: 28px; font-weight: 700; letter-spacing: normal; }
 .panel-essencial :where(h3) { font-size: 16px; line-height: 24px; font-weight: 700; }
@@ -174,12 +173,12 @@
 .panel-essencial .panel-mobile-content [data-ui="card"]:not(.shadow-xl, [role="dialog"]) {
     box-shadow: none !important;
 }
-.panel-essencial .panel-mobile-content [data-ui="card"]:not(.panel-order, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]),
+.panel-essencial .panel-mobile-content [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]),
 .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-panel-path="/painel/tempo-e-taxa"], [data-panel-path="/painel/impressora"]) div.panel-surface-shadow.panel-radius-card.bg-white.border-gray-200:not(.relative, .cursor-pointer, .cursor-move, .border-dashed, [class*="hover:border"]) {
     border-color: transparent;
     box-shadow: none !important;
 }
-.panel-essencial .panel-mobile-content [data-ui="card"] [data-ui="card"]:not(.panel-order, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]) {
+.panel-essencial .panel-mobile-content [data-ui="card"] [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]) {
     background-color: var(--panel-card-inset);
 }
 /* Normalize legacy neutral copy to the existing text roles; leave headings, icons,
@@ -208,8 +207,17 @@
 .panel-essencial .panel-order-meta .rounded-full,
 .panel-essencial .panel-order-heading .rounded-full { font-size: 11px; line-height: 16px; padding: 3px 8px; }
 .panel-essencial .panel-order-body { padding: 14px 18px; margin-top: 0; }
-.panel-essencial .panel-order-body .text-sm { font-size: 13px; }
-.panel-essencial .panel-order-body .text-lg { font-size: 18px; line-height: 26px; font-variant-numeric: normal; }
+/* Use explicit typography roles rather than breakpoint-dependent utility overrides. */
+.panel-essencial .panel-order .panel-order-id { font-size:16px; line-height:24px; font-weight:700; color:var(--panel-text); }
+.panel-essencial .panel-order .panel-order-customer { font-size:13px; line-height:20px; font-weight:500; color:var(--panel-text); }
+.panel-essencial .panel-order .panel-order-item { font-size:14px; line-height:20px; font-weight:400; color:var(--panel-text); }
+.panel-essencial .panel-order .panel-order-quantity { font-weight:500; }
+.panel-essencial .panel-order .panel-order-price { font-weight:500; color:var(--panel-text); font-variant-numeric:tabular-nums; }
+.panel-essencial .panel-order .panel-order-detail { font-size:13px; line-height:20px; font-weight:400; color:var(--panel-muted); }
+.panel-essencial .panel-order .panel-order-more { font-size:12px; line-height:18px; font-weight:400; color:var(--panel-muted); }
+.panel-essencial .panel-order .panel-order-total { font-size:18px; line-height:26px; font-weight:700; color:var(--panel-text); font-variant-numeric:normal; }
+.panel-essencial .panel-order [data-ui="badge"] { font-weight:500; }
+.panel-essencial .panel-order :is(.panel-order-customer,.panel-order-detail) .panel-icon { color:var(--panel-muted); }
 .panel-essencial .panel-order-actions { gap: 6px; margin-top: 8px; }
 .panel-essencial .panel-order-actions > button:not(.flex-1) { padding-inline: 10px; flex-shrink: 0; }
 .panel-essencial .panel-empty { border: 1px dashed var(--panel-border); border-radius: 10px; padding: 56px 24px; white-space: normal; }
@@ -346,7 +354,9 @@
 .panel-essencial .panel-item-complements-dialog > [data-ui="modal-close"] { top:14px; }
 .panel-essencial .panel-complements input[type="checkbox"] { width:16px; height:16px; flex-shrink:0; accent-color:#d93d00; }
 .panel-essencial .panel-complements .shadow-sm { box-shadow:none; }
-.panel-essencial [data-ui="card"].panel-history-table { padding:0; }
+.panel-essencial [data-ui="card"].panel-history-table { padding:0; border:1px solid var(--panel-border); background:var(--panel-surface); }
+.panel-essencial [data-ui="table"] { border-color:var(--panel-border); background:var(--panel-surface); }
+.panel-essencial [data-ui="table"] tbody tr:has(td[colspan]):hover { background:var(--panel-surface); }
 .panel-essencial .panel-history-table [data-ui="table"] { border:0; border-radius:0; }
 /* Order actions change only the glyph color, never the button background. */
 .panel-essencial .panel-history-table .panel-history-action,

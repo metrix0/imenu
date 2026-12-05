@@ -415,7 +415,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
             {/* Header do Card */}
             <div className="panel-order-head rounded-t-xl panel-radius-top !bg-white border-b border-gray-100 panel-border-standard px-5 py-4 min-[1800px]:px-6 min-[1800px]:py-5">
                 <div className="panel-order-heading flex items-center gap-2 min-[1800px]:gap-4">
-                    <span className="shrink-0 font-bold panel-weight-medium text-gray-900 panel-text-primary text-lg panel-type-lg">
+                    <span className="panel-order-id shrink-0 font-bold text-gray-900 panel-text-primary text-lg panel-type-lg">
                         #{order.display_id || order.id.slice(0, 4)}
                     </span>
                     <OrderBadge status={cardStatus} readyOnSite={isReadyOnSite} />
@@ -443,7 +443,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                     )}
                 </div>
 
-                <div className="panel-order-customer mt-2 flex w-full min-w-0 items-center gap-3 text-sm panel-type-sm font-medium text-gray-700 min-[1800px]:text-base">
+                <div className="panel-order-customer mt-2 flex w-full min-w-0 items-center gap-3 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary min-[1800px]:text-base">
                     <span className="flex min-w-0 flex-1 items-center gap-1.5" title={order.customer_name}>
                         <PanelIcon icon={iconVariants(LucideUser, faUser)} className="shrink-0 text-gray-400" />
                         <span className="min-w-0 truncate">{order.customer_name}</span>
@@ -480,19 +480,19 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                         </div>
                     ) : null}
                     {itemsToShow.map((item, idx) => (
-                        <div key={`${order.id}-item-${idx}`} className="flex min-w-0 justify-between gap-3 text-sm panel-type-sm min-[1800px]:text-base">
+                        <div key={`${order.id}-item-${idx}`} className="panel-order-item flex min-w-0 justify-between gap-3 text-sm panel-type-sm min-[1800px]:text-base">
                             <div className="flex min-w-0 gap-2">
-                                <span className="font-bold panel-weight-medium text-gray-900 panel-text-primary">{item.quantity}x</span>
-                                <span className={`min-w-0 text-gray-700 ${item.pizza ? "break-words" : "line-clamp-1"}`}>{item.name}</span>
+                                <span className="panel-order-quantity font-medium text-gray-900 panel-text-primary">{item.quantity}x</span>
+                                <span className={`min-w-0 text-gray-900 panel-text-primary ${item.pizza ? "break-words" : "line-clamp-1"}`}>{item.name}</span>
                             </div>
-                            <span className="text-gray-500 panel-text-secondary whitespace-nowrap">{fmtMoney(item.price_cents * item.quantity)}</span>
+                            <span className="panel-order-price font-medium text-gray-900 panel-text-primary whitespace-nowrap">{fmtMoney(item.price_cents * item.quantity)}</span>
                         </div>
                     ))}
                     
                     {/* Indicador de mais itens */}
                     {remainingItems > 0 && (
                         <div 
-                            className="text-xs panel-type-xs text-gray-500 panel-text-secondary italic mt-1 "
+                            className="panel-order-more text-xs panel-type-xs text-gray-500 panel-text-secondary mt-1 "
                             
                         >
                             ...e mais {remainingItems} item(s). 
@@ -505,7 +505,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
 
                     {/* Dados de Entrega e Totais */}
                     <div className="text-sm panel-type-sm space-y-1 min-[1800px]:space-y-2">
-                        <div className="flex min-w-0 items-center gap-2 text-gray-600 panel-text-secondary font-medium">
+                        <div className="panel-order-detail flex min-w-0 items-center gap-2 text-gray-600 panel-text-secondary">
                             <PanelIcon icon={isTableOrder ? iconVariants(LucideArmchair, faChair) : isCounterOrder ? iconVariants(LucideStore, faStore) : isPickup ? iconVariants(LucideShoppingBag, faBagShopping) : iconVariants(LucideMapPin, faMapMarkerAlt)} className="shrink-0 text-gray-400" />
                             <span
                                 className="min-w-0 truncate"
@@ -515,12 +515,12 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                             </span>
                         </div>
                         {!isReadyOnSite && (
-                            <div className="flex justify-between text-gray-500 panel-text-secondary pt-2 min-[1800px]:text-base">
+                            <div className="panel-order-detail flex justify-between text-gray-500 panel-text-secondary pt-2 min-[1800px]:text-base">
                                 <span>Taxa de Entrega</span>
                                 <span>{fmtMoney(order.delivery_cents)}</span>
                             </div>
                         )}
-                        <div className="flex justify-between font-bold panel-weight-medium text-lg panel-type-lg min-[1800px]:text-xl text-gray-900 panel-text-primary">
+                        <div className="panel-order-total flex justify-between font-bold text-lg panel-type-lg min-[1800px]:text-xl text-gray-900 panel-text-primary">
                             <span>Total</span>
                             <span>{fmtMoney(order.total_cents)}</span>
                         </div>
