@@ -199,7 +199,7 @@ export default function UIShowcase() {
             </ComponentBlock>
 
             <ComponentBlock title="Badge">
-                {(["default", "pill", "page"] as const).map(mode => <div key={mode} className="space-y-2"><p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">{mode}</p><div className="flex flex-wrap items-center gap-3">{badgeVariants.map(variant => <Badge key={variant} mode={mode} variant={variant}>{variant}</Badge>)}</div></div>)}
+                {(["default", "pill"] as const).map(mode => <div key={mode} className="space-y-2"><p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">{mode}</p><div className="flex flex-wrap items-center gap-3">{badgeVariants.map(variant => <Badge key={variant} mode={mode} variant={variant}>{variant}</Badge>)}</div></div>)}
                 <div className="flex flex-wrap items-center gap-3"><Badge preset="plusIncluded" /><Badge preset="featureAvailable" /></div>
             </ComponentBlock>
             <ComponentBlock title="RecommendedBadge"><div className="flex flex-wrap items-center gap-3"><RecommendedBadge /><RecommendedBadge infoText="Opção recomendada" /></div></ComponentBlock>

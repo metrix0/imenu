@@ -16,7 +16,7 @@ export type BadgeVariant =
     | "orange"
     | "purple";
 
-export type BadgeMode = "default" | "pill" | "page";
+export type BadgeMode = "default" | "pill";
 
 type BadgeProps = React.HTMLAttributes<HTMLSpanElement> & {
     preset?: keyof typeof presets;
@@ -41,7 +41,6 @@ const modes: Record<BadgeMode, string> = {
     default:
         "inline-flex shrink-0 items-center align-middle rounded-full px-2 py-1 !text-[11px] leading-none font-semibold panel-weight-medium",
     pill: "inline-flex shrink-0 items-center justify-center align-middle rounded-full px-1.5 pt-[3px] pb-px !text-[9px] leading-none font-semibold panel-weight-medium tracking-wide",
-    page: "inline-flex shrink-0 items-center gap-1.5 align-middle rounded-md panel-control-radius px-2.5 py-1.5 !text-[12px] leading-none font-medium",
 };
 
 const presetBase = "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs panel-type-xs font-medium";
