@@ -130,8 +130,9 @@
 .panel-essencial .panel-sidebar-logo img { object-fit: contain; }
 .panel-essencial .panel-sidebar-mark { width: 32px; height: auto; max-height: 24px; object-fit: contain; position: absolute; transition: opacity 150ms; }
 .panel-essencial .panel-sidebar-status { padding: 4px 10px 8px; width: 100%; height: 52px; flex-shrink: 0; margin-top: 0; overflow: hidden; }
-.panel-essencial .panel-sidebar-status .panel-store-status { height: 40px; padding: 4px 8px; }
+.panel-essencial .panel-sidebar-status .panel-store-status { height: 40px; }
 .panel-essencial .panel-store-status > span { min-width: 0; max-width: 100%; }
+.panel-essencial .panel-store-status:has(> span > [data-ui="icon-slot"] > img) { padding-left: 3px; }
 .panel-essencial .panel-store-status > span:has(> [data-ui="icon-slot"] > img) { width: 100%; }
 .panel-essencial .panel-sidebar-status > div { margin-top: 0; }
 .panel-essencial .panel-sidebar-toggle {
@@ -175,7 +176,7 @@
 .panel-essencial .panel-nav-link[aria-current="page"] { background: var(--panel-tint); color: var(--panel-accent-text); }
 .panel-essencial .panel-sidebar .panel-nav-link { justify-content: flex-start; overflow: hidden; }
 .panel-essencial .panel-mobile-header { border-color: var(--panel-border); background: var(--panel-surface); }
-.panel-essencial .panel-store-status { border-radius: 8px; font-size: 12px; padding: 7px 10px; }
+.panel-essencial .panel-store-status { border-radius: 9999px; font-size: 12px; padding: 3px 12px; }
 
 /* Flat cards retain a single subtle outline; contrasting surfaces replace internal order dividers. */
 .panel-essencial .panel-mobile-content [data-ui="card"]:not(.shadow-xl, [role="dialog"]) {
