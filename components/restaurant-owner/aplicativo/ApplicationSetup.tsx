@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
 import { faEllipsis, faEllipsisVertical, faMoon, faPlay } from "@fortawesome/free-solid-svg-icons";
-import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
@@ -606,7 +605,7 @@ export default function ApplicationSetup() {
                                     rel="noopener noreferrer"
                                     className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border panel-control-border border-green-200 bg-green-50 px-4 py-2 text-xs panel-type-xs font-semibold panel-weight-medium text-green-700 transition-colors hover:bg-green-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600"
                                 >
-                                    <PanelIcon icon={faWhatsapp} className="!h-4 !w-4" aria-hidden="true" />
+                                    <WhatsAppButtonIcon className="!h-4 !w-4" />
                                     Ainda precisa de ajuda?
                                 </a>
                             </div>
