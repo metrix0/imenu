@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import Button from "@/components/ui/Button";
 import { faFileInvoice } from "@fortawesome/free-solid-svg-icons";
 import Card from "@/components/ui/Card";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -42,16 +43,17 @@ const content = {
 } as const;
 
 export default function PanelFeatureCallout({ feature }: { feature: keyof typeof content }) {
+    const router = useRouter();
     const { icon, label, title, description, href, action } = content[feature];
     return (
-        <Card className="overflow-hidden border-brand/20 bg-brand/5">
+        <Card className="overflow-hidden !border-[#efcbb8] !shadow-none bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)]">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-start gap-4">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-white text-xl panel-type-xl text-brand panel-accent shadow-sm panel-surface-shadow">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-[#d93d00] text-xl panel-type-xl text-white">
                         <PanelIcon icon={icon} />
                     </span>
                     <div className="min-w-0 max-w-2xl">
-                        <p className="text-xs panel-type-xs font-semibold panel-weight-medium uppercase tracking-[0.16em] text-brand panel-accent">
+                        <p className="text-xs panel-type-xs font-semibold panel-weight-medium uppercase tracking-[0.12em] text-[#a82f00]">
                             {label}
                         </p>
                         <h2 className="mt-1 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-xl">
@@ -62,13 +64,14 @@ export default function PanelFeatureCallout({ feature }: { feature: keyof typeof
                         </p>
                     </div>
                 </div>
-                <Link
-                    href={href}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl panel-radius-card bg-brand panel-primary-action px-5 py-3 text-sm panel-type-sm font-semibold panel-weight-medium text-white transition hover:brightness-95"
+                <Button
+                    type="button"
+                    onClick={() => router.push(href)}
+                    className="shrink-0"
+                    rightIcon={<PanelIcon icon={LucideArrowRight} aria-hidden="true" />}
                 >
                     {action}
-                    <PanelIcon icon={LucideArrowRight} />
-                </Link>
+                </Button>
             </div>
         </Card>
     );
