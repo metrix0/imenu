@@ -59,7 +59,8 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
     const pathname = usePathname();
     const [expanded, setExpanded] = useState(true);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-    const [sectionExpansion, setSectionExpansion] = useState<Record<string, boolean>>({});
+    const [expandedSectionHref, setExpandedSectionHref] = useState<string | null>(null);
+    const sectionScrollTimerRef = useRef<number | null>(null);
     const [activeSection, setActiveSection] = useState("");
     const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -75,6 +76,11 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
     const activeItem = menuItems.find(item => item.type !== "divider" && isItemActive(item));
     const sectionIds = activeItem?.type !== "divider" ? activeItem?.sections?.map(section => section.id).join(" ") || "" : "";
 
+    const activeSectionHref = activeItem?.type !== "divider" ? activeItem?.href : undefined;
+    useEffect(() => {
+        setExpandedSectionHref(previous => previous === activeSectionHref ? previous : null);
+    }, [activeSectionHref]);
+
     // Only pages with registered sections need scroll tracking.
     useEffect(() => {
         if (!sectionIds) return;
@@ -82,6 +88,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
         let frame = 0;
         const update = () => {
             frame = 0;
+            if (sectionScrollTimerRef.current !== null) return;
             const targets = ids.map(id => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
             if (!targets.length) return;
             const offset = window.matchMedia("(max-width: 767px)").matches ? 100 : 48;
@@ -96,14 +103,32 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
             setActiveSection(previous => previous === current.id ? previous : current.id);
         };
         const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
+        const releaseScrollLock = () => {
+            if (sectionScrollTimerRef.current === null) return;
+            window.clearTimeout(sectionScrollTimerRef.current);
+            sectionScrollTimerRef.current = null;
+        };
+        const onScroll = () => {
+            if (sectionScrollTimerRef.current !== null) {
+                window.clearTimeout(sectionScrollTimerRef.current);
+                sectionScrollTimerRef.current = window.setTimeout(releaseScrollLock, 300);
+                return;
+            }
+            schedule();
+        };
         const observer = new ResizeObserver(schedule);
         const content = document.querySelector(".panel-mobile-content");
         if (content) observer.observe(content);
-        window.addEventListener("scroll", schedule, { passive: true });
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("wheel", releaseScrollLock, { passive: true });
+        window.addEventListener("touchstart", releaseScrollLock, { passive: true });
         window.addEventListener("resize", schedule, { passive: true });
         schedule();
         return () => {
-            window.removeEventListener("scroll", schedule);
+            window.removeEventListener("scroll", onScroll);
+            window.removeEventListener("wheel", releaseScrollLock);
+            window.removeEventListener("touchstart", releaseScrollLock);
+            releaseScrollLock();
             window.removeEventListener("resize", schedule);
             observer.disconnect();
             if (frame) window.cancelAnimationFrame(frame);
@@ -121,7 +146,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
     }, [pathname, sectionIds]);
 
     const sectionIsOpen = (item: Exclude<PanelMenuItem, { type: "divider" }>) =>
-        sectionExpansion[item.href] ?? false;
+        isItemActive(item) && expandedSectionHref === item.href;
 
     const handleMenuClick = (item: Exclude<PanelMenuItem, { type: "divider" }>, mobile: boolean, event: MouseEvent<HTMLAnchorElement>) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -130,13 +155,13 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                 event.preventDefault();
                 if (!mobile && !expanded) {
                     setExpanded(true);
-                    setSectionExpansion(previous => ({ ...previous, [item.href]: true }));
+                    setExpandedSectionHref(item.href);
                 } else {
-                    setSectionExpansion(previous => ({ ...previous, [item.href]: !sectionIsOpen(item) }));
+                    setExpandedSectionHref(previous => previous === item.href ? null : item.href);
                 }
                 return;
             }
-            setSectionExpansion(previous => ({ ...previous, [item.href]: true }));
+            setExpandedSectionHref(item.href);
         }
         if (mobile && item.openInNewTab) setMobileMenuOpen(false);
         trackPanelTabOpen(item);
@@ -147,7 +172,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
         const open = sectionIsOpen(item);
         return (
             <CollapsibleContent id={(mobile ? "mobile" : "desktop") + "-sections-" + item.href} expanded={open}>
-                <div className="ml-[33px] mr-2 my-1 border-l border-gray-200 panel-border-standard md:ml-[23px]">
+                <div className="ml-[33px] mr-2 my-1 md:ml-[23px]">
                     {item.sections.map(section => {
                         const selected = isItemActive(item) && (sectionIds.split(" ").includes(activeSection) ? activeSection : item.sections?.[0]?.id) === section.id;
                         return (
@@ -159,6 +184,11 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     if (isItemActive(item)) {
                                         event.preventDefault();
                                         window.history.replaceState(window.history.state, "", item.href + "#" + section.id);
+                                        if (sectionScrollTimerRef.current !== null) window.clearTimeout(sectionScrollTimerRef.current);
+                                        // Keep the clicked section selected while the smooth scroll is in motion.
+                                        sectionScrollTimerRef.current = window.setTimeout(() => {
+                                            sectionScrollTimerRef.current = null;
+                                        }, 1000);
                                         setActiveSection(section.id);
                                         window.requestAnimationFrame(() => document.getElementById(section.id)?.scrollIntoView({
                                             behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
@@ -168,8 +198,8 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                         trackPanelTabOpen(item);
                                     }
                                 }}
-                                className={"relative -ml-px flex min-h-9 items-center border-l-2 py-1.5 pl-3 pr-1 text-[13px] leading-5 transition-colors md:min-h-7 " + (selected ? "border-brand font-medium text-brand panel-accent" : "border-transparent text-gray-600 panel-text-secondary hover:text-gray-900")}
-                            >{section.label}</Link>
+                                className={"relative flex min-h-9 items-center gap-3 py-1.5 pr-1 text-[13px] leading-5 transition-colors md:min-h-7 " + (selected ? "font-medium text-brand panel-accent" : "text-gray-600 panel-text-secondary hover:text-gray-900")}
+                            ><span aria-hidden="true" className={"h-4 w-0.5 shrink-0 rounded-full transition-colors " + (selected ? "bg-brand" : "bg-gray-200")} />{section.label}</Link>
                         );
                     })}
                 </div>
