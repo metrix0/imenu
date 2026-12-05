@@ -98,7 +98,7 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
     const [confirmDelivery, setConfirmDelivery] = useState(false);
     const [plusSalesOpen, setPlusSalesOpen] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
-    const editor = useCollapsible({ defaultOpen: locked });
+    const editor = useCollapsible();
     const effective = withStoreAddress(value, address);
 
     const save = useCallback(async ({ file, password, ...settings }: Settings) => {
