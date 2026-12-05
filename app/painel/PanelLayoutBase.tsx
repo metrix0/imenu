@@ -529,7 +529,7 @@ export default function PainelLayout({
                             ? "Sua loja está aberta manualmente até 23h59."
                             : "Abra ou feche a loja temporariamente. A abertura manual vale até 23h59."}
                         <span className="mt-3 block [&_a]:![font-size:inherit]">
-                            Você pode abrir sua loja definindo horários <span className="whitespace-nowrap">na aba <PanelTabCard tab="horarios" inline /></span>
+                            Você pode abrir sua loja definindo horários <span className="whitespace-nowrap">na aba <PanelTabCard tab="horarios" inline variant="subtle" /></span>
                         </span>
                     </>
                 }
