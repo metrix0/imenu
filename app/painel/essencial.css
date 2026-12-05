@@ -200,7 +200,7 @@
 .panel-essencial .panel-order.border-l-purple-500 { border-left-color: #a855f7; }
 .panel-essencial .panel-order.border-l-green-500 { border-left-color: #22c55e; }
 .panel-essencial .panel-order.border-l-red-500 { border-left-color: #ef4444; }
-.panel-essencial .panel-order-head { display: flex; flex-direction: column; padding: 14px 18px; background: var(--panel-background); border: 0; }
+.panel-essencial .panel-order-head { display: flex; flex-direction: column; padding: 14px 18px; background: var(--panel-background); border: 0; border-bottom: 1px solid var(--panel-border); }
 .panel-essencial .panel-order-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .panel-essencial .panel-order-customer { order: 1; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 13px; }
 .panel-essencial .panel-order-meta { order: 2; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 6px; }

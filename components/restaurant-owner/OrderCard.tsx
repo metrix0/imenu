@@ -413,7 +413,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
     return (
         <Card className={`panel-order !p-0 overflow-hidden border-l-4 ${config.borderColor} flex flex-col h-full`}>
             {/* Header do Card */}
-            <div className="panel-order-head bg-[#f7f8fa] panel-bg-canvas px-5 py-4 min-[1800px]:px-6 min-[1800px]:py-5">
+            <div className="panel-order-head bg-[#f7f8fa] panel-bg-canvas border-b border-[#e2e5e9] px-5 py-4 min-[1800px]:px-6 min-[1800px]:py-5">
                 <div className="panel-order-heading flex items-center gap-2 min-[1800px]:gap-4">
                     <span className="panel-order-id shrink-0 font-bold text-gray-900 panel-text-primary text-lg panel-type-lg">
                         #{order.display_id || order.id.slice(0, 4)}
