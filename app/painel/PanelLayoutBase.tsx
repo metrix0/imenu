@@ -86,12 +86,14 @@ export default function PainelLayout({
     const analysisSnapshot = useSalesStore(state => state.analysisSnapshot);
     const plusSnapshot = useCreationStore(state => state.plusSnapshot);
     const cachedStoreLogo = useCreationStore(state => state.storeLogoSnapshot);
+    const cachedStoreHours = useCreationStore(state => state.storeHoursSnapshot);
     const supportButtonRef = useRef<SupportButtonRef>(null);
     const productPageViewRef = useRef<string | null>(null);
 
-    const [storeOverride, setStoreOverride] = useState<{ is_closed: string | null; manual_open_until: string | null; paused_at?: string | null } | null>(null);
+    const [loadedHoursRestaurantId, setLoadedHoursRestaurantId] = useState<string | null>(null);
+    const [localStoreOverride, setStoreOverride] = useState<{ is_closed: string | null; manual_open_until: string | null; paused_at?: string | null } | null>(null);
     const storeChangeVersion = useRef(0);
-    const [availability, setAvailability] = useState<Availability | null>(null);
+    const [localAvailability, setAvailability] = useState<Availability | null>(null);
     const [storeLogo, setStoreLogo] = useState<{ restaurantId: string; path: string | null } | null>(null);
     const [scheduleNow, setScheduleNow] = useState(() => new Date());
     const [showStoreModal, setShowStoreModal] = useState(false);
@@ -103,6 +105,11 @@ export default function PainelLayout({
 
     const base = "/painel";
     const targetRestaurantId = restaurantId || getParamRestaurantId(params);
+    const cachedHours = cachedStoreHours?.restaurantId === targetRestaurantId ? cachedStoreHours : null;
+    const localHoursKnown = !!targetRestaurantId && loadedHoursRestaurantId === targetRestaurantId;
+    const storeHoursKnown = !!cachedHours || localHoursKnown;
+    const storeOverride = cachedHours ?? (localHoursKnown ? localStoreOverride : null);
+    const availability = cachedHours ? cachedHours.availability_json : localHoursKnown ? localAvailability : null;
     const menuShortcut = savedMenuShortcut?.restaurantId === targetRestaurantId
         ? savedMenuShortcut
         : onboardingCompletion?.restaurantId === targetRestaurantId
@@ -275,6 +282,7 @@ export default function PainelLayout({
                 setStoreLogo(logo);
                 useCreationStore.getState().rememberStoreLogo(logo);
                 if (version === storeChangeVersion.current) setStoreOverride(data);
+                setLoadedHoursRestaurantId(targetRestaurantId);
                 const expiresAt = Date.parse(data.onboarding_completed_at ?? "") + MENU_SHORTCUT_DURATION;
                 const slug = useCreationStore.getState().restaurantSlug || data.url_slug;
                 setSavedMenuShortcut(data.first_time === false && slug && expiresAt > Date.now()
@@ -384,7 +392,7 @@ export default function PainelLayout({
     }, [targetRestaurantId]);
 
     const handleStoreToggle = async (action: "open" | "close" | "resume" | "unpause") => {
-        if (!targetRestaurantId || isTogglingStore) return;
+        if (!targetRestaurantId || isTogglingStore || !storeHoursKnown) return;
 
         storeChangeVersion.current += 1;
         setIsTogglingStore(true);
@@ -513,13 +521,14 @@ export default function PainelLayout({
             variant="secondary"
             title={storeStatusLabel}
             aria-label={storeStatusLabel}
-            data-store-status={storeStatus}
+            data-store-status={storeHoursKnown ? storeStatus : undefined}
+            style={{ visibility: storeHoursKnown ? undefined : 'hidden' }}
             data-logo-pending={!currentStoreLogo || undefined}
             leftIcon={storeLogoUrl ? <img key={storeLogoUrl} src={storeLogoUrl} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : undefined}
             rightIcon={<PanelIcon icon={storeStatusIcon} />}
             type="button"
             onClick={() => setShowStoreModal(true)}
-            disabled={isTogglingStore}
+            disabled={isTogglingStore || !storeHoursKnown}
             className={`panel-store-status px-2 ${
                 fullWidth ? "w-full whitespace-normal" : "whitespace-nowrap"
             } ${
@@ -616,7 +625,8 @@ export default function PainelLayout({
                     <button
                         type="button"
                         onClick={() => setShowStoreModal(true)}
-                        disabled={isTogglingStore}
+                        disabled={isTogglingStore || !storeHoursKnown}
+                        style={{ visibility: storeHoursKnown ? undefined : 'hidden' }}
                         title={storeStatusLabel}
                         className={`flex h-10 items-center gap-2 rounded-lg panel-radius-card border panel-control-border px-3 text-xs panel-type-xs font-medium ${
                             storeStatus === "paused" ? "border-yellow-300 bg-yellow-50 text-yellow-800" : storeStatus === "manual"
@@ -644,4 +654,3 @@ export default function PainelLayout({
         </OrderSoundProvider>
     );
 }
-
