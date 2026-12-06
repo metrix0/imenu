@@ -911,7 +911,7 @@ export default function ConfiguracoesPage() {
                         </div>
                     </PageSaveHeader>
 
-                    <div className="space-y-4">
+                    <PanelSection id="configuracoes-geral" label="Visão geral" hideHeading>
                         <div className={`grid gap-4 ${restaurant ? "lg:grid-cols-2" : ""}`}>
                             <Card className="space-y-4">
                                 <div className="flex min-h-7 items-center justify-between gap-3">
@@ -986,7 +986,7 @@ export default function ConfiguracoesPage() {
                                 </span>
                             </button>
                         </Card>
-                    </div>
+                    </PanelSection>
 
                     {restaurant && (
                         <SettingsSection id="modos">

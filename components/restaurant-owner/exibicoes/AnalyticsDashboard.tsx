@@ -21,6 +21,7 @@ import Pagination from "@/components/ui/Pagination";
 import Card from "@/components/ui/Card";
 import { DataTableEmptyState } from "@/components/ui/DataTable";
 import PanelSection from "@/components/ui/PanelSection";
+import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
 import ConsumerPipelineDashboard from "@/components/restaurant-owner/exibicoes/ConsumerPipelineDashboard";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import { Wallet, ShoppingBag, Receipt, CircleX, Utensils, Users } from "lucide-react";
@@ -933,6 +934,8 @@ export default function AnalyticsDashboard({
 
                 </div>
             </PanelSection>
+
+            <PanelFeatureCallout feature="vendas-ia" />
 
             <PanelSection id="analytics-cardapio" label="Cardápio" icon={Utensils}>
             <Card className="min-w-0">

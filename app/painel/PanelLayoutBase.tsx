@@ -473,6 +473,7 @@ export default function PainelLayout({
             label: "Configurações",
             icon: LucideSettings,
             href: `${base}/configuracoes`,
+            sections: [{ label: "Visão geral", id: "configuracoes-geral" }, ...(targetRestaurantId ? [{ label: "Modos", id: "modos" }] : []), { label: "Pedidos", id: "pedidos" }, { label: "Ações sensíveis", id: "conta" }],
         },
     ];
 
