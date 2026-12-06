@@ -3,6 +3,8 @@ import {
   customerSegment,
   habitDue,
   purchaseHabits,
+  purchaseHabitLabel,
+  visiblePurchaseHabits,
   readAutomationSettings,
   automationDailyShares,
   DEFAULT_AUTOMATION_DAILY_LIMIT,
@@ -75,16 +77,25 @@ describe("CRM rules", () => {
   });
   test("same weekday within twelve hours matches independently", () => {
     const orders = purchases("2026-10-02T13:00:00Z", "2026-10-09T23:00:00Z");
-    expect(purchaseHabits(orders)).toEqual([{ kind: "weekday12", weekday: "Fri", hour: 20, count: 2 }]);
-    expect(habitDue(orders, new Date("2026-10-16T21:00:00Z"))?.habit.kind).toBe("weekday12");
-    expect(habitDue(orders, new Date("2026-10-17T21:00:00Z"))).toBeNull();
+    expect(purchaseHabits(orders)).toEqual([{ kind: "weekday12", weekday: "Fri", hour: 15, count: 2 }]);
+    expect(habitDue(orders, new Date("2026-10-16T16:00:00Z"))?.habit.kind).toBe("weekday12");
+    expect(habitDue(orders, new Date("2026-10-17T16:00:00Z"))).toBeNull();
   });
   test("overlapping patterns display in priority order and send only once", () => {
     const orders = purchases("2026-10-02T19:00:00Z", "2026-10-09T23:00:00Z").map(order => ({
       ...order, products: [{ id: "a", name: "Açaí" }],
     }));
     expect(purchaseHabits(orders).map(h => h.kind)).toEqual(["time", "product", "weekday12", "weekday4"]);
-    expect(habitDue(orders, new Date("2026-10-16T21:00:00Z"))?.habit.kind).toBe("time");
+    expect(habitDue(orders, new Date("2026-10-16T19:00:00Z"))?.habit.kind).toBe("time");
+  });
+  test("natural labels use rounded window midpoint and hide identical weekday labels", () => {
+    const orders = purchases("2026-10-06T22:00:00Z", "2026-10-13T00:00:00-03:00");
+    const habits = purchaseHabits(purchases("2026-10-06T22:00:00Z", "2026-10-14T00:00:00Z"));
+    expect(habits[0].hour).toBe(20);
+    const weekly = purchaseHabits(purchases("2026-10-06T22:00:00Z", "2026-10-14T00:00:00Z"));
+    expect(visiblePurchaseHabits(weekly).map(purchaseHabitLabel)).toEqual(["Pedido às 20h", "Pedido Terça às 20h"]);
+    expect(purchaseHabitLabel({kind:"product",weekday:null,hour:20,count:2,product:" Açaí "})).toBe("Pedido Açaí");
+    expect(purchaseHabits(orders).length).toBe(0);
   });
   test("distinct dates and exact four-hour boundary are enforced in Brazil", () => {
     expect(purchaseHabits(purchases("2026-10-02T19:00:00Z", "2026-10-02T22:00:00Z"))).toEqual([]);

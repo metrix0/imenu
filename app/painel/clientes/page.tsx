@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { crmRequest } from "@/lib/api/crm";
-import { CUSTOMER_SEGMENTS, purchaseHabitLabel } from "@/lib/services/crmRules";
+import { CUSTOMER_SEGMENTS, purchaseHabitLabel, visiblePurchaseHabits } from "@/lib/services/crmRules";
 import type { CustomerRow } from "@/lib/services/crm";
 import DataTable from "@/components/ui/DataTable";
 import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
@@ -35,6 +35,8 @@ export default function ClientesPage() {
     [total, setTotal] = useState(0),
     [refreshKey, setRefreshKey] = useState(0);
   const [selected, setSelected] = useState<CustomerRow | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsRevision, setDetailsRevision] = useState(0);
   const [customerToDelete, setCustomerToDelete] = useState<CustomerRow | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
@@ -142,7 +144,11 @@ export default function ClientesPage() {
         onSort={handleSort}
         rows={rows}
         rowKey={(r) => r.phone}
-        onRowClick={setSelected}
+        onRowClick={(customer) => {
+          setSelected(customer);
+          setDetailsRevision((current) => current + 1);
+          setDetailsOpen(true);
+        }}
         emptyMessage={
           search || segment
             ? "Nenhum cliente encontrado com estes filtros."
@@ -214,7 +220,7 @@ export default function ClientesPage() {
             className: "w-[15%]",
             label: "Hábitos de consumo",
             render: (r) => {
-              const summary = r.habits.map(purchaseHabitLabel).join(" · ");
+              const summary = visiblePurchaseHabits(r.habits).map(purchaseHabitLabel).join(" · ");
               return summary
                 ? <span title={summary} className="block w-full truncate">{summary}</span>
                 : <span className="text-gray-400">—</span>;
@@ -244,13 +250,14 @@ export default function ClientesPage() {
       <PanelFeatureCallout feature="marketing" />
       {id && selected && (
         <CustomerDetailsModal
-          key={`${id}:${selected.phone}`}
+          key={`${id}:${selected.phone}:${detailsRevision}`}
+          open={detailsOpen}
           restaurantId={id}
           selected={selected}
-          onClose={() => setSelected(null)}
+          onClose={() => setDetailsOpen(false)}
           onDelete={() => {
             setCustomerToDelete(selected);
-            setSelected(null);
+            setDetailsOpen(false);
           }}
         />
       )}

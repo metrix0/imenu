@@ -211,7 +211,7 @@ function timeMatch(samples: HabitSample[], kind: "time" | "weekday12" | "weekday
         if (sample.timestamp > latest.timestamp) latest = sample;
         if (dates.size < 2) continue;
         const match: HabitMatch = {
-          habit: { kind, weekday: weekday || null, hour: Math.floor(latest.seconds / 3600), count: dates.size },
+          habit: { kind, weekday: weekday || null, hour: Math.min(23, Math.round((sorted[start].seconds + sample.seconds) / 7200)), count: dates.size },
           latest: latest.timestamp,
           spread: sample.seconds - sorted[start].seconds,
         };
@@ -257,18 +257,28 @@ export function purchaseHabits(purchases: HabitPurchase[]): PurchaseHabit[] {
   ].filter((habit): habit is PurchaseHabit => habit !== null);
 }
 const habitWeekdays: Record<string, string> = {
-  Sun: "Domingo", Mon: "Segunda-feira", Tue: "Terça-feira",
-  Wed: "Quarta-feira", Thu: "Quinta-feira", Fri: "Sexta-feira", Sat: "Sábado",
+  Sun: "Domingo", Mon: "Segunda", Tue: "Terça",
+  Wed: "Quarta", Thu: "Quinta", Fri: "Sexta", Sat: "Sábado",
 };
 export function purchaseHabitLabel(habit: PurchaseHabit): string {
   const hour = String(habit.hour).padStart(2, "0") + "h";
   const weekday = habit.weekday ? habitWeekdays[habit.weekday] || habit.weekday : "";
   switch (habit.kind) {
-    case "time": return "Horário recorrente: " + hour;
-    case "product": return "Produto recorrente: " + habit.product;
-    case "weekday12": return "Mesmo dia (12h): " + weekday + " às " + hour;
-    case "weekday4": return "Mesmo dia (4h): " + weekday + " às " + hour;
+    case "time": return "Pedido às " + hour;
+    case "product": return "Pedido " + (habit.product || "").trim();
+    case "weekday12":
+    case "weekday4": return "Pedido " + weekday + " às " + hour;
   }
+}
+// The two weekday rules may describe the same visible habit.
+export function visiblePurchaseHabits(habits: PurchaseHabit[]): PurchaseHabit[] {
+  const seen = new Set<string>();
+  return habits.filter((habit) => {
+    const label = purchaseHabitLabel(habit);
+    if (seen.has(label)) return false;
+    seen.add(label);
+    return true;
+  });
 }
 export function habitDue(purchases: HabitPurchase[], now = new Date()): { identity: string; habit: PurchaseHabit } | null {
   const upcoming = habitLocalTime(new Date(now.getTime() + 2 * 3600000));

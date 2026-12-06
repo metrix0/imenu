@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { crmRequest } from "@/lib/api/crm";
-import { normalizeCustomerPhone, purchaseHabitLabel, type PurchaseHabit } from "@/lib/services/crmRules";
+import { normalizeCustomerPhone, purchaseHabitLabel, visiblePurchaseHabits, type PurchaseHabit } from "@/lib/services/crmRules";
 import type { CustomerRow } from "@/lib/services/crm";
 import DataTable from "@/components/ui/DataTable";
 import Pagination from "@/components/ui/Pagination";
@@ -46,8 +46,9 @@ const statuses: Record<string, string> = {
   done: "Concluído",
 };
 
-export default function CustomerDetailsModal({ restaurantId, selected, onClose, onDelete }: {
+export default function CustomerDetailsModal({ restaurantId, selected, open, onClose, onDelete }: {
   restaurantId: string;
+  open: boolean;
   selected: CustomerSelection;
   onClose: () => void;
   onDelete?: () => void;
@@ -64,6 +65,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
       : null
   );
   useEffect(() => {
+    if (!open) return;
     setDetailsError("");
     if (!phone) {
       setDetailsError("Número de WhatsApp inválido.");
@@ -81,11 +83,11 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
       .catch(e => { if (!controller.signal.aborted) setDetailsError(e.message); })
       .finally(() => { if (!controller.signal.aborted) setDetailsLoading(false); });
     return () => controller.abort();
-  }, [restaurantId, phone, orderPage]);
+  }, [restaurantId, phone, orderPage, open]);
 
   return (
       <HybridModal
-        open={true}
+        open={open}
         onClose={onClose}
         height={0.85}
         contentClassName="overflow-y-auto"
@@ -98,21 +100,17 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
               <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{formatPhone(selected.phone || null)}</p>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-3 text-sm panel-type-sm">
-            <Card>
-              <p className="text-gray-500 panel-text-secondary">Pedidos</p>
-              <strong>{metrics ? metrics.order_count : "—"}</strong>
-            </Card>
-            <Card>
-              <p className="text-gray-500 panel-text-secondary">Total gasto</p>
-              <strong>{metrics ? formatPrice(metrics.spending_cents) : "—"}</strong>
-            </Card>
-            <Card>
-              <p className="text-gray-500 panel-text-secondary">Ticket médio</p>
-              <strong>
-                {metrics ? formatPrice(metrics.average_ticket_cents) : "—"}
-              </strong>
-            </Card>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            {[
+              { label: "Pedidos", value: metrics ? String(metrics.order_count) : "—" },
+              { label: "Total gasto", value: metrics ? formatPrice(metrics.spending_cents) : "—" },
+              { label: "Ticket médio", value: metrics ? formatPrice(metrics.average_ticket_cents) : "—" },
+            ].map(({ label, value }) => (
+              <Card key={label} className="min-w-0 !p-3 sm:!p-4 !shadow-none">
+                <p className="text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary">{label}</p>
+                <p className="mt-2 break-words text-lg sm:text-xl font-semibold tabular-nums tracking-tight text-gray-900 panel-text-primary">{value}</p>
+              </Card>
+            ))}
           </div>
           {detailsError ? (
             <p role="alert" className="text-sm panel-type-sm text-red-600">
@@ -124,7 +122,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
             <>
               {details.customer?.address ? (
                 <Card>
-                  <h3 className="font-semibold panel-weight-medium">Último endereço</h3>
+                  <h3 className="font-semibold panel-weight-medium tracking-normal">Último endereço</h3>
                   <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                     {details.customer.address.formatted ||
                       [
@@ -142,13 +140,13 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
                 </Card>
               ) : null}
               <div>
-                <h3 className="mb-2 font-semibold panel-weight-medium">Hábitos de consumo</h3>
+                <h3 className="mb-2 font-semibold panel-weight-medium tracking-normal">Hábitos de consumo</h3>
                 <p className="mb-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                  Padrões de horário, produto ou dia da semana em pelo menos duas datas diferentes nos últimos 90 dias.
+                  Padrões de horário, produto e dia da semana de compra dos clientes.
                 </p>
                 {details.habits.length ? (
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {details.habits.map((habit) => (
+                    {visiblePurchaseHabits(details.habits).map((habit) => (
                       <div key={habit.kind}
                         className="rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-[#f7f8fa] px-3 py-3">
                         <p className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">
@@ -165,7 +163,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
                 )}
               </div>
               <div>
-                <h3 className="mb-3 font-semibold panel-weight-medium">Produtos favoritos</h3>
+                <h3 className="mb-3 font-semibold panel-weight-medium tracking-normal">Produtos favoritos</h3>
                 <DataTable
                   rows={details.favorites.slice(favoritePage * FAVORITES_PAGE_SIZE, (favoritePage + 1) * FAVORITES_PAGE_SIZE)}
                   rowKey={(r) => r.item_id || r.name}
@@ -188,7 +186,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
                 )}
               </div>
               <div>
-                <h3 className="mb-3 font-semibold panel-weight-medium">Últimos pedidos</h3>
+                <h3 className="mb-3 font-semibold panel-weight-medium tracking-normal">Últimos pedidos</h3>
                 <DataTable
                   loading={detailsLoading}
                   rows={details.orders}
