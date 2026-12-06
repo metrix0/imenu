@@ -8,8 +8,7 @@ import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
-import Card from "@/components/ui/Card";
-import ConfigurationCard from "@/components/ui/ConfigurationCard";
+import Switch from "@/components/ui/Switch";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import AvailabilityScheduleEditor, { useAvailabilityScheduleEditor } from "./AvailabilityScheduleEditor";
@@ -119,9 +118,16 @@ export default function ManageCategoryModal({
             {isOpen && <SaveStatus status={pauseSave.status} />}
             <Modal height={680} open={isOpen} onClose={() => { if (!pauseSaving) onClose(); }}>
                 <div className="w-full space-y-5 p-6">
-                    <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                        {categoryToEdit ? "Editar categoria" : "Adicionar categoria"}
-                    </h2>
+                    <div className="flex items-center gap-3 pr-10">
+                        <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                            {categoryToEdit ? "Editar categoria" : "Adicionar categoria"}
+                        </h2>
+                        {categoryToEdit && (
+                            <Switch checked={!paused} disabled={isLoading || pauseSaving}
+                                aria-label="Categoria ativa" title={paused ? "Reativar categoria" : "Pausar categoria"}
+                                onClick={() => { setPaused(!paused); pauseSave.schedule(!paused); }} />
+                        )}
+                    </div>
 
                     <Input
                         label="Nome da categoria"
@@ -131,14 +137,6 @@ export default function ManageCategoryModal({
                         autoFocus
                     />
 
-                    {categoryToEdit && (
-                        <Card className="!p-4 !shadow-none">
-                            <ConfigurationCard embedded title="Categoria ativa" ariaLabel="Categoria ativa"
-                                description="Ao pausar, todos os produtos da categoria ficam indisponíveis."
-                                checked={!paused} disabled={isLoading || pauseSaving}
-                                onChange={checked => { setPaused(!checked); pauseSave.schedule(!checked); }} />
-                        </Card>
-                    )}
                     {pauseSave.error && <p role="alert" className="text-sm panel-type-sm text-red-600">{pauseSave.error}</p>}
                     <AvailabilityScheduleEditor editor={scheduleEditor} subject="da categoria" />
 
