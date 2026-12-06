@@ -134,7 +134,7 @@ export default function StaffPanelsPage() {
                     </Card>
                 </div>
             )}
-            {!error && <p className="mt-5 text-center text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">Os painéis dos motoboys e garçons são separados do painel principal.</p>}
+            {!error && <p className="mt-5 text-center text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">Os painéis dos motoboys e garçons são separados do painel principal. Compartilhe o link copiado com os Motoboys e Garçons, eles não terão acesso ao painel através do link.</p>}
         </div>
     );
 }
