@@ -220,6 +220,8 @@ test("locked analysis keeps the full report scrollable and overlays only its fin
   expect(html).toContain(encodeURIComponent("/logos/PlusCombinationMarkLogo_Brand.png"));
   expect(html).toContain('class="structuredContent"');
   expect(html).toContain('class="paywallCard"');
+  expect(html).toContain('class="paywallHero"');
+  expect(html).toContain('class="paywallBody"');
   expect(html).toContain('aria-label="Comparações"');
   expect(html).not.toContain('hidden="" aria-label="Comparações"');
   expect(html.indexOf('aria-label="Comparações"')).toBeLessThan(html.indexOf("Transforme oportunidades em faturamento"));

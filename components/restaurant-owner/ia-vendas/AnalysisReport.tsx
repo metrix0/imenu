@@ -246,21 +246,27 @@ export default function AnalysisReport({
   </button>);
 
   const lockedOffer = locked ? (
-            <div className={styles.paywallCard}>
-              <div className={styles.paywallImage}><Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="144px" className="object-contain object-left" /></div>
-              <h3>Transforme oportunidades em faturamento</h3>
-              <p>Veja a análise completa e descubra o potencial de vendas. Aprove as melhorias e aplique em 1 clique.</p>
-              <div className={styles.paywallAction}>
-                <div><strong>{IA_PLUS_PRICE_LABEL}</strong><span>/mês</span></div>
-                <Button onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Desbloquear com iMenu Plus</Button>
-              </div>
-              <ul className={styles.paywallBenefits}>
-                <li><PanelIcon icon={Target} iconSize={18} aria-hidden="true" />Descubra todas as oportunidades</li>
-                <li><PanelIcon icon={MessageSquare} iconSize={18} aria-hidden="true" />Converse com a IA sobre suas vendas</li>
-                <li><PanelIcon icon={Sparkles} iconSize={18} aria-hidden="true" />Aplique melhorias em 1 clique</li>
-              </ul>
-              <small>Cartão ou Pix · cancele quando quiser</small>
-            </div>
+    <div className={styles.paywallCard}>
+      <div className={styles.paywallHero}>
+        <div>
+          <div className={styles.paywallImage}><Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="112px" className="object-contain object-left" /></div>
+          <h3>Transforme oportunidades em faturamento</h3>
+          <p>Sua análise está pronta. Aprove as melhorias e aplique em 1 clique.</p>
+        </div>
+        <Image src="/images/macbook.webp" alt="" width={600} height={424} className={styles.paywallPreview} />
+      </div>
+      <div className={styles.paywallBody}>
+        <ul className={styles.paywallBenefits}>
+          <li><PanelIcon icon={Target} iconSize={18} aria-hidden="true" />Descubra todas as oportunidades</li>
+          <li><PanelIcon icon={MessageSquare} iconSize={18} aria-hidden="true" />Converse com a IA sobre suas vendas</li>
+          <li><PanelIcon icon={Sparkles} iconSize={18} aria-hidden="true" />Aplique melhorias em 1 clique</li>
+        </ul>
+        <div className={styles.paywallAction}>
+          <div><div className={styles.paywallPrice}><strong>{IA_PLUS_PRICE_LABEL}</strong><span>/mês</span></div><small>Cartão ou Pix · cancele quando quiser</small></div>
+          <Button type="button" onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Desbloquear com iMenu Plus</Button>
+        </div>
+      </div>
+    </div>
   ) : null;
 
   return (

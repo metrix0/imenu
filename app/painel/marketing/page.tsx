@@ -386,19 +386,8 @@ export default function MarketingPage() {
         <div className="absolute inset-x-0 top-10 z-10 flex justify-center px-3 sm:top-20">
           <Card className="w-full max-w-2xl overflow-hidden border panel-control-border !border-[#f3d7c7] !p-0 text-left shadow-xl">
             <div className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-7">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="relative h-9 w-40 max-w-full">
-                  <Image
-                    src="/logos/PlusCombinationMarkLogo_Brand.png"
-                    alt="iMenu Plus"
-                    fill
-                    sizes="160px"
-                    className="object-contain object-left"
-                  />
-                </div>
-                <span className="rounded-full bg-orange-50 px-3 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-brand panel-accent">
-                  Marketing pelo WhatsApp
-                </span>
+              <div className="relative h-8 w-36 max-w-full">
+                <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="144px" className="object-contain object-left" />
               </div>
               <h2 className="mt-4 text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary">
                 Venda mais para quem já conhece seu restaurante

@@ -857,31 +857,28 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         </p>
                     </div>
 
-                    <div className="grid items-stretch gap-5 lg:grid-cols-2 min-[1400px]:gap-7">
-                        <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white">
-                            <div className="border-b border-gray-100 bg-[#f7f8fa] p-5 sm:p-7">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <h3 className="relative h-9 w-36">
-                                    <Image src="/logos/CombinationMarkLogo_Brand.png" alt="iMenu" fill sizes="144px" className="object-contain object-left" />
+                    <div className="grid items-stretch gap-5 lg:grid-cols-2 lg:gap-x-5 lg:gap-y-0 min-[1400px]:gap-x-7">
+                        <article className="flex min-w-0 flex-col overflow-hidden rounded-xl lg:row-span-2 lg:grid lg:grid-rows-subgrid border border-gray-200 bg-white">
+                            <div className="border-b border-gray-100 bg-white p-5 sm:p-6">
+                            <div className="flex items-center">
+                                <h3 className="relative h-8 w-32">
+                                    <Image src="/logos/CombinationMarkLogo_Brand.png" alt="iMenu" fill sizes="128px" className="object-contain object-left" />
                                 </h3>
-                                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
-                                    Grátis para sempre
-                                </span>
                             </div>
-                            <p className="mt-4 !text-xl font-semibold !leading-snug text-gray-900 sm:!text-2xl">
+                            <p className="mt-3 !text-lg font-semibold !leading-6 text-gray-900 lg:min-h-12 sm:!text-xl">
                                 Seu cardápio digital, pedidos e gestão em um só lugar.
                             </p>
-                            <div className="mt-6 flex flex-wrap items-baseline gap-2">
-                                <strong className="text-3xl font-bold tracking-tight text-gray-900 md:text-4xl">Grátis</strong>
-                                <span className="text-xs text-gray-500">sem limites, sem taxas</span>
+                            <p className="mt-1 !text-xs !leading-4 text-gray-500">Grátis para sempre, sem limites e sem taxas</p>
+                            <div className="mt-4 flex flex-wrap items-baseline gap-2">
+                                <strong className="!text-[28px] font-bold !leading-9 tracking-tight text-gray-900">Grátis</strong>
                             </div>
-                            <Button variant="secondary" className="mt-5 w-full !min-h-11 !text-sm" onClick={() => router.push("/restaurante/registrar")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Criar meu cardápio grátis</Button>
+                            <Button variant="secondary" className="mt-4 w-full !min-h-10 !text-sm" onClick={() => router.push("/restaurante/registrar")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Criar meu cardápio grátis</Button>
                             </div>
-                            <div className="p-5 sm:p-7">
+                            <div className="p-5 sm:p-6">
                                 <p className="mb-4 text-sm font-semibold text-gray-900">Incluído no iMenu</p>
-                                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                                <ul className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                     {FREE_PLAN_FEATURES.map((title) => (
-                                        <li key={title} className="flex items-start gap-2.5 rounded-lg bg-[#f7f8fa] p-3 text-sm leading-5 text-gray-700">
+                                        <li key={title} className="flex items-start gap-2 text-sm leading-5 text-gray-700">
                                             <FontAwesomeIcon icon={icons.faCheck} aria-hidden="true" className="mt-1 shrink-0 text-brand" />
                                             <span>{title}</span>
                                         </li>
@@ -890,26 +887,24 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             </div>
                         </article>
 
-                        <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#f3c9b3] bg-white">
-                            <div className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-7">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <h3 className="relative h-9 w-40">
-                                    <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="160px" className="object-contain object-left" />
+                        <article className="flex min-w-0 flex-col overflow-hidden rounded-xl lg:row-span-2 lg:grid lg:grid-rows-subgrid border border-[#f3c9b3] bg-white">
+                            <div className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-6">
+                            <div className="flex items-center">
+                                <h3 className="relative h-8 w-32">
+                                    <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="128px" className="object-contain object-left" />
                                 </h3>
-                                <span className="rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand">
-                                    Mais faturamento
-                                </span>
                             </div>
-                            <p className="mt-4 !text-xl font-semibold !leading-snug text-gray-900 sm:!text-2xl">
-                                Restaurantes iMenu Plus vendem, em média, <strong className="font-bold text-[#c43700]"><span className="whitespace-nowrap">3 vezes</span> mais</strong>.
+                            <p className="mt-3 !text-lg font-semibold !leading-6 text-gray-900 lg:min-h-12 sm:!text-xl">
+                                Restaurantes iMenu Plus vendem <strong className="font-bold text-[#c43700]"><span className="whitespace-nowrap">3 vezes</span> mais</strong>.
                             </p>
-                            <div className="mt-6 flex items-baseline gap-2">
-                                <strong className="text-3xl font-bold tracking-tight text-gray-900 md:text-4xl">{IA_PLUS_PRICE_LABEL}</strong>
+                            <p className="mt-1 !text-xs !leading-4 text-gray-500">Comparação de médias</p>
+                            <div className="mt-4 flex items-baseline gap-2">
+                                <strong className="!text-[28px] font-bold !leading-9 tracking-tight text-gray-900">{IA_PLUS_PRICE_LABEL}</strong>
                                 <span className="text-xs text-gray-500">/mês</span>
                             </div>
-                            <Button className="mt-5 w-full !min-h-11 !text-sm" onClick={() => router.push("/painel/planos")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Quero iMenu Plus</Button>
+                            <Button className="mt-4 w-full !min-h-10 !text-sm" onClick={() => router.push("/painel/planos")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Quero iMenu Plus</Button>
                             </div>
-                            <div className="p-5 sm:p-7">
+                            <div className="p-5 sm:p-6">
                                 <p className="mb-4 text-sm font-semibold text-gray-900">
                                     Tudo do iMenu, mais:
                                 </p>
@@ -917,11 +912,11 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                     {IA_PLUS_BENEFITS.map((benefit) => {
                                         const Icon = benefit.icon;
                                         return (
-                                            <li key={benefit.title} className="flex min-w-0 items-start gap-3 rounded-[10px] border border-gray-200 p-3">
-                                                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]"><Icon size={19} strokeWidth={1.8} aria-hidden="true" /></span>
+                                            <li key={benefit.title} className="flex min-w-0 items-start gap-3 border-b border-gray-100 pb-3 last:border-b-0 last:pb-0">
+                                                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]"><Icon size={18} strokeWidth={1.8} aria-hidden="true" /></span>
                                                 <div>
                                                     <strong className="text-sm font-semibold text-gray-900">{benefit.title}</strong>
-                                                    <p className="mt-0.5 text-xs leading-5 text-gray-500">{benefit.description}</p>
+                                                    <p className="mt-0.5 !text-xs !leading-5 text-gray-500">{benefit.description}</p>
                                                 </div>
                                             </li>
                                         );
