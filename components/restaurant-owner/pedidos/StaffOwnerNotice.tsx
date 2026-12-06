@@ -15,10 +15,10 @@ export default function StaffOwnerNotice({ onCopy, copied }: { onCopy: () => Pro
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p>Você está acessando este painel pela conta do restaurante. Compartilhe o link deste painel com sua equipe, sem dar acesso à sua conta.</p>
                 <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button type="button" variant="secondary" onClick={() => void onCopy()} leftIcon={<PanelIcon icon={copied ? LucideCheck : LucideCopy} />}>
+                    <Button type="button" variant="warning" onClick={() => void onCopy()} leftIcon={<PanelIcon icon={copied ? LucideCheck : LucideCopy} />}>
                         {copied ? "Link copiado!" : "Copiar link"}
                     </Button>
-                    <Button type="button" variant="secondary" onClick={() => setDismissed(true)}>OK</Button>
+                    <Button type="button" variant="warning" onClick={() => setDismissed(true)}>OK</Button>
                 </div>
             </div>
         </WarningBox>
