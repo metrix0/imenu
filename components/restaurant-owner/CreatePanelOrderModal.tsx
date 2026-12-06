@@ -977,16 +977,7 @@ export default function CreatePanelOrderModal({
                                                 </Dropdown>
                                         </div>
 
-                                        {selectedTable ? (
-                                            <div className="rounded-xl panel-radius-card border panel-control-border border-brand/20 bg-brand/5 px-4 py-3">
-                                                <p className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                                    Pedido para {selectedTable.name}
-                                                </p>
-                                                <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                                    Sem endereço, taxa de entrega ou forma de pagamento antecipada.
-                                                </p>
-                                            </div>
-                                        ) : (
+                                        {!selectedTable && (
                                             <>
                                                 {isNewDelivery && <CheckoutDeliveryFields delivery={panelDelivery} placeholderOnlyOptional
                                                     showCalculationWarning={panelAddress.delivery_fee_cents === null && !panelDelivery.loadingCepLookup && Boolean(panelAddress.rua && panelAddress.bairro && panelAddress.numero)} />}
