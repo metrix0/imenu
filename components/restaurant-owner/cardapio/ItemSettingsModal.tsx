@@ -100,7 +100,7 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                 <section className="space-y-2">
                     <h3 className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Disponibilidade</h3>
                     <div className="grid gap-2 md:grid-cols-2">
-                        <Card className="min-w-0 !p-3 !shadow-none">
+                        <Card className="min-w-0 !p-3">
                             <ConfigurationCard embedded compact
                                 title="Disponível para delivery"
                                 ariaLabel="Disponível para delivery"
@@ -109,7 +109,7 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                                 className="text-sm panel-type-sm"
                             />
                         </Card>
-                        <Card className="min-w-0 !p-3 !shadow-none">
+                        <Card className="min-w-0 !p-3">
                             <ConfigurationCard embedded compact
                                 title="Disponível para salão"
                                 ariaLabel="Disponível para salão"

@@ -524,7 +524,7 @@ export default function MesasPage() {
                             }
                             aria-hidden={!active}
                         >
-                            <Card className="mb-6 border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                            <Card className="mb-6 border panel-control-border border-gray-200 panel-border-standard">
                                 <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_220px] md:items-center">
                                     <div>
                                         <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl panel-radius-card bg-brand/10 text-brand panel-accent">
@@ -622,7 +622,7 @@ export default function MesasPage() {
                                     return (
                                         <Card
                                             key={item.id}
-                                            className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow"
+                                            className="border panel-control-border border-gray-200 panel-border-standard"
                                         >
                                             <div className="flex items-start justify-between gap-3">
                                                 <div className="flex items-center gap-3">
@@ -797,7 +797,7 @@ function DemoQr() {
 
 function DemoTableCard({ name }: { name: string }) {
     return (
-        <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+        <Card className="border panel-control-border border-gray-200 panel-border-standard">
             <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl panel-radius-card bg-gray-100 panel-bg-soft text-brand panel-accent">
                     <PanelIcon icon={LucideArmchair} />

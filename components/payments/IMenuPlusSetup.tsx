@@ -293,8 +293,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange }
                                     titleBadge={key === "darkMenu" ? <Badge variant="neutral">Opcional</Badge> : undefined}
                                     configured={key === "nfce" && setup.values.nfce ? setup.fiscal.configured : undefined}
                                     ariaLabel={title} icon={<Icon size={18} aria-hidden="true"
-                                        className={(reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]) ? "text-brand" : "text-gray-500"} />}
-                                    className="!shadow-none" />
+                                        className={(reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]) ? "text-brand" : "text-gray-500"} />} />
                             ))}
                         </div>
                     )}

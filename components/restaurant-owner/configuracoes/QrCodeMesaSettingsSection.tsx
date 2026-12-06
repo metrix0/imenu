@@ -495,7 +495,7 @@ export default function QrCodeMesaSettingsSection({
             />
 
             {showHeader ? (
-                <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                <Card className="border panel-control-border border-gray-200 panel-border-standard">
                     <div className="mb-6">
                         <h2 className="text-xl panel-type-xl font-medium text-gray-900 panel-text-primary">
                             Sistemas iMenu

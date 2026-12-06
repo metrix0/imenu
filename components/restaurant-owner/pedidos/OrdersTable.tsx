@@ -100,7 +100,7 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
     );
 
     return (
-        <Card className="panel-history-table p-0 overflow-hidden border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+        <Card className="panel-history-table p-0 overflow-hidden border panel-control-border border-gray-200 panel-border-standard">
             <div className="md:hidden">
                 {isLoading ? (
                     <div className="p-6">

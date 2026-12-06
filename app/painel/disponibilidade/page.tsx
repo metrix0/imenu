@@ -196,7 +196,7 @@ export default function DisponibilidadePage() {
     }
 
     const orderSchedulingCard = (
-        <Card className="mt-6 border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+        <Card className="mt-6 border panel-control-border border-gray-200 panel-border-standard">
             <div className="mb-5">
                 <h2 className="text-lg panel-type-lg font-medium text-gray-900 panel-text-primary">Agendamento de pedidos</h2>
                 <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
