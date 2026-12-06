@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
-import { ArrowRight, Trophy } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { AUTO_POPUP_PRIORITY, useAutoPopup } from "@/components/common/AutoPopupProvider";
 import { ORDER_REALTIME_EVENT } from "@/components/restaurant-owner/OrderSoundProvider";
@@ -112,22 +111,15 @@ export default function OrderMilestonePlusPopup() {
 
     return (
         <Modal height={520} open={popup.open} onClose={close} showCloseButton className="max-w-[480px] [&>[data-ui=modal-close]]:!rounded-full">
-            <div className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] px-6 pb-5 pt-6 sm:px-7">
-                <div className="flex items-center gap-3 pr-7">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]">
-                        <PanelIcon icon={Trophy} iconSize={22} aria-hidden="true" />
-                    </span>
-                    <h2 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                        Parabéns pelos seus {eligible?.orders ?? MIN_COMPLETED_ORDERS} pedidos!
-                    </h2>
-                </div>
-                <div className="relative mt-5 h-8 w-32">
-                    <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="128px" className="object-contain object-left" />
-                </div>
-                <p className="mt-2 !text-[25px] font-bold !leading-[1.2] tracking-tight text-gray-900 panel-text-primary">
-                    Restaurantes iMenu Plus vendem <strong className="font-bold text-[#c43700] whitespace-nowrap">3 vezes mais</strong>.
+            <div className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] px-6 pb-5 pt-7 text-center sm:px-7">
+                <h2 className="pr-4 text-sm panel-type-sm font-medium text-[#c43700]">
+                    Parabéns pelos seus {eligible?.orders ?? MIN_COMPLETED_ORDERS} pedidos!
+                </h2>
+                <p className="mt-4 text-lg panel-type-lg font-medium text-gray-900 panel-text-primary">
+                    Restaurantes iMenu Plus vendem
+                    <strong className="mt-1 block !text-[36px] font-bold !leading-[1.15] tracking-tight text-[#c43700]">3 vezes mais</strong>
                 </p>
-                <p className="mt-2 text-[11px] leading-4 text-gray-500 panel-text-secondary">
+                <p className="mt-3 text-[11px] leading-4 text-gray-500 panel-text-secondary">
                     Comparação de médias baseada em dados reais do iMenu.
                 </p>
             </div>
