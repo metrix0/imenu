@@ -24,10 +24,10 @@ import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
 import { arePizzaFlavorsCompatible, prepareScannedPizza, type ScannedPizzaOption } from "@/lib/menu/scannedPizza";
 import { parsePizzaSettings } from "@/lib/pizza/pricing";
 import Loader from "@/components/ui/Loader";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 
 import { faImages } from "@fortawesome/free-solid-svg-icons";
-import { ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck } from "lucide-react";
+import { Images as LucideImages, ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck } from "lucide-react";
 
 type ScannedItem = {
     name: string;
@@ -935,30 +935,21 @@ function ScanModal({
                                         <Button
                                             variant="secondary"
                                             onClick={openFilePicker}
-                                        >
-                                            <span className="inline-flex items-center gap-2">
-                                                <PanelIcon icon={faImages} />
-                                                Adicionar fotos
-                                            </span>
+                                         leftIcon={<PanelIcon icon={iconVariants(LucideImages, faImages)} />}>
+                                            Adicionar fotos
                                         </Button>
                                         <Button
                                             variant="secondary"
                                             onClick={openCamera}
-                                        >
-                                            <span className="inline-flex items-center gap-2">
-                                                <PanelIcon icon={LucideCamera} />
-                                                Abrir câmera
-                                            </span>
+                                         leftIcon={<PanelIcon icon={LucideCamera} />}>
+                                            Abrir câmera
                                         </Button>
                                         {uploads.length === 0 && (
                                             <Button
                                                 variant="secondary"
                                                 onClick={() => setShowLinkField(true)}
-                                            >
-                                                <span className="inline-flex items-center gap-2">
-                                                    <PanelIcon icon={LucideLink} />
-                                                    Importar cardápio usando um Link
-                                                </span>
+                                             leftIcon={<PanelIcon icon={LucideLink} />}>
+                                                Importar cardápio usando um Link
                                             </Button>
                                         )}
                                     </div>

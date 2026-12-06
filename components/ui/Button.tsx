@@ -8,6 +8,8 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
     loading?: boolean;
     leftIcon?: React.ReactNode;
     rightIcon?: React.ReactNode;
+    /** Square panel action with an accessible name and one icon slot. */
+    iconOnly?: boolean;
 };
 
 export default function Button({
@@ -17,14 +19,15 @@ export default function Button({
                                    loading = false,
                                    leftIcon,
                                    rightIcon,
+                                   iconOnly = false,
                                    className = "",
                                    ...props
                                }: ButtonProps) {
     const content = leftIcon || rightIcon ? (
         <span className="inline-flex items-center justify-center gap-2">
-            {leftIcon && <span className="inline-flex shrink-0 items-center justify-center text-base panel-type-base leading-none">{leftIcon}</span>}
+            {leftIcon && <span data-ui="icon-slot" className="inline-flex shrink-0 items-center justify-center text-base panel-type-base leading-none">{leftIcon}</span>}
             {children}
-            {rightIcon && <span className="inline-flex shrink-0 items-center justify-center text-base panel-type-base leading-none">{rightIcon}</span>}
+            {rightIcon && <span data-ui="icon-slot" className="inline-flex shrink-0 items-center justify-center text-base panel-type-base leading-none">{rightIcon}</span>}
         </span>
     ) : children;
     const params = useParams<{ slug?: string | string[] }>();
@@ -117,13 +120,15 @@ export default function Button({
         <button
             data-ui="button"
             data-variant={variant}
+            data-icon-only={iconOnly || undefined}
+            aria-busy={loading || props["aria-busy"]}
             className={`${base} ${variants[variant]} ${effectiveClassName} ${
                 loading ? "pointer-events-none cursor-not-allowed" : "pointer-events-auto"
             }`}
             disabled={loading || props.disabled}
             {...props}
         >
-            {loading ? "Carregando..." : content}
+            {loading && !iconOnly ? "Carregando..." : content}
         </button>
     );
 }

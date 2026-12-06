@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import { Coins, Info } from "lucide-react";
 import type { aiAccess } from "@/lib/ia-vendas/access";
 import { formatAiResetAt } from "@/lib/ia-vendas/usageReset";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 type Access = Awaited<ReturnType<typeof aiAccess>>;
 type UsageRow = { label: string; short: string; percent: number; values: string[]; resetAt: string | null };
@@ -58,12 +59,12 @@ export default function AiUsage({ access, compact = false, onBuyTokens }: {
         <span className="ml-auto">{Math.floor(Math.min(100, row.percent))}%</span>
         <Tooltip text={row.values.join(" · ")} showOnClick position="top" tooltipClassName="!w-max !max-w-[min(14rem,calc(100vw-1rem))]">
           <button type="button" aria-label={`Informações de uso de ${row.label}`} className="flex size-5 cursor-help items-center justify-center rounded text-gray-500 panel-text-secondary hover:text-gray-800">
-            <Info size={13} />
+            <PanelIcon icon={Info} iconSize={13} />
           </button>
         </Tooltip>
       </div>
       <LoadingBar progress={row.percent} size="sm" label={`${row.label}: ${row.values.join(". ")}`} colorClass={row.percent >= 100 ? "bg-red-500" : "bg-brand panel-primary-action"} />
     </div>)}
-    {reached && access.plus && onBuyTokens && <Button variant="secondary" leftIcon={<Coins size={16} aria-hidden="true" />} className="w-full !min-h-9 !px-2 !py-1.5" onClick={onBuyTokens}>Recarregar créditos</Button>}
+    {reached && access.plus && onBuyTokens && <Button variant="secondary" leftIcon={<PanelIcon icon={Coins} aria-hidden="true" />} className="w-full !min-h-9 !px-2 !py-1.5" onClick={onBuyTokens}>Recarregar créditos</Button>}
   </div>;
 }

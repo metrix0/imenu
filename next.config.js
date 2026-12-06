@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Local QA worktrees share a dependency cache outside their individual roots.
+  ...(process.env.IMENU_QA_TURBOPACK_ROOT ? { turbopack: { root: process.env.IMENU_QA_TURBOPACK_ROOT } } : {}),
   // Enable standalone only for the VPS prebuilt release; leave other deployments unchanged.
   ...(process.env.IMENU_STANDALONE_BUILD === '1' ? { output: 'standalone' } : {}),
   serverExternalPackages: ['ogg-opus-decoder', 'ffmpeg-static', '@hyzyla/pdfium'],

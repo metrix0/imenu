@@ -9,6 +9,7 @@ import {
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
+import Card from "@/components/ui/Card";
 import Modal from "@/components/ui/Modal";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
@@ -167,20 +168,20 @@ export default function AddonExpiryPopup() {
             height={720}
             open={popup.open}
             onClose={close}
-            className="!max-w-[640px] !overflow-hidden"
+            className="!max-w-[680px] !overflow-hidden [&>[data-ui=modal-close]]:!rounded-full"
             bodyClassName="flex min-h-0 flex-1 flex-col !h-auto !overflow-hidden"
             showCloseButton
         >
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                <header className="bg-gradient-to-br from-[#fff1ea] to-white px-6 pb-6 pt-7 sm:px-8 sm:pt-8">
+                <header className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] px-5 pb-5 pt-6 sm:px-6">
                     {hasPlus ? (
-                        <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" width={140} height={42} className="mb-5 h-7 w-auto object-contain" />
+                        <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" width={140} height={42} className="mb-4 h-7 w-auto object-contain" />
                     ) : (
                         <div className="mb-4 flex size-10 items-center justify-center rounded-full bg-brand/10 text-brand panel-accent">
                             <PanelIcon icon={TriangleAlert} className="text-xl" aria-hidden="true" />
                         </div>
                     )}
-                    <h2 className="!pr-0 text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary">
+                    <h2 className="pr-8 text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary">
                         {single
                             ? `Seu ${notices[0]?.productName} ${expired ? "venceu" : "vence hoje"}`
                             : `${notices.length} adicionais ${expired ? "venceram" : "vencem hoje"}`}
@@ -193,7 +194,7 @@ export default function AddonExpiryPopup() {
                 </header>
 
                 {!single && (
-                    <div className="space-y-2 px-6 pt-5 sm:px-8">
+                    <div className="space-y-2 px-5 pt-5 sm:px-6">
                         {notices.map((notice) => (
                             <p key={notice.addonId} className="text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
                                 {notice.productName}
@@ -203,17 +204,19 @@ export default function AddonExpiryPopup() {
                 )}
 
                 {hasPlus && (
-                    <section className="px-6 pb-6 pt-2 sm:px-8" aria-label={expired ? "Benefícios do Plus que você perdeu" : "Benefícios do Plus que serão perdidos"}>
-                        <h3 className="mb-5 text-base panel-type-base font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                    <section className="px-5 py-5 sm:px-6" aria-label={expired ? "Benefícios do Plus que você perdeu" : "Benefícios do Plus que serão perdidos"}>
+                        <h3 className="mb-3 text-base panel-type-base font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Sem renovar, você perde:
                         </h3>
-                        <div className="grid gap-5 sm:grid-cols-2 sm:gap-7">
-                            <div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <Card className="!p-3.5 !shadow-none">
                                 <p className="mb-3 text-xs panel-type-xs font-semibold text-gray-500 panel-text-secondary">{benefits.length} Recursos principais</p>
-                                <ul className="grid gap-3 text-sm panel-type-sm leading-5 text-gray-800 panel-text-primary">
+                                <ul className="grid gap-2.5 text-sm panel-type-sm leading-5 text-gray-800 panel-text-primary">
                                     {benefits.map(({ id, title, icon: Icon }) => (
-                                        <li key={id} className="flex items-start gap-3">
-                                            <Icon size={18} strokeWidth={1.8} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
+                                        <li key={id} className="flex items-center gap-2.5">
+                                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]">
+                                                <PanelIcon icon={Icon} iconSize={18} aria-hidden="true" />
+                                            </span>
                                             <span className="min-w-0 flex-1">
                                                 {title}
                                                 {usedFeatures.includes(id) && (
@@ -223,13 +226,15 @@ export default function AddonExpiryPopup() {
                                         </li>
                                     ))}
                                 </ul>
-                            </div>
-                            <div className="border-t border-gray-200 panel-border-standard pt-4 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+                            </Card>
+                            <Card className="!bg-[#f7f8fa] !p-3.5 !shadow-none">
                                 <p className="mb-3 text-xs panel-type-xs font-semibold text-gray-500 panel-text-secondary">{bonuses.length} Bônus inclusos</p>
-                                <ul className="grid gap-3 text-sm panel-type-sm leading-5 text-gray-800 panel-text-primary">
+                                <ul className="grid gap-2.5 text-sm panel-type-sm leading-5 text-gray-800 panel-text-primary">
                                     {bonuses.map(({ id, title, icon: Icon }) => (
-                                        <li key={id} className="flex items-start gap-3">
-                                            <Icon size={18} strokeWidth={1.8} className="mt-0.5 shrink-0 text-gray-500 panel-text-secondary" aria-hidden="true" />
+                                        <li key={id} className="flex items-center gap-2.5">
+                                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-gray-500 panel-text-secondary">
+                                                <PanelIcon icon={Icon} iconSize={18} aria-hidden="true" />
+                                            </span>
                                             <span className="min-w-0 flex-1">
                                                 {title}
                                                 {usedFeatures.includes(id) && (
@@ -239,16 +244,16 @@ export default function AddonExpiryPopup() {
                                         </li>
                                     ))}
                                 </ul>
-                            </div>
+                            </Card>
                         </div>
                     </section>
                 )}
             </div>
-            <footer className="flex shrink-0 flex-col gap-3 border-t border-gray-100 panel-border-standard bg-white px-6 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-8">
+            <footer className="flex shrink-0 flex-col gap-3 border-t border-gray-200 panel-border-standard bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-6">
                 <Button type="button" variant="secondary" className="order-2 w-full sm:order-1 sm:w-auto sm:min-w-32" onClick={close}>
                     Agora não
                 </Button>
-                <Button type="button" className="order-1 w-full sm:order-2 sm:w-auto sm:min-w-56" onClick={renew} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>
+                <Button type="button" className="order-1 w-full sm:order-2 sm:w-auto sm:min-w-56" onClick={renew} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>
                     {hasPlus ? "Renovar iMenu Plus" : "Gerenciar pagamentos"}
                 </Button>
             </footer>

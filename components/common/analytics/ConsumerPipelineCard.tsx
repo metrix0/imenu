@@ -1,5 +1,6 @@
 "use client";
 
+import Card from "@/components/ui/Card";
 import type { ConsumerPipelineStep } from "@/lib/analytics/consumerPipeline";
 
 function formatCount(value: number): string {
@@ -18,11 +19,54 @@ export default function ConsumerPipelineCard({
     steps,
     postHogAvailable,
     showTrackingNotice = true,
+    layout = "default",
 }: {
     steps: ConsumerPipelineStep[];
     postHogAvailable: boolean;
     showTrackingNotice?: boolean;
+    layout?: "default" | "restaurant";
 }) {
+    if (layout === "restaurant") {
+        const journey = steps.filter(step => step.valueType !== "currency");
+        const cart = steps.find(step => step.key === "average_cart");
+        const labels: Record<string, string> = {
+            menu_viewed: "Abriram o cardápio",
+            item_viewed: "Visualizaram itens",
+            added_to_cart: "Adicionaram ao carrinho",
+            information_started: "Iniciaram o checkout",
+            address_started: "Informaram o endereço",
+            payment_started: "Chegaram ao pagamento",
+            ordered: "Pedidos criados",
+        };
+
+        return (
+            <section aria-label="Funil do consumidor" className="space-y-3">
+                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                    {journey.map((step, index) => (
+                        <Card key={step.key} className="min-w-0 !p-3 sm:!p-4">
+                            <div className="flex items-center gap-2">
+                                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-gray-100 panel-bg-soft text-xs font-semibold text-gray-600 panel-text-secondary">{index + 1}</span>
+                                <p className="text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary">{labels[step.key] || step.label}</p>
+                            </div>
+                            <p className="mt-3 text-xl sm:text-2xl font-semibold tabular-nums text-gray-900 panel-text-primary">{step.value === null ? "—" : formatCount(step.value)}</p>
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                                {!step.available || step.value === null ? "Dados indisponíveis" : step.key === "ordered" ? "Total de pedidos" : step.conversion !== null ? `${step.conversion.toLocaleString("pt-BR")}% da etapa anterior` : step.key === "menu_viewed" ? "Consumidores únicos" : "Sem taxa"}
+                            </p>
+                        </Card>
+                    ))}
+                    {cart && (
+                        <Card className="min-w-0 !p-3 sm:!p-4">
+                            <p className="text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary">Carrinho médio</p>
+                            <p className="mt-3 text-xl sm:text-2xl font-semibold tabular-nums text-gray-900 panel-text-primary">{cart.value === null ? "—" : formatCurrencyFromCents(cart.value)}</p>
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">Ao iniciar o checkout</p>
+                        </Card>
+                    )}
+                </div>
+                <p className="text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">{postHogAvailable ? "Consumidores únicos por etapa; pedidos contados à parte." : "Dados de navegação indisponíveis."}</p>
+            </section>
+        );
+    }
+
     return (
         <div className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5 shadow-sm panel-surface-shadow sm:p-6">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

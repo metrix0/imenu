@@ -52,7 +52,8 @@ jest.mock("@/lib/api/instrumentation-client", () => ({
 test("iMenu Plus stays visible in both desktop and mobile panel sidebars", () => {
     const state = jest.spyOn(React, "useState");
     // SSR skips the auth effect. Start the layout in its authenticated state.
-    for (const value of [false, null, new Date("2026-11-10T12:00:00Z"), false, false, false]) {
+    // The first seven states belong to store hours, logo and status controls.
+    for (const value of [null, null, null, null, new Date("2026-11-10T12:00:00Z"), false, false, false]) {
         state.mockImplementationOnce(() => [value, jest.fn()] as never);
     }
 

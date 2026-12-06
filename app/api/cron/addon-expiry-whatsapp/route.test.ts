@@ -3,6 +3,7 @@ import { query } from "@/lib/database/sql";
 import { checkWahaPhoneExists, sendWahaText } from "@/lib/services/wahaClient";
 import { CARD_RENEWAL_FAILURE_MESSAGE } from "@/lib/services/addonExpiryMessage";
 import { expiryUsageSql } from "@/lib/dev/plusUsage";
+import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES } from "@/lib/addons/products";
 
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn().mockResolvedValue(false) }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
@@ -97,7 +98,9 @@ it("groups Pix and canceled-card notices into one correct WhatsApp message", asy
     expect(message).not.toContain("QR Code Mesa");
     expect(message).toContain("vence amanhã");
     expect(message).toContain("A renovação via Pix ou cartão cancelado não será automática.");
-    expect(message).toContain("• Assistente IA: para Melhorar o Cardápio");
+    for (const feature of [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES]) {
+        expect(message.split("\n")).toContain(`• ${feature.title}`);
+    }
     expect(message).not.toContain("Limites ampliados do Assistente IA");
     expect(message).toContain("Atualizações de pedidos pelo WhatsApp");
     expect(message).not.toContain("termina hoje");
@@ -178,9 +181,10 @@ it("personalizes the expiry notice from the existing restaurant-scoped usage cal
     expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 1 });
     expect(query).toHaveBeenCalledWith(expiryUsageSql, ["restaurant-1", ["addon-1"]]);
     const message = (sendWahaText as jest.Mock).mock.calls[0][2];
-    expect(message).toContain("Automações de Marketing WhatsApp 🟢 *EM USO*");
-    expect(message).toContain("Vendas IA 🟢 *EM USO*");
-    expect(message).toContain("Upsells automáticos 🟢 *EM USO*");
+    const usedFeatureIds = ["marketing", "sales", "automatic_upsell"];
+    for (const feature of [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES]) {
+        expect(message.split("\n")).toContain(`• ${feature.title}${usedFeatureIds.includes(feature.id) ? " 🟢 *EM USO*" : ""}`);
+    }
     expect(message.match(/EM USO/g)).toHaveLength(3);
     expect(message).toContain("https://imenuapp.com.br/painel/planos");
     expect(query).toHaveBeenCalledWith(expect.stringContaining("SET context="), [expect.any(String), JSON.stringify({ message, sender: "support" })]);

@@ -388,6 +388,14 @@ export default function QrCodeMesaSettingsSection({
     const eligiblePromo = ((promoQr && isPromoQrDate()) || verifiedSupport) && !loading && billing !== null &&
         !plusHistory?.active && !plusHistory?.payments.some(p => p.amount_cents === getCouponPriceCents(normalizedCoupon) && (supportIssuedAt === undefined || Date.parse(p.paid_at || p.created_at) >= supportIssuedAt) && ["APPROVED", "COMPLETED", "CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(p.status.toUpperCase()));
     const appliedCoupon = eligiblePromo ? normalizedCoupon : undefined;
+    useEffect(() => {
+        if (presentation !== "plans" || loading || checkingCoupon || !billing) return;
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("plus") !== "1") return;
+        url.searchParams.delete("plus");
+        window.history.replaceState(window.history.state, "", url);
+        setIaPlusOpen(true);
+    }, [presentation, loading, checkingCoupon, billing]);
     const cancelBilling =
         billing?.addons.find((item) => item.addon.id === cancelAddonId) || null;
     const cancelAddon = cancelBilling?.addon || null;

@@ -645,13 +645,15 @@ async function landingPlanSpacing(browser) {
             await page.goto(BASE+"/#planos",{waitUntil:"networkidle2"});
             await page.waitForSelector("#planos article button");
             const rects=await page.$$eval("#planos article",cards=>cards.map(card=>{
-                const button=card.querySelector("button"),rect=button.getBoundingClientRect();
-                const footer=button.parentElement,content=footer.previousElementSibling.getBoundingClientRect();
-                return {height:rect.height,bottom:rect.bottom,gap:rect.top-content.bottom};
+                const button=card.querySelector("button");
+                const price=button?.previousElementSibling;
+                if(!button || !price) throw new Error("Expected a plan CTA immediately after its price");
+                const rect=button.getBoundingClientRect(),priceRect=price.getBoundingClientRect();
+                return {height:rect.height,bottom:rect.bottom,gap:rect.top-priceRect.bottom};
             }));
             assert.equal(rects.length,2);
             assert.ok(Math.abs(rects[0].height-rects[1].height)<1,"Both plan buttons must have the same height");
-            assert.ok(rects.every(r=>r.gap>=31),"Both plan buttons must keep at least 32px spacing");
+            assert.ok(rects.every(r=>r.gap>=11),"Both plan buttons must keep 12px spacing above the CTA");
             if(width===1280)assert.ok(Math.abs(rects[0].bottom-rects[1].bottom)<1,"Desktop plan buttons must align at the bottom");
             if(screenshotDir)await page.$("#planos").then(e=>e.screenshot({path:path.join(screenshotDir,"landing-plans-"+width+".png")}));
             console.log("PASS landing plan button spacing "+width+"px "+JSON.stringify(rects));

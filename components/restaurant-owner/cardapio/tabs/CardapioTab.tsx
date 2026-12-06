@@ -54,7 +54,7 @@ export default function CardapioTab({
         const available = window.innerWidth - 16;
         menu.style.minWidth = `${Math.min(rect.width, available)}px`;
         menu.style.maxWidth = `${available}px`;
-        const width = menu.getBoundingClientRect().width;
+        const width = menu.offsetWidth;
         const below = window.innerHeight - rect.bottom - 12;
         const above = rect.top - 12;
         const upwards = below < menu.scrollHeight && above > below;
@@ -63,6 +63,7 @@ export default function CardapioTab({
             top: upwards ? "auto" : `${rect.bottom + 6}px`,
             bottom: upwards ? `${window.innerHeight - rect.top + 6}px` : "auto",
             maxHeight: `${Math.max(44, upwards ? above : below)}px`,
+            transformOrigin: upwards ? "bottom" : "top",
         });
     }, []);
     useEffect(() => {
@@ -424,15 +425,15 @@ export default function CardapioTab({
             }}
             variant="primary"
             className={`gap-2 !border-violet-600 !bg-violet-600 hover:!border-violet-700 hover:!bg-violet-700 focus-visible:!outline-violet-600 ${className}`}
-        >
-            <PanelIcon icon={LucideSparkles} />
+         leftIcon={<PanelIcon icon={LucideSparkles} />}>
+
             Inteligência Artificial
         </Button>
     );
 
     const aiMenu = (
         <div ref={aiMenuRef} id={aiMenuId} popover="auto" onToggle={positionAIMenu} aria-label="Inteligência Artificial"
-            className="panel-essencial panel-dropdown-portal fixed inset-auto m-0 w-max overflow-x-auto overflow-y-auto overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12]">
+            className="panel-essencial panel-dropdown-portal fixed inset-auto m-0 w-max overflow-x-auto overflow-y-auto overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12] origin-top pointer-events-none scale-[0.99] opacity-0 transition-[opacity,scale,display,overlay] transition-discrete duration-200 ease-in-out open:pointer-events-auto open:scale-100 open:opacity-100 starting:open:scale-[0.99] starting:open:opacity-0 motion-reduce:transition-none">
             {[
                 { label: "Scanear cardápio", icon: LucideScanLine, onClick: () => { aiMenuRef.current?.hidePopover(); onAIScanMenu?.(true); }, disabled: false },
                 { label: "Melhorar descrições", icon: LucideFileText, onClick: () => openAssistant("Melhorar descrições dos meus produtos"), disabled: categories.length === 0 },
@@ -468,8 +469,8 @@ export default function CardapioTab({
                         variant="secondary"
                         onClick={onNewCategory}
                         className="text-brand panel-accent border-brand/20 hover:bg-brand/5"
-                    >
-                        <PanelIcon icon={LucidePlus} className="mr-2" />
+                     leftIcon={<PanelIcon icon={LucidePlus} />}>
+
                         Adicionar categoria
                     </Button>
                     {scanAction()}

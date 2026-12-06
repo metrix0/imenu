@@ -453,11 +453,9 @@ export default function ComplementosTab({
                                     variant="secondary"
                                     onClick={() => setGroupToEdit(group)}
                                     className="h-8 px-3 text-xs panel-type-xs 2xl:h-10"
-                                >
-                                    <PanelIcon
-                                        icon={LucidePencil}
-                                        className="mr-2"
-                                    />
+                                 leftIcon={<PanelIcon
+                                        icon={LucidePencil} />}>
+
                                     Editar
                                 </Button>
                                 <button

@@ -88,8 +88,8 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                         <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Configurações do item</h2>
                         <p className="mt-1 break-words text-sm panel-type-sm text-gray-500 panel-text-secondary">{item.name}</p>
                     </div>
-                    <Button variant="secondary" onClick={() => void copyLink()} className="shrink-0 gap-2 whitespace-nowrap">
-                        <PanelIcon icon={copied ? iconVariants(LucideCheck, icons.faCheck) : iconVariants(LucideLink, icons.faLink)} />
+                    <Button variant="secondary" onClick={() => void copyLink()} className="shrink-0 gap-2 whitespace-nowrap" leftIcon={<PanelIcon icon={copied ? iconVariants(LucideCheck, icons.faCheck) : iconVariants(LucideLink, icons.faLink)} />}>
+
                         {copied ? "Link copiado" : "Copiar link do item"}
                     </Button>
                     {copyError && <p role="alert" className="w-full text-sm panel-type-sm text-red-600">{copyError}</p>}

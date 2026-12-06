@@ -122,9 +122,9 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                             </div>
                         </div>
                         <div className="plans-plus-footer">
-                            <Button type="button" variant={active ? "secondary" : "primary"} onClick={stopAndLearnMore} className="plans-plus-cta">
+                            <Button type="button" variant={active ? "secondary" : "primary"} onClick={stopAndLearnMore} className="plans-plus-cta" rightIcon={<PanelIcon icon={LucideArrowRight} aria-hidden="true" />}>
                                 {props.actionLabel ?? (active ? "Conhecer meu plano" : "Quero iMenu Plus")}
-                                <PanelIcon icon={LucideArrowRight} aria-hidden="true" />
+
                             </Button>
                         </div>
                     </div>
@@ -137,7 +137,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                                 const FeatureIcon = feature.icon ?? Sparkles;
                                 return (
                                     <li key={feature.title}>
-                                        <FeatureIcon className="plans-plus-feature-icon" size={22} strokeWidth={1.9} aria-hidden="true" />
+                                        <PanelIcon icon={FeatureIcon} iconSize={22} className="plans-plus-feature-icon" aria-hidden="true" />
                                         <div>
                                             <strong>{feature.title}</strong>
                                             {feature.description && <p>{feature.description}</p>}
@@ -156,7 +156,7 @@ export default function MenuProductCard(props: MenuProductCardProps) {
                                 const BonusIcon = bonus.icon ?? Sparkles;
                                 return (
                                     <li key={bonus.title} title={bonus.description || undefined}>
-                                        <BonusIcon className="plans-plus-bonus-icon" size={21} strokeWidth={1.85} aria-hidden="true" />
+                                        <PanelIcon icon={BonusIcon} iconSize={21} className="plans-plus-bonus-icon" aria-hidden="true" />
                                         <span>{bonus.title}</span>
                                     </li>
                                 );

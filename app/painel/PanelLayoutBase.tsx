@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
-import ConfirmModal from "@/components/ui/ConfirmModal";
-import PanelTabCard from "@/components/restaurant-owner/ia-vendas/PanelTabCard";
+import Modal from "@/components/ui/Modal";
+import Button from "@/components/ui/Button";
 import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
 import Loader from "@/components/ui/Loader";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
@@ -21,7 +21,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, releasePanelHours, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
-import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, Power as LucidePower, CircleHelp as LucideCircleHelp, PauseCircle as LucidePauseCircle } from "lucide-react";
+import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, DoorClosed as LucideDoorClosed, Power as LucidePower, CircleHelp as LucideCircleHelp, CirclePause as LucideCirclePause } from "lucide-react";
 
 type ScreenWakeLockSentinel = {
     release: () => Promise<void>;
@@ -85,12 +85,16 @@ export default function PainelLayout({
     const refreshAnalysis = useSalesStore(state => state.refreshAnalysis);
     const analysisSnapshot = useSalesStore(state => state.analysisSnapshot);
     const plusSnapshot = useCreationStore(state => state.plusSnapshot);
+    const cachedStoreLogo = useCreationStore(state => state.storeLogoSnapshot);
+    const cachedStoreHours = useCreationStore(state => state.storeHoursSnapshot);
     const supportButtonRef = useRef<SupportButtonRef>(null);
     const productPageViewRef = useRef<string | null>(null);
 
-    const [storeOverride, setStoreOverride] = useState<{ is_closed: string | null; manual_open_until: string | null; paused_at?: string | null } | null>(null);
+    const [loadedHoursRestaurantId, setLoadedHoursRestaurantId] = useState<string | null>(null);
+    const [localStoreOverride, setStoreOverride] = useState<{ is_closed: string | null; manual_open_until: string | null; paused_at?: string | null } | null>(null);
     const storeChangeVersion = useRef(0);
-    const [availability, setAvailability] = useState<Availability | null>(null);
+    const [localAvailability, setAvailability] = useState<Availability | null>(null);
+    const [storeLogo, setStoreLogo] = useState<{ restaurantId: string; path: string | null } | null>(null);
     const [scheduleNow, setScheduleNow] = useState(() => new Date());
     const [showStoreModal, setShowStoreModal] = useState(false);
     const [isTogglingStore, setIsTogglingStore] = useState(false);
@@ -101,6 +105,11 @@ export default function PainelLayout({
 
     const base = "/painel";
     const targetRestaurantId = restaurantId || getParamRestaurantId(params);
+    const cachedHours = cachedStoreHours?.restaurantId === targetRestaurantId ? cachedStoreHours : null;
+    const localHoursKnown = !!targetRestaurantId && loadedHoursRestaurantId === targetRestaurantId;
+    const storeHoursKnown = !!cachedHours || localHoursKnown;
+    const storeOverride = cachedHours ?? (localHoursKnown ? localStoreOverride : null);
+    const availability = cachedHours ? cachedHours.availability_json : localHoursKnown ? localAvailability : null;
     const menuShortcut = savedMenuShortcut?.restaurantId === targetRestaurantId
         ? savedMenuShortcut
         : onboardingCompletion?.restaurantId === targetRestaurantId
@@ -269,18 +278,32 @@ export default function PainelLayout({
             void readPanelHours(targetRestaurantId, true).then(data => {
                 if (!active) return;
                 setAvailability(data.availability_json);
+                const logo = { restaurantId: targetRestaurantId, path: data.logo_url ?? null };
+                setStoreLogo(logo);
+                useCreationStore.getState().rememberStoreLogo(logo);
                 if (version === storeChangeVersion.current) setStoreOverride(data);
+                setLoadedHoursRestaurantId(targetRestaurantId);
                 const expiresAt = Date.parse(data.onboarding_completed_at ?? "") + MENU_SHORTCUT_DURATION;
                 const slug = useCreationStore.getState().restaurantSlug || data.url_slug;
                 setSavedMenuShortcut(data.first_time === false && slug && expiresAt > Date.now()
                     ? { restaurantId: targetRestaurantId, slug, expiresAt }
                     : null);
-            }).catch(() => { /* Keep last known status; a new panel mount retries. */ });
+            }).catch(() => {
+                // Failed requests must not overwrite the persisted logo.
+                if (active && useCreationStore.getState().storeLogoSnapshot?.restaurantId !== targetRestaurantId) {
+                    setStoreLogo(current => current?.restaurantId === targetRestaurantId ? current : { restaurantId: targetRestaurantId, path: null });
+                }
+            });
         };
         const changed = (event: Event) => {
             const { restaurantId: id, patch } = (event as CustomEvent<{ restaurantId: string; patch: Partial<PanelHours> }>).detail;
             if (id !== targetRestaurantId) return;
             if ("availability_json" in patch) setAvailability(patch.availability_json ?? null);
+            if ("logo_url" in patch) {
+                const logo = { restaurantId: targetRestaurantId, path: patch.logo_url ?? null };
+                setStoreLogo(logo);
+                useCreationStore.getState().rememberStoreLogo(logo);
+            }
             if ("is_closed" in patch || "manual_open_until" in patch || "paused_at" in patch) {
                 setStoreOverride(current => ({
                     is_closed: current?.is_closed ?? null,
@@ -369,7 +392,7 @@ export default function PainelLayout({
     }, [targetRestaurantId]);
 
     const handleStoreToggle = async (action: "open" | "close" | "resume" | "unpause") => {
-        if (!targetRestaurantId || isTogglingStore) return;
+        if (!targetRestaurantId || isTogglingStore || !storeHoursKnown) return;
 
         storeChangeVersion.current += 1;
         setIsTogglingStore(true);
@@ -414,40 +437,43 @@ export default function PainelLayout({
             href: `/${encodeURIComponent(menuShortcut.slug)}`,
             openInNewTab: true,
         }] : []),
-        { label: "Histórico", icon: LucidePackage, href: `${base}/historico` },
+        { label: "Histórico", icon: LucidePackage, href: `${base}/historico`, sections: [{ label: "Visão geral", id: "visao-geral" }, { label: "Fechamento caixa", id: "fechamento-caixa" }] },
         { label: "Cardápio", icon: LucideUtensils, href: cardapioHref },
         { label: "Assistente IA", icon: LucideSparkles, href: `${base}/assistente-ia` },
-        { label: "Clientes", icon: LucideUsers, href: `${base}/clientes`, isNew: true },
-        { label: "Mesas", icon: LucideArmchair, href: `${base}/mesas` },
         {
             label: "Repasses",
             icon: LucideBanknote,
             href: `${base}/repasses`,
         },
+        { type: "divider" },
+        { label: "Clientes", icon: LucideUsers, href: `${base}/clientes`, isNew: true },
         {
             label: "Analytics",
             icon: LucideChartNoAxesCombined,
             href: `${base}/analytics`,
+            sections: [{ label: "Vendas", id: "analytics-vendas" }, { label: "Cardápio", id: "analytics-cardapio" }, { label: "Clientes", id: "analytics-clientes" }],
         },
+        { label: "Vendas IA", icon: LucideRocket, href: `${base}/vendas-ia`, notification: finishedAnalysisAt && showNewAnalysisDot ? "PRONTO" : undefined, notificationTitle: "Vendas IA — análise pronta" },
+        { label: "Marketing", icon: LucideMegaphone, href: `${base}/marketing`, isNew: true },
         { type: "divider" },
         { label: "Loja", icon: LucideStore, href: `${base}/loja` },
-        { label: "Vendas IA", icon: LucideRocket, href: `${base}/vendas-ia`, notification: finishedAnalysisAt && showNewAnalysisDot ? "PRONTO" : undefined, notificationTitle: "Vendas IA — análise pronta" },
-        { label: "Promoções", icon: LucidePercent, href: `${base}/promocoes` },
-        { label: "Marketing", icon: LucideMegaphone, href: `${base}/marketing`, isNew: true },
         { label: "Horários", icon: LucideClock, href: `${base}/disponibilidade` },
         { label: "Taxa e Tempo", icon: LucideTruck, href: `${base}/tempo-e-taxa` },
-        { label: "Motoboy e Garçom", icon: MotorRacingHelmet, href: `${base}/motoboy-garcom` },
+        { label: "Mesas", icon: LucideArmchair, href: `${base}/mesas` },
+        { label: "Promoções", icon: LucidePercent, href: `${base}/promocoes` },
         { label: "Fidelidade", icon: LucideGift, href: `${base}/fidelidade` },
+        { label: "Motoboy e Garçom", icon: MotorRacingHelmet, href: `${base}/motoboy-garcom` },
         { type: "divider" },
         { label: "Aplicativo", icon: LucideSmartphone, href: `${base}/aplicativo` },
         { label: "Robô WhatsApp", icon: LucideBot, href: `${base}/robo-whatsapp` },
         { label: "Impressora", icon: LucidePrinter, href: `${base}/impressora` },
         { label: "Integrações", icon: LucidePuzzle, href: `${base}/integracoes` },
-        { label: "iMenu Plus", icon: LucideCrown, href: `${base}/planos`, isNew: true },
+        { label: "iMenu Plus", icon: LucideCrown, href: `${base}/planos`, pill: "PLUS" },
         {
             label: "Configurações",
             icon: LucideSettings,
             href: `${base}/configuracoes`,
+            sections: [{ label: "Visão geral", id: "configuracoes-geral" }, ...(targetRestaurantId ? [{ label: "Modos", id: "modos" }] : []), { label: "Pedidos", id: "pedidos" }],
         },
     ];
 
@@ -480,16 +506,32 @@ export default function PainelLayout({
         : isStoreOpenBySchedule(availability, scheduleNow) ? "open" : "scheduled-closed";
     const hasManualClosure = storeStatus === "manual";
     const canResumeSchedule = manuallyOpen || hasManualClosure;
-    const storeStatusLabel = storeStatus === "paused" ? "Loja pausada" : manuallyOpen ? "Aberta manualmente"
-        : storeStatus === "manual" ? "Fechada manualmente"
-        : storeStatus === "open" ? "Loja aberta" : "Loja fechada";
+    const storeStatusLabel = storeStatus === "paused" ? "Pausado" : manuallyOpen ? "Aberto manualmente"
+        : storeStatus === "manual" ? "Fechado manualmente"
+        : storeStatus === "open" ? "Aberto" : "Fechado";
+    const storeStatusIcon = storeStatus === "paused" ? LucideCirclePause
+        : hasManualClosure ? LucideDoorClosed
+        : storeStatus === "open" ? LucideDoorOpen : LucideClock;
 
+    const currentStoreLogo = storeLogo?.restaurantId === targetRestaurantId ? storeLogo
+        : cachedStoreLogo?.restaurantId === targetRestaurantId ? cachedStoreLogo : null;
+    const storeLogoUrl = currentStoreLogo?.path
+        ? supabase.storage.from("restaurant-logos").getPublicUrl(currentStoreLogo.path).data.publicUrl
+        : null;
     const storeStatusButton = (fullWidth: boolean) => (
-        <button
+        <Button
+            variant="secondary"
+            title={storeStatusLabel}
+            aria-label={storeStatusLabel}
+            data-store-status={storeHoursKnown ? storeStatus : undefined}
+            style={{ visibility: storeHoursKnown ? undefined : 'hidden' }}
+            data-logo-pending={!currentStoreLogo || undefined}
+            leftIcon={storeLogoUrl ? <img key={storeLogoUrl} src={storeLogoUrl} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : undefined}
+            rightIcon={<PanelIcon icon={storeStatusIcon} />}
             type="button"
             onClick={() => setShowStoreModal(true)}
-            disabled={isTogglingStore}
-            className={`panel-store-status flex cursor-pointer items-center justify-center gap-2 rounded-lg panel-radius-card border panel-control-border px-3 py-2 text-sm panel-type-sm font-medium transition-colors ${
+            disabled={isTogglingStore || !storeHoursKnown}
+            className={`panel-store-status px-2 ${
                 fullWidth ? "w-full whitespace-normal" : "whitespace-nowrap"
             } ${
                 storeStatus === "paused" ? "border-yellow-300 bg-yellow-50 text-yellow-800 hover:bg-yellow-100" : storeStatus === "manual"
@@ -499,46 +541,79 @@ export default function PainelLayout({
                       : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary hover:bg-gray-100"
             }`}
         >
-            <PanelIcon
-                icon={
-                    storeStatus === "paused" ? LucidePauseCircle : storeStatus === "manual"
-                        ? LucideDoorOpen
-                        : storeStatus === "open"
-                          ? LucidePower
-                          : LucideClock
-                }
-            />
-            {storeStatusLabel}
-        </button>
+            <span className={`min-w-0 whitespace-nowrap text-center ${storeLogoUrl ? "flex-1" : ""}`}>{storeStatus === "paused" ? "Pausado" : storeStatus === "manual" || storeStatus === "scheduled-closed" ? "Fechado" : manuallyOpen ? "Aberto" : storeStatusLabel}</span>
+        </Button>
     );
 
     return (
         <OrderSoundProvider>
             <OrderMilestonePlusPopup />
-            <ConfirmModal
+            <Modal
                 open={showStoreModal}
                 onClose={() => { if (!isTogglingStore) setShowStoreModal(false); }}
-                onConfirm={() => void handleStoreToggle(storeStatus === "paused" ? "unpause" : hasManualClosure ? "open" : "close")}
-                title={storeStatus === "paused" ? "Reativar conta?" : "Horário da loja hoje"}
-                description={storeStatus === "paused" ? "Seu cardápio voltará a ficar disponível e os recursos que estavam ativos serão retomados." :
-                    <>
-                        {manuallyOpen
-                            ? "Sua loja está aberta manualmente até 23h59."
-                            : "Abra ou feche a loja temporariamente. A abertura manual vale até 23h59."}
-                        <span className="mt-3 block [&_a]:![font-size:inherit]">
-                            Você pode abrir sua loja definindo horários <span className="whitespace-nowrap">na aba <PanelTabCard tab="horarios" inline /></span>
-                        </span>
-                    </>
-                }
-                confirmLabel={storeStatus === "paused" ? "Reativar conta" : hasManualClosure ? "Abrir loja hoje" : "Fechar loja hoje"}
-                variant="neutral"
-                confirmTone={storeStatus === "paused" || hasManualClosure ? "success" : "danger"}
-                inlineActions
-                extraAction={storeStatus === "paused" ? undefined : canResumeSchedule
-                    ? { label: "Voltar aos horários cadastrados", onClick: () => void handleStoreToggle("resume") }
-                    : { label: "Abrir loja hoje", onClick: () => void handleStoreToggle("open"), tone: "success" }}
-                isLoading={isTogglingStore}
-            />
+                height={420}
+                className="max-w-[440px]"
+            >
+                <div className="p-4 sm:p-6">
+                    <h3 className="mb-4 pr-9 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Status da loja</h3>
+                    <div className={`flex items-center gap-3 rounded-[10px] border p-4 ${
+                        storeStatus === "paused" ? "border-yellow-200 bg-yellow-50 text-yellow-800"
+                        : storeStatus === "open" ? "border-green-200 bg-green-50 text-green-700"
+                        : hasManualClosure ? "border-red-200 bg-red-50 text-red-700"
+                        : "border-gray-200 bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary"
+                    }`}>
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-current/10">
+                            <PanelIcon icon={storeStatusIcon} iconSize={24} />
+                        </div>
+                        <div className="min-w-0">
+                            <h4 className="text-base panel-type-base font-bold panel-weight-medium">{storeStatusLabel}</h4>
+                            <p className="mt-1 text-sm panel-type-sm">
+                                {storeStatus === "paused" ? "Seu cardápio está indisponível enquanto a conta estiver pausada."
+                                    : manuallyOpen ? "Aberto até 23h59, fora dos horários cadastrados."
+                                    : hasManualClosure ? "Fechado temporariamente, ignorando os horários cadastrados."
+                                    : storeStatus === "open" ? "Aberto conforme os horários cadastrados."
+                                    : "Fora dos horários de funcionamento cadastrados."}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="mt-5 flex flex-col gap-2" aria-busy={isTogglingStore}>
+                        <Button
+                            type="button"
+                            variant="primary"
+                            disabled={isTogglingStore}
+                            leftIcon={<PanelIcon icon={storeStatus === "paused" ? LucidePower : storeStatus === "open" ? LucideDoorClosed : LucideDoorOpen} />}
+                            onClick={() => void handleStoreToggle(storeStatus === "paused" ? "unpause" : storeStatus === "open" ? "close" : "open")}
+                            className={storeStatus === "open"
+                                ? "w-full border-red-700 bg-red-700 hover:border-red-800 hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-red-700"
+                                : "w-full border-green-700 bg-green-700 hover:border-green-800 hover:bg-green-800 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-green-700"}
+                        >
+                            {isTogglingStore ? "Atualizando..." : storeStatus === "paused" ? "Reativar conta" : storeStatus === "open" ? "Fechar loja hoje" : "Abrir loja hoje"}
+                        </Button>
+                        {storeStatus !== "paused" && (
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={isTogglingStore}
+                                leftIcon={<PanelIcon icon={canResumeSchedule ? LucideClock : storeStatus === "open" ? LucideDoorOpen : LucideDoorClosed} />}
+                                onClick={() => void handleStoreToggle(canResumeSchedule ? "resume" : storeStatus === "open" ? "open" : "close")}
+                                className="w-full"
+                            >
+                                {canResumeSchedule ? "Voltar aos horários cadastrados" : storeStatus === "open" ? "Manter aberto até 23h59" : "Manter fechado hoje"}
+                            </Button>
+                        )}
+                    </div>
+                    <div className="mt-4 flex items-center justify-end gap-3">
+                        {storeStatus !== "paused" && (
+                            <p className="flex-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                                Altere os horários da loja{" "}
+                                <a href="/painel/disponibilidade" target="_blank" rel="noopener noreferrer" className="font-medium text-brand panel-accent hover:underline">clicando aqui.</a>
+                            </p>
+                        )}
+                        <Button type="button" variant="secondary" className="shrink-0" disabled={isTogglingStore} onClick={() => setShowStoreModal(false)}>Cancelar</Button>
+                    </div>
+                </div>
+            </Modal>
 
             <PanelNavigation
                 base={base}
@@ -548,31 +623,12 @@ export default function PainelLayout({
                 hasPlus={plusSnapshot?.restaurantId === targetRestaurantId && plusSnapshot?.active === true}
                 footerAction={{ label: "Ajuda", icon: LucideCircleHelp, onClick: () => supportButtonRef.current?.open() }}
                 status={storeStatusButton(true)}
-                collapsedStatus={
-                            <div
-                                className="mt-2 flex h-[30px] items-center justify-center"
-                                title={storeStatusLabel}
-                            >
-                                <div
-                                    className={`relative h-3 w-3 rounded-full ${
-                                        storeStatus === "paused" ? "bg-yellow-500" : storeStatus === "manual"
-                                            ? "bg-red-500"
-                                            : storeStatus === "open"
-                                              ? "bg-green-500"
-                                              : "bg-gray-400"
-                                    }`}
-                                >
-                                    {storeStatus === "open" && (
-                                        <div className="absolute inset-0 animate-[pulseHalo_2s_infinite] rounded-full bg-green-500" />
-                                    )}
-                                </div>
-                            </div>
-                }
                 headerAction={
                     <button
                         type="button"
                         onClick={() => setShowStoreModal(true)}
-                        disabled={isTogglingStore}
+                        disabled={isTogglingStore || !storeHoursKnown}
+                        style={{ visibility: storeHoursKnown ? undefined : 'hidden' }}
                         title={storeStatusLabel}
                         className={`flex h-10 items-center gap-2 rounded-lg panel-radius-card border panel-control-border px-3 text-xs panel-type-xs font-medium ${
                             storeStatus === "paused" ? "border-yellow-300 bg-yellow-50 text-yellow-800" : storeStatus === "manual"
@@ -582,20 +638,12 @@ export default function PainelLayout({
                                   : "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary"
                         }`}
                     >
-                        <span
-                            className={`h-2.5 w-2.5 rounded-full ${
-                                storeStatus === "paused" ? "bg-yellow-500" : storeStatus === "manual"
-                                    ? "bg-red-500"
-                                    : storeStatus === "open"
-                                      ? "bg-green-500"
-                                      : "bg-gray-400"
-                            }`}
-                        />
-                        {storeStatus === "paused" ? "Loja pausada" : manuallyOpen ? storeStatusLabel : storeStatus === "manual"
-                            ? "Manual"
+                        <PanelIcon icon={storeStatusIcon} iconSize={16} className="shrink-0" />
+                        {storeStatus === "paused" ? "Pausado" : manuallyOpen ? "Aberto" : storeStatus === "manual"
+                            ? "Fechado"
                             : storeStatus === "open"
-                              ? "Aberta"
-                              : "Fechada"}
+                              ? "Aberto"
+                              : "Fechado"}
                     </button>
                 }
                 overlay={
@@ -608,4 +656,3 @@ export default function PainelLayout({
         </OrderSoundProvider>
     );
 }
-

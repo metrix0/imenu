@@ -12,6 +12,7 @@ import Loader from "@/components/ui/Loader";
 import Modal from "@/components/ui/Modal";
 import Pagination from "@/components/ui/Pagination";
 import Toast from "@/components/ui/Toast";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 export type CashOrder = {
     id: string;
@@ -153,8 +154,8 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
                 <div className="flex flex-wrap items-center gap-2">
                     <Button type="button" variant="secondary" disabled={balance === null}
                         onClick={() => { setAmount(""); setSubmitError(""); setMovementType("withdrawal"); setMovementOpen(true); }}
-                        className="gap-2">
-                        <ArrowLeftRight size={16} aria-hidden="true" />
+                        className="gap-2" leftIcon={<PanelIcon icon={ArrowLeftRight} aria-hidden="true" />}>
+
                         Registrar movimentação de caixa
                     </Button>
                     {dateControls}

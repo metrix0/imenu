@@ -138,8 +138,8 @@ export default function UpdateEmailPage() {
                                 type="button"
                                 className="w-full"
                                 onClick={() => router.push("/painel/configuracoes")}
-                            >
-                                <PanelIcon icon={LucideArrowLeft} className="mr-2" /> Voltar
+                             leftIcon={<PanelIcon icon={LucideArrowLeft} />}>
+                                 Voltar
                             </Button>
                         </div>
                     </form>

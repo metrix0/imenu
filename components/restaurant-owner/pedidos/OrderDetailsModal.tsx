@@ -4,7 +4,6 @@ import { cardAtDeliveryLabel, isCardAtDeliveryMethod } from "@/lib/payments/deli
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { faTimes, faBan } from "@fortawesome/free-solid-svg-icons";
 
 import Modal from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -15,7 +14,7 @@ import type { AppliedPromotion } from "@/lib/promotions/automatic";
 import { Order } from "./OrdersTable"; 
 import { withCashChangeAmount } from "./cashChange";
 import OrderBadge from "./OrderBadge";
-import { Check as LucideCheck, Bike as LucideBike, Clock as LucideClock, User as LucideUser, Phone as LucidePhone, Armchair as LucideArmchair, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, CalendarDays as LucideCalendarDays, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
+import { Ban as LucideBan, Check as LucideCheck, Bike as LucideBike, Clock as LucideClock, User as LucideUser, Phone as LucidePhone, Armchair as LucideArmchair, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, CalendarDays as LucideCalendarDays, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
 
 interface OrderDetailsModalProps {
     fiscalSection?: React.ReactNode;
@@ -269,8 +268,8 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
             isPaidOnlinePix
         ) {
             return (
-                <Button variant="primary" onClick={() => handleStatusUpdate("preparing")}>
-                    <PanelIcon icon={LucideCheck} className="mr-2" /> Aceitar Pedido
+                <Button variant="primary" onClick={() => handleStatusUpdate("preparing")} leftIcon={<PanelIcon icon={LucideCheck} />}>
+                     Aceitar Pedido
                 </Button>
             );
         }
@@ -278,18 +277,18 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
         switch (details.status) {
             case "preparing":
                 return isReadyOnSite ? (
-                    <Button variant="primary" className="bg-green-600 hover:bg-green-700 border-green-600" onClick={() => handleStatusUpdate("delivering")}>
-                        <PanelIcon icon={LucideCheck} className="mr-2" /> Pronto
+                    <Button variant="primary" className="bg-green-600 hover:bg-green-700 border-green-600" onClick={() => handleStatusUpdate("delivering")} leftIcon={<PanelIcon icon={LucideCheck} />}>
+                         Pronto
                     </Button>
                 ) : (
-                    <Button variant="primary" onClick={() => handleStatusUpdate("delivering")}>
-                        <PanelIcon icon={LucideBike} className="mr-2" /> Saiu para Entrega
+                    <Button variant="primary" onClick={() => handleStatusUpdate("delivering")} leftIcon={<PanelIcon icon={LucideBike} />}>
+                         Saiu para Entrega
                     </Button>
                 );
             case "delivering":
                 return (
-                    <Button variant="primary" className="bg-green-600 hover:bg-green-700 border-green-600" onClick={() => handleStatusUpdate("done")}>
-                        <PanelIcon icon={LucideCheck} className="mr-2" /> {isCounterOrder ? "Concluir Pedido" : isPickup ? "Entregue" : "Concluir Pedido"}
+                    <Button variant="primary" className="bg-green-600 hover:bg-green-700 border-green-600" onClick={() => handleStatusUpdate("done")} leftIcon={<PanelIcon icon={LucideCheck} />}>
+                         {isCounterOrder ? "Concluir Pedido" : isPickup ? "Entregue" : "Concluir Pedido"}
                     </Button>
                 );
             default:
@@ -454,18 +453,18 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                     <div className="shrink-0 p-4 sm:p-5 border-t border-gray-100 panel-border-standard flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-gray-50/50">
                         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:min-w-0 max-sm:[&>button]:px-1 max-sm:[&>button]:whitespace-nowrap max-sm:[&>button]:!text-xs max-sm:[&>button_svg]:!mr-1 max-sm:[&>button_svg]:!text-[12px]">
                             {onEditOrder && order && details && (
-                                <Button variant="secondary" onClick={() => onEditOrder(order)} disabled={isUpdating}>
-                                    <PanelIcon icon={LucidePencil} className="mr-2" /> Editar
+                                <Button variant="secondary" onClick={() => onEditOrder(order)} disabled={isUpdating} leftIcon={<PanelIcon icon={LucidePencil} />}>
+                                     Editar
                                 </Button>
                             )}
                             {canReject && (
-                                <Button variant="secondary" onClick={() => setShowRefundConfirmation(true)} className="text-red-600 hover:bg-red-50 border-red-200">
-                                    <PanelIcon icon={faBan} className="mr-2" /> Rejeitar
+                                <Button variant="secondary" onClick={() => setShowRefundConfirmation(true)} className="text-red-600 hover:bg-red-50 border-red-200" leftIcon={<PanelIcon icon={LucideBan} />}>
+                                     Rejeitar
                                 </Button>
                             )}
                             {onDeleteOrder && order && details && (
-                                <Button variant="secondary" onClick={() => onDeleteOrder(order)} disabled={isUpdating} className="text-red-600 hover:bg-red-50 border-red-200">
-                                    <PanelIcon icon={LucideTrash2} className="mr-2" /> Excluir
+                                <Button variant="secondary" onClick={() => onDeleteOrder(order)} disabled={isUpdating} className="text-red-600 hover:bg-red-50 border-red-200" leftIcon={<PanelIcon icon={LucideTrash2} />}>
+                                     Excluir
                                 </Button>
                             )}
                             {order && details && mobilePrintAction}

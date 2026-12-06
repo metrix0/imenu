@@ -1,20 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen, Menu as LucideMenu, X as LucideX, Crown as LucideCrown } from "lucide-react";
 
 import { PanelIcon, type PanelIconSource } from "@/components/ui/PanelIcon";
+import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import Badge from "@/components/ui/Badge";
 import { PageSaveStatusProvider } from "@/components/ui/SaveStatus";
 import "@/app/painel/mobile.css";
 
 
+type PanelMenuSection = { label: string; id: string };
+
 export type PanelMenuItem =
     | { type: "divider" }
-    | { label: string; icon: PanelIconSource; href: string; openInNewTab?: boolean; isNew?: boolean; notification?: string; notificationTitle?: string; type?: undefined };
+    | { label: string; icon: PanelIconSource; href: string; sections?: PanelMenuSection[]; openInNewTab?: boolean; isNew?: boolean; pill?: string; notification?: string; notificationTitle?: string; type?: undefined };
 
 type FooterAction = { label: string; icon: PanelIconSource; onClick: () => void; disabled?: boolean; error?: string };
 
@@ -56,8 +59,12 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
     const pathname = usePathname();
     const [expanded, setExpanded] = useState(true);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [expandedSectionHref, setExpandedSectionHref] = useState<string | null>(null);
+    const sectionScrollTimerRef = useRef<number | null>(null);
+    const [activeSection, setActiveSection] = useState("");
     const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
+    const mobileSidebarRef = useRef<HTMLElement>(null);
     const Content = contentAs;
     const trackPanelTabOpen = (item: Exclude<PanelMenuItem, { type: "divider" }>) => {
         if (!item.openInNewTab) onNavigate?.(item);
@@ -67,6 +74,184 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
             ? pathname === base || pathname === `${base}/`
             : pathname?.startsWith(item.href));
 
+    const activeItem = menuItems.find(item => item.type !== "divider" && isItemActive(item));
+    const sectionIds = activeItem?.type !== "divider" ? activeItem?.sections?.map(section => section.id).join(" ") || "" : "";
+
+    const activeSectionHref = activeItem?.type !== "divider" ? activeItem?.href : undefined;
+    useEffect(() => {
+        setExpandedSectionHref(sectionIds ? activeSectionHref ?? null : null);
+    }, [activeSectionHref, sectionIds]);
+
+    // Reveal newly expanded groups inside their own menu, without scrolling the page.
+    useEffect(() => {
+        if (!expandedSectionHref || expandedSectionHref !== activeSectionHref) return;
+        const mobile = window.matchMedia("(max-width: 767px)").matches;
+        if (mobile ? !mobileMenuOpen : !expanded) return;
+
+        const section = document.getElementById((mobile ? "mobile" : "desktop") + "-sections-" + expandedSectionHref);
+        const group = section?.parentElement;
+        const nav = section?.closest("nav");
+        if (!section || !group || !nav) return;
+
+        const reveal = () => {
+            if (!nav.clientHeight) return;
+            const bounds = nav.getBoundingClientRect();
+            const rect = group.getBoundingClientRect();
+            const top = bounds.top + nav.clientTop;
+            const bottom = top + nav.clientHeight;
+            if (rect.height > nav.clientHeight || rect.top < top) {
+                nav.scrollTop += rect.top - top;
+            } else if (rect.bottom > bottom - 32) {
+                nav.scrollTop += Math.min(rect.bottom - bottom + 32, rect.top - top);
+            }
+        };
+
+        // The collapsible grows over 200ms; follow its height only during opening.
+        const observer = new ResizeObserver(reveal);
+        observer.observe(group);
+        const frame = window.requestAnimationFrame(reveal);
+        const timer = window.setTimeout(() => {
+            observer.disconnect();
+            reveal();
+        }, 350);
+        return () => {
+            observer.disconnect();
+            window.cancelAnimationFrame(frame);
+            window.clearTimeout(timer);
+        };
+    }, [activeSectionHref, expandedSectionHref, expanded, mobileMenuOpen, sectionIds]);
+
+    // Only pages with registered sections need scroll tracking.
+    useEffect(() => {
+        if (!sectionIds) return;
+        const ids = sectionIds.split(" ");
+        let frame = 0;
+        const update = () => {
+            frame = 0;
+            if (sectionScrollTimerRef.current !== null) return;
+            const targets = ids.map(id => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
+            if (!targets.length) return;
+            const offset = window.matchMedia("(max-width: 767px)").matches ? 100 : 48;
+            let current = targets[0];
+            for (const target of targets) {
+                if (target.getBoundingClientRect().top <= offset) current = target;
+            }
+            const root = document.scrollingElement;
+            if (root && root.scrollTop > 0 && root.scrollTop + root.clientHeight >= root.scrollHeight - 2) {
+                current = targets[targets.length - 1];
+            }
+            setActiveSection(previous => previous === current.id ? previous : current.id);
+        };
+        const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
+        const releaseScrollLock = () => {
+            if (sectionScrollTimerRef.current === null) return;
+            window.clearTimeout(sectionScrollTimerRef.current);
+            sectionScrollTimerRef.current = null;
+        };
+        const onScroll = () => {
+            if (sectionScrollTimerRef.current !== null) {
+                window.clearTimeout(sectionScrollTimerRef.current);
+                sectionScrollTimerRef.current = window.setTimeout(releaseScrollLock, 300);
+                return;
+            }
+            schedule();
+        };
+        const observer = new ResizeObserver(schedule);
+        const content = document.querySelector(".panel-mobile-content");
+        if (content) observer.observe(content);
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("wheel", releaseScrollLock, { passive: true });
+        window.addEventListener("touchstart", releaseScrollLock, { passive: true });
+        window.addEventListener("resize", schedule, { passive: true });
+        schedule();
+        return () => {
+            window.removeEventListener("scroll", onScroll);
+            window.removeEventListener("wheel", releaseScrollLock);
+            window.removeEventListener("touchstart", releaseScrollLock);
+            releaseScrollLock();
+            window.removeEventListener("resize", schedule);
+            observer.disconnect();
+            if (frame) window.cancelAnimationFrame(frame);
+        };
+    }, [pathname, sectionIds]);
+
+    useEffect(() => {
+        if (!sectionIds) return;
+        const id = window.location.hash.slice(1);
+        if (!sectionIds.split(" ").includes(id)) return;
+        const frame = window.requestAnimationFrame(() => {
+            document.getElementById(id)?.scrollIntoView({ block: "start" });
+        });
+        return () => window.cancelAnimationFrame(frame);
+    }, [pathname, sectionIds]);
+
+    const sectionIsOpen = (item: Exclude<PanelMenuItem, { type: "divider" }>) =>
+        isItemActive(item) && expandedSectionHref === item.href;
+
+    const handleMenuClick = (item: Exclude<PanelMenuItem, { type: "divider" }>, mobile: boolean, event: MouseEvent<HTMLAnchorElement>) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (item.sections?.length) {
+            if (isItemActive(item)) {
+                event.preventDefault();
+                if (!mobile && !expanded) {
+                    setExpanded(true);
+                    setExpandedSectionHref(item.href);
+                } else {
+                    setExpandedSectionHref(previous => previous === item.href ? null : item.href);
+                }
+                return;
+            }
+            setExpandedSectionHref(item.href);
+        }
+        if (mobile && item.openInNewTab) setMobileMenuOpen(false);
+        trackPanelTabOpen(item);
+    };
+
+    const renderSections = (item: Exclude<PanelMenuItem, { type: "divider" }>, mobile: boolean) => {
+        if (!item.sections?.length || (!mobile && !expanded)) return null;
+        const open = sectionIsOpen(item);
+        return (
+            <CollapsibleContent id={(mobile ? "mobile" : "desktop") + "-sections-" + item.href} expanded={open}>
+                <div className="ml-[27px] mr-2 my-0.5 md:ml-[17px]">
+                    {item.sections.map(section => {
+                        const selected = isItemActive(item) && (sectionIds.split(" ").includes(activeSection) ? activeSection : item.sections?.[0]?.id) === section.id;
+                        return (
+                            <Link key={section.id} href={item.href + "#" + section.id}
+                                aria-current={selected ? "location" : undefined}
+                                onClick={event => {
+                                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                                    if (mobile) setMobileMenuOpen(false);
+                                    if (isItemActive(item)) {
+                                        event.preventDefault();
+                                        window.history.replaceState(window.history.state, "", item.href + "#" + section.id);
+                                        if (sectionScrollTimerRef.current !== null) window.clearTimeout(sectionScrollTimerRef.current);
+                                        // Keep the clicked section selected while the smooth scroll is in motion.
+                                        sectionScrollTimerRef.current = window.setTimeout(() => {
+                                            sectionScrollTimerRef.current = null;
+                                        }, 1000);
+                                        setActiveSection(section.id);
+                                        window.requestAnimationFrame(() => document.getElementById(section.id)?.scrollIntoView({
+                                            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                                            block: "start",
+                                        }));
+                                    } else {
+                                        trackPanelTabOpen(item);
+                                    }
+                                }}
+                                className={"relative flex min-h-8 items-center gap-3 py-1 pr-1 text-[13px] font-normal leading-5 transition-colors md:min-h-[30px] " + (selected ? "text-brand panel-accent" : "text-gray-600 panel-text-secondary hover:text-gray-900")}
+                            >
+                                <svg aria-hidden="true" viewBox="0 0 2 10" preserveAspectRatio="none" className={"h-[18px] w-0.5 shrink-0 transition-colors " + (selected ? "stroke-brand" : "stroke-gray-200")}>
+                                    <line x1="1" y1="1" x2="1" y2="9" strokeWidth="2" strokeLinecap="round" />
+                                </svg>
+                                {section.label}
+                            </Link>
+                        );
+                    })}
+                </div>
+            </CollapsibleContent>
+        );
+    };
+
     useEffect(() => {
         setMobileMenuOpen(false);
         if (collapsePath && pathname?.startsWith(collapsePath)) {
@@ -75,8 +260,12 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
     }, [pathname, collapsePath]);
 
     useEffect(() => {
+        const hasOpenModal = () => Array.from(document.querySelectorAll('[aria-modal="true"]')).some(
+            dialog => dialog !== mobileSidebarRef.current && !dialog.closest('[inert], [aria-hidden="true"]')
+        );
+
         const handleTouchStart = (event: TouchEvent) => {
-            if (!window.matchMedia("(max-width: 767px)").matches) {
+            if (!window.matchMedia("(max-width: 767px)").matches || hasOpenModal()) {
                 swipeStartRef.current = null;
                 return;
             }
@@ -88,7 +277,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
         const handleTouchEnd = (event: TouchEvent) => {
             const start = swipeStartRef.current;
             swipeStartRef.current = null;
-            if (!start) return;
+            if (!start || hasOpenModal()) return;
 
             const touch = event.changedTouches[0];
             const horizontalDistance = touch.clientX - start.x;
@@ -111,6 +300,8 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
             }
         };
 
+        const handleTouchCancel = () => { swipeStartRef.current = null; };
+        document.addEventListener("touchcancel", handleTouchCancel, { passive: true });
         document.addEventListener("touchstart", handleTouchStart, {
             passive: true,
         });
@@ -121,6 +312,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
         return () => {
             document.removeEventListener("touchstart", handleTouchStart);
             document.removeEventListener("touchend", handleTouchEnd);
+            document.removeEventListener("touchcancel", handleTouchCancel);
         };
     }, [mobileMenuOpen]);
 
@@ -230,6 +422,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                 />
 
                 <aside
+                    ref={mobileSidebarRef}
                     className={`fixed inset-y-0 left-0 z-50 flex w-[min(84vw,20rem)] flex-col border-r border-gray-200 panel-border-standard bg-white shadow-xl transition-transform duration-200 md:hidden ${
                         mobileMenuOpen
                             ? "translate-x-0"
@@ -275,16 +468,15 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
 
                             const active = isItemActive(item);
                             return (
+                                <div key={`mobile-${item.href}`} className="shrink-0">
                                 <Link
-                                    key={`mobile-${item.href}`}
                                     href={item.href}
                                     target={item.openInNewTab ? "_blank" : undefined}
                                     rel={item.openInNewTab ? "noopener noreferrer" : undefined}
                                     prefetch={item.openInNewTab ? false : undefined}
-                                    onClick={() => {
-                                        if (item.openInNewTab) setMobileMenuOpen(false);
-                                        trackPanelTabOpen(item);
-                                    }}
+                                    onClick={event => handleMenuClick(item, true, event)}
+                                    aria-expanded={item.sections?.length ? sectionIsOpen(item) : undefined}
+                                    aria-controls={item.sections?.length ? "mobile-sections-" + item.href : undefined}
                                     aria-current={active ? "page" : undefined}
                                     className={`panel-nav-link flex items-center gap-3 rounded-lg panel-radius-card px-4 py-3 text-sm panel-type-sm transition-colors ${
                                         active
@@ -306,10 +498,12 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     {item.notification && (
                                         <Badge mode="pill" className="ml-auto">{item.notification}</Badge>
                                     )}
-                                    {item.isNew && (
-                                        <Badge mode="pill" className="ml-auto">Novo</Badge>
+                                    {(item.isNew || item.pill) && (
+                                        <Badge mode="pill" className="ml-auto">{item.isNew ? "Novo" : item.pill}</Badge>
                                     )}
                                 </Link>
+                                {renderSections(item, true)}
+                                </div>
                             );
                         })}
 
@@ -380,7 +574,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                 width={32}
                                 height={32}
                             />
-                            {expanded ? <PanelLeftClose aria-hidden="true" strokeWidth={1.75} /> : <PanelLeftOpen aria-hidden="true" strokeWidth={1.75} />}
+                            {expanded ? <PanelIcon icon={PanelLeftClose} iconSize={20} aria-hidden="true" /> : <PanelIcon icon={PanelLeftOpen} iconSize={20} aria-hidden="true" />}
                         </button>
                     </div>
 
@@ -392,7 +586,12 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                 : "w-[4.5rem] self-start 2xl:w-20"
                         }`}
                     >
-                        {expanded ? status : collapsedStatus}
+                        {collapsedStatus != null ? (
+                            <>
+                                <div className="panel-sidebar-status-expanded" aria-hidden={!expanded} inert={!expanded}>{status}</div>
+                                <div className="panel-sidebar-status-collapsed" aria-hidden={expanded} inert={expanded}>{collapsedStatus}</div>
+                            </>
+                        ) : <div className="panel-sidebar-status-persistent">{status}</div>}
                     </div>
                     )}
 
@@ -409,17 +608,19 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
 
                             const active = isItemActive(item);
                             return (
+                                <div key={item.href} className="shrink-0">
                                 <Link
-                                    key={item.href}
                                     href={item.href}
                                     target={item.openInNewTab ? "_blank" : undefined}
                                     rel={item.openInNewTab ? "noopener noreferrer" : undefined}
                                     prefetch={item.openInNewTab ? false : undefined}
-                                    onClick={() => trackPanelTabOpen(item)}
+                                    onClick={event => handleMenuClick(item, false, event)}
+                                    aria-expanded={item.sections?.length && expanded ? sectionIsOpen(item) : undefined}
+                                    aria-controls={item.sections?.length && expanded ? "desktop-sections-" + item.href : undefined}
                                     title={!expanded ? (item.notification ? (item.notificationTitle || item.label) : item.label) : ""}
                                     aria-current={active ? "page" : undefined}
                                     style={{ outlineColor: "#d93d00" }}
-                                    className={`panel-nav-link group relative flex cursor-pointer items-center transition-colors duration-200 ${item.isNew && expanded ? "!gap-1.5" : ""}`}
+                                    className={`panel-nav-link group relative flex cursor-pointer items-center transition-colors duration-200 ${(item.isNew || item.pill) && expanded ? "!gap-1.5" : ""}`}
                                 >
                                     <div className="relative flex h-6 w-6 shrink-0 items-center justify-center 2xl:h-10 2xl:w-12">
                                         <PanelIcon
@@ -443,19 +644,21 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     <span
                                         className={`overflow-hidden whitespace-nowrap text-sm panel-type-sm transition-[width,opacity] duration-300 2xl:text-lg ${
                                             expanded
-                                                ? `ml-0 w-auto opacity-100 ${item.isNew ? "shrink-0" : ""}`
+                                                ? `ml-0 w-auto opacity-100 ${(item.isNew || item.pill) ? "shrink-0" : ""}`
                                                 : "ml-0 w-0 opacity-0"
                                         }`}
                                     >
                                         {item.label}
                                     </span>
-                                    {item.isNew && expanded && (
-                                        <Badge mode="pill" className="ml-auto">Novo</Badge>
+                                    {(item.isNew || item.pill) && expanded && (
+                                        <Badge mode="pill" className="ml-auto">{item.isNew ? "Novo" : item.pill}</Badge>
                                     )}
                                     {item.notification && expanded && (
                                         <Badge mode="pill" className="ml-auto">{item.notification}</Badge>
                                     )}
                                 </Link>
+                                {renderSections(item, false)}
+                                </div>
                             );
                         })}
 

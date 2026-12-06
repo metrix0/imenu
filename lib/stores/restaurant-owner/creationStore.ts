@@ -4,11 +4,15 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { FiscalChannels } from '@/lib/nfce/channels';
 import type { MobilePrintSettings } from '@/lib/printer/mobileReceipt';
+import type { PanelHours } from './panelHoursCache';
 
 type PlusSnapshot = { restaurantId: string; active: boolean; checkedAt: number; periodEndsAt?: string | null; periodCheckedAt?: number };
 export type FiscalSnapshot = { restaurantId: string; available: boolean; archive: boolean; configured: boolean; enabled: boolean; channels: FiscalChannels; checkedAt: number };
 
 type MobilePrintSnapshot = { restaurantId: string; settings: MobilePrintSettings; checkedAt: number };
+export type StoreHoursFields = Pick<PanelHours, 'availability_json' | 'is_closed' | 'manual_open_until' | 'paused_at'>;
+type StoreHoursSnapshot = StoreHoursFields & { restaurantId: string };
+type StoreLogoSnapshot = { restaurantId: string; path: string | null };
 type OnboardingCompletion = { restaurantId: string; slug: string; completedAt: string };
 
 type CreationState = {
@@ -22,6 +26,11 @@ type CreationState = {
     plusSnapshot: PlusSnapshot | null;
     fiscalSnapshot: FiscalSnapshot | null;
     mobilePrintSnapshot: MobilePrintSnapshot | null;
+    storeHoursSnapshot: StoreHoursSnapshot | null;
+    rememberStoreHours: (restaurantId: string, hours: StoreHoursFields) => void;
+    patchStoreHours: (restaurantId: string, patch: Partial<StoreHoursFields>) => void;
+    storeLogoSnapshot: StoreLogoSnapshot | null;
+    rememberStoreLogo: (snapshot: StoreLogoSnapshot) => void;
     rememberMobilePrint: (snapshot: MobilePrintSnapshot) => void;
     rememberPlus: (restaurantId: string, active: boolean, checkedAt: number, periodEndsAt?: string | null) => void;
     rememberFiscal: (snapshot: FiscalSnapshot) => void;
@@ -40,13 +49,15 @@ const emptyCreation = {
     plusSnapshot: null,
     fiscalSnapshot: null,
     mobilePrintSnapshot: null,
+    storeLogoSnapshot: null,
+    storeHoursSnapshot: null,
 };
 
 export const useCreationStore = create<CreationState>()(
     persist(
         (set) => ({
             ...emptyCreation,
-            setRestaurantId: (id) => set(state => state.restaurantId === id ? { restaurantId: id } : { restaurantId: id, restaurantSlug: null, plusSnapshot: null, fiscalSnapshot: null, mobilePrintSnapshot: null }),
+            setRestaurantId: (id) => set(state => state.restaurantId === id ? { restaurantId: id } : { restaurantId: id, restaurantSlug: null, plusSnapshot: null, fiscalSnapshot: null, mobilePrintSnapshot: null, storeLogoSnapshot: null, storeHoursSnapshot: null }),
             rememberPlus: (restaurantId, active, checkedAt, periodEndsAt) => set(state => {
                 if (state.restaurantId !== restaurantId) return state;
                 const previous = state.plusSnapshot?.restaurantId === restaurantId ? state.plusSnapshot : null;
@@ -63,6 +74,22 @@ export const useCreationStore = create<CreationState>()(
                     periodCheckedAt: periodEndsAt !== undefined ? checkedAt : sameAccess ? previous?.periodCheckedAt : undefined,
                 } };
             }),
+            rememberStoreHours: (restaurantId, hours) => set(state => state.restaurantId !== restaurantId ? state : {
+                storeHoursSnapshot: { restaurantId, availability_json: hours.availability_json, is_closed: hours.is_closed, manual_open_until: hours.manual_open_until, paused_at: hours.paused_at },
+            }),
+            patchStoreHours: (restaurantId, patch) => set(state => {
+                const previous = state.storeHoursSnapshot;
+                if (state.restaurantId !== restaurantId || previous?.restaurantId !== restaurantId) return state;
+                const next = { ...previous };
+                if ('availability_json' in patch) next.availability_json = patch.availability_json ?? null;
+                if ('is_closed' in patch) next.is_closed = patch.is_closed ?? null;
+                if ('manual_open_until' in patch) next.manual_open_until = patch.manual_open_until ?? null;
+                if ('paused_at' in patch) next.paused_at = patch.paused_at ?? null;
+                return { storeHoursSnapshot: next };
+            }),
+            rememberStoreLogo: snapshot => set(state =>
+                state.restaurantId !== snapshot.restaurantId || (state.storeLogoSnapshot?.restaurantId === snapshot.restaurantId && state.storeLogoSnapshot.path === snapshot.path)
+                    ? state : { storeLogoSnapshot: snapshot }),
             rememberFiscal: snapshot => set(state =>
                 state.restaurantId !== snapshot.restaurantId || (state.fiscalSnapshot?.checkedAt ?? 0) > snapshot.checkedAt
                     ? state : { fiscalSnapshot: snapshot }),

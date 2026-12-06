@@ -1,5 +1,6 @@
 import { readPanelHours, updatePanelHours, releasePanelHours } from "./panelHoursCache";
 import { supabase } from "@/lib/database/supabaseClient";
+import { useCreationStore } from "./creationStore";
 
 jest.mock("@/lib/database/supabaseClient", () => ({ supabase: { from: jest.fn() } }));
 const from = supabase.from as jest.Mock;
@@ -8,7 +9,7 @@ function respond(result: Promise<any>) {
     from.mockReturnValue({ select: () => ({ eq: () => ({ single: () => result }) }) });
 }
 beforeEach(() => { from.mockReset(); jest.useFakeTimers(); jest.setSystemTime(new Date("2026-12-04T12:00:00Z")); });
-afterEach(() => jest.useRealTimers());
+afterEach(() => { useCreationStore.getState().clear(); jest.useRealTimers(); });
 test("shares concurrent and cached requests; only refreshes when explicitly requested", async () => {
     respond(Promise.resolve({ data: row, error: null }));
     await Promise.all([readPanelHours("a"), readPanelHours("a")]);
@@ -42,4 +43,26 @@ test("does not share results between restaurants or cache failures", async () =>
     expect(await readPanelHours("c")).toMatchObject({url_slug:"other"});
     expect(await readPanelHours("d")).toMatchObject({url_slug:"other"});
     expect(from).toHaveBeenCalledTimes(3);
+});
+
+test("remembers verified hours across panel releases, applies saves, and isolates accounts", async () => {
+    useCreationStore.getState().setRestaurantId("cached-hours");
+    const initial = { ...row, manual_open_until: "2026-12-05T03:00:00Z", availability_json: { "5": [{ open: "12:00", close: "22:00" }] } };
+    respond(Promise.resolve({ data: initial, error: null }));
+    await readPanelHours("cached-hours", true);
+    expect(useCreationStore.getState().storeHoursSnapshot).toEqual({
+        restaurantId: "cached-hours", availability_json: initial.availability_json,
+        is_closed: null, manual_open_until: initial.manual_open_until, paused_at: null,
+    });
+    releasePanelHours("cached-hours");
+    updatePanelHours("cached-hours", { manual_open_until: null, is_closed: "2026-12-04T12:00:00Z", logo_url: "new-logo" });
+    expect(useCreationStore.getState().storeHoursSnapshot).toMatchObject({ manual_open_until: null, is_closed: "2026-12-04T12:00:00Z" });
+    expect(useCreationStore.getState().storeHoursSnapshot).not.toHaveProperty("logo_url");
+    respond(Promise.resolve({ data: null, error: new Error("offline") }));
+    await expect(readPanelHours("cached-hours", true)).rejects.toThrow("offline");
+    expect(useCreationStore.getState().storeHoursSnapshot?.is_closed).toBe("2026-12-04T12:00:00Z");
+    useCreationStore.getState().setRestaurantId("another-store");
+    expect(useCreationStore.getState().storeHoursSnapshot).toBeNull();
+    updatePanelHours("cached-hours", { paused_at: "2026-12-04T12:00:00Z" });
+    expect(useCreationStore.getState().storeHoursSnapshot).toBeNull();
 });

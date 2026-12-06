@@ -167,6 +167,9 @@ export default function DraggableModal({
             <div
                 {...props}
                 data-ui="sheet"
+                role="dialog"
+                aria-modal={open || undefined}
+                aria-hidden={!open}
                 onClick={(e) => e.stopPropagation()}
                 onTouchStart={onPanelTouchStart}
                 className={`fixed left-0 right-0 mx-auto overflow-hidden bg-[var(--im-menu-surface,#fff)] ${

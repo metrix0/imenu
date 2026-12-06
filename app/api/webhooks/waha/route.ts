@@ -542,6 +542,19 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ ok: true });
         }
 
+        // GOWS can expose @bot identities as @c.us in the normalized webhook.
+        // Inspect the original JIDs before starting any restaurant automation.
+        if ([
+            payload.from,
+            payload.to,
+            payload.chatId,
+            payload._data?.Info?.Chat,
+            payload._data?.Info?.Sender,
+            payload._data?.key?.remoteJid,
+        ].some(value => typeof value === "string" && value.endsWith("@bot"))) {
+            return NextResponse.json({ ok: true, ignored: "unsupported_chat" });
+        }
+
         const chatId = getCustomerChatId(payload);
         if (!chatId) {
             return NextResponse.json({ ok: true, ignored: "unsupported_chat" });

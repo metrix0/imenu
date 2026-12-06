@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
-import { faChevronLeft, faChevronRight, faFilm, faImage } from "@fortawesome/free-solid-svg-icons";
+import { faChevronLeft, faChevronRight, faFilm, faImage, faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/free-solid-svg-icons";
 import { createPortal } from "react-dom";
 import Badge from "@/components/ui/Badge";
 import Loader from "@/components/ui/Loader";
-import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants, iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
 import Toast from "@/components/ui/Toast";
 import { icons } from "@/lib/utils/fontawesome";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
@@ -15,7 +15,7 @@ import { uploadMenuVideo } from "@/lib/database/uploadMenuVideo";
 import { getMenuItemImageUrl, MENU_GALLERY_IMAGE_PREFIX } from "@/lib/menu/itemImages";
 import { MAX_ITEM_MEDIA, MENU_VIDEO_TYPES, getPublicItemMedia, readItemMedia, type ItemMedia } from "@/lib/menu/itemMedia";
 import type { MenuItemSettingsUpdate, MenuItemType } from "./MenuItemRow";
-import { Plus as LucidePlus, Image as LucideImage, ChevronLeft as LucideChevronLeft, ChevronRight as LucideChevronRight, Trash2 as LucideTrash2 } from "lucide-react";
+import { Plus as LucidePlus, Image as LucideImage, ChevronLeft as LucideChevronLeft, ChevronRight as LucideChevronRight, Trash2 as LucideTrash2, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
 
 type Slots = (ItemMedia | null)[];
 const mediaControl = "grid h-8 w-8 cursor-pointer place-items-center rounded text-gray-700 transition-colors disabled:cursor-default";
@@ -156,7 +156,7 @@ export default function ItemMediaSettings({ item, restaurantId, onUpdated, onBus
             <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Fotos e Vídeo <span className="ml-1 font-normal text-gray-500 panel-text-secondary">{displayedMedia.filter(Boolean).length}/{MAX_ITEM_MEDIA}</span></h3>
                 {plusActive !== null && (
-                    <Badge preset={plusActive ? "featureAvailable" : "plusIncluded"} />
+                    <Badge variant={plusActive ? "success" : "orange"} icon={plusActive ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)}>{plusActive ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>
                 )}
             </div>
             <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">A primeira mídia é a foto principal, o vídeo toca automaticamente ao visualizar o item.</p>
@@ -212,7 +212,7 @@ export default function ItemMediaSettings({ item, restaurantId, onUpdated, onBus
                                         {uploading ? <Loader className="!h-5 !w-5 !border-2" /> : (
                                             <>
                                                 {index === 0 && (
-                                                    <Badge id={`free-cover-${item.id}`} preset="featureAvailable" className="absolute left-1 top-1 max-[389px]:px-1.5 max-[389px]:py-0.5 max-[389px]:text-[10px] max-[389px]:leading-none">
+                                                    <Badge id={`free-cover-${item.id}`} variant="success" icon={badgeIconVariants(BadgeCheckIcon, faBadgeCheck)} className="absolute left-1 top-1">
                                                         Grátis
                                                     </Badge>
                                                 )}

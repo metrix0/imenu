@@ -85,6 +85,12 @@ export async function GET(request: Request) {
 
         const params = new URL(request.url).searchParams;
         const summaryOnly = params.get("summaryOnly") === "1";
+        const group = params.get("group");
+        if (group !== null && group !== "new" && group !== "activity") {
+            return NextResponse.json({ error: "Grupo inválido." }, { status: 400 });
+        }
+        const groupFilter = group === "new" ? "WHERE NOT is_cancellation AND purchase_rank = 1"
+            : group === "activity" ? "WHERE is_cancellation OR purchase_rank > 1" : "";
         const pageParam = params.get("page") || "0";
         if (!/^\d+$/.test(pageParam) || Number(pageParam) > 10000) {
             return NextResponse.json({ error: "Página inválida." }, { status: 400 });
@@ -178,6 +184,7 @@ export async function GET(request: Request) {
                     SELECT *, COUNT(*) OVER()::int AS total,
                         COUNT(*) FILTER (WHERE NOT is_cancellation) OVER()::int AS purchase_total
                     FROM events
+                    ${groupFilter}
                     ORDER BY event_at DESC, id DESC
                     LIMIT $1 OFFSET $2
                 )

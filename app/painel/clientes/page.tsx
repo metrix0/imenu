@@ -18,6 +18,7 @@ import { formatPrice } from "@/lib/utils/formatPrice";
 import { formatPhone } from "@/lib/dev/dashboardFormat";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 const date = (value: string | null) =>
   value ? new Date(value).toLocaleDateString("pt-BR") : "—";
@@ -111,7 +112,7 @@ export default function ClientesPage() {
           <Input
             label="Buscar cliente"
             placeholder="Nome ou celular"
-            icon={<Search size={16} />}
+            icon={<PanelIcon icon={Search} />}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);

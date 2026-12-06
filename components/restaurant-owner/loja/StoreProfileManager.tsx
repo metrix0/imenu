@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import { updatePanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import Button from "@/components/ui/Button";
@@ -219,6 +220,7 @@ export default function StoreProfileManager({
             await saveFields({
                 [type === "logo" ? "logo_url" : "banner_url"]: dbPath,
             });
+            if (type === "logo") updatePanelHours(restaurant.id, { logo_url: dbPath });
             setToast({
                 msg: `${type === "logo" ? "Logo" : "Capa"} atualizada!`,
                 type: "success",

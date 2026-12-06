@@ -2,21 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { faTrophy } from "@fortawesome/free-solid-svg-icons";
+import { ArrowRight, Trophy } from "lucide-react";
 
 import { AUTO_POPUP_PRIORITY, useAutoPopup } from "@/components/common/AutoPopupProvider";
 import { ORDER_REALTIME_EVENT } from "@/components/restaurant-owner/OrderSoundProvider";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
+import { IA_PLUS_BENEFITS } from "@/lib/addons/products";
 import { supabase } from "@/lib/database/supabaseClient";
 import { hasQrTableAccess } from "@/lib/qr-table/types";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
-import { IA_PLUS_BENEFITS } from "@/lib/addons/products";
 
 const MIN_COMPLETED_ORDERS = 15;
 const MAX_COMPLETED_ORDERS = 20;
-const MILESTONE_PLUS_DESCRIPTION = `Conheça ${IA_PLUS_BENEFITS.slice(0, -1).map((benefit) => benefit.milestoneLabel).join(", ")} e ${IA_PLUS_BENEFITS[IA_PLUS_BENEFITS.length - 1].milestoneLabel} para encontrar novas oportunidades.`;
 
 export function isPlusOrderMilestoneEligible(completedOrders: number | null, hasPlus: boolean): boolean {
     return completedOrders !== null &&
@@ -111,23 +110,36 @@ export default function OrderMilestonePlusPopup() {
     };
 
     return (
-        <Modal height={340} open={popup.open} onClose={close} showCloseButton className="max-w-md">
-            <div className="p-6 text-center sm:p-7">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand/10 text-brand panel-accent">
-                    <PanelIcon icon={faTrophy} className="text-[28px]" aria-hidden="true" />
+        <Modal height={520} open={popup.open} onClose={close} showCloseButton className="max-w-[480px] [&>[data-ui=modal-close]]:!rounded-full">
+            <div className="bg-[linear-gradient(180deg,#fff1ea_0%,#ffffff_100%)] px-6 pt-6 text-center sm:px-7">
+                <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-brand/10 text-[#c43700]">
+                    <PanelIcon icon={Trophy} iconSize={26} aria-hidden="true" />
                 </div>
-                <h2 className="mt-4 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
+                <h2 className="mt-3 !pr-0 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     Parabéns pelos seus {eligible?.orders ?? MIN_COMPLETED_ORDERS} pedidos!
                 </h2>
-                <p className="mt-2 text-sm panel-type-sm font-medium leading-6 text-gray-800 panel-text-primary">
-                    Que tal testar o iMenu Plus e impulsionar suas vendas?
+                <p className="mt-2 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
+                    Que tal dar o próximo passo e continuar crescendo com o iMenu Plus?
                 </p>
-                <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
-                    {MILESTONE_PLUS_DESCRIPTION}
+            </div>
+            <div className="px-6 pb-6 pt-4 sm:px-7">
+                <p className="text-center text-sm panel-type-sm leading-5 text-gray-700 panel-text-primary">
+                    Restaurantes iMenu Plus vendem <strong className="font-semibold text-[#c43700]">3 vezes mais</strong>.
                 </p>
+                <ul className="mt-4 space-y-2">
+                    {IA_PLUS_BENEFITS.filter(benefit => ["marketing", "sales", "whatsapp_ai"].includes(benefit.id)).map(benefit => (
+                        <li key={benefit.id} className="flex items-center gap-3 text-sm panel-type-sm text-gray-700 panel-text-primary">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]">
+                                <PanelIcon icon={benefit.icon} iconSize={18} aria-hidden="true" />
+                            </span>
+                            {benefit.title}
+                        </li>
+                    ))}
+                </ul>
                 <Button
                     type="button"
-                    className="mt-6 w-full"
+                    className="mt-4 w-full"
+                    rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}
                     onClick={() => {
                         close();
                         router.push("/painel/planos");

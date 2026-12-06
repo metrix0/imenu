@@ -5,7 +5,7 @@ import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Loader from "@/components/ui/Loader";
 import { icons } from "@/lib/utils/fontawesome";
-import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants, WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
 import { faCopy, faCheck } from "@fortawesome/free-solid-svg-icons";
 import { Check as LucideCheck, Copy as LucideCopy } from "lucide-react";
 
@@ -30,7 +30,7 @@ export function SupportWhatsappBadge({ compact = false }: { compact?: boolean } 
                 ? `${SUPPORT_SECONDARY_BUTTON} inline-flex items-center gap-2`
                 : "inline-flex items-center gap-2 rounded-full border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-3 py-1.5 text-sm panel-type-sm font-medium text-gray-700 transition hover:border-green-200 hover:bg-green-50 hover:text-green-700"}
         >
-            <PanelIcon icon={icons.faWhatsapp} className="!h-4 !w-4 text-green-600" />
+            <WhatsAppButtonIcon className="!h-4 !w-4 text-green-600" />
             <span>{compact ? "Suporte via WhatsApp" : DISPLAY_PHONE}</span>
         </a>
     );
@@ -97,12 +97,11 @@ const SupportButton = forwardRef<SupportButtonRef, SupportButtonProps>(
                             />
                         </div>
                         <p className="mt-4 text-sm panel-type-sm text-gray-600 panel-text-secondary">Ou adicione no WhatsApp:</p>
-                        <Button variant="secondary" type="button" onClick={copyPhone} className={`mx-auto mt-2 ${SUPPORT_SECONDARY_BUTTON}`}>
+                        <Button variant="secondary" type="button" onClick={copyPhone} className={`mx-auto mt-2 ${SUPPORT_SECONDARY_BUTTON}`} rightIcon={<PanelIcon icon={copied ? iconVariants(LucideCheck, faCheck) : iconVariants(LucideCopy, faCopy)} className={copied ? "text-green-600" : "text-gray-500 panel-text-secondary"} />}>
                             {DISPLAY_PHONE}
-                            <PanelIcon icon={copied ? iconVariants(LucideCheck, faCheck) : iconVariants(LucideCopy, faCopy)} className={`ml-2 ${copied ? "text-green-600" : "text-gray-500 panel-text-secondary"}`} />
                         </Button>
-                        <Button variant="primary" onClick={() => window.open(whatsappUrl, "_blank", "noopener,noreferrer")} className={`mt-4 w-full ${SUPPORT_PRIMARY_BUTTON}`}>
-                            <PanelIcon icon={icons.faWhatsapp} className="mr-2" /> Abrir WhatsApp
+                        <Button variant="primary" onClick={() => window.open(whatsappUrl, "_blank", "noopener,noreferrer")} className={`mt-4 w-full ${SUPPORT_PRIMARY_BUTTON}`} leftIcon={<WhatsAppButtonIcon />}>
+                            Abrir WhatsApp
                         </Button>
                     </div>
                 </Modal>

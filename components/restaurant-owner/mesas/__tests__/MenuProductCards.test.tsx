@@ -19,9 +19,9 @@ test("iMenu Plus has exclusive support and precedes the QR card in the two-colum
     expect(html).toContain("Venda mais com iMenu Plus.");
     const iaCard = html.slice(html.indexOf('aria-label="Conhecer iMenu Plus"'));
     expect(iaCard).toMatch(/class="text-2xl panel-type-2xl font-bold panel-weight-medium">R\$\s49,99/);
-    expect(iaCard).toContain('title="Assistente IA: para Melhorar o Cardápio"');
+    expect(iaCard).toContain('title="Assistente IA: Melhore o Cardápio"');
     expect(iaCard).toContain('title="Automações de Marketing WhatsApp"');
-    expect(iaCard).toContain('title="Vendas IA"');
+    expect(iaCard).toContain('title="Vendas IA: Mais faturamento em 1 clique"');
     expect(iaCard).toContain("Ver tudo que o sistema faz");
     expect(iaCard).toContain("Saiba mais");
     expect(iaCard).toContain("Bônus");
@@ -47,7 +47,7 @@ test("Planos shows one free base plan and a full-width Plus plan without a separ
     expect(html).toContain("<h3>iMenu</h3>");
     expect(html).toContain("Seu cardápio delivery com produtos, pedidos e gestão pelo painel.");
     expect(html).not.toContain("iMenu Cardápio Digital");
-    expect(html).toContain("Usuários iMenu Plus vendem <strong>3 vezes</strong> mais que outros restaurantes.");
+    expect(html).toContain("Restaurantes iMenu Plus vendem, em média, <strong>3 vezes mais</strong>.");
     expect(html).toContain("PlusCombinationMarkLogo_Brand.png");
     expect(html).not.toContain("iMenu QR Code Mesa");
     expect(html).toContain("Atualizações de pedidos pelo WhatsApp");

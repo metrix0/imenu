@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
-import { faBell, faLock } from "@fortawesome/free-solid-svg-icons";
+import { PanelIcon, WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
 import Tooltip from "@/components/ui/Tooltip";
 import { hasQrTableAccess } from "@/lib/qr-table/types";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
@@ -9,7 +8,7 @@ import Button from "@/components/ui/Button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { supabase } from "@/lib/database/supabaseClient";
-import { Lock as LucideLock, Bell as LucideBell } from "lucide-react";
+import { Lock as LucideLock } from "lucide-react";
 
 export default function CustomerNotificationButton({orderId,restaurantId}:{orderId:string;restaurantId:string}) {
     const [busy,setBusy]=useState(false),[confirm,setConfirm]=useState(false),[plusModal,setPlusModal]=useState(false);
@@ -58,9 +57,10 @@ export default function CustomerNotificationButton({orderId,restaurantId}:{order
     }
     return <>
         <Tooltip text={plus===false?IA_PLUS_FEATURE_MESSAGE:""} parentClassName="w-full" showOnClick>
-        <Button variant="secondary" className="w-full gap-2" disabled={busy||sent||plus===null} loading={busy} onClick={()=>void notify()}>
-            <PanelIcon icon={plus===false?iconVariants(LucideLock, faLock):iconVariants(LucideBell, faBell)} className="shrink-0" aria-hidden="true"/>
-            {sent?"Notificação solicitada":"Notificar Cliente (Pedido Chegou)"}
+        <Button variant="secondary" className="w-full" disabled={busy||sent||plus===null} loading={busy} onClick={()=>void notify()}
+            leftIcon={<WhatsAppButtonIcon />}
+            rightIcon={plus===false?<PanelIcon icon={LucideLock} iconSize={16} aria-hidden="true"/>:undefined}>
+            {sent?"Notificação solicitada":"Notificar Cliente"}
         </Button>
         </Tooltip>
         {message&&<p role="status" className="text-sm panel-type-sm text-gray-600 panel-text-secondary">{message}</p>}

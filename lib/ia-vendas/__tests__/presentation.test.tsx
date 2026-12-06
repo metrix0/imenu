@@ -79,6 +79,8 @@ test("report leads with potential actions, then summary, opportunities, comparis
   expect(html).not.toContain("oportunidades priorizadas");
   expect(html).toContain("O que seu restaurante pode ganhar em 4 semanas");
   expect(html).toContain('aria-label="Prioridades" class="opportunitiesCard"');
+  expect(html).toContain("1 proposta pendente");
+  expect(html).toContain('data-estimate-available="true"');
   expect(html).toContain("Revisar e aplicar tudo");
   expect(html).toContain("Rejeitar todos");
   expect(html).toContain('data-ia-apply-ids="proposal"');
@@ -91,18 +93,35 @@ test("report leads with potential actions, then summary, opportunities, comparis
   expect(html).not.toContain("<p>Confirme o frete</p>");
 });
 
+test("completed report without opportunities keeps chat and does not offer unavailable bulk actions", () => {
+  const selected = { ...props.selected, result: { report: { ...props.selected.result.report, opportunities: [], review_items: [], potential_estimate: { available: false, reason: "Sem dados suficientes." } } } };
+  const html = renderToStaticMarkup(<AnalysisReport {...props} selected={selected} actions={[]} />);
+  expect(html).toContain('data-estimate-available="false"');
+  expect(html).toContain("Ainda sem estimativa");
+  expect(html).toContain("Nenhuma proposta aguardando aprovação.");
+  expect(html).toContain("Conversar com Assistente de IA");
+  expect(html).not.toContain("Revisar e aplicar tudo");
+  expect(html).not.toContain("Rejeitar todos");
+});
+
 test("free restaurant without analysis explains the analysis and iMenu Plus immediate access", () => {
   const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} locked />);
+  expect(html).toContain("Aumente o faturamento em 1 clique");
   expect(html).toContain("Sua análise ainda não foi liberada");
+  expect(html.indexOf("Começar análise agora")).toBeLessThan(html.indexOf("Como funciona o acesso gratuito"));
+  expect(html.indexOf("Começar análise agora")).toBeLessThan(html.indexOf("Aplica melhorias automaticamente"));
+  expect(html).toContain("macbook.webp");
   expect(html).toContain("Dados reais");
   expect(html).toContain("Encontra o que vale priorizar");
   expect(html).toContain("Aplica melhorias automaticamente");
   expect(html).toContain("Você só revisa e aprova as melhorias sugeridas.");
   expect(html.indexOf("Aplica melhorias automaticamente")).toBeLessThan(html.indexOf("Dados reais"));
   expect(html).toContain("Como funciona o acesso gratuito");
-  expect(html).toContain("Sem esperar pela seleção gratuita");
-  expect(html).toContain("Análise automática ou sob solicitação");
-  expect(html).toContain("Acesso completo às oportunidades encontradas");
+  expect(html).not.toContain("Sem esperar pela seleção gratuita");
+  expect(html).toContain("E MUITO MAIS NO PLUS");
+  expect(html).toContain("Veja o potencial de faturamento com cálculos reais");
+  expect(html).toContain("Mais de 4.000 restaurantes no banco de dados");
+  expect(html).toContain("Inteligência Artificial e melhorias em 1 clique");
   expect(html).toContain("PlusCombinationMarkLogo_Brand.png");
   expect(html).toContain("Começar análise agora");
   expect(html).toContain("A análise profunda pode levar até 1 hora para ser concluída.");
@@ -192,7 +211,7 @@ test("free analysis preview keeps the complete report", () => {
   expect(visible.result.report.review_items).toHaveLength(2);
 });
 
-test("locked analysis keeps the full report scrollable and overlays only its final quarter", () => {
+test("locked analysis keeps the full report in flow and offers an upgrade near its end", () => {
   const html = renderToStaticMarkup(<AnalysisReport {...props} locked />);
   expect(html).toContain('class="report reportLocked"');
   expect(html).toContain("paper paperLocked");
@@ -201,12 +220,28 @@ test("locked analysis keeps the full report scrollable and overlays only its fin
   expect(html).toContain(encodeURIComponent("/logos/PlusCombinationMarkLogo_Brand.png"));
   expect(html).toContain('class="structuredContent"');
   expect(html).toContain('class="paywallCard"');
+  expect(html).toContain('class="paywallHero"');
+  expect(html).toContain('class="paywallBody"');
   expect(html).toContain('aria-label="Comparações"');
   expect(html).not.toContain('hidden="" aria-label="Comparações"');
-  expect(html.indexOf('aria-label="Comparações"')).toBeLessThan(html.indexOf("Coloque essas oportunidades em prática"));
+  expect(html.indexOf('aria-label="Comparações"')).toBeLessThan(html.indexOf("Transforme sua análise em faturamento"));
   expect(html).toContain("paywall structuredPaywall");
-  expect(html).toContain("Coloque essas oportunidades em prática");
-  expect(html).toContain("Conhecer iMenu Plus");
+  expect(html).toContain("Transforme sua análise em faturamento");
+  expect(html).toContain("Desbloquear análise");
+  expect(html).toContain("Aplique melhorias em 1 clique");
+  expect(html).toContain("1 proposta pronta para revisar");
+  expect(html).toContain('<span class="whitespace-nowrap">3 vezes</span> mais');
+  expect(html).toContain("Converse com a IA sobre suas vendas");
+  expect(html).toContain("Cartão ou Pix · cancele quando quiser");
+});
+
+test("short locked legacy analysis also ends with the upgrade offer", () => {
+  const selected = { id: "legacy", result: { reply: "Relatório curto de vendas." } };
+  const html = renderToStaticMarkup(<AnalysisReport {...props} selected={selected} actions={[]} locked />);
+  expect(html).toContain('class="previewContent"');
+  expect(html.indexOf("Relatório curto de vendas.")).toBeLessThan(html.indexOf("Transforme sua análise em faturamento"));
+  expect(html).toContain("Desbloquear análise");
+  expect(html).not.toContain("proposta pronta para revisar");
 });
 
 test("locked assistant proposals show the iMenu Plus lock only on apply actions", () => {
@@ -224,7 +259,9 @@ test("locked assistant proposals show the iMenu Plus lock only on apply actions"
   );
   expect(html).toContain("Essa é uma função do plano iMenu Plus");
   expect(html).toContain("lucide-lock");
-  expect(html).toContain("ml-1");
+  const applyButton = html.match(/<button\b[^>]*data-ia-apply-id="proposal"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  expect(applyButton).toBeDefined();
+  expect(applyButton).toMatch(/Aplicar com iMenu Plus<span data-ui="icon-slot"[^>]*><svg[^>]*class="[^"]*lucide-lock[^"]*"/);
   expect(html).toContain(">Aplicar com iMenu Plus<");
   expect(html).toContain('data-ia-apply-id="proposal"');
   expect(html).toContain(">Descartar<");

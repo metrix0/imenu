@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import ConsumerPipelineCard from "@/components/common/analytics/ConsumerPipelineCard";
 import Card from "@/components/ui/Card";
+import DataTable from "@/components/ui/DataTable";
 import ListLoader from "@/components/ui/ListLoader";
 import { supabase } from "@/lib/database/supabaseClient";
 import type { ConsumerPipelineStep } from "@/lib/analytics/consumerPipeline";
@@ -160,63 +161,38 @@ export default function ConsumerPipelineDashboard({
                             steps={data.pipeline}
                             postHogAvailable={data.tracking.postHogAvailable}
                             showTrackingNotice={false}
+                            layout="restaurant"
                         />
                     </div>
 
                     <Card className={loading ? "opacity-60" : "opacity-100"}>
                         <div className="mb-4">
                             <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                Cliques por origem
+                                Origens de acesso
                             </h3>
-                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                Usa utm_source; sem UTM, usa o domínio de referência.
-                            </p>
                         </div>
 
-                        {data.sources.length === 0 ? (
-                            <p className="rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                Nenhum clique identificado no período.
-                            </p>
-                        ) : (
-                            <div className="overflow-hidden rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard">
-                                <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-4 bg-gray-50 panel-bg-canvas px-4 py-3 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary">
-                                    <span>Origem</span>
-                                    <span className="text-right">Cliques</span>
-                                    <span className="text-right">%</span>
-                                </div>
-
-                                <div className="divide-y divide-gray-100">
-                                    {data.sources.map((source) => (
-                                        <div
-                                            key={source.source}
-                                            className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 px-4 py-3 text-sm panel-type-sm"
-                                        >
-                                            <div className="min-w-0">
-                                                <p className="truncate font-medium text-gray-800 panel-text-primary">
-                                                    {source.source}
-                                                </p>
-                                                <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                                    {formatCount(source.uniqueConsumers)} consumidores únicos
-                                                </p>
-                                            </div>
-                                            <span className="text-right font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                                {formatCount(source.clicks)}
-                                            </span>
-                                            <span className="min-w-12 text-right text-gray-500 panel-text-secondary">
-                                                {totalClicks > 0
-                                                    ? `${((source.clicks / totalClicks) * 100).toLocaleString(
-                                                          "pt-BR",
-                                                          {
-                                                              maximumFractionDigits: 1,
-                                                          }
-                                                      )}%`
-                                                    : "0%"}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
+                        <DataTable
+                            rows={[...data.sources].sort((a, b) => b.clicks - a.clicks)}
+                            rowKey={source => source.source}
+                            emptyMessage={data.tracking.postHogAvailable ? "Nenhum clique identificado no período." : "Dados de acesso indisponíveis."}
+                            columns={[
+                                { key: "source", label: "Origem", render: source => (
+                                    <div className="min-w-0">
+                                        <p className="break-words font-medium text-gray-900 panel-text-primary">{source.source === "$direct" || source.source === "direct" ? "Direto / sem referência" : source.source}</p>
+                                        <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">{formatCount(source.uniqueConsumers)} consumidores únicos</p>
+                                    </div>
+                                ) },
+                                { key: "clicks", label: "Cliques", className: "text-right whitespace-nowrap", render: source => formatCount(source.clicks) },
+                                { key: "share", label: "%", className: "text-right whitespace-nowrap", render: source => {
+                                    const share = totalClicks > 0 ? source.clicks / totalClicks * 100 : 0;
+                                    return <div className="ml-auto min-w-12 sm:w-32">
+                                        <span>{share.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span>
+                                        <div aria-hidden="true" className="mt-1 h-1.5 rounded-full bg-gray-100 panel-bg-soft"><div className="h-full rounded-full bg-brand/70" style={{ width: `${share}%` }} /></div>
+                                    </div>;
+                                } },
+                            ]}
+                        />
                     </Card>
 
                     {error && <p className="text-sm panel-type-sm text-red-600">{error}</p>}

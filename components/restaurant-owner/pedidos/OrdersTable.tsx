@@ -67,7 +67,7 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
                 className={`${actionIconClass} ${generated ? "" : "opacity-35"} disabled:cursor-default`}
                 onKeyDown={event => event.stopPropagation()}
                 onClick={event => { event.stopPropagation(); onViewFiscal?.(order); }}>
-                <FileBadge className="panel-icon" size="1em" strokeWidth={1.75} aria-hidden="true" />
+                <PanelIcon icon={FileBadge} aria-hidden="true" />
             </button>
         );
     };

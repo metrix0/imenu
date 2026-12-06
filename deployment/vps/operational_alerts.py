@@ -34,7 +34,6 @@ CRITICAL_OPERATIONS = {
     "printer_recent_failures",
     "wa_webhooks_stuck",
     "wa_webhooks_failed",
-    "wa_outbound_failed",
     "billing_webhooks_stuck",
     "payout_failed_today",
 }

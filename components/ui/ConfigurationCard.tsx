@@ -2,6 +2,9 @@
 
 import { useId, type ReactNode } from "react";
 import Badge from "@/components/ui/Badge";
+import { iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
+import { faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/free-solid-svg-icons";
+import { Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
 import Card from "@/components/ui/Card";
 import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import Switch from "@/components/ui/Switch";
@@ -48,7 +51,7 @@ export default function ConfigurationCard({
         <span className="min-w-0 flex-1">
             <span className={plus !== undefined ? `block sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1 ${spaceWrappedPlusBadge ? "max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1" : ""}` : "flex flex-wrap items-center gap-x-2 gap-y-1"}>
                 {titleText}
-                {plus !== undefined && <>{" "}<Badge preset={plus ? "featureAvailable" : "plusIncluded"} className={`ml-1 whitespace-nowrap sm:ml-0 ${groupMobileBadges ? "max-sm:hidden" : ""} ${spaceWrappedPlusBadge ? "max-sm:ml-0" : ""}`} /></>}
+                {plus !== undefined && <>{" "}<Badge variant={plus ? "success" : "orange"} icon={plus ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)} className={`ml-1 whitespace-nowrap sm:ml-0 ${groupMobileBadges ? "max-sm:hidden" : ""} ${spaceWrappedPlusBadge ? "max-sm:ml-0" : ""}`}>{plus ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge></>}
                 {titleBadge}
             </span>
         </span>
@@ -58,7 +61,7 @@ export default function ConfigurationCard({
             aria-describedby={description ? descriptionId : undefined}
             onClick={() => {
                 onChange(!checked);
-                if (!checked && collapse && !collapse.disabled) disclosure.setExpanded(true);
+                if (!checked && collapse && !collapse.disabled && plus !== false) disclosure.setExpanded(true);
             }} />
     ) : null;
     const content = <>
@@ -92,7 +95,7 @@ export default function ConfigurationCard({
             )}
         </div>
         {groupMobileBadges && <div className="mt-px flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
-            <Badge preset={plus ? "featureAvailable" : "plusIncluded"} className="whitespace-nowrap" />
+            <Badge variant={plus ? "success" : "orange"} icon={plus ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)} className="whitespace-nowrap">{plus ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>
             <span className={showConfigurationStatus ? "" : "invisible"} aria-hidden={!showConfigurationStatus}>
                 <span className="grid justify-items-start">
                     <Badge aria-hidden="true" variant="warning" className="invisible col-start-1 row-start-1">Não configurado</Badge>

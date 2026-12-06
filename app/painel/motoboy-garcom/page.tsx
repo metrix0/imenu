@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
-import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { PageLoader } from "@/components/ui/Loader";
@@ -60,8 +59,8 @@ export default function StaffPanelsPage() {
     const renderCopyButton = (panel: StaffPanel, label: string) => {
         return (
             <div className="mt-2">
-                <Button variant="secondary" className="w-full gap-2" aria-label={`Copiar link do ${label}`} onClick={() => void copyPanelLink(panel)}>
-                    <PanelIcon icon={copyFeedback?.panel === panel && copyFeedback.success ? LucideCheck : LucideCopy} />
+                <Button variant="secondary" className="w-full gap-2" aria-label={`Copiar link do ${label}`} onClick={() => void copyPanelLink(panel)} leftIcon={<PanelIcon icon={copyFeedback?.panel === panel && copyFeedback.success ? LucideCheck : LucideCopy} />}>
+
                     <span aria-live="polite">{copyFeedback?.panel === panel && copyFeedback.success ? "Link copiado!" : "Copiar link"}</span>
                 </Button>
                 {copyFeedback?.panel === panel && !copyFeedback.success && <p role="alert" className="mt-2 text-xs panel-type-xs text-red-700">Não foi possível copiar o link. Tente novamente.</p>}
@@ -81,7 +80,6 @@ export default function StaffPanelsPage() {
                             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-orange-50 text-brand panel-accent" aria-hidden="true">
                                 <PanelIcon icon={LucideConciergeBell} className="text-xl panel-type-xl" />
                             </span>
-                            <Badge preset="featureAvailable">Grátis</Badge>
                         </div>
                         <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Painel Garçom</h2>
                         <p className="mt-2 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">
@@ -109,7 +107,6 @@ export default function StaffPanelsPage() {
                             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-orange-50 text-brand panel-accent" aria-hidden="true">
                                 <PanelIcon icon={MotorRacingHelmet} className="text-xl panel-type-xl" />
                             </span>
-                            <Badge preset="featureAvailable">Grátis</Badge>
                         </div>
                         <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Painel Motoboy</h2>
                         <p className="mt-2 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">

@@ -488,11 +488,9 @@ export default function MesasPage() {
                                             "noopener,noreferrer"
                                         )
                                     }
-                                >
-                                    <PanelIcon
-                                        icon={LucideConciergeBell}
-                                        className="mr-2"
-                                    />
+                                 leftIcon={<PanelIcon
+                                        icon={LucideConciergeBell} />}>
+
                                     Painel Garçom
                                 </Button>
                                 <Button
@@ -500,16 +498,16 @@ export default function MesasPage() {
                                     variant="secondary"
                                     className="w-full sm:w-auto"
                                     onClick={() => setDesignOpen(true)}
-                                >
-                                    <PanelIcon icon={LucidePalette} className="mr-2" />
+                                 leftIcon={<PanelIcon icon={LucidePalette} />}>
+
                                     Configurar design
                                 </Button>
                                 <Button
                                     type="button"
                                     className="w-full sm:w-auto"
                                     onClick={openNewTable}
-                                >
-                                    <PanelIcon icon={LucidePlus} className="mr-2" />
+                                 leftIcon={<PanelIcon icon={LucidePlus} />}>
+
                                     Adicionar mesa
                                 </Button>
                             </div>
@@ -576,11 +574,9 @@ export default function MesasPage() {
                                                                 "qrcode-mesas-universal.png"
                                                             )
                                                         }
-                                                    >
-                                                        <PanelIcon
-                                                            icon={LucideDownload}
-                                                            className="mr-2"
-                                                        />
+                                                     leftIcon={<PanelIcon
+                                                            icon={LucideDownload} />}>
+
                                                         Baixar QR Code
                                                     </Button>
                                                     <Button
@@ -593,11 +589,9 @@ export default function MesasPage() {
                                                                 "qrcode-mesas-universal-design.png"
                                                             )
                                                         }
-                                                    >
-                                                        <PanelIcon
-                                                            icon={LucideImage}
-                                                            className="mr-2"
-                                                        />
+                                                     leftIcon={<PanelIcon
+                                                            icon={LucideImage} />}>
+
                                                         Baixar com design
                                                     </Button>
                                                 </div>
@@ -683,11 +677,9 @@ export default function MesasPage() {
                                                     onClick={() =>
                                                         void copyUrl(tableUrl)
                                                     }
-                                                >
-                                                    <PanelIcon
-                                                        icon={LucideCopy}
-                                                        className="mr-2"
-                                                    />
+                                                 leftIcon={<PanelIcon
+                                                        icon={LucideCopy} />}>
+
                                                     Copiar
                                                 </Button>
                                                 <Button
@@ -701,11 +693,9 @@ export default function MesasPage() {
                                                                 .replace(/[^a-z0-9]+/g, "-")}.png`
                                                         )
                                                     }
-                                                >
-                                                    <PanelIcon
-                                                        icon={LucideDownload}
-                                                        className="mr-2"
-                                                    />
+                                                 leftIcon={<PanelIcon
+                                                        icon={LucideDownload} />}>
+
                                                     Baixar
                                                 </Button>
                                             </div>
@@ -725,11 +715,9 @@ export default function MesasPage() {
                                                             )}-design.png`
                                                     )
                                                 }
-                                            >
-                                                <PanelIcon
-                                                    icon={LucideImage}
-                                                    className="mr-2"
-                                                />
+                                             leftIcon={<PanelIcon
+                                                    icon={LucideImage} />}>
+
                                                 Baixar com design
                                             </Button>
                                         </Card>

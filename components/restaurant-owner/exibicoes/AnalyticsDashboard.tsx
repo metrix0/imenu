@@ -19,6 +19,12 @@ import { Bar, Doughnut, Line } from "react-chartjs-2";
 
 import Pagination from "@/components/ui/Pagination";
 import Card from "@/components/ui/Card";
+import { DataTableEmptyState } from "@/components/ui/DataTable";
+import PanelSection from "@/components/ui/PanelSection";
+import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
+import ConsumerPipelineDashboard from "@/components/restaurant-owner/exibicoes/ConsumerPipelineDashboard";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import { Wallet, ShoppingBag, Receipt, CircleX, Utensils, Users } from "lucide-react";
 import ListLoader from "@/components/ui/ListLoader";
 import CategoryCombinationSelector from "@/components/restaurant-owner/exibicoes/CategoryCombinationSelector";
 import {
@@ -180,26 +186,27 @@ function MetricCard({
     label,
     value,
     helper,
+    icon,
 }: {
     label: string;
     value: string;
     helper?: string;
+    icon?: typeof Wallet;
 }) {
     return (
-        <Card className="min-w-0 p-4 sm:p-5">
-            <p className="text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary">{label}</p>
-            <p className="mt-2 text-xl panel-type-xl sm:text-2xl font-medium tabular-nums tracking-tight text-gray-900 panel-text-primary">{value}</p>
-            {helper && <p className="mt-1 text-xs panel-type-xs text-gray-400">{helper}</p>}
+        <Card className="min-w-0 !p-3 sm:!p-4">
+            <div className="flex items-center gap-2">
+                {icon && <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]"><PanelIcon icon={icon} aria-hidden="true" /></span>}
+                <p className="text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary">{label}</p>
+            </div>
+            <p className="mt-3 break-words font-semibold tabular-nums tracking-tight text-gray-900 panel-text-primary text-xl sm:text-2xl">{value}</p>
+            {helper && <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">{helper}</p>}
         </Card>
     );
 }
 
 function EmptyChart({ text = "Nenhum dado no período." }: { text?: string }) {
-    return (
-        <div className="flex h-full items-center justify-center text-center text-sm panel-type-sm text-gray-400">
-            {text}
-        </div>
-    );
+    return <DataTableEmptyState message={text} />;
 }
 
 export default function AnalyticsDashboard({
@@ -359,76 +366,39 @@ export default function AnalyticsDashboard({
         }));
     }, [data?.orderSeries, dateKeys]);
 
-    const consumerIsSynthetic =
-        !data?.consumer.postHogAvailable || !data.consumer.series.length;
-
+    const consumerAvailable = data?.consumer.postHogAvailable === true;
     const normalizedConsumerSeries = useMemo(() => {
-        if (data?.consumer.postHogAvailable && data.consumer.series.length > 0) {
-            const byDate = new Map(
-                data.consumer.series.map((point) => [point.date, point])
-            );
-            return dateKeys.map((date) => ({
-                date,
-                menuViews: byDate.get(date)?.menuViews || 0,
-                averageCartCents: byDate.has(date)
-                    ? byDate.get(date)?.averageCartCents || 0
-                    : null,
-            }));
-        }
-
-        const ordersByDate = new Map(
-            normalizedOrderSeries.map((point) => [point.date, point.orders])
-        );
-        const revenueByDate = new Map(
-            normalizedRevenueSeries.map((point) => [point.date, point])
-        );
-
-        return dateKeys.map((date, index) => {
-            const orders = ordersByDate.get(date) || 0;
-            const revenue = revenueByDate.get(date);
-            const dailyTicket =
-                revenue && revenue.orders > 0
-                    ? revenue.revenueCents / revenue.orders
-                    : data?.summary.averageTicketCents || 0;
-
-            return {
-                date,
-                menuViews:
-                    orders > 0
-                        ? orders * 6 + 5 + ((index * 7) % 11)
-                        : index % 5 === 0
-                          ? 2
-                          : 0,
-                averageCartCents:
-                    orders > 0
-                        ? Math.round(
-                              dailyTicket * (0.94 + (index % 4) * 0.03)
-                          )
-                        : null,
-            };
-        });
-    }, [
-        data?.consumer.postHogAvailable,
-        data?.consumer.series,
-        data?.summary.averageTicketCents,
-        dateKeys,
-        normalizedOrderSeries,
-        normalizedRevenueSeries,
-    ]);
+        if (!data?.consumer.postHogAvailable) return [];
+        const byDate = new Map(data.consumer.series.map((point) => [point.date, point]));
+        return dateKeys.map((date) => ({
+            date,
+            menuViews: byDate.get(date)?.menuViews ?? 0,
+            averageCartCents: byDate.get(date)?.averageCartCents ?? null,
+        }));
+    }, [data?.consumer, dateKeys]);
 
     if (loading && !data) {
         return (
-            <Card className="min-w-0">
-                <ListLoader lines={7} />
-            </Card>
+            <PanelSection id="analytics-vendas" label="Vendas" hideHeading>
+                <Card className="min-w-0">
+                    <ListLoader lines={7} />
+                </Card>
+            </PanelSection>
         );
     }
 
     if (error && !data) {
         return (
-            <Card className="border-red-200 bg-red-50">
-                <p className="text-center text-red-600">{error}</p>
-            </Card>
+            <div className="space-y-6 panel-section-spacing">
+                <PanelSection id="analytics-vendas" label="Vendas" hideHeading>
+                    <Card className="border-red-200 bg-red-50">
+                        <p className="text-center text-red-600">{error}</p>
+                    </Card>
+                </PanelSection>
+                <PanelSection id="analytics-clientes" label="Clientes" icon={Users}>
+                    <ConsumerPipelineDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
+                </PanelSection>
+            </div>
         );
     }
 
@@ -513,7 +483,7 @@ export default function AnalyticsDashboard({
     };
 
     const paymentChart = {
-        labels: data.paymentTypes.map((item) => paymentLabel(item.key)),
+        labels: data.paymentTypes.map((item) => `${paymentLabel(item.key)} · ${formatPercent(item.percentage)}`),
         datasets: [
             {
                 data: data.paymentTypes.map((item) => item.orders),
@@ -528,7 +498,7 @@ export default function AnalyticsDashboard({
     };
 
     const fulfillmentChart = {
-        labels: data.fulfillment.map((item) => fulfillmentLabel(item.key)),
+        labels: data.fulfillment.map((item) => `${fulfillmentLabel(item.key)} · ${formatPercent(item.percentage)}`),
         datasets: [
             {
                 data: data.fulfillment.map((item) => item.orders),
@@ -557,6 +527,8 @@ export default function AnalyticsDashboard({
         ],
     };
 
+    const peakOrders = Math.max(0, ...hourlyOrders.map((item) => item.orders));
+    const peakHours = hourlyOrders.filter((item) => item.orders === peakOrders && peakOrders > 0).map((item) => `${String(item.hour).padStart(2, "0")}h`);
     const visibleCategories = data.categories.slice(0, 12);
     const categoryChart = {
         labels: visibleCategories.map((item) => item.name),
@@ -864,67 +836,28 @@ export default function AnalyticsDashboard({
 
     return (
         <div
-            className={`space-y-8 panel-section-spacing ${
+            className={`space-y-6 panel-section-spacing ${
                 loading ? "opacity-60" : "opacity-100"
             }`}
         >
-            <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-                <MetricCard
-                    label="Faturamento"
-                    value={formatCurrency(data.summary.revenueCents)}
-                    helper="Pedidos concluídos"
-                />
-                <MetricCard
-                    label="Pedidos concluídos"
-                    value={data.summary.completedOrders.toLocaleString("pt-BR")}
-                    helper={`${data.summary.createdOrders.toLocaleString(
-                        "pt-BR"
-                    )} criados no período`}
-                />
-                <MetricCard
-                    label="Ticket médio"
-                    value={formatCurrency(data.summary.averageTicketCents)}
-                />
-                <MetricCard
-                    label="Pedidos com entrega"
-                    value={formatPercent(data.summary.deliveryRate)}
-                    helper="Entre pedidos com modalidade identificada"
-                />
-                <MetricCard
-                    label="Taxa média de entrega"
-                    value={formatCurrency(
-                        data.summary.averageDeliveryFeeCents
-                    )}
-                />
-                <MetricCard
-                    label="Itens por pedido"
-                    value={data.summary.averageItemsPerOrder.toLocaleString(
-                        "pt-BR"
-                    )}
-                />
-                <MetricCard
-                    label="Uso de cupom"
-                    value={formatPercent(data.summary.couponRate)}
-                />
-                <MetricCard
-                    label="Cancelamento"
-                    value={formatPercent(data.summary.cancellationRate)}
-                    helper={`${data.summary.createdOrders.toLocaleString(
-                        "pt-BR"
-                    )} pedidos criados`}
-                />
-            </section>
-
-            <Card className="overflow-hidden">
+            <PanelSection id="analytics-vendas" label="Vendas" hideHeading>
+                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                    <MetricCard icon={Wallet} label="Faturamento" value={formatCurrency(data.summary.revenueCents)} helper="Pedidos concluídos" />
+                    <MetricCard icon={ShoppingBag} label="Pedidos concluídos" value={data.summary.completedOrders.toLocaleString("pt-BR")} helper={`${data.summary.createdOrders.toLocaleString("pt-BR")} criados no período`} />
+                    <MetricCard icon={Receipt} label="Ticket médio" value={data.summary.completedOrders > 0 ? formatCurrency(data.summary.averageTicketCents) : "—"} />
+                    <MetricCard icon={CircleX} label="Cancelamento" value={data.summary.createdOrders > 0 ? formatPercent(data.summary.cancellationRate) : "—"} helper="Dos pedidos criados" />
+                </div>
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <Card className="min-w-0 overflow-hidden">
                 <div className="mb-5">
-                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
+                    <h2 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Faturamento
                     </h2>
                     <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                        Receita de pedidos concluídos no período selecionado.
+                        Pedidos concluídos.
                     </p>
                 </div>
-                <div className="h-[340px] 2xl:h-[390px]">
+                <div className={data.revenueSeries.length > 0 ? "h-[220px] sm:h-[260px]" : "min-h-[184px] sm:min-h-[200px]"}>
                     {data.revenueSeries.length > 0 ? (
                         <Line
                             data={revenueChart}
@@ -935,118 +868,46 @@ export default function AnalyticsDashboard({
                     )}
                 </div>
             </Card>
+                <Card className="min-w-0">
+                    <h2 className="mb-5 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
+                        Pedidos criados
+                    </h2>
 
-            <section>
-                <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-                    <div>
-                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                            Comportamento do consumidor
-                        </h2>
-                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                            Evolução diária de acesso, carrinho e criação de pedidos.
-                        </p>
-                    </div>
-                    {consumerIsSynthetic && (
-                        <span className="rounded-full bg-gray-100 panel-bg-soft px-3 py-1 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary">
-                            Acesso e carrinho estimados
-                        </span>
-                    )}
-                </div>
-                <div className="grid gap-4 lg:grid-cols-3">
-                    <Card className="min-w-0">
-                        <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                            Acessos ao cardápio
-                        </h3>
-                        <div className="h-[240px]">
+                    <div className={data.orderSeries.length > 0 ? "h-[220px] sm:h-[260px]" : "min-h-[184px] sm:min-h-[200px]"}>
+                        {data.orderSeries.length > 0 ? (
                             <Line
-                                data={consumerAccessChart}
-                                options={accessLineOptions}
+                                data={orderChart}
+                                options={ordersLineOptions}
                             />
-                        </div>
-                    </Card>
-                    <Card className="min-w-0">
-                        <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                            Carrinho médio
-                        </h3>
-                        <div className="h-[240px]">
-                            <Line
-                                data={averageCartChart}
-                                options={cartLineOptions}
-                            />
-                        </div>
-                    </Card>
-                    <Card className="min-w-0">
-                        <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                            Pedidos criados
-                        </h3>
-                        <div className="h-[240px]">
-                            {data.orderSeries.length > 0 ? (
-                                <Line
-                                    data={orderChart}
-                                    options={ordersLineOptions}
-                                />
-                            ) : (
-                                <EmptyChart />
-                            )}
-                        </div>
-                    </Card>
-                </div>
-            </section>
-
-            <Card className="min-w-0">
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                            Itens mais pedidos
-                        </h2>
-                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                            Ranking por quantidade vendida em pedidos concluídos.
-                        </p>
+                        ) : (
+                            <EmptyChart />
+                        )}
                     </div>
-                    {data.items.length > ITEMS_PER_PAGE && (
-                        <Pagination page={itemPage} pageCount={itemPages} onChange={setItemPage} />
-                    )}
+                </Card>
                 </div>
 
-                {visibleItems && visibleItems.length > 0 ? (
-                    <div className="overflow-hidden rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard">
-                        <div className="grid grid-cols-[minmax(0,1fr)_5rem_8rem] gap-4 bg-gray-50 panel-bg-canvas px-4 py-3 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary sm:grid-cols-[minmax(0,1fr)_6rem_9rem]">
-                            <span>Item</span>
-                            <span className="text-right">Qtd.</span>
-                            <span className="text-right">Receita</span>
-                        </div>
-                        <div className="divide-y divide-gray-100">
-                            {visibleItems.map((item, index) => (
-                                <div
-                                    key={`${item.name}-${itemPage}-${index}`}
-                                    className="grid grid-cols-[minmax(0,1fr)_5rem_8rem] items-center gap-4 px-4 py-3 text-sm panel-type-sm sm:grid-cols-[minmax(0,1fr)_6rem_9rem]"
-                                >
-                                    <span className="truncate font-medium text-gray-800 panel-text-primary">
-                                        {item.name}
-                                    </span>
-                                    <span className="text-right font-semibold panel-weight-medium tabular-nums text-gray-900 panel-text-primary">
-                                        {item.quantity.toLocaleString("pt-BR")}
-                                    </span>
-                                    <span className="text-right tabular-nums text-gray-500 panel-text-secondary">
-                                        {formatCurrency(item.revenueCents)}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                ) : (
-                    <p className="rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                        Nenhum item vendido no período.
-                    </p>
-                )}
-            </Card>
+                <PanelFeatureCallout feature="vendas-ia" />
 
-            <section className="grid gap-4 lg:grid-cols-3">
+                <Card className="min-w-0">
+                    <h2 className="mb-1 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
+                        Horários de maior movimento
+                    </h2>
+                    <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">Horário do pedido.</p>
+                    {peakHours.length > 0 && <p className="mb-3 text-sm panel-type-sm text-gray-600 panel-text-secondary"><strong className="text-gray-900 panel-text-primary">Pico: {peakHours.join(", ")}</strong> · {peakOrders.toLocaleString("pt-BR")} pedidos</p>}
+                    <div className={data.summary.completedOrders > 0 ? "h-[280px]" : "min-h-[184px] sm:min-h-[200px]"}>
+                        {data.summary.completedOrders > 0 ? <Bar data={hourlyChart} options={hourlyOptions} /> : <EmptyChart />}
+                    </div>
+                </Card>
+                <div className="grid grid-cols-2 gap-3">
+                    <MetricCard label="Pedidos com entrega" value={data.summary.completedOrders > 0 && data.fulfillment.some((item) => item.key === "delivery" || item.key === "pickup") ? formatPercent(data.summary.deliveryRate) : "—"} helper="Entre modalidades identificadas" />
+                    <MetricCard label="Taxa média de entrega" value={data.summary.averageDeliveryFeeCents > 0 ? formatCurrency(data.summary.averageDeliveryFeeCents) : "—"} helper="Entregas com taxa" />
+                </div>
+                <div className="grid gap-4 lg:grid-cols-2">
                 <Card className="min-w-0">
                     <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Formas de pagamento
                     </h2>
-                    <div className="h-[280px]">
+                    <div className={data.paymentTypes.length > 0 ? "h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
                         {data.paymentTypes.length > 0 ? (
                             <Doughnut
                                 data={paymentChart}
@@ -1061,7 +922,7 @@ export default function AnalyticsDashboard({
                     <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Entrega x retirada
                     </h2>
-                    <div className="h-[280px]">
+                    <div className={data.fulfillment.length > 0 ? "h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
                         {data.fulfillment.length > 0 ? (
                             <Doughnut
                                 data={fulfillmentChart}
@@ -1072,31 +933,63 @@ export default function AnalyticsDashboard({
                         )}
                     </div>
                 </Card>
-                <Card className="min-w-0">
-                    <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                        Horários dos pedidos
-                    </h2>
-                    <div className="h-[280px]">
-                        <Bar data={hourlyChart} options={hourlyOptions} />
-                    </div>
-                </Card>
-            </section>
 
-            <section>
-                <div className="mb-4">
-                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                        Categorias
-                    </h2>
-                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                        Quais categorias aparecem mais nos pedidos e quais são compradas juntas.
-                    </p>
+                </div>
+            </PanelSection>
+
+            <PanelSection id="analytics-cardapio" label="Cardápio" icon={Utensils}>
+            <Card className="min-w-0">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
+                            Itens mais pedidos
+                        </h2>
+                    </div>
+                    {data.items.length > ITEMS_PER_PAGE && (
+                        <Pagination page={itemPage} pageCount={itemPages} onChange={setItemPage} />
+                    )}
+                </div>
+
+                {visibleItems && visibleItems.length > 0 ? (
+                    <div className="overflow-hidden rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard">
+                        <div className="grid grid-cols-[minmax(0,1fr)_2.5rem_5.5rem] gap-2 bg-gray-50 panel-bg-canvas px-3 py-3 sm:px-4 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary sm:grid-cols-[minmax(0,1fr)_4rem_8rem] sm:gap-4">
+                            <span>Item</span>
+                            <span className="text-right">Qtd.</span>
+                            <span className="text-right">Receita</span>
+                        </div>
+                        <div className="divide-y divide-gray-100">
+                            {visibleItems.map((item, index) => (
+                                <div
+                                    key={`${item.name}-${itemPage}-${index}`}
+                                    className="grid grid-cols-[minmax(0,1fr)_2.5rem_5.5rem] items-center gap-2 px-3 py-3 sm:px-4 text-sm panel-type-sm sm:grid-cols-[minmax(0,1fr)_4rem_8rem] sm:gap-4"
+                                >
+                                    <span className="min-w-0 break-words font-medium text-gray-800 panel-text-primary">
+                                        <span className="mr-2 text-xs tabular-nums text-gray-500 panel-text-secondary">{itemPage * ITEMS_PER_PAGE + index + 1}.</span>{item.name}
+                                    </span>
+                                    <span className="text-right font-semibold panel-weight-medium tabular-nums text-gray-900 panel-text-primary">
+                                        {item.quantity.toLocaleString("pt-BR")}
+                                    </span>
+                                    <span className="text-right tabular-nums text-gray-500 panel-text-secondary">
+                                        {formatCurrency(item.revenueCents)}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                ) : (
+                    <DataTableEmptyState message="Nenhum item vendido no período." />
+                )}
+            </Card>
+                <div className="grid grid-cols-2 gap-3">
+                    <MetricCard label="Itens por pedido" value={data.summary.completedOrders > 0 ? data.summary.averageItemsPerOrder.toLocaleString("pt-BR") : "—"} />
+                    <MetricCard label="Uso de cupom" value={data.summary.completedOrders > 0 ? formatPercent(data.summary.couponRate) : "—"} helper="Pedidos concluídos" />
                 </div>
                 <div className="grid gap-4 lg:grid-cols-2">
                     <Card className="min-w-0">
                         <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Pedidos por categoria
                         </h3>
-                        <div className="h-[360px]">
+                        <div className={data.categories.length ? "h-[220px] sm:h-[260px]" : "min-h-[184px] sm:min-h-[200px]"}>
                             {data.categories.length > 0 ? (
                                 <Bar
                                     data={categoryChart}
@@ -1112,16 +1005,16 @@ export default function AnalyticsDashboard({
                             Categorias mais combinadas
                         </h3>
                         <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                            Percentual dos pedidos concluídos que continham as duas categorias.
+                            % dos pedidos concluídos.
                         </p>
-                        <div className="h-[360px]">
+                        <div className={data.categoryPairs.length ? "h-[220px] sm:h-[260px]" : "min-h-[184px] sm:min-h-[200px]"}>
                             {data.categoryPairs.length > 0 ? (
                                 <Bar
                                     data={categoryPairChart}
                                     options={categoryPairOptions}
                                 />
                             ) : (
-                                <EmptyChart text="Ainda não há combinações suficientes no período." />
+                                <EmptyChart text="Sem combinações no período." />
                             )}
                         </div>
                     </Card>
@@ -1132,7 +1025,30 @@ export default function AnalyticsDashboard({
                     startDate={startDate}
                     endDate={endDate}
                 />
-            </section>
+            </PanelSection>
+
+            <PanelSection id="analytics-clientes" label="Clientes" icon={Users}>
+                <ConsumerPipelineDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
+                <div className="grid gap-4 lg:grid-cols-2">
+                    <Card className="min-w-0">
+                        <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                            Acessos ao cardápio
+                        </h3>
+                        <div className={consumerAvailable ? "h-[200px] sm:h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
+                            {consumerAvailable ? <Line data={consumerAccessChart} options={accessLineOptions} /> : <EmptyChart text="Dados de acesso indisponíveis." />}
+                        </div>
+                    </Card>
+                    <Card className="min-w-0">
+                        <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                            Carrinho médio
+                        </h3>
+                        <div className={consumerAvailable && data.consumer.series.some((point) => point.averageCartCents > 0) ? "h-[200px] sm:h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
+                            {consumerAvailable && data.consumer.series.some((point) => point.averageCartCents > 0) ? <Line data={averageCartChart} options={cartLineOptions} /> : <EmptyChart text="Nenhum dado de carrinho disponível." />}
+                        </div>
+                    </Card>
+
+                </div>
+            </PanelSection>
 
             {error && <p className="text-sm panel-type-sm text-red-600">{error}</p>}
         </div>

@@ -237,8 +237,8 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
                 variant="secondary"
                 onClick={onDelete}
                 className="text-red-600 hover:bg-red-50 border-red-200"
-              >
-                <PanelIcon icon={LucideTrash2} className="mr-2" /> Excluir
+               leftIcon={<PanelIcon icon={LucideTrash2} />}>
+                 Excluir
               </Button>
             </div>
           )}

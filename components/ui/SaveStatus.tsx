@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { Check, CircleAlert } from "lucide-react";
 import Loader from "./Loader";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -12,7 +13,7 @@ function SaveStatusBadge({ status, className = "" }: { status: SaveState; classN
     return (
         <span role="status" aria-live="polite" aria-atomic="true" data-ui="save-status" data-state={status}
             className={`inline-flex shrink-0 items-center gap-2 rounded-full border panel-control-border px-3 py-1.5 text-xs panel-type-xs font-medium ${status === "error" ? "border-red-200 bg-red-50 text-red-700" : status === "saving" ? "border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary" : "border-green-200 bg-green-50 text-green-800"} ${className}`}>
-            {status === "saving" ? <Loader className="!h-3.5 !w-3.5 !border-2 motion-reduce:animate-none!" /> : <Icon size={14} aria-hidden="true" />}
+            {status === "saving" ? <Loader className="!h-3.5 !w-3.5 !border-2 motion-reduce:animate-none!" /> : <PanelIcon icon={Icon} iconSize={14} aria-hidden="true" />}
             {status === "saving" ? "Salvando..." : status === "error" ? "Não salvo" : "Tudo salvo"}
         </span>
     );

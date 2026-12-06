@@ -102,3 +102,21 @@ it("returns historical churn by expiring payment method without loading the purc
     expect(sql).toContain("expires_at <= NOW() AND next_paid_at <= expires_at AND method = 'Pix'");
     expect(sql).toContain("expires_at <= NOW() AND next_paid_at <= expires_at AND method = 'Cartão'");
 });
+
+it.each([
+    ["new", "WHERE NOT is_cancellation AND purchase_rank = 1"],
+    ["activity", "WHERE is_cancellation OR purchase_rank > 1"],
+])("filters the %s group before counting and paginating", async (group, filter) => {
+    mockQuery.mockResolvedValueOnce({ rows: [{}] }).mockResolvedValueOnce({ rows: [] });
+    const response = await GET(new Request(`https://example.com/api/dev/revenue?page=2&group=${group}`));
+    expect(response.status).toBe(200);
+    const [sql, params] = mockQuery.mock.calls[1];
+    expect(sql).toContain(`FROM events\n                    ${filter}\n                    ORDER BY event_at DESC, id DESC\n                    LIMIT $1 OFFSET $2`);
+    expect(params.slice(0, 2)).toEqual([10, 20]);
+});
+
+it("rejects invalid groups before querying", async () => {
+    const response = await GET(new Request("https://example.com/api/dev/revenue?group=invalid"));
+    expect(response.status).toBe(400);
+    expect(mockQuery).not.toHaveBeenCalled();
+});

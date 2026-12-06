@@ -54,6 +54,13 @@ export function readLandingAssignment(cookies: string): LandingAssignment | null
     return cookie ? landingAssignment(cookie.slice(prefix.length)) : null;
 }
 
+// Resolve before rendering, retaining the same UUID and variant for returning visitors.
+export function resolveLandingAssignment(host: string, cookies: string, createId: () => string): LandingAssignment | null {
+    const environment = landingExperimentEnvironment(host);
+    if (!environment || !landingExperimentEnabled(environment) || isLandingExperimentExcluded(cookies)) return null;
+    return readLandingAssignment(cookies) ?? landingAssignment(createId());
+}
+
 export function landingExperimentProperties(assignment: LandingAssignment, environment: LandingEnvironment) {
     return {
         experiment_id: LANDING_EXPERIMENT.id, assignment_id: assignment.id,

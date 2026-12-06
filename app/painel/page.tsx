@@ -317,8 +317,8 @@ export default function PainelPedidosAtivosPage() {
                         onClick={() => orderModalRef.current?.open()}
                         className=""
                         variant="primary"
-                    >
-                        <PanelIcon icon={LucidePlus} className="mr-2" />
+                     leftIcon={<PanelIcon icon={LucidePlus} />}>
+
                         <span className="hidden sm:inline">Adicionar Pedido</span>
                         <span className="sm:hidden">Pedido</span>
                     </Button>
@@ -327,8 +327,8 @@ export default function PainelPedidosAtivosPage() {
                         <Button
                             onClick={() => setIsTablesModalOpen(true)}
                             variant="secondary"
-                        >
-                            <PanelIcon icon={LucideArmchair} className="mr-2" />
+                         leftIcon={<PanelIcon icon={LucideArmchair} />}>
+
                             Mesas
                         </Button>
                     )}
@@ -336,9 +336,10 @@ export default function PainelPedidosAtivosPage() {
                     <Button
                         onClick={() => setIsShareModalOpen(true)}
                         aria-label="Compartilhar cardápio"
+                        iconOnly
                         variant="secondary"
-                    >
-                        <PanelIcon icon={LucideShare2} className="" />
+                     leftIcon={<PanelIcon icon={LucideShare2} />}>
+
                     </Button>
 
                     <div className="sm:hidden shrink-0">
@@ -375,7 +376,7 @@ export default function PainelPedidosAtivosPage() {
             {/* Grid de Pedidos */}
             {orders.length === 0 ? (
                 <div className="panel-empty text-center flex flex-col items-center bg-white">
-                    <Inbox className="panel-empty-icon" strokeWidth={1.75} aria-hidden="true" />
+                    <PanelIcon icon={Inbox} iconSize={24} className="panel-empty-icon" aria-hidden="true" />
                     <h3 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-3xl">
                         Sem pedidos ativos
                     </h3>

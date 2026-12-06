@@ -6,7 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
 
 import { clearCachedAuthSession, supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
@@ -14,9 +14,11 @@ import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import ListLoader from "@/components/ui/ListLoader";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
+import { faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/free-solid-svg-icons";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
+import PanelSection from "@/components/ui/PanelSection";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { PageLoader } from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
@@ -32,7 +34,7 @@ import AddressForm, { saveRestaurantAddress, saveRestaurantSmallCityMode, SmallC
 import StoreWhatsappField, { ResponsiblePhoneField } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import type { AddressData } from "@/lib/types/types";
-import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert } from "lucide-react";
+import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
 
 type Restaurant = {
     id: string;
@@ -63,25 +65,7 @@ const SETTINGS_SECTIONS = {
 
 function SettingsSection({ id, children }: { id: keyof typeof SETTINGS_SECTIONS; children: ReactNode }) {
     const { label, icon } = SETTINGS_SECTIONS[id];
-    useEffect(() => {
-        // Sections load after restaurant data; scroll when a tab link targets a section.
-        if (window.location.hash !== `#${id}`) return;
-        const frame = window.requestAnimationFrame(() => {
-            document.getElementById(id)?.scrollIntoView({ block: "start" });
-        });
-        return () => window.cancelAnimationFrame(frame);
-    }, [id]);
-    return (
-        <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-20 space-y-4">
-            <h2 id={`${id}-heading`} className="flex items-center gap-2.5 text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#fff1ea] text-sm panel-type-sm text-[#c43700]" aria-hidden="true">
-                    <PanelIcon icon={icon} />
-                </span>
-                {label}
-            </h2>
-            {children}
-        </section>
-    );
+    return <PanelSection id={id} label={label} icon={icon}>{children}</PanelSection>;
 }
 
 function StoreDetails({ restaurant, onSaveAddress, onSmallCityModeActivated }: { restaurant: Restaurant; onSaveAddress: (data: AddressData) => Promise<void>; onSmallCityModeActivated: () => void }) {
@@ -170,16 +154,16 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
                 <div className="min-w-0 flex-1">
                     <Input value={url} readOnly aria-label={`Link do cardápio ${label}`} className="min-w-0" />
                 </div>
-                <Button variant="secondary" size="field" onClick={() => void onCopy()} className="shrink-0">
-                    <PanelIcon icon={LucideCopy} className="mr-2" />
+                <Button variant="secondary" size="field" onClick={() => void onCopy()} className="shrink-0" leftIcon={<PanelIcon icon={LucideCopy} />}>
+
                     Copiar link
                 </Button>
                 <Button variant="secondary" size="field" onClick={() => window.open(url, "_blank", "noopener,noreferrer")} className="shrink-0">
                     Abrir cardápio
                 </Button>
                 <Button variant="secondary" size="field" aria-expanded={showQr} aria-controls={qrId}
-                    onClick={() => setShowQr((current) => !current)} className="shrink-0">
-                    <PanelIcon icon={LucideQrCode} className="mr-2" />
+                    onClick={() => setShowQr((current) => !current)} className="shrink-0" leftIcon={<PanelIcon icon={LucideQrCode} />}>
+
                     QR Code
                 </Button>
             </div>
@@ -191,8 +175,8 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
                             alt={`QR Code do cardápio ${label}`}
                             className="mb-4 h-48 w-48 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard"
                         />
-                        <Button variant="secondary" onClick={() => void onDownload()}>
-                            <PanelIcon icon={LucideDownload} className="mr-2" />
+                        <Button variant="secondary" onClick={() => void onDownload()} leftIcon={<PanelIcon icon={LucideDownload} />}>
+
                             Baixar Imagem
                         </Button>
                     </div>
@@ -927,7 +911,7 @@ export default function ConfiguracoesPage() {
                         </div>
                     </PageSaveHeader>
 
-                    <div className="space-y-4">
+                    <PanelSection id="configuracoes-geral" label="Visão geral" hideHeading>
                         <div className={`grid gap-4 ${restaurant ? "lg:grid-cols-2" : ""}`}>
                             <Card className="space-y-4">
                                 <div className="flex min-h-7 items-center justify-between gap-3">
@@ -937,8 +921,8 @@ export default function ConfiguracoesPage() {
                                         onClick={handleLogout}
                                         loading={isLoggingOut}
                                         className="!min-h-0 !border-0 !bg-transparent !px-0 !py-0 text-sm panel-type-sm text-red-600 hover:!bg-transparent hover:text-red-700"
-                                    >
-                                        <PanelIcon icon={LucideLogOut} className="mr-2" />
+                                     leftIcon={<PanelIcon icon={LucideLogOut} />}>
+
                                         Sair da conta
                                     </Button>
                                 </div>
@@ -1002,7 +986,7 @@ export default function ConfiguracoesPage() {
                                 </span>
                             </button>
                         </Card>
-                    </div>
+                    </PanelSection>
 
                     {restaurant && (
                         <SettingsSection id="modos">
@@ -1077,11 +1061,9 @@ export default function ConfiguracoesPage() {
                                     onClick={testOrderDingle}
                                     disabled={isTestingOrderDingle}
                                     className="shrink-0 cursor-pointer bg-white"
-                                >
-                                    <PanelIcon
-                                        icon={LucideVolume2}
-                                        className="mr-2"
-                                    />
+                                 leftIcon={<PanelIcon
+                                        icon={LucideVolume2} />}>
+
                                     {isTestingOrderDingle ? "Tocando..." : "Testar som"}
                                 </Button>
                             </div>
@@ -1145,7 +1127,7 @@ export default function ConfiguracoesPage() {
                                             <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                 Exportar Cardápio para Impressão
                                             </h3>
-                                            {pdfAccess !== null && <Badge preset={pdfAccess ? "featureAvailable" : "plusIncluded"} />}
+                                            {pdfAccess !== null && <Badge variant={pdfAccess ? "success" : "orange"} icon={pdfAccess ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)}>{pdfAccess ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>}
                                         </div>
                                         <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                             Baixe um PDF pronto para imprimir, com suas categorias, produtos, descrições e preços.
@@ -1160,15 +1142,15 @@ export default function ConfiguracoesPage() {
                                                 onClick={() => void exportPrintableMenu()}
                                                 loading={isExportingMenu}
                                                 className="gap-2"
-                                            >
-                                                <PanelIcon icon={LucideDownload} />
+                                             leftIcon={<PanelIcon icon={LucideDownload} />}>
+
                                                 Exportar PDF
                                             </Button>
                                         ) : (
                                             <Tooltip text="Disponível com iMenu Plus. Assine o plano para exportar o cardápio." parentClassName="!block">
-                                                <Button onClick={() => setPdfSalesOpen(true)} className="gap-2">
+                                                <Button onClick={() => setPdfSalesOpen(true)} className="gap-2" rightIcon={<PanelIcon icon={LucideLock} />}>
                                                     Desbloquear exportação
-                                                    <PanelIcon icon={LucideLock} />
+
                                                 </Button>
                                             </Tooltip>
                                         )}
@@ -1209,8 +1191,8 @@ export default function ConfiguracoesPage() {
                                             Oculte seu cardápio, suspenda novos pedidos, o robô WhatsApp, as automações e a impressora, sem apagar seus dados. Para reativar, basta clicar em Loja pausada no painel ou em Reativar conta aqui.
                                         </p>
                                     </div>
-                                    <Button variant="secondary" className="shrink-0 gap-2 sm:min-w-36 !border-yellow-200 bg-white text-yellow-800 hover:bg-yellow-50 hover:!border-yellow-300" onClick={() => setPauseModalOpen(true)}>
-                                        <PanelIcon icon={restaurant.paused_at ? LucidePlayCircle : LucidePauseCircle} className="shrink-0" />
+                                    <Button variant="secondary" className="shrink-0 gap-2 sm:min-w-36 !border-yellow-200 bg-white text-yellow-800 hover:bg-yellow-50 hover:!border-yellow-300" onClick={() => setPauseModalOpen(true)} leftIcon={<PanelIcon icon={restaurant.paused_at ? LucidePlayCircle : LucidePauseCircle} />}>
+
                                         {restaurant.paused_at ? "Reativar conta" : "Pausar Conta"}
                                     </Button>
                                 </div>
@@ -1231,11 +1213,9 @@ export default function ConfiguracoesPage() {
                                         variant="secondary"
                                         className="shrink-0 gap-2 sm:min-w-36 !border-red-200 bg-white text-red-700 hover:bg-red-50 hover:!border-red-300"
                                         onClick={() => setDeleteModalOpen(true)}
-                                    >
-                                        <PanelIcon
-                                            icon={LucideTrash2}
-                                            className="shrink-0"
-                                        />
+                                     leftIcon={<PanelIcon
+                                            icon={LucideTrash2} />}>
+
                                         Deletar Conta
                                     </Button>
                                 </div>
