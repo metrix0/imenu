@@ -886,6 +886,8 @@ export default function AnalyticsDashboard({
                 </Card>
                 </div>
 
+                <PanelFeatureCallout feature="vendas-ia" />
+
                 <Card className="min-w-0">
                     <h2 className="mb-1 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Horários de maior movimento
@@ -934,8 +936,6 @@ export default function AnalyticsDashboard({
 
                 </div>
             </PanelSection>
-
-            <PanelFeatureCallout feature="vendas-ia" />
 
             <PanelSection id="analytics-cardapio" label="Cardápio" icon={Utensils}>
             <Card className="min-w-0">
