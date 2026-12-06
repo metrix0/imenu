@@ -19,8 +19,8 @@ const content = {
     "vendas-ia": {
         icon: LucideRocket,
         label: "Vendas IA",
-        title: "Descubra oportunidades para vender mais",
-        description: "O Vendas IA analisa seus pedidos e seu cardápio para recomendar melhorias em produtos, combinações e promoções.",
+        title: "Aumente o faturamento em 1 clique",
+        description: "A IA analisa suas vendas, compara seu desempenho com mais de 4.000 restaurantes e sugere melhorias que você pode aplicar com 1 clique.",
         href: "/painel/vendas-ia",
         action: "Abrir Vendas IA",
     },
