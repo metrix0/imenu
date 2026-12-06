@@ -39,7 +39,7 @@ export async function loadWhatsAppCheckoutRestaurant(client: OrderDb, restaurant
 
 export async function loadWhatsAppOrderItems(client: OrderDb, restaurantId: string, ids: string[]) {
     const { rows } = await client.query<CatalogItem>(
-        `SELECT i.id, i.name, i.price_cents, i.category_id, i.is_available, i.available_for_delivery,
+        `SELECT i.id, i.name, i.price_cents, i.category_id, (i.is_available AND NOT c.is_paused) AS is_available, i.available_for_delivery,
                 i.availability_schedule, i.stock_enabled, i.stock_quantity,
                 jsonb_build_object('id',c.id,'availability_schedule',c.availability_schedule) AS category,
                 (SELECT jsonb_build_object('type',p.type,'value',p.value)

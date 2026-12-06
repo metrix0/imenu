@@ -62,7 +62,7 @@ export async function GET(request: Request) {
         if (panel === "garcom" && action === "menu") {
             const now = new Date().toISOString();
             const [categories, items, tableResult, settings, promotions] = await Promise.all([
-                db.from("categories").select("id, name, position, availability_schedule")
+                db.from("categories").select("id, name, position, availability_schedule, is_paused")
                     .eq("restaurant_id", id).order("position", { ascending: true }),
                 db.from("items").select("id, category_id, name, description, price_cents, image_path, is_available, available_for_delivery, available_for_salao, position, stock_enabled, stock_quantity")
                     .eq("restaurant_id", id).eq("is_available", true).order("position", { ascending: true }),

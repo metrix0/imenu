@@ -44,7 +44,7 @@ async function searchMenu(restaurantId: string, search: string, checkout: boolea
         `SELECT i.id, LEFT(i.name,120) name, LEFT(i.description,400) description,
                 i.price_cents, LEFT(c.name,120) category, c.availability_schedule
          FROM items i JOIN categories c ON c.id=i.category_id AND c.restaurant_id=i.restaurant_id
-         WHERE i.restaurant_id=$1 AND i.is_available
+         WHERE i.restaurant_id=$1 AND i.is_available AND NOT c.is_paused
            AND (NOT i.stock_enabled OR COALESCE(i.stock_quantity,0)>0)
            AND (NOT $3::boolean OR i.available_for_delivery IS DISTINCT FROM false)
            AND ($2='' OR to_tsvector('portuguese',concat_ws(' ',i.name,i.description,c.name))

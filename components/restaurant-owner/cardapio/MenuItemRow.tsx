@@ -47,6 +47,7 @@ export type MenuItemSettingsUpdate = Pick<MenuItemType, "id"> & Partial<MenuItem
 interface MenuItemRowProps {
     item: MenuItemType;
     isNew?: boolean;
+    categoryPaused?: boolean;
     onSave: (item: MenuItemType) => Promise<void>;
     onDelete?: (id: string) => void;
     onDuplicate?: (item: MenuItemType) => void;
@@ -97,6 +98,7 @@ export default function MenuItemRow({
     onDuplicate,
     onCancel,
     onOpenDetails,
+    categoryPaused = false,
     onSettingsUpdated,
     onEditingChange,
     dragHandle,
@@ -402,7 +404,7 @@ export default function MenuItemRow({
             <>
                 <div
                     className={`panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard hover:bg-gray-50 transition-all cursor-pointer ${
-                        !isAvailable ? "opacity-60 bg-gray-50 panel-bg-canvas" : ""
+                        (!isAvailable || categoryPaused) ? "opacity-60 bg-gray-50 panel-bg-canvas" : ""
                     }`}
                     onClick={() => {
                         setIsEditing(true);
@@ -565,7 +567,7 @@ export default function MenuItemRow({
     return (
         <div
             className={`panel-menu-editor panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard transition-all ${
-                !isAvailable ? "opacity-60 bg-gray-50 panel-bg-canvas" : ""
+                (!isAvailable || categoryPaused) ? "opacity-60 bg-gray-50 panel-bg-canvas" : ""
             }`}
             onClick={(e) => e.stopPropagation()}
         >

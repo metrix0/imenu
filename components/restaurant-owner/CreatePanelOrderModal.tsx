@@ -38,6 +38,7 @@ type Category = {
     name: string;
     position?: number | null;
     availability_schedule?: CategorySchedule;
+    is_paused?: boolean;
 };
 
 type RestaurantTable = {
@@ -176,7 +177,7 @@ export default function CreatePanelOrderModal({
                 : await Promise.all([
                 supabase
                     .from("categories")
-                    .select("id, name, position, availability_schedule")
+                    .select("id, name, position, availability_schedule, is_paused")
                     .eq("restaurant_id", restaurantId)
                     .order("position", { ascending: true }),
                 supabase
@@ -212,7 +213,8 @@ export default function CreatePanelOrderModal({
                 setItemsByCategory({});
             } else {
                 const activeByItem = new Map((productPromotions || []).map((p: { item_id: string; type: "fixed" | "percent"; value: number }) => [p.item_id, { type: p.type, value: p.value }]));
-                const grouped = ((itemsData as Item[]) || []).reduce<Record<string, Item[]>>((acc, item) => {
+                const pausedIds = new Set(((categoriesData as Category[]) || []).filter(category => category.is_paused).map(category => category.id));
+                const grouped = ((itemsData as Item[]) || []).filter(item => !pausedIds.has(item.category_id)).reduce<Record<string, Item[]>>((acc, item) => {
                     item = { ...item, promotion: activeByItem.get(item.id) as Item["promotion"] };
                     if (!acc[item.category_id]) acc[item.category_id] = [];
                     acc[item.category_id].push(item);
@@ -628,7 +630,7 @@ export default function CreatePanelOrderModal({
         const query = menuSearch.trim().toLocaleLowerCase("pt-BR");
 
         return categories
-            .filter((category) => isCategoryAvailable(category.availability_schedule, promotionNow))
+            .filter((category) => !category.is_paused && isCategoryAvailable(category.availability_schedule, promotionNow))
             .map((category) => ({
                 category,
                 items: (itemsByCategory[category.id] || []).filter((item) => {

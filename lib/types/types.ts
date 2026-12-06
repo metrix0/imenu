@@ -58,6 +58,7 @@ export type Category = {
     id: string;
     name: string;
     position: number;
+    is_paused?: boolean;
     availability_schedule?: import("@/lib/menu/categorySchedule").CategorySchedule;
 };
 

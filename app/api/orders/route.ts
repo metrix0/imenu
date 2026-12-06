@@ -388,7 +388,8 @@ export async function POST(request: Request) {
                             available_for_delivery,
                             available_for_salao,
                             availability_schedule,
-                            (SELECT availability_schedule FROM categories WHERE id = items.category_id) AS category_schedule
+                            (SELECT availability_schedule FROM categories WHERE id = items.category_id) AS category_schedule,
+                            (SELECT is_paused FROM categories WHERE id = items.category_id) AS category_paused
                         FROM items
                         WHERE id = $1
                         LIMIT 1
@@ -432,7 +433,7 @@ export async function POST(request: Request) {
 
                 if (panel_order !== true) assertItemSchedule(databaseItem, availabilityTime);
 
-                if (databaseItem.is_available === false) {
+                if (databaseItem.is_available === false || databaseItem.category_paused === true) {
                     throw new OrderRequestError(
                         `${databaseItem.name} não está disponível.`,
                         409
@@ -908,7 +909,8 @@ export async function POST(request: Request) {
                                         available_for_delivery,
                                         available_for_salao,
                                         availability_schedule,
-                                        (SELECT availability_schedule FROM categories WHERE id = items.category_id) AS category_schedule
+                                        (SELECT availability_schedule FROM categories WHERE id = items.category_id) AS category_schedule,
+                            (SELECT is_paused FROM categories WHERE id = items.category_id) AS category_paused
                                     FROM items
                                     WHERE id = $1
                                     FOR UPDATE
@@ -964,7 +966,7 @@ export async function POST(request: Request) {
 
                         if (
                             databaseItem.is_available ===
-                            false
+                            false || databaseItem.category_paused === true
                         ) {
                             throw new OrderRequestError(
                                 `${databaseItem.name} não está disponível.`

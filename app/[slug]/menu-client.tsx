@@ -136,7 +136,7 @@ export default function MenuClientPage({
         const visibleItems: ItemsByCategory = {};
 
         for (const category of sourceCategories) {
-            if (!isCategoryAvailable(category.availability_schedule, at)) continue;
+            if (category.is_paused || !isCategoryAvailable(category.availability_schedule, at)) continue;
             const sourceItems = sourceItemsByCategory[category.id] ?? [];
             const items = hasSchedules
                 ? sourceItems.filter(item => isCategoryAvailable(item.availability_schedule, at))

@@ -5,6 +5,7 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { supabase } from "@/lib/database/supabaseClient";
 import Tooltip from "@/components/ui/Tooltip";
+import Badge from "@/components/ui/Badge";
 import MenuItemRow, { MenuItemType } from "./MenuItemRow";
 import AvailabilityScheduleLabel from "./AvailabilityScheduleLabel";
 import type { Category } from "@/lib/types/types";
@@ -263,6 +264,7 @@ export default function CategorySection({
                         </div>
                     )}
                     <h3 className="min-w-0 truncate text-xl panel-type-xl font-bold panel-weight-medium text-gray-800 panel-text-primary tracking-tight md:overflow-visible md:whitespace-normal md:text-clip md:break-words" title={category.name}>{category.name}</h3>
+                    {category.is_paused && <Badge variant="danger">Pausada</Badge>}
                     {isFeatured && (
                         <Tooltip text="A primeira categoria é destacada no cardápio." position="right" parentClassName="!flex shrink-0 items-center" showOnClick>
                             <PanelIcon icon={LucideStar} className="text-brand panel-accent text-sm panel-type-sm cursor-help" />
@@ -292,6 +294,7 @@ export default function CategorySection({
                     >
                         <MenuItemRow
                             item={item}
+                            categoryPaused={category.is_paused}
                             onSave={handleUpdateItem}
                             onSettingsUpdated={(updatedItem) => {
                                 const nextItems = localItemsRef.current.map(current => current.id === updatedItem.id
@@ -329,6 +332,7 @@ export default function CategorySection({
                     <MenuItemRow
                         item={{ id: "new", name: "", price_cents: 0, is_available: true, category_id: category.id }}
                         isNew={true}
+                        categoryPaused={category.is_paused}
                         onSave={handleCreateItem}
                         onCancel={() => setIsCreating(false)}
                     />
