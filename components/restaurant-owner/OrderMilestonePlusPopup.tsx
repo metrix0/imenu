@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Trophy } from "lucide-react";
 
 import { AUTO_POPUP_PRIORITY, useAutoPopup } from "@/components/common/AutoPopupProvider";
 import { ORDER_REALTIME_EVENT } from "@/components/restaurant-owner/OrderSoundProvider";
@@ -111,23 +111,25 @@ export default function OrderMilestonePlusPopup() {
 
     return (
         <Modal height={520} open={popup.open} onClose={close} showCloseButton className="max-w-[480px] [&>[data-ui=modal-close]]:!rounded-full">
-            <div className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] px-6 pb-5 pt-7 text-center sm:px-7">
-                <h2 className="pr-4 text-sm panel-type-sm font-medium text-[#c43700]">
+            <div className="bg-[linear-gradient(180deg,#fff1ea_0%,#ffffff_100%)] px-6 pt-6 text-center sm:px-7">
+                <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-brand/10 text-[#c43700]">
+                    <PanelIcon icon={Trophy} iconSize={26} aria-hidden="true" />
+                </div>
+                <h2 className="mt-3 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     Parabéns pelos seus {eligible?.orders ?? MIN_COMPLETED_ORDERS} pedidos!
                 </h2>
-                <p className="mt-4 text-lg panel-type-lg font-medium text-gray-900 panel-text-primary">
-                    Restaurantes iMenu Plus vendem
-                    <strong className="mt-1 block !text-[36px] font-bold !leading-[1.15] tracking-tight text-[#c43700]">3 vezes mais</strong>
-                </p>
-                <p className="mt-3 text-[11px] leading-4 text-gray-500 panel-text-secondary">
-                    Comparação de médias baseada em dados reais do iMenu.
+                <p className="mt-2 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
+                    Que tal dar o próximo passo e continuar crescendo com o iMenu Plus?
                 </p>
             </div>
-            <div className="px-6 py-5 sm:px-7">
-                <p className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">
-                    Transforme seus primeiros pedidos em ainda mais vendas:
+            <div className="px-6 pb-6 pt-4 sm:px-7">
+                <p className="text-center text-sm panel-type-sm leading-5 text-gray-700 panel-text-primary">
+                    Restaurantes iMenu Plus vendem <strong className="font-semibold text-[#c43700]">3 vezes mais</strong>.
                 </p>
-                <ul className="mt-3 space-y-3">
+                <p className="mt-1 text-center text-[11px] leading-4 text-gray-500 panel-text-secondary">
+                    Comparação de médias baseada em dados reais do iMenu.
+                </p>
+                <ul className="mt-4 space-y-2">
                     {IA_PLUS_BENEFITS.filter(benefit => ["marketing", "sales", "whatsapp_ai"].includes(benefit.id)).map(benefit => (
                         <li key={benefit.id} className="flex items-center gap-3 text-sm panel-type-sm text-gray-700 panel-text-primary">
                             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]">
@@ -139,14 +141,14 @@ export default function OrderMilestonePlusPopup() {
                 </ul>
                 <Button
                     type="button"
-                    className="mt-5 w-full"
+                    className="mt-4 w-full"
                     rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}
                     onClick={() => {
                         close();
                         router.push("/painel/planos");
                     }}
                 >
-                    Quero iMenu Plus
+                    Conhecer iMenu Plus
                 </Button>
             </div>
         </Modal>
