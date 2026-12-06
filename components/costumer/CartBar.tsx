@@ -579,10 +579,13 @@ export default function CartBar({
             console.error("[COUPON] Failed to persist coupon usage:", err);
         }
 
-        try {
-            document.cookie = `order_page_entered_id_${body.restaurantId}=${data.id}; path=/; max-age=${60 * 60 * 5}`;
-        } catch (err) {
-            console.error("[COOKIE] Failed to set order_page_entered cookie:", err);
+        const createdOrderId = data.order_id || data.id;
+        if (createdOrderId) {
+            try {
+                document.cookie = `order_page_entered_id_${body.restaurantId}=${createdOrderId}; path=/; max-age=${60 * 60 * 5}`;
+            } catch (err) {
+                console.error("[COOKIE] Failed to set order_page_entered cookie:", err);
+            }
         }
 
         try {
@@ -594,7 +597,6 @@ export default function CartBar({
 
         useCheckoutStore.setState({ is_pickup: false, scheduled_for: null, fiscalCpf: "" } as any);
 
-        const createdOrderId = data.order_id || data.id;
         if (data.meta_purchase && metaPixelId && createdOrderId) {
             if (data.payment_type === "pix") {
                 rememberPixPixelPurchase({ pixelId: metaPixelId, data: data.meta_purchase });

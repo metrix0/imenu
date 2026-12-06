@@ -208,6 +208,7 @@ export default function MenuClientPage({
     }, [itemsByCategory, openedItem, closeOpenedItem]);
     const [restaurantCartWarningVisible, setRestaurantCartWarningVisible] = useState(false);
     const [orderId, setOrderId] = useState<string | null>(null);
+    const [pendingPixPayment, setPendingPixPayment] = useState(false);
     const isTableOrder = Boolean(tableOrder);
     const [loyalty, setLoyalty] = useState<{ restaurantId: string; offer: LoyaltyOffer | null } | null>(null);
     const loyaltyOffer = loyalty?.restaurantId === restaurant.id ? loyalty.offer : null;
@@ -791,26 +792,44 @@ export default function MenuClientPage({
     const pathname = usePathname();
 
     useEffect(() => {
+        setRestaurantCartWarningVisible(false);
+        setOrderId(null);
+        setPendingPixPayment(false);
         if (readOnly || typeof document === "undefined") return;
 
-        const cookie = document.cookie
+        const prefix = `order_page_entered_id_${restaurant.id}=`;
+        const id = document.cookie
             .split("; ")
-            .find((row) => row.startsWith("order_page_entered"));
+            .find((row) => row.startsWith(prefix))
+            ?.slice(prefix.length);
+        if (!id || id === "undefined" || id === "null") return;
 
-        if (!cookie) return;
-
-        const id = cookie.split("=")[1];
-        const restaurantId = cookie.split("_id_")[1].split("=")[0];
-
-        if (!id) return;
-        if(restaurantId === restaurant.id){
+        const controller = new AbortController();
+        const showReminder = (pendingPix: boolean) => {
+            if (controller.signal.aborted) return;
             setOrderId(id);
+            setPendingPixPayment(pendingPix);
+            setRestaurantCartWarningVisible(true);
+        };
 
-            requestAnimationFrame(() => {
-                setRestaurantCartWarningVisible(true);
-            });
-        }
-    }, [readOnly]);
+        void fetch(`/api/orders/${encodeURIComponent(id)}/status`, {
+            cache: "no-store",
+            signal: controller.signal,
+        }).then(async response => {
+            if (response.status === 404) return;
+            if (!response.ok) {
+                showReminder(false);
+                return;
+            }
+            const order = await response.json();
+            if (order.restaurant_id !== restaurant.id) return;
+            showReminder(order.payment_method === "pix" &&
+                order.status === "pending_online_payment" &&
+                order.online_payment_confirmed !== true);
+        }).catch(() => showReminder(false));
+
+        return () => controller.abort();
+    }, [readOnly, restaurant.id]);
 
     useEffect(() => {
         const observer = new IntersectionObserver(
@@ -1505,10 +1524,12 @@ export default function MenuClientPage({
                 className={"md:!py-4 md:!pb-6 2xl:!w-4xl 2xl:!max-w-4xl"}
             >
                 <div className="text-center px-6 pt-2 2xl:px-12">
-                    <div className="text-[var(--im-menu-text,#1d1d1d)] text-md 2xl:text-xl font-medium mb-2 2xl:mb-4 mt-2">Pedido identificado.</div>
+                    <div className="text-[var(--im-menu-text,#1d1d1d)] text-md 2xl:text-xl font-medium mb-2 2xl:mb-4 mt-2">{pendingPixPayment ? "Seu pedido está quase pronto!" : "Pedido identificado."}</div>
 
                     <p className="text-[var(--im-menu-muted,#6b7280)] mb-4 2xl:mb-8 text-sm 2xl:text-lg">
-                        Você realizou um pedido aqui recentemente, gostaria de ir até a página deste pedido?
+                        {pendingPixPayment
+                            ? "Finalize o pagamento via Pix para confirmar seu pedido com o restaurante."
+                            : "Você realizou um pedido aqui recentemente, gostaria de ir até a página deste pedido?"}
                     </p>
 
                     <button
@@ -1531,14 +1552,14 @@ export default function MenuClientPage({
                             }, 180);
                         }}
                     >
-                        Ir ao pedido
+                        {pendingPixPayment ? "Finalizar pagamento" : "Ir ao pedido"}
                     </button>
 
                     <p
                         className="text-[var(--im-menu-link,#f14400)] text-sm mt-4 2xl:text-lg md:mt-0 cursor-pointer"
                         onClick={() => setRestaurantCartWarningVisible(false)}
                     >
-                        Não, obrigado
+                        {pendingPixPayment ? "Agora não" : "Não, obrigado"}
                     </p>
                 </div>
             </ModalMobile>

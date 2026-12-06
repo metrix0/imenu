@@ -135,11 +135,6 @@ export default function PedidoPage({
                 console.error("[CART] Failed to clear cart-storage:", error);
             }
 
-            try {
-                document.cookie = `order_page_entered_id_${restaurantId}=${id}; path=/; max-age=${60 * 60 * 5}`;
-            } catch (error) {
-                console.error("[COOKIE] Failed to set order_page_entered cookie:", error);
-            }
         }
     }, [id, restaurantId, restaurantPhone, status]);
 
