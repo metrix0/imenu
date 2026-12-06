@@ -1,6 +1,7 @@
 "use client";
 
 import Switch from "@/components/ui/Switch";
+import Badge from "@/components/ui/Badge";
 import Loader from "@/components/ui/Loader";
 import Input from "@/components/ui/Input";
 import { useState, useRef, useEffect, ReactNode } from "react";
@@ -422,9 +423,7 @@ export default function MenuItemRow({
                                     {name}
                                 </span>
                                 {!isAvailable && (
-                                    <span className="shrink-0 text-[10px] font-bold panel-weight-medium text-red-500 uppercase">
-                                        Pausado
-                                    </span>
+                                    <Badge variant="danger">Pausado</Badge>
                                 )}
                                 {item.stock_enabled &&
                                     Number(stockInput || 0) <= 0 && (
