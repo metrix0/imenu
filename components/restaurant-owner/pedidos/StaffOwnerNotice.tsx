@@ -1,14 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TriangleAlert as LucideTriangleAlert, Copy as LucideCopy, Check as LucideCheck } from "lucide-react";
 import Button from "@/components/ui/Button";
 import WarningBox from "@/components/ui/WarningBox";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
+const DISMISSED_KEY = "imenu:staff-owner-notice-dismissed";
+
 export default function StaffOwnerNotice({ onCopy, copied }: { onCopy: () => Promise<void>; copied: boolean }) {
-    const [dismissed, setDismissed] = useState(false);
-    if (dismissed) return null;
+    const [dismissed, setDismissed] = useState<boolean | null>(null);
+
+    useEffect(() => {
+        try {
+            setDismissed(window.localStorage.getItem(DISMISSED_KEY) === "true");
+        } catch {
+            setDismissed(false);
+        }
+    }, []);
+
+    const dismiss = () => {
+        setDismissed(true);
+        try {
+            window.localStorage.setItem(DISMISSED_KEY, "true");
+        } catch {
+            // Keep the notice hidden for this visit if storage is unavailable.
+        }
+    };
+
+    if (dismissed !== false) return null;
 
     return (
         <WarningBox icon={LucideTriangleAlert} className="mb-5 md:w-fit max-w-full [&>div]:min-w-0 [&>div]:flex-1" role="note">
@@ -21,7 +41,7 @@ export default function StaffOwnerNotice({ onCopy, copied }: { onCopy: () => Pro
                     <Button type="button" variant="warning" onClick={() => void onCopy()} leftIcon={<PanelIcon icon={copied ? LucideCheck : LucideCopy} />}>
                         <span aria-live="polite">{copied ? "Link copiado!" : "Copiar link"}</span>
                     </Button>
-                    <Button type="button" variant="warning" onClick={() => setDismissed(true)}>Não mostrar aviso</Button>
+                    <Button type="button" variant="warning" onClick={dismiss}>Não mostrar aviso</Button>
                 </div>
             </div>
         </WarningBox>
