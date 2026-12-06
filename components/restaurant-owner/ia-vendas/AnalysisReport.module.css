@@ -200,7 +200,6 @@
 }
 @media (max-width: 600px) {
     .historySelect { width: 150px; }
-    .paperLocked { height: calc(var(--locked-cutoff, 75%) + 850px); }
     .noAnalysisState { gap: 18px; padding: 32px 18px; }
     .analysisSteps { grid-template-columns: 1fr; }
     .upgradeState, .conversionPreview { padding: 18px; gap: 18px; }
@@ -221,29 +220,52 @@
 }
 
 .reportLocked { position: relative; padding-bottom: 0; }
-.paperLocked { position: relative; width: calc(100% + 56px); height: calc(var(--locked-cutoff, 75%) + 820px); margin-inline: -28px; padding-inline: 28px; box-sizing: border-box; overflow: hidden; }
+.paperLocked { position: relative; width: calc(100% + 56px); margin-inline: -28px; padding-inline: 28px; box-sizing: border-box; align-content: start; align-items: start; gap: 0; }
 .structuredContent { position: relative; display: grid; align-content: start; gap: 24px; }
 .preview { position: relative; min-height: 0; }
-.previewContent {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 66%, rgb(0 0 0 / .72) 76%, rgb(0 0 0 / .24) 91%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 66%, rgb(0 0 0 / .72) 76%, rgb(0 0 0 / .24) 91%, transparent 100%);
+.previewContent { min-width: 0; }
+/* The offer is a normal-flow sibling. Only the measured last part of the
+   report is overlapped, so neither its height nor the page height feeds back. */
+.paywall {
+  position: relative; z-index: 2; min-width: 0;
+  display: flex; justify-content: center; align-items: flex-start;
+  margin-top: calc(-1 * var(--locked-overlap, 0px));
+  padding: calc(var(--locked-overlap, 0px) * .55) 16px 24px;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0), #fff var(--locked-overlap, 0px), #fff);
+  pointer-events: none;
 }
-.paywall { position: absolute; inset: auto 0 0; z-index: 2; min-height: 500px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 14px; padding: 120px 24px 56px; background: linear-gradient(to bottom, rgb(255 255 255 / 0), #fff 52%); text-align: center; }
-.structuredPaywall { inset: calc(var(--locked-cutoff, 75%) - 72px) 0 0; min-height: 0; justify-content: flex-start; padding: 220px 24px 64px; pointer-events: none; background: linear-gradient(to bottom, rgb(255 255 255 / 0) 0, rgb(255 255 255 / .3) 72px, rgb(255 255 255 / .58) 150px, rgb(255 255 255 / .82) 230px, #fff 310px, #fff 100%); }
-.paywallCard { width: min(100%, 640px); min-width: 0; overflow: hidden; border: 1px solid #f3d7c7; border-radius: 10px; background: var(--panel-surface); pointer-events: auto; text-align: left; color: var(--panel-text); }
-.paywallHero { display: grid; grid-template-columns: minmax(0,1fr) 164px; align-items: center; gap: 16px; padding: 20px 24px; background: linear-gradient(115deg,#fffaf6 0%,#fff1e8 54%,#ffdfca 100%); border-bottom: 1px solid #f3d7c7; }
-.paywallImage { position: relative; width: 112px; height: 28px; margin-bottom: 12px; }
-.paywallPreview { width: 100%; height: auto; object-fit: contain; }
-.paywallBody { display: grid; gap: 16px; padding: 18px 24px 20px; }
-.paywallBenefits { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
-.paywallBenefits li { display: flex; align-items: center; gap: 9px; font-size: 13px; line-height: 1.4; }
-.paywallBenefits li svg { flex-shrink: 0; color: #c43700; }
-.paywallAction { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; }
+.structuredPaywall { margin-inline: -28px; }
+.paywallCard { display: grid; grid-template-columns: minmax(0, 1fr); width: min(100%, 820px); min-width: 0; overflow: hidden; border: 1px solid #f3d7c7; border-radius: 10px; background: var(--panel-surface); pointer-events: auto; text-align: left; color: var(--panel-text); }
+.paywallHero { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 22px; background: linear-gradient(115deg,#fffaf6 0%,#fff1e8 54%,#ffdfca 100%); }
+.paywallHero h3 { font-size: 24px; font-weight: 700; line-height: 1.23; color: #252525; text-wrap: balance; }
+.paywallHero p { color: #626973; font-size: 13px; line-height: 1.55; }
+.paywallHero .paywallPending { display: flex; align-items: center; gap: 7px; font-weight: 600; color: #a83200; }
+.paywallPending svg { flex-shrink: 0; }
+.paywallBenefits { display: grid; gap: 8px; list-style: none; margin: 5px 0 0; padding: 0; }
+.paywallBenefits li { display: flex; align-items: center; gap: 9px; font-size: 13px; line-height: 1.4; color: #252525; }
+.paywallBenefits li > span { display: grid; flex: 0 0 28px; height: 28px; place-items: center; border-radius: 7px; background: rgb(255 255 255 / .65); color: #c43700; }
+.paywallBody { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 13px; padding: 22px; border-top: 1px solid #f3d7c7; }
+.paywallImage { position: relative; width: 126px; height: 32px; }
+.paywallProof { font-size: 14px; line-height: 1.45; }
+.paywallProof strong { color: #c43700; font-weight: 700; }
+.paywallAction { display: grid; gap: 9px; }
 .paywallPrice { display: flex; align-items: baseline; gap: 5px; }
-.paywallPrice strong { font-size: 26px; line-height: 1.1; }
+.paywallPrice strong { font-size: 28px; font-weight: 700; line-height: 1.1; }
 .paywallPrice > span { font-size: 12px; color: var(--panel-muted); }
-.paywallCard small { display: block; margin-top: 4px; color: var(--panel-muted); font-size: 11px; }
-@media (max-width: 640px) { .paywallHero { grid-template-columns: minmax(0,1fr); padding: 18px; gap: 0; } .paywallPreview { display: none; } .paywallBody { padding: 16px 18px; gap: 12px; } .paywallAction button { width: 100%; white-space: normal; } .paywall { padding-inline: 12px; } }
+.paywallAction button { width: 100%; }
+.paywallCard small { display: block; color: var(--panel-muted); font-size: 11px; text-align: center; }
+@container (min-width: 700px) {
+  .paywallCard { grid-template-columns: minmax(0, 1fr) minmax(240px, .62fr); }
+  .paywallHero { padding: 26px; }
+  .paywallBody { border-top: 0; border-left: 1px solid #f3d7c7; padding: 26px; }
+}
+@media (max-width: 640px) {
+  .paywall { padding-inline: 12px; } .structuredPaywall { padding-inline: 28px; }
+  .paywallHero, .paywallBody { padding: 17px; }
+  .paywallHero h3 { font-size: 21px; }
+  .paywallBody { gap: 10px; }
+  .paywallPrice strong { font-size: 25px; }
+}
 .reportLocked :global([data-ia-plus-action] button svg.lucide-lock) { display: none; }
 .reportLocked :global([data-ia-plus-action] button)::after {
   content: "";
@@ -255,8 +277,6 @@
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2' ry='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2' ry='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.paywall h3 { font-size: 21px; font-weight: 700; line-height: 1.3; color: #252525; }
-.paywallHero p { margin-top: 6px; color: #626973; font-size: 13px; line-height: 1.5; }
 
 /* Completed structured reports: one overview, then individually scannable recommendations. */
 .structuredContent { gap: 20px; }

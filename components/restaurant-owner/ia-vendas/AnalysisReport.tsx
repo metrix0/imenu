@@ -55,28 +55,28 @@ export default function AnalysisReport({
     return () => window.clearTimeout(timer);
   }, [coolingDown, cooldownUntil, remainingDays]);
   const paperRef = useRef<HTMLDivElement>(null);
-  const structuredContentRef = useRef<HTMLDivElement>(null);
+  const reportContentRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const paper = paperRef.current;
-    const content = structuredContentRef.current;
-    if (!locked || !report || legacy || !paper || !content) return;
+    const content = reportContentRef.current;
+    if (!locked || !selected || loading || !paper || !content) return;
 
+    // Measure only the natural report content, never its enclosing paper
+    // or offer, to avoid a height feedback loop.
     const update = () => {
-      const cutoff = Math.round(content.scrollHeight * 0.75);
-      paper.style.setProperty("--locked-cutoff", `${cutoff}px`);
+      const overlap = Math.min(144, Math.floor(content.getBoundingClientRect().height / 4));
+      paper.style.setProperty("--locked-overlap", `${overlap}px`);
     };
 
     update();
     const observer = new ResizeObserver(update);
     observer.observe(content);
-    window.addEventListener("resize", update);
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", update);
-      paper.style.removeProperty("--locked-cutoff");
+      paper.style.removeProperty("--locked-overlap");
     };
-  }, [locked, report, legacy]);
+  }, [locked, selected, loading]);
 
   if (loading) {
     return <div className={styles.loading} role="status" aria-label="Carregando"><Loader /></div>;
@@ -248,22 +248,22 @@ export default function AnalysisReport({
   const lockedOffer = locked ? (
     <div className={styles.paywallCard}>
       <div className={styles.paywallHero}>
-        <div>
-          <div className={styles.paywallImage}><Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="112px" className="object-contain object-left" /></div>
-          <h3>Transforme oportunidades em faturamento</h3>
-          <p>Sua análise está pronta. Aprove as melhorias e aplique em 1 clique.</p>
-        </div>
-        <Image src="/images/macbook.webp" alt="" width={600} height={424} className={styles.paywallPreview} />
+        <h3>Transforme sua análise em faturamento</h3>
+        <p>Descubra o que vale mudar para vender mais e transforme os dados do seu restaurante em ações.</p>
+        {pending.length > 0 && <p className={styles.paywallPending}><PanelIcon icon={ClipboardList} iconSize={16} aria-hidden="true" />{pending.length} {pending.length === 1 ? "proposta pronta para revisar" : "propostas prontas para revisar"}</p>}
+        <ul className={styles.paywallBenefits}>
+          <li><span><PanelIcon icon={Target} iconSize={18} aria-hidden="true" /></span>Desbloqueie a análise completa</li>
+          <li><span><PanelIcon icon={MessageSquare} iconSize={18} aria-hidden="true" /></span>Converse com a IA sobre suas vendas</li>
+          <li><span><PanelIcon icon={Sparkles} iconSize={18} aria-hidden="true" /></span>Aplique melhorias em 1 clique</li>
+        </ul>
       </div>
       <div className={styles.paywallBody}>
-        <ul className={styles.paywallBenefits}>
-          <li><PanelIcon icon={Target} iconSize={18} aria-hidden="true" />Descubra todas as oportunidades</li>
-          <li><PanelIcon icon={MessageSquare} iconSize={18} aria-hidden="true" />Converse com a IA sobre suas vendas</li>
-          <li><PanelIcon icon={Sparkles} iconSize={18} aria-hidden="true" />Aplique melhorias em 1 clique</li>
-        </ul>
+        <div className={styles.paywallImage}><Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="126px" className="object-contain object-left" /></div>
+        <p className={styles.paywallProof}>Restaurantes iMenu Plus vendem, em média, <strong><span className="whitespace-nowrap">3 vezes</span> mais</strong>.</p>
         <div className={styles.paywallAction}>
-          <div><div className={styles.paywallPrice}><strong>{IA_PLUS_PRICE_LABEL}</strong><span>/mês</span></div><small>Cartão ou Pix · cancele quando quiser</small></div>
-          <Button type="button" onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Desbloquear com iMenu Plus</Button>
+          <div className={styles.paywallPrice}><strong>{IA_PLUS_PRICE_LABEL}</strong><span>/mês</span></div>
+          <Button type="button" onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Desbloquear análise</Button>
+          <small>Cartão ou Pix · cancele quando quiser</small>
         </div>
       </div>
     </div>
@@ -325,7 +325,7 @@ export default function AnalysisReport({
 
       <div ref={paperRef} className={`${styles.paper} ${locked && report && !legacy ? styles.paperLocked : ""}`}>
         {!legacy && <>
-          <div ref={structuredContentRef} className={styles.structuredContent}>
+          <div ref={reportContentRef} className={styles.structuredContent}>
           <section aria-label="Potencial estimado" className={styles.hero}>
             <div className={styles.overviewGrid}>
               <div className={styles.estimate} data-estimate-available={report?.potential_estimate?.available === true}>
@@ -393,7 +393,7 @@ export default function AnalysisReport({
           </div>
           {locked && report && <div className={`${styles.paywall} ${styles.structuredPaywall}`}>{lockedOffer}</div>}
         </>}
-        {legacy && <div className={locked ? styles.preview : undefined}><div className={locked ? styles.previewContent : undefined}><section className={styles.legacy}>
+        {legacy && <div className={locked ? styles.preview : undefined}><div ref={reportContentRef} className={locked ? styles.previewContent : undefined}><section className={styles.legacy}>
           <p className={styles.eyebrow}>Relatório anterior ao formato estruturado.</p>
           <SalesMarkdown content={String(selected.result.reply || "").replace(/\[\[(?:action:[^\]]+|card:[^\]]+)\]\]/g, "")} />
           {actions.filter((action) => action.run_id === selected.id).map((action) => <ActionCard key={action.id} action={action} generatedActions={(action.generated_actions || []).map((id) => actionById.get(id)).filter((generated): generated is Action => !!generated)} refs={refs} disabled={disabled} onAction={onAction} />)}

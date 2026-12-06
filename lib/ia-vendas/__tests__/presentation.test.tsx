@@ -211,7 +211,7 @@ test("free analysis preview keeps the complete report", () => {
   expect(visible.result.report.review_items).toHaveLength(2);
 });
 
-test("locked analysis keeps the full report scrollable and overlays only its final quarter", () => {
+test("locked analysis keeps the full report in flow and offers an upgrade near its end", () => {
   const html = renderToStaticMarkup(<AnalysisReport {...props} locked />);
   expect(html).toContain('class="report reportLocked"');
   expect(html).toContain("paper paperLocked");
@@ -224,13 +224,24 @@ test("locked analysis keeps the full report scrollable and overlays only its fin
   expect(html).toContain('class="paywallBody"');
   expect(html).toContain('aria-label="Comparações"');
   expect(html).not.toContain('hidden="" aria-label="Comparações"');
-  expect(html.indexOf('aria-label="Comparações"')).toBeLessThan(html.indexOf("Transforme oportunidades em faturamento"));
+  expect(html.indexOf('aria-label="Comparações"')).toBeLessThan(html.indexOf("Transforme sua análise em faturamento"));
   expect(html).toContain("paywall structuredPaywall");
-  expect(html).toContain("Transforme oportunidades em faturamento");
-  expect(html).toContain("Desbloquear com iMenu Plus");
-  expect(html).toContain("Aprove as melhorias e aplique em 1 clique.");
+  expect(html).toContain("Transforme sua análise em faturamento");
+  expect(html).toContain("Desbloquear análise");
+  expect(html).toContain("Aplique melhorias em 1 clique");
+  expect(html).toContain("1 proposta pronta para revisar");
+  expect(html).toContain('<span class="whitespace-nowrap">3 vezes</span> mais');
   expect(html).toContain("Converse com a IA sobre suas vendas");
   expect(html).toContain("Cartão ou Pix · cancele quando quiser");
+});
+
+test("short locked legacy analysis also ends with the upgrade offer", () => {
+  const selected = { id: "legacy", result: { reply: "Relatório curto de vendas." } };
+  const html = renderToStaticMarkup(<AnalysisReport {...props} selected={selected} actions={[]} locked />);
+  expect(html).toContain('class="previewContent"');
+  expect(html.indexOf("Relatório curto de vendas.")).toBeLessThan(html.indexOf("Transforme sua análise em faturamento"));
+  expect(html).toContain("Desbloquear análise");
+  expect(html).not.toContain("proposta pronta para revisar");
 });
 
 test("locked assistant proposals show the iMenu Plus lock only on apply actions", () => {
