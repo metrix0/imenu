@@ -80,6 +80,8 @@ function formatPaymentDate(purchase: Purchase): string {
 export default function RevenueSection() {
     const { openProfile } = useDevProfile();
     const [page, setPage] = useState(0);
+    const [activityPage, setActivityPage] = useState(0);
+    const [activity, setActivity] = useState<RevenueData["purchases"] | null>(null);
     const [data, setData] = useState<RevenueData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -87,12 +89,15 @@ export default function RevenueSection() {
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true);
-        void devJson<RevenueData>(`/api/dev/revenue?page=${page}`, { signal: controller.signal })
-            .then(result => { setData(result); setError(""); })
+        void Promise.all([
+            devJson<RevenueData>(`/api/dev/revenue?page=${page}&group=new`, { signal: controller.signal }),
+            devJson<RevenueData>(`/api/dev/revenue?page=${activityPage}&group=activity`, { signal: controller.signal }),
+        ])
+            .then(([result, activityResult]) => { if (!controller.signal.aborted) { setData(result); setActivity(activityResult.purchases); setError(""); } })
             .catch(err => { if (!controller.signal.aborted) setError(err.message); })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
-    }, [page]);
+    }, [page, activityPage]);
 
     if (!data && loading) return <PageLoader />;
     return <div className="space-y-6">
@@ -120,13 +125,16 @@ export default function RevenueSection() {
                     <p>{formatCount(data.summary.renewedOpportunities)} de {formatCount(data.summary.renewalOpportunities)} renovações possíveis · histórico</p>
                 </div>
             </dl>
-            <section className={`${styles.tableSection} ${styles.revenueTable}`}>
-                <h2>Compras iMenu Plus <span className="font-normal text-gray-500 panel-text-secondary">({formatCount(data.purchases.purchaseTotal)})</span></h2>
-                <PagedTable data={data.purchases} loading={loading} onPage={setPage} rowKey={row => row.id}
+            {activity && [
+                { title: "Novas compras iMenu Plus", rows: data.purchases, onPage: setPage },
+                { title: "Renovações e cancelamentos", rows: activity, onPage: setActivityPage },
+            ].map(table => <section key={table.title} className={`${styles.tableSection} ${styles.revenueTable}`}>
+                <h2>{table.title} <span className="font-normal text-gray-500 panel-text-secondary">({formatCount(table.rows.total)})</span></h2>
+                <PagedTable data={table.rows} loading={loading} onPage={table.onPage} rowKey={row => row.id}
                     onRowClick={row => openProfile({ id: row.restaurantId, name: row.restaurantName })}
                     columns={[
                         { key: "restaurant", label: "Restaurante", render: row => <button type="button" className={styles.profileLink} onClick={event => { event.stopPropagation(); openProfile({ id: row.restaurantId, name: row.restaurantName }); }} title={row.restaurantName}><span className="block max-w-44 truncate">{row.restaurantName}</span></button> },
-                        { key: "type", label: "Tipo", className: "whitespace-nowrap", render: row => row.isCancellation ? <span className="font-medium text-red-700">Cancelado</span> : row.isRenewal ? "Renovação" : "Nova" },
+                        { key: "type", label: "Tipo", className: "whitespace-nowrap", render: row => row.isCancellation ? <span className="font-medium text-red-700">Cancelado</span> : row.isRenewal ? <span className="font-medium text-blue-700">Renovação</span> : "Nova" },
                         { key: "origin", label: "Origem", className: "whitespace-nowrap", render: row => originLabel(row.origin) },
                         { key: "paidAt", label: "Pagamento", className: styles.dateCell, render: row => row.isCancellation ? <span title={row.cancellationAt ? `Cancelado em ${formatDateTime(row.cancellationAt)}` : undefined}>{formatPaymentDate(row)}</span> : formatPaymentDate(row) },
                         { key: "purchaseElapsedSeconds", label: "Até comprar", className: "whitespace-nowrap", render: row => formatPurchaseElapsedTime(row.purchaseElapsedSeconds) },
@@ -146,7 +154,7 @@ export default function RevenueSection() {
                             return status ? <Badge variant={status.variant}>{status.label}</Badge> : <Badge variant="neutral">Sem registro</Badge>;
                         } },
                     ]} />
-            </section>
+            </section>)}
         </>}
     </div>;
 }
