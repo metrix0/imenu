@@ -184,21 +184,19 @@ function MetricCard({
     value,
     helper,
     icon,
-    featured = false,
 }: {
     label: string;
     value: string;
     helper?: string;
     icon?: typeof Wallet;
-    featured?: boolean;
 }) {
     return (
-        <Card className={`min-w-0 !p-3 sm:!p-4 ${featured ? "!border-[#f3d7c7] !shadow-none bg-[linear-gradient(120deg,#fff1ea,#fffaf7)]" : ""}`}>
+        <Card className="min-w-0 !p-3 sm:!p-4">
             <div className="flex items-center gap-2">
                 {icon && <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]"><PanelIcon icon={icon} aria-hidden="true" /></span>}
                 <p className="text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary">{label}</p>
             </div>
-            <p className={`mt-3 break-words font-semibold tabular-nums tracking-tight text-gray-900 panel-text-primary ${featured ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl"}`}>{value}</p>
+            <p className="mt-3 break-words font-semibold tabular-nums tracking-tight text-gray-900 panel-text-primary text-xl sm:text-2xl">{value}</p>
             {helper && <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">{helper}</p>}
         </Card>
     );
@@ -836,7 +834,7 @@ export default function AnalyticsDashboard({
         >
             <section aria-label="Visão geral de vendas" className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                    <MetricCard featured icon={Wallet} label="Faturamento" value={formatCurrency(data.summary.revenueCents)} helper="Pedidos concluídos" />
+                    <MetricCard icon={Wallet} label="Faturamento" value={formatCurrency(data.summary.revenueCents)} helper="Pedidos concluídos" />
                     <MetricCard icon={ShoppingBag} label="Pedidos concluídos" value={data.summary.completedOrders.toLocaleString("pt-BR")} helper={`${data.summary.createdOrders.toLocaleString("pt-BR")} criados no período`} />
                     <MetricCard icon={Receipt} label="Ticket médio" value={data.summary.completedOrders > 0 ? formatCurrency(data.summary.averageTicketCents) : "—"} />
                     <MetricCard icon={CircleX} label="Cancelamento" value={data.summary.createdOrders > 0 ? formatPercent(data.summary.cancellationRate) : "—"} helper="Dos pedidos criados" />
@@ -938,8 +936,8 @@ export default function AnalyticsDashboard({
             </Card>
             </section>
 
-            <section className="space-y-4">
-                <div className="mb-4">
+            <section aria-label="Categorias e combinações" className="space-y-4">
+                <div>
                     <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Categorias e combinações
                     </h2>
@@ -952,7 +950,7 @@ export default function AnalyticsDashboard({
                         <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Pedidos por categoria
                         </h3>
-                        <div className="h-[300px]">
+                        <div className={data.categories.length ? "h-[220px] sm:h-[260px]" : "h-[100px]"}>
                             {data.categories.length > 0 ? (
                                 <Bar
                                     data={categoryChart}
@@ -970,7 +968,7 @@ export default function AnalyticsDashboard({
                         <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                             Percentual dos pedidos concluídos que continham as duas categorias.
                         </p>
-                        <div className="h-[300px]">
+                        <div className={data.categoryPairs.length ? "h-[220px] sm:h-[260px]" : "h-[100px]"}>
                             {data.categoryPairs.length > 0 ? (
                                 <Bar
                                     data={categoryPairChart}
