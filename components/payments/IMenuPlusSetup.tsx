@@ -275,7 +275,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange }
                                 </p>
                             )}
                             {SETTINGS.filter((setting) => setting.step === step).map(({ key, title, description, icon: Icon }) => (
-                                <ConfigurationCard compact key={key} title={title}
+                                <ConfigurationCard key={key} title={title}
                                     description={key === "nfce" ? <>
                                         {description}
                                         {setup.values.nfce && !setup.fiscal.configured && (
@@ -292,10 +292,9 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange }
                                     disabled={key === "nfce" && !setup.fiscal.available}
                                     titleBadge={key === "darkMenu" ? <Badge variant="neutral">Opcional</Badge> : undefined}
                                     configured={key === "nfce" && setup.values.nfce ? setup.fiscal.configured : undefined}
-                                    ariaLabel={title} icon={<Icon size={18} aria-hidden="true" />}
-                                    className={key === "nfce"
-                                        ? "max-sm:p-3! items-start! [&>div:first-child]:items-start [&>div:first-child>span:first-child]:mt-0.5"
-                                        : "max-sm:p-3!"} />
+                                    ariaLabel={title} icon={<Icon size={18} aria-hidden="true"
+                                        className={(reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]) ? "text-brand" : "text-gray-500"} />}
+                                    className="!shadow-none" />
                             ))}
                         </div>
                     )}
