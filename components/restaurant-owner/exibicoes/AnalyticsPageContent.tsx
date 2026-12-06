@@ -3,7 +3,7 @@
 import { PageHeader } from "@/components/ui/SaveStatus";
 import { useState } from "react";
 import AnalyticsDashboard from "@/components/restaurant-owner/exibicoes/AnalyticsDashboard";
-import ConsumerPipelineDashboard from "@/components/restaurant-owner/exibicoes/ConsumerPipelineDashboard";
+import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
 import ShortcutDatePicker from "@/components/ui/ShortcutDatePicker";
 import { getDateRangeForDays } from "@/lib/utils/dateRange";
 import { PageLoader } from "@/components/ui/Loader";
@@ -31,12 +31,7 @@ export default function AnalyticsPageContent() {
             </div>
 </PageHeader>
             <AnalyticsDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
-            <section aria-label="Comportamento dos clientes" className="pt-2">
-                <div className="mb-4">
-                    <h2>Comportamento dos clientes</h2>
-                </div>
-                <ConsumerPipelineDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
-            </section>
+            <PanelFeatureCallout feature="vendas-ia" />
         </div>
     );
 }

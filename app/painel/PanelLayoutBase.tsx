@@ -451,6 +451,7 @@ export default function PainelLayout({
             label: "Analytics",
             icon: LucideChartNoAxesCombined,
             href: `${base}/analytics`,
+            sections: [{ label: "Vendas", id: "analytics-vendas" }, { label: "Cardápio", id: "analytics-cardapio" }, { label: "Clientes", id: "analytics-clientes" }],
         },
         { label: "Vendas IA", icon: LucideRocket, href: `${base}/vendas-ia`, notification: finishedAnalysisAt && showNewAnalysisDot ? "PRONTO" : undefined, notificationTitle: "Vendas IA — análise pronta" },
         { label: "Marketing", icon: LucideMegaphone, href: `${base}/marketing`, isNew: true },

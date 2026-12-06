@@ -20,9 +20,10 @@ import { Bar, Doughnut, Line } from "react-chartjs-2";
 import Pagination from "@/components/ui/Pagination";
 import Card from "@/components/ui/Card";
 import { DataTableEmptyState } from "@/components/ui/DataTable";
-import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
+import PanelSection from "@/components/ui/PanelSection";
+import ConsumerPipelineDashboard from "@/components/restaurant-owner/exibicoes/ConsumerPipelineDashboard";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { Wallet, ShoppingBag, Receipt, CircleX } from "lucide-react";
+import { Wallet, ShoppingBag, Receipt, CircleX, Utensils, Users } from "lucide-react";
 import ListLoader from "@/components/ui/ListLoader";
 import CategoryCombinationSelector from "@/components/restaurant-owner/exibicoes/CategoryCombinationSelector";
 import {
@@ -377,17 +378,26 @@ export default function AnalyticsDashboard({
 
     if (loading && !data) {
         return (
-            <Card className="min-w-0">
-                <ListLoader lines={7} />
-            </Card>
+            <PanelSection id="analytics-vendas" label="Vendas" hideHeading>
+                <Card className="min-w-0">
+                    <ListLoader lines={7} />
+                </Card>
+            </PanelSection>
         );
     }
 
     if (error && !data) {
         return (
-            <Card className="border-red-200 bg-red-50">
-                <p className="text-center text-red-600">{error}</p>
-            </Card>
+            <div className="space-y-6 panel-section-spacing">
+                <PanelSection id="analytics-vendas" label="Vendas" hideHeading>
+                    <Card className="border-red-200 bg-red-50">
+                        <p className="text-center text-red-600">{error}</p>
+                    </Card>
+                </PanelSection>
+                <PanelSection id="analytics-clientes" label="Clientes" icon={Users}>
+                    <ConsumerPipelineDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
+                </PanelSection>
+            </div>
         );
     }
 
@@ -829,7 +839,7 @@ export default function AnalyticsDashboard({
                 loading ? "opacity-60" : "opacity-100"
             }`}
         >
-            <section aria-label="Visão geral de vendas" className="space-y-4">
+            <PanelSection id="analytics-vendas" label="Vendas" hideHeading>
                 <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                     <MetricCard icon={Wallet} label="Faturamento" value={formatCurrency(data.summary.revenueCents)} helper="Pedidos concluídos" />
                     <MetricCard icon={ShoppingBag} label="Pedidos concluídos" value={data.summary.completedOrders.toLocaleString("pt-BR")} helper={`${data.summary.createdOrders.toLocaleString("pt-BR")} criados no período`} />
@@ -874,16 +884,57 @@ export default function AnalyticsDashboard({
                     </div>
                 </Card>
                 </div>
-            </section>
 
-            <PanelFeatureCallout feature="vendas-ia" />
-
-            <section aria-label="Desempenho do cardápio" className="space-y-4">
-                <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">Desempenho do cardápio</h2>
+                <Card className="min-w-0">
+                    <h2 className="mb-1 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
+                        Horários de maior movimento
+                    </h2>
+                    <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">Horário do pedido.</p>
+                    {peakHours.length > 0 && <p className="mb-3 text-sm panel-type-sm text-gray-600 panel-text-secondary"><strong className="text-gray-900 panel-text-primary">Pico: {peakHours.join(", ")}</strong> · {peakOrders.toLocaleString("pt-BR")} pedidos</p>}
+                    <div className={data.summary.completedOrders > 0 ? "h-[280px]" : "min-h-[184px] sm:min-h-[200px]"}>
+                        {data.summary.completedOrders > 0 ? <Bar data={hourlyChart} options={hourlyOptions} /> : <EmptyChart />}
+                    </div>
+                </Card>
                 <div className="grid grid-cols-2 gap-3">
-                    <MetricCard label="Itens por pedido" value={data.summary.completedOrders > 0 ? data.summary.averageItemsPerOrder.toLocaleString("pt-BR") : "—"} />
-                    <MetricCard label="Uso de cupom" value={data.summary.completedOrders > 0 ? formatPercent(data.summary.couponRate) : "—"} helper="Pedidos concluídos" />
+                    <MetricCard label="Pedidos com entrega" value={data.summary.completedOrders > 0 && data.fulfillment.some((item) => item.key === "delivery" || item.key === "pickup") ? formatPercent(data.summary.deliveryRate) : "—"} helper="Entre modalidades identificadas" />
+                    <MetricCard label="Taxa média de entrega" value={data.summary.averageDeliveryFeeCents > 0 ? formatCurrency(data.summary.averageDeliveryFeeCents) : "—"} helper="Entregas com taxa" />
                 </div>
+                <div className="grid gap-4 lg:grid-cols-2">
+                <Card className="min-w-0">
+                    <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
+                        Formas de pagamento
+                    </h2>
+                    <div className={data.paymentTypes.length > 0 ? "h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
+                        {data.paymentTypes.length > 0 ? (
+                            <Doughnut
+                                data={paymentChart}
+                                options={paymentOptions}
+                            />
+                        ) : (
+                            <EmptyChart />
+                        )}
+                    </div>
+                </Card>
+                <Card className="min-w-0">
+                    <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
+                        Entrega x retirada
+                    </h2>
+                    <div className={data.fulfillment.length > 0 ? "h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
+                        {data.fulfillment.length > 0 ? (
+                            <Doughnut
+                                data={fulfillmentChart}
+                                options={fulfillmentOptions}
+                            />
+                        ) : (
+                            <EmptyChart />
+                        )}
+                    </div>
+                </Card>
+
+                </div>
+            </PanelSection>
+
+            <PanelSection id="analytics-cardapio" label="Cardápio" icon={Utensils}>
             <Card className="min-w-0">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -926,13 +977,9 @@ export default function AnalyticsDashboard({
                     <DataTableEmptyState message="Nenhum item vendido no período." />
                 )}
             </Card>
-            </section>
-
-            <section aria-label="Categorias e combinações" className="space-y-4">
-                <div>
-                    <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                        Categorias e combinações
-                    </h2>
+                <div className="grid grid-cols-2 gap-3">
+                    <MetricCard label="Itens por pedido" value={data.summary.completedOrders > 0 ? data.summary.averageItemsPerOrder.toLocaleString("pt-BR") : "—"} />
+                    <MetricCard label="Uso de cupom" value={data.summary.completedOrders > 0 ? formatPercent(data.summary.couponRate) : "—"} helper="Pedidos concluídos" />
                 </div>
                 <div className="grid gap-4 lg:grid-cols-2">
                     <Card className="min-w-0">
@@ -975,72 +1022,10 @@ export default function AnalyticsDashboard({
                     startDate={startDate}
                     endDate={endDate}
                 />
-            </section>
+            </PanelSection>
 
-            <section aria-label="Operação" className="space-y-4">
-                <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">Operação</h2>
-                <div className="grid grid-cols-2 gap-3">
-                    <MetricCard label="Pedidos com entrega" value={data.summary.completedOrders > 0 && data.fulfillment.some((item) => item.key === "delivery" || item.key === "pickup") ? formatPercent(data.summary.deliveryRate) : "—"} helper="Entre modalidades identificadas" />
-                    <MetricCard label="Taxa média de entrega" value={data.summary.averageDeliveryFeeCents > 0 ? formatCurrency(data.summary.averageDeliveryFeeCents) : "—"} helper="Entregas com taxa" />
-                </div>
-                <Card className="min-w-0">
-                    <h2 className="mb-1 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                        Horários de maior movimento
-                    </h2>
-                    <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">Horário do pedido.</p>
-                    {peakHours.length > 0 && <p className="mb-3 text-sm panel-type-sm text-gray-600 panel-text-secondary"><strong className="text-gray-900 panel-text-primary">Pico: {peakHours.join(", ")}</strong> · {peakOrders.toLocaleString("pt-BR")} pedidos</p>}
-                    <div className={data.summary.completedOrders > 0 ? "h-[280px]" : "min-h-[184px] sm:min-h-[200px]"}>
-                        {data.summary.completedOrders > 0 ? <Bar data={hourlyChart} options={hourlyOptions} /> : <EmptyChart />}
-                    </div>
-                </Card>
-                <div className="grid gap-4 lg:grid-cols-2">
-                <Card className="min-w-0">
-                    <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                        Formas de pagamento
-                    </h2>
-                    <div className={data.paymentTypes.length > 0 ? "h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
-                        {data.paymentTypes.length > 0 ? (
-                            <Doughnut
-                                data={paymentChart}
-                                options={paymentOptions}
-                            />
-                        ) : (
-                            <EmptyChart />
-                        )}
-                    </div>
-                </Card>
-                <Card className="min-w-0">
-                    <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                        Entrega x retirada
-                    </h2>
-                    <div className={data.fulfillment.length > 0 ? "h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
-                        {data.fulfillment.length > 0 ? (
-                            <Doughnut
-                                data={fulfillmentChart}
-                                options={fulfillmentOptions}
-                            />
-                        ) : (
-                            <EmptyChart />
-                        )}
-                    </div>
-                </Card>
-
-                </div>
-            </section>
-
-            <section>
-                <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-                    <div>
-                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                            Acessos e carrinho
-                        </h2>
-                    </div>
-                    {!consumerAvailable && (
-                        <span className="rounded-full bg-gray-100 panel-bg-soft px-3 py-1 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary">
-                            Dados de acesso indisponíveis
-                        </span>
-                    )}
-                </div>
+            <PanelSection id="analytics-clientes" label="Clientes" icon={Users}>
+                <ConsumerPipelineDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
                 <div className="grid gap-4 lg:grid-cols-2">
                     <Card className="min-w-0">
                         <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
@@ -1060,7 +1045,7 @@ export default function AnalyticsDashboard({
                     </Card>
 
                 </div>
-            </section>
+            </PanelSection>
 
             {error && <p className="text-sm panel-type-sm text-red-600">{error}</p>}
         </div>

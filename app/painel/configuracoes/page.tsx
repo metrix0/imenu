@@ -18,6 +18,7 @@ import { faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/fre
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
+import PanelSection from "@/components/ui/PanelSection";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { PageLoader } from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
@@ -64,25 +65,7 @@ const SETTINGS_SECTIONS = {
 
 function SettingsSection({ id, children }: { id: keyof typeof SETTINGS_SECTIONS; children: ReactNode }) {
     const { label, icon } = SETTINGS_SECTIONS[id];
-    useEffect(() => {
-        // Sections load after restaurant data; scroll when a tab link targets a section.
-        if (window.location.hash !== `#${id}`) return;
-        const frame = window.requestAnimationFrame(() => {
-            document.getElementById(id)?.scrollIntoView({ block: "start" });
-        });
-        return () => window.cancelAnimationFrame(frame);
-    }, [id]);
-    return (
-        <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-20 space-y-4">
-            <h2 id={`${id}-heading`} className="flex items-center gap-2.5 text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#fff1ea] text-sm panel-type-sm text-[#c43700]" aria-hidden="true">
-                    <PanelIcon icon={icon} />
-                </span>
-                {label}
-            </h2>
-            {children}
-        </section>
-    );
+    return <PanelSection id={id} label={label} icon={icon}>{children}</PanelSection>;
 }
 
 function StoreDetails({ restaurant, onSaveAddress, onSmallCityModeActivated }: { restaurant: Restaurant; onSaveAddress: (data: AddressData) => Promise<void>; onSmallCityModeActivated: () => void }) {
