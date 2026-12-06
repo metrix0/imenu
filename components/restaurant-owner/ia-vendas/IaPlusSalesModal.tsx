@@ -108,7 +108,7 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
                   <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="144px" className="object-contain object-left" />
                 </div>
                 <h2 className="mt-4 max-w-xl !text-[25px] font-bold !leading-[1.2] tracking-tight text-gray-900 panel-text-primary sm:!text-[32px]">
-                  Restaurantes iMenu Plus vendem<span className="hidden sm:inline">, em média,</span>{" "}<strong className="font-bold text-[#c43700] max-sm:whitespace-nowrap">3 vezes mais</strong>.
+                  Restaurantes iMenu Plus vendem<span className="hidden sm:inline">, em média,</span>{" "}<strong className="font-bold text-[#c43700]"><span className="max-sm:whitespace-nowrap">3 vezes</span> mais</strong>.
                 </h2>
                 <p className="mt-3 max-w-xl text-sm panel-type-sm leading-6 text-gray-700 panel-text-secondary">
                   Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações e inteligência artificial.
