@@ -152,7 +152,7 @@ export default function MotoboyPage() {
                     </div>
                     <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{restaurant?.name || "Restaurante"}</p>
                 </div>
-                {access?.isOwner && <StaffOwnerNotice />}
+                {access?.isOwner && <StaffOwnerNotice onCopy={copyLink} copied={linkCopied} />}
                 {error && <div role="alert" className="mb-5 rounded-lg panel-radius-card border panel-control-border border-red-200 bg-red-50 px-4 py-3 text-sm panel-type-sm text-red-700">{error}</div>}
                 {restaurant && ordersLoading && <div className="flex h-64 items-center justify-center"><Loader /></div>}
                 {restaurant && !ordersLoading && <>
