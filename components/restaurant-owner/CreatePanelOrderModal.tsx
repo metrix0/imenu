@@ -6,6 +6,7 @@ import { CARD_AT_DELIVERY_METHODS, LEGACY_CARD_METHOD, cardAtDeliveryLabel, isPh
 import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import Textarea from "@/components/ui/Textarea";
 import Input from "@/components/ui/Input";
+import Card from "@/components/ui/Card";
 import CheckoutDeliveryFields, { useCheckoutDeliveryAddress, useCheckoutDeliveryConfig } from "@/components/costumer/CheckoutDeliveryFields";
 import { createTransientCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
 import { getRestaurantDeliveryLocation } from "@/lib/delivery/restaurantLocation";
@@ -852,7 +853,7 @@ export default function CreatePanelOrderModal({
                                                 {category.name}
                                             </h4>
 
-                                            <div className="overflow-hidden rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white">
+                                            <Card className="overflow-hidden !p-0 !shadow-none">
                                                 {items.map((item, index) => {
                                                     const selectedQty = selectedQuantityByItemId[item.id] || 0;
 
@@ -904,7 +905,7 @@ export default function CreatePanelOrderModal({
                                                         </div>
                                                     );
                                                 })}
-                                            </div>
+                                            </Card>
                                         </div>
                                     ))}
                                 </div>
@@ -930,7 +931,7 @@ export default function CreatePanelOrderModal({
                         } min-h-0 flex-col bg-gray-50/50 lg:flex`}
                     >
                         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
-                            <div className="mb-5 rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4 shadow-sm panel-surface-shadow">
+                            <Card className="mb-5 !p-4 !shadow-none">
                                 <button
                                     {...orderDetails.triggerProps}
                                     className="mb-3 flex w-full cursor-pointer items-center justify-between gap-3 text-left"
@@ -1027,7 +1028,7 @@ export default function CreatePanelOrderModal({
                                         )}
                                     </div>
                                 </CollapsibleContent>
-                            </div>
+                            </Card>
 
                             <div className="mb-2 flex items-center justify-between gap-3">
                                 <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">Itens selecionados</h3>
@@ -1068,7 +1069,7 @@ export default function CreatePanelOrderModal({
                                         const displayedTotalCents = pricedItem ? promotionPrice(pricedItem) ?? item.total_cents : item.total_cents;
 
                                         return (
-                                            <div key={item.id} className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4 shadow-sm panel-surface-shadow">
+                                            <Card key={item.id} className="!p-4 !shadow-none">
                                                 <div className="flex items-start justify-between gap-3">
                                                     <div className="min-w-0">
                                                         <div className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">{item.name}</div>
@@ -1159,7 +1160,7 @@ export default function CreatePanelOrderModal({
                                                                     const isSingle = sc.max_select === 1 || sc.max_select === 0;
 
                                                                     return (
-                                                                        <div key={sc.id} className="overflow-hidden rounded-xl panel-radius-card border panel-control-border border-gray-100 panel-border-standard">
+                                                                        <Card key={sc.id} className="overflow-hidden !p-0 !shadow-none">
                                                                             <div className="flex justify-between gap-3 bg-gray-50 panel-bg-canvas px-4 py-3">
                                                                                 <div>
                                                                                     <p className="font-semibold panel-weight-medium text-gray-700">
@@ -1239,7 +1240,7 @@ export default function CreatePanelOrderModal({
                                                                                         );
                                                                                     })}
                                                                             </div>
-                                                                        </div>
+                                                                        </Card>
                                                                     );
                                                                 })}
 
@@ -1256,16 +1257,16 @@ export default function CreatePanelOrderModal({
                                                         )}
                                                     </div>
                                                 )}
-                                            </div>
+                                            </Card>
                                         );
                                     })}
                                     {giftItems.map(item => (
-                                        <div key={item.id} className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4 shadow-sm panel-surface-shadow">
+                                        <Card key={item.id} className="!p-4 !shadow-none">
                                             <div className="flex items-center justify-between gap-3">
                                                 <div className="min-w-0 font-semibold panel-weight-medium text-gray-900 panel-text-primary">{item.name} <span className="ml-1 text-xs panel-type-xs font-medium text-brand panel-accent">Brinde</span></div>
                                                 <span className="shrink-0 text-sm panel-type-sm font-semibold panel-weight-medium text-brand panel-accent">{item.qty} × Grátis</span>
                                             </div>
-                                        </div>
+                                        </Card>
                                     ))}
                                 </div>
                             )}

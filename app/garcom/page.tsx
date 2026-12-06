@@ -312,7 +312,7 @@ export default function GarcomPage() {
             <main className="min-h-screen bg-gray-50 panel-bg-canvas px-4 py-8 sm:px-6">
                 <div className="mx-auto max-w-3xl">
                     {error && (
-                        <Card className="mt-6 border panel-control-border border-gray-200 panel-border-standard text-center shadow-sm panel-surface-shadow">
+                        <Card className="mt-6 text-center !shadow-none">
                             <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">{error}</p>
                         </Card>
                     )}
@@ -365,7 +365,7 @@ export default function GarcomPage() {
                 )}
 
                 {tables.length === 0 ? (
-                    <Card className="border panel-control-border border-gray-200 panel-border-standard text-center shadow-sm panel-surface-shadow">
+                    <Card className="text-center !shadow-none">
                         <div className="py-8 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Nenhuma mesa cadastrada.
                         </div>
@@ -378,7 +378,7 @@ export default function GarcomPage() {
                             return (
                                 <Card
                                     key={table.id}
-                                    className="flex flex-col border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow"
+                                    className="flex flex-col !shadow-none"
                                 >
                                     <div className="flex items-center justify-between gap-3 pb-4">
                                         <div className="flex min-w-0 items-center gap-3">
@@ -410,9 +410,9 @@ export default function GarcomPage() {
                                         ) : (
                                             <div className="space-y-3">
                                                 {tableOrders.map((order) => (
-                                                    <div
+                                                    <Card
                                                         key={order.id}
-                                                        className="rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-3"
+                                                        className="!p-3 !shadow-none"
                                                     >
                                                         <div className="flex items-start justify-between gap-3">
                                                             <div className="min-w-0">
@@ -489,7 +489,7 @@ export default function GarcomPage() {
                                                                 ))}
                                                             </div>
                                                         )}
-                                                    </div>
+                                                    </Card>
                                                 ))}
                                             </div>
                                         )}
