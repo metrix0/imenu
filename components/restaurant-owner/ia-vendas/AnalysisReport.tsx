@@ -128,29 +128,31 @@ export default function AnalysisReport({
           <section className={styles.conversionState} aria-label="Conheça o Vendas IA">
             <div className={styles.upgradeState}>
               <div className={styles.upgradeMain}>
-                <span className={styles.upgradeEyebrow}>VENDAS IA · Sem esperar pela seleção gratuita</span>
-                <h2>Descubra onde seu restaurante pode vender mais</h2>
-                <p>A IA analisa seus pedidos e cardápio, identifica oportunidades de aumentar as vendas e prepara melhorias que você revisa antes de aplicar.</p>
+                <h2>Aumente o faturamento em 1 click</h2>
+                <p>A IA analisa seu restaurante e compara com milhares de outros, identifica oportunidades de aumentar as vendas e prepara melhorias que são aplicadas em 1 click.</p>
                 <ul className={styles.upgradeBenefits}>
-                  <li>Análise automática ou sob solicitação</li>
-                  <li>Acesso completo às oportunidades encontradas</li>
-                  <li>Converse com a IA e aplique as melhorias que aprovar</li>
+                  <li>Veja o potencial de faturamento com cálculos reais</li>
+                  <li>Mais de 4.000 restaurantes no banco de dados</li>
+                  <li>Inteligência Artificial e melhorias em 1 click</li>
                 </ul>
               </div>
-              <div className={styles.upgradeAction}>
-                <div className={styles.upgradeLogo}>
-                  <Image
-                    src="/logos/PlusCombinationMarkLogo_Brand.png"
-                    alt="iMenu Plus"
-                    fill
-                    sizes="150px"
-                    className="object-contain object-left"
-                  />
+              <div className="grid min-w-0 gap-2">
+                <span className={`${styles.upgradeEyebrow} text-center`}>E MUITO MAIS NO PLUS</span>
+                <div className={styles.upgradeAction}>
+                  <div className={styles.upgradeLogo}>
+                    <Image
+                      src="/logos/PlusCombinationMarkLogo_Brand.png"
+                      alt="iMenu Plus"
+                      fill
+                      sizes="150px"
+                      className="object-contain object-left"
+                    />
+                  </div>
+                  <p><strong>{IA_PLUS_PRICE_LABEL}</strong><span>/mês</span></p>
+                  <Button type="button" onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Começar análise agora</Button>
+                  <small>Cartão ou Pix · cancele quando quiser</small>
+                  <p className={styles.upgradeTiming}>A análise profunda pode levar até 1 hora para ser concluída.</p>
                 </div>
-                <p><strong>{IA_PLUS_PRICE_LABEL}</strong><span>/mês</span></p>
-                <Button type="button" onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Começar análise agora</Button>
-                <small>Cartão ou Pix · cancele quando quiser</small>
-                <p className={styles.upgradeTiming}>Solicite sua análise mesmo antes de ter 10 pedidos concluídos. A análise profunda pode levar até 1 hora para ser concluída.</p>
               </div>
             </div>
 

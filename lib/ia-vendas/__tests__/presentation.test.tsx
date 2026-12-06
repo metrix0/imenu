@@ -93,7 +93,7 @@ test("report leads with potential actions, then summary, opportunities, comparis
 
 test("free restaurant without analysis explains the analysis and iMenu Plus immediate access", () => {
   const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} locked />);
-  expect(html).toContain("Descubra onde seu restaurante pode vender mais");
+  expect(html).toContain("Aumente o faturamento em 1 click");
   expect(html).toContain("Sua análise ainda não foi liberada");
   expect(html.indexOf("Começar análise agora")).toBeLessThan(html.indexOf("Como funciona o acesso gratuito"));
   expect(html.indexOf("Começar análise agora")).toBeLessThan(html.indexOf("Aplica melhorias automaticamente"));
@@ -104,9 +104,11 @@ test("free restaurant without analysis explains the analysis and iMenu Plus imme
   expect(html).toContain("Você só revisa e aprova as melhorias sugeridas.");
   expect(html.indexOf("Aplica melhorias automaticamente")).toBeLessThan(html.indexOf("Dados reais"));
   expect(html).toContain("Como funciona o acesso gratuito");
-  expect(html).toContain("Sem esperar pela seleção gratuita");
-  expect(html).toContain("Análise automática ou sob solicitação");
-  expect(html).toContain("Acesso completo às oportunidades encontradas");
+  expect(html).not.toContain("Sem esperar pela seleção gratuita");
+  expect(html).toContain("E MUITO MAIS NO PLUS");
+  expect(html).toContain("Veja o potencial de faturamento com cálculos reais");
+  expect(html).toContain("Mais de 4.000 restaurantes no banco de dados");
+  expect(html).toContain("Inteligência Artificial e melhorias em 1 click");
   expect(html).toContain("PlusCombinationMarkLogo_Brand.png");
   expect(html).toContain("Começar análise agora");
   expect(html).toContain("A análise profunda pode levar até 1 hora para ser concluída.");
