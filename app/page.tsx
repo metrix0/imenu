@@ -858,7 +858,8 @@ export default function LandingPage() {
                     </div>
 
                     <div className="grid items-stretch gap-5 lg:grid-cols-2 min-[1400px]:gap-7">
-                        <article className="flex min-w-0 flex-col rounded-2xl border border-gray-200 bg-white p-6 shadow-[0_12px_36px_-26px_rgba(0,0,0,0.22)] sm:p-7">
+                        <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white">
+                            <div className="border-b border-gray-100 bg-[#f7f8fa] p-5 sm:p-7">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <h3 className="relative h-9 w-36">
                                     <Image src="/logos/CombinationMarkLogo_Brand.png" alt="iMenu" fill sizes="144px" className="object-contain object-left" />
@@ -867,37 +868,30 @@ export default function LandingPage() {
                                     Grátis para sempre
                                 </span>
                             </div>
-                            <p className="mt-3 text-sm leading-5 text-gray-500">
+                            <p className="mt-4 !text-xl font-semibold !leading-snug text-gray-900 sm:!text-2xl">
                                 Seu cardápio digital, pedidos e gestão em um só lugar.
                             </p>
                             <div className="mt-6 flex flex-wrap items-baseline gap-2">
                                 <strong className="text-3xl font-bold tracking-tight text-gray-900 md:text-4xl">Grátis</strong>
                                 <span className="text-xs text-gray-500">sem limites, sem taxas</span>
                             </div>
-                            <div className="mt-4">
+                            <Button variant="secondary" className="mt-5 w-full !min-h-11 !text-sm" onClick={() => router.push("/restaurante/registrar")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Criar meu cardápio grátis</Button>
+                            </div>
+                            <div className="p-5 sm:p-7">
                                 <p className="mb-4 text-sm font-semibold text-gray-900">Incluído no iMenu</p>
-                                <ul className="space-y-3.5">
+                                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                     {FREE_PLAN_FEATURES.map((title) => (
-                                        <li key={title} className="flex items-start gap-3 text-sm leading-5 text-gray-700">
+                                        <li key={title} className="flex items-start gap-2.5 rounded-lg bg-[#f7f8fa] p-3 text-sm leading-5 text-gray-700">
                                             <FontAwesomeIcon icon={icons.faCheck} aria-hidden="true" className="mt-1 shrink-0 text-brand" />
                                             <span>{title}</span>
                                         </li>
                                     ))}
                                 </ul>
                             </div>
-                            <div className="mt-auto pt-8">
-                                <Button
-                                    variant="secondary"
-                                    className="w-full shrink-0 !min-h-10 !text-sm"
-                                    onClick={() => router.push("/restaurante/registrar")}
-                                >
-                                    Criar meu cardápio grátis
-                                    <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" className="ml-2" />
-                                </Button>
-                            </div>
                         </article>
 
-                        <article className="flex min-w-0 flex-col rounded-2xl border border-brand/30 bg-white p-6 shadow-[0_18px_44px_-28px_rgba(217,61,0,0.3)] sm:p-7">
+                        <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#f3c9b3] bg-white">
+                            <div className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-7">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <h3 className="relative h-9 w-40">
                                     <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="160px" className="object-contain object-left" />
@@ -906,23 +900,25 @@ export default function LandingPage() {
                                     Mais faturamento
                                 </span>
                             </div>
-                            <p className="mt-3 text-sm leading-5 text-gray-500">
-                                Restaurantes iMenu Plus vendem, em média, <strong className="font-semibold text-brand">3 vezes mais</strong>. Comparação baseada em dados reais do iMenu.
+                            <p className="mt-4 !text-xl font-semibold !leading-snug text-gray-900 sm:!text-2xl">
+                                Restaurantes iMenu Plus vendem, em média, <strong className="font-bold text-[#c43700]"><span className="whitespace-nowrap">3 vezes</span> mais</strong>.
                             </p>
                             <div className="mt-6 flex items-baseline gap-2">
                                 <strong className="text-3xl font-bold tracking-tight text-gray-900 md:text-4xl">{IA_PLUS_PRICE_LABEL}</strong>
                                 <span className="text-xs text-gray-500">/mês</span>
                             </div>
-                            <div className="mt-4">
+                            <Button className="mt-5 w-full !min-h-11 !text-sm" onClick={() => router.push("/painel/planos")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Quero iMenu Plus</Button>
+                            </div>
+                            <div className="p-5 sm:p-7">
                                 <p className="mb-4 text-sm font-semibold text-gray-900">
                                     Tudo do iMenu, mais:
                                 </p>
-                                <ul className="space-y-4">
+                                <ul className="grid gap-2.5">
                                     {IA_PLUS_BENEFITS.map((benefit) => {
                                         const Icon = benefit.icon;
                                         return (
-                                            <li key={benefit.title} className="flex items-start gap-3">
-                                                <Icon size={19} strokeWidth={1.8} aria-hidden="true" className="mt-0.5 shrink-0 text-brand" />
+                                            <li key={benefit.title} className="flex min-w-0 items-start gap-3 rounded-[10px] border border-gray-200 p-3">
+                                                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]"><Icon size={19} strokeWidth={1.8} aria-hidden="true" /></span>
                                                 <div>
                                                     <strong className="text-sm font-semibold text-gray-900">{benefit.title}</strong>
                                                     <p className="mt-0.5 text-xs leading-5 text-gray-500">{benefit.description}</p>
@@ -931,7 +927,7 @@ export default function LandingPage() {
                                         );
                                     })}
                                 </ul>
-                                <div className="mt-6 border-t border-gray-100 pt-5">
+                                <div className="mt-5 rounded-[10px] bg-[#f7f8fa] p-4">
                                     <p className="mb-3 text-sm font-semibold text-gray-900">+{IA_PLUS_BONUSES.length} Bônus no Plus</p>
                                     <ul className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
                                         {IA_PLUS_BONUSES.map((bonus) => {
@@ -945,15 +941,6 @@ export default function LandingPage() {
                                         })}
                                     </ul>
                                 </div>
-                            </div>
-                            <div className="mt-auto pt-8">
-                                <Button
-                                    className="w-full shrink-0 !min-h-10 !text-sm"
-                                    onClick={() => router.push("/painel/planos")}
-                                >
-                                    Quero iMenu Plus
-                                    <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" className="ml-2" />
-                                </Button>
                             </div>
                         </article>
                     </div>

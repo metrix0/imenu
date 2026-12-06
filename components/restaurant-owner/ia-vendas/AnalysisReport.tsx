@@ -245,6 +245,24 @@ export default function AnalysisReport({
     <PanelIcon icon={MessageSquare} iconSize={14} aria-hidden="true" />Conversar sobre isso
   </button>);
 
+  const lockedOffer = locked ? (
+            <div className={styles.paywallCard}>
+              <div className={styles.paywallImage}><Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="144px" className="object-contain object-left" /></div>
+              <h3>Transforme oportunidades em faturamento</h3>
+              <p>Veja a análise completa e descubra o potencial de vendas. Aprove as melhorias e aplique em 1 clique.</p>
+              <div className={styles.paywallAction}>
+                <div><strong>{IA_PLUS_PRICE_LABEL}</strong><span>/mês</span></div>
+                <Button onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Desbloquear com iMenu Plus</Button>
+              </div>
+              <ul className={styles.paywallBenefits}>
+                <li><PanelIcon icon={Target} iconSize={18} aria-hidden="true" />Descubra todas as oportunidades</li>
+                <li><PanelIcon icon={MessageSquare} iconSize={18} aria-hidden="true" />Converse com a IA sobre suas vendas</li>
+                <li><PanelIcon icon={Sparkles} iconSize={18} aria-hidden="true" />Aplique melhorias em 1 clique</li>
+              </ul>
+              <small>Cartão ou Pix · cancele quando quiser</small>
+            </div>
+  ) : null;
+
   return (
     <div className={`${styles.report} ${locked ? styles.reportLocked : ""}`} onClickCapture={locked ? event => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-ia-plus-action] button");
@@ -367,13 +385,13 @@ export default function AnalysisReport({
             </section>}
           </div>
           </div>
-          {locked && report && <div className={`${styles.paywall} ${styles.structuredPaywall}`}><div className={styles.paywallCard}><div className={`${styles.paywallImage} ${styles.paywallLogo}`}><Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="" fill sizes="200px" className="object-contain" /></div><h3>Transforme oportunidades em faturamento</h3><p>Veja a análise completa, descubra o potencial de vendas e converse com a IA. Aprove as melhorias e aplique em 1 clique.</p><Button onClick={() => onUpgrade?.()}>Desbloquear com iMenu Plus</Button></div></div>}
+          {locked && report && <div className={`${styles.paywall} ${styles.structuredPaywall}`}>{lockedOffer}</div>}
         </>}
         {legacy && <div className={locked ? styles.preview : undefined}><div className={locked ? styles.previewContent : undefined}><section className={styles.legacy}>
           <p className={styles.eyebrow}>Relatório anterior ao formato estruturado.</p>
           <SalesMarkdown content={String(selected.result.reply || "").replace(/\[\[(?:action:[^\]]+|card:[^\]]+)\]\]/g, "")} />
           {actions.filter((action) => action.run_id === selected.id).map((action) => <ActionCard key={action.id} action={action} generatedActions={(action.generated_actions || []).map((id) => actionById.get(id)).filter((generated): generated is Action => !!generated)} refs={refs} disabled={disabled} onAction={onAction} />)}
-        </section></div>{locked && <div className={styles.paywall}><div className={styles.paywallImage}><Image src="/images/IAPlus.png" alt="" fill sizes="80px" className="object-contain" /></div><h3>Transforme oportunidades em faturamento</h3><p>Veja a análise completa, descubra o potencial de vendas e converse com a IA. Aprove as melhorias e aplique em 1 clique.</p><Button onClick={() => onUpgrade?.()}>Desbloquear com iMenu Plus</Button></div>}</div>}
+        </section></div>{locked && <div className={styles.paywall}>{lockedOffer}</div>}</div>}
       </div>
     </div>
   );

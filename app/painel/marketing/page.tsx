@@ -384,8 +384,8 @@ export default function MarketingPage() {
       </div>
       {plus === false && settings ? (
         <div className="absolute inset-x-0 top-10 z-10 flex justify-center px-3 sm:top-20">
-          <Card className="w-full max-w-xl overflow-hidden border panel-control-border border-gray-200 panel-border-standard !p-0 text-left shadow-xl">
-            <div className="p-5 sm:p-7">
+          <Card className="w-full max-w-2xl overflow-hidden border panel-control-border !border-[#f3d7c7] !p-0 text-left shadow-xl">
+            <div className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="relative h-9 w-40 max-w-full">
                   <Image
@@ -400,15 +400,21 @@ export default function MarketingPage() {
                   Marketing pelo WhatsApp
                 </span>
               </div>
-              <h2 className="mt-5 text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary">
+              <h2 className="mt-4 text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary">
                 Venda mais para quem já conhece seu restaurante
               </h2>
               <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
                 Transforme carrinhos abandonados e clientes inativos em oportunidades de venda. O iMenu envia as mensagens automaticamente pelo WhatsApp.
               </p>
-              <div className="mt-6 space-y-4">
-                <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-orange-50 text-brand panel-accent">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-baseline gap-1.5"><strong className="text-3xl font-bold tracking-tight text-gray-900">{IA_PLUS_PRICE_LABEL}</strong><span className="text-xs text-gray-600">/mês</span></div>
+                <Button type="button" className="w-full sm:w-auto" onClick={() => setPlusOpen(true)} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Quero iMenu Plus</Button>
+              </div>
+            </div>
+            <div className="p-5 sm:p-6">
+              <div className="grid gap-2.5">
+                <div className="flex items-start gap-3 rounded-[10px] border border-[#e2e5e9] p-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/10 text-[#c43700]">
                     <PanelIcon icon={ShoppingCart} iconSize={20} aria-hidden="true" />
                   </span>
                   <div>
@@ -418,8 +424,8 @@ export default function MarketingPage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-orange-50 text-brand panel-accent">
+                <div className="flex items-start gap-3 rounded-[10px] border border-[#e2e5e9] p-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/10 text-[#c43700]">
                     <PanelIcon icon={UserRoundCheck} iconSize={20} aria-hidden="true" />
                   </span>
                   <div>
@@ -429,8 +435,8 @@ export default function MarketingPage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-orange-50 text-brand panel-accent">
+                <div className="flex items-start gap-3 rounded-[10px] border border-[#e2e5e9] p-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/10 text-[#c43700]">
                     <PanelIcon icon={CalendarClock} iconSize={20} aria-hidden="true" />
                   </span>
                   <div>
@@ -441,25 +447,13 @@ export default function MarketingPage() {
                   </div>
                 </div>
               </div>
-              <div className="mt-5 rounded-lg panel-radius-card bg-orange-50/60 px-4 py-3">
+              <div className="mt-3 rounded-lg panel-radius-card bg-[#f7f8fa] px-4 py-3">
                 <p className="text-sm panel-type-sm leading-5 text-gray-700">
                   <strong>Menos trabalho, mais oportunidades:</strong> personalize mensagens e ofertas e acompanhe os envios.
                 </p>
               </div>
-              <Button
-                type="button"
-                className="mt-6 w-full gap-2"
-                onClick={() => setPlusOpen(true)}
-               rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>
-                Quero iMenu Plus
-
-              </Button>
-              <p className="mt-3 text-center text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                Incluído no iMenu Plus · {IA_PLUS_PRICE_LABEL}/mês
-              </p>
             </div>
-          </Card>
-        </div>
+          </Card>     </div>
       ) : null}
       </div>
       {id ? <IaPlusSalesModal open={plusOpen} onClose={() => setPlusOpen(false)} restaurantId={id} contextFeature="marketing" contextMessage="Recupere carrinhos e incentive novas compras automaticamente pelo WhatsApp com o iMenu Plus." onPaid={() => window.location.reload()} /> : null}

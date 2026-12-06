@@ -227,6 +227,8 @@ test("locked analysis keeps the full report scrollable and overlays only its fin
   expect(html).toContain("Transforme oportunidades em faturamento");
   expect(html).toContain("Desbloquear com iMenu Plus");
   expect(html).toContain("Aprove as melhorias e aplique em 1 clique.");
+  expect(html).toContain("Converse com a IA sobre suas vendas");
+  expect(html).toContain("Cartão ou Pix · cancele quando quiser");
 });
 
 test("locked assistant proposals show the iMenu Plus lock only on apply actions", () => {
