@@ -16,7 +16,7 @@ const sections = [
 ];
 
 const faq = [
-    { question: "O estudo de caso é real?", answer: "Sim. Os números vêm de pedidos reais registrados no iMenu. O nome Sushi B é fictício para preservar a identidade do estabelecimento." },
+    { question: "O estudo de caso é real?", answer: "Sim. Os números vêm de pedidos reais registrados no iMenu." },
     { question: "Quantos pedidos foram registrados?", answer: "127 pedidos concluídos durante as primeiras quatro semanas de pedidos registrados na plataforma." },
     { question: "O valor registrado representa lucro?", answer: "Não. É o valor bruto dos pedidos concluídos registrados no iMenu, sem dedução de custos, impostos ou despesas. Não representa necessariamente todas as vendas do restaurante." },
     { question: "O resultado foi causado pelo iMenu Plus?", answer: "O estudo é descritivo, não um teste controlado. Não permite atribuir o resultado ao Plus nem prometer o mesmo desempenho para outros restaurantes." },
@@ -39,9 +39,9 @@ export default function CaseStudyPage() {
             relatedSlugs={["estudo-de-caso-sushi-265-pedidos","estudo-de-caso-pizzaria-645-pedidos","imenu-plus"]}
             ctaTitle="Comece a acompanhar os pedidos do seu restaurante com o iMenu"
         >
-            <BlogSection id="contexto" title="Conheça o Sushi B">
-                <p>O Sushi B, nome fictício de um restaurante japonês, contratou o iMenu Plus antes do primeiro pedido concluído registrado no iMenu. Os dados mostram o volume das quatro primeiras semanas de pedidos na plataforma, não a abertura do restaurante nem o início de todas as suas vendas.</p>
-                <p>Este estudo de caso apresenta dados reais com o nome do estabelecimento substituído por um nome fictício. Não se trata de uma entrevista ou de um depoimento do proprietário.</p>
+            <BlogSection id="contexto" title="Conheça o MIZU Sushi Bar &amp; Gastronomia Japonesa">
+                <p>O MIZU Sushi Bar &amp; Gastronomia Japonesa, restaurante japonês, contratou o iMenu Plus antes do primeiro pedido concluído registrado no iMenu. Os dados mostram o volume das quatro primeiras semanas de pedidos na plataforma, não a abertura do restaurante nem o início de todas as suas vendas.</p>
+                <p>Este estudo de caso utiliza registros de pedidos da plataforma, não uma entrevista ou um depoimento do proprietário.</p>
             </BlogSection>
 
             <BlogSection id="resultados" title="Resultados nas primeiras quatro semanas">

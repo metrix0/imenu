@@ -16,7 +16,7 @@ const sections = [
 ];
 
 const faq = [
-    { question: "O estudo de caso é real?", answer: "Sim. Os números vêm de pedidos reais registrados no iMenu. O nome Pizzaria A é fictício para preservar a identidade do estabelecimento." },
+    { question: "O estudo de caso é real?", answer: "Sim. Os números vêm de pedidos reais registrados no iMenu." },
     { question: "Quantos pedidos foram registrados?", answer: "645 pedidos concluídos durante as primeiras quatro semanas de pedidos registrados na plataforma." },
     { question: "O valor registrado representa lucro?", answer: "Não. É o valor bruto dos pedidos concluídos registrados no iMenu, sem dedução de custos, impostos ou despesas. Não representa necessariamente todas as vendas do restaurante." },
     { question: "O resultado foi causado pelo iMenu?", answer: "O estudo é descritivo, não um teste controlado. Não permite atribuir o resultado ao iMenu nem prometer o mesmo desempenho para outros restaurantes." },
@@ -39,9 +39,9 @@ export default function CaseStudyPage() {
             relatedSlugs={["estudo-de-caso-sushi-265-pedidos","estudo-de-caso-sushi-127-pedidos","como-aumentar-ticket-medio-restaurante"]}
             ctaTitle="Comece a acompanhar os pedidos do seu restaurante com o iMenu"
         >
-            <BlogSection id="contexto" title="Conheça o Pizzaria A">
-                <p>A Pizzaria A, nome fictício de uma operação de pizzas, registrou seus primeiros pedidos concluídos no iMenu no fim de outubro de 2026. Durante as quatro semanas analisadas, ainda não havia contratado o Plus: a assinatura registrada ocorreu posteriormente.</p>
-                <p>Este estudo de caso apresenta dados reais com o nome do estabelecimento substituído por um nome fictício. Não se trata de uma entrevista ou de um depoimento do proprietário.</p>
+            <BlogSection id="contexto" title="Conheça a Ideal Pizzaria">
+                <p>A Ideal Pizzaria registrou seus primeiros pedidos concluídos no iMenu no fim de outubro de 2026. Durante as quatro semanas analisadas, ainda não havia contratado o Plus: a assinatura registrada ocorreu posteriormente.</p>
+                <p>Este estudo de caso utiliza registros de pedidos da plataforma, não uma entrevista ou um depoimento do proprietário.</p>
             </BlogSection>
 
             <BlogSection id="resultados" title="Resultados nas primeiras quatro semanas">
