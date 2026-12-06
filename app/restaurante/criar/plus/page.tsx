@@ -147,7 +147,7 @@ export default function OnboardingPlusPage() {
                 <button type="button" onClick={back} disabled={saving} className="cursor-pointer text-[13px] font-medium text-brand panel-accent disabled:opacity-50">Voltar</button>
                 <div className="flex items-center gap-3">
                     <button type="button" onClick={() => void continueToPanel("skip")} disabled={saving || !restaurant} className="cursor-pointer text-[13px] font-medium text-gray-500 panel-text-secondary transition-colors hover:text-brand disabled:cursor-not-allowed disabled:opacity-50">{finishing === "skip" ? "Pulando..." : "Pular"}</button>
-                    <Button variant={eligible ? "secondary" : "primary"} onClick={() => void continueToPanel("continue")} loading={finishing === "continue" || finishing === "paid"} disabled={saving || !restaurant} className="px-8">Continuar</Button>
+                    <Button onClick={() => void continueToPanel("continue")} loading={finishing === "continue" || finishing === "paid"} disabled={saving || !restaurant} className="px-8">Continuar</Button>
                 </div>
             </div>
         </div>
