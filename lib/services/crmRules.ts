@@ -264,10 +264,10 @@ export function purchaseHabitLabel(habit: PurchaseHabit): string {
   const hour = String(habit.hour).padStart(2, "0") + "h";
   const weekday = habit.weekday ? habitWeekdays[habit.weekday] || habit.weekday : "";
   switch (habit.kind) {
-    case "time": return "Pedido às " + hour;
-    case "product": return "Pedido " + (habit.product || "").trim();
+    case "time": return "Pede às " + hour;
+    case "product": return "Pede " + (habit.product || "").trim();
     case "weekday12":
-    case "weekday4": return "Pedido " + weekday + " às " + hour;
+    case "weekday4": return "Pede " + weekday + " às " + hour;
   }
 }
 // The two weekday rules may describe the same visible habit.

@@ -93,8 +93,8 @@ describe("CRM rules", () => {
     const habits = purchaseHabits(purchases("2026-10-06T22:00:00Z", "2026-10-14T00:00:00Z"));
     expect(habits[0].hour).toBe(20);
     const weekly = purchaseHabits(purchases("2026-10-06T22:00:00Z", "2026-10-14T00:00:00Z"));
-    expect(visiblePurchaseHabits(weekly).map(purchaseHabitLabel)).toEqual(["Pedido às 20h", "Pedido Terça às 20h"]);
-    expect(purchaseHabitLabel({kind:"product",weekday:null,hour:20,count:2,product:" Açaí "})).toBe("Pedido Açaí");
+    expect(visiblePurchaseHabits(weekly).map(purchaseHabitLabel)).toEqual(["Pede às 20h", "Pede Terça às 20h"]);
+    expect(purchaseHabitLabel({kind:"product",weekday:null,hour:20,count:2,product:" Açaí "})).toBe("Pede Açaí");
     expect(purchaseHabits(orders).length).toBe(0);
   });
   test("distinct dates and exact four-hour boundary are enforced in Brazil", () => {
