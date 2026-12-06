@@ -64,6 +64,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
     const [activeSection, setActiveSection] = useState("");
     const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
+    const mobileSidebarRef = useRef<HTMLElement>(null);
     const Content = contentAs;
     const trackPanelTabOpen = (item: Exclude<PanelMenuItem, { type: "divider" }>) => {
         if (!item.openInNewTab) onNavigate?.(item);
@@ -220,8 +221,12 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
     }, [pathname, collapsePath]);
 
     useEffect(() => {
+        const hasOpenModal = () => Array.from(document.querySelectorAll('[aria-modal="true"]')).some(
+            dialog => dialog !== mobileSidebarRef.current && !dialog.closest('[inert], [aria-hidden="true"]')
+        );
+
         const handleTouchStart = (event: TouchEvent) => {
-            if (!window.matchMedia("(max-width: 767px)").matches) {
+            if (!window.matchMedia("(max-width: 767px)").matches || hasOpenModal()) {
                 swipeStartRef.current = null;
                 return;
             }
@@ -233,7 +238,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
         const handleTouchEnd = (event: TouchEvent) => {
             const start = swipeStartRef.current;
             swipeStartRef.current = null;
-            if (!start) return;
+            if (!start || hasOpenModal()) return;
 
             const touch = event.changedTouches[0];
             const horizontalDistance = touch.clientX - start.x;
@@ -256,6 +261,8 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
             }
         };
 
+        const handleTouchCancel = () => { swipeStartRef.current = null; };
+        document.addEventListener("touchcancel", handleTouchCancel, { passive: true });
         document.addEventListener("touchstart", handleTouchStart, {
             passive: true,
         });
@@ -266,6 +273,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
         return () => {
             document.removeEventListener("touchstart", handleTouchStart);
             document.removeEventListener("touchend", handleTouchEnd);
+            document.removeEventListener("touchcancel", handleTouchCancel);
         };
     }, [mobileMenuOpen]);
 
@@ -375,6 +383,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                 />
 
                 <aside
+                    ref={mobileSidebarRef}
                     className={`fixed inset-y-0 left-0 z-50 flex w-[min(84vw,20rem)] flex-col border-r border-gray-200 panel-border-standard bg-white shadow-xl transition-transform duration-200 md:hidden ${
                         mobileMenuOpen
                             ? "translate-x-0"
