@@ -114,7 +114,7 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
                   Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações e inteligência artificial.
                 </p>
                 <p className="mt-3 max-w-xl text-[11px] leading-[1.5] text-gray-500 panel-text-secondary">
-                  Comparação baseada em dados reais do iMenu. Resultados variam.
+                  Comparação baseada em dados reais do iMenu.
                 </p>
               </div>
               <div className="hidden min-w-0 md:block">
