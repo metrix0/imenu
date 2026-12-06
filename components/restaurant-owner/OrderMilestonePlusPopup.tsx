@@ -115,7 +115,7 @@ export default function OrderMilestonePlusPopup() {
                 <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-brand/10 text-[#c43700]">
                     <PanelIcon icon={Trophy} iconSize={26} aria-hidden="true" />
                 </div>
-                <h2 className="mt-3 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
+                <h2 className="mt-3 !pr-0 text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     Parabéns pelos seus {eligible?.orders ?? MIN_COMPLETED_ORDERS} pedidos!
                 </h2>
                 <p className="mt-2 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
@@ -125,9 +125,6 @@ export default function OrderMilestonePlusPopup() {
             <div className="px-6 pb-6 pt-4 sm:px-7">
                 <p className="text-center text-sm panel-type-sm leading-5 text-gray-700 panel-text-primary">
                     Restaurantes iMenu Plus vendem <strong className="font-semibold text-[#c43700]">3 vezes mais</strong>.
-                </p>
-                <p className="mt-1 text-center text-[11px] leading-4 text-gray-500 panel-text-secondary">
-                    Comparação de médias baseada em dados reais do iMenu.
                 </p>
                 <ul className="mt-4 space-y-2">
                     {IA_PLUS_BENEFITS.filter(benefit => ["marketing", "sales", "whatsapp_ai"].includes(benefit.id)).map(benefit => (
