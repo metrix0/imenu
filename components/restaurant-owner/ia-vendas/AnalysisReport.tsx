@@ -128,12 +128,12 @@ export default function AnalysisReport({
           <section className={styles.conversionState} aria-label="Conheça o Vendas IA">
             <div className={styles.upgradeState}>
               <div className={styles.upgradeMain}>
-                <h2>Aumente o faturamento em 1 click</h2>
-                <p>A IA analisa seu restaurante e compara com milhares de outros, identifica oportunidades de aumentar as vendas e prepara melhorias que são aplicadas em 1 click.</p>
+                <h2>Aumente o faturamento em 1 clique</h2>
+                <p>A IA analisa seu restaurante e compara com milhares de outros, identifica oportunidades de aumentar as vendas e prepara melhorias que são aplicadas em 1 clique.</p>
                 <ul className={styles.upgradeBenefits}>
                   <li>Veja o potencial de faturamento com cálculos reais</li>
                   <li>Mais de 4.000 restaurantes no banco de dados</li>
-                  <li>Inteligência Artificial e melhorias em 1 click</li>
+                  <li>Inteligência Artificial e melhorias em 1 clique</li>
                 </ul>
               </div>
               <div className="grid min-w-0 gap-2">
