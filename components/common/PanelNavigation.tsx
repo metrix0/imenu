@@ -82,6 +82,45 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
         setExpandedSectionHref(sectionIds ? activeSectionHref ?? null : null);
     }, [activeSectionHref, sectionIds]);
 
+    // Reveal newly expanded groups inside their own menu, without scrolling the page.
+    useEffect(() => {
+        if (!expandedSectionHref || expandedSectionHref !== activeSectionHref) return;
+        const mobile = window.matchMedia("(max-width: 767px)").matches;
+        if (mobile ? !mobileMenuOpen : !expanded) return;
+
+        const section = document.getElementById((mobile ? "mobile" : "desktop") + "-sections-" + expandedSectionHref);
+        const group = section?.parentElement;
+        const nav = section?.closest("nav");
+        if (!section || !group || !nav) return;
+
+        const reveal = () => {
+            if (!nav.clientHeight) return;
+            const bounds = nav.getBoundingClientRect();
+            const rect = group.getBoundingClientRect();
+            const top = bounds.top + nav.clientTop;
+            const bottom = top + nav.clientHeight;
+            if (rect.height > nav.clientHeight || rect.top < top) {
+                nav.scrollTop += rect.top - top;
+            } else if (rect.bottom > bottom) {
+                nav.scrollTop += rect.bottom - bottom;
+            }
+        };
+
+        // The collapsible grows over 200ms; follow its height only during opening.
+        const observer = new ResizeObserver(reveal);
+        observer.observe(group);
+        const frame = window.requestAnimationFrame(reveal);
+        const timer = window.setTimeout(() => {
+            observer.disconnect();
+            reveal();
+        }, 350);
+        return () => {
+            observer.disconnect();
+            window.cancelAnimationFrame(frame);
+            window.clearTimeout(timer);
+        };
+    }, [activeSectionHref, expandedSectionHref, expanded, mobileMenuOpen, sectionIds]);
+
     // Only pages with registered sections need scroll tracking.
     useEffect(() => {
         if (!sectionIds) return;
