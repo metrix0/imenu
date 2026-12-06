@@ -4,7 +4,9 @@ import ScrollLoading from "@/components/ui/ScrollLoading";
 import { useEffect, useState } from "react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
+import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Input from "@/components/ui/Input";
 import ListLoader from "@/components/ui/ListLoader";
@@ -402,9 +404,9 @@ export default function ComplementosTab({
                     );
 
                     return (
-                        <div
+                        <Card
                             key={group.id}
-                            className="flex flex-col justify-between rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4 shadow-sm panel-surface-shadow transition-colors hover:border-brand/30 sm:flex-row sm:items-center 2xl:p-6"
+                            className="flex flex-col justify-between !p-4 transition-colors hover:border-brand/30 sm:flex-row sm:items-center 2xl:!p-6"
                         >
                             <div className="mb-3 min-w-0 sm:mb-0 sm:pr-6">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -412,9 +414,9 @@ export default function ComplementosTab({
                                         {group.name}
                                     </h4>
                                     {productsCount > 1 && (
-                                        <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs panel-type-xs font-semibold panel-weight-medium text-brand panel-accent 2xl:text-sm">
+                                        <Badge variant="brand">
                                             {productsCount} produtos
-                                        </span>
+                                        </Badge>
                                     )}
                                 </div>
 
@@ -468,7 +470,7 @@ export default function ComplementosTab({
                                     <PanelIcon icon={LucideTrash2} className="h-4 w-4" />
                                 </button>
                             </div>
-                        </div>
+                        </Card>
                     );
                 })}</ScrollLoading>
 
