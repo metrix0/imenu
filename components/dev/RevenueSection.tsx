@@ -126,8 +126,8 @@ export default function RevenueSection() {
                 </div>
             </dl>
             {activity && [
-                { title: "Novas compras iMenu Plus", rows: data.purchases, onPage: setPage },
-                { title: "Renovações e cancelamentos", rows: activity, onPage: setActivityPage },
+                { title: "Novas compras iMenu Plus", rows: data.purchases, onPage: setPage, isActivity: false },
+                { title: "Renovações e cancelamentos", rows: activity, onPage: setActivityPage, isActivity: true },
             ].map(table => <section key={table.title} className={`${styles.tableSection} ${styles.revenueTable}`}>
                 <h2>{table.title} <span className="font-normal text-gray-500 panel-text-secondary">({formatCount(table.rows.total)})</span></h2>
                 <PagedTable data={table.rows} loading={loading} onPage={table.onPage} rowKey={row => row.id}
@@ -136,7 +136,7 @@ export default function RevenueSection() {
                         { key: "restaurant", label: "Restaurante", render: row => <button type="button" className={styles.profileLink} onClick={event => { event.stopPropagation(); openProfile({ id: row.restaurantId, name: row.restaurantName }); }} title={row.restaurantName}><span className="block max-w-44 truncate">{row.restaurantName}</span></button> },
                         { key: "type", label: "Tipo", className: "whitespace-nowrap", render: row => row.isCancellation ? <span className="font-medium text-red-700">Cancelado</span> : row.isRenewal ? <span className="font-medium text-blue-700">Renovação</span> : "Nova" },
                         { key: "origin", label: "Origem", className: "whitespace-nowrap", render: row => originLabel(row.origin) },
-                        { key: "paidAt", label: "Pagamento", className: styles.dateCell, render: row => row.isCancellation ? <span title={row.cancellationAt ? `Cancelado em ${formatDateTime(row.cancellationAt)}` : undefined}>{formatPaymentDate(row)}</span> : formatPaymentDate(row) },
+                        { key: "paidAt", label: table.isActivity ? "Data" : "Pagamento", className: styles.dateCell, render: row => row.isCancellation ? formatDateTime(row.cancellationAt) : formatPaymentDate(row) },
                         { key: "purchaseElapsedSeconds", label: "Até comprar", className: "whitespace-nowrap", render: row => formatPurchaseElapsedTime(row.purchaseElapsedSeconds) },
                         { key: "method", label: "Método", className: "whitespace-nowrap", render: row => row.method },
                         { key: "amount", label: "Valor", className: styles.numericCell, render: row => row.amountCents == null ? "—" : formatCurrencyFromCents(row.amountCents) },
