@@ -11,6 +11,7 @@ import {
 import { Doughnut } from "react-chartjs-2";
 
 import Card from "@/components/ui/Card";
+import { getLocalAnalyticsDemo } from "@/lib/analytics/demo";
 import ListLoader from "@/components/ui/ListLoader";
 import { supabase } from "@/lib/database/supabaseClient";
 import {
@@ -93,6 +94,9 @@ export default function CategoryCombinationSelector({
             setError("");
 
             try {
+                const demo = getLocalAnalyticsDemo(startDate, endDate);
+                let payload: Payload;
+                if (demo) { payload = demo.combinations; } else {
                 let accessToken = await getAccessToken();
                 if (!accessToken) {
                     throw new Error("Faça login novamente para carregar as combinações.");
@@ -107,17 +111,19 @@ export default function CategoryCombinationSelector({
                     response = await request(accessToken);
                 }
 
-                const payload = (await response.json()) as Payload & {
+                const result = (await response.json()) as Payload & {
                     error?: string;
                 };
 
                 if (!response.ok) {
                     throw new Error(
-                        payload.error ||
+                        result.error ||
                             "Não foi possível carregar as combinações de categorias."
                     );
                 }
 
+                payload = result;
+                }
                 setData(payload);
                 const validIds = new Set(payload.categories.map((category) => category.id));
 
@@ -197,7 +203,7 @@ export default function CategoryCombinationSelector({
 
     if (loading && !data) {
         return (
-            <Card className="mt-4">
+            <Card className="min-w-0">
                 <ListLoader lines={5} />
             </Card>
         );
@@ -205,7 +211,7 @@ export default function CategoryCombinationSelector({
 
     if (error && !data) {
         return (
-            <Card className="mt-4 border-red-200 bg-red-50">
+            <Card className="min-w-0 border-red-200 bg-red-50">
                 <p className="text-center text-sm panel-type-sm text-red-600">{error}</p>
             </Card>
         );
@@ -251,13 +257,13 @@ export default function CategoryCombinationSelector({
     };
 
     return (
-        <Card className="mt-4">
+        <Card className="min-w-0">
             <div className="mb-5">
                 <h3 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                     Taxa de combinação de categorias
                 </h3>
                 <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                    Monte dois grupos. A taxa mostra quantos pedidos concluídos continham pelo menos uma categoria do Grupo 1 e uma do Grupo 2.
+                    Escolha categorias nos dois grupos para descobrir com que frequência são compradas juntas.
                 </p>
             </div>
 
@@ -271,9 +277,9 @@ export default function CategoryCombinationSelector({
                         {[1, 2].map((groupNumber) => {
                             const selected = groupNumber === 1 ? groupOne : groupTwo;
                             return (
-                                <div
+                                <Card
                                     key={groupNumber}
-                                    className="rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50/60 p-4"
+                                    className="min-w-0 !p-4 !shadow-none"
                                 >
                                     <div className="mb-3 flex items-center justify-between gap-3">
                                         <div>
@@ -303,6 +309,7 @@ export default function CategoryCombinationSelector({
                                                 <button
                                                     key={`${groupNumber}-${category.id}`}
                                                     type="button"
+                                                    aria-pressed={active}
                                                     onClick={() =>
                                                         toggleCategory(
                                                             groupNumber as 1 | 2,
@@ -312,8 +319,8 @@ export default function CategoryCombinationSelector({
                                                     className={`cursor-pointer rounded-full border panel-control-border px-3 py-1.5 text-xs panel-type-xs font-medium transition ${
                                                         active
                                                             ? groupNumber === 1
-                                                                ? "border-brand bg-brand panel-primary-action text-white"
-                                                                : "border-gray-900 bg-gray-900 text-white"
+                                                                ? "border-brand/30 bg-brand/10 text-[#c43700]"
+                                                                : "border-gray-400 bg-gray-100 panel-bg-soft text-gray-900 panel-text-primary"
                                                             : inOtherGroup
                                                               ? "border-gray-200 panel-border-standard bg-white text-gray-400"
                                                               : "border-gray-200 panel-border-standard bg-white text-gray-600 panel-text-secondary hover:border-gray-300 hover:text-gray-900"
@@ -324,7 +331,7 @@ export default function CategoryCombinationSelector({
                                             );
                                         })}
                                     </div>
-                                </div>
+                                </Card>
                             );
                         })}
                     </div>
@@ -340,7 +347,7 @@ export default function CategoryCombinationSelector({
                                     : "Selecione categorias nos dois grupos"}
                             </p>
                         </div>
-                        <div className="h-[230px]">
+                        <div className="h-[180px] sm:h-[200px]">
                             {hasSelection && data.totalOrders > 0 ? (
                                 <Doughnut data={chartData} options={chartOptions} />
                             ) : (

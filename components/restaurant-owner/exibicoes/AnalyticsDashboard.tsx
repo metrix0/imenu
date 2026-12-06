@@ -18,6 +18,7 @@ import {
 import { Bar, Doughnut, Line } from "react-chartjs-2";
 
 import Pagination from "@/components/ui/Pagination";
+import { getLocalAnalyticsDemo } from "@/lib/analytics/demo";
 import Card from "@/components/ui/Card";
 import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -276,6 +277,8 @@ export default function AnalyticsDashboard({
             setItemPage(0);
 
             try {
+                const demo = getLocalAnalyticsDemo(startDate, endDate);
+                if (demo) { setData(demo.analytics); return; }
                 let accessToken = await getAccessToken();
                 if (!accessToken) {
                     throw new Error(
@@ -938,8 +941,8 @@ export default function AnalyticsDashboard({
             </Card>
             </section>
 
-            <section className="space-y-4">
-                <div className="mb-4">
+            <section aria-label="Categorias e combinações" className="space-y-4">
+                <div>
                     <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Categorias e combinações
                     </h2>
@@ -952,7 +955,7 @@ export default function AnalyticsDashboard({
                         <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Pedidos por categoria
                         </h3>
-                        <div className="h-[300px]">
+                        <div className={data.categories.length ? "h-[220px] sm:h-[260px]" : "h-[100px]"}>
                             {data.categories.length > 0 ? (
                                 <Bar
                                     data={categoryChart}
@@ -970,7 +973,7 @@ export default function AnalyticsDashboard({
                         <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                             Percentual dos pedidos concluídos que continham as duas categorias.
                         </p>
-                        <div className="h-[300px]">
+                        <div className={data.categoryPairs.length ? "h-[220px] sm:h-[260px]" : "h-[100px]"}>
                             {data.categoryPairs.length > 0 ? (
                                 <Bar
                                     data={categoryPairChart}
