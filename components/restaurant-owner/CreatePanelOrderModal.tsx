@@ -933,9 +933,6 @@ export default function CreatePanelOrderModal({
                                         <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                             2. Dados do pedido
                                         </h3>
-                                        <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                            Identifique o cliente e escolha como receber o pedido.
-                                        </p>
                                     </div>
                                     <span className="relative flex h-4 w-3.5 shrink-0 items-center justify-end">
                                         <CollapsibleChevron expanded={orderDetails.expanded} className="absolute text-gray-400" />
