@@ -902,7 +902,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                 <strong className="!text-[28px] font-bold !leading-9 tracking-tight text-gray-900">{IA_PLUS_PRICE_LABEL}</strong>
                                 <span className="text-xs text-gray-500">/mês</span>
                             </div>
-                            <Button className="mt-3 w-full !min-h-10 !text-sm" onClick={() => router.push("/painel/planos")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Quero iMenu Plus</Button>
+                            <Button className="mt-3 w-full !min-h-10 !text-sm" onClick={() => router.push("/painel/planos?plus=1")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Quero iMenu Plus</Button>
                             </div>
                             <div className="p-5 sm:p-6">
                                 <p className="mb-4 text-sm font-semibold text-gray-900">
