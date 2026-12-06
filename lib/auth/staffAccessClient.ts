@@ -60,3 +60,54 @@ export async function getStaffPanelAccess(panel: StaffPanel): Promise<StaffPanel
     const { staff_access_token: token, ...restaurant } = data;
     return { restaurant, token, isOwner: true };
 }
+
+/** Public invalidation only: the protected staff read API remains the data source. */
+export function subscribeStaffOrders(restaurantId: string, refresh: () => Promise<void>) {
+    let active = true;
+    let connected = false;
+    let running = false;
+    let pending = false;
+    let scheduled: number | undefined;
+
+    const schedule = () => {
+        if (!active || document.hidden) return;
+        pending = true;
+        if (running || scheduled !== undefined) return;
+        scheduled = window.setTimeout(async () => {
+            scheduled = undefined;
+            if (!active) return;
+            pending = false;
+            running = true;
+            try {
+                await refresh();
+            } catch (error) {
+                console.error("Staff order refresh failed:", error);
+            } finally {
+                running = false;
+                if (pending) schedule();
+            }
+        }, 250);
+    };
+
+    const channel = supabase.channel(`staff-orders:${restaurantId}`, { config: { private: false } })
+        .on("broadcast", { event: "orders_changed" }, schedule)
+        .subscribe(status => {
+            if (!active) return;
+            connected = status === "SUBSCRIBED";
+            if (connected) schedule();
+        });
+    const fallback = window.setInterval(() => {
+        if (!connected) schedule();
+    }, 15_000);
+    window.addEventListener("focus", schedule);
+    document.addEventListener("visibilitychange", schedule);
+
+    return () => {
+        active = false;
+        window.clearInterval(fallback);
+        if (scheduled !== undefined) window.clearTimeout(scheduled);
+        window.removeEventListener("focus", schedule);
+        document.removeEventListener("visibilitychange", schedule);
+        void supabase.removeChannel(channel);
+    };
+}

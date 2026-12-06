@@ -1,6 +1,6 @@
 "use client";
 
-import { getStaffPanelAccess, staffAuthorization, staffPanelLink, staffRead, type StaffPanelAccess } from "@/lib/auth/staffAccessClient";
+import { getStaffPanelAccess, staffAuthorization, staffPanelLink, staffRead, subscribeStaffOrders, type StaffPanelAccess } from "@/lib/auth/staffAccessClient";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -143,7 +143,9 @@ export default function GarcomPage() {
     const [isDeleting, setIsDeleting] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
+    const requestRef = useRef(0);
     const loadData = useCallback(async (showLoader = true) => {
+        const request = ++requestRef.current;
         if (showLoader) setLoading(true);
         setError(null);
 
@@ -180,6 +182,7 @@ export default function GarcomPage() {
                     .limit(100),
             ]);
 
+            if (request !== requestRef.current) return;
             if (tablesResult.error) throw tablesResult.error;
             if (ordersResult.error) throw ordersResult.error;
 
@@ -187,6 +190,7 @@ export default function GarcomPage() {
             setTables((tablesResult.data as RestaurantTable[]) || []);
             setOrders((ordersResult.data as WaiterOrder[]) || []);
         } catch (caught) {
+            if (request !== requestRef.current) return;
             console.error("Erro ao carregar página do garçom:", caught);
             setError(
                 caught instanceof Error
@@ -201,6 +205,12 @@ export default function GarcomPage() {
     useEffect(() => {
         void loadData();
     }, [loadData]);
+
+    const restaurantId = restaurant?.id;
+    useEffect(() => {
+        if (!restaurantId) return;
+        return subscribeStaffOrders(restaurantId, () => loadData(false));
+    }, [restaurantId, loadData]);
 
     const ordersByTable = useMemo(() => {
         const grouped = new Map<string, WaiterOrder[]>();
@@ -271,11 +281,8 @@ export default function GarcomPage() {
                 })
             );
 
-            const finalizedTableId = tableToFinalize.id;
-            setOrders((current) =>
-                current.filter((order) => order.table_id !== finalizedTableId)
-            );
             setTableToFinalize(null);
+            await loadData(false);
         } catch (caught) {
             console.error("Erro ao finalizar mesa:", caught);
             setError(

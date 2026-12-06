@@ -1,6 +1,6 @@
 "use client";
 
-import { getStaffPanelAccess, staffPanelLink, staffRead, type StaffPanelAccess } from "@/lib/auth/staffAccessClient";
+import { getStaffPanelAccess, staffPanelLink, staffRead, subscribeStaffOrders, type StaffPanelAccess } from "@/lib/auth/staffAccessClient";
 import { recentDeliveryDays, recentDeliveryRange, deliveryDateKey } from "@/lib/delivery/staffPanelDates";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -89,18 +89,23 @@ export default function MotoboyPage() {
 
     useEffect(() => {
         if (!restaurant) return;
-        const refresh = () => void loadOrders(restaurant.id, deliveredLimitRef.current);
-        const channel = staffToken ? null : supabase.channel(`motoboy-orders-${restaurant.id}`)
+        const refresh = () => loadOrders(restaurant.id, deliveredLimitRef.current);
+        void refresh();
+        if (staffToken) {
+            const unsubscribe = subscribeStaffOrders(restaurant.id, refresh);
+            return () => {
+                requestRef.current++;
+                unsubscribe();
+            };
+        }
+        const channel = supabase.channel(`motoboy-orders-${restaurant.id}`)
             .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurant.id}` }, refresh)
-            .subscribe((status) => { if (status === "SUBSCRIBED") refresh(); });
-        refresh();
-        const timer = staffToken ? window.setInterval(() => { if (!document.hidden) refresh(); }, 15_000) : null;
+            .subscribe((status) => { if (status === "SUBSCRIBED") void refresh(); });
         window.addEventListener("focus", refresh);
         return () => {
             requestRef.current++;
             window.removeEventListener("focus", refresh);
-            if (timer !== null) window.clearInterval(timer);
-            if (channel) void supabase.removeChannel(channel);
+            void supabase.removeChannel(channel);
         };
     }, [restaurant, loadOrders, staffToken]);
 
