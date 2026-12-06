@@ -11,6 +11,7 @@ import {
 import { Doughnut } from "react-chartjs-2";
 
 import Card from "@/components/ui/Card";
+import { DataTableEmptyState } from "@/components/ui/DataTable";
 import ListLoader from "@/components/ui/ListLoader";
 import { supabase } from "@/lib/database/supabaseClient";
 import {
@@ -262,9 +263,7 @@ export default function CategoryCombinationSelector({
             </div>
 
             {data.categories.length < 2 ? (
-                <p className="rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                    São necessárias duas categorias com pedidos.
-                </p>
+                <DataTableEmptyState message="São necessárias duas categorias com pedidos." />
             ) : (
                 <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
                     <div className="grid gap-4 lg:grid-cols-2">
@@ -341,15 +340,13 @@ export default function CategoryCombinationSelector({
                                     : "Selecione categorias nos dois grupos"}
                             </p>
                         </div>
-                        <div className="h-[180px] sm:h-[200px]">
-                            {hasSelection && data.totalOrders > 0 ? (
+                        {hasSelection && data.totalOrders > 0 ? (
+                            <div className="h-[180px] sm:h-[200px]">
                                 <Doughnut data={chartData} options={chartOptions} />
-                            ) : (
-                                <div className="flex h-full items-center justify-center text-center text-sm panel-type-sm text-gray-400">
-                                    Selecione uma categoria em cada grupo.
-                                </div>
-                            )}
-                        </div>
+                            </div>
+                        ) : (
+                            <DataTableEmptyState message="Selecione uma categoria em cada grupo." />
+                        )}
                     </div>
                 </div>
             )}

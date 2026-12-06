@@ -19,6 +19,7 @@ import { Bar, Doughnut, Line } from "react-chartjs-2";
 
 import Pagination from "@/components/ui/Pagination";
 import Card from "@/components/ui/Card";
+import { DataTableEmptyState } from "@/components/ui/DataTable";
 import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import { Wallet, ShoppingBag, Receipt, CircleX } from "lucide-react";
@@ -203,11 +204,7 @@ function MetricCard({
 }
 
 function EmptyChart({ text = "Nenhum dado no período." }: { text?: string }) {
-    return (
-        <div className="flex h-full items-center justify-center text-center text-sm panel-type-sm text-gray-400">
-            {text}
-        </div>
-    );
+    return <DataTableEmptyState message={text} />;
 }
 
 export default function AnalyticsDashboard({
@@ -849,7 +846,7 @@ export default function AnalyticsDashboard({
                         Pedidos concluídos.
                     </p>
                 </div>
-                <div className={data.revenueSeries.length > 0 ? "h-[220px] sm:h-[260px]" : "h-[100px]"}>
+                <div className={data.revenueSeries.length > 0 ? "h-[220px] sm:h-[260px]" : "min-h-[184px] sm:min-h-[200px]"}>
                     {data.revenueSeries.length > 0 ? (
                         <Line
                             data={revenueChart}
@@ -865,7 +862,7 @@ export default function AnalyticsDashboard({
                         Pedidos criados
                     </h2>
 
-                    <div className={data.orderSeries.length > 0 ? "h-[220px] sm:h-[260px]" : "h-[100px]"}>
+                    <div className={data.orderSeries.length > 0 ? "h-[220px] sm:h-[260px]" : "min-h-[184px] sm:min-h-[200px]"}>
                         {data.orderSeries.length > 0 ? (
                             <Line
                                 data={orderChart}
@@ -926,9 +923,7 @@ export default function AnalyticsDashboard({
                         </div>
                     </div>
                 ) : (
-                    <p className="rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                        Nenhum item vendido no período.
-                    </p>
+                    <DataTableEmptyState message="Nenhum item vendido no período." />
                 )}
             </Card>
             </section>
@@ -944,7 +939,7 @@ export default function AnalyticsDashboard({
                         <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Pedidos por categoria
                         </h3>
-                        <div className={data.categories.length ? "h-[220px] sm:h-[260px]" : "h-[100px]"}>
+                        <div className={data.categories.length ? "h-[220px] sm:h-[260px]" : "min-h-[184px] sm:min-h-[200px]"}>
                             {data.categories.length > 0 ? (
                                 <Bar
                                     data={categoryChart}
@@ -962,7 +957,7 @@ export default function AnalyticsDashboard({
                         <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                             % dos pedidos concluídos.
                         </p>
-                        <div className={data.categoryPairs.length ? "h-[220px] sm:h-[260px]" : "h-[100px]"}>
+                        <div className={data.categoryPairs.length ? "h-[220px] sm:h-[260px]" : "min-h-[184px] sm:min-h-[200px]"}>
                             {data.categoryPairs.length > 0 ? (
                                 <Bar
                                     data={categoryPairChart}
@@ -994,7 +989,7 @@ export default function AnalyticsDashboard({
                     </h2>
                     <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">Horário do pedido.</p>
                     {peakHours.length > 0 && <p className="mb-3 text-sm panel-type-sm text-gray-600 panel-text-secondary"><strong className="text-gray-900 panel-text-primary">Pico: {peakHours.join(", ")}</strong> · {peakOrders.toLocaleString("pt-BR")} pedidos</p>}
-                    <div className="h-[280px]">
+                    <div className={data.summary.completedOrders > 0 ? "h-[280px]" : "min-h-[184px] sm:min-h-[200px]"}>
                         {data.summary.completedOrders > 0 ? <Bar data={hourlyChart} options={hourlyOptions} /> : <EmptyChart />}
                     </div>
                 </Card>
@@ -1003,7 +998,7 @@ export default function AnalyticsDashboard({
                     <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Formas de pagamento
                     </h2>
-                    <div className="h-[230px]">
+                    <div className={data.paymentTypes.length > 0 ? "h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
                         {data.paymentTypes.length > 0 ? (
                             <Doughnut
                                 data={paymentChart}
@@ -1018,7 +1013,7 @@ export default function AnalyticsDashboard({
                     <h2 className="mb-4 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Entrega x retirada
                     </h2>
-                    <div className="h-[230px]">
+                    <div className={data.fulfillment.length > 0 ? "h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
                         {data.fulfillment.length > 0 ? (
                             <Doughnut
                                 data={fulfillmentChart}
@@ -1051,7 +1046,7 @@ export default function AnalyticsDashboard({
                         <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Acessos ao cardápio
                         </h3>
-                        <div className={consumerAvailable ? "h-[200px] sm:h-[230px]" : "h-[100px]"}>
+                        <div className={consumerAvailable ? "h-[200px] sm:h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
                             {consumerAvailable ? <Line data={consumerAccessChart} options={accessLineOptions} /> : <EmptyChart text="Dados de acesso indisponíveis." />}
                         </div>
                     </Card>
@@ -1059,7 +1054,7 @@ export default function AnalyticsDashboard({
                         <h3 className="mb-4 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                             Carrinho médio
                         </h3>
-                        <div className={consumerAvailable && data.consumer.series.some((point) => point.averageCartCents > 0) ? "h-[200px] sm:h-[230px]" : "h-[100px]"}>
+                        <div className={consumerAvailable && data.consumer.series.some((point) => point.averageCartCents > 0) ? "h-[200px] sm:h-[230px]" : "min-h-[184px] sm:min-h-[200px]"}>
                             {consumerAvailable && data.consumer.series.some((point) => point.averageCartCents > 0) ? <Line data={averageCartChart} options={cartLineOptions} /> : <EmptyChart text="Nenhum dado de carrinho disponível." />}
                         </div>
                     </Card>
