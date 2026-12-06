@@ -1,8 +1,7 @@
 "use client";
 
 import { PageHeader } from "@/components/ui/SaveStatus";
-import { useEffect, useState } from "react";
-import { isLocalAnalyticsDemo } from "@/lib/analytics/demo";
+import { useState } from "react";
 import AnalyticsDashboard from "@/components/restaurant-owner/exibicoes/AnalyticsDashboard";
 import ConsumerPipelineDashboard from "@/components/restaurant-owner/exibicoes/ConsumerPipelineDashboard";
 import DateFilterBar, { getCurrentMonthRange, getDateRangeForDays, type DateFilterPreset } from "@/components/restaurant-owner/exibicoes/DateFilterBar";
@@ -24,8 +23,6 @@ export default function AnalyticsPageContent() {
     const initialRange = getDateRangeForDays(7);
     const [startDate, setStartDate] = useState(initialRange.startDate);
     const [endDate, setEndDate] = useState(initialRange.endDate);
-    const [demo, setDemo] = useState(false);
-    useEffect(() => { setDemo(isLocalAnalyticsDemo()); }, []);
     if (!restaurantId) {
         return <PageLoader />;
     }
@@ -45,9 +42,8 @@ export default function AnalyticsPageContent() {
                 </div>
             </div>
 </PageHeader>
-            {demo && <p role="status" className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">Demonstração local · Dados fictícios. <a className="font-medium text-brand underline" href="/painel/analytics">Voltar aos dados reais</a></p>}
             <AnalyticsDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
-            <section aria-label="Funil e origens de acesso" className="pt-2">
+            <section className="pt-2">
                 <div className="mb-4">
                     <h2>Funil e origens de acesso</h2>
                     <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Acompanhe as etapas até o pedido e descubra de onde vêm os consumidores.</p>
