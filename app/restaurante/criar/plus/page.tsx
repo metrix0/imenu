@@ -136,7 +136,7 @@ export default function OnboardingPlusPage() {
                             </p>
                             <p className="text-[11px] leading-4 text-gray-500 panel-text-secondary md:mt-2">Cartão ou Pix · cancele quando quiser</p>
                         </div>
-                        <Button type="button" disabled={saving} onClick={openCheckout} className="w-full max-[360px]:w-auto sm:w-auto md:min-w-48 md:!h-12" rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Ativar iMenu Plus</Button>
+                        <Button type="button" disabled={saving} onClick={openCheckout} className="w-full max-[360px]:w-auto sm:w-auto" rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Ativar iMenu Plus</Button>
                     </div>
                 } />
                 <IaPlusSalesBenefits />
