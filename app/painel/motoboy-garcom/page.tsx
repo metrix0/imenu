@@ -9,7 +9,7 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { PageLoader } from "@/components/ui/Loader";
 import { supabase } from "@/lib/database/supabaseClient";
-import { Check as LucideCheck, Copy as LucideCopy, ConciergeBell as LucideConciergeBell, ExternalLink as LucideExternalLink, ShieldCheck as LucideShieldCheck } from "lucide-react";
+import { Check as LucideCheck, Copy as LucideCopy, ConciergeBell as LucideConciergeBell, ExternalLink as LucideExternalLink } from "lucide-react";
 
 import { staffPanelLink, type StaffPanel } from "@/lib/auth/staffAccessClient";
 
@@ -88,7 +88,7 @@ export default function StaffPanelsPage() {
                                 <p className="mt-1 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">Organize os pedidos e o atendimento das mesas.</p>
                             </div>
                         </div>
-                        <ul className="my-5 flex-1 space-y-3 rounded-lg panel-radius-card bg-gray-100 panel-bg-soft p-4 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                        <ul className="my-5 flex-1 space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                             {[
                                 "Veja suas mesas e os pedidos em aberto",
                                 "Adicione novos pedidos direto na mesa",
@@ -115,7 +115,7 @@ export default function StaffPanelsPage() {
                                 <p className="mt-1 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">Acompanhe os pedidos prontos e registre as entregas.</p>
                             </div>
                         </div>
-                        <ul className="my-5 flex-1 space-y-3 rounded-lg panel-radius-card bg-gray-100 panel-bg-soft p-4 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                        <ul className="my-5 flex-1 space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                             {[
                                 "Veja somente os pedidos prontos para entrega",
                                 "Endereço, telefone e informações de pagamento",
@@ -134,7 +134,7 @@ export default function StaffPanelsPage() {
                     </Card>
                 </div>
             )}
-            {!error && <p className="mt-5 flex items-start justify-center gap-2 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary"><PanelIcon icon={LucideShieldCheck} className="mt-0.5 shrink-0 text-brand panel-accent" /> <span>Compartilhe o link com sua equipe. Os painéis da equipe não dão acesso ao painel principal.</span></p>}
+            {!error && <p className="mt-5 text-center text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">Compartilhe o link com sua equipe. Os painéis da equipe não dão acesso ao painel principal.</p>}
         </div>
     );
 }
