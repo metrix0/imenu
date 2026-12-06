@@ -22,7 +22,7 @@ test("D+3 requires paid expiry and no current entitlement on the account", () =>
     expect(plusChurnRecoveryUsageSql).toContain("::date - 3");
     expect(plusChurnRecoveryUsageSql).toContain("::date - 2");
     expect(plusChurnRecoveryUsageSql).toContain("payment.amount_cents > 0");
-    expect(plusChurnRecoveryUsageSql).toContain("addon.current_period_ends_at > NOW()");
+    expect(plusChurnRecoveryUsageSql).toContain("public.imenu_plus_has_access(addon, NOW())");
     expect(plusChurnRecoveryUsageSql).toContain("churn.event_at AS usage_end");
     expect(plusChurnRecoveryUsageSql).toContain("COALESCE(sent_at, updated_at, created_at) < p.usage_end");
 });

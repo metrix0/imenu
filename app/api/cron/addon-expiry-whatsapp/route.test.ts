@@ -135,13 +135,13 @@ it("selects recent unpaid card renewals, not canceled cards, first payments or r
     expect(sql).toContain("a.canceled_at IS NULL");
     expect(sql).toContain("a.payment_provider = 'asaas'");
     expect(sql).toContain("a.asaas_subscription_id IS NOT NULL");
-    expect(sql).toContain("a.current_period_ends_at <= NOW()");
+    expect(sql).toContain("public.imenu_plus_card_due_date(a) <=");
     expect(sql).toContain("INTERVAL '7 days'");
     expect(sql).toContain("UPPER(renewal.billing_type) = 'CREDIT_CARD'");
     expect(sql).toContain("('OVERDUE', 'CREDIT_CARD_CAPTURE_REFUSED')");
     expect(sql).toContain("renewal.paid_at IS NULL");
-    expect(sql).toContain("paid.paid_at < a.current_period_ends_at");
-    expect(sql).toContain("other.status = 'active'");
+    expect(sql).toContain("paid.paid_at IS NOT NULL");
+    expect(sql).toContain("public.imenu_plus_has_access(other)");
     expect(sendWahaText).not.toHaveBeenCalled();
 });
 

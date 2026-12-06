@@ -27,7 +27,7 @@ const OVERDUE_WAITS_SQL = `
         ) reply
         WHERE c.mode = 'human' AND c.human_started_at IS NOT NULL
           AND NOT ${SUPPORT_CONVERSATION_BLACKLISTED_SQL} AND NOT c.blocked_handoff
-          AND (a.status = 'active' OR (a.status IN ('canceled','past_due') AND a.current_period_ends_at > NOW()))
+          AND public.imenu_plus_has_access(a, NOW())
     )
     SELECT p.name, alarm.delivery_key
     FROM pending p

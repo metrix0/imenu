@@ -42,8 +42,7 @@ export async function getFreeCheckoutRestaurants(opens: CheckoutOpen[]): Promise
         WHERE NOT EXISTS (
             SELECT 1 FROM restaurant_addons a
             WHERE a.restaurant_id=r.id AND a.product_key='ia_plus'
-              AND (a.status='active'
-                OR (a.status IN ('canceled','past_due') AND a.current_period_ends_at>NOW())
+              AND (public.imenu_plus_has_access(a)
                 OR UPPER(COALESCE(a.payzu_payment_status,'')) IN ('PAID','COMPLETED','CONFIRMED','REFUNDED')
                 OR UPPER(COALESCE(a.mercadopago_order_status,'')) IN ('APPROVED','REFUNDED')
                 OR EXISTS (

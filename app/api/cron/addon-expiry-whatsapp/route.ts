@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import {buildExpiryMessage as buildMessage,CARD_RENEWAL_FAILURE_MESSAGE,type ReminderProducts} from "@/lib/services/addonExpiryMessage";
+import {buildExpiryMessage as buildMessage,CARD_RENEWAL_FAILURE_MESSAGE,buildCardRenewalGraceMessage,type ReminderProducts} from "@/lib/services/addonExpiryMessage";
 import { automationPhones, resolveAutomationRecipient, type AutomationContact } from "@/lib/services/automationRecipient";
 import { query } from "@/lib/database/sql";
 import { expiryUsageSql, getUsedPlusFeatures, type UsageRow } from "@/lib/dev/plusUsage";
@@ -24,6 +24,8 @@ type FailedRenewalRow = {
     restaurant_id: string;
     addon_id: string;
     renewal_date: string;
+    access_until: string | Date;
+    still_active: boolean;
     owner_phone: string | null;
     store_phone: string | null;
 };
@@ -134,11 +136,12 @@ export async function GET(request: Request) {
         grouped.set(row.restaurant_id, current);
     }
 
-    // Only recent, confirmed unpaid renewals of previously paid recurring cards.
-    // Never treat cancellation, first checkout or a pending charge as a failed renewal.
+    // Warn on confirmed failed recurring renewals, including during the access grace period.
     const failures = await query<FailedRenewalRow>(`
         SELECT a.restaurant_id, a.id::text AS addon_id,
-               renewal.due_date::text AS renewal_date,
+               public.imenu_plus_card_due_date(a)::text AS renewal_date,
+               public.imenu_plus_effective_end(a) AS access_until,
+               public.imenu_plus_has_access(a) AS still_active,
                u.raw_user_meta_data->>'phone' AS owner_phone,
                r.store_whatsapp AS store_phone
         FROM public.restaurant_addons a
@@ -148,9 +151,8 @@ export async function GET(request: Request) {
             SELECT p.due_date, p.billing_type, p.status, p.paid_at, p.amount_cents
             FROM public.restaurant_addon_payments p
             WHERE p.addon_id = a.id
-              AND p.due_date >= (a.current_period_ends_at AT TIME ZONE 'UTC')::date
-              AND p.due_date <= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date
-            ORDER BY p.due_date DESC, p.created_at DESC, p.id DESC
+              AND p.due_date = public.imenu_plus_card_due_date(a)
+            ORDER BY p.created_at DESC, p.id DESC
             LIMIT 1
         ) renewal ON TRUE
         WHERE a.product_key = 'ia_plus'
@@ -158,27 +160,24 @@ export async function GET(request: Request) {
           AND a.asaas_subscription_id IS NOT NULL
           AND a.status = 'past_due'
           AND a.canceled_at IS NULL
-          AND a.current_period_ends_at <= NOW()
-          AND a.current_period_ends_at >= NOW() - INTERVAL '7 days'
+          AND public.imenu_plus_card_due_date(a) <= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date
+          AND public.imenu_plus_effective_end(a) >= NOW() - INTERVAL '7 days'
           AND UPPER(renewal.billing_type) = 'CREDIT_CARD'
           AND UPPER(renewal.status) IN ('OVERDUE', 'CREDIT_CARD_CAPTURE_REFUSED')
           AND renewal.paid_at IS NULL
           AND renewal.amount_cents > 0
-          AND EXISTS (
+          AND NOT EXISTS (
               SELECT 1 FROM public.restaurant_addon_payments paid
-              WHERE paid.addon_id = a.id
-                AND UPPER(paid.billing_type) = 'CREDIT_CARD'
-                AND paid.amount_cents > 0
-                AND paid.paid_at < a.current_period_ends_at
+              WHERE paid.addon_id = a.id AND paid.due_date = renewal.due_date
+                AND paid.paid_at IS NOT NULL
                 AND UPPER(paid.status) IN ('CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH')
           )
           AND NOT EXISTS (
               SELECT 1 FROM public.restaurant_addons other
               JOIN public.restaurants owned ON owned.id = other.restaurant_id
               WHERE COALESCE(owned.user_id, owned.id) = COALESCE(r.user_id, r.id)
-                AND other.product_key = 'ia_plus'
-                AND (other.status = 'active' OR
-                     (other.status IN ('canceled', 'past_due') AND other.current_period_ends_at > NOW()))
+                AND other.id <> a.id
+                AND public.imenu_plus_has_access(other)
           )
         ORDER BY a.restaurant_id
     `);
@@ -195,7 +194,7 @@ export async function GET(request: Request) {
             restaurantId: row.restaurant_id,
             contact: { owner_phone: row.owner_phone, store_phone: row.store_phone },
             dedupeKey: "support:addon-renewal-failure:" + row.restaurant_id + ":" + row.addon_id + ":" + row.renewal_date,
-            message: CARD_RENEWAL_FAILURE_MESSAGE,
+            message: row.still_active ? buildCardRenewalGraceMessage(row.access_until) : CARD_RENEWAL_FAILURE_MESSAGE,
             expiry: null,
         })),
     ];

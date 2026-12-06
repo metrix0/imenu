@@ -23,3 +23,14 @@ test("legacy universal QR metadata survives expired Plus without a QR subscripti
     const legacy = { product_key: "ia_plus", status: "canceled", current_period_ends_at: "2020-01-01T00:00:00Z", universal_token: "printed" };
     expect(resolveQrTableAddon([legacy])).toMatchObject({ universal_token: "printed", included_in_plus: false });
 });
+
+
+describe("recurring card grace deadline", () => {
+    it("keeps past-due access until the exclusive effective cutoff", () => {
+        const addon = { status: "past_due", current_period_ends_at: "2026-12-06T00:00:00Z", effective_period_ends_at: "2026-12-10T03:00:00Z" };
+        expect(hasQrTableAccess(addon, Date.parse("2026-12-10T02:59:59Z"))).toBe(true);
+        expect(hasQrTableAccess(addon, Date.parse("2026-12-10T03:00:00Z"))).toBe(false);
+        expect(hasQrTableAccess({ ...addon, status: "active" }, Date.parse("2026-12-10T03:00:00Z"))).toBe(false);
+        expect(hasQrTableAccess({ ...addon, status: "pending" }, Date.parse("2026-12-09T00:00:00Z"))).toBe(false);
+    });
+});

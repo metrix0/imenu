@@ -46,7 +46,7 @@ export const AUTOMATED_BLASTS = [
         {label:"Cartão cancelado",message:buildExpiryMessage({pix:[],card:["ia_plus"]})},
         {label:"Pix e cartão cancelado",message:buildExpiryMessage({pix:["ia_plus"],card:["ia_plus"]})},
     ],criteria:"Plus Pix ou cartão cancelado · 1 dia antes do fim do período pago",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus-lifecycle",priority:null},
-    {id:"renewal-failure",name:"Falha na renovação iMenu Plus · Cartão",sender:"support",message:CARD_RENEWAL_FAILURE_MESSAGE,criteria:"Cartão recorrente Asaas · renovação não paga confirmada · período pago vencido há até 7 dias · sem cancelamento ou Plus ativo",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus-lifecycle",priority:null,cooldown:"Uma tentativa por renovação"},
+    {id:"renewal-failure",name:"Falha na renovação iMenu Plus · Cartão",sender:"support",message:CARD_RENEWAL_FAILURE_MESSAGE,criteria:"Cartão recorrente Asaas · renovação não paga confirmada · renovação vencida · até 7 dias após o fim da carência · sem cancelamento ou outra assinatura Plus ativa",trigger:"Diário às 15:00 · envio direto",limit:null,category:"plus-lifecycle",priority:null,cooldown:"Uma tentativa por renovação"},
     {id:"congratulations",name:"Boas-vindas iMenu Plus",sender:"support",message:null,criteria:"Primeiro pagamento do Plus confirmado",trigger:"Confirmação do pagamento · envio direto",limit:null,category:"plus-lifecycle",priority:null},
     ...Object.values(PAYOUT_BLAST_AUTOMATIONS).map(row => ({
         ...row, trigger: row.trigger + " · envio direto", priority: null,

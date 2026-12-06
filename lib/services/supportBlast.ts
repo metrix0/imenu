@@ -553,8 +553,7 @@ LIMIT 1`, [accountIds]);
                AND addon.current_period_ends_at <= addon.activated_at + INTERVAL '35 days'
                AND (addon.current_period_ends_at AT TIME ZONE 'America/Sao_Paulo')::date =
                    (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 7
-               AND (addon.status = 'active' OR
-                   (addon.status IN ('canceled', 'past_due') AND addon.current_period_ends_at > NOW()))
+               AND public.imenu_plus_has_access(addon, NOW())
              LIMIT 1`, [restaurantIds]
         );
         if (!stillFirstMonth.rowCount) {
