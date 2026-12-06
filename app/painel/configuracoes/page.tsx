@@ -924,7 +924,7 @@ export default function ConfiguracoesPage() {
                 open={pdfSalesOpen || darkThemeSalesOpen || watermarkSalesOpen}
                 onClose={() => { setPdfSalesOpen(false); setDarkThemeSalesOpen(false); setWatermarkSalesOpen(false); }}
                 restaurantId={restaurant.id}
-                contextFeature={watermarkSalesOpen ? undefined : darkThemeSalesOpen ? "dark_menu" : "menu_pdf"}
+                contextFeature={watermarkSalesOpen ? "menu_watermark" : darkThemeSalesOpen ? "dark_menu" : "menu_pdf"}
                 contextMessage={watermarkSalesOpen ? "Com o iMenu Plus, remova a marca d’água do iMenu do seu cardápio." : darkThemeSalesOpen
                     ? "Com o iMenu Plus, ofereça seu cardápio com tema escuro."
                     : "Com o iMenu Plus, exporte seu cardápio em PDF para imprimir ou compartilhar."}
