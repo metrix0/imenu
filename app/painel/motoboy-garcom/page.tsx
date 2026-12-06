@@ -9,7 +9,7 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { PageLoader } from "@/components/ui/Loader";
 import { supabase } from "@/lib/database/supabaseClient";
-import { Check as LucideCheck, Copy as LucideCopy, ConciergeBell as LucideConciergeBell } from "lucide-react";
+import { Check as LucideCheck, Copy as LucideCopy, ConciergeBell as LucideConciergeBell, ExternalLink as LucideExternalLink, ShieldCheck as LucideShieldCheck } from "lucide-react";
 
 import { staffPanelLink, type StaffPanel } from "@/lib/auth/staffAccessClient";
 
@@ -75,20 +75,20 @@ export default function StaffPanelsPage() {
 
     return (
         <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6">
-            <PageHeader className="panel-page-heading mb-8" title="Motoboy e Garçom" description="Cada pedido no lugar certo. Escolha o painel para acompanhar as entregas ou atender suas mesas." />
+            <PageHeader className="panel-page-heading mb-8" title="Motoboy e Garçom" description="Compartilhe os painéis de atendimento e entrega com sua equipe." />
             {error ? <Card><p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p><Button className="mt-4" onClick={() => void loadAccess()}>Tentar novamente</Button></Card> : (
                 <div className="grid gap-5 lg:grid-cols-2">
                     <Card className="flex min-w-0 flex-col !p-6 sm:!p-7">
-                        <div className="mb-6 flex items-center justify-between gap-3">
+                        <div className="flex items-start gap-4">
                             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-orange-50 text-brand panel-accent" aria-hidden="true">
-                                <PanelIcon icon={LucideConciergeBell} className="text-xl panel-type-xl" />
+                                <PanelIcon icon={LucideConciergeBell} iconSize={24} />
                             </span>
+                            <div className="min-w-0">
+                                <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Painel Garçom</h2>
+                                <p className="mt-1 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">Organize os pedidos e o atendimento das mesas.</p>
+                            </div>
                         </div>
-                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Painel Garçom</h2>
-                        <p className="mt-2 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">
-                            Da chegada do cliente ao fechamento da mesa, organize o atendimento em um só lugar.
-                        </p>
-                        <ul className="my-6 flex-1 space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                        <ul className="my-5 flex-1 space-y-3 rounded-lg panel-radius-card bg-gray-100 panel-bg-soft p-4 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                             {[
                                 "Veja suas mesas e os pedidos em aberto",
                                 "Adicione novos pedidos direto na mesa",
@@ -100,22 +100,22 @@ export default function StaffPanelsPage() {
                                 </li>
                             ))}
                         </ul>
-                        <div className="space-y-2">
+                        <div className="grid gap-2 sm:grid-cols-2 items-start">
                             {renderCopyButton("garcom", "Painel Garçom")}
-                            <Button variant="secondary" className="w-full gap-2" onClick={() => window.open("/garcom", "_blank", "noopener,noreferrer")}>Ver painel</Button>
+                            <Button variant="secondary" className="w-full gap-2" onClick={() => window.open("/garcom", "_blank", "noopener,noreferrer")} rightIcon={<PanelIcon icon={LucideExternalLink} />}>Ver painel</Button>
                         </div>
                     </Card>
                     <Card className="flex min-w-0 flex-col !p-6 sm:!p-7">
-                        <div className="mb-6 flex items-center justify-between gap-3">
+                        <div className="flex items-start gap-4">
                             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-orange-50 text-brand panel-accent" aria-hidden="true">
-                                <PanelIcon icon={MotorRacingHelmet} className="text-xl panel-type-xl" />
+                                <PanelIcon icon={MotorRacingHelmet} iconSize={24} />
                             </span>
+                            <div className="min-w-0">
+                                <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Painel Motoboy</h2>
+                                <p className="mt-1 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">Acompanhe os pedidos prontos e registre as entregas.</p>
+                            </div>
                         </div>
-                        <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Painel Motoboy</h2>
-                        <p className="mt-2 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary">
-                            Saiba o que está pronto para sair e registre cada entrega assim que chegar ao cliente.
-                        </p>
-                        <ul className="my-6 flex-1 space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                        <ul className="my-5 flex-1 space-y-3 rounded-lg panel-radius-card bg-gray-100 panel-bg-soft p-4 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                             {[
                                 "Veja somente os pedidos prontos para entrega",
                                 "Endereço, telefone e informações de pagamento",
@@ -127,14 +127,14 @@ export default function StaffPanelsPage() {
                                 </li>
                             ))}
                         </ul>
-                        <div className="space-y-2">
+                        <div className="grid gap-2 sm:grid-cols-2 items-start">
                             {renderCopyButton("motoboy", "Painel Motoboy")}
-                            <Button variant="secondary" className="w-full gap-2" onClick={() => window.open("/motoboy", "_blank", "noopener,noreferrer")}>Ver painel</Button>
+                            <Button variant="secondary" className="w-full gap-2" onClick={() => window.open("/motoboy", "_blank", "noopener,noreferrer")} rightIcon={<PanelIcon icon={LucideExternalLink} />}>Ver painel</Button>
                         </div>
                     </Card>
                 </div>
             )}
-            {!error && <p className="mt-5 text-center text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">Os painéis dos motoboys e garçons são separados do painel principal. Compartilhe o link copiado com os Motoboys e Garçons, eles não terão acesso ao painel através do link.</p>}
+            {!error && <p className="mt-5 flex items-start justify-center gap-2 text-sm panel-type-sm leading-relaxed text-gray-500 panel-text-secondary"><PanelIcon icon={LucideShieldCheck} className="mt-0.5 shrink-0 text-brand panel-accent" /> <span>Compartilhe o link com sua equipe. Os painéis da equipe não dão acesso ao painel principal.</span></p>}
         </div>
     );
 }
