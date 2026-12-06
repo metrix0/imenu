@@ -20,11 +20,14 @@ import {
   readAutomationSettings,
   automationDailyShares,
   habitDue,
+  PURCHASE_HABIT_KINDS,
+  type HabitPurchase,
+  type PurchaseHabit,
   normalizeCustomerPhone,
   type AutomationKind,
   type AutomationRule,
 } from "./crmRules";
-import { PURCHASE_SQL } from "./crm";
+import { PURCHASE_SQL, HABIT_PRODUCTS_SQL } from "./crm";
 
 export type Offer = {
   value: string;
@@ -224,7 +227,8 @@ type Candidate = {
   session_id?: string;
   image_path?: string | null;
   last_purchase?: string;
-  dates?: string[];
+  purchases?: HabitPurchase[];
+  habit?: PurchaseHabit;
 };
 async function candidates(
   id: string,
@@ -254,8 +258,8 @@ async function candidates(
     await query<Candidate>(
       `
         SELECT c.phone,c.name,max(o.created_at)::text last_purchase,
-         max(o.created_at)::text identity,
-         array_agg(o.created_at::text ORDER BY o.created_at DESC) FILTER(WHERE o.created_at>now()-interval '90 days') dates
+         max(o.created_at)::text identity
+         ${kind === "habit" ? `, jsonb_agg(jsonb_build_object('created_at',o.created_at::text,'products',${HABIT_PRODUCTS_SQL}) ORDER BY o.created_at DESC) FILTER(WHERE o.created_at>now()-interval '90 days') purchases` : ""}
         FROM customers c JOIN orders o ON o.restaurant_id=c.restaurant_id AND public.crm_phone(o.customer_phone)=c.phone AND o.${PURCHASE_SQL}
         WHERE c.restaurant_id=$1 AND c.opted_out_at IS NULL ${eligible}
         GROUP BY c.phone,c.name ${kind === "reactivation" ? "HAVING max(o.created_at)<now()-($4::int*interval '1 day')" : "HAVING max(o.created_at)>now()-interval '30 days'"}
@@ -274,9 +278,9 @@ async function candidates(
       identity: `${r.identity}:${Math.floor(Date.now() / (rule.cooldownDays * 86400000))}`,
     }));
   return rows.flatMap((r) => {
-    const due = habitDue(r.dates || []);
-    return due ? [{ ...r, identity: due }] : [];
-  });
+    const due = habitDue(r.purchases || []);
+    return due ? [{ ...r, identity: due.identity, habit: due.habit }] : [];
+  }).sort((a, b) => PURCHASE_HABIT_KINDS.indexOf(a.habit.kind) - PURCHASE_HABIT_KINDS.indexOf(b.habit.kind));
 }
 async function claim(
   id: string,
@@ -392,6 +396,7 @@ export async function processCustomerAutomations() {
             rule.message
               .replaceAll("{{nome}}", c.name || "Cliente")
               .replaceAll("{{restaurante}}", r.name) +
+            (c.habit?.kind === "product" && c.habit.product ? "\n\nQue tal pedir " + c.habit.product + " novamente?" : "") +
             "\n\nPara não receber mais ofertas, responda SAIR.";
           // Resolve the stored Brazilian number through WAHA, which may return a
           // LID mapped to a phone number with a different ninth-digit format.

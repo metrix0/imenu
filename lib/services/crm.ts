@@ -1,8 +1,10 @@
 import { query, withTransaction } from "@/lib/database/sql";
-import { CUSTOMER_SEGMENTS, purchaseHabits, type CustomerSegment, type PurchaseHabit } from "./crmRules";
+import { CUSTOMER_SEGMENTS, purchaseHabits, type CustomerSegment, type PurchaseHabit, type HabitPurchase } from "./crmRules";
 
 export const PURCHASE_SQL =
   "status NOT IN ('canceled','pending_online_payment')";
+// Keep product identity and snapshot name from the purchase itself, not the current menu.
+export const HABIT_PRODUCTS_SQL = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id',oi.item_id,'name',oi.name)) FROM order_items oi WHERE oi.order_id=o.id AND oi.item_id IS NOT NULL),'[]'::jsonb)`;
 const CUSTOMER_PROFILE_SQL = "(c.opted_out_at IS NULL OR c.name IS NOT NULL OR c.address IS NOT NULL)";
 export type CustomerRow = {
   phone: string;
@@ -79,8 +81,8 @@ export async function listCustomers(
   // filters and favorite-product ranking as the customer detail view.
   const phones = customers.map((customer) => customer.phone);
   const [recentOrders, favorites] = await Promise.all([
-    query<{ phone: string; created_at: string }>(
-      `SELECT public.crm_phone(o.customer_phone) AS phone, o.created_at::text AS created_at
+    query<HabitPurchase & { phone: string }>(
+      `SELECT public.crm_phone(o.customer_phone) AS phone, o.created_at::text AS created_at, ${HABIT_PRODUCTS_SQL} AS products
        FROM orders o
        WHERE o.restaurant_id=$1 AND o.${PURCHASE_SQL}
          AND o.created_at>now()-interval '90 days'
@@ -101,11 +103,11 @@ export async function listCustomers(
       [restaurantId, phones],
     ),
   ]);
-  const datesByPhone = new Map<string, string[]>();
+  const purchasesByPhone = new Map<string, HabitPurchase[]>();
   for (const order of recentOrders.rows) {
-    const dates = datesByPhone.get(order.phone) || [];
-    dates.push(order.created_at);
-    datesByPhone.set(order.phone, dates);
+    const purchases = purchasesByPhone.get(order.phone) || [];
+    purchases.push(order);
+    purchasesByPhone.set(order.phone, purchases);
   }
   const favoritesByPhone = new Map(
     favorites.rows.map(({ phone, name }) => [phone, name]),
@@ -113,7 +115,7 @@ export async function listCustomers(
   return {
     customers: customers.map((customer) => ({
       ...customer,
-      habits: purchaseHabits(datesByPhone.get(customer.phone) || []),
+      habits: purchaseHabits(purchasesByPhone.get(customer.phone) || []),
       favorite_product: favoritesByPhone.get(customer.phone) || null,
     })),
     total: Number(result.rows[0]?.total || 0),
@@ -164,8 +166,8 @@ export async function customerDetails(restaurantId: string, phone: string, order
       `SELECT oi.item_id, max(oi.name) name,sum(oi.quantity)::int quantity FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.restaurant_id=$1 AND public.crm_phone(o.customer_phone)=$2 AND o.${PURCHASE_SQL} GROUP BY oi.item_id ORDER BY quantity DESC, name ASC, oi.item_id`,
       [restaurantId, phone],
     ),
-    query<{ created_at: string }>(
-      `SELECT created_at::text created_at FROM orders WHERE restaurant_id=$1 AND public.crm_phone(customer_phone)=$2 AND ${PURCHASE_SQL} AND created_at>now()-interval '90 days' ORDER BY created_at DESC`,
+    query<HabitPurchase>(
+      `SELECT o.created_at::text created_at, ${HABIT_PRODUCTS_SQL} AS products FROM orders o WHERE o.restaurant_id=$1 AND public.crm_phone(o.customer_phone)=$2 AND o.${PURCHASE_SQL} AND o.created_at>now()-interval '90 days' ORDER BY o.created_at DESC`,
       [restaurantId, phone],
     ),
   ]);
@@ -179,6 +181,6 @@ export async function customerDetails(restaurantId: string, phone: string, order
       average_ticket_cents: Number(orderCount.rows[0]?.average_ticket_cents ?? 0),
     },
     favorites: favorites.rows,
-    habits: purchaseHabits(habitOrders.rows.map((order) => order.created_at)),
+    habits: purchaseHabits(habitOrders.rows),
   };
 }

@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { crmRequest } from "@/lib/api/crm";
-import { CUSTOMER_SEGMENTS } from "@/lib/services/crmRules";
+import { CUSTOMER_SEGMENTS, purchaseHabitLabel } from "@/lib/services/crmRules";
 import type { CustomerRow } from "@/lib/services/crm";
 import DataTable from "@/components/ui/DataTable";
 import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
@@ -22,10 +22,6 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 
 const date = (value: string | null) =>
   value ? new Date(value).toLocaleDateString("pt-BR") : "—";
-const weekdays: Record<string, string> = {
-  Sun: "Domingo", Mon: "Segunda-feira", Tue: "Terça-feira",
-  Wed: "Quarta-feira", Thu: "Quinta-feira", Fri: "Sexta-feira", Sat: "Sábado",
-};
 export default function ClientesPage() {
   const id = useCreationStore((s) => s.restaurantId);
   const [rows, setRows] = useState<CustomerRow[]>([]),
@@ -218,9 +214,7 @@ export default function ClientesPage() {
             className: "w-[15%]",
             label: "Hábitos de consumo",
             render: (r) => {
-              const summary = r.habits.map((habit) =>
-                `${weekdays[habit.weekday] || habit.weekday} às ${String(habit.hour).padStart(2, "0")}h`
-              ).join(" · ");
+              const summary = r.habits.map(purchaseHabitLabel).join(" · ");
               return summary
                 ? <span title={summary} className="block w-full truncate">{summary}</span>
                 : <span className="text-gray-400">—</span>;

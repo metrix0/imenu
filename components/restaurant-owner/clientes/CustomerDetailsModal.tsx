@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { crmRequest } from "@/lib/api/crm";
-import { normalizeCustomerPhone, type PurchaseHabit } from "@/lib/services/crmRules";
+import { normalizeCustomerPhone, purchaseHabitLabel, type PurchaseHabit } from "@/lib/services/crmRules";
 import type { CustomerRow } from "@/lib/services/crm";
 import DataTable from "@/components/ui/DataTable";
 import Pagination from "@/components/ui/Pagination";
@@ -35,10 +35,6 @@ type Details = {
 const FAVORITES_PAGE_SIZE = 5;
 const date = (value: string | null) =>
   value ? new Date(value).toLocaleDateString("pt-BR") : "—";
-const weekdays: Record<string, string> = {
-  Sun: "Domingo", Mon: "Segunda-feira", Tue: "Terça-feira",
-  Wed: "Quarta-feira", Thu: "Quinta-feira", Fri: "Sexta-feira", Sat: "Sábado",
-};
 const statuses: Record<string, string> = {
   created: "Recebido",
   canceled: "Cancelado",
@@ -148,15 +144,15 @@ export default function CustomerDetailsModal({ restaurantId, selected, onClose, 
               <div>
                 <h3 className="mb-2 font-semibold panel-weight-medium">Hábitos de consumo</h3>
                 <p className="mb-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                  Compras em pelo menos 3 datas diferentes, no mesmo dia da semana e horário, nos últimos 90 dias.
+                  Padrões de horário, produto ou dia da semana em pelo menos duas datas diferentes nos últimos 90 dias.
                 </p>
                 {details.habits.length ? (
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {details.habits.map((habit) => (
-                      <div key={`${habit.weekday}-${habit.hour}`}
+                      <div key={habit.kind}
                         className="rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-[#f7f8fa] px-3 py-3">
                         <p className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">
-                          {weekdays[habit.weekday] || habit.weekday} às {String(habit.hour).padStart(2, "0")}h
+                          {purchaseHabitLabel(habit)}
                         </p>
                         <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                           {habit.count} dias com compras

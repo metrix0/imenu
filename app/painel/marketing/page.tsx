@@ -36,7 +36,7 @@ import { TemplateEditor, VariablePicker, type TemplateEditorHandle, type Templat
 const descriptions: Record<AutomationKind, (days: number) => string> = {
   cart: () => "Clientes com produtos no carrinho sem movimentação há pelo menos 30 minutos recebem uma mensagem no WhatsApp, com a imagem do item de maior preço quando disponível.",
   reactivation: (days) => `Clientes que não fazem pedidos há pelo menos ${days} dias recebem uma mensagem no WhatsApp.`,
-  habit: () => "Clientes que fizeram pedidos no mesmo dia da semana e horário em pelo menos 3 semanas nos últimos 90 dias recebem uma mensagem 2 horas antes desse horário.",
+  habit: () => "Clientes com padrões de horário, produto ou dia da semana em pelo menos duas datas dos últimos 90 dias recebem uma mensagem 2 horas antes do horário previsto.",
 };
 const cardOrder: AutomationKind[] = ["habit", "reactivation", "cart"];
 
