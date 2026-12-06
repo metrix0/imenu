@@ -264,11 +264,15 @@ export default function CategorySection({
                         </div>
                     )}
                     <h3 className="min-w-0 truncate text-xl panel-type-xl font-bold panel-weight-medium text-gray-800 panel-text-primary tracking-tight md:overflow-visible md:whitespace-normal md:text-clip md:break-words" title={category.name}>{category.name}</h3>
-                    {category.is_paused && <Badge variant="danger">Pausada</Badge>}
                     {isFeatured && (
                         <Tooltip text="A primeira categoria é destacada no cardápio." position="right" parentClassName="!flex shrink-0 items-center" showOnClick>
                             <PanelIcon icon={LucideStar} className="text-brand panel-accent text-sm panel-type-sm cursor-help" />
                         </Tooltip>
+                    )}
+                    {category.is_paused && (
+                        <button type="button" onClick={onEditCategory} aria-label="Pausada — editar categoria" className="inline-flex shrink-0 cursor-pointer rounded-full">
+                            <Badge variant="danger" className="cursor-pointer">Pausada</Badge>
+                        </button>
                     )}
                 </div>
 

@@ -8,6 +8,7 @@ import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Card from "@/components/ui/Card";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
@@ -131,10 +132,12 @@ export default function ManageCategoryModal({
                     />
 
                     {categoryToEdit && (
-                        <ConfigurationCard compact title="Categoria ativa" ariaLabel="Categoria ativa"
-                            description="Ao pausar, todos os produtos da categoria ficam indisponíveis."
-                            checked={!paused} disabled={isLoading || pauseSaving}
-                            onChange={checked => { setPaused(!checked); pauseSave.schedule(!checked); }} />
+                        <Card className="!p-4 !shadow-none">
+                            <ConfigurationCard embedded title="Categoria ativa" ariaLabel="Categoria ativa"
+                                description="Ao pausar, todos os produtos da categoria ficam indisponíveis."
+                                checked={!paused} disabled={isLoading || pauseSaving}
+                                onChange={checked => { setPaused(!checked); pauseSave.schedule(!checked); }} />
+                        </Card>
                     )}
                     {pauseSave.error && <p role="alert" className="text-sm panel-type-sm text-red-600">{pauseSave.error}</p>}
                     <AvailabilityScheduleEditor editor={scheduleEditor} subject="da categoria" />
