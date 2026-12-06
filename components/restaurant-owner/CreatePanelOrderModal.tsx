@@ -3,7 +3,6 @@
 import { staffAuthorization, staffRead } from "@/lib/auth/staffAccessClient";
 import { CARD_AT_DELIVERY_METHODS, LEGACY_CARD_METHOD, cardAtDeliveryLabel, isPhysicalPaymentMethod, type PhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 
-import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import Textarea from "@/components/ui/Textarea";
 import Input from "@/components/ui/Input";
 import Card from "@/components/ui/Card";
@@ -150,7 +149,6 @@ export default function CreatePanelOrderModal({
         cep: panelAddress.cep, rua: panelAddress.rua, bairro: panelAddress.bairro, numero: panelAddress.numero,
         cidade: panelAddress.cidade, estado: panelAddress.estado, complemento: panelAddress.complemento, referencia: panelAddress.referencia,
     };
-    const orderDetails = useCollapsible({ defaultOpen: true });
     const [mobileView, setMobileView] = useState<"menu" | "order">("menu");
     const [menuSearch, setMenuSearch] = useState("");
     const [toast, setToast] = useState<{
@@ -767,9 +765,9 @@ export default function CreatePanelOrderModal({
                             <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary md:text-2xl">
                                 {editingOrder ? "Editar Pedido" : "Adicionar Pedido"}
                             </h2>
-                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                {editingOrder ? "Atualize os produtos e dados do pedido." : "Escolha os produtos, confira os dados e crie o pedido."}
-                            </p>
+                            {editingOrder && <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                                Atualize os produtos e dados do pedido.
+                            </p>}
                         </div>
                     </div>
 
@@ -808,7 +806,7 @@ export default function CreatePanelOrderModal({
                         } min-h-0 flex-col bg-white lg:flex lg:border-r lg:border-gray-100`}
                     >
                         <div className="shrink-0 px-4 pb-3 pt-4 md:px-6">
-                            <div className="mb-3 flex items-center justify-between gap-3">
+                            <div className="mb-3 hidden items-center justify-between gap-3 lg:flex">
                                 <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">1. Escolha os produtos</h3>
                                 {selectedItemCount > 0 && (
                                     <span className="rounded-full bg-brand/10 px-2.5 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-brand panel-accent">
@@ -932,22 +930,11 @@ export default function CreatePanelOrderModal({
                     >
                         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
                             <Card className="mb-5 !p-4 !shadow-none">
-                                <button
-                                    {...orderDetails.triggerProps}
-                                    className="mb-3 flex w-full cursor-pointer items-center justify-between gap-3 text-left"
-                                >
-                                    <div>
-                                        <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                            2. Dados do pedido
-                                        </h3>
-                                    </div>
-                                    <span className="relative flex h-4 w-3.5 shrink-0 items-center justify-end">
-                                        <CollapsibleChevron expanded={orderDetails.expanded} className="absolute text-gray-400" />
-                                    </span>
-                                </button>
-
-                                <CollapsibleContent id={orderDetails.contentId} expanded={orderDetails.expanded}>
-                                    <div className="space-y-3 pt-1">
+                                <h3 className="mb-3 hidden font-semibold panel-weight-medium text-gray-900 panel-text-primary lg:block">
+                                    2. Dados do pedido
+                                </h3>
+                                <div className="min-w-0">
+                                    <div className="space-y-3 lg:pt-1">
                                         <div className={fixedTableId ? "grid grid-cols-1" : "grid grid-cols-1 gap-3 md:grid-cols-2"}>
                                             <Input
                                                 value={customerName}
@@ -1027,7 +1014,7 @@ export default function CreatePanelOrderModal({
                                             </>
                                         )}
                                     </div>
-                                </CollapsibleContent>
+                                </div>
                             </Card>
 
                             <div className="mb-2 flex items-center justify-between gap-3">
@@ -1318,7 +1305,7 @@ export default function CreatePanelOrderModal({
             height={0.96}
             xPadding={false}
             contentClassName="!overflow-hidden !pb-0"
-            className="md:!h-[88dvh] md:!max-h-[900px] md:!max-w-7xl md:!overflow-hidden"
+            className={`md:!h-[88dvh] md:!max-h-[900px] md:!max-w-7xl md:!overflow-hidden ${configuringItem ? "" : "max-md:!bg-[var(--panel-background,#fff)] max-md:[&>[data-ui=modal-close]]:bg-transparent"}`}
         >
             {content}
         </HybridModal>
