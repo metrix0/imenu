@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import IaPlusProductCard from "@/components/restaurant-owner/ia-vendas/IaPlusProductCard";
-import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
+import IaPlusSalesModal, { IaPlusSalesHero, IaPlusSalesBenefits } from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
+import { IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
+import { ArrowRight } from "lucide-react";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Loader from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
@@ -13,7 +15,6 @@ import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { usePlusExposure } from "@/lib/analytics/plusExposure";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { getCreationStepPath } from "@/lib/restaurantCreation";
-import "../../../painel/planos/planos.css";
 
 type Restaurant = {
     id: string;
@@ -119,21 +120,34 @@ export default function OnboardingPlusPage() {
 
     if (loading) return <main className="flex min-h-[50vh] items-center justify-center"><Loader /></main>;
 
-    return <main ref={exposureRef} className="plans-page mx-auto w-full max-w-6xl px-4 pb-32 pt-8 sm:px-6">
-        <header className="mb-7 max-w-3xl">
-            <p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">iMenu Plus · Opcional</p>
-            <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary sm:text-4xl">Seu cardápio está pronto. Agora, venda mais.</h1>
-            <p className="mt-3 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">Dê o próximo passo com marketing automático e inteligência artificial para o seu restaurante.</p>
+    return <main ref={exposureRef} className="mx-auto w-full max-w-5xl px-4 pb-32 pt-3 sm:px-6 sm:pt-5">
+        <header className="mb-4 max-[360px]:mb-2 sm:mb-5">
+            <p className="mb-1 text-xs panel-type-xs font-medium uppercase tracking-[0.12em] text-brand panel-accent">iMenu Plus · Opcional</p>
+            <h1 className="text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary max-[360px]:!text-xl max-[360px]:!leading-6">Seu cardápio está pronto!</h1>
         </header>
-        {eligible && restaurant ? <div className="plans-content" style={{ containerType: "inline-size" }}>
-            <IaPlusProductCard active={false} presentation="plans" actionLabel="Ativar iMenu Plus" onLearnMore={openCheckout} />
-        </div> : <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">Você já pode continuar para o painel e testar seu cardápio.</p>}
+        {eligible && restaurant ? (
+            <section className="overflow-hidden rounded-[10px] border border-[#f3d7c7] bg-white">
+                <IaPlusSalesHero compact action={
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 max-[360px]:mt-3 max-[360px]:gap-y-2">
+                        <div className="min-w-0">
+                            <p className="flex items-baseline gap-1.5">
+                                <strong className="!text-[26px] font-bold tracking-tight text-gray-900 panel-text-primary">{IA_PLUS_PRICE_LABEL}</strong>
+                                <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">/mês</span>
+                            </p>
+                            <p className="text-[11px] leading-4 text-gray-500 panel-text-secondary">Cartão ou Pix · cancele quando quiser</p>
+                        </div>
+                        <Button type="button" disabled={saving} onClick={openCheckout} className="w-full max-[360px]:w-auto sm:w-auto" rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Ativar iMenu Plus</Button>
+                    </div>
+                } />
+                <IaPlusSalesBenefits />
+            </section>
+        ) : <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">Você já pode continuar para o painel e testar seu cardápio.</p>}
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
             <div className="mx-auto flex max-w-4xl items-center justify-between">
                 <button type="button" onClick={back} disabled={saving} className="cursor-pointer text-[13px] font-medium text-brand panel-accent disabled:opacity-50">Voltar</button>
                 <div className="flex items-center gap-3">
                     <button type="button" onClick={() => void continueToPanel("skip")} disabled={saving || !restaurant} className="cursor-pointer text-[13px] font-medium text-gray-500 panel-text-secondary transition-colors hover:text-brand disabled:cursor-not-allowed disabled:opacity-50">{finishing === "skip" ? "Pulando..." : "Pular"}</button>
-                    <Button onClick={() => void continueToPanel("continue")} loading={finishing === "continue" || finishing === "paid"} disabled={saving || !restaurant} className="px-8">Continuar</Button>
+                    <Button variant={eligible ? "secondary" : "primary"} onClick={() => void continueToPanel("continue")} loading={finishing === "continue" || finishing === "paid"} disabled={saving || !restaurant} className="px-8">Continuar</Button>
                 </div>
             </div>
         </div>
