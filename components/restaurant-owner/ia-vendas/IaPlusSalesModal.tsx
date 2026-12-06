@@ -108,7 +108,7 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
                   <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="144px" className="object-contain object-left" />
                 </div>
                 <h2 className="mt-4 max-w-xl !text-[25px] font-bold !leading-[1.2] tracking-tight text-gray-900 panel-text-primary sm:!text-[32px]">
-                  Restaurantes iMenu Plus vendem<span className="hidden sm:inline">, em média,</span>{" "}<strong className="font-bold text-[#c43700]">3 vezes mais</strong>.
+                  Restaurantes iMenu Plus vendem<span className="hidden sm:inline">, em média,</span>{" "}<strong className="font-bold text-[#c43700] max-sm:whitespace-nowrap">3 vezes mais</strong>.
                 </h2>
                 <p className="mt-3 max-w-xl text-sm panel-type-sm leading-6 text-gray-700 panel-text-secondary">
                   Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações e inteligência artificial.
@@ -177,15 +177,15 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
 
         <div className="z-20 flex shrink-0 flex-col gap-3 border-t border-[#e2e5e9] bg-white px-5 py-3 sm:pl-8 sm:pr-16 sm:py-4 lg:flex-row lg:items-center lg:justify-between xl:pr-8">
           <div className="flex min-w-0 items-center justify-between gap-3 lg:flex-1 lg:flex-row-reverse lg:gap-6">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <div className="flex w-full min-w-0 items-center justify-between gap-3 sm:block sm:w-auto">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                 {promoPrice !== null && <span className="text-sm panel-type-sm text-gray-400 line-through">{IA_PLUS_PRICE_LABEL}</span>}
                 <span className="!text-[26px] font-bold panel-weight-medium tracking-tight text-gray-900 panel-text-primary">{promoPrice ?? IA_PLUS_PRICE_LABEL}</span>
                 <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">{promoPrice !== null ? "1º mês" : "/mês"}</span>
               </div>
-              <p className="mt-0.5 text-[11px] leading-4 text-gray-500 panel-text-secondary">{promoPrice !== null ? "Via Pix · sem renovação automática" : "Cartão ou Pix · cancele quando quiser"}</p>
+              <p className="shrink-0 text-right text-[11px] leading-4 text-gray-500 panel-text-secondary sm:mt-0.5 sm:text-left">{promoPrice !== null ? <>Via Pix<span className="sm:hidden"><br /></span><span className="hidden sm:inline"> · </span>sem renovação automática</> : <>Cartão ou Pix<span className="sm:hidden"><br /></span><span className="hidden sm:inline"> · </span>cancele quando quiser</>}</p>
             </div>
-            <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1.5 text-xs panel-type-xs text-gray-500 panel-text-secondary transition hover:text-brand">
+            <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="hidden shrink-0 items-center gap-1.5 text-xs panel-type-xs text-gray-500 panel-text-secondary transition hover:text-brand sm:inline-flex">
               <PanelIcon icon={faWhatsapp} className="text-lg panel-type-lg text-green-600" />
               <span>Fale conosco</span>
             </a>
@@ -196,7 +196,7 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
             </Button>
             <Button
               type="button"
-              className="min-w-0 flex-1 lg:min-w-60"
+              className="min-w-0 flex-1 whitespace-nowrap max-[360px]:!px-2 lg:min-w-60"
               disabled={active}
               onClick={() => {
                 setNavigated(true);
