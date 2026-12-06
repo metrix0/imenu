@@ -15,7 +15,7 @@ export default function Pagination({ page, pageCount, onChange, disabled = false
         {pages.map((value, index) => <span key={value} className="inline-flex items-center gap-1">
             {index > 0 && value - pages[index - 1] > 1 && <span className="px-1 text-gray-400">…</span>}
             <button className={`${buttonClass} ${page === value ? "border-[#f6c9b6] bg-[#fff1ea] text-[#c43700] hover:bg-[#fff1ea]" : ""}`} type="button" aria-label={`Página ${value + 1}`} aria-current={page === value ? "page" : undefined}
-                disabled={disabled} onClick={() => onChange(value)}><span className="translate-y-[2px] leading-none">{value + 1}</span></button>
+                disabled={disabled} onClick={() => onChange(value)}><span className="leading-none">{value + 1}</span></button>
         </span>)}
         <button className={buttonClass} type="button" aria-label="Próxima página" disabled={disabled || page >= total - 1} onClick={() => onChange(page + 1)}><PanelIcon icon={ChevronRight} iconSize={16} /></button>
     </nav>;
