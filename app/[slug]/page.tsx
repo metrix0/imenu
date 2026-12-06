@@ -260,7 +260,7 @@ export default async function Page({
     .eq("restaurant_id", restaurant.id)
     .order("position", { ascending: true }).then(async ({ data }) => {
     const itemsRaw = data || [];
-    const hasPaidMenuFeatures = restaurantData.dark_menu_enabled === true ||
+    const hasPaidMenuFeatures = restaurantData.menu_watermark_disabled === true || restaurantData.dark_menu_enabled === true ||
       itemsRaw.some(item => Array.isArray(item.gallery_media) && item.gallery_media.length > 0);
     const plusActive = hasPaidMenuFeatures && await hasIMenuPlusAccess(restaurant.id).catch(error => {
       console.error("[PUBLIC_MENU] Unable to check Plus access:", error);
@@ -437,7 +437,7 @@ export default async function Page({
             </a>
           )}
 
-          <a
+          {!(restaurantData.menu_watermark_disabled === true && plusActive === true) && <a
             href="/"
             aria-label="Conhecer o iMenu"
             className="mt-8 inline-flex flex-col items-center gap-1 text-xs text-[var(--im-menu-subtle,#9ca3af)] transition hover:opacity-70"
@@ -451,7 +451,7 @@ export default async function Page({
               />
             </span>
             <span>Crie o seu gratuitamente</span>
-          </a>
+          </a>}
         </div>
       </footer>
     </div>
