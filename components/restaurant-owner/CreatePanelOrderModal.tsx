@@ -803,7 +803,7 @@ export default function CreatePanelOrderModal({
                     <section
                         className={`${
                             mobileView === "menu" ? "flex" : "hidden"
-                        } min-h-0 flex-col bg-[var(--panel-card-canvas,#f5f5f5)] lg:flex lg:border-r lg:border-gray-100`}
+                        } min-h-0 flex-col bg-white lg:flex lg:border-r lg:border-gray-100`}
                     >
                         <div className="shrink-0 px-4 pb-3 pt-4 md:px-6">
                             <div className="mb-3 hidden items-center justify-between gap-3 lg:flex">
@@ -847,12 +847,12 @@ export default function CreatePanelOrderModal({
                                 <div className="space-y-7">
                                     {visibleMenuCategories.map(({ category, items }) => (
                                         <div key={category.id}>
-                                            <h4 className="sticky top-0 z-10 mb-2 bg-[var(--panel-card-canvas,#f5f5f5)] py-2 text-sm panel-type-sm font-bold panel-weight-medium uppercase tracking-wide text-gray-500 panel-text-secondary backdrop-blur-sm">
+                                            <h4 className="sticky top-0 z-10 mb-2 bg-white py-2 text-sm panel-type-sm font-bold panel-weight-medium uppercase tracking-wide text-gray-500 panel-text-secondary backdrop-blur-sm">
                                                 {category.name}
                                             </h4>
 
-                                            <Card className="overflow-hidden !p-0 !shadow-none">
-                                                {items.map((item, index) => {
+                                            <div className="divide-y divide-[var(--panel-border,#e2e5e9)]">
+                                                {items.map((item) => {
                                                     const selectedQty = selectedQuantityByItemId[item.id] || 0;
 
                                                     return (
@@ -860,9 +860,7 @@ export default function CreatePanelOrderModal({
                                                             key={item.id}
                                                             role="button" tabIndex={0}
                                                             onClick={() => void handleAddItem(item)} onKeyDown={(event) => { if (event.target === event.currentTarget && ["Enter", " "].includes(event.key)) { event.preventDefault(); void handleAddItem(item); } }}
-                                                            className={`flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-4 text-left transition hover:bg-gray-50 active:bg-gray-100 ${
-                                                                index > 0 ? "border-t border-gray-100 panel-border-standard" : ""
-                                                            }`}
+                                                            className="flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left transition hover:bg-gray-50 active:bg-gray-100"
                                                         >
                                                             <div className="min-w-0 flex-1">
                                                                 <div className="flex items-center gap-2">
@@ -903,7 +901,7 @@ export default function CreatePanelOrderModal({
                                                         </div>
                                                     );
                                                 })}
-                                            </Card>
+                                            </div>
                                         </div>
                                     ))}
                                 </div>
