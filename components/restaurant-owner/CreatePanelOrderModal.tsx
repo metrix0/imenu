@@ -814,18 +814,13 @@ export default function CreatePanelOrderModal({
                                     </span>
                                 )}
                             </div>
-                            <div className="relative">
-                                <PanelIcon
-                                    icon={LucideSearch}
-                                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm panel-type-sm text-gray-400"
-                                />
-                                <Input inline
-                                    value={menuSearch}
-                                    onChange={(event) => setMenuSearch(event.target.value)}
-                                    placeholder="Buscar item..."
-                                    className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50/60 py-3 pl-10 pr-4 text-sm panel-type-sm outline-none transition focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/10"
-                                />
-                            </div>
+                            <Input
+                                icon={<PanelIcon icon={LucideSearch} />}
+                                value={menuSearch}
+                                onChange={(event) => setMenuSearch(event.target.value)}
+                                placeholder="Buscar item..."
+                                aria-label="Buscar item"
+                            />
                         </div>
 
                         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 md:px-6">
