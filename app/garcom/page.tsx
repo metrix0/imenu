@@ -359,7 +359,7 @@ export default function GarcomPage() {
                     </p>
                 </div>
 
-                {access?.isOwner && <StaffOwnerNotice onCopy={copyWaiterLink} copied={linkCopied} />}
+                {access?.isOwner && <StaffOwnerNotice />}
 
                 {error && (
                     <div className="mb-5 rounded-lg panel-radius-card border panel-control-border border-red-200 bg-red-50 px-4 py-3 text-sm panel-type-sm text-red-700">

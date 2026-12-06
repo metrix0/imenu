@@ -18,7 +18,7 @@ const warningFocus = "focus-visible:outline-2 focus-visible:outline-offset-[3px]
 const warningVariant = (subtle: boolean) => [
     subtle
         ? "border !border-transparent bg-transparent text-[var(--im-menu-warning-text,#7b4d00)] hover:bg-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_10%,transparent)]"
-        : "border !border-transparent bg-[var(--im-menu-warning-text,#7b4d00)] text-[var(--im-menu-warning-bg,#fff8eb)] hover:bg-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_88%,var(--im-menu-warning-bg,#fff8eb))]",
+        : "border !border-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_50%,transparent)] bg-transparent text-[var(--im-menu-warning-text,#7b4d00)] hover:bg-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_10%,transparent)]",
     warningFocus,
 ].join(" ");
 
