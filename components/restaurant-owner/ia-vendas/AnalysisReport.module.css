@@ -255,10 +255,19 @@
 }
 .overviewGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px; align-items: start; }
 .estimate { min-width: 0; padding: 4px 0; }
+.structuredContent .hero:has(.estimate[data-estimate-available="true"]) { border-top: 3px solid var(--panel-brand); }
+.estimate[data-estimate-available="true"] {
+  padding: 18px;
+  border-radius: 8px;
+  background: linear-gradient(120deg, var(--panel-tint), color-mix(in srgb, var(--panel-tint) 15%, var(--panel-surface)));
+}
 .structuredContent .hero h2 { font-size: 17px; font-weight: 500; line-height: 1.45; text-wrap: initial; }
+.estimate[data-estimate-available="true"] h2 { font-size: 19px; font-weight: 600; }
 .structuredContent .potential { margin-top: 12px; }
 .structuredContent .gain { font-size: clamp(28px, 3.8cqi, 42px); letter-spacing: -1px; }
 .structuredContent .gain.range { font-size: clamp(26px, 3.3cqi, 38px); }
+.estimate[data-estimate-available="true"] .gain { font-size: clamp(30px, 4.5cqi, 48px); font-weight: 700; }
+.estimate[data-estimate-available="true"] .gain.range { font-size: clamp(28px, 4cqi, 44px); }
 .estimate[data-estimate-available="false"] .gain { color: var(--panel-muted); font-size: clamp(22px, 3cqi, 30px); letter-spacing: -.4px; }
 .structuredContent .heroActions { min-width: 0; align-self: stretch; justify-content: flex-start; gap: 8px; padding: 16px; border-radius: 8px; background: var(--panel-background); }
 .actionOverview { display: grid; gap: 4px; margin-bottom: 4px; }
