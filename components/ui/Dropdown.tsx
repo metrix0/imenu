@@ -415,8 +415,8 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
             aria-haspopup={search ? "dialog" : "listbox"} aria-expanded={open} aria-controls={open ? `${id}-popup` : undefined}
             aria-label={props["aria-label"] || label} aria-labelledby={props["aria-labelledby"]}
             aria-invalid={props["aria-invalid"]} disabled={props.disabled}
-            className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white text-left text-[#1d1d1d] outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:opacity-[.55] ${className}`}
-            style={{ height: 44, minHeight: 44, padding: "10px 12px", fontSize: 14, fontWeight: 400, transition: "border-color 160ms, background-color 160ms" }}
+            className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white text-left text-sm panel-type-sm max-md:text-base text-[#1d1d1d] outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:opacity-[.55] ${className}`}
+            style={{ height: 44, minHeight: 44, padding: "10px 12px", fontWeight: 400, transition: "border-color 160ms, background-color 160ms" }}
             onClick={() => setOpen(prev => !prev)} onBlur={closeOnBlur}
             onKeyDown={event => {
                 if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {

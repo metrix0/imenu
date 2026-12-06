@@ -922,12 +922,12 @@ export default function CreatePanelOrderModal({
                         } min-h-0 flex-col bg-white lg:flex`}
                     >
                         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-4">
-                            <div className="mb-5 border-b border-gray-100 panel-border-standard pb-5">
+                            <div className="mb-6">
                                 <h3 className="mb-3 hidden font-semibold panel-weight-medium text-gray-900 panel-text-primary lg:block">
                                     2. Dados do pedido
                                 </h3>
                                 <div className="min-w-0">
-                                    <div className="space-y-3 lg:pt-1">
+                                    <div className="space-y-3">
                                         <div className={fixedTableId ? "grid grid-cols-1" : "grid grid-cols-1 gap-3 md:grid-cols-2"}>
                                             <Input
                                                 value={customerName}
