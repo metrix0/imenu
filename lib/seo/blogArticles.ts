@@ -17,6 +17,30 @@ export type BlogArticleDefinition = {
 
 export const BLOG_ARTICLES: BlogArticleDefinition[] = [
     {
+        slug: "ticket-medio-restaurantes-2026",
+        title: "Qual é o ticket médio dos restaurantes em 2026? Dados de 15 mil pedidos",
+        shortTitle: "Ticket médio dos restaurantes em 2026",
+        metaTitle: "Ticket Médio dos Restaurantes em 2026: Pesquisa iMenu",
+        metaDescription: "Pesquisa iMenu com 15.432 pedidos de 460 restaurantes: ticket médio de R$ 41,80, mediana de R$ 31,16 e como comparar os seus resultados.",
+        excerpt: "Dados reais de novembro de 2026 mostram quanto vale um pedido na amostra iMenu e como usar a média e a mediana para tomar decisões de preço.",
+        category: "Vendas",
+        readingTime: "5 min de leitura",
+        publishedAt: "2026-12-06",
+        updatedAt: "2026-12-06",
+    },
+    {
+        slug: "melhores-dias-horarios-vendas-restaurantes",
+        title: "Quais são os melhores dias e horários de vendas dos restaurantes? Pesquisa iMenu",
+        shortTitle: "Melhores dias e horários de vendas",
+        metaTitle: "Melhores Dias e Horários de Vendas em Restaurantes | iMenu",
+        metaDescription: "Análise de 15.432 pedidos em novembro de 2026: sábado liderou em pedidos por dia e 44,8% foram registrados entre 19h e 22h.",
+        excerpt: "Veja o volume médio diário e os horários de pico dos pedidos registrados por 460 restaurantes no iMenu, com orientações para planejar equipe e estoque.",
+        category: "Gestão",
+        readingTime: "6 min de leitura",
+        publishedAt: "2026-12-06",
+        updatedAt: "2026-12-06",
+    },
+    {
         slug: "estudo-de-caso-sushi-265-pedidos",
         title: "KOMO Sushi: 265 pedidos em 28 dias com iMenu Plus",
         shortTitle: "KOMO Sushi: 265 pedidos em 28 dias",
