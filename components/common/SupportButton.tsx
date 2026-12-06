@@ -42,14 +42,15 @@ type SupportButtonProps = {
     showFloating?: boolean;
     floatingClassName?: string;
     modalInstructions?: string;
+    whatsappMessage?: string;
 };
 
 const SupportButton = forwardRef<SupportButtonRef, SupportButtonProps>(
-    ({ bottomClassName = "bottom-6", showFloating = true, floatingClassName = "", modalInstructions }, ref) => {
+    ({ bottomClassName = "bottom-6", showFloating = true, floatingClassName = "", modalInstructions, whatsappMessage = MESSAGE }, ref) => {
         const [open, setOpen] = useState(false);
         const [copied, setCopied] = useState(false);
         const [qrLoaded, setQrLoaded] = useState(false);
-        const whatsappUrl = `https://wa.me/${PHONE}?text=${encodeURIComponent(MESSAGE)}`;
+        const whatsappUrl = `https://wa.me/${PHONE}?text=${encodeURIComponent(whatsappMessage)}`;
 
         const openSupport = () => {
             const mobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
