@@ -202,7 +202,7 @@
 .panel-essencial .panel-sidebar[data-expanded="false"]:is(:hover, :focus-within) .panel-sidebar-toggle svg { opacity: 1; }
 .panel-essencial .panel-sidebar[data-expanded="false"]:is(:hover, :focus-within) .panel-sidebar-mark { opacity: 0; }
 .panel-essencial .panel-sidebar-toggle:hover { background: var(--panel-soft); color: var(--panel-text); }
-.panel-essencial .panel-sidebar-toggle svg { width: 18px; height: 18px; transition: opacity 150ms; }
+.panel-essencial .panel-sidebar-toggle svg { width: 17px; height: 17px; transition: opacity 150ms; }
 .panel-essencial .panel-sidebar-nav { padding: 8px; gap: 3px; }
 .panel-essencial .panel-sidebar-nav hr { margin: 7px 8px; border-color: var(--panel-border); }
 .panel-essencial .panel-nav-link {
