@@ -432,7 +432,7 @@ export default function PedidoPage({
                                 <ul className="ml-4 mt-2 space-y-1">
                                     {item.subitems.map((subitem: any) => (
                                         <li key={subitem.id} className="text-sm text-gray-600 flex justify-between">
-                                            <span>- {subitem.subitem_name}</span>
+                                            <span>- {subitem.quantity > 1 ? `${subitem.quantity}x ` : ""}{subitem.subitem_name}</span>
                                             <span>{item.pizza ? "Incluído" : `+R$ ${(subitem.price_cents / 100).toFixed(2).replace(".", ",")}`}</span>
                                         </li>
                                     ))}

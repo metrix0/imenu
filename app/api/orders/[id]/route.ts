@@ -85,6 +85,7 @@ export async function GET(
                 ois.order_item_id,
                 ois.subitem_id,
                 ois.name   AS subitem_name,
+                ois.quantity,
                 ois.price_cents
             FROM order_item_subitems ois
             WHERE ois.order_item_id IN (

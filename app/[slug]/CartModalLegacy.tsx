@@ -676,7 +676,7 @@ export default function CartModal({
                                     {(it.selectedSubitems?.length > 0 || it.observation) && (
                                         <div className="text-sm text-[var(--im-menu-muted,#6b7280)] mb-2 mt-2">
                                             {it.selectedSubitems?.map((s) => (
-                                                <p key={s.subitemId}>+ {s.subitemName}</p>
+                                                <p key={s.subitemId}>+ {(s.quantity ?? 1) > 1 ? `${s.quantity}x ` : ""}{s.subitemName}</p>
                                             ))}
                                             {it.observation && (
                                                 <p className="italic mt-1">Obs: {it.observation}</p>

@@ -403,7 +403,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                                             <div className="mt-2 space-y-1">
                                                                 {item.order_item_subitems.map((sub) => (
                                                                     <div key={sub.id} className="flex items-start justify-between gap-3">
-                                                                        <span className="text-xs panel-type-xs 2xl:text-sm text-gray-600 panel-text-secondary">• {sub.quantity}x {sub.name}</span>
+                                                                        <span className="text-xs panel-type-xs 2xl:text-sm text-gray-600 panel-text-secondary">• {sub.quantity > 1 ? `${sub.quantity}x ` : ""}{sub.name}</span>
                                                                         <span className="text-xs panel-type-xs 2xl:text-sm text-gray-600 panel-text-secondary whitespace-nowrap">{item.pizza ? "Incluído" : fmtMoney(sub.price_cents * sub.quantity)}</span>
                                                                     </div>
                                                                 ))}
