@@ -259,7 +259,7 @@ export default function CategorySection({
             <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 md:flex md:flex-wrap md:justify-between">
                 <div className="flex min-w-0 items-center gap-3">
                     {dragHandle && (
-                        <div className="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 p-1">
+                        <div className="flex shrink-0 items-center justify-center cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 p-1">
                             {dragHandle}
                         </div>
                     )}
