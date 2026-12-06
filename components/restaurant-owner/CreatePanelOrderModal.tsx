@@ -1,5 +1,6 @@
 "use client";
 
+import { staffAuthorization, staffRead } from "@/lib/auth/staffAccessClient";
 import { CARD_AT_DELIVERY_METHODS, LEGACY_CARD_METHOD, cardAtDeliveryLabel, isPhysicalPaymentMethod, type PhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 
 import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
@@ -61,6 +62,7 @@ export default function CreatePanelOrderModal({
                                                   editingOrder,
                                                   fixedTableId,
                                                   fixedTable,
+                                                  staffToken,
                                               }: {
     isOpen: boolean;
     onClose: () => void;
@@ -69,6 +71,7 @@ export default function CreatePanelOrderModal({
     editingOrder?: { id: string } | null;
     fixedTableId?: string;
     fixedTable?: RestaurantTable;
+    staffToken?: string;
 }) {
     const [categories, setCategories] = useState<Category[]>([]);
     const [itemsByCategory, setItemsByCategory] = useState<Record<string, Item[]>>({});
@@ -166,7 +169,12 @@ export default function CreatePanelOrderModal({
                 { data: tablesData, error: tablesError },
                 { data: promotionData, error: promotionError },
                 { data: productPromotions, error: productPromotionError },
-            ] = await Promise.all([
+            ] = staffToken
+                ? await staffRead(staffToken, "garcom", "menu").then(({ data, error }) => [
+                    { data: data?.categories, error }, { data: data?.items, error }, { data: data?.tables, error },
+                    { data: data?.settings, error }, { data: data?.promotions, error },
+                ] as const)
+                : await Promise.all([
                 supabase
                     .from("categories")
                     .select("id, name, position, availability_schedule")
@@ -204,7 +212,7 @@ export default function CreatePanelOrderModal({
                 console.error("Erro ao buscar itens:", itemsError);
                 setItemsByCategory({});
             } else {
-                const activeByItem = new Map((productPromotions || []).map(p => [p.item_id, { type: p.type, value: p.value }]));
+                const activeByItem = new Map((productPromotions || []).map((p: { item_id: string; type: "fixed" | "percent"; value: number }) => [p.item_id, { type: p.type, value: p.value }]));
                 const grouped = ((itemsData as Item[]) || []).reduce<Record<string, Item[]>>((acc, item) => {
                     item = { ...item, promotion: activeByItem.get(item.id) as Item["promotion"] };
                     if (!acc[item.category_id]) acc[item.category_id] = [];
@@ -230,7 +238,7 @@ export default function CreatePanelOrderModal({
         };
 
         loadMenu();
-    }, [isOpen, restaurantId, menuVersion]);
+    }, [isOpen, restaurantId, menuVersion, staffToken]);
 
     useEffect(() => {
         if (!isOpen || !restaurantId) return;
@@ -252,7 +260,9 @@ export default function CreatePanelOrderModal({
         const loadExisting = async () => {
             setIsLoadingExisting(true);
             try {
-                const { data, error } = await supabase.from("orders")
+                const { data, error } = staffToken
+                    ? await staffRead(staffToken, "garcom", "order", { id: editingOrder.id })
+                    : await supabase.from("orders")
                     .select("id, customer_name, customer_phone, customer_address, delivery_cents, payment_method, is_delivery, table_id, coupon_code, loyalty_points_used, loyalty_credited, order_items(id, item_id, name, quantity, price_cents, total_cents, original_value, observation, pizza, order_item_subitems(subitem_id, name, price_cents, quantity))")
                     .eq("id", editingOrder.id).eq("restaurant_id", restaurantId).single();
                 if (error || !data) throw new Error("Não foi possível carregar o pedido.");
@@ -263,10 +273,10 @@ export default function CreatePanelOrderModal({
                     order_item_subitems: Array<{ subitem_id: string | null; name: string; price_cents: number; quantity: number }>;
                 }>;
                 const ids = [...new Set(lines.flatMap(line => line.order_item_subitems.map(sub => sub.subitem_id).filter((id): id is string => Boolean(id))))];
-                const metadata = ids.length ? await supabase.from("subitems").select("id, item_subcategory_id").in("id", ids) : { data: [], error: null };
+                const metadata = staffToken ? { data: data.subitem_metadata ?? [], error: null } : ids.length ? await supabase.from("subitems").select("id, item_subcategory_id").in("id", ids) : { data: [], error: null };
                 if (metadata.error) throw metadata.error;
                 if (!active) return;
-                const groupIds = new Map<string, string>((metadata.data || []).map(sub => [sub.id, sub.item_subcategory_id] as [string, string]));
+                const groupIds = new Map<string, string>((metadata.data || []).map((sub: { id: string; item_subcategory_id: string }) => [sub.id, sub.item_subcategory_id] as [string, string]));
                 setSelectedItems(lines.map(line => ({
                     id: line.id, base_item_id: line.item_id || "", category_id: "", name: line.name,
                     qty: Number(line.quantity), unit_price_cents: Number(line.original_value ?? line.price_cents),
@@ -300,7 +310,7 @@ export default function CreatePanelOrderModal({
         };
         void loadExisting();
         return () => { active = false; };
-    }, [isOpen, editingOrder?.id, restaurantId, fixedTableId]);
+    }, [isOpen, editingOrder?.id, restaurantId, fixedTableId, staffToken]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -654,11 +664,7 @@ export default function CreatePanelOrderModal({
         setIsSubmitting(true);
 
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session?.access_token) {
-                setToast({ message: "Sua sessão expirou. Entre novamente.", type: "error" });
-                return;
-            }
+            const authorization = await staffAuthorization(staffToken);
 
             const body = {
                 restaurantId,
@@ -696,7 +702,7 @@ export default function CreatePanelOrderModal({
 
             const res = await fetch(editingOrder ? `/api/orders/${editingOrder.id}/edit` : "/api/orders", {
                 method: editingOrder ? "PUT" : "POST",
-                headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+                headers: { "Content-Type": "application/json", Authorization: authorization },
                 body: JSON.stringify(body),
             });
 

@@ -1,4 +1,5 @@
 import { confirmedWhatsAppOrder, finishWhatsAppOrder, lockWhatsAppOrder, WhatsAppOrderError } from "@/lib/services/whatsappOrderDraft";
+import { getStaffRestaurant, assertStaffRestaurant } from "@/lib/auth/staffAccess";
 import { loadWhatsAppCheckoutRestaurant, quoteWhatsAppOrder } from "@/lib/services/whatsappOrderPricing";
 import { LEGACY_CARD_METHOD, isCardAtDeliveryMethod, isCheckoutCardMethodEnabled, isPhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
@@ -317,7 +318,13 @@ export async function POST(request: Request) {
             throw new OrderRequestError("Informe seu nome.");
         }
 
-        if (panel_order === true || isCounterOrder) {
+        const staff = await getStaffRestaurant(request);
+        if (staff) {
+            assertStaffRestaurant(staff, restaurantId);
+            if (panel_order !== true || is_delivery !== "mesa" || !table_id) {
+                throw new RestaurantOwnerAuthError("Acesso negado.", 403);
+            }
+        } else if (panel_order === true || isCounterOrder) {
             await requireRestaurantOwner(request, restaurantId);
         }
         if (isCounterOrder) {

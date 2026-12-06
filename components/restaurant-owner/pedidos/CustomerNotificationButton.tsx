@@ -7,32 +7,33 @@ import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import Button from "@/components/ui/Button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
-import { supabase } from "@/lib/database/supabaseClient";
+import { staffAuthorization } from "@/lib/auth/staffAccessClient";
 import { Lock as LucideLock } from "lucide-react";
 
-export default function CustomerNotificationButton({orderId,restaurantId}:{orderId:string;restaurantId:string}) {
+export default function CustomerNotificationButton({orderId,restaurantId,staffToken,staffPlus}:{orderId:string;restaurantId:string;staffToken?:string;staffPlus?:boolean}) {
     const [busy,setBusy]=useState(false),[confirm,setConfirm]=useState(false),[plusModal,setPlusModal]=useState(false);
     const [sent,setSent]=useState(false),[message,setMessage]=useState("");
-    const plus=useRestaurantPlus(restaurantId);
+    const ownerPlus=useRestaurantPlus(restaurantId);
+    const plus=staffToken ? staffPlus ?? null : ownerPlus;
+    function showPlus() { if(staffToken) setMessage(IA_PLUS_FEATURE_MESSAGE); else setPlusModal(true); }
     const inFlight=useRef(false);
     async function api(method:string,confirmed=false) {
-        const {data:{session}}=await supabase.auth.getSession();
-        if(!session) throw new Error("Sua sessão expirou. Entre novamente.");
+        const authorization=await staffAuthorization(staffToken);
         const res=await fetch("/api/orders/"+orderId+"/notify-customer",{
-            method,headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},
+            method,headers:{Authorization:authorization,"Content-Type":"application/json"},
             ...(method==="POST"?{body:JSON.stringify({confirmed})}:{}),cache:"no-store"});
         const data=await res.json();
         if(!res.ok) throw new Error(data.error||"Não foi possível notificar.");
         return data;
     }
     async function notify(confirmed=false) {
-        if(plus===false){setPlusModal(true);return;}
+        if(plus===false){showPlus();return;}
         if(plus===null||inFlight.current)return;
         inFlight.current=true;setBusy(true);setMessage("");
         try {
             if(!confirmed){
                 const state=await api("GET");
-                if(!state.plus){setPlusModal(true);return;}
+                if(!state.plus){showPlus();return;}
                 if(state.status){setSent(true);setMessage(state.status==="sent"?"Cliente já notificado.":"Notificação já solicitada. Confira o WhatsApp.");return;}
                 if(!state.recent){setConfirm(true);return;}
             }
@@ -55,6 +56,6 @@ export default function CustomerNotificationButton({orderId,restaurantId}:{order
         <ConfirmModal open={confirm} onClose={()=>{if(!busy)setConfirm(false);}} onConfirm={()=>void notify(true)} isLoading={busy}
             variant="primary" title="Notificar cliente?" confirmLabel="Enviar notificação"
             description="Este cliente não enviou mensagens ao WhatsApp do restaurante nos últimos 7 dias. Enviaremos um aviso de que o entregador chegou e está aguardando no local." />
-        <IaPlusSalesModal contextFeature="order_notifications" contextMessage="Com o iMenu Plus, avise o cliente pelo WhatsApp quando o entregador chegar." open={plusModal} onClose={()=>setPlusModal(false)} restaurantId={restaurantId}/>
+        {!staffToken && <IaPlusSalesModal contextFeature="order_notifications" contextMessage="Com o iMenu Plus, avise o cliente pelo WhatsApp quando o entregador chegar." open={plusModal} onClose={()=>setPlusModal(false)} restaurantId={restaurantId}/>}
     </>;
 }

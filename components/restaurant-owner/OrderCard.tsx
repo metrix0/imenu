@@ -1,5 +1,7 @@
 "use client";
 
+import { staffAuthorization } from "@/lib/auth/staffAccessClient";
+import { supabase } from "@/lib/database/supabaseClient";
 import { cardAtDeliveryLabel, isCardAtDeliveryMethod, isPhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 import {useEffect, useState} from "react";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
@@ -19,7 +21,6 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Tooltip from "@/components/ui/Tooltip";
 import OrderBadge from "./pedidos/OrderBadge";
-import { supabase } from "@/lib/database/supabaseClient";
 import { CASH_CHANGE_OBSERVATION, withCashChangeAmount } from "./pedidos/cashChange";
 import { Info as LucideInfo, User as LucideUser, Armchair as LucideArmchair, Phone as LucidePhone, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, ArrowLeft as LucideArrowLeft, Eye as LucideEye } from "lucide-react";
 
@@ -78,6 +79,9 @@ interface OrderCardProps {
     onStatusChange: () => void; 
     onViewOrder?: (order: OrderData) => void; // NOVA PROP
     deliveryOnly?: boolean;
+    staffToken?: string;
+    staffPlus?: boolean;
+    staffScheduling?: boolean;
     onCourierError?: (message: string) => void;
 }
 
@@ -124,7 +128,7 @@ function TimeInfo({ text, time, scheduled }: { text: string; time: string; sched
     );
 }
 
-export default function OrderCard({ order, onStatusChange, onViewOrder, deliveryOnly = false, onCourierError, mobilePrintAction }: OrderCardProps) {
+export default function OrderCard({ order, onStatusChange, onViewOrder, deliveryOnly = false, staffToken, staffPlus, staffScheduling, onCourierError, mobilePrintAction }: OrderCardProps) {
     const [loading, setLoading] = useState(false);
     const [currentTime, setCurrentTime] = useState(() => Date.now());
     const [allowFutureOrderScheduling, setAllowFutureOrderScheduling] = useState(false);
@@ -134,6 +138,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
     const isReadyOnSite = isPickup || isCounterOrder;
 
     useEffect(() => {
+        if (staffToken) { setAllowFutureOrderScheduling(staffScheduling === true); return; }
         if (!order.restaurant_id) return;
 
         let active = true;
@@ -144,7 +149,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
         return () => {
             active = false;
         };
-    }, [order.restaurant_id]);
+    }, [order.restaurant_id, staffToken, staffScheduling]);
 
     useEffect(() => {
         let intervalId: number | undefined;
@@ -283,11 +288,10 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
     const updateStatus = async (newStatus: OrderStatus) => {
         setLoading(true);
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session?.access_token) throw new Error("Sessão expirada.");
+            const authorization = await staffAuthorization(staffToken);
             const res = await fetch(`/api/orders/${order.id}/status-order`, {
                 method: "PATCH",
-                headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+                headers: { "Content-Type": "application/json", Authorization: authorization },
                 body: JSON.stringify({ status: newStatus })
             });
 
@@ -570,7 +574,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                         </div>
                     )}
                     {deliveryOnly && order.status === "delivering" && order.restaurant_id && (
-                        <CustomerNotificationButton orderId={order.id} restaurantId={order.restaurant_id} />
+                        <CustomerNotificationButton orderId={order.id} restaurantId={order.restaurant_id} staffToken={staffToken} staffPlus={staffPlus} />
                     )}
                 </div>
             </div>

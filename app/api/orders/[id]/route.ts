@@ -1,4 +1,5 @@
 // app/api/orders/[id]/route.ts
+import { getStaffRestaurant, assertStaffRestaurant, assertStaffTableOrder } from "@/lib/auth/staffAccess";
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/database/sql";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
@@ -126,7 +127,17 @@ export async function PATCH(
     context: { params: Promise<{ id: string }> }
 ) {
     const { id } = await context.params;
+    if (!ORDER_ID_PATTERN.test(id)) return NextResponse.json({ error: "Pedido inválido." }, { status: 400 });
     const body = await req.json();
+    let restaurantId: string;
+    try {
+        const { rows: [order] } = await query<{ restaurant_id: string }>("SELECT restaurant_id FROM public.orders WHERE id = $1", [id]);
+        if (!order) return NextResponse.json({ error: "Pedido não encontrado." }, { status: 404 });
+        await requireRestaurantOwner(req, order.restaurant_id);
+        restaurantId = order.restaurant_id;
+    } catch (error) {
+        return NextResponse.json({ error: error instanceof RestaurantOwnerAuthError ? error.message : "Não foi possível atualizar o pedido." }, { status: error instanceof RestaurantOwnerAuthError ? error.status : 500 });
+    }
 
     const allowedFields: { [key: string]: string } = {
         status: "status",
@@ -141,8 +152,8 @@ export async function PATCH(
     };
 
     const fieldsToUpdate: string[] = [];
-    const values: any[] = [id]; // $1 = id
-    let i = 2;
+    const values: any[] = [id, restaurantId];
+    let i = 3;
 
     for (const key in body) {
         if (allowedFields[key]) {
@@ -162,7 +173,7 @@ export async function PATCH(
     }
 
     try {
-        const update = `UPDATE orders SET ${fieldsToUpdate.join(", ")} WHERE id = $1`;
+        const update = `UPDATE orders SET ${fieldsToUpdate.join(", ")} WHERE id = $1 AND restaurant_id = $2`;
         await query(update, values);
 
 
@@ -191,7 +202,9 @@ export async function DELETE(
             return NextResponse.json({ error: "Pedido inválido." }, { status: 400 });
         }
 
-        await requireRestaurantOwner(request, restaurantId);
+        const staff = await getStaffRestaurant(request);
+        if (staff) assertStaffRestaurant(staff, restaurantId);
+        else await requireRestaurantOwner(request, restaurantId);
 
         await withTransaction(async (client) => {
             const order = await client.query<{
@@ -199,9 +212,13 @@ export async function DELETE(
                 payment_method: string | null;
                 payment_ref: string | null;
                 first_payout_status: string | null;
+                restaurant_id: string;
+                status: string;
+                is_delivery: string | null;
+                table_id: string | null;
             }>(
                 `
-                SELECT o.id, o.payment_method, o.payment_ref,
+                SELECT o.id, o.payment_method, o.payment_ref, o.restaurant_id, o.status, o.is_delivery, o.table_id,
                     (
                         SELECT p.status
                         FROM public.payouts p
@@ -220,6 +237,8 @@ export async function DELETE(
             if (!lockedOrder) {
                 throw new RestaurantOwnerAuthError("Pedido não encontrado.", 404);
             }
+
+            if (staff) assertStaffTableOrder(staff, lockedOrder);
 
             if (process.env.NFCE_ENV === "producao" && await (await import("@/lib/nfce/service")).hasFiscalDocumentInUse(client, id)) {
                 throw new RestaurantOwnerAuthError("Resolva a NFC-e deste pedido antes de excluí-lo.", 409);

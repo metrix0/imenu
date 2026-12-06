@@ -1,4 +1,5 @@
 import { isPhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
+import { getStaffRestaurant, assertStaffRestaurant, assertStaffTableOrder } from "@/lib/auth/staffAccess";
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
 import { NextResponse } from "next/server";
 import { withTransaction } from "@/lib/database/sql";
@@ -24,7 +25,9 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
         if (!UUID.test(id) || typeof restaurantId !== "string" || !UUID.test(restaurantId)) {
             throw new EditOrderError("Pedido inválido.");
         }
-        await requireRestaurantOwner(request, restaurantId);
+        const staff = await getStaffRestaurant(request);
+        if (staff) assertStaffRestaurant(staff, restaurantId);
+        else await requireRestaurantOwner(request, restaurantId);
 
         const requestedItems: any[] = body?.items;
         if (!Array.isArray(requestedItems) || requestedItems.length < 1 || requestedItems.length > 100) {
@@ -45,6 +48,10 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
             );
             const current = currentResult.rows[0];
             if (!current) throw new EditOrderError("Pedido não encontrado.", 404);
+            if (staff) {
+                assertStaffTableOrder(staff, current);
+                if (body.is_delivery !== "mesa" || body.table_id !== current.table_id) throw new RestaurantOwnerAuthError("Acesso negado.", 403);
+            }
             if (current.status === "pending_online_payment") {
                 throw new EditOrderError("Aguarde a confirmação do pagamento antes de editar este pedido.", 409);
             }

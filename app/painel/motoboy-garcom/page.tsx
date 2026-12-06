@@ -11,12 +11,13 @@ import { PageLoader } from "@/components/ui/Loader";
 import { supabase } from "@/lib/database/supabaseClient";
 import { Check as LucideCheck, Copy as LucideCopy, ConciergeBell as LucideConciergeBell } from "lucide-react";
 
-type StaffPanel = "garcom" | "motoboy";
+import { staffPanelLink, type StaffPanel } from "@/lib/auth/staffAccessClient";
 
 export default function StaffPanelsPage() {
     const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [token, setToken] = useState<string | null>(null);
     const [copyFeedback, setCopyFeedback] = useState<{ panel: StaffPanel; success: boolean } | null>(null);
     const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -30,9 +31,10 @@ export default function StaffPanelsPage() {
                 return;
             }
             const { data: restaurant, error: restaurantError } = await supabase
-                .from("restaurants").select("id").eq("user_id", session.user.id).maybeSingle();
+                .from("restaurants").select("id, staff_access_token").eq("user_id", session.user.id).maybeSingle();
             if (restaurantError) throw restaurantError;
-            if (!restaurant) throw new Error("Restaurante não encontrado.");
+            if (!restaurant?.staff_access_token) throw new Error("Restaurante não encontrado.");
+            setToken(restaurant.staff_access_token);
         } catch {
             setError("Não foi possível carregar os painéis.");
         } finally {
@@ -48,7 +50,8 @@ export default function StaffPanelsPage() {
     const copyPanelLink = async (panel: StaffPanel) => {
         if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
         try {
-            await navigator.clipboard.writeText(new URL(`/${panel}`, window.location.origin).href);
+            if (!token) throw new Error("Link indisponível.");
+            await navigator.clipboard.writeText(staffPanelLink(panel, token));
             setCopyFeedback({ panel, success: true });
             copyTimeoutRef.current = setTimeout(() => setCopyFeedback(null), 2000);
         } catch {

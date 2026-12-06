@@ -1,5 +1,6 @@
 "use client";
 
+import { getStaffPanelAccess, staffAuthorization, staffPanelLink, staffRead, type StaffPanelAccess } from "@/lib/auth/staffAccessClient";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,12 +15,6 @@ import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetail
 import CreatePanelOrderModal from "@/components/restaurant-owner/CreatePanelOrderModal";
 import { supabase } from "@/lib/database/supabaseClient";
 import { ArrowLeft as LucideArrowLeft, ConciergeBell as LucideConciergeBell, Link as LucideLink, Armchair as LucideArmchair, Eye as LucideEye, Pencil as LucidePencil, Plus as LucidePlus } from "lucide-react";
-
-type Restaurant = {
-    id: string;
-    name: string | null;
-    url_slug: string | null;
-};
 
 type RestaurantTable = {
     id: string;
@@ -90,8 +85,9 @@ type WaiterOrderModalHandle = {
 
 const WaiterOrderModal = forwardRef<WaiterOrderModalHandle, {
     restaurantId: string;
+    staffToken?: string;
     onCreated: () => Promise<void>;
-}>(function WaiterOrderModal({ restaurantId, onCreated }, ref) {
+}>(function WaiterOrderModal({ restaurantId, staffToken, onCreated }, ref) {
     const [session, setSession] = useState<{ table: RestaurantTable; editingOrder: { id: string } | null } | null>(null);
     const [open, setOpen] = useState(false);
 
@@ -114,6 +110,7 @@ const WaiterOrderModal = forwardRef<WaiterOrderModalHandle, {
             isOpen={open}
             onClose={() => setOpen(false)}
             restaurantId={restaurantId}
+            staffToken={staffToken}
             editingOrder={session?.editingOrder ?? null}
             fixedTableId={session?.table.id}
             fixedTable={session?.table}
@@ -127,7 +124,10 @@ const WaiterOrderModal = forwardRef<WaiterOrderModalHandle, {
 
 export default function GarcomPage() {
     const router = useRouter();
-    const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+    const [access, setAccess] = useState<StaffPanelAccess | null>(null);
+    const accessRef = useRef<StaffPanelAccess | null>(null);
+    const restaurant = access?.restaurant ?? null;
+    const staffToken = access && !access.isOwner ? access.token : undefined;
     const [tables, setTables] = useState<RestaurantTable[]>([]);
     const [orders, setOrders] = useState<WaiterOrder[]>([]);
     const [loading, setLoading] = useState(true);
@@ -147,28 +147,19 @@ export default function GarcomPage() {
         setError(null);
 
         try {
-            const {
-                data: { session },
-            } = await supabase.auth.getSession();
-
-            if (!session?.user) {
+            const panelAccess = accessRef.current ?? await getStaffPanelAccess("garcom");
+            if (!panelAccess) {
                 router.replace("/restaurante/login?next=/garcom");
                 return;
             }
+            accessRef.current = panelAccess;
+            const restaurantData = panelAccess.restaurant;
+            if (!restaurantData.id || !restaurantData.url_slug) throw new Error("Restaurante não encontrado.");
 
-            const { data: restaurantData, error: restaurantError } =
-                await supabase
-                    .from("restaurants")
-                    .select("id, name, url_slug")
-                    .eq("user_id", session.user.id)
-                    .maybeSingle();
-
-            if (restaurantError) throw restaurantError;
-            if (!restaurantData?.id || !restaurantData.url_slug) {
-                throw new Error("Restaurante não encontrado.");
-            }
-
-            const [tablesResult, ordersResult] = await Promise.all([
+            const [tablesResult, ordersResult] = !panelAccess.isOwner
+                ? await staffRead<{ tables: RestaurantTable[]; orders: WaiterOrder[] }>(panelAccess.token, "garcom", "orders")
+                    .then(({ data, error }) => [{ data: data?.tables, error }, { data: data?.orders, error }] as const)
+                : await Promise.all([
                 supabase
                     .from("restaurant_tables")
                     .select("id, name, public_token, position")
@@ -191,7 +182,7 @@ export default function GarcomPage() {
             if (tablesResult.error) throw tablesResult.error;
             if (ordersResult.error) throw ordersResult.error;
 
-            setRestaurant(restaurantData as Restaurant);
+            setAccess(panelAccess);
             setTables((tablesResult.data as RestaurantTable[]) || []);
             setOrders((ordersResult.data as WaiterOrder[]) || []);
         } catch (caught) {
@@ -232,11 +223,10 @@ export default function GarcomPage() {
         setIsDeleting(true);
         setError(null);
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session?.access_token) throw new Error("Sessão inválida ou expirada.");
+            const authorization = await staffAuthorization(staffToken);
             const response = await fetch(`/api/orders/${orderToDelete.id}`, {
                 method: "DELETE",
-                headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+                headers: { Authorization: authorization, "Content-Type": "application/json" },
                 body: JSON.stringify({ restaurant_id: restaurant.id }),
             });
             const result = await response.json().catch(() => null);
@@ -264,13 +254,12 @@ export default function GarcomPage() {
         setError(null);
 
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session?.access_token) throw new Error("Sessão expirada.");
+            const authorization = await staffAuthorization(staffToken);
             await Promise.all(
                 tableOrders.map(async (order) => {
                     const response = await fetch(`/api/orders/${order.id}/status-order`, {
                         method: "PATCH",
-                        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+                        headers: { "Content-Type": "application/json", Authorization: authorization },
                         body: JSON.stringify({ status: "done" }),
                     });
 
@@ -300,7 +289,8 @@ export default function GarcomPage() {
     };
 
     const copyWaiterLink = async () => {
-        await navigator.clipboard.writeText(window.location.href);
+        if (!access) return;
+        await navigator.clipboard.writeText(staffPanelLink("garcom", access.token));
         setLinkCopied(true);
         window.setTimeout(() => setLinkCopied(false), 2000);
     };
@@ -321,13 +311,6 @@ export default function GarcomPage() {
         return (
             <main className="min-h-screen bg-gray-50 panel-bg-canvas px-4 py-8 sm:px-6">
                 <div className="mx-auto max-w-3xl">
-                    <Link
-                        href="/painel/mesas"
-                        className="inline-flex items-center gap-2 text-sm panel-type-sm text-gray-600 panel-text-secondary hover:text-brand"
-                    >
-                        <PanelIcon icon={LucideArrowLeft} />
-                        Voltar para painel
-                    </Link>
                     {error && (
                         <Card className="mt-6 border panel-control-border border-gray-200 panel-border-standard text-center shadow-sm panel-surface-shadow">
                             <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">{error}</p>
@@ -341,13 +324,13 @@ export default function GarcomPage() {
     return (
         <main className="min-h-screen bg-gray-50 panel-bg-canvas px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
             <div className="mx-auto max-w-6xl">
-                <Link
+                {access?.isOwner && <Link
                     href="/painel/mesas"
                     className="inline-flex items-center gap-2 text-sm panel-type-sm text-gray-600 panel-text-secondary hover:text-brand"
                 >
                     <PanelIcon icon={LucideArrowLeft} />
                     Voltar para painel
-                </Link>
+                </Link>}
 
                 <div className="mb-6 mt-5">
                     <div className="flex flex-wrap items-center gap-3">
@@ -544,6 +527,8 @@ export default function GarcomPage() {
                 isOpen={orderDetailsOpen}
                 onClose={() => setOrderDetailsOpen(false)}
                 order={selectedOrder}
+                staffToken={staffToken}
+                staffPanel="garcom"
                 onOrderUpdate={() => void loadData(false)}
                 onEditOrder={(order) => {
                     const table = tables.find(table => table.id === selectedOrder?.table_id);
@@ -557,6 +542,7 @@ export default function GarcomPage() {
             <WaiterOrderModal
                 ref={orderModalRef}
                 restaurantId={restaurant.id}
+                staffToken={staffToken}
                 onCreated={() => loadData(false)}
             />
 
