@@ -859,20 +859,20 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
 
                     <div className="grid items-stretch gap-5 lg:grid-cols-2 lg:gap-x-5 lg:gap-y-0 min-[1400px]:gap-x-7">
                         <article className="flex min-w-0 flex-col overflow-hidden rounded-xl lg:row-span-2 lg:grid lg:grid-rows-subgrid border border-gray-200 bg-white">
-                            <div className="border-b border-gray-100 bg-white p-5 sm:p-6">
+                            <div className="flex flex-col border-b border-gray-100 bg-white p-5 sm:p-6">
                             <div className="flex items-center">
                                 <h3 className="relative h-8 w-32">
                                     <Image src="/logos/CombinationMarkLogo_Brand.png" alt="iMenu" fill sizes="128px" className="object-contain object-left" />
                                 </h3>
                             </div>
-                            <p className="mt-3 !text-lg font-semibold !leading-6 text-gray-900 lg:min-h-12 sm:!text-xl">
+                            <p className="mt-3 !text-lg font-semibold !leading-6 text-gray-900 sm:!text-xl">
                                 Seu cardápio digital, pedidos e gestão em um só lugar.
                             </p>
-                            <p className="mt-1 !text-xs !leading-4 text-gray-500">Grátis para sempre, sem limites e sem taxas</p>
-                            <div className="mt-4 flex flex-wrap items-baseline gap-2">
+                            <p className="mt-2 !text-sm !leading-5 text-gray-600">Grátis para sempre, sem limites e sem taxas</p>
+                            <div className="mt-auto flex flex-wrap items-baseline gap-2 pt-4">
                                 <strong className="!text-[28px] font-bold !leading-9 tracking-tight text-gray-900">Grátis</strong>
                             </div>
-                            <Button variant="secondary" className="mt-4 w-full !min-h-10 !text-sm" onClick={() => router.push("/restaurante/registrar")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Criar meu cardápio grátis</Button>
+                            <Button variant="secondary" className="mt-3 w-full !min-h-10 !text-sm" onClick={() => router.push("/restaurante/registrar")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Criar meu cardápio grátis</Button>
                             </div>
                             <div className="p-5 sm:p-6">
                                 <p className="mb-4 text-sm font-semibold text-gray-900">Incluído no iMenu</p>
@@ -888,21 +888,21 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         </article>
 
                         <article className="flex min-w-0 flex-col overflow-hidden rounded-xl lg:row-span-2 lg:grid lg:grid-rows-subgrid border border-[#f3c9b3] bg-white">
-                            <div className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-6">
+                            <div className="flex flex-col border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-6">
                             <div className="flex items-center">
                                 <h3 className="relative h-8 w-32">
                                     <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="128px" className="object-contain object-left" />
                                 </h3>
                             </div>
-                            <p className="mt-3 !text-lg font-semibold !leading-6 text-gray-900 lg:min-h-12 sm:!text-xl">
+                            <p className="mt-3 !text-lg font-semibold !leading-6 text-gray-900 sm:!text-xl">
                                 Restaurantes iMenu Plus vendem <strong className="font-bold text-[#c43700]"><span className="whitespace-nowrap">3 vezes</span> mais</strong>.
                             </p>
-                            <p className="mt-1 !text-xs !leading-4 text-gray-500">Comparação de médias</p>
-                            <div className="mt-4 flex items-baseline gap-2">
+                            <p className="mt-2 !text-sm !leading-5 text-gray-600">Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações e inteligência artificial.</p>
+                            <div className="mt-auto flex items-baseline gap-2 pt-4">
                                 <strong className="!text-[28px] font-bold !leading-9 tracking-tight text-gray-900">{IA_PLUS_PRICE_LABEL}</strong>
                                 <span className="text-xs text-gray-500">/mês</span>
                             </div>
-                            <Button className="mt-4 w-full !min-h-10 !text-sm" onClick={() => router.push("/painel/planos")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Quero iMenu Plus</Button>
+                            <Button className="mt-3 w-full !min-h-10 !text-sm" onClick={() => router.push("/painel/planos")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Quero iMenu Plus</Button>
                             </div>
                             <div className="p-5 sm:p-6">
                                 <p className="mb-4 text-sm font-semibold text-gray-900">
