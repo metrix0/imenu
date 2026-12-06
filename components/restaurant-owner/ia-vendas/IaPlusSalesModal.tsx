@@ -81,8 +81,8 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
     open={open}
     onClose={onClose}
     fixedHeight
-    height={step ? 760 : 720}
-    className="max-w-4xl !border-0 [&>[data-ui=modal-close]]:!rounded-full"
+    height={step ? 760 : 800}
+    className={`${step ? "max-w-4xl" : "max-w-5xl"} !border-0 [&>[data-ui=modal-close]]:!rounded-full`}
     bodyClassName="flex flex-1 flex-col !overflow-hidden"
     showCloseButton
   >
@@ -101,68 +101,63 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
         />
       </ModalFlowStep> : <ModalFlowStep key="sales" reverse animate={navigated}>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <header className="bg-gradient-to-br from-white to-orange-50/60 px-5 pb-6 pt-7 sm:px-8 sm:pb-7 sm:pt-8">
-            <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_360px] md:items-center">
-            <div className="min-w-0">
-            <div className="relative h-10 w-44 max-w-[70%]">
-              <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="176px" className="object-contain object-left" />
-            </div>
-            <div className="mt-5 grid gap-4">
+          <header className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] px-5 pb-5 pt-7 sm:px-8 sm:py-6">
+            <div className="grid items-center gap-5 md:grid-cols-[minmax(0,1fr)_240px] lg:grid-cols-[minmax(0,1fr)_270px]">
               <div className="min-w-0">
-                <h2 className="text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight tracking-tight text-gray-900 panel-text-primary sm:text-3xl">
-                  Venda mais com iMenu Plus
+                <div className="relative h-9 w-36 max-w-[70%]">
+                  <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="144px" className="object-contain object-left" />
+                </div>
+                <h2 className="mt-4 max-w-xl !text-[25px] font-bold !leading-[1.2] tracking-tight text-gray-900 panel-text-primary sm:!text-[32px]">
+                  Restaurantes iMenu Plus vendem, em média, <strong className="font-bold text-[#c43700]">3 vezes mais</strong>.
                 </h2>
-                <p className="mt-3 max-w-xl text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
-                  Marketing, Assistente IA e Vendas IA para o seu restaurante.
+                <p className="mt-3 max-w-xl text-sm panel-type-sm leading-6 text-gray-700 panel-text-secondary">
+                  Recupere vendas, automatize tarefas e descubra novas oportunidades de faturamento com inteligência artificial.
+                </p>
+                <p className="mt-3 max-w-xl text-[11px] leading-[1.5] text-gray-500 panel-text-secondary">
+                  Comparação do faturamento médio de restaurantes Plus e não Plus nos 30 dias anteriores a 04/12/2026. Resultados individuais variam.
                 </p>
               </div>
-              <div className="shrink-0">
-                <div className="flex items-baseline gap-1.5">
-                  {promoPrice !== null && <span className="text-base panel-type-base text-gray-400 line-through">{IA_PLUS_PRICE_LABEL}</span>}
-                  <span className="text-3xl panel-type-3xl font-bold panel-weight-medium tracking-tight text-gray-900 panel-text-primary">{promoPrice ?? IA_PLUS_PRICE_LABEL}</span>
-                  <span className="text-sm panel-type-sm text-gray-500 panel-text-secondary">{promoPrice !== null ? "1º mês" : "/mês"}</span>
+              <div className="hidden min-w-0 md:block">
+                <div className="relative aspect-[600/424] w-full">
+                  <Image src="/images/macbook.webp" alt="Exemplo do painel de análise de vendas do iMenu" fill sizes="270px" className="object-contain" />
                 </div>
-                <p className="mt-1.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">{promoPrice !== null ? "Primeiro mês via Pix · sem renovação automática" : "Cancele quando quiser"}</p>
+                <p className="text-center text-[11px] text-gray-500 panel-text-secondary">Exemplo de análise de vendas</p>
               </div>
             </div>
             {contextMessage?.trim() && (
-              <div role="note" className="mt-5 flex items-start gap-3">
+              <div role="note" className="mt-4 flex items-start gap-2 rounded-lg border border-[#f3d7c7] bg-white/70 px-3 py-2.5">
                 <PanelIcon icon={ContextIcon} iconSize={17} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
-                <p className="text-sm panel-type-sm leading-6 text-gray-700">{contextMessage.trim()}</p>
+                <p className="text-sm panel-type-sm leading-5 text-gray-700">{contextMessage.trim()}</p>
               </div>
             )}
-            </div>
-            <div className="relative hidden aspect-[600/424] w-full md:block">
-              <Image src="/images/macbook.webp" alt="Painel de análise de vendas do iMenu em um MacBook" fill sizes="360px" className="object-contain" />
-            </div>
-            </div>
           </header>
 
-          <div className="px-5 py-6 sm:px-8">
-            <div className="grid gap-5 sm:grid-cols-6">
+          <div className="px-5 py-5 sm:px-8 sm:py-6">
+            <h3 className="mb-3 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Tudo o que você ganha com o Plus</h3>
+            <div className="grid gap-3 sm:grid-cols-6">
               {IA_PLUS_BENEFITS.map((benefit, index) => {
                 const Icon = benefit.icon;
-                return <section key={benefit.title} className={`min-w-0 ${benefitCount === 1 ? "sm:col-span-6" : index < threeColumnBenefitCount ? "sm:col-span-2" : "sm:col-span-3"}`}>
-                  <div className="flex flex-col items-start gap-3 text-brand panel-accent">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/5">
-                      <PanelIcon icon={Icon} iconSize={21} aria-hidden="true" />
-                    </span>
-                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium leading-5 text-gray-900 panel-text-primary">{benefit.title}</h3>
+                return <section key={benefit.title} className={`flex min-w-0 items-start gap-3 rounded-[10px] border border-[#e2e5e9] bg-white p-3.5 ${benefitCount === 1 ? "sm:col-span-6" : index < threeColumnBenefitCount ? "sm:col-span-2" : "sm:col-span-3"}`}>
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]">
+                    <PanelIcon icon={Icon} iconSize={20} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h4 className="text-sm panel-type-sm font-semibold panel-weight-medium leading-5 text-gray-900 panel-text-primary">{benefit.title}</h4>
+                    <p className="mt-1 text-xs panel-type-xs leading-5 text-gray-600 panel-text-secondary">{benefit.description}</p>
                   </div>
-                  <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">{benefit.description}</p>
                 </section>;
               })}
-              <section className="mt-1 pt-5 sm:col-span-6">
-                <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">+{IA_PLUS_BONUSES.length} Bônus no Plus</h3>
-                <ul className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">{IA_PLUS_BONUSES.map(bonus => {
-                  const Icon = bonus.icon;
-                  return <li key={bonus.title} className="flex gap-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
-                    <PanelIcon icon={Icon} iconSize={21} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
-                    <div><h4 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">{bonus.title}</h4><p className="mt-1 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">{bonus.description}</p></div>
-                  </li>;
-                })}</ul>
-              </section>
             </div>
+            <section className="mt-5 rounded-[10px] border border-[#e2e5e9] bg-[#f7f8fa] p-4">
+              <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">+{IA_PLUS_BONUSES.length} Bônus no Plus</h3>
+              <ul className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{IA_PLUS_BONUSES.map(bonus => {
+                const Icon = bonus.icon;
+                return <li key={bonus.title} className="flex items-start gap-2.5 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                  <PanelIcon icon={Icon} iconSize={18} className="mt-0.5 shrink-0 text-brand panel-accent" aria-hidden="true" />
+                  <div><h4 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">{bonus.title}</h4><p className="mt-0.5 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">{bonus.description}</p></div>
+                </li>;
+              })}</ul>
+            </section>
 
             {!active && (
               <p className="mt-5 pt-4 text-xs panel-type-xs leading-5 text-gray-500 panel-text-secondary">
@@ -181,30 +176,38 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
           </div>
         </div>
 
-        <div className="z-20 flex shrink-0 flex-col gap-3 bg-white px-5 py-4 sm:flex-row sm:items-center sm:px-8">
-          <a
-            href={SUPPORT_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden items-center gap-2 text-sm panel-type-sm text-gray-500 panel-text-secondary transition hover:text-brand sm:mr-auto sm:inline-flex"
-          >
-            <PanelIcon icon={faWhatsapp} className="text-lg panel-type-lg text-green-600" />
-            <span>Fale conosco</span>
-          </a>
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Agora não
-          </Button>
-          <Button
-            type="button"
-            className="w-full gap-2 sm:w-auto sm:min-w-64"
-            disabled={active}
-            onClick={() => {
-              setNavigated(true);
-              setStep(true);
-            }}
-           rightIcon={!active && <PanelIcon icon={ArrowRight} aria-hidden="true" />}>
-            {active ? "Seu iMenu Plus está ativo" : "Assinar iMenu Plus"}
-          </Button>
+        <div className="z-20 flex shrink-0 flex-col gap-3 border-t border-[#e2e5e9] bg-white px-5 py-3 sm:pl-8 sm:pr-16 sm:py-4 lg:flex-row lg:items-center lg:justify-between xl:pr-8">
+          <div className="flex min-w-0 items-center justify-between gap-3 lg:flex-1 lg:flex-row-reverse lg:gap-6">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-x-1.5">
+                {promoPrice !== null && <span className="text-sm panel-type-sm text-gray-400 line-through">{IA_PLUS_PRICE_LABEL}</span>}
+                <span className="!text-[26px] font-bold panel-weight-medium tracking-tight text-gray-900 panel-text-primary">{promoPrice ?? IA_PLUS_PRICE_LABEL}</span>
+                <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">{promoPrice !== null ? "1º mês" : "/mês"}</span>
+              </div>
+              <p className="mt-0.5 text-[11px] leading-4 text-gray-500 panel-text-secondary">{promoPrice !== null ? "Via Pix · sem renovação automática" : "Cartão ou Pix · cancele quando quiser"}</p>
+            </div>
+            <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1.5 text-xs panel-type-xs text-gray-500 panel-text-secondary transition hover:text-brand">
+              <PanelIcon icon={faWhatsapp} className="text-lg panel-type-lg text-green-600" />
+              <span>Fale conosco</span>
+            </a>
+          </div>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Button type="button" variant="secondary" onClick={onClose} className="shrink-0">
+              {active ? "Fechar" : "Agora não"}
+            </Button>
+            <Button
+              type="button"
+              className="min-w-0 flex-1 lg:min-w-60"
+              disabled={active}
+              onClick={() => {
+                setNavigated(true);
+                setStep(true);
+              }}
+              rightIcon={!active && <PanelIcon icon={ArrowRight} aria-hidden="true" />}
+            >
+              {active ? "Seu iMenu Plus está ativo" : "Assinar iMenu Plus"}
+            </Button>
+          </div>
         </div>
       </ModalFlowStep>}
     </div>
