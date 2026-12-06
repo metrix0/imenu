@@ -1,4 +1,4 @@
-import { landingAssignment, readLandingAssignment, landingExperimentEnvironment, isLandingExperimentExcluded, conversionRate, LANDING_EXPERIMENT } from "../landingExperiment";
+import { landingAssignment, resolveLandingAssignment, readLandingAssignment, landingExperimentEnvironment, isLandingExperimentExcluded, conversionRate, LANDING_EXPERIMENT } from "../landingExperiment";
 
 test("stable balanced assignment is derived from a valid random UUID", () => {
     const a = "00000000-0000-4000-8000-000000000000";
@@ -26,4 +26,18 @@ test("internal browsers cannot attribute registrations to an existing assignment
     expect(isLandingExperimentExcluded(excluded)).toBe(true);
     expect(readLandingAssignment(excluded)).toBeNull();
     expect(isLandingExperimentExcluded(LANDING_EXPERIMENT.exclusionCookie + "=10")).toBe(false);
+});
+
+test("server render reuses a returning visitor and allocates only for an eligible new visitor", () => {
+    const a = "00000000-0000-4000-8000-000000000000";
+    const b = "00000000-0000-4000-8000-000000000001";
+    const createId = jest.fn(() => b);
+    const cookie = LANDING_EXPERIMENT.cookie + "=";
+    expect(resolveLandingAssignment("localhost", cookie + a, createId)).toEqual(landingAssignment(a));
+    expect(resolveLandingAssignment("localhost", cookie + b, createId)).toEqual(landingAssignment(b));
+    expect(resolveLandingAssignment("localhost", cookie + b + "; " + LANDING_EXPERIMENT.exclusionCookie + "=1", createId)).toBeNull();
+    expect(resolveLandingAssignment("example.com", "", createId)).toBeNull();
+    expect(createId).not.toHaveBeenCalled();
+    expect(resolveLandingAssignment("localhost", "", createId)).toEqual(landingAssignment(b));
+    expect(createId).toHaveBeenCalledTimes(1);
 });
