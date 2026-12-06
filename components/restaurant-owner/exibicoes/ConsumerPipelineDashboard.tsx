@@ -170,9 +170,6 @@ export default function ConsumerPipelineDashboard({
                             <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 Origens de acesso
                             </h3>
-                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                De onde vêm os acessos ao seu cardápio.
-                            </p>
                         </div>
 
                         <DataTable

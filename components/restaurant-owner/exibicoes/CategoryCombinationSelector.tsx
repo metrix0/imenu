@@ -257,13 +257,13 @@ export default function CategoryCombinationSelector({
                     Taxa de combinação de categorias
                 </h3>
                 <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                    Escolha categorias nos dois grupos para descobrir com que frequência são compradas juntas.
+                    Selecione categorias para comparar.
                 </p>
             </div>
 
             {data.categories.length < 2 ? (
                 <p className="rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-4 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                    São necessárias pelo menos duas categorias com pedidos no período.
+                    São necessárias duas categorias com pedidos.
                 </p>
             ) : (
                 <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -346,7 +346,7 @@ export default function CategoryCombinationSelector({
                                 <Doughnut data={chartData} options={chartOptions} />
                             ) : (
                                 <div className="flex h-full items-center justify-center text-center text-sm panel-type-sm text-gray-400">
-                                    Selecione ao menos uma categoria em cada grupo.
+                                    Selecione uma categoria em cada grupo.
                                 </div>
                             )}
                         </div>

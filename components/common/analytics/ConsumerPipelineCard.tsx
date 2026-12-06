@@ -50,7 +50,7 @@ export default function ConsumerPipelineCard({
                             </div>
                             <p className="mt-3 text-xl sm:text-2xl font-semibold tabular-nums text-gray-900 panel-text-primary">{step.value === null ? "—" : formatCount(step.value)}</p>
                             <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                {!step.available || step.value === null ? "Dados indisponíveis" : step.key === "ordered" ? "Total de pedidos no período" : step.conversion !== null ? `${step.conversion.toLocaleString("pt-BR")}% da etapa anterior` : step.key === "menu_viewed" ? "Consumidores únicos" : "Sem taxa disponível"}
+                                {!step.available || step.value === null ? "Dados indisponíveis" : step.key === "ordered" ? "Total de pedidos" : step.conversion !== null ? `${step.conversion.toLocaleString("pt-BR")}% da etapa anterior` : step.key === "menu_viewed" ? "Consumidores únicos" : "Sem taxa"}
                             </p>
                         </Card>
                     ))}
@@ -58,11 +58,11 @@ export default function ConsumerPipelineCard({
                         <Card className="min-w-0 !p-3 sm:!p-4">
                             <p className="text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary">Carrinho médio</p>
                             <p className="mt-3 text-xl sm:text-2xl font-semibold tabular-nums text-gray-900 panel-text-primary">{cart.value === null ? "—" : formatCurrencyFromCents(cart.value)}</p>
-                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">Média ao iniciar o checkout</p>
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">Ao iniciar o checkout</p>
                         </Card>
                     )}
                 </div>
-                <p className="text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">{postHogAvailable ? "As etapas contam consumidores únicos de forma independente. O total de pedidos é contabilizado separadamente." : "Dados de navegação indisponíveis. O total de pedidos continua disponível."}</p>
+                <p className="text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">{postHogAvailable ? "Consumidores únicos por etapa; pedidos contados à parte." : "Dados de navegação indisponíveis."}</p>
             </section>
         );
     }

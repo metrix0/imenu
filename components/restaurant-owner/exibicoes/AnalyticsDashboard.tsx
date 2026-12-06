@@ -846,7 +846,7 @@ export default function AnalyticsDashboard({
                         Faturamento
                     </h2>
                     <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                        Receita de pedidos concluídos no período selecionado.
+                        Pedidos concluídos.
                     </p>
                 </div>
                 <div className={data.revenueSeries.length > 0 ? "h-[220px] sm:h-[260px]" : "h-[100px]"}>
@@ -861,10 +861,10 @@ export default function AnalyticsDashboard({
                 </div>
             </Card>
                 <Card className="min-w-0">
-                    <h2 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
+                    <h2 className="mb-5 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Pedidos criados
                     </h2>
-                    <p className="mb-5 mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Todos os pedidos criados no período.</p>
+
                     <div className={data.orderSeries.length > 0 ? "h-[220px] sm:h-[260px]" : "h-[100px]"}>
                         {data.orderSeries.length > 0 ? (
                             <Line
@@ -893,9 +893,6 @@ export default function AnalyticsDashboard({
                         <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                             Itens mais pedidos
                         </h2>
-                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                            Ranking por quantidade vendida em pedidos concluídos.
-                        </p>
                     </div>
                     {data.items.length > ITEMS_PER_PAGE && (
                         <Pagination page={itemPage} pageCount={itemPages} onChange={setItemPage} />
@@ -941,9 +938,6 @@ export default function AnalyticsDashboard({
                     <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Categorias e combinações
                     </h2>
-                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                        Quais categorias aparecem mais nos pedidos e quais são compradas juntas.
-                    </p>
                 </div>
                 <div className="grid gap-4 lg:grid-cols-2">
                     <Card className="min-w-0">
@@ -966,7 +960,7 @@ export default function AnalyticsDashboard({
                             Categorias mais combinadas
                         </h3>
                         <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                            Percentual dos pedidos concluídos que continham as duas categorias.
+                            % dos pedidos concluídos.
                         </p>
                         <div className={data.categoryPairs.length ? "h-[220px] sm:h-[260px]" : "h-[100px]"}>
                             {data.categoryPairs.length > 0 ? (
@@ -975,7 +969,7 @@ export default function AnalyticsDashboard({
                                     options={categoryPairOptions}
                                 />
                             ) : (
-                                <EmptyChart text="Ainda não há combinações suficientes no período." />
+                                <EmptyChart text="Sem combinações no período." />
                             )}
                         </div>
                     </Card>
@@ -991,15 +985,15 @@ export default function AnalyticsDashboard({
             <section aria-label="Operação" className="space-y-4">
                 <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">Operação</h2>
                 <div className="grid grid-cols-2 gap-3">
-                    <MetricCard label="Pedidos com entrega" value={data.summary.completedOrders > 0 && data.fulfillment.some((item) => item.key === "delivery" || item.key === "pickup") ? formatPercent(data.summary.deliveryRate) : "—"} helper="Entre pedidos com modalidade identificada" />
-                    <MetricCard label="Taxa média de entrega" value={data.summary.averageDeliveryFeeCents > 0 ? formatCurrency(data.summary.averageDeliveryFeeCents) : "—"} helper="Pedidos com taxa de entrega" />
+                    <MetricCard label="Pedidos com entrega" value={data.summary.completedOrders > 0 && data.fulfillment.some((item) => item.key === "delivery" || item.key === "pickup") ? formatPercent(data.summary.deliveryRate) : "—"} helper="Entre modalidades identificadas" />
+                    <MetricCard label="Taxa média de entrega" value={data.summary.averageDeliveryFeeCents > 0 ? formatCurrency(data.summary.averageDeliveryFeeCents) : "—"} helper="Entregas com taxa" />
                 </div>
                 <Card className="min-w-0">
                     <h2 className="mb-1 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                         Horários de maior movimento
                     </h2>
-                    <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">Pedidos concluídos por horário de criação.</p>
-                    {peakHours.length > 0 && <p className="mb-3 text-sm panel-type-sm text-gray-600 panel-text-secondary"><strong className="text-gray-900 panel-text-primary">Pico: {peakHours.join(", ")}</strong> · {peakOrders.toLocaleString("pt-BR")} pedidos por horário</p>}
+                    <p className="mb-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">Horário do pedido.</p>
+                    {peakHours.length > 0 && <p className="mb-3 text-sm panel-type-sm text-gray-600 panel-text-secondary"><strong className="text-gray-900 panel-text-primary">Pico: {peakHours.join(", ")}</strong> · {peakOrders.toLocaleString("pt-BR")} pedidos</p>}
                     <div className="h-[280px]">
                         {data.summary.completedOrders > 0 ? <Bar data={hourlyChart} options={hourlyOptions} /> : <EmptyChart />}
                     </div>
@@ -1045,9 +1039,6 @@ export default function AnalyticsDashboard({
                         <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
                             Acessos e carrinho
                         </h2>
-                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                            Evolução diária do comportamento no cardápio.
-                        </p>
                     </div>
                     {!consumerAvailable && (
                         <span className="rounded-full bg-gray-100 panel-bg-soft px-3 py-1 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary">
