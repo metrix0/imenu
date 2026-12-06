@@ -1070,6 +1070,17 @@ export default function ConfiguracoesPage() {
                             />
 
                             <ConfigurationCard
+                                title="Desativar marca d’água no cardápio"
+                                plus={pdfAccess ?? undefined}
+                                description="Remova a assinatura do iMenu no rodapé do cardápio."
+                                checked={restaurant.menu_watermark_disabled === true && pdfAccess === true}
+                                disabled={isSavingWatermark || pdfAccess === null}
+                                onChange={enabled => void saveWatermarkMode(enabled)}
+                                toggleTooltip={pdfAccess === false ? "Disponível com iMenu Plus. Assine o plano para remover a marca d’água." : undefined}
+                                footer={<SaveStatus status={saveErrors.watermark ? "error" : isSavingWatermark ? "saving" : "saved"} />}
+                            />
+
+                            <ConfigurationCard
                                 title="Modo Cidade CEP único (CEP opcional)"
                                 description="Permite pedidos sem CEP, calculando a entrega pelo bairro e oferecendo um campo de ponto de referência."
                                 checked={restaurant.small_city_mode_enabled === true}
@@ -1079,17 +1090,6 @@ export default function ConfiguracoesPage() {
                                     else setConfirmSmallCityModeOpen(true);
                                 }}
                                 footer={<SaveStatus status={saveErrors.smallCity ? "error" : isSavingSmallCityMode ? "saving" : "saved"} />}
-                            />
-
-                            <ConfigurationCard
-                                title="Desativar marca d’água no cardápio"
-                                plus={pdfAccess ?? undefined}
-                                description="Remova a assinatura do iMenu no rodapé do cardápio."
-                                checked={restaurant.menu_watermark_disabled === true && pdfAccess === true}
-                                disabled={isSavingWatermark || pdfAccess === null}
-                                onChange={enabled => void saveWatermarkMode(enabled)}
-                                toggleTooltip={pdfAccess === false ? "Disponível com iMenu Plus. Assine o plano para remover a marca d’água." : undefined}
-                                footer={<SaveStatus status={saveErrors.watermark ? "error" : isSavingWatermark ? "saving" : "saved"} />}
                             />
                         </SettingsSection>
                     )}
