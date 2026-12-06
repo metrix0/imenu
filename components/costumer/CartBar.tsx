@@ -651,7 +651,7 @@ export default function CartBar({
 
     const orderWarningContent = orderWarning ? (
         <div className="p-6 text-center md:p-8">
-            <div className="text-text mb-2 mt-2 text-md font-medium">
+            <div className="text-[var(--im-menu-text,#1d1d1d)] mb-2 mt-2 text-md font-medium">
                 Não foi possível confirmar o pedido
             </div>
             <p className="text-sm text-[var(--im-menu-muted,#6b7280)]">
@@ -681,7 +681,7 @@ export default function CartBar({
 
     const minimumOrderContent = (
         <div className="p-6 text-center md:p-8">
-            <div className="text-text mb-2 mt-2 text-md font-medium">
+            <div className="text-[var(--im-menu-text,#1d1d1d)] mb-2 mt-2 text-md font-medium">
                 Valor mínimo do pedido.
             </div>
             <p className="mb-4 text-sm text-[var(--im-menu-muted,#6b7280)]">

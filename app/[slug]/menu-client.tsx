@@ -1505,7 +1505,7 @@ export default function MenuClientPage({
                 className={"md:!py-4 md:!pb-6 2xl:!w-4xl 2xl:!max-w-4xl"}
             >
                 <div className="text-center px-6 pt-2 2xl:px-12">
-                    <div className="text-text text-md 2xl:text-xl font-medium mb-2 2xl:mb-4 mt-2">Pedido identificado.</div>
+                    <div className="text-[var(--im-menu-text,#1d1d1d)] text-md 2xl:text-xl font-medium mb-2 2xl:mb-4 mt-2">Pedido identificado.</div>
 
                     <p className="text-[var(--im-menu-muted,#6b7280)] mb-4 2xl:mb-8 text-sm 2xl:text-lg">
                         Você realizou um pedido aqui recentemente, gostaria de ir até a página deste pedido?
