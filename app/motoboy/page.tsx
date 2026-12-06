@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
 import Button from "@/components/ui/Button";
+import StaffOwnerNotice from "@/components/restaurant-owner/pedidos/StaffOwnerNotice";
 import { Inbox, ArrowLeft as LucideArrowLeft, Link as LucideLink } from "lucide-react";
 import Loader from "@/components/ui/Loader";
 import OrderCard, { type OrderData } from "@/components/restaurant-owner/OrderCard";
@@ -151,6 +152,7 @@ export default function MotoboyPage() {
                     </div>
                     <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{restaurant?.name || "Restaurante"}</p>
                 </div>
+                {access?.isOwner && <StaffOwnerNotice onCopy={copyLink} copied={linkCopied} />}
                 {error && <div role="alert" className="mb-5 rounded-lg panel-radius-card border panel-control-border border-red-200 bg-red-50 px-4 py-3 text-sm panel-type-sm text-red-700">{error}</div>}
                 {restaurant && ordersLoading && <div className="flex h-64 items-center justify-center"><Loader /></div>}
                 {restaurant && !ordersLoading && <>

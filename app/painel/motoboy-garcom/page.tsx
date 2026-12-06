@@ -61,8 +61,8 @@ export default function StaffPanelsPage() {
 
     const renderCopyButton = (panel: StaffPanel, label: string) => {
         return (
-            <div className="mt-2">
-                <Button variant="secondary" className="w-full gap-2" aria-label={`Copiar link do ${label}`} onClick={() => void copyPanelLink(panel)} leftIcon={<PanelIcon icon={copyFeedback?.panel === panel && copyFeedback.success ? LucideCheck : LucideCopy} />}>
+            <div>
+                <Button variant="primary" className="w-full gap-2" aria-label={`Copiar link do ${label}`} onClick={() => void copyPanelLink(panel)} leftIcon={<PanelIcon icon={copyFeedback?.panel === panel && copyFeedback.success ? LucideCheck : LucideCopy} />}>
 
                     <span aria-live="polite">{copyFeedback?.panel === panel && copyFeedback.success ? "Link copiado!" : "Copiar link"}</span>
                 </Button>
@@ -100,9 +100,9 @@ export default function StaffPanelsPage() {
                                 </li>
                             ))}
                         </ul>
-                        <div>
-                            <Button className="w-full gap-2" onClick={() => window.open("/garcom", "_blank", "noopener,noreferrer")}>Abrir Painel Garçom</Button>
+                        <div className="space-y-2">
                             {renderCopyButton("garcom", "Painel Garçom")}
+                            <Button variant="secondary" className="w-full gap-2" onClick={() => window.open("/garcom", "_blank", "noopener,noreferrer")}>Ver painel</Button>
                         </div>
                     </Card>
                     <Card className="flex min-w-0 flex-col !p-6 sm:!p-7">
@@ -127,11 +127,9 @@ export default function StaffPanelsPage() {
                                 </li>
                             ))}
                         </ul>
-                        <div>
-                            <Button className="w-full gap-2" onClick={() => window.open("/motoboy", "_blank", "noopener,noreferrer")}>
-                                Abrir Painel Motoboy
-                            </Button>
+                        <div className="space-y-2">
                             {renderCopyButton("motoboy", "Painel Motoboy")}
+                            <Button variant="secondary" className="w-full gap-2" onClick={() => window.open("/motoboy", "_blank", "noopener,noreferrer")}>Ver painel</Button>
                         </div>
                     </Card>
                 </div>

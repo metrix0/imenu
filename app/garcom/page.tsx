@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import Button from "@/components/ui/Button";
+import StaffOwnerNotice from "@/components/restaurant-owner/pedidos/StaffOwnerNotice";
 import Card from "@/components/ui/Card";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Loader from "@/components/ui/Loader";
@@ -357,6 +358,8 @@ export default function GarcomPage() {
                         {restaurant.name || "Restaurante"}
                     </p>
                 </div>
+
+                {access?.isOwner && <StaffOwnerNotice onCopy={copyWaiterLink} copied={linkCopied} />}
 
                 {error && (
                     <div className="mb-5 rounded-lg panel-radius-card border panel-control-border border-red-200 bg-red-50 px-4 py-3 text-sm panel-type-sm text-red-700">
