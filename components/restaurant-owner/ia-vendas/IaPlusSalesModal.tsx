@@ -102,7 +102,7 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
       </ModalFlowStep> : <ModalFlowStep key="sales" reverse animate={navigated}>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <header className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] px-5 pb-5 pt-7 sm:px-8 sm:py-6">
-            <div className="grid items-center gap-5 md:grid-cols-[minmax(0,1fr)_240px] lg:grid-cols-[minmax(0,1fr)_270px]">
+            <div className="grid items-center gap-5 md:grid-cols-[minmax(0,1fr)_265px] lg:grid-cols-[minmax(0,1fr)_310px]">
               <div className="min-w-0">
                 <div className="relative h-9 w-36 max-w-[70%]">
                   <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="144px" className="object-contain object-left" />
@@ -111,17 +111,16 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
                   Restaurantes iMenu Plus vendem, em média, <strong className="font-bold text-[#c43700]">3 vezes mais</strong>.
                 </h2>
                 <p className="mt-3 max-w-xl text-sm panel-type-sm leading-6 text-gray-700 panel-text-secondary">
-                  Recupere vendas, automatize tarefas e descubra novas oportunidades de faturamento com inteligência artificial.
+                  Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações e inteligência artificial.
                 </p>
                 <p className="mt-3 max-w-xl text-[11px] leading-[1.5] text-gray-500 panel-text-secondary">
-                  Comparação do faturamento médio de restaurantes Plus e não Plus nos 30 dias anteriores a 04/12/2026. Resultados individuais variam.
+                  Comparação baseada em dados reais do iMenu. Resultados variam.
                 </p>
               </div>
               <div className="hidden min-w-0 md:block">
                 <div className="relative aspect-[600/424] w-full">
-                  <Image src="/images/macbook.webp" alt="Exemplo do painel de análise de vendas do iMenu" fill sizes="270px" className="object-contain" />
+                  <Image src="/images/macbook.webp" alt="Exemplo do painel de análise de vendas do iMenu" fill sizes="(min-width: 1024px) 310px, 265px" className="object-contain" />
                 </div>
-                <p className="text-center text-[11px] text-gray-500 panel-text-secondary">Exemplo de análise de vendas</p>
               </div>
             </div>
             {contextMessage?.trim() && (
