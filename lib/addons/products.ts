@@ -17,7 +17,7 @@ export const IA_PLUS_WHATSAPP_ORDERING = {
 export const IA_PLUS_BENEFITS = [
   { id: "marketing", title: "Automações de Marketing WhatsApp", milestoneLabel: "as automações de marketing", description: "Recupere carrinhos, reative clientes e incentive novos pedidos com mensagens automáticas no WhatsApp.", icon: Megaphone },
   { id: "nfce", title: "Notas Fiscais", milestoneLabel: "a emissão de notas fiscais", description: "Emita notas fiscais (NFC-e) automaticamente, sem limites.", icon: FileBadge },
-  { id: "assistant", title: "Assistente IA: para Melhorar o Cardápio", milestoneLabel: "o Assistente IA", description: "Converse com a IA, gere imagens e melhore qualquer parte do seu cardápio. Aplique modificações com 1 clique.", icon: Sparkles },
+  { id: "assistant", title: "Assistente IA: Melhore o Cardápio", milestoneLabel: "o Assistente IA", description: "Converse com a IA, gere imagens e melhore qualquer parte do seu cardápio. Aplique modificações com 1 clique.", icon: Sparkles },
   { id: "sales", title: "Vendas IA: Mais faturamento em 1 clique", milestoneLabel: "o Vendas IA", description: "IA que analisa suas vendas e compara com mais de 4.000 restaurantes, gerando modificações e aplicando com 1 clique.", icon: TrendingUp },
   { ...IA_PLUS_WHATSAPP_ORDERING, milestoneLabel: "o robô que finaliza pedidos no WhatsApp" },
 ] as const;
