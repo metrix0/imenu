@@ -12,7 +12,7 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
     iconOnly?: boolean;
 };
 
-const warningVariant = "!min-h-8 !py-[5px] border !border-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_50%,transparent)] bg-transparent text-[var(--im-menu-warning-text,#7b4d00)] hover:bg-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_10%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[var(--im-menu-warning-text,#7b4d00)]";
+const warningVariant = "!min-h-8 !py-[5px] border !border-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_20%,transparent)] bg-transparent text-[var(--im-menu-warning-text,#7b4d00)] hover:bg-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_10%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[var(--im-menu-warning-text,#7b4d00)]";
 
 export default function Button({
                                    children,
