@@ -11,14 +11,17 @@ export default function StaffOwnerNotice({ onCopy, copied }: { onCopy: () => Pro
     if (dismissed) return null;
 
     return (
-        <WarningBox icon={LucideTriangleAlert} className="mb-5 [&>div]:min-w-0 [&>div]:flex-1" role="note">
+        <WarningBox icon={LucideTriangleAlert} className="mb-5 !items-start [&>span]:shrink-0 [&>span]:!self-start [&>span]:!mt-0.5 [&>div]:min-w-0 [&>div]:flex-1" role="note">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p>Você está acessando este painel pela conta do restaurante. Compartilhe o link deste painel com sua equipe, sem dar acesso à sua conta.</p>
-                <div className="flex shrink-0 flex-wrap gap-2">
+                <div className="min-w-0">
+                    <p className="font-semibold panel-weight-medium leading-5">Você está acessando pela conta do restaurante</p>
+                    <p className="mt-0.5 leading-5">Compartilhe o link com sua equipe, sem dar acesso à sua conta.</p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-1">
                     <Button type="button" variant="warning" onClick={() => void onCopy()} leftIcon={<PanelIcon icon={copied ? LucideCheck : LucideCopy} />}>
-                        {copied ? "Link copiado!" : "Copiar link"}
+                        <span aria-live="polite">{copied ? "Link copiado!" : "Copiar link"}</span>
                     </Button>
-                    <Button type="button" variant="warning" onClick={() => setDismissed(true)}>OK</Button>
+                    <Button type="button" variant="warning" subtle onClick={() => setDismissed(true)}>OK</Button>
                 </div>
             </div>
         </WarningBox>

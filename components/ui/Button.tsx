@@ -4,6 +4,8 @@ import { useParams, usePathname } from "next/navigation";
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: "primary" | "secondary" | "warning";
+    /** Lower-emphasis action within a warning surface. */
+    subtle?: boolean;
     size?: "default" | "field";
     loading?: boolean;
     leftIcon?: React.ReactNode;
@@ -12,11 +14,18 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
     iconOnly?: boolean;
 };
 
-const warningVariant = "border !border-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_25%,transparent)] bg-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_6%,var(--im-menu-warning-bg,#fff8eb))] text-[var(--im-menu-warning-text,#7b4d00)] hover:bg-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_13%,var(--im-menu-warning-bg,#fff8eb))] hover:!border-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_40%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[var(--im-menu-warning-text,#7b4d00)]";
+const warningFocus = "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-[var(--im-menu-warning-text,#7b4d00)]";
+const warningVariant = (subtle: boolean) => [
+    subtle
+        ? "border !border-transparent bg-transparent text-[var(--im-menu-warning-text,#7b4d00)] hover:bg-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_10%,transparent)]"
+        : "border !border-transparent bg-[var(--im-menu-warning-text,#7b4d00)] text-[var(--im-menu-warning-bg,#fff8eb)] hover:bg-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_88%,var(--im-menu-warning-bg,#fff8eb))]",
+    warningFocus,
+].join(" ");
 
 export default function Button({
                                    children,
                                    variant = "primary",
+                                   subtle = false,
                                    size = "default",
                                    loading = false,
                                    leftIcon,
@@ -54,7 +63,7 @@ export default function Button({
                 : "bg-[var(--im-menu-action,#f14400)] hover:bg-[var(--im-menu-action-hover,#f14400e6)] text-white focus:ring-[var(--im-menu-link,#f14400)]",
             secondary:
                 "bg-[var(--im-menu-soft,#f3f4f6)] hover:bg-[var(--im-menu-raised,#e5e7eb)] text-[var(--im-menu-text-soft,#1f2937)] focus:ring-[var(--im-menu-border,#d1d5db)]",
-            warning: warningVariant,
+            warning: warningVariant(subtle),
         };
 
         return (
@@ -117,7 +126,7 @@ export default function Button({
                 : "border-[var(--im-menu-border,#e2e5e9)] bg-[var(--im-menu-surface,#fff)] text-[var(--im-menu-text,#1d1d1d)] hover:border-[var(--im-menu-border,#e2e5e9)] hover:bg-[var(--im-menu-soft,#f1f3f5)]",
             "focus-visible:outline-2 focus-visible:outline-[#626973] focus-visible:outline-offset-[3px]",
         ].join(" "),
-        warning: warningVariant,
+        warning: warningVariant(subtle),
     };
 
     return (
