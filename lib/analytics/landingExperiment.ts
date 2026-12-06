@@ -24,6 +24,7 @@ export function landingExperimentEnvironment(host: string): LandingEnvironment |
     return null;
 }
 
+// Production activation requires NEXT_PUBLIC_LANDING_AB_ENABLED=true at build time.
 export function landingExperimentEnabled(environment: LandingEnvironment) {
     return environment !== "production" || process.env.NEXT_PUBLIC_LANDING_AB_ENABLED === "true";
 }
