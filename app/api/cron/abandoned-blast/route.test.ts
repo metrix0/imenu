@@ -204,10 +204,10 @@ test("Plus forecast and enqueue use D+3 expiry eligibility even if feedback is a
     const [sql] = mockQuery.mock.calls.find(([sql]) => sql.includes("WITH churn_bounds AS"))!;
     expect(sql).toContain("(NOW() AT TIME ZONE 'America/Sao_Paulo')::date - 3");
     expect(sql).toContain("(NOW() AT TIME ZONE 'America/Sao_Paulo')::date - 2");
-    expect(sql).toContain("addon.current_period_ends_at >= bounds.start_at");
-    expect(sql).toContain("addon.current_period_ends_at < bounds.end_at");
-    expect(sql).toContain("addon.current_period_ends_at > NOW()");
-    expect(sql).toContain("renewed.current_period_ends_at >= bounds.end_at");
+    expect(sql).toContain("public.imenu_plus_effective_end(addon) >= bounds.start_at");
+    expect(sql).toContain("public.imenu_plus_effective_end(addon) < bounds.end_at");
+    expect(sql).toContain("public.imenu_plus_has_access(addon, NOW())");
+    expect(sql).toContain("public.imenu_plus_effective_end(renewed) >= bounds.end_at");
     expect(sql).toContain("p.usage_end");
 });
 
