@@ -11,7 +11,7 @@ export default function StaffOwnerNotice({ onCopy, copied }: { onCopy: () => Pro
     if (dismissed) return null;
 
     return (
-        <WarningBox icon={LucideTriangleAlert} className="mb-5 !items-start [&>span]:shrink-0 [&>span]:!self-start [&>span]:!mt-0.5 [&>div]:min-w-0 [&>div]:flex-1" role="note">
+        <WarningBox icon={LucideTriangleAlert} className="mb-5 [&>div]:min-w-0 [&>div]:flex-1" role="note">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                     <p className="font-semibold panel-weight-medium leading-5">Você está acessando pela conta do restaurante</p>
