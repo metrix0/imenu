@@ -941,7 +941,7 @@ export default function CreatePanelOrderModal({
 
                                 <CollapsibleContent id={orderDetails.contentId} expanded={orderDetails.expanded}>
                                     <div className="space-y-3 pt-1">
-                                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                        <div className={fixedTableId ? "grid grid-cols-1" : "grid grid-cols-1 gap-3 md:grid-cols-2"}>
                                             <Input
                                                 value={customerName}
                                                 onChange={(e) => setCustomerName(e.target.value)}
@@ -949,12 +949,14 @@ export default function CreatePanelOrderModal({
                                                 className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                             />
 
-                                            <Input
-                                                value={customerPhone}
-                                                onChange={(e) => setCustomerPhone(e.target.value)}
-                                                aria-label="Telefone" placeholder="Telefone (opcional)"
-                                                className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
-                                            />
+                                            {!fixedTableId && (
+                                                <Input
+                                                    value={customerPhone}
+                                                    onChange={(e) => setCustomerPhone(e.target.value)}
+                                                    aria-label="Telefone" placeholder="Telefone (opcional)"
+                                                    className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
+                                                />
+                                            )}
                                         </div>
 
                                         <div className="relative w-full">
