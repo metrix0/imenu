@@ -433,7 +433,7 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
                 style={{ width: 16, height: 16, transition: "transform 180ms ease, rotate 180ms ease" }}
             />
         </button>
-        {mounted && createPortal(<div className={`panel-essencial panel-dropdown-portal z-[1000] overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12] ${search ? "flex flex-col overflow-hidden" : "overflow-y-auto"} ${open && active ? "scale-100 opacity-100" : "pointer-events-none scale-[0.99] opacity-0"}`} style={{ position: "fixed", transformOrigin: "top", transition: open ? "opacity 200ms cubic-bezier(0.4, 0, 0.2, 1), scale 200ms cubic-bezier(0.4, 0, 0.2, 1)" : "opacity 200ms ease-out, scale 200ms ease-out" }}
+        {mounted && createPortal(<div className={`panel-essencial panel-dropdown-portal z-[1000] overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12] ${search ? "flex flex-col overflow-hidden" : "overflow-y-auto"} ${open && active ? "opacity-100" : "pointer-events-none opacity-0"}`} style={{ position: "fixed", transition: open ? "opacity 200ms cubic-bezier(0.4, 0, 0.2, 1)" : "opacity 200ms ease-out" }}
             data-state={open && active ? "open" : "closed"} aria-hidden={!open} inert={!open}
             onTransitionEnd={event => { if (!open && event.target === event.currentTarget && event.propertyName === "opacity") setMounted(false); }}
             ref={menuRef} id={`${id}-popup`} role={search ? "dialog" : "listbox"} aria-label={props["aria-label"] || label}
