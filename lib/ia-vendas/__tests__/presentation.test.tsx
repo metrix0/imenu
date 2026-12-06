@@ -79,6 +79,8 @@ test("report leads with potential actions, then summary, opportunities, comparis
   expect(html).not.toContain("oportunidades priorizadas");
   expect(html).toContain("O que seu restaurante pode ganhar em 4 semanas");
   expect(html).toContain('aria-label="Prioridades" class="opportunitiesCard"');
+  expect(html).toContain("1 proposta pendente");
+  expect(html).toContain('data-estimate-available="true"');
   expect(html).toContain("Revisar e aplicar tudo");
   expect(html).toContain("Rejeitar todos");
   expect(html).toContain('data-ia-apply-ids="proposal"');
@@ -89,6 +91,17 @@ test("report leads with potential actions, then summary, opportunities, comparis
   expect(html).not.toContain('<summary class="reviewSummary">');
   expect(html).toContain("Confirme o frete");
   expect(html).not.toContain("<p>Confirme o frete</p>");
+});
+
+test("completed report without opportunities keeps chat and does not offer unavailable bulk actions", () => {
+  const selected = { ...props.selected, result: { report: { ...props.selected.result.report, opportunities: [], review_items: [], potential_estimate: { available: false, reason: "Sem dados suficientes." } } } };
+  const html = renderToStaticMarkup(<AnalysisReport {...props} selected={selected} actions={[]} />);
+  expect(html).toContain('data-estimate-available="false"');
+  expect(html).toContain("Ainda sem estimativa");
+  expect(html).toContain("Nenhuma proposta aguardando aprovação.");
+  expect(html).toContain("Conversar com Assistente de IA");
+  expect(html).not.toContain("Revisar e aplicar tudo");
+  expect(html).not.toContain("Rejeitar todos");
 });
 
 test("free restaurant without analysis explains the analysis and iMenu Plus immediate access", () => {

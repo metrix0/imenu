@@ -246,3 +246,71 @@
 }
 .paywall h3 { font-size: 20px; font-weight: 600; }
 .paywall p { max-width: 440px; color: #6b7280; font-size: 14px; line-height: 1.6; }
+
+/* Completed structured reports: one overview, then individually scannable recommendations. */
+.structuredContent { gap: 20px; }
+.structuredContent .hero {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; border: 1px solid var(--panel-border);
+  background: var(--panel-surface);
+}
+.overviewGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px; align-items: start; }
+.estimate { min-width: 0; padding: 4px 0; }
+.structuredContent .hero h2 { font-size: 17px; font-weight: 500; line-height: 1.45; text-wrap: initial; }
+.structuredContent .potential { margin-top: 12px; }
+.structuredContent .gain { font-size: clamp(28px, 3.8cqi, 42px); letter-spacing: -1px; }
+.structuredContent .gain.range { font-size: clamp(26px, 3.3cqi, 38px); }
+.estimate[data-estimate-available="false"] .gain { color: var(--panel-muted); font-size: clamp(22px, 3cqi, 30px); letter-spacing: -.4px; }
+.structuredContent .heroActions { min-width: 0; align-self: stretch; justify-content: flex-start; gap: 8px; padding: 16px; border-radius: 8px; background: var(--panel-background); }
+.actionOverview { display: grid; gap: 4px; margin-bottom: 4px; }
+.actionOverview h3 { font-size: 15px; font-weight: 500; line-height: 1.4; }
+.actionOverview p { color: var(--panel-muted); font-size: 12px; line-height: 1.5; }
+.structuredContent .heroActions button { min-height: 40px; white-space: normal; }
+.structuredContent .summary { gap: 8px; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--panel-border); min-width: 0; }
+.structuredContent .summary .eyebrow { font-size: 15px; font-weight: 500; }
+.structuredContent .summary .eyebrow svg { color: var(--panel-accent-text); }
+.structuredContent .summaryCopy { max-width: none; }
+.structuredContent .opportunitiesCard { display: grid; gap: 12px; padding: 0; border: 0; background: transparent; }
+.structuredContent .sectionHeader { gap: 8px; }
+.structuredContent .sectionHeader h2, .structuredContent .reviewSummary h2, .structuredContent .comparison h3 { font-size: 20px; }
+.structuredContent .count { min-width: 24px; height: 24px; background: var(--panel-background); color: var(--panel-muted); border: 1px solid var(--panel-border); font-size: 12px; }
+.structuredContent .opportunity { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 20px; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-surface); }
+.structuredContent .opportunityActive { border-color: var(--panel-brand); }
+.structuredContent .opportunityActive::before { display: none; }
+.structuredContent .opportunityContent { padding: 0; min-width: 0; }
+.structuredContent .opportunityHeading { align-items: flex-start; gap: 10px; }
+.structuredContent .opportunityHeading h3 { font-size: 16px; overflow-wrap: anywhere; }
+.structuredContent .number { display: grid; flex: 0 0 28px; width: 28px; height: 28px; place-items: center; border-radius: 7px; background: var(--panel-tint); font-size: 13px; }
+.structuredContent .opportunity .explanation, .structuredContent .opportunity .opportunityTools { margin-left: 0; }
+.structuredContent .explanation { margin-top: 8px; }
+.structuredContent .opportunityTools { flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
+.structuredContent .opportunityTools .disclosure { flex: 0 1 auto; }
+.structuredContent .proposalList { gap: 12px; }
+.structuredContent .proposalList:empty { display: none; }
+.structuredContent .empty { align-items: flex-start; gap: 6px; padding: 20px; text-align: left; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-surface); }
+.structuredContent .empty > svg { display: none; }
+.structuredContent .empty h3 { font-size: 15px; }
+.structuredContent .empty p { max-width: none; }
+.structuredContent .secondary { gap: 16px; }
+.structuredContent .comparison { margin: 0; padding: 20px; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-surface); }
+.structuredContent .review { padding: 20px; }
+.structuredContent .reviewEntries { gap: 16px; margin-top: 16px; }
+.structuredContent .reviewEntry { gap: 16px; padding-top: 16px; }
+@container (min-width: 760px) {
+  .overviewGrid { grid-template-columns: minmax(0, 1fr) minmax(300px, 32%); column-gap: 24px; }
+  .structuredContent .heroActions { grid-column: 2; grid-row: 1 / 3; align-self: start; }
+  .structuredContent .summary { grid-column: 1; grid-row: 2; }
+}
+@container (min-width: 880px) {
+  .structuredContent .opportunity, .structuredContent .reviewEntry { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; }
+  .structuredContent .opportunity:has(.proposalList:empty), .structuredContent .reviewEntry:has(.proposalList:empty) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .structuredContent { gap: 16px; }
+  .overviewGrid { padding: 18px; gap: 16px; }
+  .structuredContent .summary { padding: 14px 0 0; }
+  .structuredContent .opportunity, .structuredContent .comparison, .structuredContent .review { padding: 16px; }
+  .structuredContent .heroActions button { min-height: 44px; }
+  .structuredContent .heroActions { padding: 12px; }
+  .structuredContent .comparisonMetrics { gap: 14px; }
+  .structuredContent .comparisonMetrics dd { font-size: 20px; }
+}

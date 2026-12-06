@@ -303,24 +303,29 @@ export default function AnalysisReport({
         {!legacy && <>
           <div ref={structuredContentRef} className={styles.structuredContent}>
           <section aria-label="Potencial estimado" className={styles.hero}>
-            <div>
-              <h2>O que seu restaurante pode ganhar em 4 semanas</h2>
-              {report ? <DataCard card={{ ...report.potential_estimate, hide_period_label: true, type: "potential" }} presentation="report" /> : <div className={styles.potential}>
-                <p className={styles.gain}>A descobrir</p>
-                <p className={styles.comparisonNote}>Uma estimativa baseada nas oportunidades e nos pedidos do seu restaurante.</p>
-              </div>}
-            </div>
-            <div className={styles.heroActions}>
-              {gate(<Button disabled={!locked && (disabled || !pending.length)} data-ia-apply-ids={pending.join(",")} onClick={() => onBatch(pending)}>Revisar e aplicar tudo</Button>)}
-              {gate(<Button variant="secondary" disabled={!locked && (disabled || !rejectable.length)} onClick={() => onAction("reject", rejectable)}>Rejeitar todos</Button>)}
-              {gate(<Button variant="secondary" disabled={!locked && disabled} onClick={onChat} leftIcon={<PanelIcon icon={MessageSquare} aria-hidden="true" />}>Conversar com Assistente de IA</Button>)}
-              <p className={styles.approvalNote}>Você revisa cada mudança antes de confirmar.</p>
-            </div>
-          </section>
+            <div className={styles.overviewGrid}>
+              <div className={styles.estimate} data-estimate-available={report?.potential_estimate?.available === true}>
+                <h2>O que seu restaurante pode ganhar em 4 semanas</h2>
+                {report ? <DataCard card={{ ...report.potential_estimate, hide_period_label: true, type: "potential" }} presentation="report" /> : <div className={styles.potential}>
+                  <p className={styles.gain}>A descobrir</p>
+                  <p className={styles.comparisonNote}>Uma estimativa baseada nas oportunidades e nos pedidos do seu restaurante.</p>
+                </div>}
+              </div>
+              <div className={styles.heroActions}>
+                <div className={styles.actionOverview}>
+                  <h3>{pending.length ? `${pending.length} ${pending.length === 1 ? "proposta pendente" : "propostas pendentes"}` : "Propostas da análise"}</h3>
+                  <p>{pending.length || locked ? "Você revisa cada mudança antes de confirmar." : "Nenhuma proposta aguardando aprovação."}</p>
+                </div>
+                {(locked || pending.length > 0) && gate(<Button disabled={!locked && (disabled || !pending.length)} data-ia-apply-ids={pending.join(",")} onClick={() => onBatch(pending)}>Revisar e aplicar tudo</Button>)}
+                {gate(<Button variant="secondary" disabled={!locked && disabled} onClick={onChat} leftIcon={<PanelIcon icon={MessageSquare} aria-hidden="true" />}>Conversar com Assistente de IA</Button>)}
+                {(locked || rejectable.length > 0) && gate(<Button variant="secondary" disabled={!locked && (disabled || !rejectable.length)} onClick={() => onAction("reject", rejectable)}>Rejeitar todos</Button>)}
+              </div>
 
-          <section aria-label="Resumo da IA" className={styles.summary}>
-            <p className={styles.eyebrow}><PanelIcon icon={Sparkles} iconSize={14} aria-hidden="true" />Resumo da IA</p>
-            <div className={styles.summaryCopy}>{report ? <SalesMarkdown content={report.summary} /> : <p>A análise prioriza melhorias nas vendas e traz mudanças prontas para você revisar.</p>}</div>
+              <section aria-label="Resumo da IA" className={styles.summary}>
+              <h3 className={styles.eyebrow}><PanelIcon icon={Sparkles} aria-hidden="true" />Resumo da IA</h3>
+              <div className={styles.summaryCopy}>{report ? <SalesMarkdown content={report.summary} /> : <p>A análise prioriza melhorias nas vendas e traz mudanças prontas para você revisar.</p>}</div>
+              </section>
+            </div>
           </section>
 
           <section aria-label="Prioridades" className={styles.opportunitiesCard}>
