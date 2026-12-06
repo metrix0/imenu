@@ -903,11 +903,11 @@ export default function LandingPage() {
                                     <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="160px" className="object-contain object-left" />
                                 </h3>
                                 <span className="rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand">
-                                    Mais recursos
+                                    Mais faturamento
                                 </span>
                             </div>
                             <p className="mt-3 text-sm leading-5 text-gray-500">
-                                Venda mais com iMenu Plus.
+                                Restaurantes iMenu Plus vendem, em média, <strong className="font-semibold text-brand">3 vezes mais</strong>. Comparação baseada em dados reais do iMenu.
                             </p>
                             <div className="mt-6 flex items-baseline gap-2">
                                 <strong className="text-3xl font-bold tracking-tight text-gray-900 md:text-4xl">{IA_PLUS_PRICE_LABEL}</strong>
@@ -951,7 +951,7 @@ export default function LandingPage() {
                                     className="w-full shrink-0 !min-h-10 !text-sm"
                                     onClick={() => router.push("/painel/planos")}
                                 >
-                                    Conhecer iMenu Plus no painel
+                                    Quero iMenu Plus
                                     <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" className="ml-2" />
                                 </Button>
                             </div>

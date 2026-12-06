@@ -367,13 +367,13 @@ export default function AnalysisReport({
             </section>}
           </div>
           </div>
-          {locked && report && <div className={`${styles.paywall} ${styles.structuredPaywall}`}><div className={styles.paywallCard}><div className={`${styles.paywallImage} ${styles.paywallLogo}`}><Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="" fill sizes="200px" className="object-contain" /></div><h3>Coloque essas oportunidades em prática</h3><p>Veja a análise completa, converse com a IA e revise e aplique as melhorias com o iMenu Plus.</p><Button onClick={() => onUpgrade?.()}>Conhecer iMenu Plus</Button></div></div>}
+          {locked && report && <div className={`${styles.paywall} ${styles.structuredPaywall}`}><div className={styles.paywallCard}><div className={`${styles.paywallImage} ${styles.paywallLogo}`}><Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="" fill sizes="200px" className="object-contain" /></div><h3>Transforme oportunidades em faturamento</h3><p>Veja a análise completa, descubra o potencial de vendas e converse com a IA. Aprove as melhorias e aplique em 1 clique.</p><Button onClick={() => onUpgrade?.()}>Desbloquear com iMenu Plus</Button></div></div>}
         </>}
         {legacy && <div className={locked ? styles.preview : undefined}><div className={locked ? styles.previewContent : undefined}><section className={styles.legacy}>
           <p className={styles.eyebrow}>Relatório anterior ao formato estruturado.</p>
           <SalesMarkdown content={String(selected.result.reply || "").replace(/\[\[(?:action:[^\]]+|card:[^\]]+)\]\]/g, "")} />
           {actions.filter((action) => action.run_id === selected.id).map((action) => <ActionCard key={action.id} action={action} generatedActions={(action.generated_actions || []).map((id) => actionById.get(id)).filter((generated): generated is Action => !!generated)} refs={refs} disabled={disabled} onAction={onAction} />)}
-        </section></div>{locked && <div className={styles.paywall}><div className={styles.paywallImage}><Image src="/images/IAPlus.png" alt="" fill sizes="80px" className="object-contain" /></div><h3>Veja a análise completa</h3><p>Converse com a IA e revise e aplique as melhorias com o iMenu Plus.</p><Button onClick={() => onUpgrade?.()}>Conhecer iMenu Plus</Button></div>}</div>}
+        </section></div>{locked && <div className={styles.paywall}><div className={styles.paywallImage}><Image src="/images/IAPlus.png" alt="" fill sizes="80px" className="object-contain" /></div><h3>Transforme oportunidades em faturamento</h3><p>Veja a análise completa, descubra o potencial de vendas e converse com a IA. Aprove as melhorias e aplique em 1 clique.</p><Button onClick={() => onUpgrade?.()}>Desbloquear com iMenu Plus</Button></div>}</div>}
       </div>
     </div>
   );

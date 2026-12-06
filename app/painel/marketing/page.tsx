@@ -401,10 +401,10 @@ export default function MarketingPage() {
                 </span>
               </div>
               <h2 className="mt-5 text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary">
-                Traga seus clientes de volta, no momento certo
+                Venda mais para quem já conhece seu restaurante
               </h2>
               <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
-                Automatize o contato com quem demonstrou interesse e incentive novos pedidos sem enviar cada mensagem manualmente.
+                Transforme carrinhos abandonados e clientes inativos em oportunidades de venda. O iMenu envia as mensagens automaticamente pelo WhatsApp.
               </p>
               <div className="mt-6 space-y-4">
                 <div className="flex items-start gap-3">
@@ -412,9 +412,9 @@ export default function MarketingPage() {
                     <PanelIcon icon={ShoppingCart} iconSize={20} aria-hidden="true" />
                   </span>
                   <div>
-                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Recupere carrinhos abandonados</h3>
+                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Recupere vendas perdidas</h3>
                     <p className="mt-1 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
-                      Lembre quem deixou itens no carrinho, com imagem do produto quando disponível.
+                      Incentive a conclusão de pedidos abandonados, com a imagem do produto quando disponível.
                     </p>
                   </div>
                 </div>
@@ -423,9 +423,9 @@ export default function MarketingPage() {
                     <PanelIcon icon={UserRoundCheck} iconSize={20} aria-hidden="true" />
                   </span>
                   <div>
-                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Reative clientes inativos</h3>
+                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Traga clientes de volta</h3>
                     <p className="mt-1 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
-                      Convide de volta quem está há dias sem pedir, com cupom ou promoção opcional.
+                      Reative quem está há dias sem comprar, com cupons ou promoções opcionais.
                     </p>
                   </div>
                 </div>
@@ -434,16 +434,16 @@ export default function MarketingPage() {
                     <PanelIcon icon={CalendarClock} iconSize={20} aria-hidden="true" />
                   </span>
                   <div>
-                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Aproveite hábitos de compra</h3>
+                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Incentive compras recorrentes</h3>
                     <p className="mt-1 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
-                      Envie um lembrete antes dos dias e horários em que seus clientes costumam comprar.
+                      Aproveite os hábitos de compra para lembrar seus clientes no momento certo.
                     </p>
                   </div>
                 </div>
               </div>
               <div className="mt-5 rounded-lg panel-radius-card bg-orange-50/60 px-4 py-3">
                 <p className="text-sm panel-type-sm leading-5 text-gray-700">
-                  <strong>Você no controle:</strong> personalize as mensagens, escolha ofertas e acompanhe os envios no histórico.
+                  <strong>Menos trabalho, mais oportunidades:</strong> personalize mensagens e ofertas e acompanhe os envios.
                 </p>
               </div>
               <Button
@@ -451,7 +451,7 @@ export default function MarketingPage() {
                 className="mt-6 w-full gap-2"
                 onClick={() => setPlusOpen(true)}
                rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>
-                Conhecer iMenu Plus
+                Quero iMenu Plus
 
               </Button>
               <p className="mt-3 text-center text-xs panel-type-xs text-gray-500 panel-text-secondary">
@@ -462,7 +462,7 @@ export default function MarketingPage() {
         </div>
       ) : null}
       </div>
-      {id ? <IaPlusSalesModal open={plusOpen} onClose={() => setPlusOpen(false)} restaurantId={id} contextFeature="marketing" contextMessage="Para criar automações de WhatsApp, recuperar carrinhos e reativar clientes, assine o iMenu Plus." onPaid={() => window.location.reload()} /> : null}
+      {id ? <IaPlusSalesModal open={plusOpen} onClose={() => setPlusOpen(false)} restaurantId={id} contextFeature="marketing" contextMessage="Recupere carrinhos e incentive novas compras automaticamente pelo WhatsApp com o iMenu Plus." onPaid={() => window.location.reload()} /> : null}
     </div>
   );
 }

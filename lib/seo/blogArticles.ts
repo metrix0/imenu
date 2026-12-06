@@ -116,7 +116,7 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
         category: "Vendas",
         readingTime: "16 min de leitura",
         publishedAt: "2026-10-27",
-        updatedAt: "2026-10-27",
+        updatedAt: "2026-12-06",
     },
     {
         slug: "crm-para-restaurantes",

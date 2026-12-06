@@ -43,7 +43,7 @@ export default function IMenuPlusPage() {
             article={article}
             icon={faRocket}
             takeaways={[
-                "O que está incluído no iMenu Plus e o que continua gratuito",
+                "O que os dados reais mostram sobre as vendas de restaurantes com e sem Plus",
                 "Como funcionam recuperação de carrinho, reativação e hábitos de compra no WhatsApp",
                 "Como usar Assistente IA e Vendas IA para revisar melhorias antes de aplicá-las",
                 "Preço, bônus e um roteiro para avaliar o plano no seu restaurante",
@@ -51,26 +51,28 @@ export default function IMenuPlusPage() {
             sections={sections}
             faq={faq}
             relatedSlugs={["crm-para-restaurantes", "assistente-ia-para-restaurante", "analise-de-vendas-com-ia"]}
-            ctaTitle="Conheça o iMenu Plus e veja como ativar no seu restaurante"
+            ctaTitle="Venda mais com automações e inteligência artificial no iMenu Plus"
         >
             <BlogSection id="o-que-e" title="iMenu Plus: automações, inteligência artificial e mais oportunidades de venda">
                 <p>
-                    Atrair um novo pedido é importante. Fazer o cliente voltar, oferecer um complemento
-                    relevante e manter um cardápio bem organizado pode ser igualmente importante para o
-                    resultado do restaurante. O <strong>iMenu Plus</strong> reúne ferramentas para trabalhar
-                    essas oportunidades no mesmo sistema em que a loja recebe e acompanha pedidos.
+                    Restaurantes iMenu Plus vendem, em média, <strong>3 vezes mais</strong>. A comparação
+                    utiliza dados reais do iMenu: nos 30 dias anteriores a 04/12/2026, o faturamento médio
+                    em pedidos concluídos foi de R$ 3.899,04 entre 28 restaurantes com Plus ativo e de
+                    R$ 1.290,52 entre 433 restaurantes sem Plus, considerando lojas com pelo menos um
+                    pedido concluído e excluindo contas internas. O resultado mostra uma associação,
+                    não uma garantia de aumento nas vendas.
                 </p>
                 <p>
                     Os {IA_PLUS_BENEFITS.length} recursos principais são <strong>Automações de Marketing WhatsApp</strong>,
-                    {" "}<strong>Assistente IA</strong>, <strong>Vendas IA</strong> e
+                    {" "}<strong>Notas Fiscais</strong>, <strong>Assistente IA</strong>, <strong>Vendas IA</strong> e
                     {" "}<strong>{IA_PLUS_WHATSAPP_ORDERING.title}</strong>. O robô responde dúvidas,
                     monta a sacola e finaliza pedidos na própria conversa.
                 </p>
                 <p>
-                    A proposta não é substituir quem conhece a loja. O restaurante continua decidindo
-                    preços, promoções e mudanças relevantes. A tecnologia organiza informações,
-                    prepara ações e reduz parte do trabalho repetitivo, mas nenhuma ferramenta garante
-                    um aumento específico de faturamento.
+                    Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações
+                    e inteligência artificial. O Vendas IA compara seu restaurante com mais de 4.000
+                    restaurantes, identifica oportunidades e prepara melhorias que você aprova e aplica
+                    em 1 clique. Você continua no controle de preços, promoções e mudanças no cardápio.
                 </p>
                 <BlogCallout title="O iMenu gratuito continua existindo" variant="tip">
                     O Plus é opcional. Você não precisa assiná-lo para ter cardápio digital, pedidos,

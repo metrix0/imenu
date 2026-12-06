@@ -12,11 +12,9 @@ import Modal from "@/components/ui/Modal";
 import { supabase } from "@/lib/database/supabaseClient";
 import { hasQrTableAccess } from "@/lib/qr-table/types";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
-import { IA_PLUS_BENEFITS } from "@/lib/addons/products";
 
 const MIN_COMPLETED_ORDERS = 15;
 const MAX_COMPLETED_ORDERS = 20;
-const MILESTONE_PLUS_DESCRIPTION = `Conheça ${IA_PLUS_BENEFITS.slice(0, -1).map((benefit) => benefit.milestoneLabel).join(", ")} e ${IA_PLUS_BENEFITS[IA_PLUS_BENEFITS.length - 1].milestoneLabel} para encontrar novas oportunidades.`;
 
 export function isPlusOrderMilestoneEligible(completedOrders: number | null, hasPlus: boolean): boolean {
     return completedOrders !== null &&
@@ -120,10 +118,10 @@ export default function OrderMilestonePlusPopup() {
                     Parabéns pelos seus {eligible?.orders ?? MIN_COMPLETED_ORDERS} pedidos!
                 </h2>
                 <p className="mt-2 text-sm panel-type-sm font-medium leading-6 text-gray-800 panel-text-primary">
-                    Que tal testar o iMenu Plus e impulsionar suas vendas?
+                    Restaurantes iMenu Plus vendem, em média, <strong className="text-brand panel-accent">3 vezes mais</strong>.
                 </p>
                 <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
-                    {MILESTONE_PLUS_DESCRIPTION}
+                    Transforme seus primeiros pedidos em clientes recorrentes com automações de marketing e melhorias com IA em 1 clique. Comparação baseada em dados reais do iMenu.
                 </p>
                 <Button
                     type="button"
@@ -133,7 +131,7 @@ export default function OrderMilestonePlusPopup() {
                         router.push("/painel/planos");
                     }}
                 >
-                    Conhecer iMenu Plus
+                    Quero iMenu Plus
                 </Button>
             </div>
         </Modal>

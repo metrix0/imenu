@@ -222,10 +222,11 @@ test("locked analysis keeps the full report scrollable and overlays only its fin
   expect(html).toContain('class="paywallCard"');
   expect(html).toContain('aria-label="Comparações"');
   expect(html).not.toContain('hidden="" aria-label="Comparações"');
-  expect(html.indexOf('aria-label="Comparações"')).toBeLessThan(html.indexOf("Coloque essas oportunidades em prática"));
+  expect(html.indexOf('aria-label="Comparações"')).toBeLessThan(html.indexOf("Transforme oportunidades em faturamento"));
   expect(html).toContain("paywall structuredPaywall");
-  expect(html).toContain("Coloque essas oportunidades em prática");
-  expect(html).toContain("Conhecer iMenu Plus");
+  expect(html).toContain("Transforme oportunidades em faturamento");
+  expect(html).toContain("Desbloquear com iMenu Plus");
+  expect(html).toContain("Aprove as melhorias e aplique em 1 clique.");
 });
 
 test("locked assistant proposals show the iMenu Plus lock only on apply actions", () => {
