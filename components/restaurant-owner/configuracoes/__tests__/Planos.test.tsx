@@ -89,7 +89,7 @@ test("plans separate discovery from billing without selection checkboxes", () =>
     expect(html).not.toContain("aria-pressed");
     expect(html).not.toContain("Selecionar iMenu");
     expect(html.match(/Quero iMenu Plus/g)).toHaveLength(1);
-    expect(html).toContain("Usuários iMenu Plus vendem <strong>3 vezes</strong> mais que outros restaurantes.");
+    expect(html).toContain("Restaurantes iMenu Plus vendem, em média, <strong>3 vezes</strong> mais.");
     expect(html).toContain('aria-label="Bônus do iMenu Plus"');
     expect(html).toContain(`+${IA_PLUS_BONUSES.length} Bônus no Plus`);
     expect(html).toContain('class="plans-product plans-plus"');
