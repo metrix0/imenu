@@ -21,7 +21,7 @@ export default function StaffOwnerNotice({ onCopy, copied }: { onCopy: () => Pro
                     <Button type="button" variant="warning" onClick={() => void onCopy()} leftIcon={<PanelIcon icon={copied ? LucideCheck : LucideCopy} />}>
                         <span aria-live="polite">{copied ? "Link copiado!" : "Copiar link"}</span>
                     </Button>
-                    <Button type="button" variant="warning" onClick={() => setDismissed(true)}>Não mostrar este aviso</Button>
+                    <Button type="button" variant="warning" onClick={() => setDismissed(true)}>Não mostrar aviso</Button>
                 </div>
             </div>
         </WarningBox>
