@@ -69,6 +69,28 @@ it.each(["image/jpeg", "application/pdf"])("stores the centered square of %s as 
     expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: mimeType === "application/pdf" ? 532 : 533, height: mimeType === "application/pdf" ? 532 : 533 });
 });
 
+it("prepares four different standalone photo PDFs concurrently without mixing their images", async () => {
+    const colors = ["#802808", "#128020", "#204080", "#b09020"];
+    const sources = await Promise.all(colors.map(async background => {
+        const jpeg = await sharp({ create: { width: 900, height: 600, channels: 3, background } }).jpeg().toBuffer();
+        const { before, after } = menuPhotoPdfParts(900, 600, jpeg.length);
+        return Buffer.concat([Buffer.from(before), jpeg, Buffer.from(after)]);
+    }));
+
+    const paths = await Promise.all(sources.map(source =>
+        importScannedProductPhoto("test-restaurant", source, "application/pdf")));
+
+    expect(new Set(paths).size).toBe(4);
+    expect(upload).toHaveBeenCalledTimes(12);
+    for (const [index, path] of paths.entries()) {
+        const saved = upload.mock.calls.find(([key]) => key === path);
+        expect(saved).toBeDefined();
+        const pixel = await sharp(saved![1]).extract({ left: 266, top: 266, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
+        const expected = Buffer.from(colors[index].slice(1), "hex");
+        expect([...pixel].every((value, channel) => Math.abs(value - expected[channel]) < 10)).toBe(true);
+    }
+});
+
 it("keeps an item without a corrupt photo and reuses an existing identical photo", async () => {
     const image = await sharp({ create: { width: 80, height: 80, channels: 3, background: "#0080aa" } })
         .png().toBuffer();
