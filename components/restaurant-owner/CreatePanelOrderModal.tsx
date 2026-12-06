@@ -803,7 +803,7 @@ export default function CreatePanelOrderModal({
                     <section
                         className={`${
                             mobileView === "menu" ? "flex" : "hidden"
-                        } min-h-0 flex-col bg-white lg:flex lg:border-r lg:border-gray-100`}
+                        } min-h-0 flex-col bg-[var(--panel-card-canvas,#f5f5f5)] lg:flex lg:border-r lg:border-gray-100`}
                     >
                         <div className="shrink-0 px-4 pb-3 pt-4 md:px-6">
                             <div className="mb-3 hidden items-center justify-between gap-3 lg:flex">
@@ -847,7 +847,7 @@ export default function CreatePanelOrderModal({
                                 <div className="space-y-7">
                                     {visibleMenuCategories.map(({ category, items }) => (
                                         <div key={category.id}>
-                                            <h4 className="sticky top-0 z-10 mb-2 bg-white/95 py-2 text-sm panel-type-sm font-bold panel-weight-medium uppercase tracking-wide text-gray-500 panel-text-secondary backdrop-blur-sm">
+                                            <h4 className="sticky top-0 z-10 mb-2 bg-[var(--panel-card-canvas,#f5f5f5)] py-2 text-sm panel-type-sm font-bold panel-weight-medium uppercase tracking-wide text-gray-500 panel-text-secondary backdrop-blur-sm">
                                                 {category.name}
                                             </h4>
 
@@ -926,7 +926,7 @@ export default function CreatePanelOrderModal({
                     <section
                         className={`${
                             mobileView === "order" ? "flex" : "hidden"
-                        } min-h-0 flex-col bg-gray-50/50 lg:flex`}
+                        } min-h-0 flex-col bg-[var(--panel-card-canvas,#f5f5f5)] lg:flex`}
                     >
                         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
                             <Card className="mb-5 !p-4 !shadow-none">
