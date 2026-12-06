@@ -763,7 +763,7 @@ export default function CreatePanelOrderModal({
                     <div className="flex min-h-9 items-center justify-center px-10 text-center md:min-h-10 md:justify-start md:px-0 md:text-left">
                         <div>
                             <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary max-md:!pr-0 md:text-2xl">
-                                {editingOrder ? "Editar Pedido" : "Adicionar Pedido"}
+                                {fixedTableId ? (fixedTable?.name ?? selectedTable?.name ?? "Mesa") : editingOrder ? "Editar Pedido" : "Adicionar Pedido"}
                             </h2>
                             {editingOrder && <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                 Atualize os produtos e dados do pedido.
@@ -944,21 +944,23 @@ export default function CreatePanelOrderModal({
                                             )}
                                         </div>
 
-                                        <div className="relative w-full">
-                                                <Dropdown
-                                                    label="Destino do pedido" value={selectedTableId}
-                                                    onChange={(e) => setSelectedTableId(e.target.value)}
-                                                    disabled={isOnlinePayment || Boolean(fixedTableId)}
-                                                >
-                                                    <option value="balcao">Balcão</option>
-                                                    <option value="">{editingOrder && originalDeliveryType === "retirada" ? "Retirada" : "Entrega"}</option>
-                                                    {tables.map((table) => (
-                                                        <option key={table.id} value={table.id}>
-                                                            {table.name}
-                                                        </option>
-                                                    ))}
-                                                </Dropdown>
-                                        </div>
+                                        {!fixedTableId && (
+                                            <div className="relative w-full">
+                                                    <Dropdown
+                                                        label="Destino do pedido" value={selectedTableId}
+                                                        onChange={(e) => setSelectedTableId(e.target.value)}
+                                                        disabled={isOnlinePayment || Boolean(fixedTableId)}
+                                                    >
+                                                        <option value="balcao">Balcão</option>
+                                                        <option value="">{editingOrder && originalDeliveryType === "retirada" ? "Retirada" : "Entrega"}</option>
+                                                        {tables.map((table) => (
+                                                            <option key={table.id} value={table.id}>
+                                                                {table.name}
+                                                            </option>
+                                                        ))}
+                                                    </Dropdown>
+                                            </div>
+                                        )}
 
                                         {!selectedTable && (
                                             <>
