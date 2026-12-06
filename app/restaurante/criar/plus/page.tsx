@@ -128,7 +128,7 @@ export default function OnboardingPlusPage() {
         {eligible && restaurant ? (
             <section className="overflow-hidden rounded-[10px] border border-[#f3d7c7] bg-white motion-safe:animate-[fadeUp_0.4s_ease-out]">
                 <IaPlusSalesHero compact shortHeadline action={
-                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 max-[360px]:mt-3 max-[360px]:gap-y-2 md:mt-5 md:gap-x-4 md:rounded-[10px] md:border md:border-[#f3d7c7] md:bg-white/75 md:p-4 md:justify-between">
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 max-[360px]:mt-3 max-[360px]:gap-y-2 md:mt-5 md:gap-x-8">
                         <div className="min-w-0">
                             <p className="flex items-baseline gap-1.5 md:leading-none">
                                 <strong className="!text-[26px] font-bold tracking-tight text-gray-900 panel-text-primary">{IA_PLUS_PRICE_LABEL}</strong>
