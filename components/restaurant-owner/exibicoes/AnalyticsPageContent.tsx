@@ -43,9 +43,9 @@ export default function AnalyticsPageContent() {
             </div>
 </PageHeader>
             <AnalyticsDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
-            <section aria-label="Funil e origens de acesso" className="pt-2">
+            <section aria-label="Comportamento dos clientes" className="pt-2">
                 <div className="mb-4">
-                    <h2>Funil e origens de acesso</h2>
+                    <h2>Comportamento dos clientes</h2>
                     <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Acompanhe as etapas até o pedido e descubra de onde vêm os consumidores.</p>
                 </div>
                 <ConsumerPipelineDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
