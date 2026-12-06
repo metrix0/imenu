@@ -238,7 +238,7 @@
 .paywallBenefits { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
 .paywallBenefits li { display: flex; align-items: center; gap: 9px; font-size: 13px; line-height: 1.4; }
 .paywallBenefits li svg { flex-shrink: 0; color: #c43700; }
-.paywallAction { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--panel-border); }
+.paywallAction { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; }
 .paywallPrice { display: flex; align-items: baseline; gap: 5px; }
 .paywallPrice strong { font-size: 26px; line-height: 1.1; }
 .paywallPrice > span { font-size: 12px; color: var(--panel-muted); }
