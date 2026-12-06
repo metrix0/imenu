@@ -193,7 +193,7 @@ function MetricCard({
     featured?: boolean;
 }) {
     return (
-        <Card className={`min-w-0 !p-3 sm:!p-4 ${featured ? "!border-[#f3d7c7] !shadow-none border-t-[3px]! border-t-[#f14400]! bg-[linear-gradient(120deg,#fff1ea,#fffaf7)]" : ""}`}>
+        <Card className={`min-w-0 !p-3 sm:!p-4 ${featured ? "!border-[#f3d7c7] !shadow-none bg-[linear-gradient(120deg,#fff1ea,#fffaf7)]" : ""}`}>
             <div className="flex items-center gap-2">
                 {icon && <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]"><PanelIcon icon={icon} aria-hidden="true" /></span>}
                 <p className="text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary">{label}</p>
@@ -835,7 +835,6 @@ export default function AnalyticsDashboard({
             }`}
         >
             <section aria-label="Visão geral de vendas" className="space-y-4">
-                <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">Visão geral</h2>
                 <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                     <MetricCard featured icon={Wallet} label="Faturamento" value={formatCurrency(data.summary.revenueCents)} helper="Pedidos concluídos" />
                     <MetricCard icon={ShoppingBag} label="Pedidos concluídos" value={data.summary.completedOrders.toLocaleString("pt-BR")} helper={`${data.summary.createdOrders.toLocaleString("pt-BR")} criados no período`} />
