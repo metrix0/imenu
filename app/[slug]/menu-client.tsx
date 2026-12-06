@@ -1132,7 +1132,7 @@ export default function MenuClientPage({
             )}
 
             {!readOnly && restaurant.preorder_only !== true && availabilityChecked && (!isRestaurantOpen || closedForToday) && (
-                <WarningBox icon={icons.faClock} className="mt-10 mx-5 md:mx-48 2xl:mx-80 max-md:items-start [&>svg]:shrink-0 max-md:[&>svg]:mt-2">
+                <WarningBox icon={icons.faClock} className="mt-10 mx-5 md:mx-48 2xl:mx-80 md:[&>span>svg]:shrink-0">
                     {closedForToday && (
                         <>
                             Hoje o restaurante está fechado no horário comum de funcionamento, devido à possíveis feriados ou eventos especiais.
