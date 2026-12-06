@@ -120,23 +120,23 @@ export default function OnboardingPlusPage() {
 
     if (loading) return <main className="flex min-h-[50vh] items-center justify-center"><Loader /></main>;
 
-    return <main ref={exposureRef} className="mx-auto w-full max-w-5xl px-4 pb-32 pt-3 sm:px-6 sm:pt-5">
+    return <main ref={exposureRef} className="mx-auto w-full max-w-6xl px-4 pb-32 pt-3 sm:px-6 sm:pt-5">
         <header className="mb-4 max-[360px]:mb-2 sm:mb-5">
             <p className="mb-1 text-xs panel-type-xs font-medium uppercase tracking-[0.12em] text-brand panel-accent">iMenu Plus · Opcional</p>
             <h1 className="text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary max-[360px]:!text-xl max-[360px]:!leading-6">Seu cardápio está pronto!</h1>
         </header>
         {eligible && restaurant ? (
-            <section className="overflow-hidden rounded-[10px] border border-[#f3d7c7] bg-white">
-                <IaPlusSalesHero compact action={
-                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 max-[360px]:mt-3 max-[360px]:gap-y-2">
+            <section className="overflow-hidden rounded-[10px] border border-[#f3d7c7] bg-white motion-safe:animate-[fadeUp_0.4s_ease-out]">
+                <IaPlusSalesHero compact shortHeadline action={
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 max-[360px]:mt-3 max-[360px]:gap-y-2 md:mt-5 md:gap-x-4 md:rounded-[10px] md:border md:border-[#f3d7c7] md:bg-white/75 md:p-4 md:justify-between">
                         <div className="min-w-0">
-                            <p className="flex items-baseline gap-1.5">
+                            <p className="flex items-baseline gap-1.5 md:leading-none">
                                 <strong className="!text-[26px] font-bold tracking-tight text-gray-900 panel-text-primary">{IA_PLUS_PRICE_LABEL}</strong>
                                 <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">/mês</span>
                             </p>
-                            <p className="text-[11px] leading-4 text-gray-500 panel-text-secondary">Cartão ou Pix · cancele quando quiser</p>
+                            <p className="text-[11px] leading-4 text-gray-500 panel-text-secondary md:mt-2">Cartão ou Pix · cancele quando quiser</p>
                         </div>
-                        <Button type="button" disabled={saving} onClick={openCheckout} className="w-full max-[360px]:w-auto sm:w-auto" rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Ativar iMenu Plus</Button>
+                        <Button type="button" disabled={saving} onClick={openCheckout} className="w-full max-[360px]:w-auto sm:w-auto md:min-w-48 md:!h-12" rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Ativar iMenu Plus</Button>
                     </div>
                 } />
                 <IaPlusSalesBenefits />

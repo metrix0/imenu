@@ -59,7 +59,7 @@ export function IaPlusLimitMessage({ onCheckout }: {
     </div>
   </article>;
 }
-export function IaPlusSalesHero({ action, children, compact = false }: { action?: ReactNode; children?: ReactNode; compact?: boolean }) {
+export function IaPlusSalesHero({ action, children, compact = false, shortHeadline = false }: { action?: ReactNode; children?: ReactNode; compact?: boolean; shortHeadline?: boolean }) {
   return (
     <header className={`border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] px-5 pb-5 pt-7 sm:px-8 sm:py-6 ${compact ? "max-[360px]:!px-3 max-[360px]:!pt-4 max-[360px]:!pb-4" : ""}`}>
       <div className="grid items-center gap-5 md:grid-cols-[minmax(0,1fr)_265px] lg:grid-cols-[minmax(0,1fr)_310px]">
@@ -68,13 +68,13 @@ export function IaPlusSalesHero({ action, children, compact = false }: { action?
             <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="144px" className="object-contain object-left" />
           </div>
           <h2 className="mt-4 max-w-xl !text-[25px] font-bold !leading-[1.2] tracking-tight text-gray-900 panel-text-primary sm:!text-[32px]">
-            Restaurantes iMenu Plus vendem<span className="hidden sm:inline">, em média,</span>{" "}<strong className="font-bold text-[#c43700]"><span className="max-sm:whitespace-nowrap">3 vezes</span> mais</strong>.
+            Restaurantes iMenu Plus vendem{!shortHeadline && <span className="hidden sm:inline">, em média,</span>}{" "}<strong className="font-bold text-[#c43700]"><span className={shortHeadline ? "whitespace-nowrap" : "max-sm:whitespace-nowrap"}>3 vezes</span> mais</strong>.
           </h2>
           <p className="mt-3 max-w-xl text-sm panel-type-sm leading-6 text-gray-700 panel-text-secondary">
             Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações e inteligência artificial.
           </p>
           <p className="mt-3 max-w-xl text-[11px] leading-[1.5] text-gray-500 panel-text-secondary">
-            Comparação<span className="sm:hidden"> de médias</span> baseada em dados reais do iMenu.
+            Comparação<span className={shortHeadline ? undefined : "sm:hidden"}> de médias</span> baseada em dados reais do iMenu.
           </p>
           {action}
         </div>
