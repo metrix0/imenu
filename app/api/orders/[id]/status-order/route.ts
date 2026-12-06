@@ -1,4 +1,5 @@
 // app/api/orders/[id]/status-order/route.ts
+import { getStaffRestaurant, assertStaffCompletion } from "@/lib/auth/staffAccess";
 import { after, NextResponse } from "next/server";
 import { MercadoPagoConfig, PaymentRefund } from "mercadopago";
 
@@ -83,7 +84,8 @@ export async function PATCH(
 ) {
     try {
         const { id } = await context.params;
-        const user = await getAuthenticatedUser(request);
+        const staff = await getStaffRestaurant(request);
+        const user = staff ? null : await getAuthenticatedUser(request);
         const body = await request.json();
         const status = String(body?.status || "");
 
@@ -110,6 +112,7 @@ export async function PATCH(
                             payment_ref,
                             created_at,
                             is_delivery,
+                            table_id,
                             EXISTS (SELECT 1 FROM delivery_imported_orders i WHERE i.order_id=orders.id) AS is_imported
                         FROM orders
                         WHERE id = $1
@@ -124,12 +127,14 @@ export async function PATCH(
                 throw new OrderStatusError("Order not found", 404);
             }
 
-            const ownerResult = await client.query(
-                "SELECT id FROM public.restaurants WHERE id = $1 AND user_id = $2 LIMIT 1",
-                [order.restaurant_id, user.id]
-            );
-            if (!ownerResult.rows[0]) {
-                throw new OrderStatusError("Acesso negado.", 403);
+            if (staff) {
+                assertStaffCompletion(staff, order, status);
+            } else {
+                const ownerResult = await client.query(
+                    "SELECT id FROM public.restaurants WHERE id = $1 AND user_id = $2 LIMIT 1",
+                    [order.restaurant_id, user!.id]
+                );
+                if (!ownerResult.rows[0]) throw new OrderStatusError("Acesso negado.", 403);
             }
 
             if (order.is_imported) {

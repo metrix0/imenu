@@ -18,6 +18,7 @@ export function getPosthog(): Promise<PosthogClient | null> {
                 api_host: url,
                 autocapture: false,
                 before_send: (event) => {
+                    if (typeof window !== "undefined" && ["/motoboy", "/garcom"].includes(window.location.pathname)) return null;
                     if (
                         typeof window !== "undefined" &&
                         window.location.pathname.startsWith("/painel")

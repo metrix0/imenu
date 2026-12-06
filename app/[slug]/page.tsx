@@ -295,7 +295,7 @@ export default async function Page({
       .maybeSingle(),
     supabase
       .from("categories")
-      .select("id, name, position, availability_schedule")
+      .select("id, name, position, availability_schedule, is_paused")
       .eq("restaurant_id", restaurant.id)
       .order("position", { ascending: true }),
     catalogItems,
@@ -313,13 +313,14 @@ export default async function Page({
   const tracking = trackingResult.data;
   const metaPixelId = tracking?.is_enabled ? cleanMetaPixelId(tracking.meta_pixel_id) : null;
   const categories: Category[] = categoriesResult.data || [];
+  const pausedCategoryIds = new Set(categories.filter(category => category.is_paused).map(category => category.id));
   const promotions = promotionsResult.data;
   const loyaltyProgramActive =
     !tableOrder && loyaltyProgram?.active === true;
 
   const darkMenuActive = restaurantData.dark_menu_enabled === true && plusActive === true;
   let allItems: Item[] = itemsRaw
-    .filter((item: any) => item.is_available === true && (readOnly || isItemAvailableForChannel(item, tableOrder ? "mesa" : "entrega")))
+    .filter((item: any) => item.is_available === true && !pausedCategoryIds.has(item.category_id) && (readOnly || isItemAvailableForChannel(item, tableOrder ? "mesa" : "entrega")))
     .map((item: any) => ({
       ...item,
       image_public_url: getMenuItemImageUrl(supabase, item.image_path),

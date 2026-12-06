@@ -1,4 +1,5 @@
 import { confirmedWhatsAppOrder, finishWhatsAppOrder, lockWhatsAppOrder, WhatsAppOrderError } from "@/lib/services/whatsappOrderDraft";
+import { getStaffRestaurant, assertStaffRestaurant } from "@/lib/auth/staffAccess";
 import { loadWhatsAppCheckoutRestaurant, quoteWhatsAppOrder } from "@/lib/services/whatsappOrderPricing";
 import { LEGACY_CARD_METHOD, isCardAtDeliveryMethod, isCheckoutCardMethodEnabled, isPhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
@@ -317,7 +318,13 @@ export async function POST(request: Request) {
             throw new OrderRequestError("Informe seu nome.");
         }
 
-        if (panel_order === true || isCounterOrder) {
+        const staff = await getStaffRestaurant(request);
+        if (staff) {
+            assertStaffRestaurant(staff, restaurantId);
+            if (panel_order !== true || is_delivery !== "mesa" || !table_id) {
+                throw new RestaurantOwnerAuthError("Acesso negado.", 403);
+            }
+        } else if (panel_order === true || isCounterOrder) {
             await requireRestaurantOwner(request, restaurantId);
         }
         if (isCounterOrder) {
@@ -381,7 +388,8 @@ export async function POST(request: Request) {
                             available_for_delivery,
                             available_for_salao,
                             availability_schedule,
-                            (SELECT availability_schedule FROM categories WHERE id = items.category_id) AS category_schedule
+                            (SELECT availability_schedule FROM categories WHERE id = items.category_id) AS category_schedule,
+                            (SELECT is_paused FROM categories WHERE id = items.category_id) AS category_paused
                         FROM items
                         WHERE id = $1
                         LIMIT 1
@@ -425,7 +433,7 @@ export async function POST(request: Request) {
 
                 if (panel_order !== true) assertItemSchedule(databaseItem, availabilityTime);
 
-                if (databaseItem.is_available === false) {
+                if (databaseItem.is_available === false || databaseItem.category_paused === true) {
                     throw new OrderRequestError(
                         `${databaseItem.name} não está disponível.`,
                         409
@@ -901,7 +909,8 @@ export async function POST(request: Request) {
                                         available_for_delivery,
                                         available_for_salao,
                                         availability_schedule,
-                                        (SELECT availability_schedule FROM categories WHERE id = items.category_id) AS category_schedule
+                                        (SELECT availability_schedule FROM categories WHERE id = items.category_id) AS category_schedule,
+                            (SELECT is_paused FROM categories WHERE id = items.category_id) AS category_paused
                                     FROM items
                                     WHERE id = $1
                                     FOR UPDATE
@@ -957,7 +966,7 @@ export async function POST(request: Request) {
 
                         if (
                             databaseItem.is_available ===
-                            false
+                            false || databaseItem.category_paused === true
                         ) {
                             throw new OrderRequestError(
                                 `${databaseItem.name} não está disponível.`

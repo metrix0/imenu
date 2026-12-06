@@ -14,7 +14,7 @@ export async function loadPizzaCatalog(client: Pick<PoolClient, "query">, restau
                 FROM item_subcategories sc WHERE sc.item_id = i.id
             ) g), '[]'::jsonb) AS subcategories
         FROM items i JOIN categories c ON c.id = i.category_id AND c.restaurant_id = i.restaurant_id
-        WHERE i.restaurant_id = $1 AND i.category_id = ANY($2::uuid[]) AND i.is_available = true
+        WHERE i.restaurant_id = $1 AND i.category_id = ANY($2::uuid[]) AND i.is_available = true AND NOT c.is_paused
             AND (i.stock_enabled = false OR i.stock_enabled IS NULL OR i.stock_quantity > 0)
         ORDER BY c.position, i.position, i.id`, [restaurantId, settings.category_ids]);
     return rows;

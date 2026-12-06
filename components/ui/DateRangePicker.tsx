@@ -31,11 +31,11 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
             return () => { cancelAnimationFrame(frame); cancelAnimationFrame(secondFrame); };
         }
         setPopupActive(false);
-        const timer = window.setTimeout(() => setMounted(false), 180);
+        const timer = window.setTimeout(() => setMounted(false), 280);
         return () => window.clearTimeout(timer);
     }, [open]);
     useEffect(() => {
-        if (!mounted) return;
+        if (!mounted || !open) return;
         const locate = () => {
             const rect = trigger.current?.getBoundingClientRect(); if (!rect) return;
             const width = Math.min(window.innerWidth >= 768 ? 320 : 360, window.innerWidth - 24);
@@ -79,7 +79,8 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
                 <PanelIcon icon={ChevronDown} iconSize={16} className={`shrink-0 text-gray-500 panel-text-secondary transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
             </>}
         </button>
-        {mounted && createPortal(<div ref={popup} style={{ ...position, animation: "none", scrollbarWidth: "none", transformOrigin: "top", transition: "opacity 180ms cubic-bezier(0.4, 0, 0.2, 1), transform 180ms cubic-bezier(0.4, 0, 0.2, 1)" }} className={`panel-essencial panel-date-picker [&::-webkit-scrollbar]:hidden ${popupActive ? "scale-100 opacity-100" : "pointer-events-none scale-[0.985] opacity-0"}`} role="dialog" aria-label="Escolher período" aria-hidden={!open} inert={!open}
+        {mounted && createPortal(<div ref={popup} style={{ ...position, animation: "none", scrollbarWidth: "none", transformOrigin: "top", transition: open ? "opacity 180ms cubic-bezier(0.4, 0, 0.2, 1), scale 180ms cubic-bezier(0.4, 0, 0.2, 1)" : "opacity 180ms ease-out, scale 180ms ease-out" }} className={`panel-essencial panel-date-picker [&::-webkit-scrollbar]:hidden ${open && popupActive ? "scale-100 opacity-100" : "pointer-events-none scale-[0.985] opacity-0"}`} role="dialog" aria-label="Escolher período" aria-hidden={!open} inert={!open}
+            onTransitionEnd={event => { if (!open && event.target === event.currentTarget && event.propertyName === "opacity") setMounted(false); }}
             onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}>
             {popupPresets.length > 0 && <div className="grid grid-cols-2 gap-2 border-b border-gray-200 panel-border-standard p-4 md:p-3">
                 {popupPresets.map(preset => <button key={preset.label} type="button" className="rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard px-3 py-2 md:py-1.5 text-left text-sm panel-type-sm hover:bg-gray-50" onClick={() => apply(preset.getRange())}>{preset.label}</button>)}

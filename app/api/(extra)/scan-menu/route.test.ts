@@ -163,7 +163,7 @@ it("retries a hydrated public menu with OpenAI when Gemini returns HTTP 503", as
                     name: "menu_scan",
                     strict: true,
                     schema: expect.objectContaining({
-                        required: ["items", "categories", "single_product_photo"],
+                        required: ["items", "categories"],
                         additionalProperties: false,
                     }),
                 },
@@ -267,9 +267,13 @@ it("sends wrapped menu photos as the original high-detail JPEG and keeps other i
     expect(response.status).toBe(200);
     expect(rangeFetch.mock.calls.map(([input]) => input)).toEqual([photoUrl, photoUrl, pdfUrl]);
     expect(mockOpenAiCreate.mock.calls[0][0].input[1].content.slice(1)).toEqual([
+        { type: "input_text", text: "Arquivo 1:" },
         { type: "input_image", image_url: `data:image/jpeg;base64,${jpeg.toString("base64")}`, detail: "high" },
+        { type: "input_text", text: "Arquivo 2:" },
         { type: "input_file", file_url: pdfUrl },
+        { type: "input_text", text: "Arquivo 3:" },
         { type: "input_file", file_url: external },
+        { type: "input_text", text: "Arquivo 4:" },
         { type: "input_image", image_url: direct, detail: "high" },
     ]);
 });
@@ -277,8 +281,7 @@ it("sends wrapped menu photos as the original high-detail JPEG and keeps other i
 it.each(["gemini", "openai"])("imports a standalone product photo with %s", async (provider) => {
     setExistingItems(0);
     const output = {
-        single_product_photo: true,
-        items: [{ name: "Hambúrguer", price_cents: null, category_name: "Lanches" }],
+        items: [{ name: "Hambúrguer", price_cents: null, category_name: "Lanches", product_photo_source_index: 1 }],
         categories: [{ name: "Lanches" }],
     };
     const providerFetch = jest.spyOn(global, "fetch");
@@ -300,12 +303,13 @@ it.each(["gemini", "openai"])("imports a standalone product photo with %s", asyn
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
         single_product_photo: true,
-        items: [{ name: "Hambúrguer", price_cents: null }],
+        items: [{ name: "Hambúrguer", price_cents: null, product_photo: true }],
     });
     const providerRequest = provider === "gemini"
         ? String(providerFetch.mock.calls[3][1]?.body)
         : JSON.stringify(mockOpenAiCreate.mock.calls[0][0]);
-    expect(providerRequest).toContain("single_product_photo=true");
+    expect(providerRequest).toContain("product_photo_source_index");
+    expect(providerRequest).toContain("Arquivo 1:");
 });
 
 it.each(["image/jpeg", "application/pdf"])("attaches a confirmed single product's owned %s", async mimeType => {
@@ -322,8 +326,7 @@ it.each(["image/jpeg", "application/pdf"])("attaches a confirmed single product'
     const imagePath = "menu-images/restaurant-1/photo.webp";
     (importScannedProductPhoto as jest.Mock).mockResolvedValue(imagePath);
     mockOpenAiCreate.mockResolvedValue({ output_text: JSON.stringify({
-        single_product_photo: true,
-        items: [{ name: "Hambúrguer", price_cents: null, category_name: "Lanches" }],
+        items: [{ name: "Hambúrguer", price_cents: null, category_name: "Lanches", product_photo_source_index: 1 }],
         categories: [{ name: "Lanches" }],
     }) });
     const response = await POST(new Request(url, {
@@ -336,11 +339,91 @@ it.each(["image/jpeg", "application/pdf"])("attaches a confirmed single product'
     expect(photoFetch).toHaveBeenLastCalledWith(photoUrl, expect.objectContaining({ redirect: "error" }));
 });
 
+it.each([false, true])("attaches each owned product photo to the right item (mixed menu: %s)", async mixed => {
+    setExistingItems(0);
+    const standardQuery = (query as jest.Mock).getMockImplementation()!;
+    (query as jest.Mock).mockImplementation((sql, params) =>
+        sql.includes("FROM unnest") ? Promise.resolve({ rows: Array(mixed ? 3 : 2).fill({ size: "5", etag: null }) }) : standardQuery(sql, params));
+    (requireRestaurantOwner as jest.Mock).mockResolvedValue({ user: { id: "test-owner" } });
+    jest.replaceProperty(process, "env", { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "https://storage.example.test" });
+    const prefix = "https://storage.example.test/storage/v1/object/public/full-menu-images-ai/";
+    const first = prefix + "10000000-1000-1000-1000-100000000000-burger.jpg";
+    const second = prefix + "20000000-2000-2000-2000-200000000000-pizza.pdf";
+    const third = prefix + "30000000-3000-3000-3000-300000000000-menu.jpg";
+    jest.spyOn(global, "fetch").mockImplementation(async (input, init) => {
+        expect(init?.redirect).toBe("error");
+        if (new Headers(init?.headers).has("Range")) return new Response(null, { status: 404 });
+        if (input === first) return new Response("burger", { headers: { "content-type": "image/jpeg" } });
+        if (input === second) return new Response("pizza", { headers: { "content-type": "application/pdf" } });
+        throw new Error("Unexpected attachment fetch");
+    });
+    (importScannedProductPhoto as jest.Mock).mockImplementation(async (_id, bytes) => bytes.toString() + ".webp");
+    mockOpenAiCreate.mockResolvedValue({ output_text: JSON.stringify({
+        items: [
+            { name: "Pizza", product_photo_source_index: 2, price_cents: 9999, description: "Inventada", is_pizza_flavor: true, pizza_sizes: [{ name: "G", price_cents: 9999 }] },
+            ...(mixed ? [{ name: "Suco", product_photo_source_index: null, price_cents: 800 }] : []),
+            { name: "Hambúrguer", product_photo_source_index: 1 },
+        ],
+        categories: [],
+    }) });
+    const response = await POST(new Request(url, {
+        method: "POST", headers: { Authorization: "Bearer test", "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId, urls: mixed ? [first, second, third] : [first, second] }),
+    }));
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result).not.toHaveProperty("single_product_photo");
+    expect(result.items).toHaveLength(mixed ? 3 : 2);
+    expect(result.items[0]).toMatchObject({ name: "Pizza", image_path: "pizza.webp", product_photo: true, price_cents: null, description: null, is_pizza_flavor: false, pizza_sizes: [] });
+    expect(result.items.at(-1)).toMatchObject({ name: "Hambúrguer", image_path: "burger.webp", product_photo: true, price_cents: null });
+    if (mixed) {
+        expect(result.items[1]).toMatchObject({ name: "Suco", price_cents: 800, image_path: null });
+        expect(result.items[1]).not.toHaveProperty("product_photo");
+    }
+    expect(importScannedProductPhoto).toHaveBeenCalledTimes(2);
+    expect(mockOpenAiCreate.mock.calls[0][0].input[1].content).toEqual(expect.arrayContaining([
+        { type: "input_text", text: "Arquivo 1:" },
+        { type: "input_text", text: "Arquivo 2:" },
+    ]));
+});
+
+it("rejects ambiguous or out-of-range photo source claims without dropping menu items", async () => {
+    setExistingItems(0);
+    mockOpenAiCreate.mockResolvedValue({ output_text: JSON.stringify({
+        items: [
+            { name: "A", product_photo_source_index: 1, price_cents: 100 },
+            { name: "B", product_photo_source_index: 1, price_cents: 200 },
+            { name: "C", product_photo_source_index: 2, price_cents: 300 },
+        ],
+        categories: [],
+    }) });
+    const response = await POST(post());
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.items.map((item: { price_cents: number }) => item.price_cents)).toEqual([100, 200, 300]);
+    expect(result.items.every((item: object) => !("product_photo" in item))).toBe(true);
+    expect(importScannedProductPhoto).not.toHaveBeenCalled();
+});
+
+it("does not treat link imports as standalone product photos", async () => {
+    setExistingItems(0);
+    (readPublicMenuLink as jest.Mock).mockResolvedValue({ text: "Suco R$ 9,00", images: [] });
+    mockOpenAiCreate.mockResolvedValue({ output_text: JSON.stringify({
+        items: [{ name: "Suco", product_photo_source_index: 1, price_cents: 900 }],
+        categories: [],
+    }) });
+    const response = await POST(submitLink());
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.items[0]).toMatchObject({ name: "Suco", price_cents: 900, image_path: null });
+    expect(result.items[0]).not.toHaveProperty("product_photo");
+    expect(importScannedProductPhoto).not.toHaveBeenCalled();
+});
+
 it("keeps a one-item menu on the regular review path", async () => {
     setExistingItems(0);
     mockOpenAiCreate.mockResolvedValue({ output_text: JSON.stringify({
-        single_product_photo: false,
-        items: [{ name: "Hambúrguer", price_cents: 1600, category_name: "Lanches" }],
+        items: [{ name: "Hambúrguer", price_cents: 1600, category_name: "Lanches", product_photo_source_index: null }],
         categories: [{ name: "Lanches" }],
     }) });
 

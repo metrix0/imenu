@@ -1,5 +1,5 @@
-import { DELETE } from "./route";
-import { withTransaction } from "@/lib/database/sql";
+import { DELETE, GET } from "./route";
+import { query, withTransaction } from "@/lib/database/sql";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
 jest.mock("@/lib/auth/restaurantOwner", () => ({
@@ -46,6 +46,20 @@ beforeEach(() => {
     jest.clearAllMocks();
     dbQuery = jest.fn().mockResolvedValue({ rows: [], rowCount: 1 });
     (withTransaction as jest.Mock).mockImplementation(async (callback) => callback({ query: dbQuery }));
+});
+
+it("returns the stored quantity of each order complement", async () => {
+    const subitem = { id: "sub-1", order_item_id: "item-1", subitem_name: "Maionese", quantity: 5, price_cents: 100 };
+    (query as jest.Mock)
+        .mockResolvedValueOnce({ rows: [{ id: orderId }] })
+        .mockResolvedValueOnce({ rows: [{ id: "item-1" }] })
+        .mockResolvedValueOnce({ rows: [subitem] });
+
+    const response = await GET(new Request(`https://preview.imenuapp.com.br/api/orders/${orderId}`), { params: Promise.resolve({ id: orderId }) });
+
+    expect(response.status).toBe(200);
+    expect((query as jest.Mock).mock.calls[2][0]).toContain("ois.quantity");
+    expect((await response.json()).items[0].subitems).toEqual([subitem]);
 });
 
 it.each([null, "pending", "processing", "failed", "cancelled"])(

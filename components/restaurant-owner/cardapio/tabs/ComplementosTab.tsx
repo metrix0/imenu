@@ -4,7 +4,9 @@ import ScrollLoading from "@/components/ui/ScrollLoading";
 import { useEffect, useState } from "react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
+import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Input from "@/components/ui/Input";
 import ListLoader from "@/components/ui/ListLoader";
@@ -402,53 +404,56 @@ export default function ComplementosTab({
                     );
 
                     return (
-                        <div
+                        <Card
                             key={group.id}
-                            className="flex flex-col justify-between rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4 shadow-sm panel-surface-shadow transition-colors hover:border-brand/30 sm:flex-row sm:items-center 2xl:p-6"
+                            className="flex flex-col justify-between !p-4 transition-colors hover:border-brand/30 sm:flex-row sm:items-center 2xl:!p-6"
                         >
-                            <div className="mb-3 min-w-0 sm:mb-0 sm:pr-6">
+                            <div className="mb-3 min-w-0 flex-1 sm:mb-0 sm:pr-6">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <h4 className="text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                         {group.name}
                                     </h4>
                                     {productsCount > 1 && (
-                                        <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs panel-type-xs font-semibold panel-weight-medium text-brand panel-accent 2xl:text-sm">
+                                        <Badge variant="brand">
                                             {productsCount} produtos
-                                        </span>
+                                        </Badge>
                                     )}
                                 </div>
 
-                                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm panel-type-sm text-gray-500 panel-text-secondary 2xl:mt-2 2xl:text-base">
-                                    <span className="rounded bg-gray-100 panel-bg-soft px-2 py-0.5 text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary 2xl:text-sm">
+                                <div className="mt-1 flex min-w-0 items-center gap-2 text-sm panel-type-sm text-gray-500 panel-text-secondary 2xl:mt-2 2xl:text-base">
+                                    <Badge variant="neutral">
                                         {group.min_select > 0
                                             ? "Obrigatório"
                                             : "Opcional"}
-                                    </span>
-                                    <span>•</span>
-                                    <span>
+                                    </Badge>
+                                    <span className="shrink-0">•</span>
+                                    <span className="shrink-0 whitespace-nowrap">
                                         {group.options.length}{" "}
                                         {group.options.length === 1
                                             ? "opção"
                                             : "opções"}
                                     </span>
-                                    <span>•</span>
+                                    <span className="shrink-0">•</span>
                                     <span
-                                        className="min-w-0 truncate"
+                                        className="flex min-w-0 flex-1 items-center gap-1"
                                         title={group.itemNames.join(", ")}
                                     >
                                         <PanelIcon
                                             icon={LucideUtensils}
-                                            className="mr-1 text-xs panel-type-xs 2xl:text-base"
+                                            className="shrink-0"
+                                            iconSize={14}
                                         />
-                                        {productsPreview}
-                                        {remainingProducts > 0
-                                            ? ` +${remainingProducts}`
-                                            : ""}
+                                        <span className="min-w-0 truncate">
+                                            {productsPreview}
+                                            {remainingProducts > 0
+                                                ? ` +${remainingProducts}`
+                                                : ""}
+                                        </span>
                                     </span>
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-2 self-end sm:self-auto 2xl:gap-4">
+                            <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto 2xl:gap-4">
                                 <Button
                                     variant="secondary"
                                     onClick={() => setGroupToEdit(group)}
@@ -468,7 +473,7 @@ export default function ComplementosTab({
                                     <PanelIcon icon={LucideTrash2} className="h-4 w-4" />
                                 </button>
                             </div>
-                        </div>
+                        </Card>
                     );
                 })}</ScrollLoading>
 

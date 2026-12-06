@@ -5,6 +5,7 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { supabase } from "@/lib/database/supabaseClient";
 import Tooltip from "@/components/ui/Tooltip";
+import Badge from "@/components/ui/Badge";
 import MenuItemRow, { MenuItemType } from "./MenuItemRow";
 import AvailabilityScheduleLabel from "./AvailabilityScheduleLabel";
 import type { Category } from "@/lib/types/types";
@@ -258,7 +259,7 @@ export default function CategorySection({
             <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 md:flex md:flex-wrap md:justify-between">
                 <div className="flex min-w-0 items-center gap-3">
                     {dragHandle && (
-                        <div className="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 p-1">
+                        <div className="flex shrink-0 items-center justify-center cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 p-1">
                             {dragHandle}
                         </div>
                     )}
@@ -267,6 +268,11 @@ export default function CategorySection({
                         <Tooltip text="A primeira categoria é destacada no cardápio." position="right" parentClassName="!flex shrink-0 items-center" showOnClick>
                             <PanelIcon icon={LucideStar} className="text-brand panel-accent text-sm panel-type-sm cursor-help" />
                         </Tooltip>
+                    )}
+                    {category.is_paused && (
+                        <button type="button" onClick={onEditCategory} aria-label="Pausada — editar categoria" className="inline-flex shrink-0 cursor-pointer rounded-full">
+                            <Badge variant="danger" className="cursor-pointer">Pausada</Badge>
+                        </button>
                     )}
                 </div>
 
@@ -292,6 +298,7 @@ export default function CategorySection({
                     >
                         <MenuItemRow
                             item={item}
+                            categoryPaused={category.is_paused}
                             onSave={handleUpdateItem}
                             onSettingsUpdated={(updatedItem) => {
                                 const nextItems = localItemsRef.current.map(current => current.id === updatedItem.id
@@ -329,6 +336,7 @@ export default function CategorySection({
                     <MenuItemRow
                         item={{ id: "new", name: "", price_cents: 0, is_available: true, category_id: category.id }}
                         isNew={true}
+                        categoryPaused={category.is_paused}
                         onSave={handleCreateItem}
                         onCancel={() => setIsCreating(false)}
                     />

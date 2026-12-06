@@ -142,11 +142,11 @@ test("unused shares flow to a busy enabled mode without exceeding the shared 10"
     phone: `551999999${String(1000 + index)}`,
     name: "Cliente",
     identity: `habit-${index}`,
-    dates: [
+    purchases: [
       "2026-10-02T23:00:00Z",
       "2026-10-09T23:00:00Z",
       "2026-10-16T23:00:00Z",
-    ],
+    ].map(created_at => ({ created_at })),
   }));
   // Habit candidates depend on the clock; fake only their due calculation
   // through a stable Friday evening test clock.

@@ -90,8 +90,8 @@ type ScanRequest = {
 
 type ParsedMenu = {
     restaurant_name?: string | null;
-    single_product_photo: boolean;
     items: Array<{
+        product_photo_source_index: number | null;
         name: string;
         description: string | null;
         price_cents: number | null;
@@ -155,23 +155,25 @@ const PIZZA_SCAN_INSTRUCTIONS = [
     "Para outros produtos, is_pizza_flavor=false e os dois arrays devem ser vazios.",
 ].join("\n- ");
 
-const SINGLE_PRODUCT_PHOTO_INSTRUCTIONS = [
-    "Se o material enviado for apenas uma imagem de um único produto alimentício (ou um PDF contendo apenas essa imagem), sem uma lista ou descrição de cardápio, retorne exatamente um item e marque single_product_photo=true.",
-    "Nesse caso, use um nome em português baseado no que pode ser reconhecido visualmente, infira a categoria e use null para descrição e preço ausentes. Use is_pizza_flavor=false e deixe pizza_sizes e pizza_crusts vazios.",
-    "Use single_product_photo=false para links, cardápios com um único produto anunciado, imagens decorativas ou com vários produtos e todo outro caso.",
+const PRODUCT_PHOTO_INSTRUCTIONS = [
+    "Avalie cada arquivo enviado de forma independente, mesmo quando houver vários arquivos ou uma mistura de fotos e cardápios.",
+    "Para cada foto avulsa de um único produto alimentício (ou PDF de uma página contendo apenas essa foto), sem lista ou descrição de cardápio, extraia exatamente um item referente àquele arquivo. Não descarte fotos avulsas por haver outros arquivos nem reúna produtos de arquivos diferentes em um só item.",
+    "Para esse item, informe product_photo_source_index com o número do arquivo indicado imediatamente antes da imagem ou PDF (a partir de 1). Use nome descritivo em português, infira a categoria, use null para descrição e preço, is_pizza_flavor=false e arrays de pizza vazios.",
+    "Use product_photo_source_index=null para produtos extraídos de links ou cardápios, inclusive cardápios com apenas um produto anunciado. Não trate imagens decorativas ou fotos com vários produtos como fotos avulsas de um único produto.",
+    "Extraia normalmente todos os produtos dos demais arquivos de cardápio, mesmo quando houver fotos avulsas na mesma solicitação.",
 ].join("\n- ");
 
 const MENU_RESPONSE_SCHEMA = {
     type: "object",
     additionalProperties: false,
     properties: {
-        single_product_photo: { type: "boolean" },
         items: {
             type: "array",
             items: {
                 type: "object",
                 additionalProperties: false,
                 properties: {
+                    product_photo_source_index: { type: ["integer", "null"], minimum: 1, description: "Número do arquivo de foto avulsa de um único produto, ou null para um item de cardápio." },
                     name: {
                         type: "string",
                         description: "Nome exato visível no cardápio ou nome descritivo para uma foto de produto único.",
@@ -201,6 +203,7 @@ const MENU_RESPONSE_SCHEMA = {
                     pizza_crusts: { type: "array", items: PIZZA_OPTION_SCHEMA },
                 },
                 required: [
+                    "product_photo_source_index",
                     "name",
                     "description",
                     "price_cents",
@@ -227,7 +230,7 @@ const MENU_RESPONSE_SCHEMA = {
             },
         },
     },
-    required: ["items", "categories", "single_product_photo"],
+    required: ["items", "categories"],
 } as const;
 
 const RESTAURANT_NAME_INSTRUCTION = "Extraia também restaurant_name: o nome comercial do restaurante explicitamente identificável no título, logotipo, cabeçalho ou identificação da loja no material enviado. Não use nomes de produtos, categorias ou plataformas de cardápio. Se estiver ilegível, ambíguo ou ausente, retorne null; nunca invente.";
@@ -383,7 +386,6 @@ function parseMenuJson(outputText: string): ParsedMenu {
     const restaurantName = typeof candidate.restaurant_name === "string" ? candidate.restaurant_name.trim() : "";
     return {
         restaurant_name: restaurantName && restaurantName.length <= 120 ? restaurantName : null,
-        single_product_photo: candidate.single_product_photo === true,
         categories: candidate.categories
             .filter(
                 (category) =>
@@ -394,6 +396,8 @@ function parseMenuJson(outputText: string): ParsedMenu {
         items: candidate.items
             .filter((item) => item && typeof item.name === "string")
             .map((item) => ({
+                product_photo_source_index: typeof item.product_photo_source_index === "number" && Number.isSafeInteger(item.product_photo_source_index)
+                    ? item.product_photo_source_index : null,
                 name: item.name.trim(),
                 description:
                     typeof item.description === "string"
@@ -672,7 +676,7 @@ Regras:
 - ${PIZZA_SCAN_INSTRUCTIONS}
 - Não combine itens diferentes.
 - Preserve nomes e descrições conforme aparecem no cardápio.
-- ${SINGLE_PRODUCT_PHOTO_INSTRUCTIONS}
+- ${PRODUCT_PHOTO_INSTRUCTIONS}
 ${extractRestaurantName ? RESTAURANT_NAME_INSTRUCTION : ""}
 `,
                         },
@@ -688,12 +692,10 @@ ${extractRestaurantName ? RESTAURANT_NAME_INSTRUCTION : ""}
                                     : "Extraia o cardápio completo dos arquivos enviados.",
                             },
                             ...(existingMenuContext ? [{ text: existingMenuContext }] : []),
-                            ...files.map((file) => ({
-                                file_data: {
-                                    mime_type: file.mimeType,
-                                    file_uri: file.uri,
-                                },
-                            })),
+                            ...files.flatMap((file, index) => [
+                                { text: `Arquivo ${index + 1}:` },
+                                { file_data: { mime_type: file.mimeType, file_uri: file.uri } },
+                            ]),
                         ],
                     },
                 ],
@@ -814,7 +816,8 @@ async function openAiMenuFiles(urls: string[]) {
     const signal = AbortSignal.timeout(5000);
     // Leave room in the image payload limit for the prompt and JSON schema.
     let remainingBase64Chars = 48_000_000;
-    for (const url of urls) {
+    for (const [index, url] of urls.entries()) {
+        files.push({ type: "input_text", text: `Arquivo ${index + 1}:` });
         if (!isPdfUrl(url)) {
             files.push({ type: "input_image", image_url: url, detail: "high" });
             continue;
@@ -868,9 +871,9 @@ Você analisa fotos, capturas e PDFs de cardápios de restaurantes.
 
 Retorne somente um objeto JSON neste formato:
 {
-  "single_product_photo": false,
 ${extractRestaurantName ? '  "restaurant_name": null,\n' : ""}  "items": [
     {
+      "product_photo_source_index": null,
       "name": "string",
       "description": "string ou null",
       "price_cents": 0,
@@ -894,7 +897,7 @@ Regras:
 - Não invente itens que não estejam visíveis no cardápio.
 - image_path deve ser sempre null.
 - ${PIZZA_SCAN_INSTRUCTIONS}
-- ${SINGLE_PRODUCT_PHOTO_INSTRUCTIONS}
+- ${PRODUCT_PHOTO_INSTRUCTIONS}
 ${extractRestaurantName ? RESTAURANT_NAME_INSTRUCTION : ""}
 `,
                     },
@@ -972,7 +975,7 @@ function shouldUseOpenAIFallback(error: unknown): boolean {
     ].some((fragment) => message.includes(fragment));
 }
 
-function buildResponse(parsed: ParsedMenu, restaurantId: string, isSingleFile: boolean, extractRestaurantName = false) {
+function buildResponse(parsed: ParsedMenu, restaurantId: string, extractRestaurantName = false) {
     const categoryNames = new Set(
         parsed.categories.map((category) => category.name)
     );
@@ -990,6 +993,7 @@ function buildResponse(parsed: ParsedMenu, restaurantId: string, isSingleFile: b
         description: item.description,
         price_cents: item.price_cents,
         image_path: item.image_path,
+        ...(item.product_photo_source_index !== null ? { product_photo: true as const } : {}),
         category_name: item.category_name,
         is_pizza_flavor: item.is_pizza_flavor,
         pizza_sizes: item.pizza_sizes,
@@ -999,7 +1003,8 @@ function buildResponse(parsed: ParsedMenu, restaurantId: string, isSingleFile: b
         position: index,
     }));
 
-    const singleProductPhoto = isSingleFile && parsed.single_product_photo && items.length === 1;
+    // Retain the legacy response flag for single-photo clients and cached drafts.
+    const singleProductPhoto = items.length === 1 && items[0].product_photo;
     return {
         items, categories,
         ...(singleProductPhoto ? { single_product_photo: true as const } : {}),
@@ -1007,14 +1012,39 @@ function buildResponse(parsed: ParsedMenu, restaurantId: string, isSingleFile: b
     };
 }
 
-async function attachScannedProductPhoto(
-    result: ReturnType<typeof buildResponse>, restaurantId: string, sourceUrl: string | undefined,
+async function prepareScannedProductPhotos(
+    parsed: ParsedMenu, restaurantId: string, sourceCount: number, ownedSourceUrls: string[],
 ) {
-    const item = result.items[0];
-    if (!result.single_product_photo || !item || item.image_path || !sourceUrl) return;
+    const counts = new Map<number, number>();
+    for (const item of parsed.items) {
+        const index = item.product_photo_source_index;
+        if (index !== null) counts.set(index, (counts.get(index) ?? 0) + 1);
+    }
 
-    const { bytes, mimeType } = await fetchSourceFile(sourceUrl, "error", AbortSignal.timeout(6000));
-    item.image_path = await importScannedProductPhoto(restaurantId, Buffer.from(bytes), mimeType);
+    await Promise.all(parsed.items.map(async item => {
+        const index = item.product_photo_source_index;
+        if (index === null || index < 1 || index > sourceCount || counts.get(index) !== 1) {
+            // Never attach an unrelated file or treat an ambiguous source as a standalone photo.
+            item.product_photo_source_index = null;
+            return;
+        }
+
+        item.description = null;
+        item.price_cents = null;
+        item.is_pizza_flavor = false;
+        item.pizza_sizes = [];
+        item.pizza_crusts = [];
+
+        const sourceUrl = ownedSourceUrls[index - 1];
+        if (!sourceUrl) return;
+        try {
+            const { bytes, mimeType } = await fetchSourceFile(sourceUrl, "error", AbortSignal.timeout(6000));
+            item.image_path = await importScannedProductPhoto(restaurantId, Buffer.from(bytes), mimeType);
+        } catch {
+            // A photo conversion failure must not discard the other products in a mixed scan.
+            console.warn("[SCAN_MENU] Não foi possível preparar uma foto avulsa do produto.");
+        }
+    }));
 }
 
 export async function PATCH(request: Request) {
@@ -1164,7 +1194,7 @@ export async function POST(req: Request) {
         }
 
         let retryFingerprint: string | undefined;
-        let ownedSingleSourceUrl: string | undefined;
+        let ownedSourceUrls: string[] = [];
         const source = diagnostic.source;
         if (source && "files" in source && user?.id && source.files.length === urls.length &&
             urls.every(url => !/[?#]/.test(url))) {
@@ -1172,7 +1202,7 @@ export async function POST(req: Request) {
                 const metadata = await menuScanFileMetadata(user.id, source.files,
                     extractRestaurantName ? JSON.stringify([existingMenuContext ?? "", "restaurant-name-v1"]) : existingMenuContext);
                 source.totalBytes = metadata?.totalBytes;
-                if (metadata && urls.length === 1) ownedSingleSourceUrl = urls[0];
+                if (metadata) ownedSourceUrls = urls;
                 if (attemptId) retryFingerprint = metadata?.fingerprint;
             } catch {
                 console.warn("[SCAN_MENU] Não foi possível identificar os arquivos da importação.");
@@ -1191,7 +1221,8 @@ export async function POST(req: Request) {
 
                     const finished = await waitForMenuScanResult(restaurantId, prior, req.signal);
                     if (finished?.outcome === "success" && finished.result) {
-                        await attachScannedProductPhoto(finished.result, restaurantId, ownedSingleSourceUrl);
+                        // The cached result already contains its prepared images. Do not remap
+                        // source indices: retries may include repeated copies of the same file.
                         if (extractRestaurantName) await saveScannedRestaurantName(restaurantId, finished.result.restaurant_name);
                         if (diagnostic) diagnostic.outcome = "success";
                         return NextResponse.json(finished.result);
@@ -1264,8 +1295,8 @@ export async function POST(req: Request) {
                 console.warn("[SCAN_MENU] Não foi possível preparar as fotos do cardápio.");
             });
         }
-        const result = buildResponse(parsed, restaurantId, !isLinkImport && urls.length === 1, extractRestaurantName);
-        await attachScannedProductPhoto(result, restaurantId, ownedSingleSourceUrl);
+        await prepareScannedProductPhotos(parsed, restaurantId, isLinkImport ? 0 : urls.length, ownedSourceUrls);
+        const result = buildResponse(parsed, restaurantId, extractRestaurantName);
         if (extractRestaurantName) await saveScannedRestaurantName(restaurantId, result.restaurant_name);
         diagnostic.outcome = "success";
         // The interruption event can arrive just after the analysis finishes.

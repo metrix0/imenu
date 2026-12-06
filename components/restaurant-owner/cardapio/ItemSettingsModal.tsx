@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
@@ -99,20 +100,24 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                 <section className="space-y-2">
                     <h3 className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Disponibilidade</h3>
                     <div className="grid gap-2 md:grid-cols-2">
-                        <ConfigurationCard compact
-                            title="Disponível para delivery"
-                            ariaLabel="Disponível para delivery"
-                            checked={availability.available_for_delivery}
-                            onChange={(checked) => updateAvailability({ available_for_delivery: checked })}
-                            className="text-sm panel-type-sm"
-                        />
-                        <ConfigurationCard compact
-                            title="Disponível para salão"
-                            ariaLabel="Disponível para salão"
-                            checked={availability.available_for_salao}
-                            onChange={(checked) => updateAvailability({ available_for_salao: checked })}
-                            className="text-sm panel-type-sm"
-                        />
+                        <Card className="min-w-0 !p-3 !shadow-none">
+                            <ConfigurationCard embedded compact
+                                title="Disponível para delivery"
+                                ariaLabel="Disponível para delivery"
+                                checked={availability.available_for_delivery}
+                                onChange={(checked) => updateAvailability({ available_for_delivery: checked })}
+                                className="text-sm panel-type-sm"
+                            />
+                        </Card>
+                        <Card className="min-w-0 !p-3 !shadow-none">
+                            <ConfigurationCard embedded compact
+                                title="Disponível para salão"
+                                ariaLabel="Disponível para salão"
+                                checked={availability.available_for_salao}
+                                onChange={(checked) => updateAvailability({ available_for_salao: checked })}
+                                className="text-sm panel-type-sm"
+                            />
+                        </Card>
                     </div>
                     <AvailabilityScheduleEditor editor={scheduleEditor} subject="do item" />
                 </section>

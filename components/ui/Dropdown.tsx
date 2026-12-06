@@ -296,13 +296,13 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
     React.useEffect(() => {
         if (open) {
             setMounted(true);
+            setQuery("");
             let secondFrame = 0;
             const frame = requestAnimationFrame(() => { secondFrame = requestAnimationFrame(() => setActive(true)); });
             return () => { cancelAnimationFrame(frame); cancelAnimationFrame(secondFrame); };
         }
         setActive(false);
-        setQuery("");
-        const timer = window.setTimeout(() => setMounted(false), 200);
+        const timer = window.setTimeout(() => setMounted(false), 300);
         return () => window.clearTimeout(timer);
     }, [open]);
     const value = props.value ?? uncontrolledValue;
@@ -415,8 +415,8 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
             aria-haspopup={search ? "dialog" : "listbox"} aria-expanded={open} aria-controls={open ? `${id}-popup` : undefined}
             aria-label={props["aria-label"] || label} aria-labelledby={props["aria-labelledby"]}
             aria-invalid={props["aria-invalid"]} disabled={props.disabled}
-            className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white text-left text-[#1d1d1d] outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:opacity-[.55] ${className}`}
-            style={{ height: 44, minHeight: 44, padding: "10px 12px", fontSize: 14, fontWeight: 400, transition: "border-color 160ms, background-color 160ms" }}
+            className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white text-left text-sm panel-type-sm max-md:text-base text-[#1d1d1d] outline-none disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:opacity-[.55] ${className}`}
+            style={{ height: 44, minHeight: 44, padding: "10px 12px", fontWeight: 400, transition: "border-color 160ms, background-color 160ms" }}
             onClick={() => setOpen(prev => !prev)} onBlur={closeOnBlur}
             onKeyDown={event => {
                 if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
@@ -433,8 +433,9 @@ const PanelDropdown = React.forwardRef<HTMLSelectElement, DropdownProps>(functio
                 style={{ width: 16, height: 16, transition: "transform 180ms ease, rotate 180ms ease" }}
             />
         </button>
-        {mounted && createPortal(<div className={`panel-essencial panel-dropdown-portal z-[1000] overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12] ${search ? "flex flex-col overflow-hidden" : "overflow-y-auto"} ${active ? "scale-100 opacity-100" : "pointer-events-none scale-[0.99] opacity-0"}`} style={{ position: "fixed", transformOrigin: "top", transition: "opacity 200ms cubic-bezier(0.4, 0, 0.2, 1), transform 200ms cubic-bezier(0.4, 0, 0.2, 1)" }}
-            data-state={active ? "open" : "closed"} aria-hidden={!open} inert={!open}
+        {mounted && createPortal(<div className={`panel-essencial panel-dropdown-portal z-[1000] overscroll-contain rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white p-[5px] shadow-[0_6px_20px_#1d1d1d12] ${search ? "flex flex-col overflow-hidden" : "overflow-y-auto"} ${open && active ? "opacity-100" : "pointer-events-none opacity-0"}`} style={{ position: "fixed", transition: open ? "opacity 200ms cubic-bezier(0.4, 0, 0.2, 1)" : "opacity 200ms ease-out" }}
+            data-state={open && active ? "open" : "closed"} aria-hidden={!open} inert={!open}
+            onTransitionEnd={event => { if (!open && event.target === event.currentTarget && event.propertyName === "opacity") setMounted(false); }}
             ref={menuRef} id={`${id}-popup`} role={search ? "dialog" : "listbox"} aria-label={props["aria-label"] || label}
             data-ui="dropdown-menu" onBlur={closeOnBlur} onKeyDown={event => {
                 if (event.key === "Escape") {

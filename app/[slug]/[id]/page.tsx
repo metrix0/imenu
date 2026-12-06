@@ -135,11 +135,6 @@ export default function PedidoPage({
                 console.error("[CART] Failed to clear cart-storage:", error);
             }
 
-            try {
-                document.cookie = `order_page_entered_id_${restaurantId}=${id}; path=/; max-age=${60 * 60 * 5}`;
-            } catch (error) {
-                console.error("[COOKIE] Failed to set order_page_entered cookie:", error);
-            }
         }
     }, [id, restaurantId, restaurantPhone, status]);
 
@@ -437,7 +432,7 @@ export default function PedidoPage({
                                 <ul className="ml-4 mt-2 space-y-1">
                                     {item.subitems.map((subitem: any) => (
                                         <li key={subitem.id} className="text-sm text-gray-600 flex justify-between">
-                                            <span>- {subitem.subitem_name}</span>
+                                            <span>- {subitem.quantity > 1 ? `${subitem.quantity}x ` : ""}{subitem.subitem_name}</span>
                                             <span>{item.pizza ? "Incluído" : `+R$ ${(subitem.price_cents / 100).toFixed(2).replace(".", ",")}`}</span>
                                         </li>
                                     ))}

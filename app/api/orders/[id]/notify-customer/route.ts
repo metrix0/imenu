@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
+import { getStaffRestaurant, isStaffDeliveryOrder } from "@/lib/auth/staffAccess";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
 import { getOrderNotificationContext, sendOrderNotification, OrderNotificationError } from "@/lib/services/whatsappNotification";
 
 async function authorize(request: Request, id: string) {
-    const {rows:[order]} = await query<{restaurant_id:string}>("SELECT restaurant_id FROM orders WHERE id=$1",[id]);
+    const {rows:[order]} = await query<{restaurant_id:string;status:string;is_delivery:string|null}>("SELECT restaurant_id, status, is_delivery FROM orders WHERE id=$1",[id]);
     if (!order) throw new OrderNotificationError("Pedido não encontrado.",404);
-    await requireRestaurantOwner(request,order.restaurant_id);
+    const staff = await getStaffRestaurant(request);
+    if (staff) {
+        if (!isStaffDeliveryOrder(staff, order)) throw new RestaurantOwnerAuthError("Acesso negado.", 403);
+    } else await requireRestaurantOwner(request,order.restaurant_id);
 }
 function failure(error: unknown) {
     if (error instanceof OrderNotificationError || error instanceof RestaurantOwnerAuthError)

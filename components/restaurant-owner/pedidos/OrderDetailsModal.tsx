@@ -1,5 +1,6 @@
 "use client";
 
+import { staffAuthorization, staffRead, type StaffPanel } from "@/lib/auth/staffAccessClient";
 import { cardAtDeliveryLabel, isCardAtDeliveryMethod } from "@/lib/payments/deliveryMethods";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -27,6 +28,8 @@ interface OrderDetailsModalProps {
     onEditOrder?: (order: Order) => void;
     onDeleteOrder?: (order: Order) => void;
     showStatusActions?: boolean;
+    staffToken?: string;
+    staffPanel?: StaffPanel;
 }
 
 type OrderDetail = Omit<Order, "status"> & {
@@ -60,7 +63,7 @@ type OrderDetail = Omit<Order, "status"> & {
     }>;
 };
 
-export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdate, onEditOrder, onDeleteOrder, onCourierError, showStatusActions = false, fiscalSection, mobilePrintAction }: OrderDetailsModalProps) {
+export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdate, onEditOrder, onDeleteOrder, onCourierError, showStatusActions = false, fiscalSection, mobilePrintAction, staffToken, staffPanel }: OrderDetailsModalProps) {
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState(false);
     const [details, setDetails] = useState<OrderDetail | null>(null);
@@ -158,14 +161,16 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
         }, 500);
 
         return () => window.clearTimeout(closeTimer);
-    }, [isOpen, order]);
+    }, [isOpen, order, staffToken, staffPanel]);
 
     const fetchDetails = async () => {
         if (!order) return;
         setIsLoading(true);
         try {
             // Leitura permitida via Client (SELECT)
-            const { data, error } = await supabase
+            const { data, error } = staffToken && staffPanel
+                ? await staffRead(staffToken, staffPanel, "order", { id: order.id })
+                : await supabase
                 .from("orders")
                 .select(`
     *,
@@ -201,11 +206,10 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
         if (!details) return;
         setIsUpdating(true);
         try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session?.access_token) throw new Error("Sessão expirada.");
+            const authorization = await staffAuthorization(staffToken);
             const response = await fetch(`/api/orders/${details.id}/status-order`, {
                 method: "PATCH",
-                headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+                headers: { "Content-Type": "application/json", Authorization: authorization },
                 body: JSON.stringify({ status: newStatus }),
             });
 
@@ -399,7 +403,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                                             <div className="mt-2 space-y-1">
                                                                 {item.order_item_subitems.map((sub) => (
                                                                     <div key={sub.id} className="flex items-start justify-between gap-3">
-                                                                        <span className="text-xs panel-type-xs 2xl:text-sm text-gray-600 panel-text-secondary">• {sub.quantity}x {sub.name}</span>
+                                                                        <span className="text-xs panel-type-xs 2xl:text-sm text-gray-600 panel-text-secondary">• {sub.quantity > 1 ? `${sub.quantity}x ` : ""}{sub.name}</span>
                                                                         <span className="text-xs panel-type-xs 2xl:text-sm text-gray-600 panel-text-secondary whitespace-nowrap">{item.pizza ? "Incluído" : fmtMoney(sub.price_cents * sub.quantity)}</span>
                                                                     </div>
                                                                 ))}

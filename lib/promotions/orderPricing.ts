@@ -65,7 +65,8 @@ export async function automaticOrderPricing(
     `SELECT i.id, i.name, i.price_cents, i.is_available, i.available_for_delivery, i.available_for_salao, i.category_id,
         CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('type', p.type, 'value', p.value) ELSE NULL END AS promotion
         FROM items i LEFT JOIN promotions p ON p.item_id = i.id AND p.starts_at <= $3 AND (p.ends_at >= $3 OR p.ends_at IS NULL)
-        WHERE i.restaurant_id = $1 AND i.id = ANY($2::uuid[])`,
+        WHERE i.restaurant_id = $1 AND i.id = ANY($2::uuid[])
+          AND NOT EXISTS (SELECT 1 FROM categories c WHERE c.id = i.category_id AND c.is_paused)`,
     [input.restaurantId, productIds, new Date()],
   );
   const products = productRows.rows.map(product => ({

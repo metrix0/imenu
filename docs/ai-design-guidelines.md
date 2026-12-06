@@ -39,6 +39,17 @@ The design study contains an optional `warm` direction, but the standard neutral
 
 ## Interaction and composition rules
 
+### Composition and aesthetic quality
+
+- **Hierarchy and focal point:** Make the most important content or action immediately apparent. Give supporting information less visual weight; avoid competing headlines, oversized icons, redundant branding and equally emphatic elements.
+- **Balance and proportion:** Size elements in relation to their purpose and surrounding content. Align related elements on consistent axes; avoid awkward empty areas, cramped groups, disproportionate headers and accidental wrapping. Preserve readable, intentional composition across screen sizes.
+- **Intentional whitespace:** Use spacing to communicate grouping and hierarchy. Keep related elements close and distinct groups separated; avoid both arbitrary gaps and excessive compression.
+- **Cohesive typography:** Use a restrained hierarchy of sizes, weights and colors with readable line lengths and natural line breaks. Emphasis should clarify meaning, not decorate every element.
+- **Visual restraint:** Remove redundant labels, ornamental icons, unnecessary card layers, borders, badges, gradients and other decoration that competes with content. Keep purposeful semantic indicators, accessible contrast and existing brand treatments. Prefer a simple, refined composition over a collection of independently styled components.
+
+Apply these principles to the whole affected composition, not just individual components. A functionally correct layout that looks cluttered, unbalanced, generic or awkward is not a successful design. Use existing iMenu conventions and strong comparable interfaces as the quality benchmark; improve the requested area without redesigning unrelated UI.
+
+
 - Settings save automatically by default; use `components/ui/SaveStatus.tsx` for “Salvando...”, “Tudo salvo”, and “Não salvo”. Follow the autosave interactions in `/app/painel/loja/page.tsx` and `/app/painel/disponibilidade/page.tsx`, not older screens with manual save buttons. Add a manual save button only when explicitly requested. Debounce text edits, serialize writes, and verify persistence without a save click; initial loading must not trigger a write.
 - Preserve the page's existing navigation, sidebar, responsive widths, spacing, loading states, and semantics. The design study's shell is a visual reference, **not** a mandate to replace real page structure.
 - Use the existing orange focus and selection treatments; keep disabled, hover, focus, error, and selected states consistent with the relevant primitive.

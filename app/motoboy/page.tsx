@@ -1,11 +1,14 @@
 "use client";
 
+import { getStaffPanelAccess, staffPanelLink, staffRead, subscribeStaffOrders, type StaffPanelAccess } from "@/lib/auth/staffAccessClient";
+import { recentDeliveryDays, recentDeliveryRange, deliveryDateKey } from "@/lib/delivery/staffPanelDates";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
 import Button from "@/components/ui/Button";
+import StaffOwnerNotice from "@/components/restaurant-owner/pedidos/StaffOwnerNotice";
 import { Inbox, ArrowLeft as LucideArrowLeft, Link as LucideLink } from "lucide-react";
 import Loader from "@/components/ui/Loader";
 import OrderCard, { type OrderData } from "@/components/restaurant-owner/OrderCard";
@@ -16,35 +19,13 @@ import { supabase } from "@/lib/database/supabaseClient";
 
 const ORDER_SELECT = `*, order_items(id, item_id, pizza, quantity, price_cents, name, observation, total_cents, order_item_subitems(id, subitem_id, name, price_cents, quantity))`;
 const DELIVERED_PAGE_SIZE = 50;
-type Restaurant = { id: string; name: string | null };
 type DeliveredOrder = OrderData & { updated_at: string };
-
-function brazilDateKey(date: Date): string {
-    const parts = new Intl.DateTimeFormat("en", {
-        timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
-    }).formatToParts(date);
-    const part = (type: string) => parts.find((item) => item.type === type)?.value;
-    return `${part("year")}-${part("month")}-${part("day")}`;
-}
-
-function recentDeliveryDays(now = new Date()) {
-    const today = brazilDateKey(now);
-    return ["Hoje", "Ontem", "Anteontem"].map((title, offset) => {
-        const date = new Date(`${today}T12:00:00Z`);
-        date.setUTCDate(date.getUTCDate() - offset);
-        return { title, dateKey: date.toISOString().slice(0, 10) };
-    });
-}
-
-function deliveryDateKey(updatedAt: string): string {
-    // orders.updated_at is a timestamp without time zone, written in UTC.
-    const utcValue = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(updatedAt) ? updatedAt : `${updatedAt}Z`;
-    return brazilDateKey(new Date(utcValue));
-}
 
 export default function MotoboyPage() {
     const router = useRouter();
-    const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
+    const [access, setAccess] = useState<StaffPanelAccess | null>(null);
+    const restaurant = access?.restaurant ?? null;
+    const staffToken = access && !access.isOwner ? access.token : undefined;
     const [pending, setPending] = useState<OrderData[]>([]);
     const [delivered, setDelivered] = useState<DeliveredOrder[]>([]);
     const deliveredLimitRef = useRef(DELIVERED_PAGE_SIZE);
@@ -59,18 +40,18 @@ export default function MotoboyPage() {
 
     const loadOrders = useCallback(async (restaurantId: string, limit: number) => {
         const request = ++requestRef.current;
-        const days = recentDeliveryDays();
-        const start = new Date(`${days[2].dateKey}T00:00:00-03:00`);
-        const end = new Date(`${days[0].dateKey}T00:00:00-03:00`);
-        end.setUTCDate(end.getUTCDate() + 1);
-        const [pendingResult, deliveredResult] = await Promise.all([
+        const { start, end } = recentDeliveryRange();
+        const [pendingResult, deliveredResult] = staffToken
+            ? await staffRead<{ pending: OrderData[]; delivered: DeliveredOrder[] }>(staffToken, "motoboy", "orders", { limit: String(limit) })
+                .then(({ data, error }) => [{ data: data?.pending, error }, { data: data?.delivered, error }] as const)
+            : await Promise.all([
             supabase.from("orders").select(ORDER_SELECT).eq("restaurant_id", restaurantId)
                 .eq("is_delivery", "entrega").eq("status", "delivering")
                 .order("created_at", { ascending: false }),
             supabase.from("orders").select(ORDER_SELECT).eq("restaurant_id", restaurantId)
                 .eq("is_delivery", "entrega").eq("status", "done")
-                .gte("updated_at", start.toISOString().replace("Z", ""))
-                .lt("updated_at", end.toISOString().replace("Z", ""))
+                .gte("updated_at", start)
+                .lt("updated_at", end)
                 .order("updated_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1),
         ]);
         if (request !== requestRef.current) return;
@@ -83,23 +64,19 @@ export default function MotoboyPage() {
         setPending((pendingResult.data as OrderData[]) || []);
         setDelivered(((deliveredResult.data as DeliveredOrder[]) || []).slice(0, limit));
         setHasMoreDelivered((deliveredResult.data?.length || 0) > limit);
-    }, []);
+    }, [staffToken]);
 
     useEffect(() => {
         let active = true;
         const init = async () => {
             try {
-                const { data: { session } } = await supabase.auth.getSession();
+                const panelAccess = await getStaffPanelAccess("motoboy");
                 if (!active) return;
-                if (!session?.user) {
+                if (!panelAccess) {
                     router.replace("/restaurante/login?next=/motoboy");
                     return;
                 }
-                const { data, error: restaurantError } = await supabase.from("restaurants")
-                    .select("id, name").eq("user_id", session.user.id).maybeSingle();
-                if (!active) return;
-                if (restaurantError || !data) throw new Error("Restaurante não encontrado.");
-                setRestaurant(data);
+                setAccess(panelAccess);
             } catch (caught) {
                 if (active) setError(caught instanceof Error ? caught.message : "Não foi possível carregar o painel.");
             } finally {
@@ -112,22 +89,30 @@ export default function MotoboyPage() {
 
     useEffect(() => {
         if (!restaurant) return;
-        const refresh = () => void loadOrders(restaurant.id, deliveredLimitRef.current);
+        const refresh = () => loadOrders(restaurant.id, deliveredLimitRef.current);
+        void refresh();
+        if (staffToken) {
+            const unsubscribe = subscribeStaffOrders(restaurant.id, refresh);
+            return () => {
+                requestRef.current++;
+                unsubscribe();
+            };
+        }
         const channel = supabase.channel(`motoboy-orders-${restaurant.id}`)
             .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurant.id}` }, refresh)
-            .subscribe((status) => { if (status === "SUBSCRIBED") refresh(); });
-        refresh();
+            .subscribe((status) => { if (status === "SUBSCRIBED") void refresh(); });
         window.addEventListener("focus", refresh);
         return () => {
             requestRef.current++;
             window.removeEventListener("focus", refresh);
             void supabase.removeChannel(channel);
         };
-    }, [restaurant, loadOrders]);
+    }, [restaurant, loadOrders, staffToken]);
 
     const copyLink = async () => {
         try {
-            await navigator.clipboard.writeText(window.location.href);
+            if (!access) return;
+            await navigator.clipboard.writeText(staffPanelLink("motoboy", access.token));
             setLinkCopied(true);
             window.setTimeout(() => setLinkCopied(false), 2000);
         } catch { setError("Não foi possível copiar o link."); }
@@ -144,7 +129,7 @@ export default function MotoboyPage() {
 
     const renderOrderCards = (orders: OrderData[]) => orders.length ? (
         <div className="panel-orders">
-            {orders.map((order) => <OrderCard key={order.id} order={order} deliveryOnly onStatusChange={() => restaurant && void loadOrders(restaurant.id, deliveredLimitRef.current)} onViewOrder={setSelectedOrder} />)}
+            {orders.map((order) => <OrderCard key={order.id} order={order} deliveryOnly staffToken={staffToken} staffPlus={restaurant?.plus} staffScheduling={restaurant?.allow_future_order_scheduling} onStatusChange={() => restaurant && void loadOrders(restaurant.id, deliveredLimitRef.current)} onViewOrder={setSelectedOrder} />)}
         </div>
     ) : (
         <div className="panel-empty text-center flex flex-col items-center bg-white">
@@ -161,17 +146,18 @@ export default function MotoboyPage() {
     return (
         <main className="min-h-screen bg-gray-50 panel-bg-canvas px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
             <div className="mx-auto max-w-6xl [container-type:inline-size]">
-                <Link href="/painel/motoboy-garcom" className="inline-flex items-center gap-2 text-sm panel-type-sm text-gray-600 panel-text-secondary hover:text-brand">
+                {access?.isOwner && <Link href="/painel/motoboy-garcom" className="inline-flex items-center gap-2 text-sm panel-type-sm text-gray-600 panel-text-secondary hover:text-brand">
                     <PanelIcon icon={LucideArrowLeft} />Voltar para painel
-                </Link>
+                </Link>}
                 <div className="mb-6 mt-5">
                     <div className="flex flex-wrap items-center gap-3">
                         <h1 className="flex items-center gap-3 text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary"><PanelIcon icon={MotorRacingHelmet} className="text-brand panel-accent" />Motoboy</h1>
-                        <button type="button" onClick={() => void copyLink()} aria-label="Copiar link do painel motoboy" title="Copiar link" className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand"><PanelIcon icon={LucideLink} /></button>
+                        {access && <button type="button" onClick={() => void copyLink()} aria-label="Copiar link do painel motoboy" title="Copiar link" className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-400 transition-colors hover:bg-gray-100 hover:text-brand"><PanelIcon icon={LucideLink} /></button>}
                         {linkCopied && <span className="text-sm panel-type-sm font-medium text-brand panel-accent">Link copiado</span>}
                     </div>
                     <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{restaurant?.name || "Restaurante"}</p>
                 </div>
+                {access?.isOwner && <StaffOwnerNotice onCopy={copyLink} copied={linkCopied} />}
                 {error && <div role="alert" className="mb-5 rounded-lg panel-radius-card border panel-control-border border-red-200 bg-red-50 px-4 py-3 text-sm panel-type-sm text-red-700">{error}</div>}
                 {restaurant && ordersLoading && <div className="flex h-64 items-center justify-center"><Loader /></div>}
                 {restaurant && !ordersLoading && <>
@@ -194,7 +180,7 @@ export default function MotoboyPage() {
                     {hasMoreDelivered && <Button variant="secondary" loading={loadingMore} disabled={loadingMore} onClick={() => void loadMore()}>Carregar mais entregues</Button>}
                 </>}
             </div>
-            {selectedOrder && <OrderDetailsModal isOpen onClose={() => setSelectedOrder(null)} order={selectedOrder as Order} onOrderUpdate={() => restaurant && void loadOrders(restaurant.id, deliveredLimitRef.current)} />}
+            {selectedOrder && <OrderDetailsModal isOpen onClose={() => setSelectedOrder(null)} order={selectedOrder as Order} staffToken={staffToken} staffPanel="motoboy" onOrderUpdate={() => restaurant && void loadOrders(restaurant.id, deliveredLimitRef.current)} />}
         </main>
     );
 }

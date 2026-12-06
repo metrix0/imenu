@@ -1,4 +1,5 @@
 import { isPhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
+import { getStaffRestaurant, assertStaffRestaurant, assertStaffTableOrder } from "@/lib/auth/staffAccess";
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
 import { NextResponse } from "next/server";
 import { withTransaction } from "@/lib/database/sql";
@@ -24,7 +25,9 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
         if (!UUID.test(id) || typeof restaurantId !== "string" || !UUID.test(restaurantId)) {
             throw new EditOrderError("Pedido inválido.");
         }
-        await requireRestaurantOwner(request, restaurantId);
+        const staff = await getStaffRestaurant(request);
+        if (staff) assertStaffRestaurant(staff, restaurantId);
+        else await requireRestaurantOwner(request, restaurantId);
 
         const requestedItems: any[] = body?.items;
         if (!Array.isArray(requestedItems) || requestedItems.length < 1 || requestedItems.length > 100) {
@@ -45,6 +48,10 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
             );
             const current = currentResult.rows[0];
             if (!current) throw new EditOrderError("Pedido não encontrado.", 404);
+            if (staff) {
+                assertStaffTableOrder(staff, current);
+                if (body.is_delivery !== "mesa" || body.table_id !== current.table_id) throw new RestaurantOwnerAuthError("Acesso negado.", 403);
+            }
             if (current.status === "pending_online_payment") {
                 throw new EditOrderError("Aguarde a confirmação do pagamento antes de editar este pedido.", 409);
             }
@@ -178,7 +185,7 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
             const allStockIds = [...new Set([...previousStock.keys(), ...neededStock.keys()])].sort();
             for (const stockId of allStockIds) {
                 const stock = (await client.query(
-                    "SELECT stock_enabled, stock_quantity, is_available, name, available_for_delivery, available_for_salao FROM items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
+                    "SELECT stock_enabled, stock_quantity, is_available, name, available_for_delivery, available_for_salao, (SELECT is_paused FROM categories WHERE id = items.category_id) AS category_paused FROM items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE",
                     [stockId, restaurantId]
                 )).rows[0];
                 if (!stock) throw new EditOrderError("Um produto não está mais disponível.", 409);
@@ -186,7 +193,7 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
                 if ((neededStock.get(stockId) || 0) > 0 && !isItemAvailableForChannel(stock, destination)) {
                     throw new EditOrderError("Produto indisponível para este destino: " + stock.name, 409);
                 }
-                if (delta > 0 && !stock.is_available) throw new EditOrderError("Produto indisponível: " + stock.name, 409);
+                if (delta > 0 && (!stock.is_available || stock.category_paused)) throw new EditOrderError("Produto indisponível: " + stock.name, 409);
                 if (stock.stock_enabled && delta > Number(stock.stock_quantity)) {
                     throw new EditOrderError("Estoque insuficiente para " + stock.name, 409);
                 }

@@ -126,6 +126,7 @@ function LoyaltyCustomers({ restaurantId, goal }: { restaurantId: string; goal: 
             {selected && (
                 <CustomerDetailsModal
                     key={selected.id}
+                    open
                     restaurantId={restaurantId}
                     selected={{ phone: selected.customer_phone, name: selected.name }}
                     onClose={() => setSelected(null)}

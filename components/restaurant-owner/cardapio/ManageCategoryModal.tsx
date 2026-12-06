@@ -2,30 +2,44 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
-import { validateCategorySchedule, type CategorySchedule } from "@/lib/menu/categorySchedule";
+import { validateCategorySchedule } from "@/lib/menu/categorySchedule";
 import type { Category } from "@/lib/types/types";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import Switch from "@/components/ui/Switch";
+import SaveStatus from "@/components/ui/SaveStatus";
+import { useAutoSave } from "@/lib/utils/useAutoSave";
 import AvailabilityScheduleEditor, { useAvailabilityScheduleEditor } from "./AvailabilityScheduleEditor";
 
 interface ManageCategoryModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSuccess: () => void;
+    onPauseChanged: (id: string, paused: boolean) => void;
     restaurantId: string;
-    categoryToEdit?: { id: string; name: string; availability_schedule?: CategorySchedule } | null;
+    categoryToEdit?: Pick<Category, "id" | "name" | "availability_schedule" | "is_paused"> | null;
 }
 
 export default function ManageCategoryModal({
     isOpen,
     onClose,
     onSuccess,
+    onPauseChanged,
     restaurantId,
     categoryToEdit,
 }: ManageCategoryModalProps) {
     const [name, setName] = useState("");
+    const [paused, setPaused] = useState(false);
+    const pauseSave = useAutoSave<boolean>(isOpen && categoryToEdit ? `${restaurantId}:${categoryToEdit.id}` : null, async value => {
+        if (!categoryToEdit) return;
+        const { data, error } = await supabase.from("categories").update({ is_paused: value })
+            .eq("id", categoryToEdit.id).eq("restaurant_id", restaurantId).select("id, is_paused").single();
+        if (error || !data) throw new Error("Não foi possível salvar a disponibilidade da categoria.");
+        onPauseChanged(data.id, data.is_paused);
+    });
+    const pauseSaving = pauseSave.status === "saving";
     const [isLoading, setIsLoading] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const scheduleEditor = useAvailabilityScheduleEditor(categoryToEdit?.availability_schedule);
@@ -34,11 +48,12 @@ export default function ManageCategoryModal({
     useEffect(() => {
         if (!isOpen) return;
         setName(categoryToEdit?.name || "");
+        setPaused(categoryToEdit?.is_paused === true);
         reset(categoryToEdit?.availability_schedule);
     }, [isOpen, categoryToEdit, reset]);
 
     const handleSave = async () => {
-        if (!name.trim()) return;
+        if (!name.trim() || pauseSaving) return;
         const schedule = scheduleEditor.schedule;
         const errorMessage = validateCategorySchedule(schedule);
         if (errorMessage) {
@@ -100,11 +115,19 @@ export default function ManageCategoryModal({
 
     return (
         <>
-            <Modal height={680} open={isOpen} onClose={onClose}>
+            {isOpen && <SaveStatus status={pauseSave.status} />}
+            <Modal height={680} open={isOpen} onClose={() => { if (!pauseSaving) onClose(); }}>
                 <div className="w-full space-y-5 p-6">
-                    <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                        {categoryToEdit ? "Editar categoria" : "Adicionar categoria"}
-                    </h2>
+                    <div className="flex items-center gap-3 pr-10">
+                        <h2 className="!pr-0 text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                            {categoryToEdit ? "Editar categoria" : "Adicionar categoria"}
+                        </h2>
+                        {categoryToEdit && (
+                            <Switch checked={!paused} disabled={isLoading || pauseSaving}
+                                aria-label="Categoria ativa" title={paused ? "Reativar categoria" : "Pausar categoria"}
+                                onClick={() => { setPaused(!paused); pauseSave.schedule(!paused); }} />
+                        )}
+                    </div>
 
                     <Input
                         label="Nome da categoria"
@@ -114,16 +137,17 @@ export default function ManageCategoryModal({
                         autoFocus
                     />
 
+                    {pauseSave.error && <p role="alert" className="text-sm panel-type-sm text-red-600">{pauseSave.error}</p>}
                     <AvailabilityScheduleEditor editor={scheduleEditor} subject="da categoria" />
 
                     <div className="flex flex-wrap justify-end gap-2 pt-2">
                         {categoryToEdit && (
-                            <Button variant="secondary" onClick={() => setIsDeleteModalOpen(true)} disabled={isLoading} className="mr-auto text-red-600">
+                            <Button variant="secondary" onClick={() => setIsDeleteModalOpen(true)} disabled={isLoading || pauseSaving} className="mr-auto text-red-600">
                                 Excluir
                             </Button>
                         )}
-                        <Button variant="secondary" onClick={onClose} disabled={isLoading}>Cancelar</Button>
-                        <Button onClick={handleSave} loading={isLoading} disabled={isLoading || !name.trim()}>Salvar</Button>
+                        <Button variant="secondary" onClick={onClose} disabled={isLoading || pauseSaving}>Cancelar</Button>
+                        <Button onClick={handleSave} loading={isLoading} disabled={isLoading || pauseSaving || !name.trim()}>Salvar</Button>
                     </div>
                 </div>
             </Modal>

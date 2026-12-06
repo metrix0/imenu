@@ -32,7 +32,7 @@ export default function CriarCardapioPage() {
     const [categories, setCategories] = useState<Category[]>([]);
     const [items, setItems] = useState<MenuItemType[]>([]);
     const [catOpen, setCatOpen] = useState(false);
-    const [catEdit, setCatEdit] = useState<{ id: string; name: string } | null>(null);
+    const [catEdit, setCatEdit] = useState<Category | null>(null);
     const [itemOpen, setItemOpen] = useState(false);
     const [itemEdit, setItemEdit] = useState<MenuItemType | null>(null);
     const [aiOpen, setAiOpen] = useState(false);
@@ -248,6 +248,7 @@ export default function CriarCardapioPage() {
                 onSuccess={load}
                 restaurantId={restaurantId}
                 categoryToEdit={catEdit}
+                onPauseChanged={(id, paused) => setCategories(current => current.map(category => category.id === id ? { ...category, is_paused: paused } : category))}
             />
             <ItemDetailsModal
                 isOpen={itemOpen}

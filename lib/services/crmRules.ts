@@ -135,12 +135,18 @@ export function customerSegment(
   if (count >= 3) return "Frequente";
   return "Novo";
 }
-// Shared with the habit automation: three distinct dates at the same
-// weekday/hour, interpreted in America/Sao_Paulo.
+// The order is the requested marketing priority. Profiles expose all matches;
+// automation uses only the first due match and the existing customer cooldown.
+export const PURCHASE_HABIT_KINDS = ["time", "product", "weekday12", "weekday4"] as const;
+export type PurchaseHabitKind = typeof PURCHASE_HABIT_KINDS[number];
+export type HabitProduct = { id: string; name: string };
+export type HabitPurchase = { created_at: string; products?: HabitProduct[] };
 export type PurchaseHabit = {
-  weekday: string;
+  kind: PurchaseHabitKind;
+  weekday: string | null;
   hour: number;
   count: number;
+  product?: string;
 };
 const habitFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Sao_Paulo",
@@ -149,6 +155,8 @@ const habitFormatter = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
   weekday: "short",
   hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
   hourCycle: "h23",
 });
 const habitLocalTime = (date: Date) =>
@@ -156,27 +164,129 @@ const habitLocalTime = (date: Date) =>
     (parts, part) => ({ ...parts, [part.type]: part.value }),
     {} as Record<string, string>,
   );
-export function purchaseHabits(dates: string[]): PurchaseHabit[] {
-  const groups = new Map<string, { weekday: string; hour: number; days: Set<string> }>();
-  for (const date of dates) {
-    const local = habitLocalTime(new Date(date));
-    const hour = Number(local.hour);
-    const key = `${local.weekday}:${hour}`;
-    if (!groups.has(key)) groups.set(key, { weekday: local.weekday, hour, days: new Set() });
-    groups.get(key)!.days.add(`${local.year}-${local.month}-${local.day}`);
-  }
-  return [...groups.values()]
-    .filter((group) => group.days.size >= 3)
-    .map(({ weekday, hour, days }) => ({ weekday, hour, count: days.size }))
-    .sort((a, b) => b.count - a.count || a.weekday.localeCompare(b.weekday) || a.hour - b.hour);
+type HabitSample = {
+  date: string;
+  weekday: string;
+  seconds: number;
+  timestamp: number;
+  products: HabitProduct[];
+};
+function samplePurchases(purchases: HabitPurchase[]): HabitSample[] {
+  return purchases.flatMap((purchase) => {
+    const timestamp = new Date(purchase.created_at).getTime();
+    if (!Number.isFinite(timestamp)) return [];
+    const local = habitLocalTime(new Date(timestamp));
+    return [{
+      date: local.year + "-" + local.month + "-" + local.day,
+      weekday: local.weekday,
+      seconds: Number(local.hour) * 3600 + Number(local.minute) * 60 + Number(local.second),
+      timestamp,
+      products: purchase.products ?? [],
+    }];
+  });
 }
-export function habitDue(dates: string[], now = new Date()): string | null {
+type HabitMatch = { habit: PurchaseHabit; latest: number; spread: number };
+function betterMatch(a: HabitMatch, b: HabitMatch | null): boolean {
+  return !b || a.habit.count > b.habit.count ||
+    (a.habit.count === b.habit.count && (a.latest > b.latest ||
+      (a.latest === b.latest && a.spread < b.spread)));
+}
+function timeMatch(samples: HabitSample[], kind: "time" | "weekday12" | "weekday4", hours: number): PurchaseHabit | null {
+  const groups = new Map<string, HabitSample[]>();
+  for (const sample of samples) {
+    const key = kind === "time" ? "" : sample.weekday;
+    const group = groups.get(key) ?? [];
+    group.push(sample);
+    groups.set(key, group);
+  }
+  let best: HabitMatch | null = null;
+  for (const [weekday, group] of groups) {
+    const sorted = [...group].sort((a, b) => a.seconds - b.seconds || a.timestamp - b.timestamp);
+    for (let start = 0; start < sorted.length; start++) {
+      const dates = new Set<string>();
+      let latest = sorted[start];
+      for (let end = start; end < sorted.length && sorted[end].seconds - sorted[start].seconds <= hours * 3600; end++) {
+        const sample = sorted[end];
+        dates.add(sample.date);
+        if (sample.timestamp > latest.timestamp) latest = sample;
+        if (dates.size < 2) continue;
+        const match: HabitMatch = {
+          habit: { kind, weekday: weekday || null, hour: Math.min(23, Math.round((sorted[start].seconds + sample.seconds) / 7200)), count: dates.size },
+          latest: latest.timestamp,
+          spread: sample.seconds - sorted[start].seconds,
+        };
+        if (betterMatch(match, best)) best = match;
+      }
+    }
+  }
+  return best?.habit ?? null;
+}
+function productMatch(samples: HabitSample[]): PurchaseHabit | null {
+  const groups = new Map<string, { dates: Set<string>; latest: HabitSample; name: string }>();
+  for (const sample of samples) {
+    for (const product of sample.products) {
+      if (!product.id || !product.name) continue;
+      const group = groups.get(product.id) ?? { dates: new Set<string>(), latest: sample, name: product.name };
+      group.dates.add(sample.date);
+      if (sample.timestamp > group.latest.timestamp) {
+        group.latest = sample;
+        group.name = product.name;
+      }
+      groups.set(product.id, group);
+    }
+  }
+  let best: HabitMatch | null = null;
+  for (const group of groups.values()) {
+    if (group.dates.size < 2) continue;
+    const match: HabitMatch = {
+      habit: { kind: "product", weekday: null, hour: Math.floor(group.latest.seconds / 3600), count: group.dates.size, product: group.name },
+      latest: group.latest.timestamp,
+      spread: 0,
+    };
+    if (betterMatch(match, best)) best = match;
+  }
+  return best?.habit ?? null;
+}
+export function purchaseHabits(purchases: HabitPurchase[]): PurchaseHabit[] {
+  const samples = samplePurchases(purchases);
+  return [
+    timeMatch(samples, "time", 4),
+    productMatch(samples),
+    timeMatch(samples, "weekday12", 12),
+    timeMatch(samples, "weekday4", 4),
+  ].filter((habit): habit is PurchaseHabit => habit !== null);
+}
+const habitWeekdays: Record<string, string> = {
+  Sun: "Domingo", Mon: "Segunda", Tue: "Terça",
+  Wed: "Quarta", Thu: "Quinta", Fri: "Sexta", Sat: "Sábado",
+};
+export function purchaseHabitLabel(habit: PurchaseHabit): string {
+  const hour = String(habit.hour).padStart(2, "0") + "h";
+  const weekday = habit.weekday ? habitWeekdays[habit.weekday] || habit.weekday : "";
+  switch (habit.kind) {
+    case "time": return "Pede às " + hour;
+    case "product": return "Pede " + (habit.product || "").trim();
+    case "weekday12":
+    case "weekday4": return "Pede " + weekday + " às " + hour;
+  }
+}
+// The two weekday rules may describe the same visible habit.
+export function visiblePurchaseHabits(habits: PurchaseHabit[]): PurchaseHabit[] {
+  const seen = new Set<string>();
+  return habits.filter((habit) => {
+    const label = purchaseHabitLabel(habit);
+    if (seen.has(label)) return false;
+    seen.add(label);
+    return true;
+  });
+}
+export function habitDue(purchases: HabitPurchase[], now = new Date()): { identity: string; habit: PurchaseHabit } | null {
   const upcoming = habitLocalTime(new Date(now.getTime() + 2 * 3600000));
-  const matching = purchaseHabits(dates).some(
-    (habit) => habit.weekday === upcoming.weekday && habit.hour === Number(upcoming.hour),
+  const matching = purchaseHabits(purchases).find(
+    (habit) => (!habit.weekday || habit.weekday === upcoming.weekday) && habit.hour === Number(upcoming.hour),
   );
   return matching
-    ? `${upcoming.year}-${upcoming.month}-${upcoming.day}:${upcoming.hour}`
+    ? { identity: upcoming.year + "-" + upcoming.month + "-" + upcoming.day + ":" + upcoming.hour, habit: matching }
     : null;
 }
 

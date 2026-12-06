@@ -34,7 +34,7 @@ export async function GET(request: Request) {
 
         const [categoryResult, itemResult] = await Promise.all([
             query<MenuCategoryRow>(
-                "SELECT id, name FROM categories WHERE restaurant_id = $1 ORDER BY position ASC, name ASC",
+                "SELECT id, name FROM categories WHERE restaurant_id = $1 AND NOT is_paused ORDER BY position ASC, name ASC",
                 [restaurantId],
             ),
             query<MenuItemRow>(
