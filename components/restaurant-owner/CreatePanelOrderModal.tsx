@@ -759,10 +759,10 @@ export default function CreatePanelOrderModal({
                     animate={hasNavigatedToConfigurator}
                 >
             <div className="panel-create-order flex h-full min-h-0 flex-col bg-white">
-                <div className="shrink-0 border-b border-gray-100 panel-border-standard bg-white px-4 pb-4 pt-4 md:px-6 md:py-5">
-                    <div className="flex items-center justify-between gap-4">
+                <div className="shrink-0 border-b border-gray-100 panel-border-standard bg-white px-4 pb-3 pt-0 md:px-6 md:py-3">
+                    <div className="flex min-h-9 items-center justify-center px-10 text-center md:min-h-10 md:justify-start md:px-0 md:text-left">
                         <div>
-                            <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary md:text-2xl">
+                            <h2 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary max-md:!pr-0 md:text-2xl">
                                 {editingOrder ? "Editar Pedido" : "Adicionar Pedido"}
                             </h2>
                             {editingOrder && <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
@@ -773,7 +773,7 @@ export default function CreatePanelOrderModal({
 
                     {editBlockReason && <p role="alert" className="mt-3 rounded-xl panel-radius-card bg-red-50 px-3 py-2 text-sm panel-type-sm text-red-700">{editBlockReason}</p>}
                     {isOnlinePayment && !editBlockReason && <p className="mt-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">Pedidos pagos online não podem ter o valor ou destino alterados. O pagamento original será mantido.</p>}
-                    <div className="mt-4 grid grid-cols-2 rounded-xl panel-radius-card bg-gray-100 panel-bg-soft p-1 lg:hidden">
+                    <div className="mt-2 grid grid-cols-2 rounded-xl panel-radius-card bg-gray-100 panel-bg-soft p-1 lg:hidden">
                         <button
                             type="button"
                             onClick={() => setMobileView("menu")}
