@@ -101,8 +101,8 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
             const bottom = top + nav.clientHeight;
             if (rect.height > nav.clientHeight || rect.top < top) {
                 nav.scrollTop += rect.top - top;
-            } else if (rect.bottom > bottom) {
-                nav.scrollTop += rect.bottom - bottom;
+            } else if (rect.bottom > bottom - 32) {
+                nav.scrollTop += Math.min(rect.bottom - bottom + 32, rect.top - top);
             }
         };
 
