@@ -5,7 +5,7 @@ import { CARD_AT_DELIVERY_METHODS, LEGACY_CARD_METHOD, cardAtDeliveryLabel, isPh
 
 import Textarea from "@/components/ui/Textarea";
 import Input from "@/components/ui/Input";
-import Card from "@/components/ui/Card";
+import Badge from "@/components/ui/Badge";
 import CheckoutDeliveryFields, { useCheckoutDeliveryAddress, useCheckoutDeliveryConfig } from "@/components/costumer/CheckoutDeliveryFields";
 import { createTransientCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
 import { getRestaurantDeliveryLocation } from "@/lib/delivery/restaurantLocation";
@@ -773,7 +773,7 @@ export default function CreatePanelOrderModal({
 
                     {editBlockReason && <p role="alert" className="mt-3 rounded-xl panel-radius-card bg-red-50 px-3 py-2 text-sm panel-type-sm text-red-700">{editBlockReason}</p>}
                     {isOnlinePayment && !editBlockReason && <p className="mt-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">Pedidos pagos online não podem ter o valor ou destino alterados. O pagamento original será mantido.</p>}
-                    <div className="mt-2 grid grid-cols-2 rounded-xl panel-radius-card bg-gray-100 panel-bg-soft p-1 lg:hidden">
+                    <div className="mt-2 grid grid-cols-2 rounded-xl panel-radius-card bg-gray-100 panel-bg-soft gap-1.5 p-1.5 lg:hidden">
                         <button
                             type="button"
                             onClick={() => setMobileView("menu")}
@@ -809,9 +809,9 @@ export default function CreatePanelOrderModal({
                             <div className="mb-3 hidden items-center justify-between gap-3 lg:flex">
                                 <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">1. Escolha os produtos</h3>
                                 {selectedItemCount > 0 && (
-                                    <span className="rounded-full bg-brand/10 px-2.5 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-brand panel-accent">
+                                    <Badge>
                                         {selectedItemCount} {selectedItemCount === 1 ? "item" : "itens"}
-                                    </span>
+                                    </Badge>
                                 )}
                             </div>
                             <Input
@@ -846,7 +846,7 @@ export default function CreatePanelOrderModal({
                                                 {category.name}
                                             </h4>
 
-                                            <div className="divide-y divide-[var(--panel-border,#e2e5e9)]">
+                                            <div className="-mx-2 divide-y divide-[var(--panel-border,#e2e5e9)]">
                                                 {items.map((item) => {
                                                     const selectedQty = selectedQuantityByItemId[item.id] || 0;
 
@@ -855,7 +855,7 @@ export default function CreatePanelOrderModal({
                                                             key={item.id}
                                                             role="button" tabIndex={0}
                                                             onClick={() => void handleAddItem(item)} onKeyDown={(event) => { if (event.target === event.currentTarget && ["Enter", " "].includes(event.key)) { event.preventDefault(); void handleAddItem(item); } }}
-                                                            className="flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left transition hover:bg-gray-50 active:bg-gray-100"
+                                                            className="flex w-full cursor-pointer items-center justify-between gap-4 px-2 py-4 text-left transition hover:bg-gray-50 active:bg-gray-100"
                                                         >
                                                             <div className="min-w-0 flex-1">
                                                                 <div className="flex items-center gap-2">
@@ -919,10 +919,10 @@ export default function CreatePanelOrderModal({
                     <section
                         className={`${
                             mobileView === "order" ? "flex" : "hidden"
-                        } min-h-0 flex-col bg-[var(--panel-card-canvas,#f5f5f5)] lg:flex`}
+                        } min-h-0 flex-col bg-white lg:flex`}
                     >
-                        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
-                            <Card className="mb-5 !p-4 !shadow-none">
+                        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-4">
+                            <div className="mb-5 border-b border-gray-100 panel-border-standard pb-5">
                                 <h3 className="mb-3 hidden font-semibold panel-weight-medium text-gray-900 panel-text-primary lg:block">
                                     2. Dados do pedido
                                 </h3>
@@ -933,7 +933,6 @@ export default function CreatePanelOrderModal({
                                                 value={customerName}
                                                 onChange={(e) => setCustomerName(e.target.value)}
                                                 aria-label="Nome do cliente" placeholder="Nome do cliente (opcional)"
-                                                className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                             />
 
                                             {!fixedTableId && (
@@ -941,7 +940,6 @@ export default function CreatePanelOrderModal({
                                                     value={customerPhone}
                                                     onChange={(e) => setCustomerPhone(e.target.value)}
                                                     aria-label="Telefone" placeholder="Telefone (opcional)"
-                                                    className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                                 />
                                             )}
                                         </div>
@@ -951,7 +949,6 @@ export default function CreatePanelOrderModal({
                                                     label="Destino do pedido" value={selectedTableId}
                                                     onChange={(e) => setSelectedTableId(e.target.value)}
                                                     disabled={isOnlinePayment || Boolean(fixedTableId)}
-                                                    className="w-full appearance-none rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 pr-10 text-gray-700 outline-none transition hover:border-gray-300 focus:border-brand focus:ring-2 focus:ring-brand/10"
                                                 >
                                                     <option value="balcao">Balcão</option>
                                                     <option value="">{editingOrder && originalDeliveryType === "retirada" ? "Retirada" : "Entrega"}</option>
@@ -971,7 +968,6 @@ export default function CreatePanelOrderModal({
                                                     value={customerAddress}
                                                     onChange={(e) => setCustomerAddress(e.target.value)}
                                                     aria-label="Endereço" placeholder="Endereço (opcional)"
-                                                    className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                                 />}
 
                                                 <div className={isCounterOrder ? "grid grid-cols-1" : "grid grid-cols-1 items-end gap-3 md:grid-cols-2"}>
@@ -982,7 +978,6 @@ export default function CreatePanelOrderModal({
                                                             onChange={(e) =>
                                                                 setPaymentMethod(e.target.value as PhysicalPaymentMethod)
                                                             }
-                                                            className="w-full appearance-none rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 pr-10 text-gray-700 outline-none transition hover:border-gray-300 focus:border-brand focus:ring-2 focus:ring-brand/10"
                                                         >
                                                             {isOnlinePayment && <option value={paymentMethod}>Pagamento online (mantido)</option>}
                                                             <option value="dinheiro">Dinheiro</option>
@@ -1001,16 +996,15 @@ export default function CreatePanelOrderModal({
                                                         onChange={(e) => setDeliveryFeeInput(e.target.value)}
                                                         label="Taxa de entrega" placeholder="Taxa de entrega (opcional)"
                                                         inputMode="decimal"
-                                                        className="w-full rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10"
                                                     />}
                                                 </div>
                                             </>
                                         )}
                                     </div>
                                 </div>
-                            </Card>
+                            </div>
 
-                            <div className="mb-2 flex items-center justify-between gap-3">
+                            <div className="mb-1 flex items-center justify-between gap-3">
                                 <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">Itens selecionados</h3>
                                 <button
                                     type="button"
@@ -1025,9 +1019,9 @@ export default function CreatePanelOrderModal({
                                 <button
                                     type="button"
                                     onClick={() => setMobileView("menu")}
-                                    className="flex w-full cursor-pointer flex-col items-center justify-center rounded-2xl panel-radius-card border-2 border-dashed border-gray-200 panel-border-standard bg-white px-4 py-10 text-center transition hover:border-brand/40"
+                                    className="flex w-full cursor-pointer flex-col items-center justify-center px-4 py-8 text-center transition hover:bg-gray-50"
                                 >
-                                    <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-brand/10 text-brand panel-accent">
+                                    <span className="mb-2 flex items-center justify-center text-brand panel-accent">
                                         <PanelIcon icon={LucidePlus} />
                                     </span>
                                     <span className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-700">
@@ -1038,7 +1032,7 @@ export default function CreatePanelOrderModal({
                                     </span>
                                 </button>
                             ) : (
-                                <div className="space-y-3 pb-3">
+                                <div className="divide-y divide-[var(--panel-border,#e2e5e9)] pb-3">
                                     {selectedItems.map((item) => {
                                         const subcategories = subcategoriesByItemId[item.base_item_id] || [];
                                         const isExpanded = !!expandedItems[item.id];
@@ -1049,7 +1043,7 @@ export default function CreatePanelOrderModal({
                                         const displayedTotalCents = pricedItem ? promotionPrice(pricedItem) ?? item.total_cents : item.total_cents;
 
                                         return (
-                                            <Card key={item.id} className="!p-4 !shadow-none">
+                                            <div key={item.id} className="py-4">
                                                 <div className="flex items-start justify-between gap-3">
                                                     <div className="min-w-0">
                                                         <div className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">{item.name}</div>
@@ -1093,8 +1087,8 @@ export default function CreatePanelOrderModal({
                                                     )}
                                                 </div>
 
-                                                <div className="mt-3 flex items-center justify-between gap-3 border-t border-gray-100 panel-border-standard pt-3">
-                                                    <div className="flex items-center gap-2 rounded-xl panel-radius-card bg-gray-50 panel-bg-canvas p-1">
+                                                <div className="mt-3 flex items-center justify-between gap-3">
+                                                    <div className="panel-quantity shrink-0">
                                                         <button
                                                             type="button"
                                                             onClick={() =>
@@ -1103,7 +1097,7 @@ export default function CreatePanelOrderModal({
                                                                     item.qty === 1 ? 0 : item.qty - 1
                                                                 )
                                                             }
-                                                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-600 panel-text-secondary transition hover:bg-white hover:shadow-sm"
+                                                            aria-label={`Remover uma unidade de ${item.name}`} className="cursor-pointer"
                                                         >
                                                             <PanelIcon
                                                                 icon={item.qty === 1 ? LucideTrash2 : LucideMinus}
@@ -1111,12 +1105,12 @@ export default function CreatePanelOrderModal({
                                                             />
                                                         </button>
 
-                                                        <span className="min-w-6 text-center text-sm panel-type-sm font-semibold panel-weight-medium">{item.qty}</span>
+                                                        <span aria-live="polite">{item.qty}</span>
 
                                                         <button
                                                             type="button"
                                                             onClick={() => changeSelectedItemQty(item.id, item.qty + 1)}
-                                                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-600 panel-text-secondary transition hover:bg-white hover:shadow-sm"
+                                                            aria-label={`Adicionar uma unidade de ${item.name}`} className="cursor-pointer"
                                                         >
                                                             <PanelIcon icon={LucidePlus} className="text-sm panel-type-sm" />
                                                         </button>
@@ -1128,7 +1122,7 @@ export default function CreatePanelOrderModal({
                                                 </div>
 
                                                 {!item.pizza && isExpanded && (
-                                                    <div className="mt-4 border-t border-gray-100 panel-border-standard pt-4">
+                                                    <div className="mt-4 space-y-3">
                                                         {isLoadingSubcategories ? (
                                                             <div className="mb-4 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                                                 Carregando complementos...
@@ -1140,8 +1134,8 @@ export default function CreatePanelOrderModal({
                                                                     const isSingle = sc.max_select === 1 || sc.max_select === 0;
 
                                                                     return (
-                                                                        <Card key={sc.id} className="overflow-hidden !p-0 !shadow-none">
-                                                                            <div className="flex justify-between gap-3 bg-gray-50 panel-bg-canvas px-4 py-3">
+                                                                        <section key={sc.id}>
+                                                                            <div className="flex items-start justify-between gap-3 py-2">
                                                                                 <div>
                                                                                     <p className="font-semibold panel-weight-medium text-gray-700">
                                                                                         {sc.name}
@@ -1160,13 +1154,13 @@ export default function CreatePanelOrderModal({
                                                                                 </div>
 
                                                                                 {sc.min_select > 0 && (
-                                                                                    <span className="whitespace-nowrap rounded-full bg-white px-2 py-1 text-[11px] font-semibold panel-weight-medium text-gray-600 panel-text-secondary">
+                                                                                    <span className="whitespace-nowrap py-1 text-[11px] font-semibold panel-weight-medium text-gray-600 panel-text-secondary">
                                                                                         OBRIGATÓRIO
                                                                                     </span>
                                                                                 )}
                                                                             </div>
 
-                                                                            <div>
+                                                                            <div className="divide-y divide-[var(--panel-border,#e2e5e9)]">
                                                                                 {[...sc.subitems]
                                                                                     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
                                                                                     .map((si) => {
@@ -1179,7 +1173,7 @@ export default function CreatePanelOrderModal({
                                                                                                 onClick={() =>
                                                                                                     toggleSubitemForSelectedItem(item.id, sc, si)
                                                                                                 }
-                                                                                                className="flex w-full cursor-pointer items-center justify-between border-t border-gray-100 panel-border-standard px-4 py-3 text-left first:border-t-0 hover:bg-gray-50"
+                                                                                                className="flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left hover:bg-gray-50"
                                                                                             >
                                                                                                 <div className="pr-4">
                                                                                                     <p className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">
@@ -1220,7 +1214,7 @@ export default function CreatePanelOrderModal({
                                                                                         );
                                                                                     })}
                                                                             </div>
-                                                                        </Card>
+                                                                        </section>
                                                                     );
                                                                 })}
 
@@ -1237,16 +1231,16 @@ export default function CreatePanelOrderModal({
                                                         )}
                                                     </div>
                                                 )}
-                                            </Card>
+                                            </div>
                                         );
                                     })}
                                     {giftItems.map(item => (
-                                        <Card key={item.id} className="!p-4 !shadow-none">
+                                        <div key={item.id} className="py-4">
                                             <div className="flex items-center justify-between gap-3">
                                                 <div className="min-w-0 font-semibold panel-weight-medium text-gray-900 panel-text-primary">{item.name} <span className="ml-1 text-xs panel-type-xs font-medium text-brand panel-accent">Brinde</span></div>
                                                 <span className="shrink-0 text-sm panel-type-sm font-semibold panel-weight-medium text-brand panel-accent">{item.qty} × Grátis</span>
                                             </div>
-                                        </Card>
+                                        </div>
                                     ))}
                                 </div>
                             )}
@@ -1267,7 +1261,7 @@ export default function CreatePanelOrderModal({
                                     onClick={() => void handleSubmit()}
                                     loading={isSubmitting}
                                     disabled={selectedItems.length === 0 || promotionLoadError || isLoadingMenu || isLoadingExisting || Boolean(editBlockReason)}
-                                    className="min-w-36 bg-brand panel-primary-action text-white border-transparent hover:opacity-90 shadow-sm panel-surface-shadow"
+                                    className="min-w-36"
                                 >
                                     {editingOrder ? "Salvar alterações" : "Criar pedido"}
                                 </Button>
