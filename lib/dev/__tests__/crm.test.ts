@@ -123,7 +123,7 @@ test("restaurant profile includes the same support conversation lookup", async (
 });
 
 test.each([
-    ["churned_plus", "addon.current_period_ends_at >= bounds.start_at", "addon.current_period_ends_at AS event_at"],
+    ["churned_plus", "public.imenu_plus_effective_end(addon) >= bounds.start_at", "public.imenu_plus_effective_end(addon) AS event_at"],
     ["churned_imenu", "last_order_at + INTERVAL '14 days' AS churned_at", "churned_at AS event_at"],
     ["not_activated", "owned.onboarding_completed_at >= bounds.start_at", "owned.onboarding_completed_at AS event_at"],
 ])("Churn %s filters by the selected range and sorts by event before pagination", async (activity, predicate, eventDate) => {

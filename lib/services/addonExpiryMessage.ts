@@ -51,3 +51,25 @@ export const CARD_RENEWAL_FAILURE_MESSAGE = [
     "",
     "Precisa de ajuda? Estamos à disposição!",
 ].join("\n");
+
+export const CARD_RENEWAL_PENDING_MESSAGE = [
+    "Olá! Tudo bem? 😊",
+    "",
+    "O pagamento da renovação do seu *iMenu Plus* ainda está pendente. Seus benefícios serão suspensos à meia-noite caso o pagamento não seja confirmado.",
+    "",
+    "Você pode regularizar o pagamento na aba iMenu Plus do seu painel:",
+    "imenuapp.com.br/painel/planos",
+    "",
+    "Precisa de ajuda? Estamos à disposição!",
+].join("\n");
+
+export function buildCardRenewalGraceMessage(accessUntil: string | Date): string {
+    const lastDay = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date((typeof accessUntil === "string" ? Date.parse(accessUntil) : accessUntil.getTime()) - 1));
+    return [
+        "Olá! Tudo bem? 😊", "",
+        "O pagamento da renovação do seu *iMenu Plus* não foi concluído.",
+        `Seus benefícios continuam disponíveis até o fim do dia *${lastDay}*. Após essa data, serão suspensos se o pagamento não for confirmado.`,
+        "", "Você pode regularizar o pagamento na aba iMenu Plus do seu painel:",
+        "imenuapp.com.br/painel/planos", "", "Precisa de ajuda? Estamos à disposição!",
+    ].join("\n");
+}

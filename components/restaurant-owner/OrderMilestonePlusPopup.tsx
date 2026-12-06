@@ -11,8 +11,7 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { IA_PLUS_BENEFITS } from "@/lib/addons/products";
 import { supabase } from "@/lib/database/supabaseClient";
-import { hasQrTableAccess } from "@/lib/qr-table/types";
-import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 
 const MIN_COMPLETED_ORDERS = 15;
 const MAX_COMPLETED_ORDERS = 20;
@@ -27,12 +26,13 @@ export function isPlusOrderMilestoneEligible(completedOrders: number | null, has
 export default function OrderMilestonePlusPopup() {
     const router = useRouter();
     const restaurantId = useCreationStore(state => state.restaurantId);
+    const hasPlus = useRestaurantPlus(restaurantId);
     const [eligible, setEligible] = useState<{ restaurantId: string; orders: number } | null>(null);
     const shownRef = useRef<string | null>(null);
 
     useEffect(() => {
         setEligible(null);
-        if (!restaurantId) return;
+        if (!restaurantId || hasPlus === null) return;
 
         let active = true;
         let checking = false;
@@ -51,16 +51,12 @@ export default function OrderMilestonePlusPopup() {
                     // The popup can still run without browser storage.
                 }
 
-                const [orders, plus] = await Promise.all([
-                    supabase.from("orders").select("id", { count: "exact", head: true })
-                        .eq("restaurant_id", restaurantId).eq("status", "done"),
-                    supabase.from("restaurant_addons").select("status,current_period_ends_at")
-                        .eq("restaurant_id", restaurantId).eq("product_key", "ia_plus").maybeSingle(),
-                ]);
-                if (!active || orders.error || plus.error) return;
+                const orders = await supabase.from("orders").select("id", { count: "exact", head: true })
+                        .eq("restaurant_id", restaurantId).eq("status", "done");
+                if (!active || orders.error) return;
 
                 const count = orders.count;
-                setEligible(isPlusOrderMilestoneEligible(count, hasQrTableAccess(plus.data))
+                setEligible(isPlusOrderMilestoneEligible(count, hasPlus)
                     ? { restaurantId, orders: count! }
                     : null);
             } finally {
@@ -86,7 +82,7 @@ export default function OrderMilestonePlusPopup() {
             window.removeEventListener("focus", onFocus);
             window.removeEventListener("storage", onStorage);
         };
-    }, [restaurantId]);
+    }, [restaurantId, hasPlus]);
 
     const popup = useAutoPopup({
         id: `plus-order-milestone:${restaurantId || "none"}`,

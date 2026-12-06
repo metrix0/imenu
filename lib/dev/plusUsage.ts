@@ -20,7 +20,7 @@ WITH plus AS (
       AND ($1::uuid[] IS NULL OR a.restaurant_id = ANY($1::uuid[]))
       AND NULLIF(TRIM(owner_account.email), '') IS NOT NULL
       AND LOWER(SPLIT_PART(TRIM(owner_account.email), '@', 2)) NOT IN ('johnvitor.com', 'imenuapp.com.br')
-      AND (a.status = 'active' OR (a.status IN ('canceled', 'past_due') AND a.current_period_ends_at > NOW()))
+      AND public.imenu_plus_has_access(a, NOW())
     ORDER BY a.restaurant_id, a.activated_at DESC NULLS LAST, a.id DESC
 )`;
 
@@ -113,27 +113,27 @@ WITH plus AS (
     JOIN public.restaurants r ON r.id = a.restaurant_id
     JOIN auth.users owner_account ON owner_account.id = r.user_id
     CROSS JOIN LATERAL (
-        SELECT (a.status = 'active' OR (a.status IN ('canceled', 'past_due') AND a.current_period_ends_at > NOW())) AS active
+        SELECT public.imenu_plus_has_access(a, NOW()) AS active
     ) access
     CROSS JOIN LATERAL (
-        SELECT CASE WHEN access.active THEN NOW() ELSE a.current_period_ends_at END AS usage_end
+        SELECT CASE WHEN access.active THEN NOW() ELSE public.imenu_plus_effective_end(a) END AS usage_end
     ) period
     WHERE a.product_key = 'ia_plus'
       AND a.restaurant_id = ANY($1::uuid[])
       AND NULLIF(TRIM(owner_account.email), '') IS NOT NULL
       AND LOWER(SPLIT_PART(TRIM(owner_account.email), '@', 2)) NOT IN ('johnvitor.com', 'imenuapp.com.br')
       AND (access.active OR (
-          a.current_period_ends_at <= NOW()
+          public.imenu_plus_effective_end(a) <= NOW()
           AND (EXISTS (
               SELECT 1 FROM public.restaurant_addon_payments payment
-              WHERE payment.addon_id = a.id AND payment.paid_at < a.current_period_ends_at
+              WHERE payment.addon_id = a.id AND payment.paid_at < public.imenu_plus_effective_end(a)
                 AND payment.amount_cents > 0
                 AND UPPER(payment.status) IN ('CONFIRMED','RECEIVED','RECEIVED_IN_CASH','PAID','COMPLETED','APPROVED')
-          ) OR (a.activated_at < a.current_period_ends_at
+          ) OR (a.activated_at < public.imenu_plus_effective_end(a)
               AND UPPER(a.payzu_payment_status) IN ('PAID','COMPLETED','CONFIRMED')))
       ))
     ORDER BY a.restaurant_id, access.active DESC NULLS LAST,
-        CASE WHEN NOT access.active THEN a.current_period_ends_at END DESC NULLS LAST,
+        CASE WHEN NOT access.active THEN public.imenu_plus_effective_end(a) END DESC NULLS LAST,
         a.activated_at DESC NULLS LAST, a.id DESC
 )`;
 

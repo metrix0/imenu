@@ -313,7 +313,8 @@ function IntegracoesContent() {
             <SupportButton
                 ref={integrationSupportRef}
                 showFloating={false}
-                modalInstructions="No WhatsApp, diga qual integração você gostaria de ver e peça para encaminhar a solicitação ao suporte técnico. Realizaremos a integração em poucos dias!"
+                modalInstructions={'No WhatsApp, diga: "Olá, quero solicitar uma integração". A solicitação será encaminhada ao suporte técnico que realiza a integração em poucos dias!'}
+                whatsappMessage="Olá, gostaria de solicitar uma integração"
             />
 
             {restaurantId && (

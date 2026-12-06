@@ -251,12 +251,12 @@ async function reconcileAsaasPayments(
     if (addon.product_key === "ia_plus" && payments.some(payment => CONFIRMED_PAYMENT_STATUSES.has(String(payment.status || "").toUpperCase()) && Math.round(Number(payment.value) * 100) !== addon.price_cents)) {
         throw new Error("Cobrança Asaas divergente do adicional.");
     }
-    const confirmedPayment = payments.find((payment) =>
-        CONFIRMED_PAYMENT_STATUSES.has(
-            String(payment.status || "").toUpperCase()
-        )
-    );
-    const observedPayment = confirmedPayment || payments[0] || null;
+    const isConfirmed = (payment: (typeof payments)[number]) =>
+        CONFIRMED_PAYMENT_STATUSES.has(String(payment.status || "").toUpperCase());
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const observedPayment = payments.filter((payment) => !payment.dueDate || payment.dueDate <= today || isConfirmed(payment))
+        .sort((a, b) => String(b.dueDate || "").localeCompare(String(a.dueDate || "")) || Number(isConfirmed(b)) - Number(isConfirmed(a)))[0] || null;
+    const confirmedPayment = observedPayment && isConfirmed(observedPayment) ? observedPayment : null;
 
     if (observedPayment) {
         await saveAsaasPayment(addon.id, observedPayment);
@@ -264,7 +264,7 @@ async function reconcileAsaasPayments(
 
     if (!confirmedPayment) {
         return {
-            active: false,
+            active: hasQrTableAccess(addon),
             activatedNow: false,
             status: addon.status,
             transactionId: value,
@@ -272,6 +272,16 @@ async function reconcileAsaasPayments(
         };
     }
 
+    if (addon.activated_at && addon.current_period_ends_at && confirmedPayment.dueDate) {
+        const { rows } = await query<{ advances: boolean }>(
+            "SELECT ($1::date + interval '1 month')::date::timestamp AT TIME ZONE 'UTC' > $2::timestamptz AS advances",
+            [confirmedPayment.dueDate, addon.current_period_ends_at]
+        );
+        if (!rows[0]?.advances) return {
+            active: hasQrTableAccess(addon), activatedNow: false, status: addon.status,
+            transactionId: value, paymentStatus: hasQrTableAccess(addon) ? confirmedPayment.status || null : null,
+        };
+    }
     await activateAsaasAddon(addon.id, confirmedPayment);
     if (confirmedPayment.id) {
         if (addon.product_key === "ia_plus") await recordAffiliatePurchase(addon.id, confirmedPayment.id);
@@ -324,7 +334,7 @@ export async function reconcileAddon(request: Request, product: AddonProduct) {
 
         const addonResult = await query<QrTableAddon>(
             `
-                SELECT *
+                SELECT *, public.imenu_plus_effective_end(restaurant_addons) AS effective_period_ends_at
                 FROM public.restaurant_addons
                 WHERE restaurant_id = $1
                   AND product_key = $2

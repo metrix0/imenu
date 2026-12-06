@@ -21,6 +21,8 @@ type AddonRow = {
     payzu_recurrence_id: string | null;
     payzu_payment_status: string | null;
     current_period_ends_at: string | null;
+    effective_period_ends_at: string | null;
+    has_plus_access: boolean;
 };
 
 type PaymentRow = {
@@ -36,6 +38,7 @@ type PaymentRow = {
 };
 
 function hasAddonAccess(addon: AddonRow): boolean {
+    if (addon.product_key === "ia_plus") return addon.has_plus_access;
     if (addon.status === "active") return true;
     if (!addon.current_period_ends_at) return false;
 
@@ -74,7 +77,9 @@ export async function GET(request: Request) {
                     payzu_payment_method,
                     payzu_recurrence_id,
                     payzu_payment_status,
-                    current_period_ends_at
+                    current_period_ends_at,
+                    public.imenu_plus_effective_end(restaurant_addons) AS effective_period_ends_at,
+                    public.imenu_plus_has_access(restaurant_addons) AS has_plus_access
                 FROM public.restaurant_addons
                 WHERE restaurant_id = $1
                 ORDER BY created_at ASC
@@ -114,7 +119,7 @@ export async function GET(request: Request) {
         return NextResponse.json(
             {
                 addons: addonsResult.rows.map((addon) => ({
-                    addon,
+                    addon: { ...addon, current_period_ends_at: addon.effective_period_ends_at ?? addon.current_period_ends_at },
                     active: hasAddonAccess(addon),
                     payments: paymentsByAddon.get(addon.id) || [],
                 })),

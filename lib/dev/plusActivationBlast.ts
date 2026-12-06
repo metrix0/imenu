@@ -89,7 +89,7 @@ WITH first_paid AS (
       AND EXISTS (
           SELECT 1 FROM public.restaurant_addons a
           WHERE a.restaurant_id = f.restaurant_id AND a.product_key = 'ia_plus'
-            AND a.status IN ('active','canceled','past_due') AND a.current_period_ends_at > NOW()
+            AND public.imenu_plus_has_access(a)
       )
       AND NOT EXISTS (
           SELECT 1 FROM public.whatsapp_outbound_messages w

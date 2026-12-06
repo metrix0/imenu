@@ -87,6 +87,7 @@ export async function DELETE(request: Request) {
                     status = 'canceled',
                     canceled_at = NOW(),
                     current_period_ends_at = COALESCE(
+                        public.imenu_plus_card_due_date(restaurant_addons)::timestamp AT TIME ZONE 'UTC',
                         current_period_ends_at,
                         NOW()
                     ),

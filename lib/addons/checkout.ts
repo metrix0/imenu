@@ -110,7 +110,7 @@ async function prepareAddon(
                     ELSE restaurant_addons.acquisition_source
                 END,
                 updated_at = NOW()
-            RETURNING *
+            RETURNING *, public.imenu_plus_effective_end(restaurant_addons) AS effective_period_ends_at
         `,
         [restaurantId, product.priceCents, source, product.key]
     );
@@ -327,8 +327,7 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
                     SELECT 1 FROM public.restaurant_addons plus
                     WHERE plus.restaurant_id = $1 AND plus.product_key = 'ia_plus'
                       AND (
-                        plus.status = 'active' OR
-                        (plus.status IN ('canceled', 'past_due') AND plus.current_period_ends_at > NOW()) OR
+                        public.imenu_plus_has_access(plus) OR
                         EXISTS (
                             SELECT 1 FROM public.restaurant_addon_payments payment
                             WHERE payment.addon_id = plus.id

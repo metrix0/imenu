@@ -83,8 +83,7 @@ export async function getFirstMonthFeedbackRecipients(day: string) {
                   AND a.current_period_ends_at <= a.activated_at + INTERVAL '35 days'
                   AND (a.current_period_ends_at AT TIME ZONE 'America/Sao_Paulo')::date =
                       (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 7
-                  AND (a.status = 'active' OR
-                       (a.status IN ('canceled', 'past_due') AND a.current_period_ends_at > NOW()))
+                  AND public.imenu_plus_has_access(a, NOW())
                 ORDER BY COALESCE(r.user_id, r.id), pix_first DESC, a.activated_at, a.id
             )
             SELECT addon_id, account_id, restaurant_name, owner_phone, store_phone, pix_first
@@ -163,8 +162,7 @@ export async function getRecoveryPlan(day: string) {
                 JOIN public.restaurants owned ON owned.id = addon.restaurant_id
                 WHERE COALESCE(owned.user_id, owned.id)::text = q.account_id
                   AND addon.product_key = 'ia_plus'
-                  AND (addon.status = 'active' OR
-                       (addon.status IN ('canceled', 'past_due') AND addon.current_period_ends_at > ${RECOVERY_CUTOFF}))
+                  AND public.imenu_plus_has_access(addon, ${RECOVERY_CUTOFF})
             ) AS has_plus,
             COALESCE(NULLIF(BTRIM(r.name), ''), 'Restaurante') AS restaurant_name,
             u.raw_user_meta_data->>'phone' AS owner_phone, r.store_whatsapp AS store_phone
@@ -189,8 +187,7 @@ SELECT
         JOIN public.restaurants owned ON owned.id = addon.restaurant_id
         WHERE COALESCE(owned.user_id, owned.id) = COALESCE(r.user_id, r.id)
           AND addon.product_key = 'ia_plus'
-          AND (addon.status = 'active' OR
-               (addon.status IN ('canceled', 'past_due') AND addon.current_period_ends_at > NOW()))
+          AND public.imenu_plus_has_access(addon, NOW())
     ) AS has_plus,
     MAX(o.created_at) AS last_order_at
 FROM restaurants r

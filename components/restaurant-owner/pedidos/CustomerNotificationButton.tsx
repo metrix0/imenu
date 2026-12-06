@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { PanelIcon, WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
 import Tooltip from "@/components/ui/Tooltip";
-import { hasQrTableAccess } from "@/lib/qr-table/types";
+import { useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import Button from "@/components/ui/Button";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -13,19 +13,7 @@ import { Lock as LucideLock } from "lucide-react";
 export default function CustomerNotificationButton({orderId,restaurantId}:{orderId:string;restaurantId:string}) {
     const [busy,setBusy]=useState(false),[confirm,setConfirm]=useState(false),[plusModal,setPlusModal]=useState(false);
     const [sent,setSent]=useState(false),[message,setMessage]=useState("");
-    const [plus,setPlus]=useState<boolean|null>(null);
-    useEffect(()=>{
-        let active=true;
-        setPlus(null);
-        void supabase.from("restaurant_addons").select("status,current_period_ends_at")
-            .eq("restaurant_id",restaurantId).eq("product_key","ia_plus").maybeSingle()
-            .then(({data,error})=>{
-                if(!active)return;
-                if(error){setMessage("Não foi possível verificar o iMenu Plus.");return;}
-                setPlus(hasQrTableAccess(data));
-            });
-        return ()=>{active=false;};
-    },[restaurantId]);
+    const plus=useRestaurantPlus(restaurantId);
     const inFlight=useRef(false);
     async function api(method:string,confirmed=false) {
         const {data:{session}}=await supabase.auth.getSession();

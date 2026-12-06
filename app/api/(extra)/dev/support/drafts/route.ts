@@ -50,7 +50,7 @@ export async function GET(request: Request) {
                 SELECT DISTINCT ON (session_name,chat_id) * FROM support_ai_reply_drafts
                 ORDER BY session_name,chat_id,created_at DESC,id DESC
             ) SELECT d.id,d.reply_text,d.review_status,d.session_name,d.created_at,c.customer_name,c.phone,
-                c.restaurant_id,r.name restaurant_name,EXISTS(SELECT 1 FROM restaurant_addons a WHERE a.restaurant_id=r.id AND a.product_key='ia_plus' AND (a.status='active' OR (a.status IN ('canceled','past_due') AND a.current_period_ends_at>NOW()))) AS plus,m.body inbound_message,
+                c.restaurant_id,r.name restaurant_name,EXISTS(SELECT 1 FROM restaurant_addons a WHERE a.restaurant_id=r.id AND a.product_key='ia_plus' AND public.imenu_plus_has_access(a, NOW())) AS plus,m.body inbound_message,
                 COALESCE(last_msg.direction='outbound' AND last_msg.model IS NULL
                     AND (last_msg.dedupe_key IS NULL OR last_msg.dedupe_key LIKE 'support:human:%' OR last_msg.dedupe_key LIKE 'support:draft:%')
                     AND last_msg.created_at > d.created_at,false) AS attended

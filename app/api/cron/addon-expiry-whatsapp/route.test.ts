@@ -1,7 +1,7 @@
 import { GET } from "./route";
 import { query } from "@/lib/database/sql";
 import { checkWahaPhoneExists, sendWahaText } from "@/lib/services/wahaClient";
-import { CARD_RENEWAL_FAILURE_MESSAGE } from "@/lib/services/addonExpiryMessage";
+import { CARD_RENEWAL_FAILURE_MESSAGE, CARD_RENEWAL_PENDING_MESSAGE, buildCardRenewalGraceMessage } from "@/lib/services/addonExpiryMessage";
 import { expiryUsageSql } from "@/lib/dev/plusUsage";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES } from "@/lib/addons/products";
 
@@ -21,7 +21,7 @@ const baseRow = {
     store_phone: null as string | null,
 };
 
-const failedRenewal = { ...baseRow, addon_id: "addon-1", renewal_date: "2026-11-14" };
+const failedRenewal = { ...baseRow, addon_id: "addon-1", renewal_date: "2026-11-14", renewal_status: "OVERDUE", still_active: false, access_until: "2026-11-18T03:00:00Z" };
 
 function mockDatabase(rows: Array<typeof baseRow & { reminder_kind: "pix" | "card" }>, claimed = true, failures: Array<typeof failedRenewal> = [], usage: Record<string, unknown>[] | Error = []) {
     (query as jest.Mock).mockImplementation(async (sql: string) => {
@@ -131,17 +131,19 @@ it("selects recent unpaid card renewals, not canceled cards, first payments or r
     const sql = (query as jest.Mock).mock.calls.find(([statement]) =>
         String(statement).includes("FROM public.restaurant_addons a\n")
     )?.[0] as string;
-    expect(sql).toContain("a.status = 'past_due'");
+    expect(sql).toContain("a.status IN ('active', 'past_due')");
     expect(sql).toContain("a.canceled_at IS NULL");
     expect(sql).toContain("a.payment_provider = 'asaas'");
     expect(sql).toContain("a.asaas_subscription_id IS NOT NULL");
-    expect(sql).toContain("a.current_period_ends_at <= NOW()");
+    expect(sql).toContain("public.imenu_plus_card_due_date(a) <=");
     expect(sql).toContain("INTERVAL '7 days'");
     expect(sql).toContain("UPPER(renewal.billing_type) = 'CREDIT_CARD'");
     expect(sql).toContain("('OVERDUE', 'CREDIT_CARD_CAPTURE_REFUSED')");
+    expect(sql).toContain("UPPER(renewal.status) = 'PENDING'");
+    expect(sql).toContain("(public.imenu_plus_effective_end(a) AT TIME ZONE 'America/Sao_Paulo')::date - 1");
     expect(sql).toContain("renewal.paid_at IS NULL");
-    expect(sql).toContain("paid.paid_at < a.current_period_ends_at");
-    expect(sql).toContain("other.status = 'active'");
+    expect(sql).toContain("paid.paid_at IS NOT NULL");
+    expect(sql).toContain("public.imenu_plus_has_access(other)");
     expect(sendWahaText).not.toHaveBeenCalled();
 });
 
@@ -165,6 +167,34 @@ it("does not resend an already claimed failed renewal on another day", async () 
     const response = await GET(makeRequest());
     expect(await response.json()).toEqual(expect.objectContaining({ sent: 0, skipped: 1 }));
     expect(sendWahaText).not.toHaveBeenCalled();
+});
+
+it("warns on pending renewals on the final grace day using the existing renewal key", async () => {
+    mockDatabase([], true, [{ ...failedRenewal, renewal_status: "PENDING", still_active: true }]);
+    expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 1 });
+    expect(sendWahaText).toHaveBeenCalledWith("support-session", "5511912345678@c.us", CARD_RENEWAL_PENDING_MESSAGE);
+    expect(CARD_RENEWAL_PENDING_MESSAGE).toContain("à meia-noite");
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (dedupe_key) DO NOTHING"), [
+        "support:addon-renewal-failure:restaurant-1:addon-1:2026-11-14", "restaurant-1", "5511912345678@c.us",
+    ]);
+});
+
+it("does not duplicate a pending warning when a renewal failure was already claimed", async () => {
+    mockDatabase([], false, [{ ...failedRenewal, renewal_status: "PENDING", still_active: true }]);
+    expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 0, skipped: 1 });
+    expect(sendWahaText).not.toHaveBeenCalled();
+});
+
+it("uses suspension copy if a pending renewal is first noticed after the grace period", async () => {
+    mockDatabase([], true, [{ ...failedRenewal, renewal_status: "PENDING" }]);
+    expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 1 });
+    expect(sendWahaText).toHaveBeenCalledWith("support-session", "5511912345678@c.us", CARD_RENEWAL_FAILURE_MESSAGE);
+});
+
+it("keeps the original confirmed failure warning during grace", async () => {
+    mockDatabase([], true, [{ ...failedRenewal, still_active: true }]);
+    expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 1 });
+    expect(sendWahaText).toHaveBeenCalledWith("support-session", "5511912345678@c.us", buildCardRenewalGraceMessage(failedRenewal.access_until));
 });
 
 it("uses the existing owner-to-store WhatsApp fallback for a failed renewal", async () => {

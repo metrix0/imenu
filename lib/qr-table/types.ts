@@ -33,6 +33,7 @@ export type QrTableAddon = {
     mercadopago_order_id: string | null;
     mercadopago_order_status: string | null;
     current_period_ends_at: string | null;
+    effective_period_ends_at?: string | null;
     activated_at: string | null;
     canceled_at: string | null;
     qr_design_template:
@@ -62,18 +63,17 @@ export function resolveQrTableAddon<T extends Pick<QrTableAddon, "product_key" |
 
 // Paid add-on period semantics. Free QR routes must not use this billing check.
 export function hasQrTableAccess(
-    addon: (Pick<QrTableAddon, "status" | "current_period_ends_at"> & { product_key?: QrTableAddon["product_key"] }) | null,
+    addon: (Pick<QrTableAddon, "status" | "current_period_ends_at"> & { product_key?: QrTableAddon["product_key"]; effective_period_ends_at?: string | null }) | null,
     now = Date.now()
 ): boolean {
     if (!addon) return false;
     if (addon.product_key === "qr_code_mesa") return true;
-    if (addon.status === "active") return true;
-
-    if (!addon.current_period_ends_at) return false;
-    const periodEnd = new Date(addon.current_period_ends_at).getTime();
+    const end = addon.effective_period_ends_at ?? addon.current_period_ends_at;
+    if (!end) return addon.status === "active";
+    const periodEnd = new Date(end).getTime();
 
     return (
-        (addon.status === "canceled" || addon.status === "past_due") &&
+        (addon.status === "active" || addon.status === "canceled" || addon.status === "past_due") &&
         Number.isFinite(periodEnd) &&
         periodEnd > now
     );

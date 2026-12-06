@@ -924,7 +924,7 @@ export default function ConfiguracoesPage() {
                 open={pdfSalesOpen || darkThemeSalesOpen || watermarkSalesOpen}
                 onClose={() => { setPdfSalesOpen(false); setDarkThemeSalesOpen(false); setWatermarkSalesOpen(false); }}
                 restaurantId={restaurant.id}
-                contextFeature={watermarkSalesOpen ? undefined : darkThemeSalesOpen ? "dark_menu" : "menu_pdf"}
+                contextFeature={watermarkSalesOpen ? "menu_watermark" : darkThemeSalesOpen ? "dark_menu" : "menu_pdf"}
                 contextMessage={watermarkSalesOpen ? "Com o iMenu Plus, remova a marca d’água do iMenu do seu cardápio." : darkThemeSalesOpen
                     ? "Com o iMenu Plus, ofereça seu cardápio com tema escuro."
                     : "Com o iMenu Plus, exporte seu cardápio em PDF para imprimir ou compartilhar."}
@@ -1070,6 +1070,17 @@ export default function ConfiguracoesPage() {
                             />
 
                             <ConfigurationCard
+                                title="Desativar marca d’água no cardápio"
+                                plus={pdfAccess ?? undefined}
+                                description="Remova a assinatura do iMenu no rodapé do cardápio."
+                                checked={restaurant.menu_watermark_disabled === true && pdfAccess === true}
+                                disabled={isSavingWatermark || pdfAccess === null}
+                                onChange={enabled => void saveWatermarkMode(enabled)}
+                                toggleTooltip={pdfAccess === false ? "Disponível com iMenu Plus. Assine o plano para remover a marca d’água." : undefined}
+                                footer={<SaveStatus status={saveErrors.watermark ? "error" : isSavingWatermark ? "saving" : "saved"} />}
+                            />
+
+                            <ConfigurationCard
                                 title="Modo Cidade CEP único (CEP opcional)"
                                 description="Permite pedidos sem CEP, calculando a entrega pelo bairro e oferecendo um campo de ponto de referência."
                                 checked={restaurant.small_city_mode_enabled === true}
@@ -1079,17 +1090,6 @@ export default function ConfiguracoesPage() {
                                     else setConfirmSmallCityModeOpen(true);
                                 }}
                                 footer={<SaveStatus status={saveErrors.smallCity ? "error" : isSavingSmallCityMode ? "saving" : "saved"} />}
-                            />
-
-                            <ConfigurationCard
-                                title="Desativar marca d’água no cardápio"
-                                plus={pdfAccess ?? undefined}
-                                description="Remova a assinatura do iMenu no rodapé do cardápio."
-                                checked={restaurant.menu_watermark_disabled === true && pdfAccess === true}
-                                disabled={isSavingWatermark || pdfAccess === null}
-                                onChange={enabled => void saveWatermarkMode(enabled)}
-                                toggleTooltip={pdfAccess === false ? "Disponível com iMenu Plus. Assine o plano para remover a marca d’água." : undefined}
-                                footer={<SaveStatus status={saveErrors.watermark ? "error" : isSavingWatermark ? "saving" : "saved"} />}
                             />
                         </SettingsSection>
                     )}
