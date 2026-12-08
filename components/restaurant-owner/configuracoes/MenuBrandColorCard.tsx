@@ -25,7 +25,7 @@ const COLORS = [
     { color: "#111827", label: "Preto" },
 ];
 
-const swatchClasses = "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default sm:size-10";
+const swatchClasses = "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default";
 const circleClasses = "flex size-8 items-center justify-center rounded-full border border-black/10 sm:size-9";
 
 function Swatch({ color, selected }: { color: string; selected: boolean }) {

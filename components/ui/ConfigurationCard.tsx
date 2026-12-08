@@ -65,8 +65,9 @@ export default function ConfigurationCard({
                 if (!checked && collapse && !collapse.disabled && plus !== false) disclosure.setExpanded(true);
             }} />
     ) : null;
+    const hasInlineContent = inlineContent !== undefined;
     const headerContent = <>
-        <div className={`flex min-w-0 justify-between gap-2 sm:gap-3 ${compact ? "items-center" : "items-start"}`}>
+        <div className={`flex min-w-0 justify-between gap-2 sm:gap-3 ${compact ? "items-center" : "items-start"} ${hasInlineContent ? "min-h-9" : ""}`}>
             {collapse ? <button {...disclosure.triggerProps} disabled={collapse.disabled}
                 aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
                 className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 text-left disabled:cursor-default">{heading}</button>
@@ -104,13 +105,13 @@ export default function ConfigurationCard({
                 </span>
             </span>
         </div>}
-        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 text-xs panel-type-xs" : "mt-1 md:pointer-fine:mt-0 text-sm panel-type-sm"} text-gray-500 panel-text-secondary`}>{description}</div>}
+        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 text-xs panel-type-xs" : "mt-1 md:pointer-fine:mt-0 text-sm panel-type-sm"} text-gray-500 panel-text-secondary ${hasInlineContent ? "lg:col-span-2" : ""}`}>{description}</div>}
     </>;
     const content = <>
-        {inlineContent !== undefined ? (
-            <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3">
-                <div className="min-w-0">{headerContent}</div>
-                <div className="min-w-0 max-w-full">{inlineContent}</div>
+        {hasInlineContent ? (
+            <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-3">
+                {headerContent}
+                <div className="mt-3 min-w-0 max-w-full lg:col-start-2 lg:row-start-1 lg:mt-0 lg:self-start lg:justify-self-end">{inlineContent}</div>
             </div>
         ) : headerContent}
         {collapse ? <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded} className="[overflow-anchor:none]">
