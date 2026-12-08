@@ -86,4 +86,6 @@ export type DashboardData = {
     knowledge: KnowledgeEntry[];
     conversations: Conversation[];
     handedOff: (Conversation & { origin: "blast" | "support" })[];
+    possibleHandoffs: (Conversation & { origin: "blast" | "support" })[];
+    possibleHandoffTotal: number;
 };

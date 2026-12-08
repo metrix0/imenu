@@ -211,6 +211,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
         useState<AccessState>("checking");
     const [supportPage, setSupportPage] = useState(0);
     const [handoffPage, setHandoffPage] = useState(0);
+    const [possiblePage, setPossiblePage] = useState(0);
     const [blacklistOpen, setBlacklistOpen] = useState(false);
     const [knowledgePage, setKnowledgePage] = useState(0);
     const [data, setData] = useState<DashboardData | null>(null);
@@ -300,7 +301,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
             return;
         }
 
-        const response = await fetch(`/api/dev/support?support_page=${supportPage}&handoff_page=${handoffPage}&knowledge_page=${knowledgePage}`, {
+        const response = await fetch(`/api/dev/support?support_page=${supportPage}&handoff_page=${handoffPage}&possible_page=${possiblePage}&knowledge_page=${knowledgePage}`, {
             headers: { Authorization: "Bearer " + token },
             cache: "no-store",
         });
@@ -325,7 +326,13 @@ export default function SupportSection({ section = "support" }: { section?: "sup
         setData(payload);
         setError("");
         setLoading(false);
-    }, [getAccessToken, supportPage, handoffPage, knowledgePage]);
+    }, [getAccessToken, supportPage, handoffPage, possiblePage, knowledgePage]);
+
+    useEffect(() => {
+        if (data && possiblePage > 0 && possiblePage >= Math.ceil(data.possibleHandoffTotal / 25)) {
+            setPossiblePage(Math.max(0, Math.ceil(data.possibleHandoffTotal / 25) - 1));
+        }
+    }, [data, possiblePage]);
 
     const loadBlastHistory = useCallback(async () => {
         const token = await getAccessToken();
@@ -715,13 +722,13 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                         <p>Últimos 30 dias</p>
                     </div>
                 </dl>
-                <section className={`${styles.tableSection} ${styles.supportTable} ${styles.supportHandoffs}`}>
+                {(section === "support" ? [false, true] : [false]).map(possible => <section key={String(possible)} className={`${styles.tableSection} ${styles.supportTable} ${styles.supportHandoffs}`}>
                     <div className="mb-3.5 flex items-center justify-between gap-3">
-                        <h2 className="text-[18px] font-semibold panel-weight-medium">Atendimento humano</h2>
-                        {section === "support" && <Button variant="secondary" onClick={() => setBlacklistOpen(true)}>Blacklist</Button>}
+                        <h2 className="text-[18px] font-semibold panel-weight-medium">{possible ? "Possíveis atendimentos" : "Atendimento humano"}</h2>
+                        {!possible && section === "support" && <Button variant="secondary" onClick={() => setBlacklistOpen(true)}>Blacklist</Button>}
                     </div>
-                    {blacklistOpen && <SupportBlacklistDialog onClose={() => setBlacklistOpen(false)} />}
-                    <DataTable rows={data?.handedOff || []} rowKey={conversation => conversation.id} emptyMessage="Nenhuma conversa em atendimento humano." columns={[
+                    {!possible && blacklistOpen && <SupportBlacklistDialog onClose={() => setBlacklistOpen(false)} />}
+                    <DataTable rows={(possible ? data?.possibleHandoffs : data?.handedOff) || []} rowKey={conversation => conversation.id} emptyMessage={possible ? "Nenhum possível atendimento." : "Nenhuma conversa em atendimento humano."} columns={[
                         { key: "restaurant", label: "Restaurante", render: conversation => <div className="flex min-w-0 items-center gap-2">{conversation.restaurant_id ? <button type="button" className={`${styles.profileLink} underline decoration-gray-400 hover:text-brand`} title="Abrir perfil do restaurante" onClick={() => openProfile({id:conversation.restaurant_id!,name:conversation.restaurant_name || "Restaurante"})}>{conversation.restaurant_name || "Restaurante"}</button> : <span>{formatPhone(conversation.phone)}</span>}{conversation.plus && <Badge variant="brand" className="shrink-0 whitespace-nowrap">iMenu Plus</Badge>}</div> },
                         { key: "attended", label: "Situação", render: conversation => <Badge variant={conversation.attended ? "success" : "danger"}>{conversation.attended ? "Atendido" : "Aguardando"}</Badge> },
                         { key: "origin", label: "Origem", className: "w-[72px] max-sm:w-[56px] max-sm:px-1!", render: conversation => conversation.origin === "blast" ? "Blast" : "Suporte" },
@@ -735,7 +742,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                             render: conversation => {
                                 const pausedUntil = new Date(conversation.ai_paused_until ?? 0);
                                 const locked = pausedUntil.getTime() > Date.now();
-                                const lockLabel = "Manter atendimento humano por 24 h";
+                                const lockLabel = possible ? "Iniciar atendimento humano por 24 h" : "Manter atendimento humano por 24 h";
                                 return <div className={`flex justify-end gap-1 ${section === "support" ? "max-sm:[&>button]:p-1.5!" : ""}`}>
                                     {section === "support" && <button
                                         type="button"
@@ -745,15 +752,15 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                         className={`${styles.supportIcon} ${locked ? "bg-amber-50 text-amber-700!" : ""}`}
                                         onClick={() => void runAction("set_conversation_mode", { id: conversation.id, mode: "human", lockForDay: true })}
                                     ><Lock size={16} aria-hidden="true" /></button>}
-                                    <button type="button" title="Reativar IA" aria-label="Reativar IA" disabled={action === "set_conversation_mode"} className={styles.supportIcon} onClick={() => void runAction("set_conversation_mode", { id: conversation.id, mode: "ai" })}><Bot size={16} aria-hidden="true" /></button>
+                                    {!possible && <button type="button" title="Reativar IA" aria-label="Reativar IA" disabled={action === "set_conversation_mode"} className={styles.supportIcon} onClick={() => void runAction("set_conversation_mode", { id: conversation.id, mode: "ai" })}><Bot size={16} aria-hidden="true" /></button>}
                                     <button type="button" title="Ver mensagens" aria-label="Ver mensagens" className={styles.supportIcon} onClick={() => openConversation(conversation, undefined, () => { void loadDashboard().catch(caught => setError(caught instanceof Error ? caught.message : "Não foi possível atualizar a lista.")); })}><MessageCircle size={16} aria-hidden="true" /></button>
                                     <button type="button" title="Abrir WhatsApp" aria-label="Abrir WhatsApp" className={styles.supportIcon} disabled={!getWhatsappUrl(conversation.phone)} onClick={() => { const url = getWhatsappUrl(conversation.phone); if (url) window.open(url, "_blank", "noopener,noreferrer"); }}><SquareArrowOutUpRight size={16} aria-hidden="true" /></button>
                                 </div>;
                             },
                         },
                     ]} />
-                    {(data?.stats.human_conversations || 0) > 25 && <div className={styles.tableFooter}><Pagination page={handoffPage} pageCount={Math.ceil((data?.stats.human_conversations || 0) / 25)} onChange={setHandoffPage} /></div>}
-                </section>
+                    {((possible ? data?.possibleHandoffTotal : data?.stats.human_conversations) || 0) > 25 && <div className={styles.tableFooter}><Pagination page={possible ? possiblePage : handoffPage} pageCount={Math.ceil(((possible ? data?.possibleHandoffTotal : data?.stats.human_conversations) || 0) / 25)} onChange={possible ? setPossiblePage : setHandoffPage} /></div>}
+                </section>)}
 
                {section === "support" && <SupportDraftsSection/>}
                {section === "legacy" && <>
