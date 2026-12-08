@@ -23,7 +23,7 @@ async function notify(
         return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     }
 
-    const title =
+    let title =
         typeof input.title === "string" ? input.title.trim() : "";
     let message =
         typeof input.message === "string" ? input.message.trim() : "";
@@ -66,6 +66,14 @@ async function notify(
             } catch (error) {
                 console.error("[NOTIFY] Falha ao verificar execução do repasse", error);
             }
+        }
+    }
+
+    if (source === "vps-monitor" && title === "TRIGGER ALARM · iMenu: critical alert") {
+        const checks = message.split("\n").map(line => line.trim())
+            .filter(line => line && line !== "TRIGGER ALARM");
+        if (checks.length === 1 && /^cron_failed:reconcile-payouts(?:\s+\(\d+\))?$/.test(checks[0])) {
+            title = "TRIGGER ALARM · iMenu: falha na conciliação de repasses";
         }
     }
 

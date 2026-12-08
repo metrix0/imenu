@@ -41,6 +41,9 @@ export function presentAlert(alert: Alert) {
     if (alert.source === "vps-monitor") {
         const lines = message.split(/\r?\n/).map(line => line.trim()).filter(line => line && line !== "TRIGGER ALARM");
         const issues = lines.map(line => {
+            if (/^cron_failed:reconcile-payouts(?:\s+\(\d+\))?$/.test(line)) {
+                return { text: "Falha na conciliação de repasses", operation: "Conciliação de repasses" };
+            }
             const match = /^operation:([a-z_]+)(?:\s+\((\d+)\))?$/.exec(line);
             const metric = match ? MONITOR_EVENTS[match[1]] : undefined;
             return { text: metric ? metric.describe(Number(match?.[2] || 1)) : line, operation: metric?.operation };
@@ -49,7 +52,9 @@ export function presentAlert(alert: Alert) {
             return {
                 headline: issues.length === 1 ? issues[0].text : `${issues.length} problemas identificados pelo monitor do VPS`,
                 explanation: issues.length === 1
-                    ? "O número de itens afetados é diferente de “Ocorrências”, que conta os registros repetidos deste alerta."
+                    ? issues[0].operation === "Conciliação de repasses"
+                        ? "A rotina de conciliação não foi concluída. Isso não significa que os repasses falharam."
+                        : "O número de itens afetados é diferente de “Ocorrências”, que conta os registros repetidos deste alerta."
                     : issues.map(issue => issue.text).join("\n"),
                 operation: alert.operation || (issues.length === 1 ? issues[0].operation : null),
                 technical: true,

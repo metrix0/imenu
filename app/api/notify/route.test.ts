@@ -41,6 +41,7 @@ test("keeps other alarms from the same monitor notification", async () => {
     await notify("TRIGGER ALARM\ncron_failed:daily-payout (1)\ncron_failed:reconcile-payouts (1)");
 
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
+        title: "TRIGGER ALARM · iMenu: falha na conciliação de repasses",
         message: "TRIGGER ALARM\ncron_failed:reconcile-payouts (1)",
     }));
 });
@@ -59,4 +60,15 @@ test("keeps the monitor alarm when the payout job did not record an outcome", as
     await notify(message);
 
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ message }));
+});
+
+
+test("labels a reconciliation-only alarm without suppressing it", async () => {
+    const message = "TRIGGER ALARM\ncron_failed:reconcile-payouts (1)";
+    await notify(message);
+    expect(query).not.toHaveBeenCalled();
+    expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
+        title: "TRIGGER ALARM · iMenu: falha na conciliação de repasses",
+        message,
+    }));
 });
