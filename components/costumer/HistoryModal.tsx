@@ -15,7 +15,7 @@ import ModalMobile from "@/components/ui/HybridModal";
 import Toast from "@/components/ui/Toast";
 import WarningBox from "@/components/ui/WarningBox";
 import RestaurantWhatsappBadge, { type RestaurantWhatsapp } from "./RestaurantWhatsappBadge";
-import { useCartStore } from "@/lib/stores/costumer/cartStore";
+import { redeemLoyaltyRewards, useCartStore } from "@/lib/stores/costumer/cartStore";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import type { LoyaltyOffer } from "@/lib/types/types";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
@@ -151,9 +151,6 @@ export default function HistoryModal({
     } = useHistoryStore();
 
     const cartItems = useCartStore((state) => state.items);
-    const addRewards = useCartStore(
-        (state) => state.addRewards
-    );
 
     const [toast, setToast] =
         useState<ToastState | null>(null);
@@ -201,15 +198,21 @@ export default function HistoryModal({
         const request = new AbortController();
         rewardCheck.current = request;
         setCheckingReward(true);
-        let currentOffer: LoyaltyOffer | null;
         try {
-            const response = await fetch(`/api/loyalty/status?restaurant_id=${encodeURIComponent(restaurantId)}`, {
-                cache: "no-store",
-                signal: request.signal,
-            });
-            if (!response.ok) throw new Error("Não foi possível consultar a recompensa.");
-            currentOffer = await response.json();
-            if (request.signal.aborted) return;
+            const result = await redeemLoyaltyRewards(restaurantId, current, request.signal);
+            if (request.signal.aborted || result === "aborted") return;
+            if (result === "unavailable") {
+                setRewardWarning(true);
+                return;
+            }
+            if (result === "insufficient") {
+                await fetchHistory(restaurantId);
+                return;
+            }
+            if (result === "already_added") {
+                setToast({ message: "Uma recompensa já está na sua sacola.", type: "info" });
+                return;
+            }
         } catch {
             if (!request.signal.aborted) {
                 setToast({ message: "Não foi possível consultar a recompensa. Tente novamente.", type: "error" });
@@ -221,27 +224,6 @@ export default function HistoryModal({
                 setCheckingReward(false);
             }
         }
-
-        if (!currentOffer?.rewards.length || currentOffer.reward_unavailable) {
-            setRewardWarning(true);
-            return;
-        }
-        if (current < currentOffer.goal_count) {
-            await fetchHistory(restaurantId);
-            return;
-        }
-
-        addRewards(currentOffer.rewards.map(reward => ({
-            id: crypto.randomUUID(),
-            base_item_id: reward.id,
-            name: `(PRÊMIO) ${reward.name}`,
-            total_cents: 0,
-            qty: 1,
-            image: reward.image,
-            selectedSubitems: reward.complements,
-            unit_price_cents: 0,
-            is_reward: true,
-        })));
 
         setToast({
             message:

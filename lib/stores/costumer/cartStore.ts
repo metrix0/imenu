@@ -35,7 +35,7 @@ export const useCart = create<CartState>()(
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { CartItem } from "@/lib/types/types";
+import { CartItem, type LoyaltyOffer } from "@/lib/types/types";
 
 export function getCartStorageKey(): string {
     if (typeof window === "undefined") return "cart-storage";
@@ -139,3 +139,33 @@ export const useCartStore = create<CartState>()(
             }
     )
 );
+
+// Shared redemption flow for the loyalty history and the cart shortcut.
+export async function redeemLoyaltyRewards(restaurantId: string, current: number, signal: AbortSignal) {
+    if (useCartStore.getState().items.some(item => item.is_reward)) return "already_added";
+
+    const response = await fetch(`/api/loyalty/status?restaurant_id=${encodeURIComponent(restaurantId)}`, {
+        cache: "no-store",
+        signal,
+    });
+    if (!response.ok) throw new Error("Não foi possível consultar a recompensa.");
+    const offer: LoyaltyOffer | null = await response.json();
+    if (signal.aborted) return "aborted";
+    if (!offer?.rewards.length || offer.reward_unavailable) return "unavailable";
+    if (current < offer.goal_count) return "insufficient";
+
+    const cart = useCartStore.getState();
+    if (cart.items.some(item => item.is_reward)) return "already_added";
+    cart.addRewards(offer.rewards.map(reward => ({
+        id: crypto.randomUUID(),
+        base_item_id: reward.id,
+        name: `(PRÊMIO) ${reward.name}`,
+        total_cents: 0,
+        qty: 1,
+        image: reward.image,
+        selectedSubitems: reward.complements,
+        unit_price_cents: 0,
+        is_reward: true,
+    })));
+    return "added";
+}
