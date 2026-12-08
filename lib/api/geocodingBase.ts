@@ -134,18 +134,42 @@ export async function fetchAddressByCEP(
 /**
  * 2. Transforma Endereço (texto) em Coordenadas
  */
+// Normalize structural address identifiers without changing the displayed address.
+function expandStreetAbbreviations(value: unknown): string {
+    return normalizeGeocodeText(value)
+        .replace(/\b(?:qd|q)(?= \d+[a-z]?\b)/g, "quadra")
+        .replace(/\b(?:cj|conj)(?= [a-z0-9]+\b)/g, "conjunto")
+        .replace(/\b(?:edf|edif)\b/g, "edificio")
+        .replace(/\blt(?= [a-z0-9]+\b)/g, "lote")
+        .replace(/\bbl(?= [a-z0-9]+\b)/g, "bloco");
+}
+
+export function structuredStreetName(value: unknown): string | null {
+    const name = expandStreetAbbreviations(value)
+        .replace(/^edificio /, "")
+        .replace(/^area (?=ade )/, "")
+        .replace(/^quadra (?=q[a-z]{1,4} \d)/, "");
+    return /^(?:quadra \d+[a-z]?|q[a-z]{1,4} \d+[a-z]?|ade \d+[a-z]?|lote \d+[a-z]?|bloco (?:\d+[a-z]?|[a-z]))(?: |$)/.test(name)
+        ? name : null;
+}
+
 // A coded street may have an official name after a dash (e.g. Rua VN 58 - Helena ...).
 export function streetNameVariants(value: unknown): string[] {
+    const structured = structuredStreetName(value);
+    if (structured) return [structured];
     const raw = String(value ?? "");
     const alias = /^(?:(?:rua|r\.?|avenida|av\.?)\s+)?[a-z]{1,8}\s+\d+[a-z]?\s*[-–—]\s*(.+)$/i.exec(raw)?.[1];
-    const normalized = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase().replace(/[^a-z0-9]+/g, " ")
+    const normalized = (name: string) => expandStreetAbbreviations(name)
         .replace(/\b(rua|avenida|av|r|travessa|estrada|rodovia|praca|alameda|doutor|dr|de|da|do|dos|das)\b/g, " ")
         .replace(/\s+/g, " ").trim();
     return [...new Set([normalized(raw), ...(alias ? [normalized(alias)] : [])].filter(Boolean))];
 }
 
 export function streetNamesMatch(left: unknown, right: unknown): boolean {
+    const structuredLeft = structuredStreetName(left);
+    const structuredRight = structuredStreetName(right);
+    // Do not fuzzy-match numbered or lettered block identifiers.
+    if (structuredLeft || structuredRight) return structuredLeft !== null && structuredLeft === structuredRight;
     return streetNameVariants(left).some(expected => streetNameVariants(right).some(found => {
         if (expected === found) return true;
         if (Math.min(expected.length, found.length) < 8 || Math.abs(expected.length - found.length) > 1) return false;
