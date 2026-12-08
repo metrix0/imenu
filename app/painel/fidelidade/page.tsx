@@ -87,7 +87,7 @@ function LoyaltyCustomers({ restaurantId, goal }: { restaurantId: string; goal: 
 
     return (
         <section className="space-y-3">
-            <h2 className="!text-base !leading-6 !font-bold text-gray-900 panel-text-primary">Clientes com selos</h2>
+            <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Clientes com selos</h2>
             {error ? <p role="alert" className="text-sm panel-type-sm text-red-600">{error}</p> : (
                 <>
                     <DataTable
