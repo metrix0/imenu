@@ -42,6 +42,30 @@ export async function notifyOpenAiLimit(error: unknown, source: string): Promise
     await sending;
 }
 
+// Only retain known transport diagnostics; arbitrary error text can contain
+// credentials, request URLs or customer data. Never log bodies, stacks or headers.
+export function describeOpenAiFailure(error: unknown, signal?: AbortSignal): string {
+    const describe = (value: unknown): string => {
+        if (!value || typeof value !== "object") return "UnknownError";
+        const e = value as { name?: unknown; code?: unknown; message?: unknown };
+        const name = typeof e.name === "string" && /^(?:Error|TypeError|AbortError|TimeoutError|APIConnectionError|APIConnectionTimeoutError|APIUserAbortError|AggregateError|DOMException|APIError)$/.test(e.name)
+            ? e.name : "Error";
+        const code = typeof e.code === "string" && /^(?:UND_ERR_[A-Z_]{1,40}|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EPIPE|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ERR_NETWORK|ABORT_ERR|ERR_TLS_[A-Z_]{1,40}|CERT_HAS_EXPIRED|UNABLE_TO_VERIFY_LEAF_SIGNATURE|SELF_SIGNED_CERT_IN_CHAIN)$/.test(e.code)
+            ? " [" + e.code + "]" : "";
+        const message = typeof e.message === "string" && /^(?:fetch failed|network error|connection error\.?|request timed out\.?|timeout|connect timeout error|headers timeout error|body timeout error|other side closed|socket hang up|aborted|the operation was aborted(?: due to timeout)?\.?|request was aborted\.?)$/i.test(e.message)
+            ? ": " + e.message : "";
+        return name + code + message;
+    };
+    const parts = [describe(error)];
+    let cause = error && typeof error === "object" ? (error as { cause?: unknown }).cause : undefined;
+    for (let depth = 0; cause && depth < 3; depth++) {
+        parts.push("cause=" + describe(cause));
+        cause = typeof cause === "object" ? (cause as { cause?: unknown }).cause : undefined;
+    }
+    if (signal?.aborted) parts.push("signal=" + describe(signal.reason));
+    return parts.join(" · ");
+}
+
 export function openAiAlertFetch(source: string, feature?: OpenAIFeature | "analysis"): typeof fetch {
     return async (input, init) => {
         // Images already have a dedicated recorder around the complete generation.
@@ -51,9 +75,12 @@ export function openAiAlertFetch(source: string, feature?: OpenAIFeature | "anal
             try { await recordAiRequestFailure(monitor, detail, status); } catch { /* Observability must not interrupt the request. */ }
         };
         let response: Response;
+        const startedAt = performance.now();
         try { response = await fetch(input, init); }
         catch (error) {
-            await report("Falha de rede ou tempo limite.", null);
+            const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+            const detail = describeOpenAiFailure(error, signal ?? undefined);
+            await report(`Falha na requisição OpenAI · ${detail} · elapsed=${Math.round(performance.now() - startedAt)}ms`, null);
             throw error;
         }
         if (!response.ok) await report(`HTTP ${response.status}`, response.status);

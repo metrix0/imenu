@@ -29,6 +29,7 @@ export default function PedidoPage({
     const [restaurantName, setRestaurantName] = useState("");
     const [restaurantPhone, setRestaurantPhone] = useState("");
     const [restaurantLogo, setRestaurantLogo] = useState("");
+    const [showMenuWatermark, setShowMenuWatermark] = useState<boolean | null>(null);
     const [restaurantId, setRestaurantId] = useState<string | null>(null);
     const [copiedPix, setCopiedPix] = useState(false);
     const [pixPurchase, setPixPurchase] = useState<PixPixelPurchase | null>(null);
@@ -51,6 +52,7 @@ export default function PedidoPage({
             return;
         }
 
+        setShowMenuWatermark(null);
         const channel = supabase
             .channel(`orders-${id}`)
             .on(
@@ -89,10 +91,14 @@ export default function PedidoPage({
                     orderData?.restaurant_id_fk;
 
                 setRestaurantId(currentRestaurantId);
-                if (!currentRestaurantId) return;
+                if (!currentRestaurantId) {
+                    setShowMenuWatermark(true);
+                    return;
+                }
 
                 const restaurantResponse = await fetch(`/api/restaurants/${currentRestaurantId}`);
                 const restaurantData = await restaurantResponse.json();
+                setShowMenuWatermark(restaurantData?.menu_watermark_hidden !== true);
                 if (restaurantData) {
                     setRestaurantName(restaurantData.name ?? "");
                     setRestaurantPhone(restaurantData.phone ?? "");
@@ -105,6 +111,7 @@ export default function PedidoPage({
                     setRestaurantLogo(logoUrl);
                 }
             } catch (error) {
+                setShowMenuWatermark(true);
                 console.error("Erro ao carregar pedido:", error);
             }
         })();
@@ -472,7 +479,7 @@ export default function PedidoPage({
                 </div>
             )}
 
-            <div className="mt-auto flex justify-center pt-8 pb-6">
+            {showMenuWatermark === true && <div className="mt-auto flex justify-center pt-8 pb-6">
                 <button
                     type="button"
                     onClick={() => router.push("/")}
@@ -489,7 +496,7 @@ export default function PedidoPage({
                     </span>
                     <span>Crie o seu gratuitamente</span>
                 </button>
-            </div>
+            </div>}
         </main>
     );
 }

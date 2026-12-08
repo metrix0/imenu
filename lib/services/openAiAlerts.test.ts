@@ -1,4 +1,4 @@
-import { classifyOpenAiLimit, notifyOpenAiLimit, openAiAlertFetch, notifyOpenAiBatchLimit } from "./openAiAlerts";
+import { classifyOpenAiLimit, notifyOpenAiLimit, openAiAlertFetch, notifyOpenAiBatchLimit, describeOpenAiFailure } from "./openAiAlerts";
 import { sendNtfyNotification } from "./ntfy";
 import { recordAiRequestFailure } from "@/lib/dev/health";
 
@@ -86,4 +86,26 @@ test("existing image recorder is not duplicated", async () => {
         expect((await openAiAlertFetch("Vendas IA (imagens)", "images")("https://api.openai.com/v1/images/edits")).status).toBe(400);
         expect(recordAiRequestFailure).not.toHaveBeenCalled();
     } finally { global.fetch = original; }
+});
+
+test("records nested transport codes and elapsed time without leaking arbitrary error messages", async () => {
+    const original = global.fetch;
+    const cause = Object.assign(new Error("connect timeout error"), { code: "UND_ERR_CONNECT_TIMEOUT" });
+    const error = new TypeError("fetch failed", { cause });
+    (recordAiRequestFailure as jest.Mock).mockClear();
+    global.fetch = jest.fn().mockRejectedValue(error);
+    try {
+        await expect(openAiAlertFetch("Robô WhatsApp", "whatsapp")("https://api.openai.com/v1/responses")).rejects.toBe(error);
+        const detail = (recordAiRequestFailure as jest.Mock).mock.calls[0][1];
+        expect(detail).toContain("TypeError: fetch failed");
+        expect(detail).toContain("UND_ERR_CONNECT_TIMEOUT");
+        expect(detail).toMatch(/elapsed=\d+ms/);
+        expect(describeOpenAiFailure(new Error("secret=sk-private customer message"))).toBe("Error");
+    } finally { global.fetch = original; }
+});
+
+test("distinguishes an expired deadline from a connection reset", () => {
+    const signal = AbortSignal.abort(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
+    expect(describeOpenAiFailure(new Error("aborted"), signal)).toContain("signal=TimeoutError");
+    expect(describeOpenAiFailure(Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }))).toContain("ECONNRESET");
 });

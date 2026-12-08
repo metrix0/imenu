@@ -132,3 +132,18 @@ test("refreshes typing during inference and clears its timer", async () => {
     await jest.advanceTimersByTimeAsync(30_000);
     expect(startWahaTyping).toHaveBeenCalledTimes(count);
 });
+
+test("logs sanitized model failure diagnostics while preserving fallback", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    create.mockRejectedValueOnce(new Error("private customer message", {
+        cause: Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }),
+    }));
+    try {
+        expect(await getWhatsAppAiReply(input)).toBeNull();
+        expect(warn).toHaveBeenCalledWith("[WHATSAPP_AI] fallback", expect.objectContaining({
+            restaurantId: "restaurant", error: expect.stringContaining("ECONNRESET"),
+            round: 1, elapsedMs: expect.any(Number), roundElapsedMs: expect.any(Number), deadlineExpired: false,
+        }));
+        expect(JSON.stringify(warn.mock.calls)).not.toContain("private customer message");
+    } finally { warn.mockRestore(); }
+});

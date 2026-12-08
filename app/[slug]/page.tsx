@@ -24,6 +24,8 @@ import { query } from "@/lib/database/sql";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { getPublicMenuRestaurant } from "./restaurant-data";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
+import { getMenuBrandTokens, normalizeMenuBrandColor } from "@/lib/menu/brandColor";
+import type { CSSProperties } from "react";
 import { deliveryFiscalEnvironment } from "@/lib/nfce/service";
 import type {
   QrTableMenuContext,
@@ -260,7 +262,7 @@ export default async function Page({
     .eq("restaurant_id", restaurant.id)
     .order("position", { ascending: true }).then(async ({ data }) => {
     const itemsRaw = data || [];
-    const hasPaidMenuFeatures = restaurantData.menu_watermark_disabled === true || restaurantData.dark_menu_enabled === true ||
+    const hasPaidMenuFeatures = restaurantData.menu_watermark_disabled === true || restaurantData.dark_menu_enabled === true || normalizeMenuBrandColor(restaurantData.menu_brand_color) !== null ||
       itemsRaw.some(item => Array.isArray(item.gallery_media) && item.gallery_media.length > 0);
     const plusActive = hasPaidMenuFeatures && await hasIMenuPlusAccess(restaurant.id).catch(error => {
       console.error("[PUBLIC_MENU] Unable to check Plus access:", error);
@@ -319,6 +321,8 @@ export default async function Page({
     !tableOrder && loyaltyProgram?.active === true;
 
   const darkMenuActive = restaurantData.dark_menu_enabled === true && plusActive === true;
+  const brandColor = plusActive ? normalizeMenuBrandColor(restaurantData.menu_brand_color) : null;
+  const brandTokens = getMenuBrandTokens(brandColor, darkMenuActive);
   let allItems: Item[] = itemsRaw
     .filter((item: any) => item.is_available === true && !pausedCategoryIds.has(item.category_id) && (readOnly || isItemAvailableForChannel(item, tableOrder ? "mesa" : "entrega")))
     .map((item: any) => ({
@@ -362,7 +366,7 @@ export default async function Page({
   );
 
   return (
-    <div data-imenu-menu-theme={darkMenuActive ? "dark" : undefined} className={darkMenuActive ? "imenu-menu-theme-dark" : undefined}>
+    <div data-imenu-menu-theme={darkMenuActive ? "dark" : undefined} className={darkMenuActive ? "imenu-menu-theme-dark" : undefined} style={brandTokens as CSSProperties}>
       {tracking && (
         <TrackingScripts
           ga4Id={tracking?.ga4_id}
@@ -399,6 +403,7 @@ export default async function Page({
           metaCapiEnabled={Boolean(metaPixelId && tracking?.meta_capi_token?.trim())}
           readOnly={readOnly}
           darkTheme={darkMenuActive}
+          brandColor={brandColor}
           restaurant={restaurant}
           categories={categoriesWithItems}
           itemsByCategory={itemsByCategory}

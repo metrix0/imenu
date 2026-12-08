@@ -5,7 +5,7 @@ export const ADDON_PRODUCTS = {
 export type AddonProduct = (typeof ADDON_PRODUCTS)[keyof typeof ADDON_PRODUCTS];
 export const IA_PLUS = ADDON_PRODUCTS.ia_plus;
 export const IA_PLUS_FEATURE_MESSAGE = "Essa é uma função do plano iMenu Plus";
-import { Bot, Eraser, FileDown, FileBadge, Film, Headset, Megaphone, MessageCircle, Moon, ShoppingCart, Sparkles, TrendingUp } from "lucide-react";
+import { Bot, Eraser, FileDown, FileBadge, Film, Headset, Megaphone, MessageCircle, Moon, Palette, ShoppingCart, Sparkles, TrendingUp } from "lucide-react";
 
 export const IA_PLUS_WHATSAPP_ORDERING = {
   id: "whatsapp_ai",
@@ -28,6 +28,7 @@ export const IA_PLUS_BONUSES = [
   { id: "order_notifications", title: "Atualizações de pedidos pelo WhatsApp", description: "Notifique clientes pelo WhatsApp quando o pedido estiver pronto ou sair para entrega.", icon: MessageCircle },
   { id: "menu_pdf", title: "Download Cardápio em PDF", description: "Baixe seu cardápio em PDF para imprimir ou compartilhar.", icon: FileDown },
   { id: "dark_menu", title: "Cardápio Tema Escuro", description: "Personalize seu cardápio com uma aparência escura.", icon: Moon },
+  { id: "menu_brand_color", title: "Cores do cardápio", description: "Personalize as cores de destaque do cardápio com a identidade da sua marca.", icon: Palette },
   { id: "menu_watermark", title: "Desativar marca d’água no cardápio", description: "Remova a assinatura do iMenu no rodapé do cardápio.", icon: Eraser },
 ] as const;
 // Both expiry channels use the exact current product titles without overrides.
