@@ -1072,7 +1072,7 @@ export default function ConfiguracoesPage() {
                             />
 
                             <MenuBrandColorCard key={restaurant.id} restaurantId={restaurant.id}
-                                initialColor={restaurant.menu_brand_color} plus={pdfAccess} />
+                                initialColor={restaurant.menu_brand_color} plus={pdfAccess} darkMenu={restaurant.dark_menu_enabled === true} />
 
                             <ConfigurationCard
                                 title="Desativar marca d’água no cardápio"

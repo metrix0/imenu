@@ -39,6 +39,26 @@ function readableColor(color: string, background: string, toward: string) {
     return toward;
 }
 
+/**
+ * Check the chosen brand color before saving. White text is used on action buttons;
+ * in dark menus, the action must also stand out from the main surface.
+ * Keep the original iMenu preset exempt to preserve its existing appearance.
+ */
+export function recommendMenuBrandColor(value: unknown, dark = false): string | null {
+    const color = normalizeMenuBrandColor(value);
+    if (!color) return null;
+    const suitable = (candidate: string) => contrastRatio(candidate, "#ffffff") >= 4.5
+        && (!dark || contrastRatio(candidate, "#202020") >= 3);
+    if (suitable(color)) return null;
+    // Adjust only as much as necessary, maintaining the original hue as closely as possible.
+    const toward = contrastRatio(color, "#ffffff") < 4.5 ? "#000000" : "#ffffff";
+    for (let step = 1; step <= 100; step++) {
+        const candidate = mix(color, toward, step / 100);
+        if (suitable(candidate)) return candidate;
+    }
+    return "#6b6b6b";
+}
+
 /** Only custom palettes override the existing light/dark menu defaults. */
 export function getMenuBrandTokens(value: unknown, dark: boolean): Record<string, string> {
     const color = normalizeMenuBrandColor(value);

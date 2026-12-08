@@ -25,6 +25,7 @@ type Props = {
     toggleTooltip?: string;
     collapse?: { open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; disabled?: boolean };
     children?: ReactNode;
+    inlineContent?: ReactNode;
     footer?: ReactNode;
     className?: string;
     embedded?: boolean;
@@ -34,7 +35,7 @@ type Props = {
 // Shared configuration header, using the Modo Vitrine typography for features.
 export default function ConfigurationCard({
     title, mobileTitle, description, icon, titleBadge, plus, configured, checked, onChange,
-    disabled, ariaLabel, toggleTooltip, collapse, children, footer, className = "", embedded = false, compact = false,
+    disabled, ariaLabel, toggleTooltip, collapse, children, inlineContent, footer, className = "", embedded = false, compact = false,
 }: Props) {
     const id = useId();
     const disclosure = useCollapsible(collapse);
@@ -64,7 +65,7 @@ export default function ConfigurationCard({
                 if (!checked && collapse && !collapse.disabled && plus !== false) disclosure.setExpanded(true);
             }} />
     ) : null;
-    const content = <>
+    const headerContent = <>
         <div className={`flex min-w-0 justify-between gap-2 sm:gap-3 ${compact ? "items-center" : "items-start"}`}>
             {collapse ? <button {...disclosure.triggerProps} disabled={collapse.disabled}
                 aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
@@ -104,6 +105,14 @@ export default function ConfigurationCard({
             </span>
         </div>}
         {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 text-xs panel-type-xs" : "mt-1 md:pointer-fine:mt-0 text-sm panel-type-sm"} text-gray-500 panel-text-secondary`}>{description}</div>}
+    </>;
+    const content = <>
+        {inlineContent !== undefined ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="min-w-0">{headerContent}</div>
+                <div className="min-w-0 max-w-full">{inlineContent}</div>
+            </div>
+        ) : headerContent}
         {collapse ? <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded} className="[overflow-anchor:none]">
             <div className="min-w-0 space-y-3 pt-3">{children}</div>
         </CollapsibleContent> : children}
