@@ -156,13 +156,26 @@ async function getDashboardData(params = new URLSearchParams()) {
     const possibleHandoffCte = `WITH offered AS (
                 SELECT conversation_id, MAX(created_at) AS prompted_at FROM support_messages
                 WHERE direction='outbound' AND send_status='sent' AND body=$2 GROUP BY conversation_id
-            ), candidates AS (
+            ), latest_candidates AS (
                 SELECT DISTINCT ON (${contactKey("c")}) c.id, offered.prompted_at
                 FROM offered JOIN support_conversations c ON c.id=offered.conversation_id
                 WHERE c.mode='ai' AND NOT ${SUPPORT_CONVERSATION_BLACKLISTED_SQL}
                   AND NOT EXISTS (SELECT 1 FROM support_conversations h
                       WHERE h.mode='human' AND ${contactKey("h")} = ${contactKey("c")})
                 ORDER BY ${contactKey("c")}, offered.prompted_at DESC, c.id DESC
+            ), candidates AS (
+                SELECT p.id, p.prompted_at FROM latest_candidates p
+                JOIN support_conversations c ON c.id=p.id
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM support_conversations h
+                    JOIN support_messages reply ON reply.conversation_id=h.id
+                    WHERE ${contactKey("h")} = ${contactKey("c")}
+                      AND reply.direction='outbound' AND reply.send_status='sent'
+                      AND reply.model IS NULL
+                      AND (reply.dedupe_key IS NULL OR reply.dedupe_key LIKE 'support:human:%' OR reply.dedupe_key LIKE 'support:draft:%')
+                      AND reply.created_at > p.prompted_at
+                      AND reply.created_at <= NOW() - INTERVAL '30 minutes'
+                )
             )`;
     const knowledgePage = devPage(params, "knowledge_page");
     if (process.env.IMENU_SUPPORT_PUBLIC_URL?.trim().replace(/\/+$/, "") === "https://www.imenuapp.com.br") await releaseExpiredSupportHandoffs();
