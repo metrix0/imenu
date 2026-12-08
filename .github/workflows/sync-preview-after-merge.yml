@@ -29,28 +29,17 @@ jobs:
         env:
           MERGE_HEAD_REF: ${{ github.event.pull_request.head.ref }}
           SNAPSHOT_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGE_COMMIT_SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
           if [ "$MERGE_HEAD_REF" = "preview" ]; then
             git push origin HEAD:preview --force
             exit 0
           fi
-          set -euo pipefail
-          MAIN_SHA="$(git rev-parse HEAD)"
-          git fetch origin +refs/heads/preview:refs/remotes/origin/preview
-          PREVIEW_SHA="$(git rev-parse refs/remotes/origin/preview)"
-          if ! git merge-base --is-ancestor "$SNAPSHOT_SHA" "$PREVIEW_SHA"; then
-            echo "Snapshot is not an ancestor of preview; refusing to overwrite newer work."
+          if [ "$(git rev-parse HEAD)" != "$MERGE_COMMIT_SHA" ]; then
+            echo "Main advanced after this PR merged; refusing to use an outdated snapshot."
             exit 1
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ "$PREVIEW_SHA" != "$SNAPSHOT_SHA" ]; then
-            git checkout -B snapshot-preview origin/preview
-            git rebase --onto "$MAIN_SHA" "$SNAPSHOT_SHA" snapshot-preview
-          else
-            git checkout -B snapshot-preview "$MAIN_SHA"
-          fi
-          git push origin HEAD:preview --force-with-lease="refs/heads/preview:$PREVIEW_SHA"
+          bash .github/scripts/sync-preview-snapshot.sh
 
       - name: Trigger VPS staging deployment
         env:
