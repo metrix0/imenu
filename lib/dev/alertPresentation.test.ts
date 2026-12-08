@@ -50,3 +50,17 @@ test("reconciliation failure is distinct from payout failure", () => {
     expect(presentAlert({ ...failure, message: failure.message + "\noperation:payout_failed_today (1)" }).headline)
         .toBe("2 problemas identificados pelo monitor do VPS");
 });
+
+
+test("distinguishes local printer device warnings from wider failures", () => {
+    const warning: Alert = { ...recovery, title: "iMenu: operational alert",
+        severity: "warning", trigger_type: "none", phone_notified: false,
+        message: "operation:printer_local_failures (3)" };
+    expect(presentAlert(warning)).toMatchObject({
+        headline: "3 impressões falharam por erro local da impressora de um restaurante.",
+        operation: "Impressão de pedidos",
+    });
+    expect(presentAlert(warning).explanation).toContain("Não indicam indisponibilidade geral");
+    expect(presentAlert({ ...warning, message: "operation:printer_recent_failures (3)" }).headline)
+        .toBe("3 impressões falharam na última hora.");
+});

@@ -63,6 +63,21 @@ TIMERS = (
     "reconcile-payouts", "storage-cleanup",
 )
 SQL = """
+WITH failed_print_jobs AS (
+    SELECT restaurant_id, last_error FROM public.print_jobs
+    WHERE status='failed' AND attempts > 0
+      AND last_error IS DISTINCT FROM 'Impressão expirada após 72 horas na fila.'
+      AND created_at > now()-interval '1 hour'
+), print_failure_summary AS (
+    SELECT count(*) AS total, count(DISTINCT restaurant_id) AS restaurants,
+           count(*) FILTER (WHERE last_error ~* '^Opening COM[0-9]+:'
+             OR last_error IN (
+                'O Windows não confirmou o envio a tempo. Confira o papel e a fila do Windows antes de reimprimir manualmente.',
+                'A impressora selecionada não foi encontrada no Windows. Confira a conexão e clique em Procurar novamente.',
+                'Tempo limite ao comunicar com a impressora Bluetooth.'
+             )) AS local_errors
+    FROM failed_print_jobs
+)
 SELECT json_build_object(
   'owner_push_missing_event', (SELECT count(*) FROM public.orders o
     WHERE o.status::text IN ('pending_physical_payment','paid','preparing','delivering')
@@ -78,10 +93,9 @@ SELECT json_build_object(
     WHERE n.tag LIKE 'order-%' AND n.delivered_at IS NULL AND s.enabled=true
       AND n.created_at < now()-interval '2 minutes'
       AND n.created_at > now()-interval '1 hour'),
-  'printer_recent_failures', (SELECT count(*) FROM public.print_jobs
-    WHERE status='failed' AND attempts > 0
-      AND last_error IS DISTINCT FROM 'Impressão expirada após 72 horas na fila.'
-      AND created_at > now()-interval '1 hour'),
+  'printer_recent_failures', (SELECT total FROM print_failure_summary),
+  'printer_affected_restaurants', (SELECT restaurants FROM print_failure_summary),
+  'printer_local_device_errors', (SELECT local_errors FROM print_failure_summary),
   'wa_webhooks_stuck', (SELECT count(*) FROM public.whatsapp_webhook_events
     WHERE status='processing' AND received_at < now()-interval '15 minutes'
       AND received_at > now()-interval '4 hours'),
@@ -206,6 +220,22 @@ def aggregate_metrics():
     return {key: int(value) for key, value in values.items()}
 
 
+def sample_operation_metrics(metrics):
+    sampled = {
+        "operation:" + name: metrics[name]
+        for name, (threshold, _) in METRICS.items()
+        if metrics.get(name, 0) >= threshold
+    }
+    printer_key = "operation:printer_recent_failures"
+    total = sampled.get(printer_key, 0)
+    # Silence only positive evidence of a local device issue at one restaurant.
+    # Unknown errors or failures at multiple restaurants retain the critical alarm.
+    if (total and metrics.get("printer_affected_restaurants") == 1
+            and metrics.get("printer_local_device_errors") == total):
+        sampled["operation:printer_local_failures"] = sampled.pop(printer_key)
+    return sampled
+
+
 def scheduled_jobs():
     issues = {}
     for name in TIMERS:
@@ -222,7 +252,7 @@ def scheduled_jobs():
     return issues
 
 
-def notify(root, title, message, *, source="vps-monitor", operation=None, http_status=None, incident_key=None):
+def notify(root, title, message, *, source="vps-monitor", operation=None, http_status=None, incident_key=None, trigger=None):
     secret = None
     for line in (root / "secrets/app-production.env").read_text().splitlines():
         if line.startswith("CRON_SECRET="):
@@ -232,6 +262,8 @@ def notify(root, title, message, *, source="vps-monitor", operation=None, http_s
     alarm = "TRIGGER ALARM" in title or "ALARM TRIGGER" in title
     payload = {"source": source, "title": title, "message": message,
                "severity": "critical" if alarm else "info" if "recovered" in title else "warning"}
+    if trigger is not None:
+        payload["trigger"] = trigger
     if operation:
         payload["operation"] = operation
     if http_status is not None:
@@ -273,9 +305,7 @@ def inspect(root, host_alerts, dry_run=False):
             delivery = check_waha_webhook_delivery()
             state["webhook_delivery"] = delivery
             metrics["wa_delivery_failures"] = delivery["worst_failures"]
-            for name, (threshold, _) in METRICS.items():
-                if metrics.get(name, 0) >= threshold:
-                    sampled["operation:" + name] = metrics[name]
+            sampled.update(sample_operation_metrics(metrics))
             sampled.update(scheduled_jobs())
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             deep_error = type(error).__name__
@@ -320,7 +350,18 @@ def inspect(root, host_alerts, dry_run=False):
             print("IMENU_WAHA_ALARM_CHECK_FAILED", type(error).__name__)
         critical_alarms = [key for key in new_alarms if is_critical(key)]
         webhook_key = "operation:wa_delivery_failures"
-        normal_alarms = [key for key in new_alarms if not is_critical(key) and key != webhook_key]
+        local_printer_key = "operation:printer_local_failures"
+        normal_alarms = [key for key in new_alarms if not is_critical(key)
+                         and key not in (webhook_key, local_printer_key)]
+        if local_printer_key in new_alarms:
+            try:
+                notify(root, "iMenu: operational alert",
+                       f"{local_printer_key} ({entries[local_printer_key]['value']})",
+                       trigger="none")
+                entries[local_printer_key]["notified"] = True
+            except (OSError, RuntimeError) as error:
+                notification_error = type(error).__name__
+                print("IMENU_LOCAL_PRINTER_ALERT_FAILED", notification_error)
         if webhook_key in new_alarms:
             delivery = state.get("webhook_delivery", {})
             code = delivery.get("http_status")

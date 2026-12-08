@@ -6,6 +6,7 @@ export type Alert = { id: string; source: string; title: string; message: string
 const MONITOR_EVENTS: Record<string, { operation: string; describe: (count: number) => string }> = {
     owner_push_missing_event: { operation: "Notificação de pedidos", describe: n => `${n} pedidos não tiveram registro de envio de notificação ao restaurante.` },
     printer_recent_failures: { operation: "Impressão de pedidos", describe: n => `${n} impressões falharam na última hora.` },
+    printer_local_failures: { operation: "Impressão de pedidos", describe: n => `${n} impressões falharam por erro local da impressora de um restaurante.` },
     wa_webhooks_stuck: { operation: "Webhooks do WhatsApp", describe: n => `${n} webhooks do WhatsApp ficaram presos em processamento.` },
     wa_webhooks_failed: { operation: "Webhooks do WhatsApp", describe: n => `${n} webhooks do WhatsApp falharam na última hora.` },
     wa_outbound_failed: { operation: "Envio de WhatsApp", describe: n => `${n} mensagens de WhatsApp falharam no envio na última hora.` },
@@ -54,7 +55,9 @@ export function presentAlert(alert: Alert) {
                 explanation: issues.length === 1
                     ? issues[0].operation === "Conciliação de repasses"
                         ? "A rotina de conciliação não foi concluída. Isso não significa que os repasses falharam."
-                        : "O número de itens afetados é diferente de “Ocorrências”, que conta os registros repetidos deste alerta."
+                        : /^operation:printer_local_failures(?:\s+\(\d+\))?$/.test(lines[0])
+                            ? "Falhas de comunicação com o dispositivo de impressão de um único restaurante. Não indicam indisponibilidade geral do iMenu."
+                            : "O número de itens afetados é diferente de “Ocorrências”, que conta os registros repetidos deste alerta."
                     : issues.map(issue => issue.text).join("\n"),
                 operation: alert.operation || (issues.length === 1 ? issues[0].operation : null),
                 technical: true,
