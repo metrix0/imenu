@@ -777,7 +777,7 @@ export default function CartModal({
                                         {currentStamps}/{loyaltyOffer.goal_count}
                                     </span>
                                 )}
-                                <span className="block text-xs font-semibold text-[var(--im-menu-link,#f14400)]">{rewardEarned && !redeemingReward ? "Resgatar recompensa" : "Ver recompensa"}</span>
+                                <span className="block text-xs font-semibold text-[var(--im-menu-link,#f14400)]">{rewardEarned && !redeemingReward ? "Clique aqui para resgatar recompensa" : "Ver recompensa"}</span>
                             </span>
                         </button>
                     )}
