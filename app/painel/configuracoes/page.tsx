@@ -18,6 +18,7 @@ import { faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/fre
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
+import MenuBrandColorCard from "@/components/restaurant-owner/configuracoes/MenuBrandColorCard";
 import PanelSection from "@/components/ui/PanelSection";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { PageLoader } from "@/components/ui/Loader";
@@ -51,6 +52,7 @@ type Restaurant = {
     auto_accept_orders?: boolean | null;
     vitrine_enabled?: boolean;
     dark_menu_enabled?: boolean;
+    menu_brand_color?: string | null;
     menu_watermark_disabled?: boolean;
     delivery_fee_mode?: "radius" | "neighborhood" | null;
     small_city_mode_enabled?: boolean | null;
@@ -418,7 +420,7 @@ export default function ConfiguracoesPage() {
                     const { data: restData } = await supabase
                         .from("restaurants")
                         .select(
-                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, vitrine_enabled, dark_menu_enabled, menu_watermark_disabled, delivery_fee_mode, small_city_mode_enabled, paused_at",
+                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, vitrine_enabled, dark_menu_enabled, menu_brand_color, menu_watermark_disabled, delivery_fee_mode, small_city_mode_enabled, paused_at",
                         )
                         .eq("id", targetId)
                         .single();
@@ -1068,6 +1070,9 @@ export default function ConfiguracoesPage() {
                                 toggleTooltip={pdfAccess === false ? "Disponível com iMenu Plus. Assine o plano para ativar o tema escuro." : undefined}
                                 footer={<SaveStatus status={saveErrors.dark ? "error" : isSavingDarkMenu ? "saving" : "saved"} />}
                             />
+
+                            <MenuBrandColorCard key={restaurant.id} restaurantId={restaurant.id}
+                                initialColor={restaurant.menu_brand_color} plus={pdfAccess} />
 
                             <ConfigurationCard
                                 title="Desativar marca d’água no cardápio"

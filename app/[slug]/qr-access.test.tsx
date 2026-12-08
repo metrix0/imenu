@@ -10,9 +10,10 @@ jest.mock("./menu-client",()=>({__esModule:true,default:({tableOrder,darkTheme}:
 jest.mock("./StartingPriceLabels",()=>({__esModule:true,default:({children}:any)=><>{children}</>}));
 jest.mock("./PickupAvailabilityGuard",()=>({__esModule:true,default:()=>null}));
 jest.mock("@/components/costumer/TrackingScripts",()=>({__esModule:true,default:()=>null}));
+let mockBrandColor:string|null=null;
 let mockDarkThemeEnabled=false;
 let mockWatermarkDisabled=false;
-jest.mock("./restaurant-data",()=>({getPublicMenuRestaurant:async()=>({id:"restaurant",name:"Test",availability_json:{},delivery_fee_json:{},latitude:0,longitude:0,dark_menu_enabled:mockDarkThemeEnabled,menu_watermark_disabled:mockWatermarkDisabled})}));
+jest.mock("./restaurant-data",()=>({getPublicMenuRestaurant:async()=>({id:"restaurant",name:"Test",availability_json:{},delivery_fee_json:{},latitude:0,longitude:0,dark_menu_enabled:mockDarkThemeEnabled,menu_brand_color:mockBrandColor,menu_watermark_disabled:mockWatermarkDisabled})}));
 let mockSettings:any[],mockLegacy:any[],mockTables:any[];
 jest.mock("@/lib/database/supabaseServerClient",()=>({createSupabaseServerClient:()=>({
  from:(table:string)=>{
@@ -30,7 +31,7 @@ jest.mock("@/lib/database/supabaseServerClient",()=>({createSupabaseServerClient
  storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:""}})})},
 })}));
 const universal="10000000-0000-4000-8000-000000000001", tableToken="20000000-0000-4000-8000-000000000001";
-beforeEach(()=>{mockWatermarkDisabled=false;mockDarkThemeEnabled=false;(hasIMenuPlusAccess as jest.Mock).mockReset().mockResolvedValue(false);mockSettings=[];mockLegacy=[];mockTables=[{id:"table",restaurant_id:"restaurant",name:"Mesa 1",public_token:tableToken,is_active:true}];});
+beforeEach(()=>{mockBrandColor=null;mockWatermarkDisabled=false;mockDarkThemeEnabled=false;(hasIMenuPlusAccess as jest.Mock).mockReset().mockResolvedValue(false);mockSettings=[];mockLegacy=[];mockTables=[{id:"table",restaurant_id:"restaurant",name:"Mesa 1",public_token:tableToken,is_active:true}];});
 async function render(mesa:string){return renderToStaticMarkup(await MenuPage({params:Promise.resolve({slug:"test"}),searchParams:Promise.resolve({origem:"mesa",mesa})}));}
 test("free universal QR works without any add-on",async()=>{
  mockSettings=[{restaurant_id:"restaurant",universal_token:universal}];
@@ -69,4 +70,18 @@ test("watermark is hidden only with saved preference and valid Plus",async()=>{
  expect(await render(universal)).not.toContain("Crie o seu gratuitamente");
  (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(false);
  expect(await render(universal)).toContain("Crie o seu gratuitamente");
+});
+
+test("custom menu color is independent of dark theme and requires Plus", async()=>{
+ mockBrandColor="#2563eb";
+ mockSettings=[{restaurant_id:"restaurant",universal_token:universal}];
+ expect(await render(universal)).not.toContain("--im-menu-action:");
+ (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(true);
+ expect(await render(universal)).toContain("--im-menu-action:#2563eb");
+ const delivery=renderToStaticMarkup(await MenuPage({params:Promise.resolve({slug:"test"}),searchParams:Promise.resolve({})}));
+ expect(delivery).toContain("--im-menu-action:#2563eb");
+ expect(delivery).not.toContain('data-imenu-menu-theme="dark"');
+ mockDarkThemeEnabled=true;
+ expect(await render(universal)).toContain("--im-menu-action:#2563eb");
+ expect(await render(universal)).toContain('data-imenu-menu-theme="dark"');
 });

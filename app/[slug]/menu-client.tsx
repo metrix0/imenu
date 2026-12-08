@@ -5,6 +5,7 @@ import { trackMetaFunnel } from "@/lib/analytics/metaBrowser";
 import { metaCommerceData, type TrackMetaFunnelEvent } from "@/lib/analytics/metaEvents";
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { getMenuBrandTokens } from "@/lib/menu/brandColor";
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { Restaurant, Menu, Category, ItemsByCategory, Item, Subitem, Subcategory } from "@/lib/types/types";
@@ -101,6 +102,7 @@ export default function MenuClientPage({
     deliveryCpfRequired = false,
     readOnly = false,
     darkTheme = false,
+    brandColor = null,
     metaPixelId,
     metaCapiEnabled = false,
                                        }: {
@@ -115,6 +117,7 @@ export default function MenuClientPage({
     deliveryCpfRequired?: boolean;
     readOnly?: boolean;
     darkTheme?: boolean;
+    brandColor?: string | null;
     metaPixelId?: string | null;
     metaCapiEnabled?: boolean;
 }) {
@@ -123,6 +126,18 @@ export default function MenuClientPage({
         document.body.dataset.imenuMenuTheme = "dark";
         return () => { delete document.body.dataset.imenuMenuTheme; };
     }, [darkTheme]);
+
+    // Portal dialogs are mounted under body, outside the server-rendered menu wrapper.
+    useEffect(() => {
+        const style = document.body.style;
+        const entries = Object.entries(getMenuBrandTokens(brandColor, darkTheme));
+        const previous = entries.map(([key]) => [key, style.getPropertyValue(key), style.getPropertyPriority(key)]);
+        entries.forEach(([key, value]) => style.setProperty(key, value));
+        return () => previous.forEach(([key, value, priority]) => {
+            if (value) style.setProperty(key, value, priority);
+            else style.removeProperty(key);
+        });
+    }, [brandColor, darkTheme]);
 
     const router = useRouter();
     const [menuTime, setMenuTime] = useState(initialMenuTime ?? new Date().toISOString());
