@@ -2,7 +2,7 @@ set -euo pipefail
 MAIN_SHA="$(git rev-parse HEAD)"
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-for attempt in 1 2 3 4 5; do
+for attempt in 1 2; do
   git fetch origin +refs/heads/main:refs/remotes/origin/main +refs/heads/preview:refs/remotes/origin/preview
   if [ "$(git rev-parse refs/remotes/origin/main)" != "$MAIN_SHA" ]; then
     echo "Main advanced during synchronization; refusing to use an outdated snapshot."
@@ -31,10 +31,10 @@ for attempt in 1 2 3 4 5; do
     echo "Push failed without a concurrent preview update."
     exit 1
   fi
-  if [ "$attempt" -lt 5 ]; then
-    echo "Preview advanced; retrying synchronization ($attempt/5)."
+  if [ "$attempt" -lt 2 ]; then
+    echo "Preview advanced; retrying synchronization (1/1)."
     sleep "$attempt"
   fi
 done
-echo "Could not synchronize preview after 5 attempts; no unleased overwrite attempted."
+echo "Could not synchronize preview after 2 attempts; no unleased overwrite attempted."
 exit 1
