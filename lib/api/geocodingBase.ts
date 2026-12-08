@@ -26,13 +26,13 @@ const normalizeGeocodeText = (value: unknown) => String(value ?? "")
 
 
 // Bound both connection and JSON parsing: one hung provider must not block checkout.
-const requestJson = async (url: string, timeoutMs = 4000): Promise<any> => {
+const requestJson = async (url: string, timeoutMs = 4000, options?: RequestInit): Promise<any> => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     try {
         return await Promise.race([
             (async () => {
-                const response = await fetch(url, { signal: controller.signal });
+                const response = await fetch(url, { ...options, signal: controller.signal });
                 return response.ok ? await response.json() : null;
             })(),
             new Promise<null>((resolve) => {
@@ -42,6 +42,14 @@ const requestJson = async (url: string, timeoutMs = 4000): Promise<any> => {
     } catch { return null; }
     finally { clearTimeout(timer!); }
 };
+
+// Nominatim requires application identification. Browsers control User-Agent
+// and Referer themselves; retain the app origin instead of forging those headers.
+const requestNominatim = (url: string) => requestJson(url, 4000,
+    typeof window === "undefined"
+        ? { headers: { "User-Agent": "iMenu/1.0 (https://imenuapp.com.br)", Accept: "application/json" } }
+        : { referrerPolicy: "origin" },
+);
 
 type PostalStreetLookup = (city: string, uf: string, cep: string) =>
     Promise<{ street: string; neighborhood: string } | null>;
@@ -221,7 +229,7 @@ export async function fetchCoordinates(
     requireAddressMatch = false,
     lookupStreet?: StreetLookup,
 ): Promise<Coordinates | null> {
-    const TOMTOM_API_KEY = process.env.NEXT_PUBLIC_TOMTOM_API_KEY;
+    const TOMTOM_API_KEY = process.env.NEXT_PUBLIC_TOMTOM_API_KEY?.trim();
 
     const parts = fullAddress.split(",").map((part) => part.trim());
     const cepIndex = parts.findIndex((part) => /^\d{5}-?\d{3}$/.test(part));
@@ -270,7 +278,7 @@ export async function fetchCoordinates(
         try {
             const json = await requestJson(
                 "https://api.tomtom.com/search/2/geocode/" + encodeURIComponent(fullAddress) +
-                ".json?key=" + TOMTOM_API_KEY + "&countrySet=BR&limit=5&language=pt-BR"
+                ".json?key=" + encodeURIComponent(TOMTOM_API_KEY) + "&countrySet=BR&limit=5&language=pt-BR"
             );
             const results = Array.isArray(json?.results) ? json.results : [];
             const matches = results.filter((result: any) => {
@@ -397,7 +405,7 @@ export async function fetchCoordinates(
 
     const geocodeNominatim = async (approximate = false): Promise<NumberedLocation[]> => {
         try {
-            const results = await requestJson(
+            const results = await requestNominatim(
                 NOMINATIM_URL + "/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=br&q=" +
                 encodeURIComponent(approximate ? addressWithoutNumber : fullAddress)
             );
@@ -568,7 +576,7 @@ export async function fetchAddressByCoordinates(lat: number, lon: number): Promi
             hasNumber ? (exact ? 3 : 1) : 0);
     };
     const tomtom = async () => {
-        const key = process.env.NEXT_PUBLIC_TOMTOM_API_KEY;
+        const key = process.env.NEXT_PUBLIC_TOMTOM_API_KEY?.trim();
         if (!key) return null;
         const params = new URLSearchParams({ key, language: "pt-BR", radius: "100" });
         const result = await requestJson(`https://api.tomtom.com/search/2/reverseGeocode/${lat},${lon}.json?` + params);
@@ -581,7 +589,7 @@ export async function fetchAddressByCoordinates(lat: number, lon: number): Promi
             neighborhood: a.municipalitySubdivision || a.neighbourhood, cep: a.postalCode }, hasNumber ? 2 : 0);
     };
     const nominatim = async () => {
-        const result = await requestJson(NOMINATIM_URL + "/reverse?" + new URLSearchParams({
+        const result = await requestNominatim(NOMINATIM_URL + "/reverse?" + new URLSearchParams({
             format: "jsonv2", lat: String(lat), lon: String(lon), addressdetails: "1",
         }));
         const a = result?.address;
