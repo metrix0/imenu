@@ -72,3 +72,19 @@ test("labels a reconciliation-only alarm without suppressing it", async () => {
         message,
     }));
 });
+
+
+test("VPS recovery is stored without a phone trigger", async () => {
+    const response = await POST(new Request("https://example.com/api/notify", {
+        method: "POST",
+        headers: { authorization: "Bearer test-secret" },
+        body: JSON.stringify({
+            source: "vps-monitor", title: "iMenu: recovered", severity: "info",
+            message: "operation:printer_recent_failures", trigger: "notification",
+        }),
+    }));
+    expect(response.status).toBe(200);
+    expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
+        source: "vps-monitor", title: "iMenu: recovered", trigger: "none",
+    }));
+});

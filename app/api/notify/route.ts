@@ -82,7 +82,8 @@ async function notify(
             source,
             severity: typeof input.severity === "string" && ["info","warning","error","critical"].includes(input.severity) ? input.severity : undefined,
             title: title || "iMenu",
-            trigger: ["notification","alarm","blast","none"].includes(String(input.trigger)) ? input.trigger as AlertTrigger : undefined,
+            trigger: source === "vps-monitor" && title === "iMenu: recovered" ? "none"
+                : ["notification","alarm","blast","none"].includes(String(input.trigger)) ? input.trigger as AlertTrigger : undefined,
             operation: typeof input.operation === "string" ? input.operation.trim().slice(0,150) : undefined,
             httpStatus: typeof input.httpStatus === "number" && Number.isInteger(input.httpStatus) ? input.httpStatus : undefined,
             incidentKey: typeof input.incidentKey === "string" && input.incidentKey.trim() ? input.incidentKey.trim().slice(0,200) : undefined,

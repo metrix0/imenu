@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { onRequestError } from "../../../instrumentation";
 import { query } from "@/lib/database/sql";
 import { recordDevAlert, recordGeminiMenuFallback, recordImageGenerationFailure, recordAiRequestFailure, recordIntegrationProbe, resolveDevIncident, IMAGE_GENERATION_FAILURE_OPERATION } from "../health";
 
@@ -336,4 +337,30 @@ describe.each([
         await recordIntegrationProbe(failure);
         expect(global.fetch).not.toHaveBeenCalled();
     });
+});
+
+
+test("malformed POST requests are logged locally but genuine app errors still notify", async () => {
+    const previous = process.env.NEXT_RUNTIME;
+    process.env.NEXT_RUNTIME = "nodejs";
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+        const context = { routePath: "/[slug]/[id]/page" };
+        await onRequestError(new Error('Failed to find Server Action "x". This request might be from an older or newer deployment.'), { method: "POST" }, context);
+        await onRequestError(new TypeError("Failed to parse body as FormData.", { cause: new TypeError("no boundary found in multipart body") }), { method: "POST" }, context);
+        expect(warn).toHaveBeenCalledTimes(2);
+        expect(mockQuery).not.toHaveBeenCalled();
+        expect(global.fetch).not.toHaveBeenCalled();
+        await onRequestError(new Error('Failed to find Server Action "valid-action-id".'), { method: "POST" }, context);
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+        if (previous === undefined) delete process.env.NEXT_RUNTIME;
+        else process.env.NEXT_RUNTIME = previous;
+    }
+});
+
+test("silent VPS recovery uses the diagnostic trigger without phone delivery", async () => {
+    await recordDevAlert({ source: "vps-monitor", title: "iMenu: recovered", message: "operation:printer_recent_failures", severity: "info", notification: true, trigger: "none" });
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"), expect.arrayContaining(["vps-monitor", "none"]));
+    expect(global.fetch).not.toHaveBeenCalled();
 });
