@@ -18,7 +18,7 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 import Badge from "@/components/ui/Badge";
 import { Sparkles as LucideSparkles, Plus as LucidePlus } from "lucide-react";
 
-type Category = { id: string; name: string; position: number };
+import type { Category } from "@/lib/types/types";
 
 export default function CriarCardapioPage() {
     const router = useRouter();
@@ -248,7 +248,7 @@ export default function CriarCardapioPage() {
                 onSuccess={load}
                 restaurantId={restaurantId}
                 categoryToEdit={catEdit}
-                onPauseChanged={(id, paused) => setCategories(current => current.map(category => category.id === id ? { ...category, is_paused: paused } : category))}
+                onCategoryChanged={(id, changes) => setCategories(current => current.map(category => category.id === id ? { ...category, ...changes } : category))}
             />
             <ItemDetailsModal
                 isOpen={itemOpen}
