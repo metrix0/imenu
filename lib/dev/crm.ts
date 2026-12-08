@@ -62,7 +62,7 @@ const PLUS = `EXISTS(SELECT 1 FROM restaurant_addons a WHERE a.restaurant_id=r.i
 
 
 const LAST_SUPPORT_JOIN = `LEFT JOIN LATERAL (
-    SELECT c.id AS conversation_id, c.mode, message.body AS last_message, message.created_at AS last_message_at
+    SELECT c.id AS conversation_id, c.mode, c.phone, message.body AS last_message, message.created_at AS last_message_at
     FROM support_conversations c
     JOIN LATERAL (
         SELECT sm.id, sm.body, sm.created_at
@@ -304,7 +304,7 @@ export async function getCrm(params: URLSearchParams) {
                 COALESCE(NULLIF(TRIM(u.raw_user_meta_data->>'phone'),''),NULLIF(TRIM(r.phone),'')) AS owner_phone,(${PLUS_SINCE}) AS plus_since,r.payment_info,r.payment_info_type,u.email,
                 r.creation_step,r.first_time,r.onboarding_completed_at,r.address->>'city' AS city,r.address->>'state' AS state,
                 r.pickup_enabled,r.delivery_disabled,r.preorder_only,u.raw_app_meta_data->'signup_origin' AS signup_origin,
-                (${PAID}) AS has_paid,(${PLUS}) AS plus,support.conversation_id AS support_conversation_id,support.mode AS support_mode,support.last_message,support.last_message_at FROM restaurants r LEFT JOIN auth.users u ON u.id=r.user_id ${LAST_SUPPORT_JOIN} WHERE r.id=$1`, [id]),
+                (${PAID}) AS has_paid,(${PLUS}) AS plus,support.conversation_id AS support_conversation_id,support.mode AS support_mode,support.phone AS support_phone,support.last_message,support.last_message_at FROM restaurants r LEFT JOIN auth.users u ON u.id=r.user_id ${LAST_SUPPORT_JOIN} WHERE r.id=$1`, [id]),
             query(`SELECT COUNT(*)::int orders,COALESCE(SUM(total_cents),0)::bigint gmv_cents,
                 COALESCE(SUM(total_cents) FILTER(WHERE payment_method IN ('pix','cartao')),0)::bigint online_cents,
                 COALESCE(SUM(total_cents) FILTER(WHERE created_at >= date_trunc('month',NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'),0)::bigint monthly_gmv_cents
@@ -377,7 +377,7 @@ export async function getCrm(params: URLSearchParams) {
     const [rows, count, forecast] = await Promise.all([
         query(`${bounds} SELECT r.id,r.name,r.url_slug,r.created_at,COALESCE(NULLIF(TRIM(u.raw_user_meta_data->>'phone'),''),r.phone) phone,r.store_whatsapp AS store_phone,
             COALESCE(NULLIF(TRIM(u.raw_user_meta_data->>'phone'),''),NULLIF(TRIM(r.phone),'')) AS owner_phone,(${PLUS_SINCE}) AS plus_since,u.email,(${PAID}) AS has_paid,(${PLUS}) AS plus,
-            COALESCE(gmv.gmv_cents,0) AS gmv_cents,support.conversation_id AS support_conversation_id,support.mode AS support_mode,support.last_message,support.last_message_at
+            COALESCE(gmv.gmv_cents,0) AS gmv_cents,support.conversation_id AS support_conversation_id,support.mode AS support_mode,support.phone AS support_phone,support.last_message,support.last_message_at
             ${blastTemplates ? ",churn_blast.status AS blast_status,churn_blast.event_at AS blast_at,churn_blast.error AS blast_error,COALESCE(r.user_id,r.id)::text AS blast_account_id" : ""}
             ${includeFeedback ? ",feedback_blast.status AS feedback_blast_status,feedback_blast.event_at AS feedback_blast_at,feedback_blast.error AS feedback_blast_error" : ""}
             ${from}

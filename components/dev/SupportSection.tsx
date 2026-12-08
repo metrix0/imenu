@@ -722,7 +722,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                     </div>
                     {blacklistOpen && <SupportBlacklistDialog onClose={() => setBlacklistOpen(false)} />}
                     <DataTable rows={data?.handedOff || []} rowKey={conversation => conversation.id} emptyMessage="Nenhuma conversa em atendimento humano." columns={[
-                        { key: "restaurant", label: "Restaurante", render: conversation => <div className="flex min-w-0 items-center gap-2">{conversation.restaurant_id ? <button type="button" className={`${styles.profileLink} underline decoration-gray-400 hover:text-brand`} title="Abrir perfil do restaurante" onClick={() => openProfile({id:conversation.restaurant_id!,name:conversation.restaurant_name || "Restaurante"})}>{conversation.restaurant_name || "Restaurante"}</button> : <span>Restaurante não identificado</span>}{conversation.plus && <Badge variant="brand" className="shrink-0 whitespace-nowrap">iMenu Plus</Badge>}</div> },
+                        { key: "restaurant", label: "Restaurante", render: conversation => <div className="flex min-w-0 items-center gap-2">{conversation.restaurant_id ? <button type="button" className={`${styles.profileLink} underline decoration-gray-400 hover:text-brand`} title="Abrir perfil do restaurante" onClick={() => openProfile({id:conversation.restaurant_id!,name:conversation.restaurant_name || "Restaurante"})}>{conversation.restaurant_name || "Restaurante"}</button> : <span>{formatPhone(conversation.phone)}</span>}{conversation.plus && <Badge variant="brand" className="shrink-0 whitespace-nowrap">iMenu Plus</Badge>}</div> },
                         { key: "attended", label: "Situação", render: conversation => <Badge variant={conversation.attended ? "success" : "danger"}>{conversation.attended ? "Atendido" : "Aguardando"}</Badge> },
                         { key: "origin", label: "Origem", className: "w-[72px] max-sm:w-[56px] max-sm:px-1!", render: conversation => conversation.origin === "blast" ? "Blast" : "Suporte" },
                         { key: "owner", label: "Celular dono", render: conversation => <PhoneLink phone={conversation.owner_phone} /> },
@@ -1279,9 +1279,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                             </span>
                                         </div>
                                         <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                            {conversation.restaurant_name ||
-                                                "Restaurante não identificado"}{" "}
-                                            · {formatPhone(conversation.phone)}
+                                            {conversation.restaurant_name ? conversation.restaurant_name + " · " : ""}
+                                            {formatPhone(conversation.phone)}
                                         </p>
                                         <p className="mt-2 line-clamp-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                             {conversation.last_message || "—"}

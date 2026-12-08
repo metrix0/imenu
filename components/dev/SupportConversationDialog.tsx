@@ -6,11 +6,12 @@ import Button from "@/components/ui/Button";
 import Textarea from "@/components/ui/Textarea";
 import { devJson } from "@/lib/dev/client";
 import type { Conversation } from "@/lib/dev/supportTypes";
+import { formatPhone } from "@/lib/dev/supportView";
 import DevDialog from "./DevDialog";
 import SupportConversation from "./SupportConversation";
 
 export type SupportConversationTarget = Pick<Conversation, "id" | "mode"> &
-    Partial<Pick<Conversation, "restaurant_name" | "customer_name">>;
+    Partial<Pick<Conversation, "restaurant_name" | "customer_name" | "phone">>;
 
 export type ActiveSupportConversation = {
     conversation: SupportConversationTarget | null;
@@ -67,9 +68,12 @@ export default function SupportConversationDialog({
         }
     }
 
+    const contactName = active?.description || active?.conversation?.restaurant_name || active?.conversation?.customer_name;
+    const contactPhone = active?.conversation ? formatPhone(active.conversation.phone ?? null) : undefined;
+
     return <DevDialog
         title="Conversa"
-        description={active?.description || active?.conversation?.restaurant_name || active?.conversation?.customer_name || undefined}
+        description={[contactName, contactPhone].filter(Boolean).join(" · ") || undefined}
         open={Boolean(active)}
         onClose={() => { if (!sending) onClose(); }}
     >
