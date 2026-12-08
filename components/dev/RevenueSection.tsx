@@ -146,7 +146,7 @@ export default function RevenueSection() {
                                 const complete = row.feedbackNotificationSent && row.churnNotificationSent;
                                 return <BlastSummaryBadge complete={complete} details={<>
                                     <div>7d: {row.feedbackNotificationSent ? "Enviada" : "Não enviada"}</div>
-                                    <div>Dia do churn: {row.churnNotificationSent ? "Enviada" : "Não enviada"}</div>
+                                    <div>D-1: {row.churnNotificationSent ? "Enviada" : "Não enviada"}</div>
                                 </>} />;
                             }
                             if (row.isRenewal) return "—";

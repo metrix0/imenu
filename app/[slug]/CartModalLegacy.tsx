@@ -6,6 +6,7 @@ import CheckoutCustomerFields from "@/components/costumer/CheckoutCustomerFields
 import { getOrderScheduleDate, getOrderScheduleOptions, getSameDayOrderEarliestAt } from "@/lib/menu/orderAvailability";
 
 import PromotionSummary from "@/components/costumer/PromotionSummary";
+import { RewardItemName } from "@/components/common/RewardBadge";
 import { faGift } from "@fortawesome/free-solid-svg-icons";
 import type { LoyaltyOffer } from "@/lib/types/types";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
@@ -13,7 +14,7 @@ import type { PromotionResult } from "@/lib/promotions/automatic";
 
 import { useEffect, useState, useRef, useMemo } from "react";
 import Image from "next/image";
-import { useCartStore } from "@/lib/stores/costumer/cartStore";
+import { redeemLoyaltyRewards, useCartStore } from "@/lib/stores/costumer/cartStore";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
@@ -511,6 +512,46 @@ export default function CartModal({
     const loyaltyShortfall = Math.max(0, (loyaltyOffer?.min_order_value_cents ?? 0) - eligibleTotal);
     const redeemingReward = items.some(item => item.is_reward);
     const rewardEarned = loyaltyOffer && currentStamps !== null && currentStamps >= loyaltyOffer.goal_count;
+    const [rewardToast, setRewardToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
+    const [checkingReward, setCheckingReward] = useState(false);
+    const rewardCheck = useRef<AbortController | null>(null);
+
+    useEffect(() => () => {
+        rewardCheck.current?.abort();
+        rewardCheck.current = null;
+    }, [restaurant.id]);
+
+    const handleLoyaltyClick = async () => {
+        if (rewardCheck.current) return;
+        if (!rewardEarned || redeemingReward) {
+            onOpenLoyalty?.();
+            return;
+        }
+        const request = new AbortController();
+        rewardCheck.current = request;
+        setCheckingReward(true);
+        try {
+            const result = await redeemLoyaltyRewards(String(restaurant.id), currentStamps ?? 0, request.signal);
+            if (request.signal.aborted || result === "aborted") return;
+            if (result === "unavailable") {
+                setRewardToast({ message: "Recompensa indisponível. Seus selos continuam salvos.", type: "error" });
+            } else if (result === "insufficient") {
+                await useHistoryStore.getState().fetchHistory(String(restaurant.id));
+                if (!request.signal.aborted) setRewardToast({ message: "Consulte seus selos para resgatar a recompensa.", type: "info" });
+            } else if (result === "added") {
+                setRewardToast({ message: "Recompensa adicionada à sacola!", type: "success" });
+            } else {
+                setRewardToast({ message: "Uma recompensa já está na sua sacola.", type: "info" });
+            }
+        } catch {
+            if (!request.signal.aborted) setRewardToast({ message: "Não foi possível consultar a recompensa. Tente novamente.", type: "error" });
+        } finally {
+            if (rewardCheck.current === request) {
+                rewardCheck.current = null;
+                setCheckingReward(false);
+            }
+        }
+    };
     const showMinimumOrderWarning = !isTableOrder && items.length > 0 && items.reduce((acc,i)=>acc+(promotionPrice(i) || i.total_cents),0) < restaurant.min_order_cents;
 
     return (
@@ -525,6 +566,9 @@ export default function CartModal({
                 className={"md:!h-[80vh] md:!mb-[12vh] md:!overflow-hidden"}
             >
 
+                {rewardToast && (
+                    <Toast message={rewardToast.message} type={rewardToast.type} onClose={() => setRewardToast(null)} />
+                )}
                 {showNoGeolocationToast && (
                     <Toast
                         message={`Insira o endereço manualmente!${neighborhoodAddressHint}`}
@@ -661,7 +705,7 @@ export default function CartModal({
                                     className="w-14 h-14 2xl:w-20 2xl:h-20 rounded-xl object-cover"
                                 />
                                 <div>
-                                    <p className={`font-semibold 2xl:text-lg leading-normal ${it.pizza ? "break-words" : "line-clamp-2"}`}>{it.name}</p>
+                                    <RewardItemName name={it.name} isReward={it.is_reward} nameClassName={`font-semibold 2xl:text-lg leading-normal ${it.pizza ? "break-words" : "line-clamp-2"}`} />
 
                                     <p className="font-semibold 2xl:text-base sm:text-sm mt-0.5">
                                         {freeItem ? <><span className="font-semibold text-[var(--im-menu-success-text,#15803d)]">{discountedTotal === 0 ? "GRÁTIS" : formatPrice(discountedTotal)}</span> <span className="font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs">{formatPrice(it.unit_price_cents * it.qty)}</span></> : (it.promotion && it.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}>{formatPrice(promotionPrice(it) || it.unit_price_cents*it.qty)}</span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}>{formatPrice(it.unit_price_cents*it.qty)}</span></>
@@ -712,7 +756,7 @@ export default function CartModal({
 
                     <PromotionSummary promotion={promotionResult?.promotion} />
                     {!isTableOrder && items.length > 0 && loyaltyOffer && onOpenLoyalty && (
-                        <button type="button" onClick={onOpenLoyalty}
+                        <button type="button" onClick={handleLoyaltyClick} disabled={checkingReward}
                             className="mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-3 text-left">
                             <span className="flex shrink-0 -space-x-2">
                                 {loyaltyOffer.rewards.slice(0, 3).map(reward => reward.image
@@ -733,7 +777,7 @@ export default function CartModal({
                                         {currentStamps}/{loyaltyOffer.goal_count}
                                     </span>
                                 )}
-                                <span className="block text-xs font-semibold text-[var(--im-menu-link,#f14400)]">Ver recompensa</span>
+                                <span className="block text-xs font-semibold text-[var(--im-menu-link,#f14400)]">{rewardEarned && !redeemingReward ? "Clique aqui para resgatar recompensa" : "Ver recompensa"}</span>
                             </span>
                         </button>
                     )}

@@ -90,7 +90,7 @@ export default function ResetOrderCountSection({ restaurantId }: Props) {
                 />
             )}
 
-            <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+            <Card className="border panel-control-border border-gray-200 panel-border-standard">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
                         <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">

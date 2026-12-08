@@ -310,7 +310,7 @@ export default function AutomaticPromotionsPanel({
             onChange={(e) => setEditing({ ...editing, name: e.target.value })}
             className={controlClass}
           />
-          <Card className="!p-4 sm:!p-5 border panel-control-border border-gray-200 panel-border-standard !shadow-sm">
+          <Card className="!p-4 sm:!p-5 border panel-control-border border-gray-200 panel-border-standard">
             <h3 className="font-semibold panel-weight-medium">Regra da promoção</h3>
             <p className="mt-1 mb-4 text-sm panel-type-sm text-gray-500 panel-text-secondary">
               Os clientes devem cumprir todas as regras adicionadas para
@@ -449,7 +449,7 @@ export default function AutomaticPromotionsPanel({
               Adicionar regra
             </Button>
           </Card>
-          <Card className="!p-4 sm:!p-5 border panel-control-border border-gray-200 panel-border-standard !shadow-sm">
+          <Card className="!p-4 sm:!p-5 border panel-control-border border-gray-200 panel-border-standard">
             <h3 className="font-semibold panel-weight-medium">O cliente ganha</h3>
             <p className="mt-1 mb-4 text-sm panel-type-sm text-gray-500 panel-text-secondary">
               O(s) benefício(s) são aplicados uma vez por pedido.
@@ -564,7 +564,7 @@ export default function AutomaticPromotionsPanel({
               Adicionar benefício
             </Button>
           </Card>
-          <Card className="!p-4 sm:!p-5 border panel-control-border border-gray-200 panel-border-standard !shadow-sm space-y-2">
+          <Card className="!p-4 sm:!p-5 border panel-control-border border-gray-200 panel-border-standard space-y-2">
             <Toggle
               label="Mostrar promoção no cardápio"
               checked={editing.show_on_menu}

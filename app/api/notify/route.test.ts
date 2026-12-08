@@ -41,6 +41,7 @@ test("keeps other alarms from the same monitor notification", async () => {
     await notify("TRIGGER ALARM\ncron_failed:daily-payout (1)\ncron_failed:reconcile-payouts (1)");
 
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
+        title: "TRIGGER ALARM · iMenu: falha na conciliação de repasses",
         message: "TRIGGER ALARM\ncron_failed:reconcile-payouts (1)",
     }));
 });
@@ -59,4 +60,31 @@ test("keeps the monitor alarm when the payout job did not record an outcome", as
     await notify(message);
 
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ message }));
+});
+
+
+test("labels a reconciliation-only alarm without suppressing it", async () => {
+    const message = "TRIGGER ALARM\ncron_failed:reconcile-payouts (1)";
+    await notify(message);
+    expect(query).not.toHaveBeenCalled();
+    expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
+        title: "TRIGGER ALARM · iMenu: falha na conciliação de repasses",
+        message,
+    }));
+});
+
+
+test("VPS recovery is stored without a phone trigger", async () => {
+    const response = await POST(new Request("https://example.com/api/notify", {
+        method: "POST",
+        headers: { authorization: "Bearer test-secret" },
+        body: JSON.stringify({
+            source: "vps-monitor", title: "iMenu: recovered", severity: "info",
+            message: "operation:printer_recent_failures", trigger: "notification",
+        }),
+    }));
+    expect(response.status).toBe(200);
+    expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
+        source: "vps-monitor", title: "iMenu: recovered", trigger: "none",
+    }));
 });

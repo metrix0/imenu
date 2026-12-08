@@ -147,6 +147,35 @@ async function refreshConnection(
 async function getDashboardData(params = new URLSearchParams()) {
     const supportPage = devPage(params, "support_page");
     const handoffPage = devPage(params, "handoff_page");
+    const possiblePage = devPage(params, "possible_page");
+    // Match sent historical offers, even after the temporary handoff flag expires.
+    const contactKey = (alias: "c" | "h") => `COALESCE(CASE WHEN ${alias}.phone ~ '^55[0-9]{2}[6-9][0-9]{7}$' THEN substr(${alias}.phone,1,4) || '9' || substr(${alias}.phone,5) ELSE NULLIF(${alias}.phone,'') END, regexp_replace(regexp_replace(lower(${alias}.chat_id), '^imenu-blast:', ''), '@s[.]whatsapp[.]net$', '@c.us'))`;
+    const handoffSelect = `SELECT c.id, c.phone, c.customer_name, c.restaurant_id, r.name AS restaurant_name, COALESCE(NULLIF(u.raw_user_meta_data->>'phone',''),r.phone) AS owner_phone, r.store_whatsapp AS store_phone, EXISTS(SELECT 1 FROM restaurant_addons a WHERE a.restaurant_id=r.id AND a.product_key='ia_plus' AND public.imenu_plus_has_access(a, NOW())) AS plus, c.mode, c.updated_at,
+                    CASE WHEN starts_with(c.chat_id, $1) THEN 'blast' ELSE 'support' END AS origin,
+                    c.human_started_at, c.last_human_reply_at, c.ai_paused_until, COALESCE(last_msg.direction='outbound' AND last_msg.model IS NULL AND (last_msg.dedupe_key IS NULL OR last_msg.dedupe_key LIKE 'support:human:%' OR last_msg.dedupe_key LIKE 'support:draft:%'),false) AS attended, last_msg.body AS last_message FROM support_conversations c LEFT JOIN restaurants r ON r.id = c.restaurant_id LEFT JOIN auth.users u ON u.id=r.user_id LEFT JOIN LATERAL (SELECT body,direction,model,dedupe_key FROM support_messages sm WHERE sm.conversation_id=c.id AND (sm.direction='inbound' OR sm.send_status='sent') ORDER BY sm.created_at DESC,sm.id DESC LIMIT 1) last_msg ON TRUE`;
+    const possibleHandoffCte = `WITH offered AS (
+                SELECT conversation_id, MAX(created_at) AS prompted_at FROM support_messages
+                WHERE direction='outbound' AND send_status='sent' AND body=$2 GROUP BY conversation_id
+            ), latest_candidates AS (
+                SELECT DISTINCT ON (${contactKey("c")}) c.id, offered.prompted_at
+                FROM offered JOIN support_conversations c ON c.id=offered.conversation_id
+                WHERE c.mode='ai' AND NOT ${SUPPORT_CONVERSATION_BLACKLISTED_SQL}
+                  AND NOT EXISTS (SELECT 1 FROM support_conversations h
+                      WHERE h.mode='human' AND ${contactKey("h")} = ${contactKey("c")})
+                ORDER BY ${contactKey("c")}, offered.prompted_at DESC, c.id DESC
+            ), candidates AS (
+                SELECT p.id, p.prompted_at FROM latest_candidates p
+                JOIN support_conversations c ON c.id=p.id
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM support_conversations h
+                    JOIN support_messages reply ON reply.conversation_id=h.id
+                    WHERE ${contactKey("h")} = ${contactKey("c")}
+                      AND reply.direction='outbound' AND reply.send_status='sent'
+                      AND reply.model IS NULL
+                      AND (reply.dedupe_key IS NULL OR reply.dedupe_key LIKE 'support:human:%' OR reply.dedupe_key LIKE 'support:draft:%')
+                      AND reply.created_at > p.prompted_at
+                )
+            )`;
     const knowledgePage = devPage(params, "knowledge_page");
     if (process.env.IMENU_SUPPORT_PUBLIC_URL?.trim().replace(/\/+$/, "") === "https://www.imenuapp.com.br") await releaseExpiredSupportHandoffs();
 
@@ -155,7 +184,7 @@ async function getDashboardData(params = new URLSearchParams()) {
         refreshConnection("blast"),
     ]);
 
-    const [stats, knowledge, conversations, handedOff] = await Promise.all([
+    const [stats, knowledge, conversations, handedOff, possibleHandoffs] = await Promise.all([
         query<{
             conversations_today: number;
             ai_replies_today: number;
@@ -200,10 +229,18 @@ async function getDashboardData(params = new URLSearchParams()) {
             ai_paused_until: string | null;
             last_message: string | null;
         }>(
-            `SELECT c.id, c.phone, c.customer_name, c.restaurant_id, r.name AS restaurant_name, COALESCE(NULLIF(u.raw_user_meta_data->>'phone',''),r.phone) AS owner_phone, r.store_whatsapp AS store_phone, EXISTS(SELECT 1 FROM restaurant_addons a WHERE a.restaurant_id=r.id AND a.product_key='ia_plus' AND public.imenu_plus_has_access(a, NOW())) AS plus, c.mode, c.updated_at,
-                    CASE WHEN starts_with(c.chat_id, $1) THEN 'blast' ELSE 'support' END AS origin,
-                    c.human_started_at, c.last_human_reply_at, c.ai_paused_until, COALESCE(last_msg.direction='outbound' AND last_msg.model IS NULL AND (last_msg.dedupe_key IS NULL OR last_msg.dedupe_key LIKE 'support:human:%' OR last_msg.dedupe_key LIKE 'support:draft:%'),false) AS attended, last_msg.body AS last_message FROM support_conversations c LEFT JOIN restaurants r ON r.id = c.restaurant_id LEFT JOIN auth.users u ON u.id=r.user_id LEFT JOIN LATERAL (SELECT body,direction,model,dedupe_key FROM support_messages sm WHERE sm.conversation_id=c.id AND (sm.direction='inbound' OR sm.send_status='sent') ORDER BY sm.created_at DESC,sm.id DESC LIMIT 1) last_msg ON TRUE WHERE c.mode = 'human' AND NOT ${SUPPORT_CONVERSATION_BLACKLISTED_SQL} ORDER BY plus DESC, attended ASC, COALESCE(c.last_human_reply_at, c.human_started_at, c.updated_at) DESC, c.id DESC LIMIT 25 OFFSET ${handoffPage * 25}`,
+            `${handoffSelect} WHERE c.mode = 'human' AND NOT ${SUPPORT_CONVERSATION_BLACKLISTED_SQL} ORDER BY plus DESC, attended ASC, COALESCE(c.last_human_reply_at, c.human_started_at, c.updated_at) DESC, c.id DESC LIMIT 25 OFFSET ${handoffPage * 25}`,
             [BLAST_WAHA_SESSION_NAME + ":"]
+        ),
+        query<{ total: number; rows: import("@/lib/dev/supportTypes").DashboardData["handedOff"] }>(
+            `${possibleHandoffCte}
+            SELECT (SELECT COUNT(*)::int FROM candidates) AS total,
+                COALESCE((SELECT json_agg(page) FROM (
+                    ${handoffSelect} JOIN candidates p ON p.id=c.id
+                    ORDER BY plus DESC, p.prompted_at DESC, c.id DESC
+                    LIMIT 25 OFFSET ${possiblePage * 25}
+                ) page), '[]'::json) AS rows`,
+            [BLAST_WAHA_SESSION_NAME + ":", "O suporte técnico especial pode levar algumas horas. Gostaria de continuar?"]
         ),
     ]);
 
@@ -236,6 +273,8 @@ async function getDashboardData(params = new URLSearchParams()) {
         knowledge: knowledge.rows,
         conversations: conversations.rows,
         handedOff: handedOff.rows,
+        possibleHandoffs: possibleHandoffs.rows[0].rows,
+        possibleHandoffTotal: possibleHandoffs.rows[0].total,
     };
 }
 

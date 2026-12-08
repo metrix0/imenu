@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { checkCnefe, lookupCnefe, lookupCnefePostalAddress } from "./cnefe";
+import { streetNamesMatch } from "../api/geocodingBase";
 
 const address = {
     city: "Erechim", uf: "RS", street: "José Demoliner", bairro: "Bairro Demoliner",
@@ -125,4 +126,34 @@ test("resolves an exact CEP within the confirmed city and ignores a minority nei
         db.exec("INSERT INTO points VALUES (3518800, 'rua outra', 'centro', '100', 7179487, -23399000, -46423000)");
         expect(await lookupCnefePostalAddress("Guarulhos", "SP", "07179487")).toBeNull();
     } finally { db.close(); }
+});
+
+
+test("normalizes structured address abbreviations without confusing identifiers", () => {
+    expect(streetNamesMatch("Quadra 403 Conjunto 2", "EDF QD 403 CJ 2")).toBe(true);
+    expect(streetNamesMatch("Área ADE 600 Conjunto 8", "EDF AREA ADE 600 CONJ 8")).toBe(true);
+    expect(streetNamesMatch("QD 403 CJ 2 LT 10 BL A", "Quadra 403 Conjunto 2 Lote 10 Bloco A")).toBe(true);
+    expect(streetNamesMatch("Quadra 403 Conjunto A", "QD 403 CJ B")).toBe(false);
+    expect(streetNamesMatch("ADE 600 Conjunto 8", "EDF AREA ADE 600 CONJUNTO 7")).toBe(false);
+});
+
+test("resolves abbreviated Recanto das Emas blocks by exact CEP and bairro", async () => {
+    await writeFile(join(directory, "municipalities.json"), '{"DF":{"brasilia":5300108}}');
+    const db = new DatabaseSync(join(directory, "DF.sqlite"));
+    try {
+        db.exec(
+            "CREATE TABLE points (city INTEGER, street TEXT, bairro TEXT, number TEXT, cep INTEGER, lat INTEGER, lon INTEGER);" +
+            "INSERT INTO points VALUES " +
+            "(5300108, 'edf qd 403 cj 2', 'recanto das emas', '', 72630302, -15910038, -48060119)," +
+            "(5300108, 'edf qd 403 cj 2', 'outro bairro', '14', 72630302, -15779720, -47929720)," +
+            "(5300108, 'edf area ade 600 conjunto 8', 'recanto das emas', '', 72640008, -15916675, -48050800)," +
+            "(5300108, 'edf area ade 600 conjunto 7', 'recanto das emas', '', 72640007, -15916515, -48050289);"
+        );
+    } finally { db.close(); }
+    const address = { city: "Brasília", uf: "DF", bairro: "Recanto das Emas", street: "Quadra 403 Conjunto 2", number: "14", cep: "72630302" };
+    const store = await lookupCnefe(address);
+    expect(store?.point).toEqual({ latitude: -15.910038, longitude: -48.060119 });
+    const delivery = { ...address, street: "Área ADE 600 Conjunto 8", number: "10", cep: "72640008" };
+    expect((await lookupCnefe(delivery, store?.point))?.range?.max).toBeLessThan(2);
+    expect(await lookupCnefe({ ...delivery, cep: "72640007" })).toBeNull();
 });

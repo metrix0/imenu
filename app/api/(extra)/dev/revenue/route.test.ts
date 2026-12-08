@@ -78,8 +78,12 @@ it("includes cancellation events without increasing purchase counts or revenue",
         purchaseElapsedSeconds: 86400, amountCents: 4999, origin: "settings", method: "Pix", provider: "mercadopago",
     });
     expect(body.purchases.rows[1]).toMatchObject({ isCancellation: false });
-    const [sql] = mockQuery.mock.calls[1];
+    const [sql, params] = mockQuery.mock.calls[1];
     expect(sql).toContain("paid.addon_id = churn.addon_id AND paid.paid_at < churn.event_at");
+    expect(sql).toContain("outbound.dedupe_key = 'support:addon-expiry:' || p.restaurant_id || ':'");
+    expect(sql).toContain("to_char((p.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 1, 'YYYY-MM-DD')");
+    expect(sql).not.toContain("churn_blast.status");
+    expect(params).toHaveLength(3);
     expect(sql).toContain("ORDER BY p.event_at DESC, p.id DESC");
 });
 

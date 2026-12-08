@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { calculateDistanceKm, streetNamesMatch, streetNameVariants, type Coordinates } from "../api/geocodingBase";
+import { calculateDistanceKm, streetNamesMatch, streetNameVariants, structuredStreetName, type Coordinates } from "../api/geocodingBase";
 import { normalizeNeighborhoodName } from "./neighborhood";
 
 const directory = () => process.env.IMENU_CNEFE_DIRECTORY || "/var/lib/imenu/cnefe";
@@ -87,7 +87,7 @@ export async function lookupCnefe(address: Address, origin?: Coordinates): Promi
         let points: IndexedPoint[] = [];
         if (!exact.length && address.uf === "DF" && /^\d{8}$/.test(address.cep)) {
             // Preserve the existing exact-CEP rule for Brasília commercial blocks.
-            const block = /^(?:quadra )?(q[a-z]+ \d+[a-z]? conjunto [a-z0-9]+)(?: comercio)?$/.exec(street)?.[1];
+            const block = /^(?:quadra )?(q[a-z]{1,4} \d+[a-z]? conjunto [a-z0-9]+)(?: comercio)?$/.exec(street)?.[1];
             if (block) {
                 const district = normalizeNeighborhoodName(address.bairro.split("(")[0]);
                 const selectBlock = db.prepare(
@@ -97,6 +97,18 @@ export async function lookupCnefe(address: Address, origin?: Coordinates): Promi
                 exact = number ? points.filter(point => point.number === number) : [];
                 if (!points.length) return null;
             }
+        }
+        if (!exact.length && !points.length && address.uf === "DF" &&
+            /^\d{8}$/.test(address.cep) && structuredStreetName(address.street)) {
+            // Match the index's abbreviated street names using exact CEP and district.
+            const district = normalizeNeighborhoodName(address.bairro.split("(")[0]);
+            const postalPoints = db.prepare(
+                "SELECT lat, lon, number, cep, bairro, street FROM points WHERE city = ? AND cep = ? AND bairro = ? LIMIT ?",
+            ).all(city, Number(address.cep), district, maximumPoints + 1) as IndexedPoint[];
+            if (postalPoints.length > maximumPoints) return null;
+            points = postalPoints.filter(point => streetNamesMatch(address.street, point.street));
+            exact = number ? points.filter(point => point.number === number) : [];
+            if (!points.length) return null;
         }
         if (!exact.length && !points.length) {
             // Search the city's distinct street names only when the exact number/street failed.

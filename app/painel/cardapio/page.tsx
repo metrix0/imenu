@@ -339,7 +339,7 @@ export default function MenuManagerPage() {
                 onSuccess={() => loadMenuData(restaurantId)}
                 restaurantId={restaurantId}
                 categoryToEdit={categoryToEdit}
-                onPauseChanged={(id, paused) => setCategories(current => current.map(category => category.id === id ? { ...category, is_paused: paused } : category))}
+                onCategoryChanged={(id, changes) => setCategories(current => current.map(category => category.id === id ? { ...category, ...changes } : category))}
             />
 
             <ItemDetailsModal

@@ -86,9 +86,9 @@ export default function ConfigurationCard({
                             {reserveConfigurationStatus ? (
                                 <span className="grid justify-items-end">
                                     <Badge aria-hidden="true" variant="warning" className="invisible col-start-1 row-start-1 sm:hidden">Não configurado</Badge>
-                                    <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Configurado" : "Não configurado"}</Badge>
+                                    <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Ativo" : "Não configurado"}</Badge>
                                 </span>
-                            ) : <Badge variant={configured ? "success" : "warning"}>{configured ? "Configurado" : "Não configurado"}</Badge>}
+                            ) : <Badge variant={configured ? "success" : "warning"}>{configured ? "Ativo" : "Não configurado"}</Badge>}
                         </span>
                     )}
                 </div>
@@ -99,7 +99,7 @@ export default function ConfigurationCard({
             <span className={showConfigurationStatus ? "" : "invisible"} aria-hidden={!showConfigurationStatus}>
                 <span className="grid justify-items-start">
                     <Badge aria-hidden="true" variant="warning" className="invisible col-start-1 row-start-1">Não configurado</Badge>
-                    <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Configurado" : "Não configurado"}</Badge>
+                    <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Ativo" : "Não configurado"}</Badge>
                 </span>
             </span>
         </div>}

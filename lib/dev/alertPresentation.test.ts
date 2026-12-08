@@ -37,3 +37,16 @@ test("other alert sources and historical statuses retain existing semantics", ()
     expect(alertStatus(other)).toBe("Em aberto");
     expect(alertStatus({ ...other, trigger_type: null })).toBe("Histórico");
 });
+
+
+test("reconciliation failure is distinct from payout failure", () => {
+    const failure: Alert = { ...recovery, title: "TRIGGER ALARM · iMenu: critical alert",
+        severity: "critical", trigger_type: "alarm", message: "TRIGGER ALARM\ncron_failed:reconcile-payouts (1)" };
+    expect(presentAlert(failure)).toMatchObject({
+        headline: "Falha na conciliação de repasses",
+        operation: "Conciliação de repasses",
+        explanation: "A rotina de conciliação não foi concluída. Isso não significa que os repasses falharam.",
+    });
+    expect(presentAlert({ ...failure, message: failure.message + "\noperation:payout_failed_today (1)" }).headline)
+        .toBe("2 problemas identificados pelo monitor do VPS");
+});

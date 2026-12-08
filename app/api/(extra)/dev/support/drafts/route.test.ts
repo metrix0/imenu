@@ -1,11 +1,11 @@
 import { GET, POST } from "./route";
 import { authorize } from "@/lib/dev/authorize";
 import { query, withTransaction } from "@/lib/database/sql";
-import { sendTrackedSupportText } from "@/lib/services/supportWhatsApp";
+import { sendTrackedSupportText, markSupportHumanTakeover } from "@/lib/services/supportWhatsApp";
 
 jest.mock("@/lib/dev/authorize", () => ({authorize:jest.fn()}));
 jest.mock("@/lib/database/sql", () => ({query:jest.fn(),withTransaction:jest.fn()}));
-jest.mock("@/lib/services/supportWhatsApp", () => ({sendTrackedSupportText:jest.fn()}));
+jest.mock("@/lib/services/supportWhatsApp", () => ({sendTrackedSupportText:jest.fn(),markSupportHumanTakeover:jest.fn()}));
 const id="30000000-0000-4000-8000-000000000001";
 const originalUrl=process.env.IMENU_SUPPORT_PUBLIC_URL;
 const lockedQuery=jest.fn();
@@ -127,4 +127,29 @@ it("requires admin authorization before exposing conversation context",async()=>
  const response=await GET(new Request(`https://example.com/api/dev/support/drafts?conversation_id=${id}`));
  expect(response.status).toBe(403);
  expect(query).not.toHaveBeenCalled();
+});
+
+it.each([true,false])("requires a sent handoff offer before sending from AI mode (offer=%s)",async hasOffer=>{
+ (query as jest.Mock).mockResolvedValueOnce({rows:[{id,chat_id:"5511999999999@c.us",mode:"ai"}]})
+  .mockResolvedValueOnce({rows:hasOffer?[{exists:1}]:[],rowCount:hasOffer?1:0});
+ const response=await POST(new Request("https://example.com/api/dev/support/drafts",{method:"POST",
+  body:JSON.stringify({id,action:"send_human_message",text:"Resposta manual",requestId,possibleHandoff:true})}));
+ expect(response.status).toBe(hasOffer?200:409);
+ if(hasOffer){
+  expect(sendTrackedSupportText).toHaveBeenCalledWith({conversationId:id,sessionName:"imenu-support",chatId:"5511999999999@c.us",text:"Resposta manual",dedupeKey:`support:human:${id}:${requestId}`});
+  expect(markSupportHumanTakeover).toHaveBeenCalledWith({sessionName:"imenu-support",chatId:"5511999999999@c.us"});
+  expect((sendTrackedSupportText as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan((markSupportHumanTakeover as jest.Mock).mock.invocationCallOrder[0]);
+ }else{
+  expect(sendTrackedSupportText).not.toHaveBeenCalled();
+  expect(markSupportHumanTakeover).not.toHaveBeenCalled();
+ }
+});
+it("does not take over a possible handoff if sending is blocked",async()=>{
+ (query as jest.Mock).mockResolvedValueOnce({rows:[{id,chat_id:"5511999999999@c.us",mode:"ai"}]})
+  .mockResolvedValueOnce({rows:[{exists:1}],rowCount:1});
+ (sendTrackedSupportText as jest.Mock).mockResolvedValue(false);
+ const response=await POST(new Request("https://example.com/api/dev/support/drafts",{method:"POST",
+  body:JSON.stringify({id,action:"send_human_message",text:"Resposta manual",requestId,possibleHandoff:true})}));
+ expect(response.status).toBe(409);
+ expect(markSupportHumanTakeover).not.toHaveBeenCalled();
 });

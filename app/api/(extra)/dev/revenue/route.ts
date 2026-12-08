@@ -2,9 +2,8 @@ import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { query } from "@/lib/database/sql";
 import { PLUS_CHURN_EVENTS } from "@/lib/dev/plusChurn";
-import { PLUS_EXPIRY_BLAST_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "@/lib/dev/plusFeedbackBlast";
-import { normalizedBlastMessage, blastMessagePattern, churnBlastJoin } from "@/lib/dev/crm";
+import { churnBlastJoin } from "@/lib/dev/crm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -197,18 +196,20 @@ export async function GET(request: Request) {
                         FROM public.whatsapp_outbound_messages outbound
                         WHERE outbound.dedupe_key = 'support:addon-purchase:' || p.addon_id::text
                     ) END AS notification_status,
-                    churn_blast.status AS churn_status,
+                    CASE WHEN p.is_cancellation THEN (
+                        SELECT outbound.status
+                        FROM public.whatsapp_outbound_messages outbound
+                        WHERE outbound.dedupe_key = 'support:addon-expiry:' || p.restaurant_id || ':' ||
+                            to_char((p.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 1, 'YYYY-MM-DD')
+                    ) END AS churn_status,
                     feedback_blast.status AS feedback_status
                 FROM page_rows p
                 LEFT JOIN restaurants r ON p.is_cancellation AND r.id::text = p.restaurant_id
                 LEFT JOIN auth.users u ON u.id = r.user_id
                 LEFT JOIN LATERAL (SELECT p.event_at AS event_at) churn ON p.is_cancellation
-                ${churnBlastJoin(3, 4)}
-                ${churnBlastJoin(5)}
+                ${churnBlastJoin(3)}
                 ORDER BY p.event_at DESC, p.id DESC
             `, [PAGE_SIZE, page * PAGE_SIZE,
-                PLUS_EXPIRY_BLAST_MESSAGES.map(normalizedBlastMessage),
-                PLUS_EXPIRY_BLAST_MESSAGES.map(message => blastMessagePattern(normalizedBlastMessage(message))),
                 [...PLUS_FIRST_MONTH_FEEDBACK_MESSAGES]]),
         ]);
         const summary = summaryResult.rows[0];

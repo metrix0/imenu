@@ -61,3 +61,26 @@ test.each([undefined, "openai", "gemini"])("Gemini health reflects the scan prov
         else process.env.MENU_SCAN_PROVIDER = previous;
     }
 });
+
+
+test.each(["unread", "history"])("%s excludes raw OpenAI attempts but retains aggregate alarms", async view => {
+    await GET(new Request(`https://example.com/api/dev/health?section=alerts&view=${view}`));
+    for (const [sql] of (query as jest.Mock).mock.calls) {
+        expect(sql).toContain("source IS DISTINCT FROM 'openai'");
+        expect(sql).toContain("OpenAI: falha funcional:%");
+        expect(sql).toContain("OR severity IS DISTINCT FROM 'info' OR trigger_type IS DISTINCT FROM 'none'");
+    }
+});
+
+test("VPS recovery is history only, including unacknowledged records", async () => {
+    await GET(new Request("https://example.com/api/dev/health?section=alerts&view=unread"));
+    for (const [sql] of (query as jest.Mock).mock.calls) {
+        expect(sql).toContain("AND NOT COALESCE((source = 'vps-monitor' AND title = 'iMenu: recovered'), false)");
+    }
+    (query as jest.Mock).mockClear();
+    await GET(new Request("https://example.com/api/dev/health?section=alerts&view=history"));
+    for (const [sql] of (query as jest.Mock).mock.calls) {
+        expect(sql).toContain("OR (source = 'vps-monitor' AND title = 'iMenu: recovered')");
+        expect(sql).toContain("COALESCE(read_at,last_seen_at,created_at)");
+    }
+});

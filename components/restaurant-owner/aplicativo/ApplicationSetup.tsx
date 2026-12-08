@@ -436,7 +436,7 @@ export default function ApplicationSetup() {
             </Modal>
 
             <div className="grid gap-5 lg:grid-cols-2">
-                <Card className="border panel-control-border border-gray-100 panel-border-standard shadow-sm panel-surface-shadow">
+                <Card className="border panel-control-border border-gray-100 panel-border-standard">
                     <div className="flex items-start gap-4">
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-brand/10 text-brand panel-accent">
                             <PanelIcon icon={LucideSmartphone} className="text-xl panel-type-xl" />
@@ -472,7 +472,7 @@ export default function ApplicationSetup() {
                     </Button>
                 </Card>
 
-                <Card className="border panel-control-border border-gray-100 panel-border-standard shadow-sm panel-surface-shadow">
+                <Card className="border panel-control-border border-gray-100 panel-border-standard">
                     <div className="flex items-start gap-4">
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl panel-radius-card bg-green-50 text-green-600">
                             <PanelIcon icon={LucideBell} className="text-xl panel-type-xl" />

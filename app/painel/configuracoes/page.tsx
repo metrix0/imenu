@@ -1095,7 +1095,7 @@ export default function ConfiguracoesPage() {
                     )}
 
                     <SettingsSection id="pedidos">
-                        <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                        <Card className="border panel-control-border border-gray-200 panel-border-standard">
                             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
                                     <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
@@ -1172,7 +1172,7 @@ export default function ConfiguracoesPage() {
                         )}
 
                         {restaurant && (
-                            <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                            <Card className="border panel-control-border border-gray-200 panel-border-standard">
                                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                                     <div>
                                         <div className="flex flex-wrap items-center gap-2">
@@ -1212,7 +1212,7 @@ export default function ConfiguracoesPage() {
                         )}
 
                         {restaurant && shareableUrl && (
-                            <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                            <Card className="border panel-control-border border-gray-200 panel-border-standard">
                                 <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                     Compartilhar Cardápio Delivery
                                 </h3>
@@ -1233,7 +1233,7 @@ export default function ConfiguracoesPage() {
 
                     <SettingsSection id="conta">
                         {restaurant && (
-                            <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                            <Card className="border panel-control-border border-gray-200 panel-border-standard">
                                 <div id="pausar-conta" className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                                     <div>
                                         <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
@@ -1250,7 +1250,7 @@ export default function ConfiguracoesPage() {
                                 </div>
                             </Card>
                         )}
-                        <Card className="border panel-control-border border-gray-200 panel-border-standard shadow-sm panel-surface-shadow">
+                        <Card className="border panel-control-border border-gray-200 panel-border-standard">
                                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                                     <div>
                                         <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">

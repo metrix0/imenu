@@ -16,6 +16,7 @@ import SaveStatus from "@/components/ui/SaveStatus";
 import { PageLoader } from "@/components/ui/Loader";
 import ListLoader from "@/components/ui/ListLoader";
 import Card from "@/components/ui/Card";
+import RewardBadge from "@/components/common/RewardBadge";
 import Dropdown from "@/components/ui/Dropdown";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -86,7 +87,7 @@ function LoyaltyCustomers({ restaurantId, goal }: { restaurantId: string; goal: 
 
     return (
         <section className="space-y-3">
-            <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Clientes com selos</h2>
+            <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Clientes com selos</h2>
             {error ? <p role="alert" className="text-sm panel-type-sm text-red-600">{error}</p> : (
                 <>
                     <DataTable
@@ -321,20 +322,18 @@ export default function FidelidadePage() {
             {saveError && <Toast key={saveError} type="error" message={saveError} />}
 
             <ConfigurationCard
-                title="Status do programa"
+                title="Ativar Programa de Fidelidade"
                 ariaLabel="Ativar programa de fidelidade"
                 checked={safeProgram.active}
                 configured={safeProgram.active ? configured : undefined}
                 onChange={(active) => updateProgram({ active })}
-                description={safeProgram.active
-                    ? "A cada pedido concluído que atingir o valor mínimo, o cliente ganha 1 selo."
-                    : "A contagem de selos está pausada."}
+                description="Cada pedido que atingir o valor mínimo contará como 1 selo para o cliente."
             />
 
             <fieldset disabled={!safeProgram.active} className="grid min-w-0 items-start gap-4 disabled:opacity-75 lg:grid-cols-3">
                 <Card className="min-w-0 space-y-4">
                     <div>
-                        <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Regras de pontuação</h2>
+                        <h2 className="!text-base !leading-6 !font-bold text-gray-900 panel-text-primary">Regras de pontuação</h2>
 
                     </div>
                     <Input
@@ -362,7 +361,12 @@ export default function FidelidadePage() {
                 </Card>
 
                 <Card className="min-w-0 space-y-4 lg:col-span-2">
-                    <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Recompensa</h2>
+                    <div>
+                        <h2 className="!text-base !leading-6 !font-bold text-gray-900 panel-text-primary">Recompensa</h2>
+                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                            Os produtos resgatados aparecerão no painel de pedidos identificados como <RewardBadge />.
+                        </p>
+                    </div>
                     {itemsLoading ? (
                         <div role="status" aria-label="Carregando itens" className="p-4">
                             <ListLoader lines={3} />

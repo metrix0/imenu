@@ -23,7 +23,7 @@ async function notify(
         return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     }
 
-    const title =
+    let title =
         typeof input.title === "string" ? input.title.trim() : "";
     let message =
         typeof input.message === "string" ? input.message.trim() : "";
@@ -69,12 +69,21 @@ async function notify(
         }
     }
 
+    if (source === "vps-monitor" && title === "TRIGGER ALARM · iMenu: critical alert") {
+        const checks = message.split("\n").map(line => line.trim())
+            .filter(line => line && line !== "TRIGGER ALARM");
+        if (checks.length === 1 && /^cron_failed:reconcile-payouts(?:\s+\(\d+\))?$/.test(checks[0])) {
+            title = "TRIGGER ALARM · iMenu: falha na conciliação de repasses";
+        }
+    }
+
     try {
         await sendNtfyNotification({
             source,
             severity: typeof input.severity === "string" && ["info","warning","error","critical"].includes(input.severity) ? input.severity : undefined,
             title: title || "iMenu",
-            trigger: ["notification","alarm","blast","none"].includes(String(input.trigger)) ? input.trigger as AlertTrigger : undefined,
+            trigger: source === "vps-monitor" && title === "iMenu: recovered" ? "none"
+                : ["notification","alarm","blast","none"].includes(String(input.trigger)) ? input.trigger as AlertTrigger : undefined,
             operation: typeof input.operation === "string" ? input.operation.trim().slice(0,150) : undefined,
             httpStatus: typeof input.httpStatus === "number" && Number.isInteger(input.httpStatus) ? input.httpStatus : undefined,
             incidentKey: typeof input.incidentKey === "string" && input.incidentKey.trim() ? input.incidentKey.trim().slice(0,200) : undefined,

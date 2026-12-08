@@ -6,11 +6,12 @@ import Button from "@/components/ui/Button";
 import Textarea from "@/components/ui/Textarea";
 import { devJson } from "@/lib/dev/client";
 import type { Conversation } from "@/lib/dev/supportTypes";
+import { formatPhone } from "@/lib/dev/supportView";
 import DevDialog from "./DevDialog";
 import SupportConversation from "./SupportConversation";
 
 export type SupportConversationTarget = Pick<Conversation, "id" | "mode"> &
-    Partial<Pick<Conversation, "restaurant_name" | "customer_name">>;
+    Partial<Pick<Conversation, "restaurant_name" | "customer_name" | "phone">> & { possibleHandoff?: boolean };
 
 export type ActiveSupportConversation = {
     conversation: SupportConversationTarget | null;
@@ -38,9 +39,11 @@ export default function SupportConversationDialog({
         setRevision(0);
     }, [active?.conversation?.id, active?.description]);
 
+    const canReply = active?.conversation?.mode === "human" || active?.conversation?.possibleHandoff === true;
+
     async function sendReply() {
         const conversation = active?.conversation;
-        if (!conversation || conversation.mode !== "human" || !reply.trim() || sending) return;
+        if (!conversation || !canReply || !reply.trim() || sending) return;
 
         const id = requestId || window.crypto.randomUUID();
         setRequestId(id);
@@ -54,6 +57,7 @@ export default function SupportConversationDialog({
                     action: "send_human_message",
                     text: reply.trim(),
                     requestId: id,
+                    ...(conversation.possibleHandoff ? { possibleHandoff: true } : {}),
                 }),
             });
             setReply("");
@@ -67,9 +71,12 @@ export default function SupportConversationDialog({
         }
     }
 
+    const contactName = active?.description || active?.conversation?.restaurant_name || active?.conversation?.customer_name;
+    const contactPhone = active?.conversation ? formatPhone(active.conversation.phone ?? null) : undefined;
+
     return <DevDialog
         title="Conversa"
-        description={active?.description || active?.conversation?.restaurant_name || active?.conversation?.customer_name || undefined}
+        description={[contactName, contactPhone].filter(Boolean).join(" · ") || undefined}
         open={Boolean(active)}
         onClose={() => { if (!sending) onClose(); }}
     >
@@ -77,7 +84,7 @@ export default function SupportConversationDialog({
             {active.conversation
                 ? <SupportConversation key={active.conversation.id + ":" + revision} url={"/api/dev/support/drafts?conversation_id=" + active.conversation.id} scrollToBottomOnLoad />
                 : <p className="py-5 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">Nenhuma conversa registrada.</p>}
-            {active.conversation?.mode === "human" && <>
+            {canReply && <>
                 <div>
                     <label htmlFor="support-human-reply" className="mb-2 block text-sm panel-type-sm font-medium">Resposta</label>
                     <Textarea

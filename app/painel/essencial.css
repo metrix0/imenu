@@ -226,10 +226,9 @@
 .panel-essencial .panel-store-status { border-radius: 9999px; font-size: 12px; padding: 3px 12px; }
 
 /* Flat cards retain a single subtle outline; contrasting surfaces replace internal order dividers. */
-.panel-essencial .panel-mobile-content [data-ui="card"]:not(.shadow-xl, [role="dialog"]) {
-    box-shadow: none !important;
+.panel-essencial .panel-mobile-content [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]) {
+    border-color: var(--panel-border);
 }
-.panel-essencial .panel-mobile-content [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]),
 .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-panel-path="/painel/tempo-e-taxa"], [data-panel-path="/painel/impressora"]) div.panel-surface-shadow.panel-radius-card.bg-white.border-gray-200:not(.relative, .cursor-pointer, .cursor-move, .border-dashed, [class*="hover:border"]) {
     border-color: var(--panel-border);
     box-shadow: none !important;
@@ -250,7 +249,7 @@
 .panel-essencial .panel-page-heading { margin-bottom: 24px; }
 .panel-essencial .panel-page-actions { flex-wrap: wrap; gap: 8px; }
 .panel-essencial .panel-orders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.panel-essencial .panel-order[data-ui="card"] { padding: 0; box-shadow: none !important; border: 1px solid var(--panel-border); border-left-width: 3px; background: var(--panel-surface); }
+.panel-essencial .panel-order[data-ui="card"] { padding: 0; border: 1px solid var(--panel-border); border-left-width: 3px; background: var(--panel-surface); }
 .panel-essencial .panel-order.border-l-yellow-500 { border-left-color: #eab308; }
 .panel-essencial .panel-order.border-l-blue-500 { border-left-color: #3b82f6; }
 .panel-essencial .panel-order.border-l-purple-500 { border-left-color: #a855f7; }

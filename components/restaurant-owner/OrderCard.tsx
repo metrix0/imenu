@@ -21,6 +21,7 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Tooltip from "@/components/ui/Tooltip";
 import OrderBadge from "./pedidos/OrderBadge";
+import { isRewardItemName, RewardItemName } from "@/components/common/RewardBadge";
 import { CASH_CHANGE_OBSERVATION, withCashChangeAmount } from "./pedidos/cashChange";
 import { Info as LucideInfo, User as LucideUser, Armchair as LucideArmchair, Phone as LucidePhone, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, ArrowLeft as LucideArrowLeft, Eye as LucideEye } from "lucide-react";
 
@@ -411,8 +412,10 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
 
     // LÓGICA DE VISUALIZAÇÃO LIMITADA
     const VISIBLE_ITEMS = isScheduled || isTableOrder ? 2 : 3;
-    const remainingItems = order.order_items.length - VISIBLE_ITEMS;
-    const itemsToShow = order.order_items.slice(0, VISIBLE_ITEMS);
+    const itemsToShow = order.order_items.filter((item, index) =>
+        index < VISIBLE_ITEMS || isRewardItemName(item.name)
+    );
+    const remainingItems = order.order_items.length - itemsToShow.length;
 
     return (
         <Card className={`panel-order !p-0 overflow-hidden border-l-4 ${config.borderColor} flex flex-col h-full`}>
@@ -487,7 +490,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                         <div key={`${order.id}-item-${idx}`} className="panel-order-item flex min-w-0 justify-between gap-3 text-sm panel-type-sm min-[1800px]:text-base">
                             <div className="flex min-w-0 gap-2">
                                 <span className="panel-order-quantity font-medium text-gray-900 panel-text-primary">{item.quantity}x</span>
-                                <span className={`min-w-0 text-gray-900 panel-text-primary ${item.pizza ? "break-words" : "line-clamp-1"}`}>{item.name}</span>
+                                <RewardItemName name={item.name} nameClassName={`min-w-0 text-gray-900 panel-text-primary ${item.pizza ? "break-words" : "line-clamp-1"}`} />
                             </div>
                             <span className="panel-order-price font-medium text-gray-900 panel-text-primary whitespace-nowrap">{fmtMoney(item.price_cents * item.quantity)}</span>
                         </div>

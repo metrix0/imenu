@@ -556,3 +556,47 @@ describe("shared reverse geocoding", () => {
         await expect(result).resolves.toBeNull();
     });
 });
+
+
+describe("geocoding provider request identification", () => {
+    it("trims TomTom credentials for forward and reverse lookups", async () => {
+        process.env.NEXT_PUBLIC_TOMTOM_API_KEY = "  test-key\n";
+        providers(url => reply(url.hostname.includes("arcgis") ? { candidates: [candidate(cases[0])] } : []));
+        await fetchCoordinates(cases[0].input);
+        await fetchAddressByCoordinates(-22.41, -47.56);
+        const urls = (global.fetch as jest.Mock).mock.calls.map(([url]) => new URL(String(url), "https://i.menu"));
+        const requests = urls.filter(url => url.hostname === "api.tomtom.com");
+        expect(requests).toHaveLength(2);
+        expect(requests.every(url => url.searchParams.get("key") === "test-key")).toBe(true);
+    });
+
+    it("identifies forward and reverse Nominatim requests on the server", async () => {
+        providers(url => reply(url.hostname.includes("arcgis") ? { candidates: [candidate(cases[0])] } : []));
+        await fetchCoordinates(cases[0].input);
+        await fetchAddressByCoordinates(-22.41, -47.56);
+        const requests = (global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).includes("nominatim.openstreetmap.org"));
+        expect(requests).toHaveLength(2);
+        for (const [, options] of requests) {
+            expect(options.headers["User-Agent"]).toContain("iMenu");
+        }
+    });
+
+    it("uses a browser-controlled origin referrer for Nominatim", async () => {
+        const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+        Object.defineProperty(globalThis, "window", { configurable: true, value: {} });
+        try {
+            providers(url => reply(url.hostname.includes("arcgis") ? { candidates: [candidate(cases[0])] } : []));
+            await fetchCoordinates(cases[0].input);
+            await fetchAddressByCoordinates(-22.41, -47.56);
+            const requests = (global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).includes("nominatim.openstreetmap.org"));
+            expect(requests).toHaveLength(2);
+            for (const [, options] of requests) {
+                expect(options.referrerPolicy).toBe("origin");
+                expect(options.headers).toBeUndefined();
+            }
+        } finally {
+            if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+            else Reflect.deleteProperty(globalThis, "window");
+        }
+    });
+});

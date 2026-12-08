@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { query, withTransaction } from "@/lib/database/sql";
-import { sendTrackedSupportText } from "@/lib/services/supportWhatsApp";
+import { sendTrackedSupportText, markSupportHumanTakeover } from "@/lib/services/supportWhatsApp";
 import { supportBlacklistMatchSql } from "@/lib/services/supportExclusions";
 import { devPage, DEV_PAGE_SIZE, paged } from "@/lib/dev/pagination";
 
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Revisões de suporte disponíveis apenas na produção." }, { status: 403 });
     }
 
-    let body: { id?: unknown; action?: unknown; text?: unknown; requestId?: unknown };
+    let body: { id?: unknown; action?: unknown; text?: unknown; requestId?: unknown; possibleHandoff?: unknown };
     try { body = await request.json(); }
     catch { return NextResponse.json({ error: "Requisição inválida." }, { status: 400 }); }
     if (typeof body?.id !== "string" || !UUID.test(body.id)) {
@@ -101,8 +101,20 @@ export async function POST(request: Request) {
                 [body.id]
             );
             const conversation = result.rows[0];
-            if (!conversation || conversation.mode !== "human") {
+            if (!conversation) {
                 return NextResponse.json({ error: "Conversa não está em atendimento humano." }, { status: 409 });
+            }
+            if (conversation.mode !== "human") {
+                if (conversation.mode !== "ai" || body.possibleHandoff !== true) {
+                    return NextResponse.json({ error: "Conversa não está em atendimento humano." }, { status: 409 });
+                }
+                const offer = await query(
+                    "SELECT 1 FROM support_messages WHERE conversation_id=$1 AND direction='outbound' AND send_status='sent' AND body=$2 LIMIT 1",
+                    [conversation.id, "O suporte técnico especial pode levar algumas horas. Gostaria de continuar?"]
+                );
+                if (!offer.rowCount) {
+                    return NextResponse.json({ error: "Conversa não está em possíveis atendimentos." }, { status: 409 });
+                }
             }
             const isBlast = conversation.chat_id.startsWith("imenu-blast:");
             const sessionName = isBlast ? "imenu-blast" : "imenu-support";
@@ -118,6 +130,10 @@ export async function POST(request: Request) {
                 dedupeKey: `support:human:${conversation.id}:${body.requestId}`,
             });
             if (!sent) return NextResponse.json({ error: "O contato está bloqueado para envios." }, { status: 409 });
+            if (body.possibleHandoff === true) {
+                // API-originated messages do not trigger the WhatsApp manual-takeover webhook.
+                await markSupportHumanTakeover({ sessionName, chatId });
+            }
             return NextResponse.json({ ok: true, sent: true });
         }
         let changed;

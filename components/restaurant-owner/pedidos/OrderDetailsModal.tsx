@@ -15,6 +15,7 @@ import type { AppliedPromotion } from "@/lib/promotions/automatic";
 import { Order } from "./OrdersTable"; 
 import { withCashChangeAmount } from "./cashChange";
 import OrderBadge from "./OrderBadge";
+import { RewardItemName } from "@/components/common/RewardBadge";
 import { Ban as LucideBan, Check as LucideCheck, Bike as LucideBike, Clock as LucideClock, User as LucideUser, Phone as LucidePhone, Armchair as LucideArmchair, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, CalendarDays as LucideCalendarDays, Pencil as LucidePencil, Trash2 as LucideTrash2 } from "lucide-react";
 
 interface OrderDetailsModalProps {
@@ -391,7 +392,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                                 <div className="flex min-w-0 gap-3">
                                                     <span className="font-bold panel-weight-medium text-gray-900 panel-text-primary w-6 text-right 2xl:text-lg">{item.quantity}x</span>
                                                     <div className="flex min-w-0 flex-col">
-                                                        <span className="text-gray-800 panel-text-primary font-medium 2xl:text-lg">{item.name}</span>
+                                                        <RewardItemName name={item.name} nameClassName="text-gray-800 panel-text-primary font-medium 2xl:text-lg" />
                                                         {item.observation && item.observation.trim() !== "" && (
                                                             <span className="mt-1 text-xs panel-type-xs 2xl:text-sm text-gray-600 panel-text-secondary italic">
                                                                 Obs: {details.payment_method === "dinheiro"

@@ -139,6 +139,49 @@ it("provider rejection leaves an imported order unchanged and returns its error"
     expect(client.query.mock.calls.every(([sql])=>!sql.includes("UPDATE orders"))).toBe(true);
 });
 
+it("restores reserved stock once per product and pizza flavor on rejection", async () => {
+    client.query.mockImplementation(async (sql: string) => {
+        if (sql.includes("FROM orders")) return { rows: [{ ...order }] };
+        if (sql.includes("FROM public.restaurants")) return { rows: [{ id: "restaurant" }] };
+        if (sql.includes("FROM order_items")) return { rows: [
+            { item_id: "a", quantity: 2, pizza: null },
+            { item_id: "a", quantity: 1, pizza: { flavors: [{ item_id: "a" }, { item_id: "b" }] } },
+            { item_id: null, quantity: 1, pizza: null },
+        ] };
+        return { rows: [] };
+    });
+    const response = await send("canceled");
+    expect(response.status).toBe(200);
+    const updates = client.query.mock.calls.filter(([sql]) => sql.includes("UPDATE items"));
+    expect(updates.map(([, params]) => params)).toEqual([[3, "a", "restaurant"], [1, "b", "restaurant"]]);
+    expect(updates[0][0]).toContain("stock_enabled = true");
+    expect(updates[0][0]).toContain("WHEN stock_quantity <= 0 THEN true");
+    expect(client.query.mock.calls.findIndex(([sql]) => sql.includes("UPDATE items")))
+        .toBeLessThan(client.query.mock.calls.findIndex(([sql]) => sql.includes("UPDATE orders")));
+});
+
+it("does not restore stock when a canceled order is rejected again or a completed order is canceled", async () => {
+    for (const oldStatus of ["canceled", "done"]) {
+        client.query.mockClear();
+        client.query.mockImplementation(async (sql: string) => ({
+            rows: sql.includes("FROM orders") ? [{ ...order, status: oldStatus }] :
+                sql.includes("FROM public.restaurants") ? [{ id: "restaurant" }] : [],
+        }));
+        expect((await send("canceled")).status).toBe(200);
+        expect(client.query.mock.calls.some(([sql]) => sql.includes("UPDATE items") || sql.includes("FROM order_items"))).toBe(false);
+    }
+});
+
+it("does not restore local stock when rejecting an imported order", async () => {
+    client.query.mockImplementation(async (sql: string) => ({
+        rows: sql.includes("FROM orders") ? [{ ...order, is_imported: true }] :
+            sql.includes("FROM public.restaurants") ? [{ id: "restaurant" }] : [],
+    }));
+    expect((await send("canceled")).status).toBe(200);
+    expect(requestIfoodStatus).toHaveBeenCalledWith("order", "pending_physical_payment", "canceled");
+    expect(client.query.mock.calls.some(([sql]) => sql.includes("UPDATE items") || sql.includes("FROM order_items"))).toBe(false);
+});
+
 describe("non-blocking NFC-e queue", () => {
     const originalEnv = process.env.NFCE_ENV;
 
