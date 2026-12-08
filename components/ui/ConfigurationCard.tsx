@@ -105,13 +105,13 @@ export default function ConfigurationCard({
                 </span>
             </span>
         </div>}
-        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 text-xs panel-type-xs" : "mt-1 md:pointer-fine:mt-0 text-sm panel-type-sm"} text-gray-500 panel-text-secondary ${hasInlineContent ? "lg:col-span-2" : ""}`}>{description}</div>}
+        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 text-xs panel-type-xs" : "mt-1 md:pointer-fine:mt-0 text-sm panel-type-sm"} text-gray-500 panel-text-secondary ${hasInlineContent ? "lg:col-start-1 lg:row-start-2" : ""}`}>{description}</div>}
     </>;
     const content = <>
         {hasInlineContent ? (
             <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-3">
                 {headerContent}
-                <div className="mt-3 min-w-0 max-w-full lg:col-start-2 lg:row-start-1 lg:mt-0 lg:self-start lg:justify-self-end">{inlineContent}</div>
+                <div className="mt-3 min-w-0 max-w-full lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:mt-0 lg:self-center lg:justify-self-end">{inlineContent}</div>
             </div>
         ) : headerContent}
         {collapse ? <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded} className="[overflow-anchor:none]">
