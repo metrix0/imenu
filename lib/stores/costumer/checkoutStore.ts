@@ -29,7 +29,7 @@ interface CheckoutState {
     delivery_time_minutes: number | null;
     scheduled_for: string | null;
 
-    // ✅ coupon (RAW, from Supabase – persisted)
+    // ✅ coupon (normalized from Supabase; monetary values in cents)
     coupon_id: string | null;
     coupon_code: string | null;
     coupon_type: CouponDiscountType | null;
@@ -54,7 +54,7 @@ interface CheckoutState {
     setContinueBlocked: (v: boolean) => void;
 }
 
-const checkoutState: StateCreator<CheckoutState> = (set) => ({
+const checkoutState: StateCreator<CheckoutState> = (set, get) => ({
             step: "cart",
 
             restaurantId: null,
@@ -96,7 +96,8 @@ const checkoutState: StateCreator<CheckoutState> = (set) => ({
 
             setField: (key, value) => {
                 const normalizedValue =
-                    (key === "coupon_max_value" || key === "coupon_min_order") && value !== null
+                    (key === "coupon_max_value" || key === "coupon_min_order" ||
+                        (key === "coupon_value" && get().coupon_type === "fixed")) && value !== null
                         ? Math.round(Number(value) * 100)
                         : value;
 
