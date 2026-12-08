@@ -13,6 +13,8 @@ import {
 } from "@/lib/payments/payzu";
 import { notifyOrderStatusUpdate } from "@/lib/services/whatsappNotification";
 
+import { pizzaStockItemIds } from "@/lib/pizza/pricing";
+
 const VALID_STATUSES = [
     "pending_online_payment",
     "pending_physical_payment",
@@ -249,6 +251,34 @@ export async function PATCH(
                     throw new OrderStatusError(
                         "Não foi possível realizar o reembolso. O pedido não foi cancelado.",
                         502
+                    );
+                }
+            }
+
+            // Order creation reserves stock for every item (including each pizza flavor).
+            // The order is locked above, so repeated cancellation cannot restore it twice.
+            if (status === "canceled" && ["pending_online_payment", "pending_physical_payment", "paid", "preparing", "delivering"].includes(order.status)) {
+                const { rows: orderItems } = await client.query(
+                    "SELECT item_id, quantity, pizza FROM order_items WHERE order_id = $1",
+                    [id]
+                );
+                const quantities = new Map<string, number>();
+                for (const item of orderItems) {
+                    const quantity = Number(item.quantity);
+                    if (!Number.isSafeInteger(quantity) || quantity <= 0) continue;
+                    for (const stockId of pizzaStockItemIds(item)) {
+                        if (!stockId) continue;
+                        quantities.set(stockId, (quantities.get(stockId) || 0) + quantity);
+                    }
+                }
+                for (const stockId of [...quantities.keys()].sort()) {
+                    await client.query(
+                        `UPDATE items
+                         SET stock_quantity = stock_quantity + $1,
+                             is_available = CASE WHEN stock_quantity <= 0 THEN true ELSE is_available END
+                         WHERE id = $2 AND restaurant_id = $3
+                           AND stock_enabled = true AND stock_quantity IS NOT NULL`,
+                        [quantities.get(stockId), stockId, order.restaurant_id]
                     );
                 }
             }
