@@ -304,6 +304,9 @@ export default function FidelidadePage() {
         reward_subitem_ids: []
     };
 
+    const configured = Boolean(safeProgram.reward_item_id) &&
+        Number.isInteger(safeProgram.goal_count) && safeProgram.goal_count >= 1 && safeProgram.goal_count <= 100;
+
     const rewardOptions = (current?: string) => [
         { value: "", label: menuItems.length ? "Selecione um item" : "Nenhum item disponível", disabled: true },
         ...menuItems.filter(item => item.id === current || !rewards.some(reward => reward.item_id === item.id))
@@ -322,6 +325,7 @@ export default function FidelidadePage() {
                 title="Ativar Programa de Fidelidade"
                 ariaLabel="Ativar programa de fidelidade"
                 checked={safeProgram.active}
+                configured={safeProgram.active ? configured : undefined}
                 onChange={(active) => updateProgram({ active })}
                 description="Cada pedido que atingir o valor mínimo contará como 1 selo para o cliente."
             />
