@@ -52,7 +52,7 @@ const DEMO_TABLES = ["Mesa 1", "Mesa 2", "Mesa 3"];
 const DEFAULT_QR_DESIGN_COLOR = "#F97316";
 
 function qrImageUrl(value: string, size = 220): string {
-    return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(
+    return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&qzone=4&data=${encodeURIComponent(
         value
     )}`;
 }
