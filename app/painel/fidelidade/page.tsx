@@ -304,9 +304,6 @@ export default function FidelidadePage() {
         reward_subitem_ids: []
     };
 
-    const configured = Boolean(safeProgram.reward_item_id) &&
-        Number.isInteger(safeProgram.goal_count) && safeProgram.goal_count >= 1 && safeProgram.goal_count <= 100;
-
     const rewardOptions = (current?: string) => [
         { value: "", label: menuItems.length ? "Selecione um item" : "Nenhum item disponível", disabled: true },
         ...menuItems.filter(item => item.id === current || !rewards.some(reward => reward.item_id === item.id))
@@ -322,14 +319,11 @@ export default function FidelidadePage() {
             {saveError && <Toast key={saveError} type="error" message={saveError} />}
 
             <ConfigurationCard
-                title="Status do programa"
+                title="Ativar Programa de Fidelidade"
                 ariaLabel="Ativar programa de fidelidade"
                 checked={safeProgram.active}
-                configured={safeProgram.active ? configured : undefined}
                 onChange={(active) => updateProgram({ active })}
-                description={safeProgram.active
-                    ? "A cada pedido concluído que atingir o valor mínimo, o cliente ganha 1 selo."
-                    : "A contagem de selos está pausada."}
+                description="Cada pedido que atingir o valor mínimo contará como 1 selo para o cliente."
             />
 
             <fieldset disabled={!safeProgram.active} className="grid min-w-0 items-start gap-4 disabled:opacity-75 lg:grid-cols-3">
