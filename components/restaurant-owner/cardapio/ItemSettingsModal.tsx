@@ -85,9 +85,9 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
         <Modal height={680} open={open} onClose={() => { if (!isBusy && !plusSalesOpen) onClose(); }} className="!overflow-hidden" bodyClassName="flex min-h-0 flex-col !overflow-hidden" showCloseButton>
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6 [scrollbar-gutter:stable]">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pr-10">
-                    <div className="min-w-0 flex-[1_1_7.5rem]">
-                        <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Configurações do item</h2>
-                        <p className="mt-1 break-words text-sm panel-type-sm text-gray-500 panel-text-secondary">{item.name}</p>
+                    <div className="min-w-0 flex-[1_1_7.5rem] md:flex md:flex-wrap md:items-baseline md:gap-x-2 md:gap-y-1">
+                        <h2 className="md:!pr-0 text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Configurações do item</h2>
+                        <p className="mt-1 min-w-0 break-words text-sm panel-type-sm text-gray-500 panel-text-secondary md:mt-0">{item.name}</p>
                     </div>
                 </div>
                 <ItemMediaSettings item={item} restaurantId={restaurantId} onUpdated={onUpdated} onBusyChange={setMediaBusy}
