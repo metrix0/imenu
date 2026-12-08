@@ -1,4 +1,5 @@
-import { PATCH } from "./routeBase";
+import { GET, PATCH } from "./routeBase";
+import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { DEFAULT_DELIVERY_RANGES } from "@/lib/delivery/defaultRanges";
 import { query, withTransaction } from "@/lib/database/sql";
 import { seedEmptyMenuExample } from "@/lib/menu/onboarding";
@@ -6,6 +7,7 @@ import { seedPizzaExample } from "@/lib/pizza/onboarding";
 import { getCreationStepPath, normalizeCreationStep } from "@/lib/restaurantCreation";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
+jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
 jest.mock("@/lib/menu/onboarding", () => ({ seedEmptyMenuExample: jest.fn() }));
 jest.mock("@/lib/pizza/onboarding", () => ({ seedPizzaExample: jest.fn() }));
 const context = { params: Promise.resolve({ id: "restaurant" }) };
@@ -21,6 +23,35 @@ beforeEach(() => {
     clientQuery.mockImplementation(async (sql: string) =>
         ({ rows: sql.startsWith("SELECT") ? [{ first_time: true, name: "Restaurante", pizza_settings: null }] : [row] }));
     (withTransaction as jest.Mock).mockImplementation(async fn => fn({ query: clientQuery }));
+});
+
+test.each([
+    [true, true, true],
+    [true, false, false],
+    [false, true, false],
+    [false, false, false],
+])("watermark disabled=%s, Plus=%s: hidden=%s", async (disabled, plus, hidden) => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ ...row, menu_watermark_disabled: disabled }] });
+    (hasIMenuPlusAccess as jest.Mock).mockResolvedValueOnce(plus);
+    const response = await GET(new Request("http://localhost/api/restaurants/restaurant"), context);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ menu_watermark_hidden: hidden });
+    if (disabled) expect(hasIMenuPlusAccess).toHaveBeenCalledWith("restaurant");
+    else expect(hasIMenuPlusAccess).not.toHaveBeenCalled();
+    (hasIMenuPlusAccess as jest.Mock).mockReset();
+});
+
+test("watermark remains visible when Plus verification fails", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ ...row, menu_watermark_disabled: true }] });
+    (hasIMenuPlusAccess as jest.Mock).mockRejectedValueOnce(new Error("unavailable"));
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+        const response = await GET(new Request("http://localhost/api/restaurants/restaurant"), context);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ menu_watermark_hidden: false });
+    } finally {
+        log.mockRestore();
+    }
 });
 
 test("step 5 resumes at Plus rather than restarting the menu", () => {

@@ -7,6 +7,7 @@ import { generateUnnamedRestaurantName } from "@/lib/restaurantCreation";
 import { seedEmptyMenuExample } from "@/lib/menu/onboarding";
 import { seedPizzaExample } from "@/lib/pizza/onboarding";
 import { NextResponse } from "next/server";
+import { hasIMenuPlusAccess } from "@/lib/addons/access";
 
 function normalizeSlug(value: string): string {
     return String(value || "")
@@ -344,7 +345,8 @@ export async function GET(
                 first_time,
                 prep_time_min_minutes,
                 prep_time_max_minutes,
-                prep_time_source
+                prep_time_source,
+                menu_watermark_disabled
             FROM public.restaurants
             WHERE id = $1
             LIMIT 1
@@ -359,9 +361,14 @@ export async function GET(
             );
         }
 
-        const restaurant = rows[0];
+        const { menu_watermark_disabled, ...restaurant } = rows[0];
+        const menuWatermarkHidden = menu_watermark_disabled === true && await hasIMenuPlusAccess(id).catch(error => {
+            console.error("[PUBLIC_RESTAURANT] Unable to check Plus access:", error);
+            return false;
+        });
         return NextResponse.json({
             ...restaurant,
+            menu_watermark_hidden: menuWatermarkHidden,
             phone: normalizePublicWhatsApp(
                 restaurant.store_whatsapp || restaurant.phone
             ),
