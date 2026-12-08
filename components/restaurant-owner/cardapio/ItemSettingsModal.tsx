@@ -82,18 +82,13 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
 
     return <>
         <SaveStatus status={scheduleEditor.scheduleError && save.status !== "saving" ? "error" : save.status} />
-        <Modal height={680} open={open} onClose={() => { if (!isBusy && !plusSalesOpen) onClose(); }} bodyClassName="[scrollbar-gutter:stable]" showCloseButton>
-            <div className="space-y-5 p-6">
+        <Modal height={680} open={open} onClose={() => { if (!isBusy && !plusSalesOpen) onClose(); }} className="!overflow-hidden" bodyClassName="flex min-h-0 flex-col !overflow-hidden" showCloseButton>
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6 [scrollbar-gutter:stable]">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pr-10">
                     <div className="min-w-0 flex-[1_1_7.5rem]">
                         <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Configurações do item</h2>
                         <p className="mt-1 break-words text-sm panel-type-sm text-gray-500 panel-text-secondary">{item.name}</p>
                     </div>
-                    <Button variant="secondary" onClick={() => void copyLink()} className="shrink-0 gap-2 whitespace-nowrap" leftIcon={<PanelIcon icon={copied ? iconVariants(LucideCheck, icons.faCheck) : iconVariants(LucideLink, icons.faLink)} />}>
-
-                        {copied ? "Link copiado" : "Copiar link do item"}
-                    </Button>
-                    {copyError && <p role="alert" className="w-full text-sm panel-type-sm text-red-600">{copyError}</p>}
                 </div>
                 <ItemMediaSettings item={item} restaurantId={restaurantId} onUpdated={onUpdated} onBusyChange={setMediaBusy}
                     plusActive={plusActive} onOpenPlus={() => setPlusSalesOpen(true)} />
@@ -126,6 +121,15 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                     Quer adicionar opções ao produto?{" "}
                     <button type="button" disabled={isBusy} onClick={() => { onClose(); onOpenComplements?.(); }} className="cursor-pointer font-medium text-brand panel-accent hover:underline disabled:opacity-50">Acesse Complementos.</button>
                 </p>
+            </div>
+            <div className="shrink-0 border-t border-gray-200 panel-border-standard px-6 py-4">
+                {copyError && <p role="alert" className="mb-2 text-sm panel-type-sm text-red-600">{copyError}</p>}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Button variant="secondary" onClick={() => void copyLink()} className="shrink-0 gap-2 whitespace-nowrap" leftIcon={<PanelIcon icon={copied ? iconVariants(LucideCheck, icons.faCheck) : iconVariants(LucideLink, icons.faLink)} />}>
+                        {copied ? "Link copiado" : "Copiar link do item"}
+                    </Button>
+                    <Button variant="secondary" onClick={onClose} disabled={isBusy || plusSalesOpen}>Fechar</Button>
+                </div>
             </div>
         </Modal>
         {plusSalesOpen && <IaPlusSalesModal
