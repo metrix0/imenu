@@ -16,6 +16,7 @@ import SaveStatus from "@/components/ui/SaveStatus";
 import { PageLoader } from "@/components/ui/Loader";
 import ListLoader from "@/components/ui/ListLoader";
 import Card from "@/components/ui/Card";
+import RewardBadge from "@/components/common/RewardBadge";
 import Dropdown from "@/components/ui/Dropdown";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -363,6 +364,9 @@ export default function FidelidadePage() {
 
                 <Card className="min-w-0 space-y-4 lg:col-span-2">
                     <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Recompensa</h2>
+                    <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                        Os produtos resgatados aparecerão no painel de pedidos identificados como <RewardBadge />.
+                    </p>
                     {itemsLoading ? (
                         <div role="status" aria-label="Carregando itens" className="p-4">
                             <ListLoader lines={3} />

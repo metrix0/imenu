@@ -9,6 +9,7 @@ import {
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 import Button from "@/components/ui/Button";
+import RewardBadge from "@/components/common/RewardBadge";
 import Input from "@/components/ui/Input";
 import ModalMobile from "@/components/ui/HybridModal";
 import Toast from "@/components/ui/Toast";
@@ -351,7 +352,8 @@ export default function HistoryModal({
                             {program.rewards.map(reward => (
                                 <li key={reward.id} className="flex items-center gap-3 text-sm font-medium">
                                     {reward.image && <img src={reward.image} alt="" className="size-10 shrink-0 rounded-lg object-cover" />}
-                                    {reward.name}{reward.complements.length > 0 ? " + Complementos" : ""}
+                                    <span className="min-w-0 flex-1 break-words">{reward.name}{reward.complements.length > 0 ? " + Complementos" : ""}</span>
+                                    <RewardBadge />
                                 </li>
                             ))}
                         </ul>

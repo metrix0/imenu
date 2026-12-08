@@ -14,7 +14,8 @@ export type BadgeVariant =
     | "info"
     | "danger"
     | "orange"
-    | "purple";
+    | "purple"
+    | "pink";
 
 export type BadgeMode = "default" | "pill";
 
@@ -37,6 +38,7 @@ const variants: Record<BadgeVariant, string> = {
     danger: "bg-red-50 !text-red-700 ring-red-200",
     orange: "bg-orange-50 !text-orange-800 ring-orange-200",
     purple: "bg-purple-50 !text-purple-700 ring-purple-200",
+    pink: "bg-pink-50 !text-pink-700 ring-pink-200",
 };
 
 const modes: Record<BadgeMode, string> = {
