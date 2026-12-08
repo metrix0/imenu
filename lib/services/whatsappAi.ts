@@ -1,4 +1,5 @@
 import { openAiFeatureKey } from "@/lib/api/openAiFeatureKeys";
+import { describeOpenAiFailure } from "@/lib/services/openAiAlerts";
 import type { ResponseInput, Tool } from "openai/resources/responses/responses";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query } from "@/lib/database/sql";
@@ -69,6 +70,10 @@ export async function getWhatsAppAiReply({
 }): Promise<AiReply | null> {
     let typingTimer: ReturnType<typeof setInterval> | undefined;
     let typingUpdate = Promise.resolve();
+    let signal: AbortSignal | undefined;
+    let aiStartedAt: number | undefined;
+    let roundStartedAt: number | undefined;
+    let activeRound: number | undefined;
     try {
         if (!body.trim()) return null;
         const apiKey = openAiFeatureKey("whatsapp");
@@ -112,12 +117,15 @@ export async function getWhatsAppAiReply({
         const { default: OpenAI } = await import("openai");
         const { openAiAlertFetch } = await import("@/lib/services/openAiAlerts");
         const client = new OpenAI({ apiKey, maxRetries: 0, fetch: openAiAlertFetch("Robô WhatsApp", "whatsapp") });
-        const signal = AbortSignal.timeout(18_000);
+        aiStartedAt = performance.now();
+        signal = AbortSignal.timeout(18_000);
         const openingHours = buildWhatsAppOpeningContext(restaurantHours);
         const maxRounds = checkout ? 6 : 3;
         const tools = checkout && orderModule ? [...TOOLS, ...orderModule.WHATSAPP_ORDER_TOOLS] : TOOLS;
         const model = process.env.OPENAI_WHATSAPP_BOT_MODEL?.trim() || "gpt-6-luna";
         for (let round = 0; round < maxRounds; round++) {
+            activeRound = round + 1;
+            roundStartedAt = performance.now();
             const response = await client.responses.create({
                 model,
                 ...(/^gpt-6-luna(?:-|$)/.test(model) ? { reasoning: { effort: "none" as const } } : {}),
@@ -161,7 +169,14 @@ export async function getWhatsAppAiReply({
         }
         return null;
     } catch (error) {
-        console.warn("[WHATSAPP_AI] fallback", { restaurantId, error: error instanceof Error ? error.name : "UnknownError" });
+        const now = performance.now();
+        console.warn("[WHATSAPP_AI] fallback", {
+            restaurantId, error: describeOpenAiFailure(error, signal),
+            round: activeRound,
+            elapsedMs: aiStartedAt === undefined ? undefined : Math.round(now - aiStartedAt),
+            roundElapsedMs: roundStartedAt === undefined ? undefined : Math.round(now - roundStartedAt),
+            deadlineExpired: signal?.aborted && signal.reason?.name === "TimeoutError",
+        });
         return null;
     } finally {
         if (typingTimer) clearInterval(typingTimer);
