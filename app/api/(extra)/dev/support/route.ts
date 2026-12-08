@@ -174,7 +174,6 @@ async function getDashboardData(params = new URLSearchParams()) {
                       AND reply.model IS NULL
                       AND (reply.dedupe_key IS NULL OR reply.dedupe_key LIKE 'support:human:%' OR reply.dedupe_key LIKE 'support:draft:%')
                       AND reply.created_at > p.prompted_at
-                      AND reply.created_at <= NOW() - INTERVAL '30 minutes'
                 )
             )`;
     const knowledgePage = devPage(params, "knowledge_page");
