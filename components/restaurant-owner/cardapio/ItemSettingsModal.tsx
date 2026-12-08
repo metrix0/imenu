@@ -128,7 +128,7 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                     <Button variant="secondary" onClick={() => void copyLink()} className="shrink-0 gap-2 whitespace-nowrap" leftIcon={<PanelIcon icon={copied ? iconVariants(LucideCheck, icons.faCheck) : iconVariants(LucideLink, icons.faLink)} />}>
                         {copied ? "Link copiado" : "Copiar link do item"}
                     </Button>
-                    <Button variant="secondary" onClick={onClose} disabled={isBusy || plusSalesOpen}>Fechar</Button>
+                    <Button onClick={onClose} disabled={isBusy || plusSalesOpen}>Concluir</Button>
                 </div>
             </div>
         </Modal>

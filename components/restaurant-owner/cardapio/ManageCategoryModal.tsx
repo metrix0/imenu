@@ -154,7 +154,7 @@ export default function ManageCategoryModal({
                                 Excluir
                             </Button>
                         )}
-                        <Button variant="secondary" onClick={onClose} disabled={isLoading || saving}>{categoryToEdit ? "Fechar" : "Cancelar"}</Button>
+                        <Button variant={categoryToEdit ? "primary" : "secondary"} onClick={onClose} disabled={isLoading || saving}>{categoryToEdit ? "Concluir" : "Cancelar"}</Button>
                         {!categoryToEdit && <Button onClick={handleSave} loading={isLoading} disabled={isLoading || !name.trim()}>Salvar</Button>}
                 </div>
             </Modal>
