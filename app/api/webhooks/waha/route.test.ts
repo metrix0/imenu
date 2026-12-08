@@ -1,0 +1,118 @@
+import { createHmac } from "node:crypto";
+import { NextRequest } from "next/server";
+import { POST } from "./route";
+import { query } from "@/lib/database/sql";
+import { processIncomingWhatsAppMessage } from "@/lib/services/whatsappAutomation";
+
+jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
+jest.mock("@/lib/database/supabaseServerClient", () => ({
+    createSupabaseServerClient: () => ({
+        from: () => ({
+            select: () => ({ eq: () => ({ maybeSingle: async () => ({
+                data: { restaurant_id: "10000000-0000-4000-8000-000000000001", desired_state: "connected" },
+                error: null,
+            }) }) }),
+        }),
+    }),
+}));
+jest.mock("@/lib/services/wahaClient", () => ({
+    getWahaWebhookHmacKey: () => "test-key",
+    SUPPORT_WAHA_SESSION_NAME: "imenu-support",
+    BLAST_WAHA_SESSION_NAME: "imenu-blast",
+}));
+jest.mock("@/lib/services/whatsappAutomation", () => ({
+    isRecentWahaMessage: (timestamp: number) => Date.now() - timestamp * 1000 < 300000,
+    processIncomingWhatsAppMessage: jest.fn(),
+    markOwnerTookOverConversation: jest.fn(),
+}));
+jest.mock("@/lib/services/supportWhatsApp", () => ({
+    getSupportConnectionForSession: async () => ({ desired_state: "connected", bot_enabled: true }),
+    processSupportIncomingWhatsAppMessage: jest.fn(),
+    markSupportHumanTakeover: jest.fn(),
+}));
+jest.mock("@/lib/services/wahaAlerts", () => ({
+    reportOfficialWahaFailure: jest.fn(),
+    resolveOfficialWahaFailure: jest.fn(),
+    reportWahaClientOutdated: jest.fn(),
+}));
+jest.mock("@/lib/services/whatsappStorePhone", () => ({}));
+jest.mock("@/lib/services/whatsappPairingCleanup", () => ({}));
+
+const db = query as jest.Mock;
+const processMessage = processIncomingWhatsAppMessage as jest.Mock;
+const result = (rows: unknown[] = []) => ({ rows, rowCount: rows.length });
+function request(timestamp = Math.floor(Date.now() / 1000), session = "imenu-test") {
+    const body = JSON.stringify({ event: "message", session,
+        payload: { id: "test-message", from: "123@c.us", body: "Olá", timestamp } });
+    return new NextRequest("https://example.test/api/webhooks/waha", {
+        method: "POST", body, headers: {
+            "x-webhook-hmac": createHmac("sha512", "test-key").update(body).digest("hex"),
+            "x-webhook-hmac-algorithm": "sha512",
+        },
+    });
+}
+
+beforeEach(() => {
+    jest.resetAllMocks();
+    jest.spyOn(Math, "random").mockReturnValue(1);
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+});
+afterEach(() => jest.restoreAllMocks());
+
+test("a failed attempt returns 503 and a subsequent successful attempt acknowledges delivery", async () => {
+    db.mockResolvedValueOnce(result([{ attempt_count: 1 }])).mockResolvedValueOnce(result())
+        .mockResolvedValueOnce(result([{ attempt_count: 2 }])).mockResolvedValueOnce(result());
+    processMessage.mockRejectedValueOnce(new Error("database timeout")).mockResolvedValueOnce(undefined);
+    expect((await POST(request())).status).toBe(503);
+    expect(db.mock.calls[1][1]).toEqual(["inbound:imenu-test:test-message", "failed", "database timeout", 1]);
+    expect((await POST(request())).status).toBe(200);
+    expect(db.mock.calls[3][1]).toEqual(["inbound:imenu-test:test-message", "processed", null, 2]);
+    expect(db.mock.calls[0][1][1]).toBe(4);
+    expect(db.mock.calls[0][0]).toContain("status = 'processing'");
+    expect(db.mock.calls[0][0]).toContain("starts_with");
+});
+
+test("the fourth failed attempt is terminal; a fifth cannot process again", async () => {
+    db.mockResolvedValueOnce(result([{ attempt_count: 4 }])).mockResolvedValueOnce(result())
+        .mockResolvedValueOnce(result()).mockResolvedValueOnce(result([{ status: "failed", attempt_count: 4, active: true }]));
+    processMessage.mockRejectedValueOnce(new Error("database timeout"));
+    const response = await POST(request());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ retry_stopped: true });
+    expect((await POST(request())).status).toBe(200);
+    expect(processMessage).toHaveBeenCalledTimes(1);
+});
+
+test("expired messages do not claim or process", async () => {
+    expect((await POST(request(Math.floor(Date.now() / 1000) - 301))).status).toBe(200);
+    expect(db).not.toHaveBeenCalled();
+    expect(processMessage).not.toHaveBeenCalled();
+});
+
+test("a claim timeout never marks another attempt failed", async () => {
+    db.mockRejectedValueOnce(new Error("timeout"));
+    expect((await POST(request())).status).toBe(503);
+    expect(db).toHaveBeenCalledTimes(1);
+});
+
+test("an active duplicate waits for WAHA's next delivery", async () => {
+    db.mockResolvedValueOnce(result()).mockResolvedValueOnce(result([{ status: "processing", attempt_count: 1, active: true }]));
+    expect((await POST(request())).status).toBe(503);
+    expect(processMessage).not.toHaveBeenCalled();
+});
+
+test("a stale unclaimable event is recorded failed without processing", async () => {
+    db.mockResolvedValueOnce(result()).mockResolvedValueOnce(result([{ status: "processing", attempt_count: 4, active: false }]))
+        .mockResolvedValueOnce(result());
+    expect((await POST(request())).status).toBe(200);
+    expect(db.mock.calls[2][0]).toContain("SET status = 'failed'");
+    expect(processMessage).not.toHaveBeenCalled();
+});
+
+test("a completed business operation is not replayed due to failed finalization", async () => {
+    db.mockResolvedValueOnce(result([{ attempt_count: 1 }])).mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(result());
+    expect((await POST(request())).status).toBe(200);
+    expect(db.mock.calls[2][1][1]).toBe("processed");
+    expect(processMessage).toHaveBeenCalledTimes(1);
+});

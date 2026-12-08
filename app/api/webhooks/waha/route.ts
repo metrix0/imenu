@@ -205,8 +205,17 @@ function isGeneratedOrderMessage(body: string): boolean {
     );
 }
 
-async function claimEvent(eventId: string): Promise<boolean> {
-    const result = await query(
+const MAX_EVENT_ATTEMPTS = 4;
+// Longer than the route's normal execution budget. Never reclaim a request
+// that is still running in this process, even if it exceeds this interval.
+const EVENT_LEASE_SECONDS = 90;
+const activeEvents = new Set<string>();
+
+type EventClaim = { attempt: number | null; busy: boolean };
+type OutboundGuard = { prefix: string; restaurantId?: string; chatId?: string };
+
+async function claimEvent(eventId: string, guard?: OutboundGuard): Promise<EventClaim> {
+    const result = await query<{ attempt_count: number }>(
         `
             INSERT INTO whatsapp_webhook_events (
                 event_id,
@@ -221,11 +230,38 @@ async function claimEvent(eventId: string): Promise<boolean> {
                 attempt_count = whatsapp_webhook_events.attempt_count + 1,
                 last_error = NULL,
                 updated_at = NOW()
-            WHERE whatsapp_webhook_events.status = 'failed'
-              AND whatsapp_webhook_events.attempt_count < 3
-            RETURNING event_id
+            WHERE whatsapp_webhook_events.attempt_count < $2
+              AND (
+                  whatsapp_webhook_events.status = 'failed'
+                  OR (whatsapp_webhook_events.status = 'processing'
+                      AND whatsapp_webhook_events.updated_at < NOW() - make_interval(secs => $3::int))
+              )
+              -- Once an outbound send was claimed, its outcome may be ambiguous.
+              -- Do not replay the inbound message and risk a second response.
+              AND (
+                  $4::text IS NULL OR CASE WHEN $5::uuid IS NOT NULL THEN
+                      NOT EXISTS (
+                          SELECT 1 FROM whatsapp_outbound_messages o
+                          WHERE o.restaurant_id = $5::uuid AND o.chat_id = $6::text
+                            AND o.created_at >= whatsapp_webhook_events.received_at
+                            AND starts_with(o.dedupe_key, $4::text)
+                      )
+                  ELSE
+                      NOT EXISTS (
+                          SELECT 1 FROM support_messages i
+                          JOIN support_messages o ON o.conversation_id = i.conversation_id
+                          WHERE i.provider_message_id = $7::text
+                            AND o.direction = 'outbound'
+                            AND o.created_at >= whatsapp_webhook_events.received_at
+                            AND starts_with(o.dedupe_key, $4::text)
+                      )
+                  END
+              )
+            RETURNING attempt_count
         `,
-        [eventId]
+        [eventId, MAX_EVENT_ATTEMPTS, EVENT_LEASE_SECONDS,
+            guard?.prefix ?? null, guard?.restaurantId ?? null, guard?.chatId ?? null,
+            guard && !guard.restaurantId ? guard.prefix.slice(0, -1) : null]
     );
 
     if (Math.random() < 0.02) {
@@ -237,11 +273,37 @@ async function claimEvent(eventId: string): Promise<boolean> {
         );
     }
 
-    return result.rowCount > 0;
+    if (result.rowCount > 0) {
+        return { attempt: result.rows[0].attempt_count, busy: false };
+    }
+
+    const existing = await query<{ status: string; attempt_count: number; active: boolean }>(
+        `SELECT status, attempt_count,
+                updated_at >= NOW() - make_interval(secs => $2::int) AS active
+         FROM whatsapp_webhook_events WHERE event_id = $1`,
+        [eventId, EVENT_LEASE_SECONDS]
+    );
+    const row = existing.rows[0];
+    if (row?.status === "processing" && row.active) {
+        return { attempt: null, busy: true };
+    }
+    if (row?.status === "processing") {
+        // A stale claim that could not be reclaimed (attempt limit or outbound
+        // guard) is terminal. Keep it visible to the existing failure monitor.
+        await query(
+            `UPDATE whatsapp_webhook_events
+             SET status = 'failed', last_error = 'Retry limit or unsafe replay', updated_at = NOW()
+             WHERE event_id = $1 AND attempt_count = $2 AND status = 'processing'
+               AND updated_at < NOW() - make_interval(secs => $3::int)`,
+            [eventId, row.attempt_count, EVENT_LEASE_SECONDS]
+        );
+    }
+    return { attempt: null, busy: false };
 }
 
 async function finishEvent(
     eventId: string,
+    attempt: number,
     status: "processed" | "failed",
     error?: unknown
 ): Promise<void> {
@@ -252,7 +314,7 @@ async function finishEvent(
                 processed_at = CASE WHEN $2 = 'processed' THEN NOW() ELSE processed_at END,
                 last_error = $3,
                 updated_at = NOW()
-            WHERE event_id = $1
+            WHERE event_id = $1 AND attempt_count = $4 AND status = 'processing'
         `,
         [
             eventId,
@@ -262,6 +324,7 @@ async function finishEvent(
                     ? error.message.slice(0, 500)
                     : "Falha desconhecida"
                 : null,
+            attempt,
         ]
     );
 }
@@ -387,7 +450,17 @@ async function updateSessionStatus({
 export async function POST(request: NextRequest) {
     const rawBody = await request.text();
     let claimedEventId: string | null = null;
+    let claimedAttempt: number | null = null;
+    let activeEventId: string | null = null;
+    let processingCompleted = false;
     let receivingSession: string | null = null;
+
+    const completeClaim = async () => {
+        // Do not ask WAHA to replay a message solely because its final status
+        // update failed after the business operation already completed.
+        processingCompleted = true;
+        await finishEvent(claimedEventId!, claimedAttempt!, "processed");
+    };
 
     try {
         if (!verifyWebhook(rawBody, request)) {
@@ -398,6 +471,31 @@ export async function POST(request: NextRequest) {
         const sessionName = String(event.session || "");
         const eventName = String(event.event || "");
         const payload = event.payload || {};
+        const sentAt = payload.timestamp ?? payload._data?.Info?.Timestamp ?? payload._data?.info?.timestamp;
+
+        const claimMessage = async (eventId: string, guard?: OutboundGuard): Promise<NextResponse | null> => {
+            if (!isRecentWahaMessage(sentAt)) {
+                return NextResponse.json({ ok: true, ignored: "stale_message" });
+            }
+            if (activeEvents.has(eventId)) {
+                return NextResponse.json({ ok: false, processing: true }, { status: 503 });
+            }
+            activeEvents.add(eventId);
+            activeEventId = eventId;
+            const claim = await claimEvent(eventId, guard);
+            if (claim.attempt === null) {
+                return claim.busy
+                    ? NextResponse.json({ ok: false, processing: true }, { status: 503 })
+                    : NextResponse.json({ ok: true, duplicate: true });
+            }
+            claimedEventId = eventId;
+            claimedAttempt = claim.attempt;
+            if (!isRecentWahaMessage(sentAt)) {
+                await completeClaim();
+                return NextResponse.json({ ok: true, ignored: "stale_message" });
+            }
+            return null;
+        };
 
         if (eventName === "session.status" && payload.data?.reason?.event === "ClientOutdated") {
             await reportWahaClientOutdated();
@@ -409,7 +507,6 @@ export async function POST(request: NextRequest) {
             (eventName === "message" && payload.fromMe !== true) ||
             (eventName === "message.any" && payload.fromMe === true && payload.source !== "api")
         ) {
-            const sentAt = payload.timestamp ?? payload._data?.Info?.Timestamp ?? payload._data?.info?.timestamp;
             if (!isRecentWahaMessage(sentAt)) {
                 console.warn("[WAHA_WEBHOOK] stale_message_ignored", { sessionName, eventName });
                 return NextResponse.json({ ok: true, ignored: "stale_message" });
@@ -473,17 +570,15 @@ export async function POST(request: NextRequest) {
                 }
 
                 const messageId = getStableMessageId(event, rawBody);
-                claimedEventId = "support-owner:" + sessionName + ":" + messageId;
-                if (!(await claimEvent(claimedEventId))) {
-                    return NextResponse.json({ ok: true, duplicate: true });
-                }
+                const duplicate = await claimMessage("support-owner:" + sessionName + ":" + messageId);
+                if (duplicate) return duplicate;
 
                 await markSupportHumanTakeover({
                     sessionName,
                     chatId: supportChatId,
                     body: extractIncomingBody(payload),
                 });
-                await finishEvent(claimedEventId, "processed");
+                await completeClaim();
                 return NextResponse.json({ ok: true });
             }
 
@@ -502,10 +597,11 @@ export async function POST(request: NextRequest) {
                 }
 
                 const messageId = getStableMessageId(event, rawBody);
-                claimedEventId = "support-inbound:" + sessionName + ":" + messageId;
-                if (!(await claimEvent(claimedEventId))) {
-                    return NextResponse.json({ ok: true, duplicate: true });
-                }
+                const scopedMessageId = isBlastSession ? sessionName + ":" + messageId : messageId;
+                const duplicate = await claimMessage("support-inbound:" + sessionName + ":" + messageId, {
+                    prefix: scopedMessageId + ":",
+                });
+                if (duplicate) return duplicate;
 
                 await processSupportIncomingWhatsAppMessage({
                     sessionName,
@@ -516,7 +612,7 @@ export async function POST(request: NextRequest) {
                     customerName: extractCustomerName(payload),
                     botEnabled: supportConnection.bot_enabled,
                 });
-                await finishEvent(claimedEventId, "processed");
+                await completeClaim();
                 await resolveOfficialWahaFailure(sessionName, "inbound");
             }
 
@@ -566,16 +662,14 @@ export async function POST(request: NextRequest) {
             }
 
             const messageId = getStableMessageId(event, rawBody);
-            claimedEventId = `owner:${sessionName}:${messageId}`;
-            if (!(await claimEvent(claimedEventId))) {
-                return NextResponse.json({ ok: true, duplicate: true });
-            }
+            const duplicate = await claimMessage(`owner:${sessionName}:${messageId}`);
+            if (duplicate) return duplicate;
 
             await markOwnerTookOverConversation({
                 restaurantId: connection.restaurant_id,
                 chatId,
             });
-            await finishEvent(claimedEventId, "processed");
+            await completeClaim();
             return NextResponse.json({ ok: true });
         }
 
@@ -593,10 +687,10 @@ export async function POST(request: NextRequest) {
             }
 
             const messageId = getStableMessageId(event, rawBody);
-            claimedEventId = `inbound:${sessionName}:${messageId}`;
-            if (!(await claimEvent(claimedEventId))) {
-                return NextResponse.json({ ok: true, duplicate: true });
-            }
+            const duplicate = await claimMessage(`inbound:${sessionName}:${messageId}`, {
+                prefix: messageId + ":", restaurantId: connection.restaurant_id, chatId,
+            });
+            if (duplicate) return duplicate;
 
             await processIncomingWhatsAppMessage({
                 restaurantId: connection.restaurant_id,
@@ -607,35 +701,32 @@ export async function POST(request: NextRequest) {
                 messageId,
                 customerName: extractCustomerName(payload),
             });
-            await finishEvent(claimedEventId, "processed");
+            await completeClaim();
         }
 
         return NextResponse.json({ ok: true });
     } catch (error) {
         console.error("[WAHA_WEBHOOK]", error);
-        if (receivingSession) {
-            await reportOfficialWahaFailure(receivingSession, "inbound", "O iMenu recebeu o webhook, mas falhou ao processar a mensagem.");
-        }
-
-        if (claimedEventId) {
+        if (claimedEventId && claimedAttempt !== null) {
             try {
-                await finishEvent(claimedEventId, "failed", error);
+                await finishEvent(claimedEventId, claimedAttempt, processingCompleted ? "processed" : "failed", error);
             } catch (finishError) {
-                console.error(
-                    "[WAHA_WEBHOOK] Failed to mark event as failed:",
-                    finishError
-                );
+                console.error("[WAHA_WEBHOOK] Failed to finish event:", finishError);
             }
-
-            return NextResponse.json({ ok: true, processing_error: true });
+        }
+        if (receivingSession) {
+            try {
+                await reportOfficialWahaFailure(receivingSession, "inbound", "O iMenu recebeu o webhook, mas falhou ao processar a mensagem.");
+            } catch (alertError) {
+                console.error("[WAHA_WEBHOOK] Failed to report inbound failure:", alertError);
+            }
+        }
+        if (processingCompleted || (claimedAttempt !== null && claimedAttempt >= MAX_EVENT_ATTEMPTS)) {
+            return NextResponse.json({ ok: false, processing_error: true, retry_stopped: true });
         }
 
-        return NextResponse.json(
-            {
-                error:
-                    error instanceof Error ? error.message : "Webhook failed",
-            },
-            { status: 500 }
-        );
+        return NextResponse.json({ ok: false, processing_error: true }, { status: 503 });
+    } finally {
+        if (activeEventId) activeEvents.delete(activeEventId);
     }
 }
