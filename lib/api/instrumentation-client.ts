@@ -2,6 +2,17 @@ type PosthogClient = typeof import("posthog-js")["default"];
 
 let posthogPromise: Promise<PosthogClient | null> | null = null;
 
+function sampleWebVitals(sessionId: unknown): boolean {
+    if (typeof sessionId !== "string" || !sessionId) return false;
+
+    // A stable hash keeps all measurements from each sampled session together.
+    let hash = 2166136261;
+    for (let index = 0; index < sessionId.length; index++) {
+        hash = Math.imul(hash ^ sessionId.charCodeAt(index), 16777619);
+    }
+    return (hash >>> 0) / 2 ** 32 < 0.1;
+}
+
 export function getPosthog(): Promise<PosthogClient | null> {
     if (posthogPromise) return posthogPromise;
 
@@ -33,6 +44,10 @@ export function getPosthog(): Promise<PosthogClient | null> {
                         return allowedPath && allowedEvent ? event : null;
                     }
 
+                    if (event?.event === "$web_vitals" && !sampleWebVitals(event.properties.$session_id)) {
+                        return null;
+                    }
+
                     return event;
                 },
             });
@@ -54,16 +69,24 @@ export function capturePosthogLightweight(
     distinctId: string,
     properties: Record<string, LightweightPosthogProperty> = {}
 ): void {
-    if (typeof window === "undefined") return;
+    void sendPosthogLightweight(event, distinctId, properties);
+}
+
+async function sendPosthogLightweight(
+    event: string,
+    distinctId: string,
+    properties: Record<string, LightweightPosthogProperty> = {}
+): Promise<boolean> {
+    if (typeof window === "undefined") return false;
 
     const rawHost = process.env.NEXT_PUBLIC_POSTHOG_HOST?.trim();
     const key = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
 
-    if (!rawHost || !key) return;
+    if (!rawHost || !key) return false;
 
     const host = rawHost.replace(/\/+$/, "");
 
-    void fetch(`${host}/i/v0/e/`, {
+    return fetch(`${host}/i/v0/e/`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -78,5 +101,45 @@ export function capturePosthogLightweight(
         }),
         credentials: "omit",
         keepalive: true,
-    }).catch(() => undefined);
+    }).then((response) => response.ok, () => false);
+}
+
+const panelVisitDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+const panelVisitDays = new Map<string, string>();
+
+export async function capturePanelDashboardViewed(userId: string): Promise<void> {
+    if (typeof window === "undefined") return;
+
+    const storageKey = `imenu:panel-dashboard-viewed:${userId}`;
+    const captureOnce = async () => {
+        const day = panelVisitDate.format(new Date());
+        if (panelVisitDays.get(userId) === day) return;
+
+        let storage: Storage | undefined;
+        try {
+            storage = window.localStorage;
+            if (storage.getItem(storageKey) === day) return;
+        } catch {
+            storage = undefined;
+        }
+
+        panelVisitDays.set(userId, day);
+        if (!await sendPosthogLightweight("panel_dashboard_viewed", userId)) {
+            if (panelVisitDays.get(userId) === day) panelVisitDays.delete(userId);
+            return;
+        }
+
+        try {
+            storage?.setItem(storageKey, day);
+        } catch {
+            // The in-memory marker still covers navigation in this tab.
+        }
+    };
+
+    const locks = window.navigator.locks;
+    if (locks) {
+        await locks.request(storageKey, captureOnce).catch(captureOnce);
+    } else {
+        await captureOnce();
+    }
 }
