@@ -239,7 +239,7 @@ function IntegracoesContent() {
 
             {restaurantId && <DeliveryIntegrations key={restaurantId} restaurantId={restaurantId} onSaveState={setDeliverySaveState} />}
 
-            <Card className="space-y-4 !p-3 sm:!p-4">
+            <Card className="space-y-3 !p-3 sm:!p-4">
                 <ConfigurationCard embedded title="Rastreamento de anúncios" />
                 {trackingLoadError && (
                     <p role="alert" className="text-sm panel-type-sm text-red-600">Não foi possível carregar o rastreamento de anúncios.</p>

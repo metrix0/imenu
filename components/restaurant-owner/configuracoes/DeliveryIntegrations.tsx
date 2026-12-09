@@ -92,7 +92,7 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
         } catch (cause) { setError(cause instanceof Error ? cause.message : "Falha ao solicitar o entregador."); }
         finally { setRetrying(""); }
     }
-    return <Card className="mb-6 space-y-4 !p-3 sm:!p-4">
+    return <Card className="mb-6 space-y-3 !p-3 sm:!p-4">
         <ConfigurationCard embedded title="Delivery e Parceiros" />
         {error && <div role="alert" className="space-y-2 text-sm panel-type-sm text-red-600"><p>{error}</p>{!config && <Button variant="secondary" onClick={() => setLoadVersion(value => value + 1)}>Tentar novamente</Button>}</div>}
         {!config && !error && <div className="py-6" role="status" aria-label="Carregando"><ListLoader lines={3} /></div>}
