@@ -68,10 +68,22 @@ export default function ConfigurationCard({
     const hasInlineContent = inlineContent !== undefined;
     const headerContent = <>
         <div className={`flex min-w-0 justify-between gap-2 sm:gap-3 ${compact ? "items-center" : "items-start"} ${hasInlineContent ? "min-h-9" : ""}`}>
-            {collapse ? <button {...disclosure.triggerProps} disabled={collapse.disabled}
-                aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
-                className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 text-left disabled:cursor-default">{heading}</button>
-                : <div className="flex min-w-0 flex-1 items-start gap-2">{heading}</div>}
+            <div className="min-w-0 flex-1">
+                {collapse ? <button {...disclosure.triggerProps} disabled={collapse.disabled}
+                    aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
+                    className="flex w-full min-w-0 cursor-pointer items-start gap-2 text-left disabled:cursor-default">{heading}</button>
+                    : <div className="flex min-w-0 items-start gap-2">{heading}</div>}
+                {groupMobileBadges && <div className="mt-px flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
+                    <Badge variant={plus ? "success" : "orange"} icon={plus ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)} className="whitespace-nowrap">{plus ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>
+                    <span className={showConfigurationStatus ? "" : "invisible"} aria-hidden={!showConfigurationStatus}>
+                        <span className="grid justify-items-start">
+                            <Badge aria-hidden="true" variant="warning" className="invisible col-start-1 row-start-1">Não configurado</Badge>
+                            <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Ativo" : "Não configurado"}</Badge>
+                        </span>
+                    </span>
+                </div>}
+                {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 !text-[12px] !leading-[18px]" : "mt-1 !text-[14px] !leading-[20px]"} text-gray-500 panel-text-secondary`}>{description}</div>}
+            </div>
             {(toggle || collapse || configured !== undefined) && (
                 <div className={collapse ? "flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3" : "flex shrink-0 items-center gap-2 sm:gap-3"}>
                     {(toggle || collapse) && <div className={`flex h-9 items-center gap-2 ${groupMobileBadges ? "max-sm:h-6" : ""}`}>
@@ -96,22 +108,12 @@ export default function ConfigurationCard({
                 </div>
             )}
         </div>
-        {groupMobileBadges && <div className="mt-px flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
-            <Badge variant={plus ? "success" : "orange"} icon={plus ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)} className="whitespace-nowrap">{plus ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>
-            <span className={showConfigurationStatus ? "" : "invisible"} aria-hidden={!showConfigurationStatus}>
-                <span className="grid justify-items-start">
-                    <Badge aria-hidden="true" variant="warning" className="invisible col-start-1 row-start-1">Não configurado</Badge>
-                    <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Ativo" : "Não configurado"}</Badge>
-                </span>
-            </span>
-        </div>}
-        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 !text-[12px] !leading-[18px]" : "mt-1 md:pointer-fine:mt-0 !text-[14px] !leading-[20px]"} text-gray-500 panel-text-secondary ${hasInlineContent ? "lg:col-start-1 lg:row-start-2" : ""}`}>{description}</div>}
     </>;
     const content = <>
         {hasInlineContent ? (
             <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-3">
                 {headerContent}
-                <div className="mt-3 min-w-0 max-w-full lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:mt-0 lg:self-center lg:justify-self-end">{inlineContent}</div>
+                <div className="mt-3 min-w-0 max-w-full lg:col-start-2 lg:row-start-1 lg:mt-0 lg:self-center lg:justify-self-end">{inlineContent}</div>
             </div>
         ) : headerContent}
         {collapse ? <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded} className="[overflow-anchor:none]">
