@@ -319,6 +319,10 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                                 <div className="min-w-0" role="group" aria-labelledby="menu-theme-label">
                                     <div className="mb-2">
                                         <span id="menu-theme-label" className="shrink-0 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Tema do cardápio</span>
+                                        <a href="https://www.imenuapp.com.br/pizzaria-la-grucia-dark" target="_blank" rel="noopener noreferrer"
+                                            className="mt-0.5 block w-fit text-xs leading-4 font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                                            Ver cardápio exemplo de tema Escuro
+                                        </a>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                                         {THEMES.map(option => (
@@ -336,10 +340,6 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                                             </Tooltip>
                                         ))}
                                     </div>
-                                    <a href="https://www.imenuapp.com.br/pizzaria-la-grucia-dark" target="_blank" rel="noopener noreferrer"
-                                        className="mt-2 inline-block text-xs leading-4 font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                                        Ver cardápio exemplo de tema Escuro
-                                    </a>
                                 </div>
                                 <fieldset className="min-w-0">
                                     <legend className="mb-2 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Cor de destaque</legend>
