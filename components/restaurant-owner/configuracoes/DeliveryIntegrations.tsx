@@ -15,6 +15,14 @@ import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import type { DeliveryConfig } from "@/lib/delivery/providers";
 
+const IFOOD_RELEASE_AT = Date.parse("2027-01-05T00:00:00-03:00");
+
+function ifoodReleaseLabel(now = Date.now()) {
+    const days = Math.ceil((IFOOD_RELEASE_AT - now) / 86_400_000);
+    if (days > 0) return `Liberada em ${days} ${days === 1 ? "dia" : "dias"}`;
+    return days === 0 ? "Liberação prevista para hoje" : "Por vir";
+}
+
 type Failure = { order_id: string; display_id: string; state: string; error: string | null };
 type Props = { restaurantId: string; onSaveState: (state: SaveState) => void };
 export default function DeliveryIntegrations({ restaurantId, onSaveState }: Props) {
@@ -25,6 +33,19 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
     const [failures, setFailures] = useState<Failure[]>([]);
     const [retrying, setRetrying] = useState("");
     const [loadVersion, setLoadVersion] = useState(0);
+    const [ifoodLabel, setIfoodLabel] = useState(ifoodReleaseLabel);
+    useEffect(() => {
+        const refresh = () => setIfoodLabel(ifoodReleaseLabel());
+        refresh();
+        const timer = window.setInterval(refresh, 60_000);
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", refresh);
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refresh);
+            document.removeEventListener("visibilitychange", refresh);
+        };
+    }, []);
     const autosave = useAutoSave<DeliveryConfig>(restaurantId, async value => {
         const response = await qrTableAuthenticatedFetch("/api/integrations/delivery", {
             method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, config: { machine: value.machine } }),
@@ -85,7 +106,7 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
                         </div>
                     </div>
                     <div className="flex h-9 shrink-0 items-center self-end sm:self-auto">
-                        <Badge variant="neutral">Por vir</Badge>
+                        <Badge variant="neutral">{ifoodLabel}</Badge>
                     </div>
                 </div>
             </section>
