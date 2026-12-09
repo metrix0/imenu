@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
+import { useAnchoredPopover } from "./useAnchoredPopover";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import Button from "./Button";
@@ -13,66 +14,17 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
     singleDate?: boolean; iconOnly?: boolean; active?: boolean;
 }) {
     const [open, setOpen] = useState(false);
-    const [mounted, setMounted] = useState(false);
-    const [popupActive, setPopupActive] = useState(false);
+    const { mounted, trigger, popup, style, className, onTransitionEnd } = useAnchoredPopover(open, setOpen);
     const [draft, setDraft] = useState(value);
     const [selectingEnd, setSelectingEnd] = useState(false);
     const [hoverDate, setHoverDate] = useState("");
     const [month, setMonth] = useState(() => parseDate((allowFuture ? value.startDate || value.endDate : value.endDate) || formatDate(new Date())));
-    const [position, setPosition] = useState<CSSProperties>({});
-    const trigger = useRef<HTMLButtonElement>(null);
-    const popup = useRef<HTMLDivElement>(null);
     const today = formatDate(new Date());
     useEffect(() => {
-        if (open) {
-            setMounted(true);
-            let secondFrame = 0;
-            const frame = requestAnimationFrame(() => { secondFrame = requestAnimationFrame(() => setPopupActive(true)); });
-            return () => { cancelAnimationFrame(frame); cancelAnimationFrame(secondFrame); };
-        }
-        setPopupActive(false);
-        const timer = window.setTimeout(() => setMounted(false), 280);
-        return () => window.clearTimeout(timer);
-    }, [open]);
-    useEffect(() => {
-        if (!mounted || !open) return;
-        const locate = () => {
-            const rect = trigger.current?.getBoundingClientRect();
-            const panel = popup.current;
-            if (!rect || !panel) return;
-            const margin = 12;
-            const gap = 8;
-            const width = Math.min(window.innerWidth >= 768 ? 320 : 360, window.innerWidth - margin * 2);
-            // Measure the full calendar at its final width, even when already scroll-constrained.
-            panel.style.width = `${width}px`;
-            const naturalHeight = panel.scrollHeight + panel.offsetHeight - panel.clientHeight;
-            const height = Math.min(naturalHeight, window.innerHeight - margin * 2);
-            const below = Math.max(0, window.innerHeight - rect.bottom - gap - margin);
-            const above = Math.max(0, rect.top - gap - margin);
-            const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
-            let left = clamp(rect.left, margin, window.innerWidth - width - margin);
-            let top: number;
-            let maxHeight = height;
-
-            if (below >= naturalHeight) {
-                top = rect.bottom + gap;
-            } else if (above >= naturalHeight) {
-                top = rect.top - gap - height;
-            } else if (rect.left - gap - margin >= width || window.innerWidth - rect.right - gap - margin >= width) {
-                left = rect.left - gap - margin >= width ? rect.left - gap - width : rect.right + gap;
-                top = clamp(rect.top, margin, window.innerHeight - height - margin);
-            } else {
-                // Narrow screens: preserve the trigger and scroll on the roomier vertical side.
-                maxHeight = Math.min(height, Math.max(above, below));
-                top = above > below ? rect.top - gap - maxHeight : rect.bottom + gap;
-            }
-            setPosition({ position: "fixed", width, left, top, maxHeight });
-        };
-        const outside = (event: PointerEvent) => { if (!trigger.current?.contains(event.target as Node) && !popup.current?.contains(event.target as Node)) setOpen(false); };
-        locate(); window.addEventListener("resize", locate); window.addEventListener("scroll", locate, true); document.addEventListener("pointerdown", outside);
-        const frame = requestAnimationFrame(() => { if (open && allowFuture) popup.current?.querySelector<HTMLButtonElement>('.calendar-grid button[aria-pressed="true"]:not(:disabled), .calendar-grid button:not(:disabled)')?.focus(); });
-        return () => { cancelAnimationFrame(frame); window.removeEventListener("resize", locate); window.removeEventListener("scroll", locate, true); document.removeEventListener("pointerdown", outside); };
-    }, [mounted, open, allowFuture]);
+        if (!mounted || !open || !allowFuture) return;
+        const frame = requestAnimationFrame(() => popup.current?.querySelector<HTMLButtonElement>('.calendar-grid button[aria-pressed="true"]:not(:disabled), .calendar-grid button:not(:disabled)')?.focus());
+        return () => cancelAnimationFrame(frame);
+    }, [mounted, open, allowFuture, popup]);
     const toggle = () => { if (!open) { setDraft(value); setSelectingEnd(false); setHoverDate(""); setMonth(parseDate((allowFuture ? value.startDate || value.endDate : value.endDate) || today)); } setOpen(!open); };
     const apply = (range: DateRange) => { onChange(range); setOpen(false); trigger.current?.focus(); };
     const chooseDay = (date: string) => {
@@ -105,8 +57,8 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
                 <PanelIcon icon={ChevronDown} iconSize={16} className={`shrink-0 text-gray-500 panel-text-secondary transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
             </>}
         </button>
-        {mounted && createPortal(<div ref={popup} style={{ ...position, animation: "none", scrollbarWidth: "none", transformOrigin: "top", transition: open ? "opacity 180ms cubic-bezier(0.4, 0, 0.2, 1), scale 180ms cubic-bezier(0.4, 0, 0.2, 1)" : "opacity 180ms ease-out, scale 180ms ease-out" }} className={`panel-essencial panel-date-picker [&::-webkit-scrollbar]:hidden ${open && popupActive ? "scale-100 opacity-100" : "pointer-events-none scale-[0.985] opacity-0"}`} role="dialog" aria-label="Escolher período" aria-hidden={!open} inert={!open}
-            onTransitionEnd={event => { if (!open && event.target === event.currentTarget && event.propertyName === "opacity") setMounted(false); }}
+        {mounted && createPortal(<div ref={popup} style={style} className={className} role="dialog" aria-label="Escolher período" aria-hidden={!open} inert={!open}
+            onTransitionEnd={onTransitionEnd}
             onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}>
             {popupPresets.length > 0 && <div className="grid grid-cols-2 gap-2 border-b border-gray-200 panel-border-standard p-4 md:p-3">
                 {popupPresets.map(preset => <button key={preset.label} type="button" className="rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard px-3 py-2 md:py-1.5 text-left text-sm panel-type-sm hover:bg-gray-50" onClick={() => apply(preset.getRange())}>{preset.label}</button>)}

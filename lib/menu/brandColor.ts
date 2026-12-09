@@ -41,14 +41,14 @@ function readableColor(color: string, background: string, toward: string) {
 
 /**
  * Check the chosen brand color before saving. White text is used on action buttons;
- * in dark menus, the action must also stand out from the main surface.
+ * the action must also stand out from the dark surface, regardless of the selected theme.
  * Keep the original iMenu preset exempt to preserve its existing appearance.
  */
-export function recommendMenuBrandColor(value: unknown, dark = false): string | null {
+export function recommendMenuBrandColor(value: unknown): string | null {
     const color = normalizeMenuBrandColor(value);
     if (!color) return null;
     const suitable = (candidate: string) => contrastRatio(candidate, "#ffffff") >= 4.5
-        && (!dark || contrastRatio(candidate, "#202020") >= 3);
+        && contrastRatio(candidate, "#202020") >= 3;
     if (suitable(color)) return null;
     // Adjust only as much as necessary, maintaining the original hue as closely as possible.
     const toward = contrastRatio(color, "#ffffff") < 4.5 ? "#000000" : "#ffffff";

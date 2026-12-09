@@ -1,6 +1,8 @@
 "use client";
 
-import { useContext, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useContext, useId, useState, type CSSProperties, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
+import { useAnchoredPopover } from "@/components/ui/useAnchoredPopover";
 import { PanelStoreOpenContext } from "@/app/painel/PanelLayoutBase";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -110,58 +112,60 @@ function MenuPreview({ profile, dark, color, restaurantId }: { profile: StorePro
     );
 }
 
-type Hsl = [number, number, number];
+type Hsv = [number, number, number];
 
-function hexToHsl(hex: string): Hsl {
+function hexToHsv(hex: string): Hsv {
     const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
-    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    const delta = max - min, light = (max + min) / 2;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
     const hue = !delta ? 0 : max === r ? ((g - b) / delta + 6) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
-    return [Math.round(hue * 60), delta ? Math.round(delta / (1 - Math.abs(2 * light - 1)) * 100) : 0, Math.round(light * 100)];
+    return [hue * 60, max ? delta / max * 100 : 0, max * 100];
 }
 
-function hslToHex([h, s, l]: Hsl): string {
-    const light = l / 100, a = s / 100 * Math.min(light, 1 - light);
-    const channel = (n: number) => {
-        const k = (n + h / 30) % 12;
-        return Math.round(255 * (light - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
-    };
-    return "#" + channel(0) + channel(8) + channel(4);
+function hsvToHex([h, s, v]: Hsv): string {
+    const chroma = v / 100 * s / 100, x = chroma * (1 - Math.abs((h / 60) % 2 - 1));
+    const m = v / 100 - chroma;
+    const rgb = h < 60 ? [chroma, x, 0] : h < 120 ? [x, chroma, 0] : h < 180 ? [0, chroma, x] : h < 240 ? [0, x, chroma] : h < 300 ? [x, 0, chroma] : [chroma, 0, x];
+    return "#" + rgb.map(c => Math.round((c + m) * 255).toString(16).padStart(2, "0")).join("");
 }
 
 function CustomColorPicker({ initial, onCancel, onChoose }: { initial: string; onCancel: () => void; onChoose: (color: string) => void }) {
     const [hex, setHex] = useState(initial);
-    const [hsl, setHsl] = useState<Hsl>(() => hexToHsl(initial));
+    const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(initial));
     const valid = /^#[0-9a-f]{6}$/i.test(hex);
-    const tracks = [
-        "linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
-        `linear-gradient(to right, hsl(${hsl[0]} 0% ${hsl[2]}%), hsl(${hsl[0]} 100% ${hsl[2]}%))`,
-        `linear-gradient(to right, black, hsl(${hsl[0]} ${hsl[1]}% 50%), white)`,
-    ];
+    const clamp = (value: number) => Math.max(0, Math.min(100, value));
+    const change = (next: Hsv) => { setHsv(next); setHex(hsvToHex(next)); };
+    const pick = (event: PointerEvent<HTMLDivElement>) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        change([hsv[0], clamp((event.clientX - rect.left) / rect.width * 100), clamp((1 - (event.clientY - rect.top) / rect.height) * 100)]);
+    };
     return (
-        <div className="relative z-20 mt-1 w-72 max-w-full space-y-3 md:absolute md:left-0 md:top-full rounded-[10px] border border-gray-200 bg-white p-3 shadow-lg">
-            {["Tom", "Saturação", "Luminosidade"].map((label, i) => (
-                <label key={label} className="block text-xs font-medium text-gray-700 panel-text-primary">
-                    {label}
-                    <input type="range" min={0} max={i === 0 ? 360 : 100} value={hsl[i]}
-                        className="mt-1 block h-5 w-full cursor-pointer appearance-none rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-gray-800 [&::-webkit-slider-thumb]:shadow [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-gray-800"
-                        style={{ background: tracks[i] }}
-                        onChange={event => {
-                            const next: Hsl = [...hsl];
-                            next[i] = Number(event.target.value);
-                            setHsl(next);
-                            setHex(hslToHex(next));
-                        }} />
-                </label>
-            ))}
+        <div className="space-y-3 p-3">
+            <div role="group" aria-label="Saturação e brilho" aria-description="Use as setas para ajustar a saturação e o brilho." tabIndex={0}
+                className="relative aspect-square w-full touch-none cursor-crosshair rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv[0]} 100% 50%))` }}
+                onPointerDown={event => { if (event.button !== 0) return; event.currentTarget.setPointerCapture(event.pointerId); pick(event); }}
+                onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) pick(event); }}
+                onKeyDown={event => {
+                    const step = event.shiftKey ? 10 : 1;
+                    const delta = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] } as Record<string, number[]>)[event.key];
+                    if (!delta) return;
+                    event.preventDefault();
+                    change([hsv[0], clamp(hsv[1] + delta[0]), clamp(hsv[2] + delta[1])]);
+                }}>
+                <span aria-hidden="true" className="pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_#0006]" style={{ left: `${hsv[1]}%`, top: `${100 - hsv[2]}%`, backgroundColor: hsvToHex(hsv) }} />
+            </div>
+            <input aria-label="Tom" type="range" min={0} max={360} value={hsv[0]}
+                className="block h-4 w-full cursor-pointer appearance-none rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-gray-800 [&::-webkit-slider-thumb]:shadow [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-gray-800"
+                style={{ background: "linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)" }}
+                onChange={event => change([Number(event.target.value), hsv[1], hsv[2]])} />
             <div className="flex items-end gap-2">
-                <span aria-hidden="true" className="size-11 shrink-0 rounded-lg border border-black/10" style={{ backgroundColor: valid ? hex : hslToHex(hsl) }} />
+                <span aria-hidden="true" className="size-11 shrink-0 rounded-lg border border-black/10" style={{ backgroundColor: valid ? hex : hsvToHex(hsv) }} />
                 <div className="min-w-0 flex-1">
                     <Input label="Cor HEX" value={hex.toUpperCase()} maxLength={7} spellCheck={false} aria-invalid={!valid}
                         onChange={event => {
                             const value = event.target.value;
                             setHex(value);
-                            if (/^#[0-9a-f]{6}$/i.test(value)) setHsl(hexToHsl(value));
+                            if (/^#[0-9a-f]{6}$/i.test(value)) setHsv(hexToHsv(value));
                         }} />
                 </div>
             </div>
@@ -188,17 +192,9 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
     const [warning, setWarning] = useState<{ chosen: string; recommended: string } | null>(null);
     const [pickerOpen, setPickerOpen] = useState(false);
     const pickerId = useId();
-    const paletteRef = useRef<HTMLDivElement>(null);
-    const pickerTrigger = useRef<HTMLButtonElement>(null);
-    const closePicker = () => { setPickerOpen(false); pickerTrigger.current?.focus(); };
-    useEffect(() => {
-        if (!pickerOpen) return;
-        const dismiss = (event: PointerEvent) => {
-            if (!paletteRef.current?.contains(event.target as Node)) setPickerOpen(false);
-        };
-        document.addEventListener("pointerdown", dismiss);
-        return () => document.removeEventListener("pointerdown", dismiss);
-    }, [pickerOpen]);
+    const [pickerSession, setPickerSession] = useState(0);
+    const picker = useAnchoredPopover(pickerOpen && plus === true, setPickerOpen, 260, 260);
+    const closePicker = () => { setPickerOpen(false); picker.trigger.current?.focus(); };
     const darkSelected = darkMenu && plus === true;
     const selected = plus === true ? color : DEFAULT_MENU_BRAND_COLOR;
 
@@ -264,7 +260,7 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
             if (save.status === "error") apply(next);
             return;
         }
-        const recommended = recommendMenuBrandColor(next, darkMenu);
+        const recommended = recommendMenuBrandColor(next);
         if (recommended) setWarning({ chosen: next, recommended });
         else apply(next);
     };
@@ -276,11 +272,7 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
     );
 
     const palette = (
-        <div ref={paletteRef} className="relative" onBlur={event => {
-            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setPickerOpen(false);
-        }} onKeyDown={event => {
-            if (event.key === "Escape" && pickerOpen) { event.stopPropagation(); closePicker(); }
-        }}>
+        <div className="relative">
             <div className="flex flex-wrap items-center gap-x-1 gap-y-5 pb-4 sm:gap-x-2">
                 {COLORS.map(option => (
                     <button key={option.color} type="button"
@@ -294,17 +286,26 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                         {option.color === DEFAULT_MENU_BRAND_COLOR && <span aria-hidden="true" className="absolute left-1/2 top-full -translate-x-1/2 pt-0.5 text-[10px] leading-3 text-gray-500 panel-text-secondary">Padrão</span>}
                     </button>
                 ))}
-                <button ref={pickerTrigger} type="button" className={`${swatchClasses} group`} disabled={plus === null}
+                <button ref={picker.trigger} type="button" className={`${swatchClasses} group`} disabled={plus === null}
                     aria-label={pickerLabel} title={pickerLabel} aria-expanded={plus === true ? pickerOpen : undefined}
-                    aria-controls={pickerOpen ? pickerId : undefined}
-                    onClick={() => plus === true ? setPickerOpen(open => !open) : setSalesFeature("menu_brand_color")}>
+                    aria-haspopup="dialog" aria-controls={pickerOpen ? pickerId : undefined}
+                    onClick={() => {
+                        if (plus !== true) { setSalesFeature("menu_brand_color"); return; }
+                        if (!pickerOpen) setPickerSession(value => value + 1);
+                        setPickerOpen(!pickerOpen);
+                    }}
+                    onKeyDown={event => { if (event.key === "Escape" && pickerOpen) { event.stopPropagation(); closePicker(); } }}>
                     {pickerSwatch}
                 </button>
             </div>
-            {pickerOpen && plus === true && <div id={pickerId}>
-                <CustomColorPicker initial={selected} onCancel={closePicker}
-                    onChoose={value => { closePicker(); choose(value); }} />
-            </div>}
+            {picker.mounted && createPortal(
+                <div id={pickerId} ref={picker.popup} style={picker.style} className={picker.className}
+                    role="dialog" aria-label="Escolher cor personalizada" aria-hidden={!pickerOpen || plus !== true} inert={!pickerOpen || plus !== true}
+                    onTransitionEnd={picker.onTransitionEnd}
+                    onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); closePicker(); } }}>
+                    <CustomColorPicker key={pickerSession} initial={selected} onCancel={closePicker}
+                        onChoose={value => { closePicker(); choose(value); }} />
+                </div>, document.body)}
         </div>
     );
 
@@ -317,10 +318,10 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                             description="Veja como o tema e a cor de destaque aparecem para seus clientes.">
                             <div className="mt-6 space-y-5">
                                 <div className="min-w-0" role="group" aria-labelledby="menu-theme-label">
-                                    <div className="mb-2">
+                                    <div className="mb-2 flex items-baseline gap-x-2 sm:gap-x-3">
                                         <span id="menu-theme-label" className="shrink-0 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Tema do cardápio</span>
                                         <a href="https://www.imenuapp.com.br/pizzaria-la-grucia-dark" target="_blank" rel="noopener noreferrer"
-                                            className="mt-0.5 block w-fit text-xs leading-4 font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                                            className="min-w-0 text-[11px] leading-4 font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:text-xs">
                                             Ver cardápio exemplo de tema Escuro
                                         </a>
                                     </div>
@@ -372,7 +373,9 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                 </div>}
                 confirmLabel="Usar cor recomendada"
                 onConfirm={() => { if (warning) apply(warning.recommended); }}
-                extraAction={{ label: "Manter minha cor", onClick: () => { if (warning) apply(warning.chosen); } }}
+                cancelLabel="Manter minha cor"
+                onCancel={() => { if (warning) apply(warning.chosen); }}
+                inlineActions
             />
             <IaPlusSalesModal open={salesFeature !== null} onClose={() => setSalesFeature(null)}
                 restaurantId={restaurantId} contextFeature={salesFeature ?? "menu_brand_color"}
