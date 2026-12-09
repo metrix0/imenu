@@ -37,10 +37,36 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
     useEffect(() => {
         if (!mounted || !open) return;
         const locate = () => {
-            const rect = trigger.current?.getBoundingClientRect(); if (!rect) return;
-            const width = Math.min(window.innerWidth >= 768 ? 320 : 360, window.innerWidth - 24);
-            const height = Math.min(popup.current?.scrollHeight || 600, window.innerHeight - 24);
-            setPosition({ position: "fixed", width, left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)), top: Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - height - 12)), maxHeight: height });
+            const rect = trigger.current?.getBoundingClientRect();
+            const panel = popup.current;
+            if (!rect || !panel) return;
+            const margin = 12;
+            const gap = 8;
+            const width = Math.min(window.innerWidth >= 768 ? 320 : 360, window.innerWidth - margin * 2);
+            // Measure the full calendar at its final width, even when already scroll-constrained.
+            panel.style.width = `${width}px`;
+            const naturalHeight = panel.scrollHeight + panel.offsetHeight - panel.clientHeight;
+            const height = Math.min(naturalHeight, window.innerHeight - margin * 2);
+            const below = Math.max(0, window.innerHeight - rect.bottom - gap - margin);
+            const above = Math.max(0, rect.top - gap - margin);
+            const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
+            let left = clamp(rect.left, margin, window.innerWidth - width - margin);
+            let top: number;
+            let maxHeight = height;
+
+            if (below >= naturalHeight) {
+                top = rect.bottom + gap;
+            } else if (above >= naturalHeight) {
+                top = rect.top - gap - height;
+            } else if (rect.left - gap - margin >= width || window.innerWidth - rect.right - gap - margin >= width) {
+                left = rect.left - gap - margin >= width ? rect.left - gap - width : rect.right + gap;
+                top = clamp(rect.top, margin, window.innerHeight - height - margin);
+            } else {
+                // Narrow screens: preserve the trigger and scroll on the roomier vertical side.
+                maxHeight = Math.min(height, Math.max(above, below));
+                top = above > below ? rect.top - gap - maxHeight : rect.bottom + gap;
+            }
+            setPosition({ position: "fixed", width, left, top, maxHeight });
         };
         const outside = (event: PointerEvent) => { if (!trigger.current?.contains(event.target as Node) && !popup.current?.contains(event.target as Node)) setOpen(false); };
         locate(); window.addEventListener("resize", locate); window.addEventListener("scroll", locate, true); document.addEventListener("pointerdown", outside);

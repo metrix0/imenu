@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download, Lock } from "lucide-react";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import Button from "@/components/ui/Button";
 import DateRangePicker from "@/components/ui/DateRangePicker";
@@ -84,7 +84,7 @@ export default function OrdersExportButton({ restaurantId, currentRange }: {
 
     return <>
         <Tooltip text="Recurso exclusivo do iMenu Plus" disabled={plus !== false} parentClassName="inline-flex">
-            <Button leftIcon={<PanelIcon icon={Download} />} disabled={plus === null} onClick={openExport}>
+            <Button leftIcon={<PanelIcon icon={Download} />} rightIcon={plus === false ? <PanelIcon icon={Lock} /> : undefined} disabled={plus === null} onClick={openExport}>
                 Baixar planilha
             </Button>
         </Tooltip>
