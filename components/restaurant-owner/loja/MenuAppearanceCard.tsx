@@ -323,13 +323,13 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                             description="Veja como o tema e a cor de destaque aparecem para seus clientes.">
                             <div className="mt-6 space-y-5">
                                 <div className="min-w-0" role="group" aria-labelledby="menu-theme-label">
-                                    <p className="mb-2 text-sm panel-type-sm font-medium">
-                                        <span id="menu-theme-label" className="text-gray-900 panel-text-primary">Tema do cardápio</span>{" "}
+                                    <div className="mb-2 flex items-center gap-x-2 sm:gap-x-3">
+                                        <span id="menu-theme-label" className="shrink-0 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Tema do cardápio</span>
                                         <a href="https://www.imenuapp.com.br/pizzaria-la-grucia-dark" target="_blank" rel="noopener noreferrer"
-                                            className="text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                                            className="min-w-0 text-[11px] leading-4 font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:text-xs">
                                             Ver cardápio exemplo de tema Escuro
                                         </a>
-                                    </p>
+                                    </div>
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                                         {THEMES.map(option => (
                                             <Tooltip key={option.label} text={option.dark && plus === false ? "Disponível com iMenu Plus. Assine o plano para ativar o tema escuro." : ""}>
