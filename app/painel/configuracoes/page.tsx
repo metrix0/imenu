@@ -18,7 +18,6 @@ import { faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/fre
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
-import MenuBrandColorCard from "@/components/restaurant-owner/configuracoes/MenuBrandColorCard";
 import PanelSection from "@/components/ui/PanelSection";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { PageLoader } from "@/components/ui/Loader";
@@ -35,7 +34,7 @@ import AddressForm, { saveRestaurantAddress, saveRestaurantSmallCityMode, SmallC
 import StoreWhatsappField, { ResponsiblePhoneField } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import type { AddressData } from "@/lib/types/types";
-import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
+import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, Palette as LucidePalette, ChevronRight as LucideChevronRight, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
 
 type Restaurant = {
     id: string;
@@ -51,8 +50,6 @@ type Restaurant = {
     force_whatsapp_order_confirmation?: boolean | null;
     auto_accept_orders?: boolean | null;
     vitrine_enabled?: boolean;
-    dark_menu_enabled?: boolean;
-    menu_brand_color?: string | null;
     menu_watermark_disabled?: boolean;
     delivery_fee_mode?: "radius" | "neighborhood" | null;
     small_city_mode_enabled?: boolean | null;
@@ -69,6 +66,40 @@ const SETTINGS_SECTIONS = {
 function SettingsSection({ id, children }: { id: keyof typeof SETTINGS_SECTIONS; children: ReactNode }) {
     const { label, icon } = SETTINGS_SECTIONS[id];
     return <PanelSection id={id} label={label} icon={icon}>{children}</PanelSection>;
+}
+
+function SettingsShortcut({ icon, title, description, action, onClick }: {
+    icon: typeof LucideCrown;
+    title: string;
+    description: string;
+    action: string;
+    onClick: () => void;
+}) {
+    return (
+        <Card className="!p-0 overflow-hidden">
+            <button
+                type="button"
+                onClick={onClick}
+                className="group flex w-full cursor-pointer items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-gray-100"
+            >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-gray-100 panel-bg-soft text-gray-700">
+                    <PanelIcon icon={icon} />
+                </span>
+                <span className="min-w-0 flex-1">
+                    <span className="block font-medium text-gray-900 panel-text-primary">
+                        {title}
+                    </span>
+                    <span className="mt-0.5 block text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                        {description}
+                    </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2 text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary transition-colors group-hover:text-gray-900">
+                    <span className="hidden sm:inline">{action}</span>
+                    <PanelIcon icon={LucideChevronRight} />
+                </span>
+            </button>
+        </Card>
+    );
 }
 
 function StoreDetails({ restaurant, onSaveAddress, onSmallCityModeActivated }: { restaurant: Restaurant; onSaveAddress: (data: AddressData) => Promise<void>; onSmallCityModeActivated: () => void }) {
@@ -353,8 +384,6 @@ export default function ConfiguracoesPage() {
     const [isExportingMenu, setIsExportingMenu] = useState(false);
     const pdfAccess = useRestaurantPlus(restaurant?.id ?? restaurantId);
     const [pdfSalesOpen, setPdfSalesOpen] = useState(false);
-    const [darkThemeSalesOpen, setDarkThemeSalesOpen] = useState(false);
-    const [isSavingDarkMenu, setIsSavingDarkMenu] = useState(false);
     const [watermarkSalesOpen, setWatermarkSalesOpen] = useState(false);
     const [isSavingWatermark, setIsSavingWatermark] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -420,7 +449,7 @@ export default function ConfiguracoesPage() {
                     const { data: restData } = await supabase
                         .from("restaurants")
                         .select(
-                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, vitrine_enabled, dark_menu_enabled, menu_brand_color, menu_watermark_disabled, delivery_fee_mode, small_city_mode_enabled, paused_at",
+                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, vitrine_enabled, menu_watermark_disabled, delivery_fee_mode, small_city_mode_enabled, paused_at",
                         )
                         .eq("id", targetId)
                         .single();
@@ -553,43 +582,6 @@ export default function ConfiguracoesPage() {
             setToast({ message: "Erro ao salvar o Modo Vitrine.", type: "error" });
         } finally {
             setIsSavingVitrine(false);
-        }
-    };
-
-    const saveDarkMenuMode = async (enabled: boolean) => {
-        if (!restaurant || isSavingDarkMenu) return;
-        if (pdfAccess === null) return;
-        if (!pdfAccess) {
-            setDarkThemeSalesOpen(true);
-            return;
-        }
-
-        setIsSavingDarkMenu(true);
-        setSaveErrors(previous => ({ ...previous, dark: false }));
-        try {
-            const response = await qrTableAuthenticatedFetch("/api/menu/dark-theme", {
-                method: "PATCH",
-                body: JSON.stringify({ restaurantId: restaurant.id, enabled }),
-            });
-            const result = await response.json() as { enabled?: boolean; error?: string };
-            if (!response.ok) {
-                if (response.status === 403) {
-                    void useSalesStore.getState().refreshPlus(restaurant.id);
-                    setDarkThemeSalesOpen(true);
-                }
-                throw new Error(result.error || "Não foi possível salvar o tema.");
-            }
-            setRestaurant((current) => current
-                ? { ...current, dark_menu_enabled: result.enabled === true }
-                : current);
-        } catch (error) {
-            setSaveErrors(previous => ({ ...previous, dark: true }));
-            setToast({
-                message: error instanceof Error ? error.message : "Erro ao salvar o tema escuro.",
-                type: "error",
-            });
-        } finally {
-            setIsSavingDarkMenu(false);
         }
     };
 
@@ -923,16 +915,14 @@ export default function ConfiguracoesPage() {
             />
 
             {restaurant && <IaPlusSalesModal
-                open={pdfSalesOpen || darkThemeSalesOpen || watermarkSalesOpen}
-                onClose={() => { setPdfSalesOpen(false); setDarkThemeSalesOpen(false); setWatermarkSalesOpen(false); }}
+                open={pdfSalesOpen || watermarkSalesOpen}
+                onClose={() => { setPdfSalesOpen(false); setWatermarkSalesOpen(false); }}
                 restaurantId={restaurant.id}
-                contextFeature={watermarkSalesOpen ? "menu_watermark" : darkThemeSalesOpen ? "dark_menu" : "menu_pdf"}
-                contextMessage={watermarkSalesOpen ? "Com o iMenu Plus, remova a marca d’água do iMenu do seu cardápio." : darkThemeSalesOpen
-                    ? "Com o iMenu Plus, ofereça seu cardápio com tema escuro."
+                contextFeature={watermarkSalesOpen ? "menu_watermark" : "menu_pdf"}
+                contextMessage={watermarkSalesOpen ? "Com o iMenu Plus, remova a marca d’água do iMenu do seu cardápio."
                     : "Com o iMenu Plus, exporte seu cardápio em PDF para imprimir ou compartilhar."}
                 onPaid={() => {
                     setPdfSalesOpen(false);
-                    setDarkThemeSalesOpen(false);
                     setWatermarkSalesOpen(false);
                     return useSalesStore.getState().refreshPlus(restaurant.id);
                 }}
@@ -1006,29 +996,13 @@ export default function ConfiguracoesPage() {
                             )}
                         </div>
 
-                        <Card className="!p-0 overflow-hidden">
-                            <button
-                                type="button"
-                                onClick={() => router.push("/painel/planos")}
-                                className="group flex w-full cursor-pointer items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-gray-100"
-                            >
-                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-gray-100 panel-bg-soft text-gray-700">
-                                    <PanelIcon icon={LucideCrown} />
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block font-medium text-gray-900 panel-text-primary">
-                                        Planos do iMenu
-                                    </span>
-                                    <span className="mt-0.5 block text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                        Confira seus benefícios e opções disponíveis.
-                                    </span>
-                                </span>
-                                <span className="flex shrink-0 items-center gap-2 text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary transition-colors group-hover:text-gray-900">
-                                    <span className="hidden sm:inline">Ver planos</span>
-                                    <PanelIcon icon={LucideChevronRight} />
-                                </span>
-                            </button>
-                        </Card>
+                        <SettingsShortcut
+                            icon={LucideCrown}
+                            title="Planos do iMenu"
+                            description="Confira seus benefícios e opções disponíveis."
+                            action="Ver planos"
+                            onClick={() => router.push("/painel/planos")}
+                        />
                     </PanelSection>
 
                     {restaurant && (
@@ -1058,23 +1032,6 @@ export default function ConfiguracoesPage() {
                             </div>
 
                             <ConfigurationCard
-                                title="Cardápio com Tema Escuro"
-                                plus={pdfAccess ?? undefined}
-                                description={<>Exiba seu cardápio com cores escuras, inclusive em Mesas e Vitrine.{" "}
-                                    <a href="https://www.imenuapp.com.br/pizzaria-la-grucia-dark" target="_blank" rel="noopener noreferrer"
-                                        className="font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">Ver exemplo de Tema Escuro</a>
-                                </>}
-                                checked={restaurant.dark_menu_enabled === true && pdfAccess === true}
-                                disabled={isSavingDarkMenu || pdfAccess === null}
-                                onChange={() => void saveDarkMenuMode(restaurant.dark_menu_enabled !== true)}
-                                toggleTooltip={pdfAccess === false ? "Disponível com iMenu Plus. Assine o plano para ativar o tema escuro." : undefined}
-                                footer={<SaveStatus status={saveErrors.dark ? "error" : isSavingDarkMenu ? "saving" : "saved"} />}
-                            />
-
-                            <MenuBrandColorCard key={restaurant.id} restaurantId={restaurant.id}
-                                initialColor={restaurant.menu_brand_color} plus={pdfAccess} darkMenu={restaurant.dark_menu_enabled === true} />
-
-                            <ConfigurationCard
                                 title="Desativar marca d’água no cardápio"
                                 plus={pdfAccess ?? undefined}
                                 description="Remova a assinatura do iMenu no rodapé do cardápio."
@@ -1095,6 +1052,14 @@ export default function ConfiguracoesPage() {
                                     else setConfirmSmallCityModeOpen(true);
                                 }}
                                 footer={<SaveStatus status={saveErrors.smallCity ? "error" : isSavingSmallCityMode ? "saving" : "saved"} />}
+                            />
+
+                            <SettingsShortcut
+                                icon={LucidePalette}
+                                title="Personalize seu cardápio"
+                                description="Escolha o tema e a cor de destaque."
+                                action="Personalizar"
+                                onClick={() => router.push("/painel/loja#personalizar-cardapio")}
                             />
                         </SettingsSection>
                     )}

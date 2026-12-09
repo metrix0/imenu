@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { updatePanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
@@ -16,6 +16,12 @@ import StoreVisuals from "./StoreVisuals";
 import CustomDomainModal from "./CustomDomainModal";
 import StoreWhatsappField from "./StoreWhatsappField";
 import { Copy as LucideCopy, Globe as LucideGlobe } from "lucide-react";
+
+export type StoreProfilePreview = {
+    name: string;
+    logoUrl: string | null;
+    bannerUrl: string | null;
+};
 
 interface StoreProfileProps {
     restaurant: {
@@ -37,6 +43,7 @@ interface StoreProfileProps {
     onPaymentInfoChange?: (paymentInfo: string) => void;
     onPixPayoutValidationChange?: (invalid: boolean) => void;
     onSaveStatusChange: (status: SaveState) => void;
+    renderMenuAppearance?: (profile: StoreProfilePreview) => ReactNode;
 }
 
 function sanitizeSlug(value: string): string {
@@ -57,6 +64,7 @@ export default function StoreProfileManager({
     onPaymentInfoChange,
     onPixPayoutValidationChange,
     onSaveStatusChange,
+    renderMenuAppearance,
 }: StoreProfileProps) {
     const setRestaurantSlug = useCreationStore(state => state.setRestaurantSlug);
     const [name, setName] = useState(restaurant.name);
@@ -361,6 +369,8 @@ export default function StoreProfileManager({
                     </div>
                 </div>
             </Card>
+
+            {renderMenuAppearance?.({ name, logoUrl, bannerUrl })}
 
             {toast && (
                 <Toast
