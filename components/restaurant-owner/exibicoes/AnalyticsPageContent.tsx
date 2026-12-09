@@ -7,6 +7,7 @@ import ShortcutDatePicker from "@/components/ui/ShortcutDatePicker";
 import { getDateRangeForDays } from "@/lib/utils/dateRange";
 import { PageLoader } from "@/components/ui/Loader";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import OrdersExportButton from "./OrdersExportButton";
 
 export default function AnalyticsPageContent() {
     const { restaurantId } = useCreationStore();
@@ -26,6 +27,7 @@ export default function AnalyticsPageContent() {
                 </div>
                 <div className="flex flex-wrap items-center gap-3 lg:justify-end">
                     <ShortcutDatePicker value={range} onChange={setRange} />
+                    <OrdersExportButton key={restaurantId} restaurantId={restaurantId} currentRange={range} />
                 </div>
             </div>
 </PageHeader>
