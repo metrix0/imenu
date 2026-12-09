@@ -41,7 +41,6 @@ type PlusAppearanceFeature = "dark_menu" | "menu_brand_color";
 
 const PREVIEW_ITEMS = [
     { category: "Pizzas", name: "Pizza de exemplo", description: "Molho de tomate e muçarela", price: "R$ 39,90", image: MENU_EXAMPLE_IMAGES.pizza },
-    { category: "Bebidas", name: "Refrigerante 350 ml", description: "Lata gelada", price: "R$ 6,00", image: MENU_EXAMPLE_IMAGES.cola },
 ];
 
 const swatchClasses = "relative inline-flex shrink-0 cursor-pointer items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default";
@@ -63,47 +62,46 @@ function MenuPreview({ profile, dark, color, restaurantId }: { profile: StorePro
     const status = useContext(PanelStoreOpenContext);
     const isOpen = status?.restaurantId === restaurantId ? status.isOpen : null;
     return (
-        <figure className="w-full max-w-[200px] self-center justify-self-center">
+        <figure className="w-full max-w-[220px] self-center justify-self-center">
             <figcaption className="mb-2 text-center text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Prévia do cardápio</figcaption>
-            <div className={`${dark ? "imenu-menu-theme-dark" : ""} flex min-h-[345px] flex-col overflow-hidden rounded-[18px] border border-gray-200 bg-[var(--im-menu-bg,#fff)] text-[var(--im-menu-text,#111827)]`}
+            <div className={`${dark ? "imenu-menu-theme-dark" : ""} flex min-h-[300px] flex-col overflow-hidden rounded-[18px] border border-gray-200 bg-[var(--im-menu-bg,#fff)] text-[var(--im-menu-text,#111827)]`}
                 style={getMenuBrandTokens(color, dark) as CSSProperties}>
-                <div className="relative h-[70px] shrink-0 overflow-hidden">
+                <div className="relative h-[76px] shrink-0 overflow-hidden">
                     <img src={profile.bannerUrl || "/placeholders/banner.webp"} alt="" className="size-full object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
                     <span className="absolute right-2.5 top-2 flex size-5 items-center justify-center rounded-full bg-black/55 text-white">
                         <PanelIcon icon={Search} iconSize={12} aria-hidden="true" />
                     </span>
                 </div>
-                <div className="relative mx-2.5 -mt-3 flex items-center gap-1.5 rounded-lg border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] p-2">
-                    {profile.logoUrl && <img src={profile.logoUrl} alt="" className="size-7 shrink-0 rounded-full border border-[var(--im-menu-border,#e5e7eb)] object-cover" />}
+                <div className="relative mx-3 -mt-3 flex items-center gap-2 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] p-2.5">
+                    {profile.logoUrl && <img src={profile.logoUrl} alt="" className="size-8 shrink-0 rounded-full border border-[var(--im-menu-border,#e5e7eb)] object-cover" />}
                     <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold leading-4">{profile.name.trim() || "Sua loja"}</p>
+                        <p className="truncate text-xs font-semibold leading-5">{profile.name.trim() || "Sua loja"}</p>
                         <p className={`min-h-4 text-[10px] font-medium leading-4 ${isOpen ? "text-[var(--im-menu-success-text,#15803d)]" : "text-[var(--im-menu-error-text,#b91c1c)]"}`}>
                             {isOpen === null ? null : isOpen ? "Aberto" : "Fechado"}
                         </p>
                     </div>
                     <PanelIcon icon={ChevronRight} iconSize={12} className="shrink-0 text-[var(--im-menu-subtle,#6b7280)]" aria-hidden="true" />
                 </div>
-                <div className="mx-2.5 mt-1.5 flex gap-2 border-b border-[var(--im-menu-border,#e5e7eb)] text-[11px] leading-4" aria-hidden="true">
-                    <span className="border-b-2 border-[var(--im-menu-action,#f14400)] px-1 py-1 font-semibold">Pizzas</span>
-                    <span className="px-1 py-1 text-[var(--im-menu-muted,#4b5563)]">Bebidas</span>
+                <div className="mx-3 mt-2 flex gap-3 border-b border-[var(--im-menu-border,#e5e7eb)] text-[11px] leading-4" aria-hidden="true">
+                    <span className="border-b-2 border-[var(--im-menu-action,#f14400)] px-1 py-1.5 font-semibold">Pizzas</span>
                 </div>
-                <div className="flex flex-1 flex-col justify-evenly gap-1.5 px-2.5 py-1.5" aria-label="Produtos de exemplo">
+                <div className="flex flex-1 flex-col gap-2 px-3 py-3" aria-label="Produtos de exemplo">
                     {PREVIEW_ITEMS.map(item => (
                         <div key={item.category}>
-                            <p className="mb-0.5 text-[11px] font-semibold leading-[14px]">{item.category}</p>
-                            <div className="flex items-center gap-1.5 rounded-lg border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] p-1.5">
+                            <p className="mb-1.5 text-xs font-semibold leading-4">{item.category}</p>
+                            <div className="flex items-center gap-2 rounded-lg border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] p-2.5">
                                 <div className="min-w-0 flex-1">
-                                    <p className="truncate text-[11px] font-semibold leading-[14px]">{item.name}</p>
-                                    <p className="truncate text-[10px] leading-[14px] text-[var(--im-menu-muted,#4b5563)]">{item.description}</p>
-                                    <p className="mt-0.5 text-[11px] font-semibold leading-[14px]">{item.price}</p>
+                                    <p className="text-[11px] font-semibold leading-4">{item.name}</p>
+                                    <p className="text-[10px] leading-[14px] text-[var(--im-menu-muted,#4b5563)]">{item.description}</p>
+                                    <p className="mt-1 text-[11px] font-semibold leading-4">{item.price}</p>
                                 </div>
-                                <img src={item.image} alt="" className="size-10 shrink-0 rounded-md object-cover" />
+                                <img src={item.image} alt="" className="size-12 shrink-0 rounded-md object-cover" />
                             </div>
                         </div>
                     ))}
                 </div>
-                <div className="mx-2.5 mb-2.5 flex items-center justify-center gap-2 rounded-lg bg-[var(--im-menu-action,#f14400)] px-2.5 py-1.5 text-[11px] font-semibold leading-[14px] text-white">
+                <div className="mx-3 mb-3 flex items-center justify-center gap-2 rounded-lg bg-[var(--im-menu-action,#f14400)] px-3 py-2 text-[11px] font-semibold leading-4 text-white">
                     <PanelIcon icon={ShoppingBag} iconSize={14} aria-hidden="true" />
                     Ver sacola
                 </div>
@@ -319,12 +317,8 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                             description="Veja como o tema e a cor de destaque aparecem para seus clientes.">
                             <div className="mt-6 space-y-5">
                                 <div className="min-w-0" role="group" aria-labelledby="menu-theme-label">
-                                    <div className="mb-2 flex items-baseline gap-x-2 sm:gap-x-3">
+                                    <div className="mb-2">
                                         <span id="menu-theme-label" className="shrink-0 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Tema do cardápio</span>
-                                        <a href="https://www.imenuapp.com.br/pizzaria-la-grucia-dark" target="_blank" rel="noopener noreferrer"
-                                            className="min-w-0 text-[11px] leading-4 font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:text-xs">
-                                            Ver cardápio exemplo de tema Escuro
-                                        </a>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                                         {THEMES.map(option => (
@@ -342,6 +336,10 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                                             </Tooltip>
                                         ))}
                                     </div>
+                                    <a href="https://www.imenuapp.com.br/pizzaria-la-grucia-dark" target="_blank" rel="noopener noreferrer"
+                                        className="mt-2 inline-block text-xs leading-4 font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                                        Ver cardápio exemplo de tema Escuro
+                                    </a>
                                 </div>
                                 <fieldset className="min-w-0">
                                     <legend className="mb-2 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Cor de destaque</legend>
