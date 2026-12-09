@@ -1,4 +1,4 @@
-import { contrastRatio, getMenuBrandTokens, normalizeMenuBrandColor, recommendMenuBrandColor } from "./brandColor";
+import { DEFAULT_MENU_BRAND_COLOR, MENU_BRAND_COLOR_PRESETS, contrastRatio, getMenuBrandTokens, normalizeMenuBrandColor, recommendMenuBrandColor } from "./brandColor";
 
 test("preserves the original default and rejects malformed colors", () => {
     expect(normalizeMenuBrandColor("#F14400")).toBeNull();
@@ -44,5 +44,13 @@ test("every returned recommendation passes both theme checks and is stable", () 
         expect(contrastRatio(accepted, "#ffffff")).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(accepted, "#202020")).toBeGreaterThanOrEqual(3);
         expect(recommendMenuBrandColor(accepted)).toBeNull();
+    }
+});
+
+test.each(MENU_BRAND_COLOR_PRESETS)("preset $label never triggers a warning in either theme", ({ color }) => {
+    expect(recommendMenuBrandColor(color)).toBeNull();
+    if (color !== DEFAULT_MENU_BRAND_COLOR) {
+        expect(contrastRatio(color, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(color, "#202020")).toBeGreaterThanOrEqual(3);
     }
 });

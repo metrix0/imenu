@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useId, useState, type CSSProperties, type PointerEvent } from "react";
+import { useContext, useId, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPopover } from "@/components/ui/useAnchoredPopover";
 import { PanelStoreOpenContext } from "@/app/painel/PanelLayoutBase";
@@ -11,7 +11,7 @@ import Card from "@/components/ui/Card";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import PanelSection from "@/components/ui/PanelSection";
-import SaveStatus, { type SaveState } from "@/components/ui/SaveStatus";
+import SaveStatus from "@/components/ui/SaveStatus";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Toast from "@/components/ui/Toast";
 import Tooltip from "@/components/ui/Tooltip";
@@ -20,19 +20,11 @@ import { useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
-import { DEFAULT_MENU_BRAND_COLOR, contrastRatio, getMenuBrandTokens, normalizeMenuBrandColor, recommendMenuBrandColor } from "@/lib/menu/brandColor";
+import { DEFAULT_MENU_BRAND_COLOR, MENU_BRAND_COLOR_PRESETS, contrastRatio, getMenuBrandTokens, normalizeMenuBrandColor, recommendMenuBrandColor } from "@/lib/menu/brandColor";
 import { MENU_EXAMPLE_IMAGES } from "@/lib/menu/itemImages";
 import type { StoreProfilePreview } from "./StoreProfileManager";
 
-const COLORS = [
-    { color: DEFAULT_MENU_BRAND_COLOR, label: "Laranja (padrão)" },
-    { color: "#b91c1c", label: "Vermelho" },
-    { color: "#15803d", label: "Verde" },
-    { color: "#2563eb", label: "Azul" },
-    { color: "#7c3aed", label: "Roxo" },
-    { color: "#be185d", label: "Rosa" },
-    { color: "#111827", label: "Preto" },
-];
+const COLORS = MENU_BRAND_COLOR_PRESETS;
 
 const THEMES = [
     { dark: false, label: "Claro", color: "#ffffff" },
@@ -186,7 +178,8 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
     const plus = useRestaurantPlus(restaurantId);
     const [color, setColor] = useState(() => normalizeMenuBrandColor(initialColor) ?? DEFAULT_MENU_BRAND_COLOR);
     const [darkMenu, setDarkMenu] = useState(initialDarkMenu);
-    const [themeStatus, setThemeStatus] = useState<SaveState>("idle");
+    const confirmedTheme = useRef(initialDarkMenu);
+    const themeRevision = useRef(0);
     const [themeError, setThemeError] = useState<string | null>(null);
     const [salesFeature, setSalesFeature] = useState<PlusAppearanceFeature | null>(null);
     const [warning, setWarning] = useState<{ chosen: string; recommended: string } | null>(null);
@@ -198,14 +191,7 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
     const darkSelected = darkMenu && plus === true;
     const selected = plus === true ? color : DEFAULT_MENU_BRAND_COLOR;
 
-    const saveTheme = async (enabled: boolean) => {
-        if (themeStatus === "saving" || plus === null || enabled === darkSelected) return;
-        if (!plus) {
-            setSalesFeature("dark_menu");
-            return;
-        }
-
-        setThemeStatus("saving");
+    const themeSave = useAutoSave<{ enabled: boolean; revision: number }>(restaurantId, async ({ enabled, revision }) => {
         try {
             const response = await qrTableAuthenticatedFetch("/api/menu/dark-theme", {
                 method: "PATCH",
@@ -215,16 +201,35 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
             if (!response.ok) {
                 if (response.status === 403) {
                     void useSalesStore.getState().refreshPlus(restaurantId);
-                    setSalesFeature("dark_menu");
+                    if (revision === themeRevision.current) setSalesFeature("dark_menu");
                 }
                 throw new Error(result.error || "Não foi possível salvar o tema.");
             }
-            setDarkMenu(result.enabled === true);
-            setThemeStatus("saved");
+            if (typeof result.enabled !== "boolean") throw new Error("Não foi possível confirmar o tema salvo.");
+            confirmedTheme.current = result.enabled;
+            if (revision === themeRevision.current) {
+                setDarkMenu(result.enabled);
+                setThemeError(null);
+            }
         } catch (error) {
-            setThemeStatus("error");
-            setThemeError(error instanceof Error ? error.message : "Erro ao salvar o tema escuro.");
+            if (revision === themeRevision.current) {
+                setDarkMenu(confirmedTheme.current);
+                setThemeError(error instanceof Error ? error.message : "Erro ao salvar o tema escuro.");
+            }
+            throw error;
         }
+    });
+
+    const saveTheme = (enabled: boolean) => {
+        if (plus === null) return;
+        if (enabled === darkSelected && themeSave.status !== "error") return;
+        if (!plus) {
+            setSalesFeature("dark_menu");
+            return;
+        }
+        setThemeError(null);
+        setDarkMenu(enabled);
+        themeSave.schedule({ enabled, revision: ++themeRevision.current });
     };
 
     const save = useAutoSave<string>(restaurantId, async value => {
@@ -330,8 +335,8 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                                             <Tooltip key={option.label} text={option.dark && plus === false ? "Disponível com iMenu Plus. Assine o plano para ativar o tema escuro." : ""}>
                                                 <button type="button" className={`${swatchClasses} inline-flex items-center gap-2 pr-2 text-sm panel-type-sm text-gray-700 panel-text-primary`}
                                                     aria-pressed={darkSelected === option.dark}
-                                                    disabled={plus === null || themeStatus === "saving"}
-                                                    onClick={() => void saveTheme(option.dark)}>
+                                                    disabled={plus === null}
+                                                    onClick={() => saveTheme(option.dark)}>
                                                     <Swatch color={option.color} selected={darkSelected === option.dark} />
                                                     <span className="text-left">
                                                         <span className="block">{option.label}</span>
@@ -352,7 +357,7 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                     </div>
                 </Card>
             </PanelSection>
-            <SaveStatus status={themeStatus} />
+            <SaveStatus status={themeSave.status} />
             <SaveStatus status={save.status} />
             {themeError && <Toast message={themeError} type="error" onClose={() => setThemeError(null)} />}
             <ConfirmModal
