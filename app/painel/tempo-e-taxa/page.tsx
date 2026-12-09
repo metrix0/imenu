@@ -5,10 +5,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import DeliveryRules from "@/components/restaurant-owner/configuracoes/TempoeTaxa";
-import AddressForm, { saveRestaurantAddress } from "@/components/restaurant-owner/configuracoes/AddressForm";
-import Button from "@/components/ui/Button";
+import { saveRestaurantAddress } from "@/components/restaurant-owner/configuracoes/AddressForm";
+import RestaurantAddressCard from "@/components/restaurant-owner/configuracoes/RestaurantAddressCard";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
-import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { PageLoader } from "@/components/ui/Loader";
 import { AddressData } from "@/lib/types/types";
@@ -17,9 +16,7 @@ export default function PainelTempoETaxaPage() {
     const { restaurantId, setRestaurantId } = useCreationStore();
     const [isLoading, setIsLoading] = useState(true);
     const [address, setAddress] = useState<Partial<AddressData>>({});
-    const addressEditor = useCollapsible();
-    const [addressFormMounted, setAddressFormMounted] = useState(false);
-    const editingAddress = addressEditor.expanded;
+    const [editingAddress, setEditingAddress] = useState(false);
     const [savingAddress, setSavingAddress] = useState(false);
     const [smallCityModeEnabled, setSmallCityModeEnabled] = useState(false);
     const [deliveryRulesRevision, setDeliveryRulesRevision] = useState(0);
@@ -127,14 +124,6 @@ export default function PainelTempoETaxaPage() {
         return <div className="p-8 text-center text-gray-500 panel-text-secondary">Restaurante não encontrado.</div>;
     }
 
-    const addressLine = [
-        address.street,
-        address.number,
-        address.neighborhood,
-        address.city,
-        address.state,
-    ].filter(Boolean).join(", ");
-
     return (
         <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 [&_h2>div.relative]:ml-2 [&_.panel-neighborhood-fields_button]:!text-red">
             <PageSaveHeader>
@@ -151,46 +140,19 @@ export default function PainelTempoETaxaPage() {
             />
 
             <section className="mx-auto mt-10 max-w-2xl 2xl:max-w-3xl">
-                <ConfigurationCard
-                    title="Endereço do restaurante"
-                    description={<>
-                        {!editingAddress && <span className="block">{addressLine || "Endereço não cadastrado."}</span>}
-                        <span className={editingAddress ? "block" : "mt-1 block"}>Este endereço é usado como origem para as regras de entrega.</span>
-                    </>}
-                    inlineContent={!editingAddress ? (
-                        <Button
-                            {...addressEditor.triggerProps}
-                            variant="secondary"
-                            onClick={() => {
-                                setAddressFormMounted(true);
-                                addressEditor.setExpanded(true);
-                            }}
-                            className="w-full sm:w-auto"
-                        >
-                            Alterar endereço
-                        </Button>
-                    ) : undefined}
-                >
-                    <CollapsibleContent id={addressEditor.contentId} expanded={editingAddress}>
-                        {addressFormMounted && (
-                        <div className="mt-4">
-                            <AddressForm
-                                embedded
-                                restaurantId={restaurantId}
-                                smallCityModeEnabled={smallCityModeEnabled}
-                                onSmallCityModeActivated={() => {
-                                    setSmallCityModeEnabled(true);
-                                    setDeliveryRulesRevision(revision => revision + 1);
-                                }}
-                                initialData={address}
-                                onSubmit={saveAddress}
-                                isLoading={savingAddress}
-                                onDone={() => addressEditor.setExpanded(false)}
-                            />
-                        </div>
-                        )}
-                    </CollapsibleContent>
-                </ConfigurationCard>
+                <RestaurantAddressCard
+                    address={address}
+                    open={editingAddress}
+                    onOpenChange={setEditingAddress}
+                    restaurantId={restaurantId}
+                    smallCityModeEnabled={smallCityModeEnabled}
+                    onSmallCityModeActivated={() => {
+                        setSmallCityModeEnabled(true);
+                        setDeliveryRulesRevision(revision => revision + 1);
+                    }}
+                    onSubmit={saveAddress}
+                    isLoading={savingAddress}
+                />
             </section>
 
             <section className="mx-auto mt-10 max-w-2xl 2xl:max-w-3xl">

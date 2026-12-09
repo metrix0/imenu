@@ -7,8 +7,7 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import DeliveryRules, {
     DeliveryRulesRef,
 } from "@/components/restaurant-owner/configuracoes/TempoeTaxa";
-import AddressForm from "@/components/restaurant-owner/configuracoes/AddressForm";
-import Card from "@/components/ui/Card";
+import RestaurantAddressCard from "@/components/restaurant-owner/configuracoes/RestaurantAddressCard";
 import Button from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Loader from "@/components/ui/Loader";
@@ -31,7 +30,7 @@ export default function LocalizacaoPage() {
     const { setRestaurantId } = useCreationStore();
     const [restaurantId, setId] = useState<string | null>(null);
     const [address, setAddress] = useState<Partial<AddressData>>({});
-    const [editingAddress, setEditingAddress] = useState(false);
+    const [editingAddress, setEditingAddress] = useState(true);
     const [savingAddress, setSavingAddress] = useState(false);
     const [smallCityModeEnabled, setSmallCityModeEnabled] = useState(false);
     const [deliveryRulesRevision, setDeliveryRulesRevision] = useState(0);
@@ -79,7 +78,6 @@ export default function LocalizacaoPage() {
             setRestaurantId(restaurant.id);
             setAddress(initialAddress);
             setSmallCityModeEnabled(restaurant.small_city_mode_enabled === true);
-            setEditingAddress(!hasCompleteAddress(initialAddress));
             setLoading(false);
         })();
     }, [router, setRestaurantId]);
@@ -115,15 +113,6 @@ export default function LocalizacaoPage() {
         }
     };
 
-    const addressLine = [
-        address.street,
-        address.number,
-        address.neighborhood,
-        address.city,
-        address.state,
-    ]
-        .filter(Boolean)
-        .join(", ");
     const addressComplete = hasCompleteAddress(address);
     const addressBlocked = !addressComplete || editingAddress;
 
@@ -224,49 +213,20 @@ export default function LocalizacaoPage() {
                     fullWidth
                 />
 
-                <section className="mt-10 border-t border-gray-200 panel-border-standard pt-8">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                        <div>
-                            <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                Endereço do restaurante
-                            </h2>
-                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                Este endereço é usado como origem para as regras de entrega.
-                            </p>
-                        </div>
-
-                        {!editingAddress && (
-                            <Button
-                                type="button"
-                                onClick={() => setEditingAddress(true)}
-                                className="w-full sm:w-auto"
-                            >
-                                Alterar endereço
-                            </Button>
-                        )}
-                    </div>
-
-                    {!editingAddress ? (
-                        <div className="mt-5 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-4 py-3 text-sm panel-type-sm text-gray-700">
-                            {addressLine || "Endereço não cadastrado."}
-                        </div>
-                    ) : (
-                        <Card className="mt-6 !p-4 sm:!p-6">
-                            <AddressForm
-                                embedded
-                                restaurantId={restaurantId}
-                                smallCityModeEnabled={smallCityModeEnabled}
-                                onSmallCityModeActivated={() => {
-                                    setSmallCityModeEnabled(true);
-                                    setDeliveryRulesRevision(revision => revision + 1);
-                                }}
-                                initialData={address}
-                                onSubmit={saveAddress}
-                                isLoading={savingAddress}
-                                onDone={() => setEditingAddress(false)}
-                            />
-                        </Card>
-                    )}
+                <section className="mt-10">
+                    <RestaurantAddressCard
+                        address={address}
+                        open={editingAddress}
+                        onOpenChange={setEditingAddress}
+                        restaurantId={restaurantId}
+                        smallCityModeEnabled={smallCityModeEnabled}
+                        onSmallCityModeActivated={() => {
+                            setSmallCityModeEnabled(true);
+                            setDeliveryRulesRevision(revision => revision + 1);
+                        }}
+                        onSubmit={saveAddress}
+                        isLoading={savingAddress}
+                    />
                 </section>
             </div>
 
