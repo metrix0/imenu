@@ -78,15 +78,13 @@ export default function FinanceiroPage() {
 
     return (
         <div className="mx-auto max-w-7xl space-y-8 panel-section-spacing px-4 pb-20 pt-8 2xl:max-w-[90rem]">
-            <PageHeader>
-<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                    <h1>Repasses</h1>
-                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                        Acompanhe os valores a receber e o histórico de repasses da sua loja.
-                    </p>
-                </div>
-                <div className="w-full lg:w-[240px]">
+            <PageHeader
+                title="Repasses"
+                description="Acompanhe os valores a receber e o histórico de repasses da sua loja."
+                rowClassName="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
+                titleContainerClassName="min-w-0"
+                actionsClassName="flex w-full shrink-0 flex-wrap items-center gap-2 lg:w-auto"
+                actions={<div className="w-full lg:w-[240px]">
                     <DateFilterBar
                         startDate={startDate}
                         endDate={endDate}
@@ -95,9 +93,8 @@ export default function FinanceiroPage() {
                         showPresets
                         presets={FINANCEIRO_PRESETS}
                     />
-                </div>
-            </div>
-</PageHeader>
+                </div>}
+            />
 
             <section>
                 <PayoutsDashboard

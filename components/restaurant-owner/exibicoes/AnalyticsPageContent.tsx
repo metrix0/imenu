@@ -19,18 +19,17 @@ export default function AnalyticsPageContent() {
 
     return (
         <div className="mx-auto max-w-7xl space-y-6 pb-20">
-            <PageHeader>
-<div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4">
-                <div className="panel-page-heading mb-0!">
-                    <h1>Analytics</h1>
-                    <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Vendas e comportamento dos clientes.</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+            <PageHeader
+                title="Analytics"
+                description="Vendas e comportamento dos clientes."
+                rowClassName="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4"
+                titleContainerClassName="panel-page-heading mb-0! min-w-0"
+                actionsClassName="flex flex-wrap items-center gap-3 lg:justify-end"
+                actions={<>
                     <OrdersExportButton key={restaurantId} restaurantId={restaurantId} currentRange={range} />
                     <ShortcutDatePicker value={range} onChange={setRange} />
-                </div>
-            </div>
-</PageHeader>
+                </>}
+            />
             <AnalyticsDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
         </div>
     );

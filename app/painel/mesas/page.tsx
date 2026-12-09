@@ -465,55 +465,48 @@ export default function MesasPage() {
 
             <main className="min-w-0">
                 <div className="mx-auto max-w-7xl">
-                    <PageHeader>
-<div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-                        <div>
-                            <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">
-                                Mesas
-                            </h1>
-                            <p className="mt-1 text-gray-600 panel-text-secondary 2xl:text-lg">
-                                Cadastre suas mesas e gere um QR Code para cada uma.
-                            </p>
-                        </div>
-                        {active && (
-                            <div className="grid w-full gap-3 sm:w-auto sm:flex sm:flex-wrap">
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    className="w-full sm:w-auto"
-                                    onClick={() =>
-                                        window.open(
-                                            "/garcom",
-                                            "_blank",
-                                            "noopener,noreferrer"
-                                        )
-                                    }
-                                 leftIcon={<PanelIcon
-                                        icon={LucideConciergeBell} />}>
+                    <PageHeader
+                        title="Mesas"
+                        description="Cadastre suas mesas e gere um QR Code para cada uma."
+                        rowClassName="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
+                        titleContainerClassName="min-w-0"
+                        actionsClassName="grid w-full gap-3 sm:w-auto sm:flex sm:flex-wrap sm:items-center"
+                        actions={active && <>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                className="w-full sm:w-auto"
+                                onClick={() =>
+                                    window.open(
+                                        "/garcom",
+                                        "_blank",
+                                        "noopener,noreferrer"
+                                    )
+                                }
+                             leftIcon={<PanelIcon
+                                    icon={LucideConciergeBell} />}>
 
-                                    Painel Garçom
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    className="w-full sm:w-auto"
-                                    onClick={() => setDesignOpen(true)}
-                                 leftIcon={<PanelIcon icon={LucidePalette} />}>
+                                Painel Garçom
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                className="w-full sm:w-auto"
+                                onClick={() => setDesignOpen(true)}
+                             leftIcon={<PanelIcon icon={LucidePalette} />}>
 
-                                    Configurar design
-                                </Button>
-                                <Button
-                                    type="button"
-                                    className="w-full sm:w-auto"
-                                    onClick={openNewTable}
-                                 leftIcon={<PanelIcon icon={LucidePlus} />}>
+                                Configurar design
+                            </Button>
+                            <Button
+                                type="button"
+                                className="w-full sm:w-auto"
+                                onClick={openNewTable}
+                             leftIcon={<PanelIcon icon={LucidePlus} />}>
 
-                                    Adicionar mesa
-                                </Button>
-                            </div>
-                        )}
-                    </div>
-</PageHeader>
+                                Adicionar mesa
+                            </Button>
+                        </>}
+                    />
 
                     <div className="relative">
                         <div
