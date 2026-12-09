@@ -134,7 +134,7 @@ export default function CriarCardapioPage() {
                         <button
                             type="button"
                             onClick={openScanner}
-                            className="group relative flex w-full min-h-48 cursor-pointer flex-col items-start overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-[#7653ff]/35 bg-gradient-to-br from-[#815dff] via-[#6A3AFF] to-[#4d25cc] p-6 text-left text-white shadow-none transition-colors duration-150 hover:border-[#4d25cc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A3AFF]/35"
+                            className="group relative flex w-full min-h-48 cursor-pointer flex-col items-start overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-[#7653ff]/35 bg-gradient-to-br from-[#815dff] via-[#6A3AFF] to-[#4d25cc] p-6 text-left text-white shadow-none transition-all duration-200 motion-safe:hover:-translate-y-1 hover:border-[#4d25cc] hover:shadow-[0_18px_38px_rgba(106,58,255,0.30)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A3AFF]/35"
                         >
                             <span className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-white/10 transition-transform duration-300 group-hover:scale-110" />
                             <span className="pointer-events-none absolute -bottom-16 right-10 h-32 w-32 rounded-full bg-black/10" />
@@ -166,7 +166,7 @@ export default function CriarCardapioPage() {
                                 setCatEdit(null);
                                 setCatOpen(true);
                             }}
-                            className="group flex min-h-48 cursor-pointer flex-col items-start rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-6 text-left shadow-none transition-colors duration-150 hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/20"
+                            className="group flex min-h-48 cursor-pointer flex-col items-start rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-6 text-left shadow-none transition-all duration-200 motion-safe:hover:-translate-y-1 hover:border-brand/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/20"
                         >
                             <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl panel-radius-card bg-brand/10 text-lg panel-type-lg text-brand panel-accent transition-transform duration-200 group-hover:scale-110">
                                 <PanelIcon icon={LucidePlus} />
