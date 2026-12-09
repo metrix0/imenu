@@ -43,10 +43,11 @@ type DeliveryRulesProps = {
     initialRules?: unknown;
     initialMinOrder?: unknown;
     hideMinimumOrder?: boolean;
+    hidePickup?: boolean;
 };
 
 const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
-    ({ restaurantId, isNew, hideMinimumOrder = false }, ref) => {
+    ({ restaurantId, isNew, hideMinimumOrder = false, hidePickup = false }, ref) => {
         const {
             deliveryRules,
             minOrder,
@@ -352,8 +353,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                             delivery_fee_json:
                                 finalRules,
                             ...(!hideMinimumOrder ? { min_order_cents: Math.round(minOrderValue * 100) } : {}),
-                            pickup_enabled:
-                                pickupEnabled,
+                            ...(!hidePickup ? { pickup_enabled: pickupEnabled } : {}),
                         }),
                     }
                 );
@@ -611,7 +611,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                 </ConfigurationCard>
 
                 <ConfigurationCard
-                    className="mb-8"
+                    className={`mb-8 ${hidePickup ? "hidden" : ""}`}
                     title="Retirada no balcão"
                     description="Permita que o cliente escolha retirar o pedido diretamente no restaurante."
                     ariaLabel="Permitir retirada no balcão"

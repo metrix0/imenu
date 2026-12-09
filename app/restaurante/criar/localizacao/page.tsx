@@ -211,6 +211,7 @@ export default function LocalizacaoPage() {
                     restaurantId={restaurantId}
                     isNew={false}
                     hideMinimumOrder
+                    hidePickup
                 />
 
                 <section className="mt-10">
