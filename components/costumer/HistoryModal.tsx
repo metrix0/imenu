@@ -303,7 +303,8 @@ export default function HistoryModal({
             open={open}
             onClose={onClose}
             title={program ? "Peça e Ganhe com Fidelidade" : "Histórico"}
-            height={0.85}
+            height={0.93}
+            className="md:!h-[85dvh]"
         >
             <div className="relative space-y-6 p-4">
                 {toast && (

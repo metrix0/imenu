@@ -600,7 +600,7 @@ export default function ItemModal({
             height={0.93}
             handle={false}
             xPadding={false}
-            className={"!max-h-[80vh] md:!mb-[11vh] 2xl:max-w-4xl"}
+            className={"md:!max-h-[80vh] md:!mb-[11vh] 2xl:max-w-4xl"}
         >
 
             <div ref={modalStart} className={"md:grid md:grid-cols-2"}>
