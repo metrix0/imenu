@@ -230,7 +230,7 @@ export default function LocalizacaoPage() {
             </div>
 
             <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4">
-                <div className="mx-auto flex max-w-2xl 2xl:max-w-3xl items-center justify-between">
+                <div className="mx-auto flex max-w-4xl 2xl:max-w-6xl items-center justify-between">
                     <button
                         onClick={() => router.push("/restaurante/criar/loja")}
                         className="cursor-pointer text-[13px] font-medium text-brand panel-accent"
