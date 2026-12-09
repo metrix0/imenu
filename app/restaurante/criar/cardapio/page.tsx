@@ -140,7 +140,7 @@ export default function CriarCardapioPage() {
                             <span className="relative mb-5 flex h-12 w-12 items-center justify-center rounded-xl panel-radius-card border panel-control-border border-white/15 bg-white/15 text-xl panel-type-xl shadow-sm panel-surface-shadow backdrop-blur-sm transition-transform duration-200 group-hover:scale-110">
                                 <PanelIcon icon={LucideSparkles} />
                             </span>
-                            <span className="relative inline-flex items-center gap-2 !text-base !leading-6 !font-bold">
+                            <span className="relative inline-flex items-center gap-2 text-lg panel-type-lg font-semibold panel-weight-medium">
                                 Scanear Cardápio com IA
                             </span>
                             <span className="relative mt-1 max-w-sm text-sm panel-type-sm leading-5 text-white/80">
@@ -170,7 +170,7 @@ export default function CriarCardapioPage() {
                             <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl panel-radius-card bg-brand/10 text-lg panel-type-lg text-brand panel-accent transition-transform duration-200 group-hover:scale-110">
                                 <PanelIcon icon={LucidePlus} />
                             </span>
-                            <span className="!text-base !leading-6 !font-bold text-gray-900 panel-text-primary">
+                            <span className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 Adicionar manualmente
                             </span>
                             <span className="mt-1 text-sm panel-type-sm leading-5 text-gray-500 panel-text-secondary">

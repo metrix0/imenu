@@ -224,7 +224,7 @@ function DisponibilidadeContent() {
 
     return (
         <div className="max-w-6xl min-[1800px]:max-w-[100rem] min-[1800px]:w-full mx-auto pb-20 px-4 sm:px-6 pt-8">
-            <div className="mb-4 px-2 sm:mb-8">
+            <div className="mb-4 sm:mb-8">
                 <PageHeader title="Horários de Funcionamento" description={<>
                             Defina quando sua loja estará aberta para receber pedidos. Trabalha só com encomendas?{" "}
                             <button
@@ -242,9 +242,9 @@ function DisponibilidadeContent() {
                  </PageHeader>
             </div>
 
-            {!preorderOnly && <Card role="region" aria-label="Horários da semana" className="sm:py-6 sm:pr-6">
-                <WeeklyScheduleClick value={availability} onChange={handleScheduleChange} />
-            </Card>}
+            {!preorderOnly && <div role="region" aria-label="Horários da semana">
+                <WeeklyScheduleClick standalone value={availability} onChange={handleScheduleChange} />
+            </div>}
             {!preorderOnly && orderSchedulingCard}
             <div id="preorder-mode" className="mt-6 scroll-mt-24">
                 <PreorderModeToggle restaurantId={restaurantId} enabled={preorderOnly} onChange={(enabled) => {
