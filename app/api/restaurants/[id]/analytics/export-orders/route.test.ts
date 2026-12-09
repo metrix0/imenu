@@ -76,12 +76,16 @@ test("defaults to a single sheet without customer columns", async () => {
     const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
     expect(files["xl/worksheets/sheet2.xml"]).toBeUndefined();
     expect(strFromU8(files["xl/worksheets/sheet1.xml"])).not.toContain("Cliente");
+    expect(strFromU8(files["xl/worksheets/sheet1.xml"])).not.toContain("Itens do pedido");
 });
 
 test("exports the selected items and customers with numeric totals and literal text", async () => {
     (query as jest.Mock)
         .mockResolvedValueOnce({ rows: [order] })
-        .mockResolvedValueOnce({ rows: [{ order_id: order.id, name: "Açaí", quantity: 2, price_cents: 2525, total_cents: 5050 }] });
+        .mockResolvedValueOnce({ rows: [
+            { order_id: order.id, name: "Açaí", quantity: 2, price_cents: 2525, total_cents: 5050 },
+            { order_id: order.id, name: "Banana", quantity: 1, price_cents: 100, total_cents: 100 },
+        ] });
 
     const response = await run("from=2026-12-01&to=2026-12-09&status=done&items=1&customer=1");
     expect(response.status).toBe(200);
@@ -98,5 +102,7 @@ test("exports the selected items and customers with numeric totals and literal t
     expect(orderSheet).toContain('t="inlineStr"><is><t xml:space="preserve">=Cliente &amp; &lt;teste&gt;');
     expect(orderSheet).toContain("0011999991234");
     expect(orderSheet).toContain("9007199254740993");
+    expect(orderSheet).toContain("Itens do pedido");
+    expect(orderSheet).toContain("2x Açaí; 1x Banana");
     expect(strFromU8(files["xl/worksheets/sheet2.xml"])).toContain("Açaí");
 });

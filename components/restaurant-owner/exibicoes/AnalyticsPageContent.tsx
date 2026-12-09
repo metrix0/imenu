@@ -26,8 +26,8 @@ export default function AnalyticsPageContent() {
                     <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Vendas e comportamento dos clientes.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 lg:justify-end">
-                    <ShortcutDatePicker value={range} onChange={setRange} />
                     <OrdersExportButton key={restaurantId} restaurantId={restaurantId} currentRange={range} />
+                    <ShortcutDatePicker value={range} onChange={setRange} />
                 </div>
             </div>
 </PageHeader>

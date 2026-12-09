@@ -29,7 +29,7 @@ export default function OrdersExportButton({ restaurantId, currentRange }: {
     const [upgradeRequired, setUpgradeRequired] = useState(false);
     const [range, setRange] = useState(currentRange);
     const [status, setStatus] = useState("all");
-    const [includeItems, setIncludeItems] = useState(false);
+    const [includeItems, setIncludeItems] = useState(true);
     const [includeCustomer, setIncludeCustomer] = useState(false);
     const [downloading, setDownloading] = useState(false);
     const [error, setError] = useState("");
@@ -38,7 +38,7 @@ export default function OrdersExportButton({ restaurantId, currentRange }: {
     const openExport = () => {
         setRange(currentRange);
         setStatus("all");
-        setIncludeItems(false);
+        setIncludeItems(true);
         setIncludeCustomer(false);
         setUpgradeRequired(false);
         setError("");
@@ -111,12 +111,12 @@ export default function OrdersExportButton({ restaurantId, currentRange }: {
                         </div>
                         <fieldset className="space-y-2">
                             <legend className="mb-2 text-xs panel-type-xs font-medium text-gray-900 panel-text-primary">Incluir na planilha</legend>
-                            <label className="flex cursor-pointer items-center gap-2.5 text-sm panel-type-sm text-gray-900 panel-text-primary">
+                            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm panel-type-sm text-gray-900 panel-text-primary">
                                 <input type="checkbox" className="size-4 accent-brand" checked={includeItems}
                                     onChange={event => { setIncludeItems(event.target.checked); setError(""); }} />
                                 Itens dos pedidos
                             </label>
-                            <label className="flex cursor-pointer items-center gap-2.5 text-sm panel-type-sm text-gray-900 panel-text-primary">
+                            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm panel-type-sm text-gray-900 panel-text-primary">
                                 <input type="checkbox" className="size-4 accent-brand" checked={includeCustomer}
                                     onChange={event => { setIncludeCustomer(event.target.checked); setError(""); }} />
                                 Nome e telefone dos clientes
@@ -126,7 +126,7 @@ export default function OrdersExportButton({ restaurantId, currentRange }: {
                     {error && <p className="text-sm panel-type-sm text-red-700" role="alert">{error}</p>}
                     <div className="flex flex-wrap justify-end gap-2">
                         <Button variant="secondary" disabled={downloading} onClick={() => setOpen(false)}>Cancelar</Button>
-                        <Button type="submit" leftIcon={<PanelIcon icon={Download} />} loading={downloading}>Baixar Excel</Button>
+                        <Button type="submit" leftIcon={<PanelIcon icon={Download} />} className="w-36 shrink-0 whitespace-nowrap" loading={downloading}>Baixar Excel</Button>
                     </div>
                 </form>
             </Modal>

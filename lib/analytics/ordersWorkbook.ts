@@ -140,6 +140,18 @@ export function buildOrdersWorkbook(orders: ExportOrder[], items: ExportOrderIte
         ]),
     };
 
+    if (items) {
+        const summaries = new Map<string, string[]>();
+        for (const item of items) {
+            if (!item.name) continue;
+            const summary = summaries.get(item.order_id) ?? [];
+            summary.push(item.quantity === null ? item.name : `${item.quantity}x ${item.name}`);
+            summaries.set(item.order_id, summary);
+        }
+        orderSheet.columns.splice(7, 0, { title: "Itens do pedido", width: 60 });
+        orders.forEach((order, index) => orderSheet.rows[index].splice(7, 0, summaries.get(order.id)?.join("; ") ?? null));
+    }
+
     if (includeCustomer) {
         orderSheet.columns.push({ title: "Cliente", width: 32 }, { title: "Telefone", width: 21 });
         orders.forEach((order, index) => orderSheet.rows[index].push(order.customer_name, order.customer_phone));
