@@ -43,10 +43,11 @@ type DeliveryRulesProps = {
     initialRules?: unknown;
     initialMinOrder?: unknown;
     hideMinimumOrder?: boolean;
+    fullWidth?: boolean;
 };
 
 const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
-    ({ restaurantId, isNew, hideMinimumOrder = false }, ref) => {
+    ({ restaurantId, isNew, hideMinimumOrder = false, fullWidth = false }, ref) => {
         const {
             deliveryRules,
             minOrder,
@@ -423,7 +424,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
         }, [editRevision, initialDataLoaded, isNew]);
 
         return (
-            <div className="max-w-2xl 2xl:max-w-3xl mx-auto">
+            <div className={fullWidth ? "w-full" : "max-w-2xl 2xl:max-w-3xl mx-auto"}>
                 {!isNew && (
                     <div className="flex justify-end text-sm panel-type-sm 2xl:text-lg font-medium">
                         <SaveStatus status={status} />
