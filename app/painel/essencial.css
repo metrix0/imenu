@@ -35,9 +35,6 @@
 .panel-essencial .panel-border-standard { border-color: var(--panel-border); }
 .panel-essencial .panel-radius-card { border-radius: var(--panel-radius); }
 .panel-essencial .panel-radius-top { border-top-left-radius: var(--panel-radius); border-top-right-radius: var(--panel-radius); }
-.panel-essencial .panel-surface-shadow:not(button):not([role="tooltip"]) {
-    box-shadow: 0 0 0 1px var(--panel-border);
-}
 .panel-essencial :where(button, a, input, select, textarea, [tabindex]):focus-visible {
     outline: 2px solid var(--panel-action);
     outline-offset: 3px;
@@ -228,10 +225,6 @@
 /* Flat cards retain a single subtle outline; contrasting surfaces replace internal order dividers. */
 .panel-essencial .panel-mobile-content [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]) {
     border-color: var(--panel-border);
-}
-.panel-essencial :is([data-panel-path="/painel/cardapio"], [data-panel-path="/painel/tempo-e-taxa"], [data-panel-path="/painel/impressora"]) div.panel-surface-shadow.panel-radius-card.bg-white.border-gray-200:not(.relative, .cursor-pointer, .cursor-move, .border-dashed, [class*="hover:border"]) {
-    border-color: var(--panel-border);
-    box-shadow: none !important;
 }
 .panel-essencial .panel-mobile-content [data-ui="card"] [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]) {
     background-color: var(--panel-card-inset);

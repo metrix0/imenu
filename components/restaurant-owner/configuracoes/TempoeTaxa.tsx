@@ -1,4 +1,5 @@
 "use client";
+import Card from "@/components/ui/Card";
 import SaveStatus from "@/components/ui/SaveStatus";
 import ChoiceCardGroup from "@/components/ui/ChoiceCardGroup";
 
@@ -351,7 +352,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                             Nomes com erros de digitação podem não ser reconhecidos no checkout.
                         </WarningBox>
 
-                        <div className="mb-8 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4 shadow-sm panel-surface-shadow sm:p-6 2xl:p-8">
+                        <Card className="mb-8 !p-4 sm:!p-6 2xl:!p-8">
                             <div className="space-y-4">
                                 {rules.map((rule) => (
                                     <div
@@ -431,7 +432,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                             >
                                 + Adicionar bairro
                             </Button>
-                        </div>
+                        </Card>
                     </div>
                 </div>
 

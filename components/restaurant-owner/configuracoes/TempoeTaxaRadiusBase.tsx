@@ -1,4 +1,5 @@
 "use client";
+import Card from "@/components/ui/Card";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { DEFAULT_DELIVERY_RANGES } from "@/lib/delivery/defaultRanges";
 
@@ -431,7 +432,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                     </div>
                 )}
 
-                <div className="p-6 bg-white 2xl:p-10 border panel-control-border border-gray-200 panel-border-standard rounded-lg panel-radius-card shadow-sm panel-surface-shadow mb-8">
+                <Card className="mb-8 !p-6 2xl:!p-10">
                     <div className="flex items-center gap-4 mb-2 2xl:mb-4 px-2">
                         <span className="w-1/3 flex items-center gap-2 text-sm panel-type-sm 2xl:text-lg font-medium text-gray-700">
                             <PanelIcon
@@ -586,9 +587,9 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                     >
                         + Adicionar Faixa
                     </Button>
-                </div>
+                </Card>
 
-                <div className="p-6 bg-white border panel-control-border border-gray-200 panel-border-standard rounded-lg panel-radius-card shadow-sm panel-surface-shadow mb-8">
+                <Card className="mb-8 !p-6">
                     <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium mb-3">
                         Pedido Mínimo
                         <Tooltip text="O valor mínimo para alguém pedir no seu restaurante.">
@@ -611,9 +612,9 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                         }
                         className="w-full"
                     />
-                </div>
+                </Card>
 
-                <div className="p-6 bg-white border panel-control-border border-gray-200 panel-border-standard rounded-lg panel-radius-card shadow-sm panel-surface-shadow mb-8">
+                <Card className="mb-8 !p-6">
                     <div className="flex items-center justify-between gap-6">
                         <div>
                             <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
@@ -634,7 +635,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                             }}
                         />
                     </div>
-                </div>
+                </Card>
             </div>
         );
     }
