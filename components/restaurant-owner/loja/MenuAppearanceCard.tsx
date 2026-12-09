@@ -1,15 +1,13 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { Check, Plus, ShoppingBag, TriangleAlert } from "lucide-react";
+import { Check, ChevronRight, Plus, Search, ShoppingBag, TriangleAlert } from "lucide-react";
+import Card from "@/components/ui/Card";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import PanelSection from "@/components/ui/PanelSection";
 import SaveStatus, { type SaveState } from "@/components/ui/SaveStatus";
-import Modal from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
-import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
 import Toast from "@/components/ui/Toast";
 import Tooltip from "@/components/ui/Tooltip";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
@@ -18,6 +16,7 @@ import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { DEFAULT_MENU_BRAND_COLOR, contrastRatio, getMenuBrandTokens, normalizeMenuBrandColor, recommendMenuBrandColor } from "@/lib/menu/brandColor";
+import { MENU_EXAMPLE_IMAGES } from "@/lib/menu/itemImages";
 import type { StoreProfilePreview } from "./StoreProfileManager";
 
 const COLORS = [
@@ -37,8 +36,13 @@ const THEMES = [
 
 type PlusAppearanceFeature = "dark_menu" | "menu_brand_color";
 
-const swatchClasses = "group shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default";
-const circleClasses = "flex size-9 shrink-0 items-center justify-center rounded-full border border-black/15 transition-transform group-hover:scale-105 group-disabled:scale-100";
+const PREVIEW_ITEMS = [
+    { category: "Pizzas", name: "Pizza de exemplo", description: "Molho de tomate e muçarela", price: "R$ 39,90", image: MENU_EXAMPLE_IMAGES.pizza },
+    { category: "Bebidas", name: "Refrigerante 350 ml", description: "Lata gelada", price: "R$ 6,00", image: MENU_EXAMPLE_IMAGES.cola },
+];
+
+const swatchClasses = "relative inline-flex shrink-0 cursor-pointer items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default";
+const circleClasses = "flex size-9 shrink-0 items-center justify-center rounded-full border border-black/15";
 
 function Swatch({ color, selected }: { color: string; selected: boolean }) {
     return (
@@ -47,32 +51,52 @@ function Swatch({ color, selected }: { color: string; selected: boolean }) {
             backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${color} 66%, white), ${color} 58%, color-mix(in srgb, ${color} 82%, black))`,
             color: contrastRatio(color, "#ffffff") >= 4.5 ? "#ffffff" : "#111827",
         }}>
-            {selected && <PanelIcon icon={Check} iconSize={18} />}
+            <PanelIcon icon={Check} iconSize={18} className={selected ? "" : "invisible"} />
         </span>
     );
 }
 
 function MenuPreview({ profile, dark, color }: { profile: StoreProfilePreview; dark: boolean; color: string }) {
     return (
-        <figure className="w-full max-w-sm md:justify-self-center">
-            <figcaption className="mb-2 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Prévia do cardápio</figcaption>
-            <div className={`${dark ? "imenu-menu-theme-dark" : ""} overflow-hidden rounded-[10px] border border-[var(--im-menu-border,#e2e5e9)] bg-[var(--im-menu-bg,#fff)] text-[var(--im-menu-text,#111827)]`}
+        <figure className="w-full max-w-60 self-center justify-self-center">
+            <figcaption className="mb-2 text-center text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Prévia do cardápio</figcaption>
+            <div className={`${dark ? "imenu-menu-theme-dark" : ""} flex min-h-[25rem] flex-col overflow-hidden rounded-[22px] border border-[var(--im-menu-border,#e2e5e9)] bg-[var(--im-menu-bg,#fff)] text-[var(--im-menu-text,#111827)]`}
                 style={getMenuBrandTokens(color, dark) as CSSProperties}>
-                <div className="relative h-16 overflow-hidden">
+                <div className="relative h-[5.375rem] shrink-0 overflow-hidden">
                     <img src={profile.bannerUrl || "/placeholders/banner.webp"} alt="" className="size-full object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
+                    <span className="absolute right-3 top-3 flex size-6 items-center justify-center rounded-full bg-black/55 text-white">
+                        <PanelIcon icon={Search} iconSize={12} aria-hidden="true" />
+                    </span>
                 </div>
-                <div className="relative mx-3 -mt-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] px-3 pb-2.5 pt-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                        {profile.logoUrl && <img src={profile.logoUrl} alt="" className="size-8 shrink-0 rounded-full border border-[var(--im-menu-border,#e5e7eb)] object-cover" />}
-                        <p className="truncate text-sm font-semibold">{profile.name.trim() || "Sua loja"}</p>
+                <div className="relative mx-3 -mt-4 flex items-center gap-2 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] p-2.5">
+                    {profile.logoUrl && <img src={profile.logoUrl} alt="" className="size-8 shrink-0 rounded-full border border-[var(--im-menu-border,#e5e7eb)] object-cover" />}
+                    <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold leading-5">{profile.name.trim() || "Sua loja"}</p>
+                        <p className="text-[10px] leading-4 text-[var(--im-menu-muted,#4b5563)]">Cardápio digital</p>
                     </div>
-                    <div aria-hidden="true" className="mt-2 flex gap-2 border-t border-[var(--im-menu-border,#e5e7eb)] pt-2">
-                        <span className="h-1.5 w-14 rounded-full bg-[var(--im-menu-action,#f14400)]" />
-                        <span className="h-1.5 w-9 rounded-full bg-[var(--im-menu-border,#e5e7eb)]" />
-                    </div>
+                    <PanelIcon icon={ChevronRight} iconSize={12} className="shrink-0 text-[var(--im-menu-subtle,#6b7280)]" aria-hidden="true" />
                 </div>
-                <div className="m-3 flex items-center justify-center gap-2 rounded-lg bg-[var(--im-menu-action,#f14400)] px-3 py-1.5 text-xs font-semibold text-white">
+                <div className="mx-3 mt-2 flex gap-3 border-b border-[var(--im-menu-border,#e5e7eb)] text-[11px] leading-4" aria-hidden="true">
+                    <span className="border-b-2 border-[var(--im-menu-action,#f14400)] px-1 py-1.5 font-semibold">Pizzas</span>
+                    <span className="px-1 py-1.5 text-[var(--im-menu-muted,#4b5563)]">Bebidas</span>
+                </div>
+                <div className="flex flex-1 flex-col justify-evenly gap-2 px-3 py-2" aria-label="Produtos de exemplo">
+                    {PREVIEW_ITEMS.map(item => (
+                        <div key={item.category}>
+                            <p className="mb-1 text-xs font-semibold leading-4">{item.category}</p>
+                            <div className="flex items-center gap-2 rounded-lg border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] p-2">
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate text-[11px] font-semibold leading-4">{item.name}</p>
+                                    <p className="truncate text-[10px] leading-4 text-[var(--im-menu-muted,#4b5563)]">{item.description}</p>
+                                    <p className="mt-0.5 text-[11px] font-semibold leading-4">{item.price}</p>
+                                </div>
+                                <img src={item.image} alt="" className="size-12 shrink-0 rounded-md object-cover" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+                <div className="mx-3 mb-3 flex items-center justify-center gap-2 rounded-lg bg-[var(--im-menu-action,#f14400)] px-3 py-2 text-[11px] font-semibold leading-4 text-white">
                     <PanelIcon icon={ShoppingBag} iconSize={14} aria-hidden="true" />
                     Ver sacola
                 </div>
@@ -93,8 +117,6 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
     const [themeStatus, setThemeStatus] = useState<SaveState>("idle");
     const [themeError, setThemeError] = useState<string | null>(null);
     const [salesFeature, setSalesFeature] = useState<PlusAppearanceFeature | null>(null);
-    const [pickerOpen, setPickerOpen] = useState(false);
-    const [draft, setDraft] = useState(color);
     const [warning, setWarning] = useState<{ chosen: string; recommended: string } | null>(null);
     const darkSelected = darkMenu && plus === true;
     const selected = plus === true ? color : DEFAULT_MENU_BRAND_COLOR;
@@ -144,7 +166,6 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
     });
 
     const customColor = COLORS.some(option => option.color === selected) ? null : selected;
-    const validDraft = /^#[0-9a-f]{6}$/i.test(draft);
     const apply = (value: string) => {
         setWarning(null);
         if (plus !== true || (value === color && save.status !== "error")) return;
@@ -166,18 +187,22 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
         if (recommended) setWarning({ chosen: next, recommended });
         else apply(next);
     };
-    const openPicker = () => {
-        if (plus === null) return;
-        if (!plus) {
-            setSalesFeature("menu_brand_color");
-            return;
-        }
-        setDraft(selected);
-        setPickerOpen(true);
+    const bindColorPicker = (input: HTMLInputElement | null) => {
+        if (!input) return;
+        // Native change commits the picker selection. Input events can fire while it is still open.
+        const commitColor = () => choose(input.value);
+        input.addEventListener("change", commitColor);
+        return () => input.removeEventListener("change", commitColor);
     };
+    const pickerLabel = customColor ? "Editar cor personalizada" : "Escolher outra cor";
+    const pickerSwatch = customColor ? <Swatch color={customColor} selected /> : (
+        <span aria-hidden="true" className={`${circleClasses} border-2 border-dashed !border-gray-400 bg-gradient-to-br from-white to-gray-100 text-gray-700`}>
+            <PanelIcon icon={Plus} />
+        </span>
+    );
 
     const palette = (
-        <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-5 pb-4 sm:gap-x-2">
             {COLORS.map(option => (
                 <button key={option.color} type="button"
                     onClick={() => choose(option.color)}
@@ -187,84 +212,73 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                     title={option.label}
                     className={swatchClasses}>
                     <Swatch color={option.color} selected={selected === option.color} />
+                    {option.color === DEFAULT_MENU_BRAND_COLOR && <span aria-hidden="true" className="absolute left-1/2 top-full -translate-x-1/2 pt-0.5 text-[10px] leading-3 text-gray-500 panel-text-secondary">Padrão</span>}
                 </button>
             ))}
-            <button type="button" className={swatchClasses} disabled={plus === null}
-                aria-label={customColor ? "Editar cor personalizada" : "Escolher outra cor"}
-                aria-pressed={Boolean(customColor)}
-                title={customColor ? "Editar cor personalizada" : "Escolher outra cor"}
-                onClick={openPicker}>
-                {customColor ? <Swatch color={customColor} selected /> : (
-                    <span aria-hidden="true" className={`${circleClasses} border-dashed border-gray-300 panel-border-standard bg-gradient-to-br from-white to-gray-100 text-gray-500 group-hover:border-brand group-hover:text-brand`}>
-                        <PanelIcon icon={Plus} />
-                    </span>
-                )}
-            </button>
+            {plus === true ? (
+                <span className={`${swatchClasses} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand`}>
+                    {pickerSwatch}
+                    <input ref={bindColorPicker} type="color" defaultValue={selected}
+                        aria-label={pickerLabel} title={pickerLabel}
+                        className="absolute inset-0 size-full cursor-pointer opacity-0"
+                        onClick={event => { event.currentTarget.value = selected; }} />
+                </span>
+            ) : (
+                <button type="button" className={swatchClasses} disabled={plus === null}
+                    aria-label={pickerLabel} title={pickerLabel}
+                    onClick={() => setSalesFeature("menu_brand_color")}>
+                    {pickerSwatch}
+                </button>
+            )}
         </div>
     );
 
     return (
         <>
             <PanelSection id="personalizar-cardapio" label="Personalize seu cardápio" hideHeading>
-                <ConfigurationCard title="Personalize seu cardápio" plus={plus ?? undefined}>
-                    <div className="mt-4 grid gap-5 md:grid-cols-2 md:items-start md:gap-6 lg:gap-8">
-                        <div className="min-w-0 space-y-4">
-                            <fieldset className="min-w-0">
-                                <legend className="mb-2 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Tema do cardápio</legend>
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                                    {THEMES.map(option => (
-                                        <Tooltip key={option.label} text={option.dark && plus === false ? "Disponível com iMenu Plus. Assine o plano para ativar o tema escuro." : ""}>
-                                            <button type="button" className={`${swatchClasses} inline-flex items-center gap-2 pr-2 text-sm panel-type-sm text-gray-700 panel-text-primary`}
-                                                aria-pressed={darkSelected === option.dark}
-                                                disabled={plus === null || themeStatus === "saving"}
-                                                onClick={() => void saveTheme(option.dark)}>
-                                                <Swatch color={option.color} selected={darkSelected === option.dark} />
-                                                {option.label}
-                                            </button>
-                                        </Tooltip>
-                                    ))}
+                <Card className="!p-3 sm:!p-4">
+                    <div className="mx-auto grid max-w-4xl items-center gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] md:gap-6 lg:gap-8">
+                        <ConfigurationCard embedded title="Personalize seu cardápio" plus={plus ?? undefined}
+                            description="Veja como o tema e a cor de destaque aparecem para seus clientes.">
+                            <div className="mt-5 space-y-5">
+                                <div className="min-w-0" role="group" aria-labelledby="menu-theme-label">
+                                    <div className="mb-2 flex items-baseline gap-x-2 sm:gap-x-3">
+                                        <span id="menu-theme-label" className="shrink-0 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Tema do cardápio</span>
+                                        <a href="https://www.imenuapp.com.br/pizzaria-la-grucia-dark" target="_blank" rel="noopener noreferrer"
+                                            className="min-w-0 text-[11px] leading-4 font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:text-xs">
+                                            Ver cardápio exemplo de tema Escuro
+                                        </a>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                        {THEMES.map(option => (
+                                            <Tooltip key={option.label} text={option.dark && plus === false ? "Disponível com iMenu Plus. Assine o plano para ativar o tema escuro." : ""}>
+                                                <button type="button" className={`${swatchClasses} inline-flex items-center gap-2 pr-2 text-sm panel-type-sm text-gray-700 panel-text-primary`}
+                                                    aria-pressed={darkSelected === option.dark}
+                                                    disabled={plus === null || themeStatus === "saving"}
+                                                    onClick={() => void saveTheme(option.dark)}>
+                                                    <Swatch color={option.color} selected={darkSelected === option.dark} />
+                                                    <span className="text-left">
+                                                        <span className="block">{option.label}</span>
+                                                        {!option.dark && <span className="block text-[10px] leading-3 text-gray-500 panel-text-secondary">Padrão</span>}
+                                                    </span>
+                                                </button>
+                                            </Tooltip>
+                                        ))}
+                                    </div>
                                 </div>
-                            </fieldset>
-                            <fieldset className="min-w-0">
-                                <legend className="mb-2 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Cor de destaque</legend>
-                                {palette}
-                            </fieldset>
-                            <div className="space-y-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                <p>O tema claro (branco) e o destaque laranja são o padrão.</p>
-                                <a href="https://www.imenuapp.com.br/pizzaria-la-grucia-dark" target="_blank" rel="noopener noreferrer"
-                                    className="inline-block font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                                    Ver exemplo de tema escuro
-                                </a>
+                                <fieldset className="min-w-0">
+                                    <legend className="mb-2 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Cor de destaque</legend>
+                                    {palette}
+                                </fieldset>
                             </div>
-                        </div>
+                        </ConfigurationCard>
                         <MenuPreview profile={profile} dark={darkSelected} color={selected} />
                     </div>
-                </ConfigurationCard>
+                </Card>
             </PanelSection>
             <SaveStatus status={themeStatus} />
             <SaveStatus status={save.status} />
             {themeError && <Toast message={themeError} type="error" onClose={() => setThemeError(null)} />}
-            <Modal open={pickerOpen} onClose={() => setPickerOpen(false)} height={320} className="max-w-sm">
-                <div className="space-y-4 p-4 sm:p-6">
-                    <h3 className="text-lg panel-type-lg font-bold text-gray-900 panel-text-primary">Cor personalizada</h3>
-                    <div className="flex items-end gap-3">
-                        <label className="flex shrink-0 flex-col gap-2 text-sm font-medium text-gray-900 panel-text-primary">
-                            Cor
-                            <input type="color" value={validDraft ? draft : selected}
-                                onChange={event => setDraft(event.target.value)}
-                                className="h-11 w-16 cursor-pointer rounded-lg border border-gray-200 bg-white p-1"
-                                aria-label="Selecionar cor personalizada" />
-                        </label>
-                        <div className="min-w-0 flex-1">
-                            <Input label="HEX" value={draft} onChange={event => setDraft(event.target.value)} maxLength={7} spellCheck={false} aria-invalid={!validDraft} />
-                        </div>
-                    </div>
-                    <div className="flex justify-end gap-2">
-                        <Button variant="secondary" onClick={() => setPickerOpen(false)}>Cancelar</Button>
-                        <Button disabled={!validDraft} onClick={() => { setPickerOpen(false); choose(draft); }}>Usar cor</Button>
-                    </div>
-                </div>
-            </Modal>
             <ConfirmModal
                 open={warning !== null}
                 onClose={() => setWarning(null)}
