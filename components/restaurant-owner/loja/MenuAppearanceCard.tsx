@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { PanelStoreOpenContext } from "@/app/painel/PanelLayoutBase";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { Check, ChevronRight, Plus, Search, ShoppingBag, TriangleAlert } from "lucide-react";
@@ -58,7 +59,9 @@ function Swatch({ color, selected }: { color: string; selected: boolean }) {
     );
 }
 
-function MenuPreview({ profile, dark, color }: { profile: StoreProfilePreview; dark: boolean; color: string }) {
+function MenuPreview({ profile, dark, color, restaurantId }: { profile: StoreProfilePreview; dark: boolean; color: string; restaurantId: string }) {
+    const status = useContext(PanelStoreOpenContext);
+    const isOpen = status?.restaurantId === restaurantId ? status.isOpen : null;
     return (
         <figure className="w-full max-w-60 self-center justify-self-center">
             <figcaption className="mb-2 text-center text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Prévia do cardápio</figcaption>
@@ -75,7 +78,9 @@ function MenuPreview({ profile, dark, color }: { profile: StoreProfilePreview; d
                     {profile.logoUrl && <img src={profile.logoUrl} alt="" className="size-8 shrink-0 rounded-full border border-[var(--im-menu-border,#e5e7eb)] object-cover" />}
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold leading-5">{profile.name.trim() || "Sua loja"}</p>
-                        <p className="text-[10px] leading-4 text-[var(--im-menu-muted,#4b5563)]">Cardápio digital</p>
+                        <p className={`min-h-4 text-[10px] font-medium leading-4 ${isOpen ? "text-[var(--im-menu-success-text,#15803d)]" : "text-[var(--im-menu-error-text,#b91c1c)]"}`}>
+                            {isOpen === null ? null : isOpen ? "Aberto" : "Fechado"}
+                        </p>
                     </div>
                     <PanelIcon icon={ChevronRight} iconSize={12} className="shrink-0 text-[var(--im-menu-subtle,#6b7280)]" aria-hidden="true" />
                 </div>
@@ -345,7 +350,7 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                                 </fieldset>
                             </div>
                         </ConfigurationCard>
-                        <MenuPreview profile={profile} dark={darkSelected} color={selected} />
+                        <MenuPreview profile={profile} dark={darkSelected} color={selected} restaurantId={restaurantId} />
                     </div>
                 </Card>
             </PanelSection>

@@ -2,7 +2,7 @@
 
 import PanelNavigation, { type PanelMenuItem } from "@/components/common/PanelNavigation";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
@@ -22,6 +22,8 @@ import { capturePanelDashboardViewed, capturePosthogLightweight } from "@/lib/ap
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, releasePanelHours, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
 import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, DoorClosed as LucideDoorClosed, Power as LucidePower, CircleHelp as LucideCircleHelp, CirclePause as LucideCirclePause } from "lucide-react";
+
+export const PanelStoreOpenContext = createContext<{ restaurantId: string; isOpen: boolean } | null>(null);
 
 type ScreenWakeLockSentinel = {
     release: () => Promise<void>;
@@ -651,7 +653,9 @@ export default function PainelLayout({
                         floatingClassName={pathname?.startsWith("/painel/assistente-ia") ? "hidden md:flex" : ""} />
                 }
             >
-                {children}
+                <PanelStoreOpenContext.Provider value={storeHoursKnown && targetRestaurantId ? { restaurantId: targetRestaurantId, isOpen: storeStatus === "open" } : null}>
+                    {children}
+                </PanelStoreOpenContext.Provider>
             </PanelNavigation>
         </OrderSoundProvider>
     );
