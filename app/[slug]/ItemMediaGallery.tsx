@@ -143,8 +143,8 @@ export default function ItemMediaGallery({ name, image, media = [] }: {
             {[-1, 1].map(direction => {
                 const label = direction === -1 ? "Mídia anterior" : "Próxima mídia";
                 return (
-                    <button type="button" key={direction} aria-label={label} disabled={!slides[active + direction]} className={`absolute top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full disabled:invisible ${direction === -1 ? "left-3" : "right-3"}`} onClick={() => goTo(active + direction)}>
-                        <span className="pointer-events-none flex h-7 w-7 items-center justify-center rounded-full bg-white/85 text-xs text-[#1d1d1d] shadow-sm">
+                    <button type="button" key={direction} aria-label={label} disabled={!slides[active + direction]} className={`absolute top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full disabled:pointer-events-none ${direction === -1 ? "left-3" : "right-3"}`} onClick={() => goTo(active + direction)}>
+                        <span className={`pointer-events-none flex h-7 w-7 items-center justify-center text-base text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out ${slides[active + direction] ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}>
                             <FontAwesomeIcon icon={direction === -1 ? icons.faChevronLeft : faChevronRight} />
                         </span>
                     </button>
