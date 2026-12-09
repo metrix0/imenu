@@ -6,6 +6,7 @@ import IaPlusSalesModal, { IaPlusSalesHero, IaPlusSalesBenefits } from "@/compon
 import { IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import { ArrowRight } from "lucide-react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
+import CreationFooter from "@/components/restaurant-owner/configuracoes/CreationFooter";
 import Button from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Loader from "@/components/ui/Loader";
@@ -143,7 +144,7 @@ export default function OnboardingPlusPage() {
                 <IaPlusSalesBenefits />
             </section>
         ) : <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">Você já pode continuar para o painel e testar seu cardápio.</p>}
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4">
+        <CreationFooter>
             <div className="mx-auto flex max-w-6xl items-center justify-between">
                 <button type="button" onClick={back} disabled={saving} className="cursor-pointer text-[13px] font-medium text-brand panel-accent disabled:opacity-50">Voltar</button>
                 <div className="flex items-center gap-3">
@@ -151,7 +152,7 @@ export default function OnboardingPlusPage() {
                     <Button onClick={() => void continueToPanel("continue")} loading={finishing === "continue" || finishing === "paid"} disabled={saving || !restaurant} className="px-8">Continuar</Button>
                 </div>
             </div>
-        </div>
+        </CreationFooter>
         {restaurant && <IaPlusSalesModal open={checkout} checkout source="onboarding" restaurantId={restaurant.id} onClose={() => setCheckout(false)} onPaid={() => continueToPanel("paid")} />}
         {error && <Toast message={error} type="error" onClose={() => setError("")} />}
     </main>;

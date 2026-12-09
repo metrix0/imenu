@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import CreationFooter from "@/components/restaurant-owner/configuracoes/CreationFooter";
 import Button from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Toast from "@/components/ui/Toast";
@@ -212,7 +213,7 @@ export default function CriarCardapioPage() {
                 </div>
             </div>
 
-            <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4">
+            <CreationFooter>
                 <div className="mx-auto flex max-w-4xl 2xl:max-w-6xl items-center justify-between">
                     <button
                         onClick={() => router.back()}
@@ -238,7 +239,7 @@ export default function CriarCardapioPage() {
                         </Button>
                     </div>
                 </div>
-            </div>
+            </CreationFooter>
 
             <ManageCategoryModal
                 isOpen={catOpen}

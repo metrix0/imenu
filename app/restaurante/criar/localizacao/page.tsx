@@ -8,6 +8,7 @@ import DeliveryRules, {
     DeliveryRulesRef,
 } from "@/components/restaurant-owner/configuracoes/TempoeTaxa";
 import RestaurantAddressCard from "@/components/restaurant-owner/configuracoes/RestaurantAddressCard";
+import CreationFooter from "@/components/restaurant-owner/configuracoes/CreationFooter";
 import Button from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Loader from "@/components/ui/Loader";
@@ -229,7 +230,7 @@ export default function LocalizacaoPage() {
                 </section>
             </div>
 
-            <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4">
+            <CreationFooter>
                 <div className="mx-auto flex max-w-4xl 2xl:max-w-6xl items-center justify-between">
                     <button
                         onClick={() => router.push("/restaurante/criar/loja")}
@@ -266,7 +267,7 @@ export default function LocalizacaoPage() {
                         </Tooltip>
                     </div>
                 </div>
-            </div>
+            </CreationFooter>
 
             {toast && (
                 <Toast

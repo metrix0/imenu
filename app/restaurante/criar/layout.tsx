@@ -1,5 +1,6 @@
 "use client";
 
+import { CreationFooterHost } from "@/components/restaurant-owner/configuracoes/CreationFooter";
 import CreationStepper from "@/components/restaurant-owner/configuracoes/CreationStepper";
 import Loader from "@/components/ui/Loader";
 import PanelAppearance from "@/components/ui/PanelAppearance";
@@ -79,12 +80,14 @@ export default function CreationLayout({
 
                 {!isConfirmationPage && <CreationStepper />}
 
-                <div
-                    className="creation-mobile-content min-w-0 flex-1"
-                    data-creation-path={pathname || "/restaurante/criar"}
-                >
-                    {children}
-                </div>
+                <CreationFooterHost>
+                    <div
+                        className="creation-mobile-content min-w-0 flex-1"
+                        data-creation-path={pathname || "/restaurante/criar"}
+                    >
+                        {children}
+                    </div>
+                </CreationFooterHost>
             </div>
         </PanelAppearance>
     );
