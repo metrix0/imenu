@@ -92,25 +92,23 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
         } catch (cause) { setError(cause instanceof Error ? cause.message : "Falha ao solicitar o entregador."); }
         finally { setRetrying(""); }
     }
-    return <Card className="mb-6 space-y-6 !p-5 sm:!p-7">
-        <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Delivery e Parceiros</h2>
+    return <Card className="mb-6 space-y-6 !p-3 sm:!p-4">
+        <ConfigurationCard embedded title="Delivery e Parceiros" />
         {error && <div role="alert" className="space-y-2 text-sm panel-type-sm text-red-600"><p>{error}</p>{!config && <Button variant="secondary" onClick={() => setLoadVersion(value => value + 1)}>Tentar novamente</Button>}</div>}
         {!config && !error && <div className="py-6" role="status" aria-label="Carregando"><ListLoader lines={3} /></div>}
         {config && <>
-            <section aria-labelledby="ifood-title">
-                <div className="flex flex-col items-start gap-3 sm:flex-row sm:gap-4">
-                    <div className="flex min-h-12 min-w-0 flex-1 items-start gap-3 sm:gap-4">
-                        <Image src="/logos/ifood.svg" alt="" width={36} height={36} className="mt-0.5 h-9 w-9 shrink-0 object-contain" />
-                        <div className="min-w-0 flex-1">
-                            <span id="ifood-title" className="block text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">iFood</span>
-                            <span className="mt-1 block text-sm panel-type-sm text-gray-500 panel-text-secondary">Receba pedidos do iFood nos painéis do iMenu, com impressão automática quando habilitada.</span>
-                        </div>
-                    </div>
-                    <div className="flex h-9 shrink-0 items-center self-end sm:self-auto">
-                        <Badge variant="neutral">{ifoodLabel}</Badge>
-                    </div>
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:gap-4">
+                <ConfigurationCard
+                    embedded
+                    className="min-w-0 flex-1"
+                    title="iFood"
+                    description="Receba pedidos do iFood nos painéis do iMenu, com impressão automática quando habilitada."
+                    icon={<Image src="/logos/ifood.svg" alt="" width={36} height={36} className="h-9 w-9 object-contain" />}
+                />
+                <div className="flex h-9 shrink-0 items-center self-end sm:self-auto">
+                    <Badge variant="neutral">{ifoodLabel}</Badge>
                 </div>
-            </section>
+            </div>
             <ConfigurationCard
                 embedded
                 collapse={{}}

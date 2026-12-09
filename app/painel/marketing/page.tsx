@@ -18,7 +18,7 @@ import DataTable from "@/components/ui/DataTable";
 import Pagination from "@/components/ui/Pagination";
 import Badge from "@/components/ui/Badge";
 import Dropdown from "@/components/ui/Dropdown";
-import Switch from "@/components/ui/Switch";
+import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { PageLoader } from "@/components/ui/Loader";
 import Button from "@/components/ui/Button";
@@ -257,22 +257,15 @@ export default function MarketingPage() {
             {cardOrder.map((kind) => {
               const rule = settings[kind];
               return (
-                <Card key={kind} className="space-y-5">
-                  <div className="flex items-start justify-between gap-5">
-                    <div>
-                      <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium">
-                        {AUTOMATION_LABELS[kind]}
-                      </h2>
-                      <p className="mt-1 max-w-2xl text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                        {descriptions[kind](rule.days)}
-                      </p>
-                    </div>
-                    <Switch
-                      aria-label={`Ativar ${AUTOMATION_LABELS[kind]}`}
-                      checked={rule.enabled}
-                      onClick={() => update(kind, { enabled: !rule.enabled })}
-                    />
-                  </div>
+                <ConfigurationCard
+                  key={kind}
+                  className="space-y-5"
+                  title={AUTOMATION_LABELS[kind]}
+                  description={descriptions[kind](rule.days)}
+                  ariaLabel={`Ativar ${AUTOMATION_LABELS[kind]}`}
+                  checked={rule.enabled}
+                  onChange={(enabled) => update(kind, { enabled })}
+                >
                   <div className="grid gap-5 lg:grid-cols-2">
                     <div className="min-w-0">
                       <p className="mb-2 text-sm panel-type-sm font-medium text-gray-700">Mensagem</p>
@@ -334,7 +327,7 @@ export default function MarketingPage() {
                     <span>Intervalo por cliente: {rule.cooldownDays} dias</span>
                     {kind === "reactivation" ? <span>Dias sem fazer pedidos: {rule.days}</span> : null}
                   </div>
-                </Card>
+                </ConfigurationCard>
               );
             })}
           </div>
@@ -344,15 +337,12 @@ export default function MarketingPage() {
             recuperação do carrinho. Responder SAIR cancela os próximos envios.
             As respostas usam menus e ações definidas.
           </p>
-          <Card className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Limite diário de mensagens</h2>
-              <Badge variant="notRecommended">Não recomendado</Badge>
-            </div>
-            <p className="max-w-3xl text-sm panel-type-sm leading-relaxed text-gray-600 panel-text-secondary">
-              As três automações compartilham este limite diário por restaurante.
-              Aumentar o limite pode elevar o risco de restrições ou bloqueio do número pelo WhatsApp.
-            </p>
+          <ConfigurationCard
+            className="space-y-4"
+            title="Limite diário de mensagens"
+            titleBadge={<Badge variant="notRecommended">Não recomendado</Badge>}
+            description="As três automações compartilham este limite diário por restaurante. Aumentar o limite pode elevar o risco de restrições ou bloqueio do número pelo WhatsApp."
+          >
             <div className="max-w-xs">
               <Input
                 label="Máximo total de mensagens por dia"
@@ -378,7 +368,7 @@ export default function MarketingPage() {
                 }}
               />
             </div>
-          </Card>
+          </ConfigurationCard>
         </>
       ) : null}
       </div>

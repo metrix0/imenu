@@ -48,7 +48,6 @@ export default function ConfigurationCard({
     const titleText = <span id={titleId} role={compact ? undefined : "heading"} aria-level={compact ? undefined : 3}
         className={compact ? "!text-[14px] !leading-[20px] font-medium text-gray-900 panel-text-primary" : "!text-[16px] !leading-[24px] !font-bold text-gray-900 panel-text-primary"}>{mobileTitle ? <><span className="sm:hidden">{mobileTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</span>;
     const heading = <>
-        {icon && <span className={`mt-0.5 flex shrink-0 items-center justify-center ${compact ? checked ? "text-brand panel-accent" : "text-gray-500 panel-text-secondary" : ""}`}>{icon}</span>}
         <span className="min-w-0 flex-1">
             <span className={plus !== undefined ? `block sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1 ${spaceWrappedPlusBadge ? "max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1" : ""}` : "flex flex-wrap items-center gap-x-2 gap-y-1"}>
                 {titleText}
@@ -68,21 +67,24 @@ export default function ConfigurationCard({
     const hasInlineContent = inlineContent !== undefined;
     const headerContent = <>
         <div className={`flex min-w-0 justify-between gap-2 sm:gap-3 ${compact ? "items-center" : "items-start"} ${hasInlineContent ? "min-h-9" : ""}`}>
-            <div className="min-w-0 flex-1">
-                {collapse ? <button {...disclosure.triggerProps} disabled={collapse.disabled}
-                    aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
-                    className="flex w-full min-w-0 cursor-pointer items-start gap-2 text-left disabled:cursor-default">{heading}</button>
-                    : <div className="flex min-w-0 items-start gap-2">{heading}</div>}
-                {groupMobileBadges && <div className="mt-px flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
-                    <Badge variant={plus ? "success" : "orange"} icon={plus ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)} className="whitespace-nowrap">{plus ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>
-                    <span className={showConfigurationStatus ? "" : "invisible"} aria-hidden={!showConfigurationStatus}>
-                        <span className="grid justify-items-start">
-                            <Badge aria-hidden="true" variant="warning" className="invisible col-start-1 row-start-1">Não configurado</Badge>
-                            <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Ativo" : "Não configurado"}</Badge>
+            <div className="flex min-w-0 flex-1 items-start gap-2">
+                {icon && <span className={`mt-0.5 flex shrink-0 items-center justify-center ${compact ? checked ? "text-brand panel-accent" : "text-gray-500 panel-text-secondary" : ""}`}>{icon}</span>}
+                <div className="min-w-0 flex-1">
+                    {collapse ? <button {...disclosure.triggerProps} disabled={collapse.disabled}
+                        aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
+                        className="flex w-full min-w-0 cursor-pointer items-start gap-2 text-left disabled:cursor-default">{heading}</button>
+                        : <div className="flex min-w-0 items-start gap-2">{heading}</div>}
+                    {groupMobileBadges && <div className="mt-px flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
+                        <Badge variant={plus ? "success" : "orange"} icon={plus ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)} className="whitespace-nowrap">{plus ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>
+                        <span className={showConfigurationStatus ? "" : "invisible"} aria-hidden={!showConfigurationStatus}>
+                            <span className="grid justify-items-start">
+                                <Badge aria-hidden="true" variant="warning" className="invisible col-start-1 row-start-1">Não configurado</Badge>
+                                <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Ativo" : "Não configurado"}</Badge>
+                            </span>
                         </span>
-                    </span>
-                </div>}
-                {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 !text-[12px] !leading-[18px]" : "mt-1 !text-[14px] !leading-[20px]"} text-gray-500 panel-text-secondary`}>{description}</div>}
+                    </div>}
+                    {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 !text-[12px] !leading-[18px]" : "mt-1 !text-[14px] !leading-[20px]"} text-gray-500 panel-text-secondary`}>{description}</div>}
+                </div>
             </div>
             {(toggle || collapse || configured !== undefined) && (
                 <div className={collapse ? "flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3" : "flex shrink-0 items-center gap-2 sm:gap-3"}>
