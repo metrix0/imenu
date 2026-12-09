@@ -19,8 +19,9 @@ const IFOOD_RELEASE_AT = Date.parse("2027-01-05T00:00:00-03:00");
 
 function ifoodReleaseLabel(now = Date.now()) {
     const days = Math.ceil((IFOOD_RELEASE_AT - now) / 86_400_000);
-    if (days > 0) return `Liberada em ${days} ${days === 1 ? "dia" : "dias"}`;
-    return days === 0 ? "Liberação prevista para hoje" : "Por vir";
+    if (days > 1) return `Liberada em ${days} dias`;
+    if (days === 1) return "Liberação prevista para amanhã";
+    return "Liberação prevista para hoje";
 }
 
 type Failure = { order_id: string; display_id: string; state: string; error: string | null };
