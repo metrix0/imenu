@@ -851,7 +851,7 @@ function ScanModal({
                             setAccess(value);
                         }).catch(error => setAccessError(error instanceof Error ? error.message : String(error)))}>Tentar novamente</Button>
                     </div>}
-                    {access?.allowed && <h2 className="mb-4 pr-10 text-xl panel-type-xl font-semibold panel-weight-medium">Importar cardápio</h2>}
+                    {access?.allowed && <h2 className="mb-4 pr-10 text-xl panel-type-xl font-semibold panel-weight-medium">Scanear Cardápio</h2>}
                     {access?.allowed && !scanResult && (
                         <div className="space-y-4">
                             {showLinkField ? (
@@ -1001,7 +1001,7 @@ function ScanModal({
                                     </Button>
                                     {uploads.length === 0 && (
                                         <Button variant="secondary" onClick={() => setShowLinkField(true)} leftIcon={<PanelIcon icon={LucideLink} />}>
-                                            Importar por link
+                                            Importar por um link
                                         </Button>
                                     )}
                                 </div>
