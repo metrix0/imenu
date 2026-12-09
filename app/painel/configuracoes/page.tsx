@@ -86,14 +86,14 @@ function SettingsShortcut({ icon, title, description, action, onClick }: {
                     <PanelIcon icon={icon} />
                 </span>
                 <span className="min-w-0 flex-1">
-                    <span className="block font-medium text-gray-900 panel-text-primary">
+                    <span className="block font-bold text-gray-900 panel-text-primary">
                         {title}
                     </span>
                     <span className="mt-0.5 block text-sm panel-type-sm text-gray-500 panel-text-secondary">
                         {description}
                     </span>
                 </span>
-                <span className="flex shrink-0 items-center gap-2 text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary transition-colors group-hover:text-gray-900">
+                <span className="flex shrink-0 items-center gap-2 text-sm panel-type-sm font-medium text-[var(--panel-action,#d93d00)] transition-colors group-hover:text-[var(--panel-action-hover,#c43700)]">
                     <span className="hidden sm:inline">{action}</span>
                     <PanelIcon icon={LucideChevronRight} />
                 </span>
