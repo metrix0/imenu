@@ -60,14 +60,16 @@ export default function AllowedPaymentMethods({
 
     return (
         <Card className={`w-full ${className}`}>
-            <h2 className="mb-2 text-xl panel-type-xl font-semibold panel-weight-medium">
-                Formas de pagamento para clientes
-            </h2>
-            <p className="mb-5 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                Escolha quais formas aparecem para o cliente no checkout.{" "}
-                <strong>Pix (Online) tem taxa de processamento de 0,99%</strong>{" "}
-                sobre o valor pago e os repasses são processados diariamente às 12:00.
-            </p>
+            <ConfigurationCard
+                embedded
+                className="mb-5"
+                title="Formas de pagamento para clientes"
+                description={<>
+                    Escolha quais formas aparecem para o cliente no checkout.{" "}
+                    <strong>Pix (Online) tem taxa de processamento de 0,99%</strong>{" "}
+                    sobre o valor pago e os repasses são processados diariamente às 12:00.
+                </>}
+            />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {PAYMENT_OPTIONS.map((option) => {
