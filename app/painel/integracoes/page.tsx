@@ -258,14 +258,14 @@ function IntegracoesContent() {
                             className={`px-3 py-3 sm:px-4 ${index > 0 ? "border-t border-gray-200 panel-border-standard pt-6" : ""}`}
                             title={title}
                             description={description}
-                            icon={<Image src={logo} alt="" width={36} height={36} className="h-9 w-9 object-contain" />}
+                            icon={<Image src={logo} alt="" width={36} height={36} className="mr-1 h-9 w-9 object-contain sm:mr-2" />}
                             configured={configured}
                             checked={active}
                             disabled={!restaurantId}
                             ariaLabel={`Ativar ${title}`}
                             onChange={checked => changeTracking({ [enabled]: checked })}
                         >
-                            <div className={isMeta ? "space-y-2" : "space-y-1"}>
+                            <div className="space-y-2">
                                 <Input
                                     label={label}
                                     placeholder={placeholder}
@@ -281,7 +281,7 @@ function IntegracoesContent() {
                             {isMeta && (
                                 <div className="space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                     <p>O Pixel registra eventos no navegador. Com a API de Conversões configurada, o iMenu também envia eventos pelo servidor. Quando um evento é enviado pelos dois canais, o mesmo ID ajuda a Meta a contar uma única vez.</p>
-                                    <CollapsibleSection title="Eventos enviados pela API de Conversões" chevronSize="md" inlineChevron>
+                                    <CollapsibleSection title="Eventos enviados pela API de Conversões" chevronSize="md" inlineChevron compactHeader>
                                         <dl className="space-y-2">
                                             {META_CAPI_EVENTS.map(([event, when]) => (
                                                 <div key={event} className="grid gap-0.5 sm:grid-cols-[9rem_1fr] sm:gap-3">

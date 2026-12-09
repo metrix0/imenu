@@ -103,7 +103,7 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
                     className="min-w-0 flex-1"
                     title="iFood"
                     description="Receba pedidos do iFood nos painéis do iMenu, com impressão automática quando habilitada."
-                    icon={<Image src="/logos/ifood.svg" alt="" width={36} height={36} className="h-9 w-9 object-contain" />}
+                    icon={<Image src="/logos/ifood.svg" alt="" width={36} height={36} className="mr-1 h-9 w-9 object-contain sm:mr-2" />}
                 />
                 <div className="flex h-9 shrink-0 items-center self-end sm:self-auto">
                     <Badge variant="neutral">{ifoodLabel}</Badge>
@@ -115,7 +115,7 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
                 className="border-t border-gray-200 panel-border-standard px-3 pb-3 pt-6 sm:px-4"
                 title="Machine (Chama Delivery)"
                 description="Solicite um entregador automaticamente ao aceitar pedidos de entrega."
-                icon={<Image src="/logos/machine.svg" alt="" width={36} height={36} className="h-9 w-9 object-contain" />}
+                icon={<Image src="/logos/machine.svg" alt="" width={36} height={36} className="mr-1 h-9 w-9 object-contain sm:mr-2" />}
                 configured={complete.machine}
                 ariaLabel="Ativar integração Machine"
                 checked={config.machine.enabled}
