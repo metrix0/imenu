@@ -143,15 +143,17 @@ export default function ItemMediaGallery({ name, image, media = [] }: {
             {[-1, 1].map(direction => {
                 const label = direction === -1 ? "Mídia anterior" : "Próxima mídia";
                 return (
-                    <button type="button" key={direction} aria-label={label} disabled={!slides[active + direction]} className={`absolute top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-sm text-white disabled:invisible ${direction === -1 ? "left-4" : "right-4"}`} onClick={() => goTo(active + direction)}>
-                        <FontAwesomeIcon icon={direction === -1 ? icons.faChevronLeft : faChevronRight} />
+                    <button type="button" key={direction} aria-label={label} disabled={!slides[active + direction]} className={`absolute top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full disabled:pointer-events-none ${direction === -1 ? "left-3" : "right-3"}`} onClick={() => goTo(active + direction)}>
+                        <span className={`pointer-events-none flex h-7 w-7 items-center justify-center text-base text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.4)] motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out ${slides[active + direction] ? "opacity-100 scale-100" : "opacity-0 scale-75"}`}>
+                            <FontAwesomeIcon icon={direction === -1 ? icons.faChevronLeft : faChevronRight} />
+                        </span>
                     </button>
                 );
             })}
-            <div className="absolute right-4 bottom-4 flex items-center rounded-full bg-black/50 px-1 text-white">
+            <div className="absolute right-4 bottom-4 flex items-center px-1">
                 {slides.map((slide, index) => (
                     <button key={index} type="button" aria-label={slide.type === "video" ? "Ver vídeo" : `Ver foto ${index - firstPhotoIndex + 1}`} aria-current={active === index} className="grid h-7 w-5 cursor-pointer place-items-center" onClick={() => goTo(index)}>
-                        <span className={`h-1.5 w-1.5 rounded-full bg-white ${active === index ? "" : "opacity-50"}`} />
+                        <span className={`h-1.5 w-1.5 rounded-full shadow-[0_0_2px_1px_rgba(0,0,0,0.65)] ${active === index ? "bg-white" : "bg-white/60"}`} />
                     </button>
                 ))}
             </div>

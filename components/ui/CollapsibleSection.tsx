@@ -89,6 +89,7 @@ type CollapsibleSectionProps = {
     footer?: ReactNode;
     chevronSize?: ChevronSize;
     inlineChevron?: boolean;
+    compactHeader?: boolean;
     className?: string;
     defaultOpen?: boolean;
     open?: boolean;
@@ -113,6 +114,7 @@ export default function CollapsibleSection({
     footer,
     chevronSize,
     inlineChevron = false,
+    compactHeader = false,
     className = "",
     defaultOpen = false,
     open,
@@ -137,7 +139,7 @@ export default function CollapsibleSection({
                     {...triggerProps}
                     aria-labelledby={titleId}
                     aria-describedby={description ? descriptionId : undefined}
-                    className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-start gap-3 text-left sm:gap-4"
+                    className={`flex min-w-0 flex-1 cursor-pointer gap-3 text-left sm:gap-4 ${compactHeader ? "min-h-8 items-center" : "min-h-12 items-start"}`}
                 >
                     {icon && (
                         <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center" aria-hidden="true">
@@ -188,7 +190,7 @@ export default function CollapsibleSection({
                 )}
             </div>
             <CollapsibleContent id={contentId} expanded={expanded}>
-                <div className={`space-y-4 pt-4 ${icon ? "sm:pl-[52px]" : ""}`}>{children}</div>
+                <div className={`space-y-4 ${compactHeader ? "pt-2" : "pt-4"} ${icon ? "sm:pl-[52px]" : ""}`}>{children}</div>
             </CollapsibleContent>
             {footer}
         </section>

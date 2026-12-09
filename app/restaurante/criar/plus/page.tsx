@@ -6,7 +6,9 @@ import IaPlusSalesModal, { IaPlusSalesHero, IaPlusSalesBenefits } from "@/compon
 import { IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import { ArrowRight } from "lucide-react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
+import CreationFooter from "@/components/restaurant-owner/configuracoes/CreationFooter";
 import Button from "@/components/ui/Button";
+import { PageHeader } from "@/components/ui/SaveStatus";
 import Loader from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -121,10 +123,10 @@ export default function OnboardingPlusPage() {
     if (loading) return <main className="flex min-h-[50vh] items-center justify-center"><Loader /></main>;
 
     return <main ref={exposureRef} className="mx-auto w-full max-w-6xl px-4 pb-32 pt-3 sm:px-6 sm:pt-5">
-        <header className="mb-4 max-[360px]:mb-2 sm:mb-5">
+        <div className="mb-4 max-[360px]:mb-2 sm:mb-5">
             <p className="mb-1 text-xs panel-type-xs font-medium uppercase tracking-[0.12em] text-brand panel-accent">iMenu Plus · Opcional</p>
-            <h1 className="text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary max-[360px]:!text-xl max-[360px]:!leading-6">Seu cardápio está pronto!</h1>
-        </header>
+            <PageHeader title="Seu cardápio está pronto!" />
+        </div>
         {eligible && restaurant ? (
             <section className="overflow-hidden rounded-[10px] border border-[#f3d7c7] bg-white motion-safe:animate-[fadeUp_0.4s_ease-out]">
                 <IaPlusSalesHero compact shortHeadline action={
@@ -142,15 +144,15 @@ export default function OnboardingPlusPage() {
                 <IaPlusSalesBenefits />
             </section>
         ) : <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">Você já pode continuar para o painel e testar seu cardápio.</p>}
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-            <div className="mx-auto flex max-w-4xl items-center justify-between">
+        <CreationFooter>
+            <div className="mx-auto flex max-w-6xl items-center justify-between">
                 <button type="button" onClick={back} disabled={saving} className="cursor-pointer text-[13px] font-medium text-brand panel-accent disabled:opacity-50">Voltar</button>
                 <div className="flex items-center gap-3">
                     <button type="button" onClick={() => void continueToPanel("skip")} disabled={saving || !restaurant} className="cursor-pointer text-[13px] font-medium text-gray-500 panel-text-secondary transition-colors hover:text-brand disabled:cursor-not-allowed disabled:opacity-50">{finishing === "skip" ? "Pulando..." : "Pular"}</button>
                     <Button onClick={() => void continueToPanel("continue")} loading={finishing === "continue" || finishing === "paid"} disabled={saving || !restaurant} className="px-8">Continuar</Button>
                 </div>
             </div>
-        </div>
+        </CreationFooter>
         {restaurant && <IaPlusSalesModal open={checkout} checkout source="onboarding" restaurantId={restaurant.id} onClose={() => setCheckout(false)} onPaid={() => continueToPanel("paid")} />}
         {error && <Toast message={error} type="error" onClose={() => setError("")} />}
     </main>;

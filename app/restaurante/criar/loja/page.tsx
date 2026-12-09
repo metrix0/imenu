@@ -8,7 +8,9 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import StoreSettings, {
     type StoreSettingsRestaurant,
 } from "@/components/restaurant-owner/loja/StoreSettings";
+import CreationFooter from "@/components/restaurant-owner/configuracoes/CreationFooter";
 import Button from "@/components/ui/Button";
+import { PageHeader } from "@/components/ui/SaveStatus";
 import Input from "@/components/ui/Input";
 import Loader from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
@@ -225,18 +227,13 @@ export default function LojaPage() {
     if (!restaurant) return null;
 
     return (
-        <main className="flex min-h-screen flex-col items-center bg-white px-4 pb-32 pt-4 sm:px-6">
-            <div className="mt-4 w-full max-w-4xl">
-                <div className="mb-8 text-center sm:text-left">
+        <main className="flex flex-col items-center px-4 pb-32 pt-4 sm:px-6">
+            <div className="mt-4 w-full max-w-4xl 2xl:max-w-6xl">
+                <div className="mb-8">
                     <p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">
                         Etapa 3/4
                     </p>
-                    <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                        Defina sua Loja
-                    </h1>
-                    <p className="mt-1 text-gray-500 panel-text-secondary">
-                        Defina como sua loja aparece e as formas de pagamento.
-                    </p>
+                    <PageHeader title="Defina sua Loja" description="Defina como sua loja aparece e as formas de pagamento." />
                 </div>
 
                 <StoreSettings
@@ -270,8 +267,8 @@ export default function LojaPage() {
                 )}
             </div>
 
-            <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4">
-                <div className="mx-auto flex max-w-4xl items-center justify-between">
+            <CreationFooter>
+                <div className="mx-auto flex max-w-4xl 2xl:max-w-6xl items-center justify-between">
                     <button
                         onClick={() =>
                             router.push("/restaurante/criar/disponibilidade")
@@ -327,7 +324,7 @@ export default function LojaPage() {
                         </Tooltip>
                     </div>
                 </div>
-            </div>
+            </CreationFooter>
 
             {toast && (
                 <Toast

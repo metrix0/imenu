@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import DeliveryRules from "@/components/restaurant-owner/configuracoes/TempoeTaxa";
-import AddressForm, { saveRestaurantAddress } from "@/components/restaurant-owner/configuracoes/AddressForm";
-import Button from "@/components/ui/Button";
+import { saveRestaurantAddress } from "@/components/restaurant-owner/configuracoes/AddressForm";
+import RestaurantAddressCard from "@/components/restaurant-owner/configuracoes/RestaurantAddressCard";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { PageLoader } from "@/components/ui/Loader";
@@ -124,14 +124,6 @@ export default function PainelTempoETaxaPage() {
         return <div className="p-8 text-center text-gray-500 panel-text-secondary">Restaurante não encontrado.</div>;
     }
 
-    const addressLine = [
-        address.street,
-        address.number,
-        address.neighborhood,
-        address.city,
-        address.state,
-    ].filter(Boolean).join(", ");
-
     return (
         <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 [&_h2>div.relative]:ml-2 [&_.panel-neighborhood-fields_button]:!text-red">
             <PageSaveHeader>
@@ -147,45 +139,20 @@ export default function PainelTempoETaxaPage() {
                 isNew={false}
             />
 
-            <section className="mx-auto mt-10 max-w-2xl border-t border-gray-200 panel-border-standard pt-8 2xl:max-w-3xl">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                        <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Endereço do restaurante</h2>
-                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Este endereço é usado como origem para as regras de entrega.</p>
-                    </div>
-
-                    {!editingAddress && (
-                        <Button
-                            type="button"
-                            onClick={() => setEditingAddress(true)}
-                            className="w-full sm:w-auto"
-                        >
-                            Alterar endereço
-                        </Button>
-                    )}
-                </div>
-
-                {!editingAddress ? (
-                    <div className="mt-5 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-4 py-3 text-sm panel-type-sm text-gray-700">
-                        {addressLine || "Endereço não cadastrado."}
-                    </div>
-                ) : (
-                    <div className="mt-6 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard bg-white p-4 sm:p-6">
-                        <AddressForm
-                            embedded
-                            restaurantId={restaurantId}
-                            smallCityModeEnabled={smallCityModeEnabled}
-                            onSmallCityModeActivated={() => {
-                                setSmallCityModeEnabled(true);
-                                setDeliveryRulesRevision(revision => revision + 1);
-                            }}
-                            initialData={address}
-                            onSubmit={saveAddress}
-                            isLoading={savingAddress}
-                            onDone={() => setEditingAddress(false)}
-                        />
-                    </div>
-                )}
+            <section className="mx-auto mt-10 max-w-2xl 2xl:max-w-3xl">
+                <RestaurantAddressCard
+                    address={address}
+                    open={editingAddress}
+                    onOpenChange={setEditingAddress}
+                    restaurantId={restaurantId}
+                    smallCityModeEnabled={smallCityModeEnabled}
+                    onSmallCityModeActivated={() => {
+                        setSmallCityModeEnabled(true);
+                        setDeliveryRulesRevision(revision => revision + 1);
+                    }}
+                    onSubmit={saveAddress}
+                    isLoading={savingAddress}
+                />
             </section>
 
             <section className="mx-auto mt-10 max-w-2xl 2xl:max-w-3xl">

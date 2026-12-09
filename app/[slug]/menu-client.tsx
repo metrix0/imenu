@@ -1468,7 +1468,7 @@ export default function MenuClientPage({
             <ModalMobile
                 open={restaurantInfoOpen}
                 onClose={() => setRestaurantInfoOpen(false)}
-                height={0.86}
+                height={0.93}
                 handle={true}
                 xPadding={false}
                 className="md:!h-[76dvh] md:!max-w-xl 2xl:!max-w-2xl"

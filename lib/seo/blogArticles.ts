@@ -17,6 +17,30 @@ export type BlogArticleDefinition = {
 
 export const BLOG_ARTICLES: BlogArticleDefinition[] = [
     {
+        slug: "como-personalizar-cores-cardapio-digital",
+        title: "Como personalizar as cores do cardápio digital do seu restaurante",
+        shortTitle: "Cores do cardápio digital",
+        metaTitle: "Como Personalizar as Cores do Cardápio Digital | iMenu",
+        metaDescription: "Veja como escolher as cores do cardápio digital, conferir o contraste no celular e configurar tema claro ou escuro e cor de destaque no iMenu.",
+        excerpt: "Aprenda a escolher uma cor de destaque que combine com a marca e confira a leitura do cardápio digital antes de divulgar o link.",
+        category: "Cardápio",
+        readingTime: "4 min de leitura",
+        publishedAt: "2026-12-09",
+        updatedAt: "2026-12-09",
+    },
+    {
+        slug: "exportar-pedidos-restaurante-excel",
+        title: "Como exportar pedidos do restaurante para o Excel",
+        shortTitle: "Exportar pedidos para o Excel",
+        metaTitle: "Como Exportar Pedidos do Restaurante para o Excel | iMenu",
+        metaDescription: "Aprenda a exportar pedidos do restaurante em Excel (.xlsx), filtrar por período e situação e conferir vendas por meio de pagamento.",
+        excerpt: "Baixe a planilha de pedidos do iMenu, escolha os dados da exportação e organize a conferência das vendas no Excel.",
+        category: "Gestão",
+        readingTime: "4 min de leitura",
+        publishedAt: "2026-12-09",
+        updatedAt: "2026-12-09",
+    },
+    {
         slug: "ticket-medio-restaurantes-2026",
         title: "Qual é o ticket médio dos restaurantes em 2026? Dados de 15 mil pedidos",
         shortTitle: "Ticket médio dos restaurantes em 2026",

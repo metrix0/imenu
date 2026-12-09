@@ -1,4 +1,4 @@
-import { contrastRatio, getMenuBrandTokens, normalizeMenuBrandColor, recommendMenuBrandColor } from "./brandColor";
+import { DEFAULT_MENU_BRAND_COLOR, MENU_BRAND_COLOR_PRESETS, contrastRatio, getMenuBrandTokens, normalizeMenuBrandColor, recommendMenuBrandColor } from "./brandColor";
 
 test("preserves the original default and rejects malformed colors", () => {
     expect(normalizeMenuBrandColor("#F14400")).toBeNull();
@@ -14,10 +14,10 @@ test.each(["#ffffff", "#000000", "#ffed00", "#2563eb", "#f87171"])("derives read
     }
 });
 
-test("does not warn for the iMenu default or readable light-menu colors", () => {
+test("does not warn for the iMenu default or colors suitable for both themes", () => {
     expect(recommendMenuBrandColor("#f14400")).toBeNull();
     expect(recommendMenuBrandColor("#2563eb")).toBeNull();
-    expect(recommendMenuBrandColor("#111827")).toBeNull();
+    expect(recommendMenuBrandColor("#6b6b6b")).toBeNull();
     expect(recommendMenuBrandColor("invalid")).toBeNull();
 });
 
@@ -28,10 +28,29 @@ test.each(["#ffffff", "#ffed00", "#f87171"] )("recommends a readable nearby colo
     expect(recommendMenuBrandColor(recommended)).toBeNull();
 });
 
-test.each(["#000000", "#111827", "#ffffff", "#ffed00"])("recommends a color visible on dark menus for %s", color => {
-    const recommended = recommendMenuBrandColor(color, true);
+test.each(["#000000", "#111827", "#ffffff", "#ffed00", "#b91c1c", "#be185d"])("recommends a color visible on dark menus for %s", color => {
+    const recommended = recommendMenuBrandColor(color);
     expect(recommended).not.toBeNull();
     expect(contrastRatio(recommended!, "#ffffff")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(recommended!, "#202020")).toBeGreaterThanOrEqual(3);
-    expect(recommendMenuBrandColor(recommended, true)).toBeNull();
+    expect(recommendMenuBrandColor(recommended)).toBeNull();
+});
+
+test("every returned recommendation passes both theme checks and is stable", () => {
+    for (let r = 0; r <= 255; r += 17) for (let g = 0; g <= 255; g += 17) for (let b = 0; b <= 255; b += 17) {
+        const color = "#" + [r, g, b].map(x => x.toString(16).padStart(2, "0")).join("");
+        const recommended = recommendMenuBrandColor(color);
+        const accepted = recommended ?? color;
+        expect(contrastRatio(accepted, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(accepted, "#202020")).toBeGreaterThanOrEqual(3);
+        expect(recommendMenuBrandColor(accepted)).toBeNull();
+    }
+});
+
+test.each(MENU_BRAND_COLOR_PRESETS)("preset $label never triggers a warning in either theme", ({ color }) => {
+    expect(recommendMenuBrandColor(color)).toBeNull();
+    if (color !== DEFAULT_MENU_BRAND_COLOR) {
+        expect(contrastRatio(color, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(color, "#202020")).toBeGreaterThanOrEqual(3);
+    }
 });

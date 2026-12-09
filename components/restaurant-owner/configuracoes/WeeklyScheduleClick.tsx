@@ -74,8 +74,10 @@ type DragState = {
 export default function WeeklyScheduleClick({
     value,
     onChange,
+    standalone = false,
 }: {
     value: Availability;
+    standalone?: boolean;
     onChange: (newVal: Availability) => void | Promise<void>;
 }) {
     const dragRef = useRef<DragState | null>(null);
@@ -330,7 +332,7 @@ export default function WeeklyScheduleClick({
                                                 key={`${slot.open}-${slot.close}-${index}`}
                                                 type="button"
                                                 variant="secondary"
-                                                className="min-h-11 whitespace-nowrap border-transparent! bg-gray-50 panel-bg-canvas px-2 py-1 text-gray-900 panel-text-primary tabular-nums hover:bg-gray-100"
+                                                className={`min-h-11 whitespace-nowrap px-2 py-1 tabular-nums ${standalone ? "" : "border-transparent! bg-gray-50 panel-bg-canvas text-gray-900 panel-text-primary hover:bg-gray-100"}`}
                                                 aria-label={`Editar horário de ${day.label}, ${slot.open} às ${slot.close === "24:00" ? "00:00" : slot.close}`}
                                                 rightIcon={<PanelIcon icon={LucidePencil} className="text-xs panel-type-xs" />}
                                                 disabled={isSavingMobileSlot}

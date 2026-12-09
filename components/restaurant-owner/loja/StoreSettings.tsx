@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import type { SaveState } from "@/components/ui/SaveStatus";
 import StoreProfileManager from "@/components/restaurant-owner/loja/StoreProfileManager";
 import AllowedPaymentMethods from "@/components/restaurant-owner/configuracoes/AllowedPaymentMethods";
@@ -30,6 +30,7 @@ type Props = {
     onPixPayoutValidationChange?: (invalid: boolean) => void;
     onAllowedPaymentMethodsChange?: (methods: string[]) => void;
     onSaveStatusChange?: (status: SaveState) => void;
+    renderMenuAppearance?: ComponentProps<typeof StoreProfileManager>["renderMenuAppearance"];
 };
 
 export default function StoreSettings({
@@ -40,6 +41,7 @@ export default function StoreSettings({
     onPixPayoutValidationChange,
     onAllowedPaymentMethodsChange,
     onSaveStatusChange,
+    renderMenuAppearance,
 }: Props) {
     const [profileStatus, setProfileStatus] = useState<SaveState>("saved");
     const [allowedPaymentMethods, setAllowedPaymentMethods] = useState(
@@ -86,6 +88,7 @@ export default function StoreSettings({
                 onPaymentInfoChange={onPaymentInfoChange}
                 onPixPayoutValidationChange={onPixPayoutValidationChange}
                 onSaveStatusChange={setProfileStatus}
+                renderMenuAppearance={renderMenuAppearance}
             />
 
             <AllowedPaymentMethods

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
+import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Toast from "@/components/ui/Toast";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -93,12 +94,11 @@ export default function ResetOrderCountSection({ restaurantId }: Props) {
             <Card className="border panel-control-border border-gray-200 panel-border-standard">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
-                        <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                            Reiniciar numeração dos pedidos
-                        </h3>
-                        <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                            Reinicie a numeração exibida nos pedidos. O próximo pedido será #1.
-                        </p>
+                        <ConfigurationCard
+                            embedded
+                            title="Reiniciar numeração dos pedidos"
+                            description="Reinicie a numeração exibida nos pedidos. O próximo pedido será #1."
+                        />
                     </div>
                     <Button
                         variant="secondary"

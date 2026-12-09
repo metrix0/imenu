@@ -56,25 +56,31 @@ export async function POST(request: Request) {
         }
         switch (body.action) {
             case "next_job": {
+                const orderId = body.order_id === undefined ? null : uuid(body.order_id);
                 const result = await query(
                     `SELECT * FROM public.print_jobs
                      WHERE restaurant_id = $1 AND status = 'queued'
-                       AND EXISTS (SELECT 1 FROM public.restaurants WHERE id = $1 AND paused_at IS NULL)
+                       AND ($2::uuid IS NULL OR order_id = $2)
+                       AND EXISTS (SELECT 1 FROM public.restaurants WHERE id = $1 AND paused_at IS NULL
+                                   AND printer_enabled AND printer_auto_print = ($2::uuid IS NULL))
                      ORDER BY created_at ASC LIMIT 1`,
-                    [restaurantId]
+                    [restaurantId, orderId]
                 );
                 return ok({ job: result.rows[0] ?? null, max_print_attempts: MAX_ATTEMPTS });
             }
             case "claim_job": {
                 const id = uuid(body.job_id);
                 const count = attempt(body.attempt);
+                const orderId = body.order_id === undefined ? null : uuid(body.order_id);
                 const result = await query(
                     `UPDATE public.print_jobs
                      SET status = 'printing', attempts = $3, last_error = NULL
                      WHERE restaurant_id = $1 AND id = $2 AND status = 'queued'
-                       AND EXISTS (SELECT 1 FROM public.restaurants WHERE id = $1 AND paused_at IS NULL)
+                       AND ($4::uuid IS NULL OR order_id = $4)
+                       AND EXISTS (SELECT 1 FROM public.restaurants WHERE id = $1 AND paused_at IS NULL
+                                   AND printer_enabled AND printer_auto_print = ($4::uuid IS NULL) FOR SHARE)
                      RETURNING id`,
-                    [restaurantId, id, count]
+                    [restaurantId, id, count, orderId]
                 );
                 return ok({ claimed: result.rows.length > 0 });
             }
@@ -87,7 +93,8 @@ export async function POST(request: Request) {
                 await query(
                     `UPDATE public.print_jobs
                      SET attempts = $3, status = $4, last_error = $5
-                     WHERE restaurant_id = $1 AND id = $2 AND status = 'queued'`,
+                     WHERE restaurant_id = $1 AND id = $2 AND status = 'queued'
+                       AND EXISTS (SELECT 1 FROM public.restaurants WHERE id = $1 AND printer_auto_print FOR SHARE)`,
                     [restaurantId, id, count, body.status, errorMessage(body.last_error)]
                 );
                 return ok({ ok: true });
@@ -105,7 +112,8 @@ export async function POST(request: Request) {
                      WHERE restaurant_id = $1 AND id = $2
                        AND (
                          (status = 'printing' AND $3 IN ('printed', 'queued', 'failed'))
-                         OR (status = 'queued' AND $3 = 'failed')
+                         OR (status = 'queued' AND $3 = 'failed'
+                             AND EXISTS (SELECT 1 FROM public.restaurants WHERE id = $1 AND printer_auto_print FOR SHARE))
                        )`,
                     [restaurantId, id, body.status, errorMessage(body.last_error)]
                 );
@@ -124,6 +132,8 @@ export async function POST(request: Request) {
             }
             case "history": {
                 const limit = Math.min(50, Math.max(1, Number(body.limit) || 15));
+                const settings = await query("SELECT printer_auto_print FROM public.restaurants WHERE id = $1", [restaurantId]);
+                const automaticPrinting = settings.rows[0]?.printer_auto_print !== false;
                 const result = await query(
                     `SELECT p.order_id, p.status, p.created_at, p.printed_at,
                             o.display_id, o.customer_name
@@ -131,9 +141,10 @@ export async function POST(request: Request) {
                      LEFT JOIN public.orders o ON o.id = p.order_id AND o.restaurant_id = p.restaurant_id
                      WHERE p.restaurant_id = $1
                        AND p.status IN ('queued', 'printing', 'printed', 'failed')
-                     ORDER BY p.created_at DESC
+                     ORDER BY CASE WHEN NOT $3::boolean AND p.status = 'queued' THEN 0 ELSE 1 END,
+                              p.created_at DESC
                      LIMIT $2`,
-                    [restaurantId, limit * 3]
+                    [restaurantId, limit * 3, automaticPrinting]
                 );
                 const seen = new Set<string>();
                 const history: object[] = [];
@@ -149,7 +160,7 @@ export async function POST(request: Request) {
                     });
                     if (history.length >= limit) break;
                 }
-                return ok({ history });
+                return ok({ history, automatic_printing: automaticPrinting });
             }
             case "reprint_check": {
                 const orderId = uuid(body.order_id);
@@ -164,7 +175,11 @@ export async function POST(request: Request) {
                 }
                 const active = await query(
                     `SELECT id FROM public.print_jobs
-                     WHERE restaurant_id = $1 AND status IN ('queued', 'printing')
+                     WHERE restaurant_id = $1 AND (
+                         status = 'printing' OR (status = 'queued' AND EXISTS (
+                             SELECT 1 FROM public.restaurants WHERE id = $1 AND printer_auto_print
+                         ))
+                     )
                      LIMIT 1`,
                     [restaurantId]
                 );

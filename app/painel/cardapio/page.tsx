@@ -1,7 +1,7 @@
 "use client";
 
 import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
-import { PageSaveHeader } from "@/components/ui/SaveStatus";
+import { PageHeader } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
 
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -208,85 +208,22 @@ export default function MenuManagerPage() {
 
     return (
         <div className="mx-auto w-full min-w-0 max-w-full overflow-x-clip px-4 pb-32 pt-8 space-y-8 panel-section-spacing md:max-w-6xl 2xl:max-w-8xl">
-            <style>{`
-                .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor input:focus-visible {
-                    outline: none !important;
-                    outline-offset: 0 !important;
-                    box-shadow: none !important;
-                }
-                .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor.animate-fadeUp {
-                    animation: none !important;
-                }
-                .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor {
-                    min-height: 80px;
-                    opacity: 1 !important;
-                    transform: none !important;
-                    box-shadow: none !important;
-                    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease !important;
-                }
-                .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-row {
-                    min-height: 80px;
-                }
-                @media (max-width: 767px) {
-                    .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor > div:first-child {
-                        width: 100%;
-                    }
-                    .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor input:not([type="file"]) {
-                        font-size: 14px !important;
-                        line-height: 20px !important;
-                    }
-                    .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor input[aria-label^="Estoque de "] {
-                        font-size: 16px !important;
-                        transform: scale(0.875);
-                        transform-origin: right center;
-                        width: calc(3rem / 0.875);
-                        margin-left: calc(3rem - (3rem / 0.875));
-                    }
-                    .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor input[placeholder="Adicionar uma descrição..."] {
-                        font-size: 12px !important;
-                        line-height: 16px !important;
-                    }
-                    .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor input[placeholder="Nome do item"],
-                    .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor input[placeholder="Adicionar uma descrição..."] {
-                        min-width: 0 !important;
-                        max-width: calc(100% - 20px) !important;
-                    }
-                    .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor div:has(> input[type="number"]) {
-                        min-width: 72px;
-                        justify-content: flex-end;
-                    }
-                    .panel-essencial [data-panel-path="/painel/cardapio"] .panel-menu-editor > div:last-child {
-                        width: 100%;
-                        justify-content: flex-end;
-                        gap: 8px;
-                        padding-left: 0;
-                    }
-                }
-            `}</style>
 
-            <PageSaveHeader>
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:gap-3">
-                    <div className="min-w-min flex-1">
-                        <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Cardápio</h1>
-                        <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg">
-                            Defina quais os itens seus clientes podem pedir.
-                        </p>
-                    </div>
-                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:justify-end sm:gap-3">
-                        {restaurantSlug && (
-                            <Button
-                                type="button"
-                                variant="primary"
-                                className="shrink-0 whitespace-nowrap"
-                                rightIcon={<PanelIcon icon={LucideExternalLink} aria-hidden="true" />}
-                                onClick={() => window.open(`/${encodeURIComponent(restaurantSlug)}`, "_blank", "noopener,noreferrer")}
-                            >
-                                Abrir cardápio
-                            </Button>
-                        )}
-                    </div>
-                </div>
-            </PageSaveHeader>
+            <PageHeader
+                title="Cardápio"
+                description="Defina quais os itens seus clientes podem pedir."
+                actions={restaurantSlug && (
+                    <Button
+                        type="button"
+                        variant="primary"
+                        className="shrink-0 whitespace-nowrap"
+                        rightIcon={<PanelIcon icon={LucideExternalLink} aria-hidden="true" />}
+                        onClick={() => window.open(`/${encodeURIComponent(restaurantSlug)}`, "_blank", "noopener,noreferrer")}
+                    >
+                        Abrir cardápio
+                    </Button>
+                )}
+            />
 
             <div className="max-w-full overflow-hidden border-b border-gray-200 panel-border-standard">
                 <Tabs

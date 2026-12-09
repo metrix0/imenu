@@ -598,9 +598,10 @@ export default function ItemModal({
             open={open}
             onClose={closeWithAnimation}
             height={0.93}
+            dragRegionHeight={48}
             handle={false}
             xPadding={false}
-            className={"!max-h-[80vh] md:!mb-[11vh] 2xl:max-w-4xl"}
+            className={"md:!max-h-[80vh] md:!mb-[11vh] 2xl:max-w-4xl"}
         >
 
             <div ref={modalStart} className={"md:grid md:grid-cols-2"}>
@@ -609,8 +610,10 @@ export default function ItemModal({
                 <ItemMediaGallery key={shownItem.id} name={shownItem.name} image={shownItem.image_public_url} media={shownItem.gallery_media} />
 
                 <button
+                    type="button"
+                    aria-label="Fechar item"
                     onClick={closeWithAnimation}
-                    className="absolute left-4 2xl:text-xl 2xl:w-15 2xl:h-10 cursor-pointer top-6 w-10 h-10 bg-black/50 text-white rounded-full flex items-center justify-center"
+                    className="absolute z-40 left-4 2xl:text-xl 2xl:w-15 2xl:h-10 cursor-pointer top-6 w-10 h-10 bg-white/95 text-[#1d1d1d] shadow-sm rounded-full flex items-center justify-center"
                 >
                     <FontAwesomeIcon icon={icons.faChevronDown} className={"block md:!hidden"} />
                     <FontAwesomeIcon icon={icons.faTimes} className={"!hidden md:!block"} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { PageHeader } from "@/components/ui/SaveStatus";
+import { PageHeader, PageSaveStatusProvider } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { readPanelHours, updatePanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
@@ -11,8 +11,13 @@ import WeeklyScheduleClick, { Availability } from "@/components/restaurant-owner
 import PreorderModeToggle from "@/components/restaurant-owner/configuracoes/PreorderModeToggle";
 import ChoiceCardGroup from "@/components/ui/ChoiceCardGroup";
 import Card from "@/components/ui/Card";
+import ConfigurationCard from "@/components/ui/ConfigurationCard";
 
 export default function DisponibilidadePage() {
+    return <PageSaveStatusProvider><DisponibilidadeContent /></PageSaveStatusProvider>;
+}
+
+function DisponibilidadeContent() {
     const { restaurantId, setRestaurantId } = useCreationStore();
     const [availability, setAvailability] = useState<Availability>({});
     const [preorderOnly, setPreorderOnly] = useState(false);
@@ -197,12 +202,12 @@ export default function DisponibilidadePage() {
 
     const orderSchedulingCard = (
         <Card className="mt-6 border panel-control-border border-gray-200 panel-border-standard">
-            <div className="mb-5">
-                <h2 className="text-lg panel-type-lg font-medium text-gray-900 panel-text-primary">Agendamento de pedidos</h2>
-                <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                    Defina quando os clientes podem agendar pedidos, inclusive enquanto a loja estiver fechada.
-                </p>
-            </div>
+            <ConfigurationCard
+                embedded
+                className="mb-5"
+                title="Agendamento de pedidos"
+                description="Defina quando os clientes podem agendar pedidos, inclusive enquanto a loja estiver fechada."
+            />
             <ChoiceCardGroup
                 value={allowFutureOrderScheduling ? "future" : "today"}
                 disabled={isSavingOrderScheduling || preorderOnly}
@@ -219,7 +224,7 @@ export default function DisponibilidadePage() {
 
     return (
         <div className="max-w-6xl min-[1800px]:max-w-[100rem] min-[1800px]:w-full mx-auto pb-20 px-4 sm:px-6 pt-8">
-            <div className="mb-4 px-2 sm:mb-8">
+            <div className="mb-4 sm:mb-8">
                 <PageHeader title="Horários de Funcionamento" description={<>
                             Defina quando sua loja estará aberta para receber pedidos. Trabalha só com encomendas?{" "}
                             <button
@@ -237,8 +242,8 @@ export default function DisponibilidadePage() {
                  </PageHeader>
             </div>
 
-            {!preorderOnly && <div role="region" aria-label="Horários da semana" className="bg-white border panel-control-border border-gray-200 panel-border-standard rounded-xl panel-radius-card p-5 sm:py-6 sm:pr-6">
-                <WeeklyScheduleClick value={availability} onChange={handleScheduleChange} />
+            {!preorderOnly && <div role="region" aria-label="Horários da semana">
+                <WeeklyScheduleClick standalone value={availability} onChange={handleScheduleChange} />
             </div>}
             {!preorderOnly && orderSchedulingCard}
             <div id="preorder-mode" className="mt-6 scroll-mt-24">

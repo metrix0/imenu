@@ -8,6 +8,7 @@ import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import MobilePrintSettingsSection from "@/components/restaurant-owner/configuracoes/MobilePrintSettingsSection";
 import SaveStatus, { PageHeader } from "@/components/ui/SaveStatus";
 import { PanelIcon } from "@/components/ui/PanelIcon";
+import { useAutoSave } from "@/lib/utils/useAutoSave";
 
 import { CircleCheck as LucideCircleCheck, Download as LucideDownload } from "lucide-react";
 
@@ -46,8 +47,10 @@ export default function ImpressoraPage() {
     const [printerSettings, setPrinterSettings] = useState<{
         restaurantId: string;
         enabled: boolean;
+        automatic: boolean;
     } | null>(null);
     const [saving, setSaving] = useState(false);
+    const [settingsChanged, setSettingsChanged] = useState(false);
     const savingRef = useRef(false);
     const [settingsError, setSettingsError] = useState("");
     const [release, setRelease] = useState<PrinterRelease | null>(null);
@@ -58,6 +61,7 @@ export default function ImpressoraPage() {
         let cancelled = false;
         setPrinterSettings(null);
         setSettingsError("");
+        setSettingsChanged(false);
 
         const loadSettings = async () => {
             try {
@@ -66,14 +70,18 @@ export default function ImpressoraPage() {
 
                 let request = supabase
                     .from("restaurants")
-                    .select("id, printer_enabled")
+                    .select("id, printer_enabled, printer_auto_print")
                     .eq("user_id", session.user.id);
                 if (restaurantId) request = request.eq("id", restaurantId);
                 const { data, error } = await request.single();
                 if (error || !data) throw new Error("Não foi possível carregar a configuração da impressora.");
                 if (cancelled) return;
                 if (!restaurantId) setRestaurantId(data.id);
-                setPrinterSettings({ restaurantId: data.id, enabled: data.printer_enabled === true });
+                setPrinterSettings({
+                    restaurantId: data.id,
+                    enabled: data.printer_enabled === true,
+                    automatic: data.printer_auto_print !== false,
+                });
             } catch (error) {
                 if (!cancelled) setSettingsError(error instanceof Error ? error.message : "Erro ao carregar a impressora.");
             }
@@ -84,12 +92,19 @@ export default function ImpressoraPage() {
     }, [restaurantId, setRestaurantId]);
 
     const settingsReady = printerSettings !== null && printerSettings.restaurantId === restaurantId;
+    const automaticSave = useAutoSave(restaurantId, async (automatic: boolean) => {
+        if (!restaurantId) throw new Error("Selecione uma loja.");
+        const { data, error } = await supabase.from("restaurants")
+            .update({ printer_auto_print: automatic }).eq("id", restaurantId).select("id").single();
+        if (error || !data) throw new Error("Não foi possível salvar a impressão automática.");
+    });
 
     const savePrinterEnabled = async (enabled: boolean) => {
         if (!settingsReady || savingRef.current) return false;
         if (printerSettings.enabled === enabled) return true;
         const targetId = printerSettings.restaurantId;
         savingRef.current = true;
+        setSettingsChanged(true);
         setSaving(true);
         setSettingsError("");
         try {
@@ -101,7 +116,7 @@ export default function ImpressoraPage() {
                 .single();
             if (error || !data) throw new Error("Não foi possível salvar a configuração da impressora.");
             setPrinterSettings((current) => current?.restaurantId === targetId
-                ? { restaurantId: data.id, enabled: data.printer_enabled === true }
+                ? { ...current, enabled: data.printer_enabled === true }
                 : current);
             return true;
         } catch (error) {
@@ -164,18 +179,32 @@ export default function ImpressoraPage() {
     return (
         <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6">
             <div>
-                <PageHeader title="iMenu Impressora" description="Imprima os pedidos automaticamente na cozinha." className="mb-8">
-                    <SaveStatus status={settingsError ? "error" : saving ? "saving" : "saved"} />
+                <PageHeader title="iMenu Impressora" description="Envie os pedidos para a impressora da cozinha." className="mb-8">
+                    <SaveStatus status={settingsChanged ? (settingsError ? "error" : saving ? "saving" : "saved") : "idle"} />
+                    <SaveStatus status={automaticSave.status} />
                 </PageHeader>
 
                 <ConfigurationCard
-                    title="Impressão automática"
+                    title="Ativar iMenu Impressora"
                     checked={settingsReady && printerSettings.enabled}
                     onChange={(enabled) => { void savePrinterEnabled(enabled); }}
                     disabled={!settingsReady || saving}
                     description="Ative para enviar os pedidos ao iMenu Impressora. Ao baixar o aplicativo, esta opção é ativada automaticamente."
                     className="mb-6"
                 />
+                <ConfigurationCard
+                    title="Imprimir automaticamente"
+                    checked={printerSettings?.automatic ?? true}
+                    disabled={!settingsReady}
+                    description="Ao desativar, os pedidos ficam na fila até você imprimi-los no aplicativo."
+                    onChange={(automatic) => {
+                        if (!settingsReady) return;
+                        setPrinterSettings({ ...printerSettings, automatic });
+                        automaticSave.schedule(automatic);
+                    }}
+                    className="mb-6"
+                />
+                {automaticSave.error && <p role="alert" className="mb-6 text-sm panel-type-sm text-red-700">{automaticSave.error} <button type="button" className="underline" onClick={automaticSave.retry}>Tentar novamente</button></p>}
                 {settingsError && <p role="alert" className="mb-6 text-sm panel-type-sm text-red-700">{settingsError}</p>}
 
                 {/* Main Card */}
@@ -189,8 +218,7 @@ export default function ImpressoraPage() {
 
                             <p className="text-gray-500 panel-text-secondary leading-relaxed mb-6">
                                 Instale o programa no computador conectado à impressora do restaurante.
-                                Depois, faça login, selecione a impressora e os pedidos começarão a ser
-                                impressos automaticamente.
+                                Depois, faça login e selecione a impressora.
                             </p>
 
                             <div className="space-y-3 mb-8">

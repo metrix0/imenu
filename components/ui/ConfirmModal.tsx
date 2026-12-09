@@ -21,6 +21,7 @@ interface ConfirmModalProps {
     confirmLabel?: string;
     confirmationText?: string;
     cancelLabel?: string;
+    onCancel?: () => void;
     isLoading?: boolean;
     extraAction?: { label: string; onClick: () => void; tone?: "success" };
     confirmTone?: "success" | "danger";
@@ -41,6 +42,7 @@ export default function ConfirmModal({
     confirmLabel = "Confirmar",
     confirmationText,
     cancelLabel = "Cancelar",
+    onCancel,
     isLoading = false,
     extraAction,
     confirmTone,
@@ -135,7 +137,7 @@ export default function ConfirmModal({
                     : `flex flex-col sm:flex-row justify-center gap-3 ${extraAction ? "sm:flex-wrap" : ""}`}>
                     <Button 
                         variant="secondary" 
-                        onClick={onClose} 
+                        onClick={onCancel ?? onClose} 
                         disabled={isLoading}
                         className={actionButtonClass}
                     >
@@ -166,4 +168,3 @@ export default function ConfirmModal({
         </Modal>
     );
 }
-

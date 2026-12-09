@@ -256,18 +256,13 @@ export default function PainelPedidosAtivosPage() {
             {courierError && <Toast key={courierError.id} type="error" message={"Entrega Machine: " + courierError.message}
                 duration={5000} onClose={() => setCourierError(null)} />}
             {/* Header */}
-            <PageHeader>
-<div className="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-end gap-4 mb-8">
-                <div>
-                    <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">
-                        Pedidos de Hoje
-                    </h1>
-                    <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">
-                        Acompanhe a fila de produção em tempo real.
-                    </p>
-                </div>
-
-                <div className="panel-page-actions flex flex-row items-center gap-2 sm:gap-3">
+            <PageHeader
+                title="Pedidos de Hoje"
+                description="Acompanhe a fila de produção em tempo real."
+                rowClassName="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-end gap-4 mb-8"
+                titleContainerClassName="min-w-0"
+                actionsClassName="panel-page-actions flex max-w-full flex-row flex-wrap items-center gap-2 sm:gap-3"
+                actions={<>
                     <div
                         className={`hidden sm:block shrink-0 ${
                             soundEnabled ? "pointer-events-none" : ""
@@ -370,9 +365,8 @@ export default function PainelPedidosAtivosPage() {
                             <PanelIcon icon={pushEnabled ? LucideBell : LucideBellOff} />
                         </button>
                     </div>
-                </div>
-            </div>
-</PageHeader>
+                </>}
+            />
             {/* Grid de Pedidos */}
             {orders.length === 0 ? (
                 <div className="panel-empty text-center flex flex-col items-center bg-white">

@@ -15,6 +15,15 @@ import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import type { DeliveryConfig } from "@/lib/delivery/providers";
 
+const IFOOD_RELEASE_AT = Date.parse("2027-01-04T00:00:00-03:00");
+
+function ifoodReleaseLabel(now = Date.now()) {
+    const days = Math.ceil((IFOOD_RELEASE_AT - now) / 86_400_000);
+    if (days > 1) return `Disponível em ${days} dias`;
+    if (days === 1) return "Disponível amanhã";
+    return "Disponibilidade prevista para hoje";
+}
+
 type Failure = { order_id: string; display_id: string; state: string; error: string | null };
 type Props = { restaurantId: string; onSaveState: (state: SaveState) => void };
 export default function DeliveryIntegrations({ restaurantId, onSaveState }: Props) {
@@ -25,6 +34,19 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
     const [failures, setFailures] = useState<Failure[]>([]);
     const [retrying, setRetrying] = useState("");
     const [loadVersion, setLoadVersion] = useState(0);
+    const [ifoodLabel, setIfoodLabel] = useState(ifoodReleaseLabel);
+    useEffect(() => {
+        const refresh = () => setIfoodLabel(ifoodReleaseLabel());
+        refresh();
+        const timer = window.setInterval(refresh, 60_000);
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", refresh);
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refresh);
+            document.removeEventListener("visibilitychange", refresh);
+        };
+    }, []);
     const autosave = useAutoSave<DeliveryConfig>(restaurantId, async value => {
         const response = await qrTableAuthenticatedFetch("/api/integrations/delivery", {
             method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, config: { machine: value.machine } }),
@@ -70,32 +92,33 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
         } catch (cause) { setError(cause instanceof Error ? cause.message : "Falha ao solicitar o entregador."); }
         finally { setRetrying(""); }
     }
-    return <Card className="mb-6 space-y-6 !p-5 sm:!p-7">
-        <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Delivery e Parceiros</h2>
+    return <Card className="mb-6 space-y-3 !p-3 sm:!p-4">
+        <ConfigurationCard embedded title="Delivery e Parceiros" />
         {error && <div role="alert" className="space-y-2 text-sm panel-type-sm text-red-600"><p>{error}</p>{!config && <Button variant="secondary" onClick={() => setLoadVersion(value => value + 1)}>Tentar novamente</Button>}</div>}
         {!config && !error && <div className="py-6" role="status" aria-label="Carregando"><ListLoader lines={3} /></div>}
         {config && <>
-            <section aria-labelledby="ifood-title">
-                <div className="flex flex-col items-start gap-3 sm:flex-row sm:gap-4">
-                    <div className="flex min-h-12 min-w-0 flex-1 items-start gap-3 sm:gap-4">
-                        <Image src="/logos/ifood.svg" alt="" width={36} height={36} className="mt-0.5 h-9 w-9 shrink-0 object-contain" />
-                        <div className="min-w-0 flex-1">
-                            <span id="ifood-title" className="block text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">iFood</span>
-                            <span className="mt-1 block text-sm panel-type-sm text-gray-500 panel-text-secondary">Receba pedidos do iFood nos painéis do iMenu, com impressão automática quando habilitada.</span>
-                        </div>
-                    </div>
-                    <div className="flex h-9 shrink-0 items-center self-end sm:self-auto">
-                        <Badge variant="neutral">Por vir</Badge>
-                    </div>
+            <div className="flex flex-col items-start gap-3 px-3 py-3 sm:flex-row sm:gap-4 sm:px-4">
+                <ConfigurationCard
+                    embedded
+                    className="min-w-0 flex-1"
+                    title="iFood"
+                    description="Receba pedidos do iFood nos painéis do iMenu, com impressão automática quando habilitada."
+                    iconAlign="center"
+                    icon={<Image src="/logos/ifood.svg" alt="" width={36} height={36} className="mr-1 h-9 w-9 object-contain sm:mr-2" />}
+                />
+                <div className="flex h-9 shrink-0 items-center self-end sm:self-auto">
+                    <Badge variant="neutral">{ifoodLabel}</Badge>
                 </div>
-            </section>
+            </div>
             <ConfigurationCard
                 embedded
                 collapse={{}}
-                className="border-t border-gray-200 panel-border-standard pt-6"
+                className="border-t border-gray-200 panel-border-standard px-3 pb-3 pt-6 sm:px-4"
                 title="Machine (Chama Delivery)"
                 description="Solicite um entregador automaticamente ao aceitar pedidos de entrega."
-                icon={<Image src="/logos/machine.svg" alt="" width={36} height={36} className="h-9 w-9 object-contain" />}
+                iconAlign="center"
+                contentClassName="!pt-4 sm:pl-[52px]"
+                icon={<Image src="/logos/machine.svg" alt="" width={36} height={36} className="mr-1 h-9 w-9 object-contain sm:mr-2" />}
                 configured={complete.machine}
                 ariaLabel="Ativar integração Machine"
                 checked={config.machine.enabled}

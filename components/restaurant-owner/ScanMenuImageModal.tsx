@@ -841,7 +841,7 @@ function ScanModal({
 
     return (
         <>
-            <Modal height={700} open={open && (access?.allowed === true || Boolean(accessError))} onClose={handleClose}>
+            <Modal height={scanResult ? 700 : 420} className={scanResult ? undefined : "!max-w-lg"} open={open && (access?.allowed === true || Boolean(accessError))} onClose={handleClose} showCloseButton>
                 <div className="p-6 w-full max-w-3xl 2xl:max-w-4xl overflow-y-auto">
                     {!access && !accessError && <div className="flex min-h-40 items-center justify-center"><Loader /></div>}
                     {accessError && <div className="space-y-4">
@@ -855,7 +855,7 @@ function ScanModal({
                     {access?.allowed && !scanResult && (
                         <div className="space-y-4">
                             {showLinkField ? (
-                                <div className="rounded-lg panel-radius-card p-4">
+                                <div>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -909,55 +909,19 @@ function ScanModal({
                                     </div>
                                 </div>
                             ) : (
-                            <div className="rounded-lg panel-radius-card p-4 2xl:text-xl">
-                                <div className="mb-6">
-                                    <p className="font-semibold panel-weight-medium 2xl:mb-2">
-                                        Adicione fotos ou PDF do cardápio
-                                    </p>
-                                    <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary 2xl:text-base">
-                                        JPG, PNG, PDF. <b>Use os arquivos de imagem do seu cardápio para melhores resultados.</b> Limite: 8 PDFs e/ou imagens.
-                                    </p>
-                                </div>
-
-                                <div className="flex items-center justify-between gap-8">
-                                    <div className="mb-4 flex flex-wrap gap-2">
-                                        <input
-                                            ref={fileInputRef}
-                                            type="file"
-                                            accept="image/*,.pdf"
-                                            multiple
-                                            className="hidden"
-                                            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                                                void handleFilesSelected(
-                                                    event.target.files
-                                                );
-                                            }}
-                                        />
-                                        <Button
-                                            variant="secondary"
-                                            onClick={openFilePicker}
-                                         leftIcon={<PanelIcon icon={iconVariants(LucideImages, faImages)} />}>
-                                            Adicionar fotos
-                                        </Button>
-                                        <Button
-                                            variant="secondary"
-                                            onClick={openCamera}
-                                         leftIcon={<PanelIcon icon={LucideCamera} />}>
-                                            Abrir câmera
-                                        </Button>
-                                        {uploads.length === 0 && (
-                                            <Button
-                                                variant="secondary"
-                                                onClick={() => setShowLinkField(true)}
-                                             leftIcon={<PanelIcon icon={LucideLink} />}>
-                                                Importar cardápio usando um Link
-                                            </Button>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="mt-4 mb-6">
-                                    <div className="flex gap-3 overflow-x-auto pb-2">
+                            <div className="space-y-4">
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="image/*,.pdf"
+                                    multiple
+                                    className="hidden"
+                                    onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                                        void handleFilesSelected(event.target.files);
+                                    }}
+                                />
+                                <div>
+                                    <div className="flex gap-3 overflow-x-auto pb-1">
                                         {uploads.map((upload) => (
                                             <div
                                                 key={upload.id}
@@ -1010,27 +974,43 @@ function ScanModal({
                                                         event.dataTransfer.files
                                                     );
                                                 }}
-                                                className={`rounded-lg panel-radius-card border-dashed border-2 flex items-center justify-center flex-shrink-0
-                                                    ${uploads.length === 0 ? "w-full h-28" : "w-28 h-28 2xl:w-36 2xl:h-36"}
-                                                    ${isDraggingImage ? "border-brand text-brand panel-accent" : "border-gray-300 panel-border-standard text-gray-500 panel-text-secondary"}`}
+                                                className={`rounded-lg panel-radius-card border-dashed border flex items-center justify-center flex-shrink-0 transition-colors
+                                                    ${uploads.length === 0 ? "w-full h-36" : "w-28 h-28 2xl:w-36 2xl:h-36"}
+                                                    ${isDraggingImage ? "border-brand text-brand panel-accent bg-orange-50" : "border-gray-300 panel-border-standard text-gray-500 panel-text-secondary hover:border-brand hover:bg-gray-50"}`}
                                             >
                                                 <button
                                                     type="button"
                                                     onClick={openFilePicker}
-                                                    className="w-full h-full text-sm panel-type-sm 2xl:text-lg cursor-pointer"
+                                                    className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg px-3 text-sm panel-type-sm focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-brand"
                                                 >
-                                                    + Arraste suas fotos aqui
+                                                    <PanelIcon icon={iconVariants(LucideImages, faImages)} className="h-6 w-6" aria-hidden="true" />
+                                                    {uploads.length === 0 ? (
+                                                        <>
+                                                            <span className="font-medium text-gray-900 panel-text-primary">Clique ou arraste seus arquivos aqui</span>
+                                                            <span className="text-xs panel-type-xs">JPG, PNG ou PDF · Até {MAX_MENU_FILES} arquivos</span>
+                                                        </>
+                                                    ) : "Adicionar arquivos"}
                                                 </button>
                                             </div>
                                         )}
                                     </div>
                                 </div>
+                                <div className="flex flex-wrap justify-center gap-2">
+                                    <Button variant="secondary" onClick={openCamera} leftIcon={<PanelIcon icon={LucideCamera} />}>
+                                        Usar câmera
+                                    </Button>
+                                    {uploads.length === 0 && (
+                                        <Button variant="secondary" onClick={() => setShowLinkField(true)} leftIcon={<PanelIcon icon={LucideLink} />}>
+                                            Importar por um link
+                                        </Button>
+                                    )}
+                                </div>
                             </div>
                             )}
 
-                            <div className="relative h-16 px-4 pt-6 sm:h-10 sm:pt-0" aria-live="polite">
+                            <div className={isScanning ? "space-y-2" : "sr-only"} aria-live="polite">
                                 {isScanning && showSlowScanNotice && (
-                                    <p className="absolute inset-x-4 bottom-10 pb-1 text-xs panel-type-xs leading-tight text-gray-600 panel-text-secondary">
+                                    <p className="text-xs panel-type-xs leading-tight text-gray-600 panel-text-secondary">
                                         Essa análise está levando mais tempo que o normal, por favor aguarde alguns minutos
                                     </p>
                                 )}

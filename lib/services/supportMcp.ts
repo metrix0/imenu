@@ -788,6 +788,8 @@ type PixPayoutCycle = {
     expected_at: string;
     gross_cents: number | string;
     order_count: number | string;
+    failed_gross_cents: number | string;
+    failed_net_cents: number | string;
 };
 
 async function getPixPayoutExpectation(conversation: SupportConversation) {
@@ -838,6 +840,8 @@ async function getPixPayoutExpectation(conversation: SupportConversation) {
             unpaid_orders AS (
                 SELECT
                     o.total_cents,
+                    1 AS order_count,
+                    NULL::bigint AS failed_net_cents,
                     GREATEST(o.created_at, COALESCE(o.payment_paid_at, o.created_at))
                         + INTERVAL '90 minutes' AS eligible_at
                 FROM public.orders o
@@ -848,10 +852,15 @@ async function getPixPayoutExpectation(conversation: SupportConversation) {
                   AND o.status IN ('paid', 'preparing', 'delivering', 'done')
                   AND GREATEST(o.created_at, COALESCE(o.payment_paid_at, o.created_at))
                       > COALESCE(lp.last_created_at, '-infinity'::timestamptz)
+                UNION ALL
+                SELECT COALESCE(p.gross_cents, p.amount_cents), COALESCE(p.order_count, 0),
+                       p.amount_cents, NOW()
+                FROM public.payouts p
+                WHERE p.restaurant_id = $1 AND p.status = 'failed'
             ),
             local_cycles AS (
                 SELECT
-                    total_cents,
+                    total_cents, order_count, failed_net_cents,
                     GREATEST(eligible_at, NOW()) AS eligible_from,
                     date_trunc(
                         'day',
@@ -860,7 +869,7 @@ async function getPixPayoutExpectation(conversation: SupportConversation) {
                 FROM unpaid_orders
             ),
             cycles AS (
-                SELECT total_cents,
+                SELECT total_cents, order_count, failed_net_cents,
                     CASE
                         WHEN (local_noon AT TIME ZONE 'America/Sao_Paulo') >= eligible_from
                             THEN local_noon AT TIME ZONE 'America/Sao_Paulo'
@@ -869,7 +878,9 @@ async function getPixPayoutExpectation(conversation: SupportConversation) {
                 FROM local_cycles
             )
             SELECT expected_at, SUM(total_cents)::bigint AS gross_cents,
-                   COUNT(*)::integer AS order_count
+                   SUM(order_count)::integer AS order_count,
+                   COALESCE(SUM(total_cents) FILTER (WHERE failed_net_cents IS NOT NULL), 0)::bigint AS failed_gross_cents,
+                   COALESCE(SUM(failed_net_cents), 0)::bigint AS failed_net_cents
             FROM cycles
             GROUP BY expected_at
             ORDER BY expected_at
@@ -888,7 +899,8 @@ async function getPixPayoutExpectation(conversation: SupportConversation) {
             expected_at: row.expected_at,
             order_count: Number(row.order_count) || 0,
             estimated_gross_cents: grossCents,
-            estimated_net_cents: calculateOnePercentPayout(grossCents, 0).netCents,
+            estimated_net_cents: calculateOnePercentPayout(grossCents - (Number(row.failed_gross_cents) || 0), 0).netCents
+                + (Number(row.failed_net_cents) || 0),
         };
     });
 

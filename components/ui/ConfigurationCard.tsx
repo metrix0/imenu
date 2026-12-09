@@ -12,9 +12,12 @@ import Tooltip from "@/components/ui/Tooltip";
 
 type Props = {
     title: string;
+    titleSize?: "default" | "large";
     mobileTitle?: ReactNode;
     description?: ReactNode;
     icon?: ReactNode;
+    iconAlign?: "start" | "center";
+    contentClassName?: string;
     titleBadge?: ReactNode;
     plus?: boolean;
     configured?: boolean;
@@ -34,7 +37,7 @@ type Props = {
 
 // Shared configuration header, using the Modo Vitrine typography for features.
 export default function ConfigurationCard({
-    title, mobileTitle, description, icon, titleBadge, plus, configured, checked, onChange,
+    title, titleSize = "default", mobileTitle, description, icon, iconAlign = "start", contentClassName = "", titleBadge, plus, configured, checked, onChange,
     disabled, ariaLabel, toggleTooltip, collapse, children, inlineContent, footer, className = "", embedded = false, compact = false,
 }: Props) {
     const id = useId();
@@ -46,9 +49,8 @@ export default function ConfigurationCard({
     const groupMobileBadges = reserveConfigurationStatus && plus !== undefined && !compact;
     const spaceWrappedPlusBadge = plus !== undefined && !groupMobileBadges && !titleBadge;
     const titleText = <span id={titleId} role={compact ? undefined : "heading"} aria-level={compact ? undefined : 3}
-        className={compact ? "font-medium text-gray-900 panel-text-primary" : "!text-base !leading-6 !font-bold text-gray-900 panel-text-primary"}>{mobileTitle ? <><span className="sm:hidden">{mobileTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</span>;
+        className={compact ? "!text-[14px] !leading-[20px] font-medium text-gray-900 panel-text-primary" : titleSize === "large" ? "!text-[20px] !leading-[28px] !font-semibold text-gray-900 panel-text-primary" : "!text-[16px] !leading-[24px] !font-bold text-gray-900 panel-text-primary"}>{mobileTitle ? <><span className="sm:hidden">{mobileTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</span>;
     const heading = <>
-        {icon && <span className={`mt-0.5 flex shrink-0 items-center justify-center ${compact ? checked ? "text-brand panel-accent" : "text-gray-500 panel-text-secondary" : ""}`}>{icon}</span>}
         <span className="min-w-0 flex-1">
             <span className={plus !== undefined ? `block sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1 ${spaceWrappedPlusBadge ? "max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1" : ""}` : "flex flex-wrap items-center gap-x-2 gap-y-1"}>
                 {titleText}
@@ -68,10 +70,25 @@ export default function ConfigurationCard({
     const hasInlineContent = inlineContent !== undefined;
     const headerContent = <>
         <div className={`flex min-w-0 justify-between gap-2 sm:gap-3 ${compact ? "items-center" : "items-start"} ${hasInlineContent ? "min-h-9" : ""}`}>
-            {collapse ? <button {...disclosure.triggerProps} disabled={collapse.disabled}
-                aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
-                className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 text-left disabled:cursor-default">{heading}</button>
-                : <div className="flex min-w-0 flex-1 items-start gap-2">{heading}</div>}
+            <div className="flex min-w-0 flex-1 items-start gap-2">
+                {icon && <span className={`flex shrink-0 items-center justify-center ${iconAlign === "center" ? "self-center" : "mt-0.5"} ${compact ? checked ? "text-brand panel-accent" : "text-gray-500 panel-text-secondary" : ""}`}>{icon}</span>}
+                <div className="min-w-0 flex-1">
+                    {collapse ? <button {...disclosure.triggerProps} disabled={collapse.disabled}
+                        aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
+                        className="flex w-full min-w-0 cursor-pointer items-start gap-2 text-left disabled:cursor-default">{heading}</button>
+                        : <div className="flex min-w-0 items-start gap-2">{heading}</div>}
+                    {groupMobileBadges && <div className="mt-px flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
+                        <Badge variant={plus ? "success" : "orange"} icon={plus ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)} className="whitespace-nowrap">{plus ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>
+                        <span className={showConfigurationStatus ? "" : "invisible"} aria-hidden={!showConfigurationStatus}>
+                            <span className="grid justify-items-start">
+                                <Badge aria-hidden="true" variant="warning" className="invisible col-start-1 row-start-1">Não configurado</Badge>
+                                <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Ativo" : "Não configurado"}</Badge>
+                            </span>
+                        </span>
+                    </div>}
+                    {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 !text-[12px] !leading-[18px]" : "mt-1 !text-[14px] !leading-[20px]"} text-gray-500 panel-text-secondary`}>{description}</div>}
+                </div>
+            </div>
             {(toggle || collapse || configured !== undefined) && (
                 <div className={collapse ? "flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3" : "flex shrink-0 items-center gap-2 sm:gap-3"}>
                     {(toggle || collapse) && <div className={`flex h-9 items-center gap-2 ${groupMobileBadges ? "max-sm:h-6" : ""}`}>
@@ -96,26 +113,16 @@ export default function ConfigurationCard({
                 </div>
             )}
         </div>
-        {groupMobileBadges && <div className="mt-px flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
-            <Badge variant={plus ? "success" : "orange"} icon={plus ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)} className="whitespace-nowrap">{plus ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>
-            <span className={showConfigurationStatus ? "" : "invisible"} aria-hidden={!showConfigurationStatus}>
-                <span className="grid justify-items-start">
-                    <Badge aria-hidden="true" variant="warning" className="invisible col-start-1 row-start-1">Não configurado</Badge>
-                    <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Ativo" : "Não configurado"}</Badge>
-                </span>
-            </span>
-        </div>}
-        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 text-xs panel-type-xs" : "mt-1 md:pointer-fine:mt-0 text-sm panel-type-sm"} text-gray-500 panel-text-secondary ${hasInlineContent ? "lg:col-start-1 lg:row-start-2" : ""}`}>{description}</div>}
     </>;
     const content = <>
         {hasInlineContent ? (
             <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-3">
                 {headerContent}
-                <div className="mt-3 min-w-0 max-w-full lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:mt-0 lg:self-center lg:justify-self-end">{inlineContent}</div>
+                <div className="mt-3 min-w-0 max-w-full lg:col-start-2 lg:row-start-1 lg:mt-0 lg:self-center lg:justify-self-end">{inlineContent}</div>
             </div>
         ) : headerContent}
         {collapse ? <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded} className="[overflow-anchor:none]">
-            <div className="min-w-0 space-y-3 pt-3">{children}</div>
+            <div className={`min-w-0 space-y-3 pt-3 ${contentClassName}`}>{children}</div>
         </CollapsibleContent> : children}
         {footer}
     </>;

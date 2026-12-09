@@ -7,6 +7,7 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { PageLoader } from "@/components/ui/Loader";
 import SaveStatus, { type SaveState } from "@/components/ui/SaveStatus";
 import StoreSettings from "@/components/restaurant-owner/loja/StoreSettings";
+import MenuAppearanceCard from "@/components/restaurant-owner/loja/MenuAppearanceCard";
 
 export default function LojaPage() {
     const { restaurantId, setRestaurantId } = useCreationStore();
@@ -43,7 +44,7 @@ export default function LojaPage() {
             const { data, error } = await supabase
                 .from("restaurants")
                 .select(
-                    "id, name, description, logo_url, banner_url, payment_method, payment_info, payment_info_type, allowed_payment_methods, url_slug, custom_domain, store_whatsapp"
+                    "id, name, description, logo_url, banner_url, payment_method, payment_info, payment_info_type, allowed_payment_methods, url_slug, custom_domain, store_whatsapp, dark_menu_enabled, menu_brand_color"
                 )
                 .eq("id", targetId)
                 .single();
@@ -89,6 +90,15 @@ export default function LojaPage() {
             <StoreSettings
                 restaurant={restaurant}
                 onSaveStatusChange={setStoreStatus}
+                renderMenuAppearance={profile => (
+                    <MenuAppearanceCard
+                        key={restaurant.id}
+                        restaurantId={restaurant.id}
+                        initialDarkMenu={restaurant.dark_menu_enabled === true}
+                        initialColor={restaurant.menu_brand_color}
+                        profile={profile}
+                    />
+                )}
             />
         </div>
     );

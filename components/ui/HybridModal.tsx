@@ -6,6 +6,7 @@ import { usePanelAppearance } from "./PanelAppearance";
 type DraggableModalProps =  React.HTMLAttributes<HTMLDivElement> & {
     height?: number;
     handle?: boolean;
+    dragRegionHeight?: number;
     open: boolean;
     onClose: () => void;
     xPadding?: boolean;
@@ -18,6 +19,7 @@ type DraggableModalProps =  React.HTMLAttributes<HTMLDivElement> & {
 export default function DraggableModal({
     height = 0.82,
                                            handle = true,
+                                           dragRegionHeight,
                                            open,
                                            onClose,
                                            xPadding = true,
@@ -31,12 +33,14 @@ export default function DraggableModal({
     const startY = useRef(0);
     const currentY = useRef(0);
     const closingRef = useRef(false);
+    const pointerDrag = useRef<{ id: number; x: number; y: number; axis: 'x' | 'y' | null; distance: number } | null>(null);
 
     const [translateY, setTranslateY] = useState(1000);
     const [animating, setAnimating] = useState(false);
     const [isDesktop, setIsDesktop] = useState(false);
 
     useEffect(() => {
+        pointerDrag.current = null;
         if (open) {
             closingRef.current = false;
             requestAnimationFrame(() => {
@@ -110,6 +114,44 @@ export default function DraggableModal({
         }
     };
 
+    // Opt-in larger drag region: isolate pointer gestures from the legacy
+    // document listeners, and never dismiss for horizontal or cancelled drags.
+    const startPointerDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (closingRef.current || !event.isPrimary || event.button !== 0) return;
+        pointerDrag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: null, distance: 0 };
+        event.currentTarget.setPointerCapture(event.pointerId);
+    };
+
+    const movePointerDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+        const drag = pointerDrag.current;
+        if (!drag || drag.id !== event.pointerId || closingRef.current) return;
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (!drag.axis) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+            drag.axis = Math.abs(dy) > Math.abs(dx) ? 'y' : 'x';
+        }
+        if (drag.axis !== 'y') return;
+        drag.distance = Math.max(0, dy);
+        setAnimating(false);
+        setTranslateY(drag.distance);
+    };
+
+    const finishPointerDrag = (event: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
+        const drag = pointerDrag.current;
+        if (!drag || drag.id !== event.pointerId) return;
+        pointerDrag.current = null;
+        if (closingRef.current) return;
+        setAnimating(true);
+        if (!cancelled && drag.axis === 'y' && drag.distance > 120) {
+            closingRef.current = true;
+            setTranslateY(1000);
+            setTimeout(onClose, 250);
+        } else {
+            setTranslateY(0);
+        }
+    };
+
     const backdropClose = () => {
         if (closingRef.current) return;
 
@@ -171,7 +213,7 @@ export default function DraggableModal({
                 aria-modal={open || undefined}
                 aria-hidden={!open}
                 onClick={(e) => e.stopPropagation()}
-                onTouchStart={onPanelTouchStart}
+                onTouchStart={dragRegionHeight === undefined ? onPanelTouchStart : undefined}
                 className={`fixed left-0 right-0 mx-auto overflow-hidden bg-[var(--im-menu-surface,#fff)] ${
                     panel
                         ? "rounded-t-[10px] border panel-control-border border-[#e2e5e9]"
@@ -188,14 +230,20 @@ export default function DraggableModal({
             >
                 {panel && <ModalCloseButton onClose={onClose} />}
                 <div
-                    onMouseDown={onMouseStart}
-                    onTouchStart={(e) => {
+                    data-ui="sheet-drag-region"
+                    onMouseDown={dragRegionHeight === undefined ? onMouseStart : undefined}
+                    onTouchStart={dragRegionHeight === undefined ? (e) => {
                         e.stopPropagation();
                         onTouchStart(e);
-                    }}
+                    } : undefined}
+                    onPointerDown={dragRegionHeight !== undefined ? startPointerDrag : undefined}
+                    onPointerMove={dragRegionHeight !== undefined ? movePointerDrag : undefined}
+                    onPointerUp={dragRegionHeight !== undefined ? event => finishPointerDrag(event) : undefined}
+                    onPointerCancel={dragRegionHeight !== undefined ? event => finishPointerDrag(event, true) : undefined}
+                    onLostPointerCapture={dragRegionHeight !== undefined ? event => finishPointerDrag(event, true) : undefined}
                     className="absolute left-0 top-0 w-full"
                     style={{
-                        height: "28px",
+                        height: dragRegionHeight ?? 28,
                         zIndex: 30,
                         cursor: "grab",
                         touchAction: "none",

@@ -7,10 +7,6 @@ import SaveStatus, { PageHeader, PageSaveStatusProvider, type SaveState } from "
 
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import Button from "@/components/ui/Button";
-import Badge from "@/components/ui/Badge";
-import { iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
-import { faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/free-solid-svg-icons";
-import { Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
 import Card from "@/components/ui/Card";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
@@ -217,20 +213,16 @@ function IntegracoesContent() {
                 <SaveStatus status={autosave.status} />
             </PageHeader>
 
-            <Card className="mb-6 !p-5 sm:!p-7">
+            <Card className="mb-6 !p-3 sm:!p-4">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                Solicitar integrações
-                            </h2>
-                            {hasLoadedPlusAccess && <Badge variant={iaPlusActive ? "success" : "orange"} icon={iaPlusActive ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)}>{iaPlusActive ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>}
-                        </div>
-                        <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
-                            Com o iMenu Plus, solicite integrações e novas funcionalidades
-                            para serem adicionadas em até 3 dias úteis.
-                        </p>
-                    </div>
+                    <ConfigurationCard
+                        embedded
+                        className="min-w-0 flex-1"
+                        title="Solicitar integrações"
+                        titleSize="large"
+                        plus={hasLoadedPlusAccess ? iaPlusActive : undefined}
+                        description="Com o iMenu Plus, solicite integrações e novas funcionalidades para serem adicionadas em até 3 dias úteis."
+                    />
                     <Button
                         type="button"
                         className="shrink-0"
@@ -247,8 +239,8 @@ function IntegracoesContent() {
 
             {restaurantId && <DeliveryIntegrations key={restaurantId} restaurantId={restaurantId} onSaveState={setDeliverySaveState} />}
 
-            <Card className="space-y-6 !p-5 sm:!p-7">
-                <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Rastreamento de anúncios</h2>
+            <Card className="space-y-3 !p-3 sm:!p-4">
+                <ConfigurationCard embedded title="Rastreamento de anúncios" />
                 {trackingLoadError && (
                     <p role="alert" className="text-sm panel-type-sm text-red-600">Não foi possível carregar o rastreamento de anúncios.</p>
                 )}
@@ -263,17 +255,19 @@ function IntegracoesContent() {
                             embedded
                             collapse={{}}
                             key={id}
-                            className={index > 0 ? "border-t border-gray-200 panel-border-standard pt-6" : undefined}
+                            className={`px-3 py-3 sm:px-4 ${index > 0 ? "border-t border-gray-200 panel-border-standard pt-6" : ""}`}
                             title={title}
                             description={description}
-                            icon={<Image src={logo} alt="" width={36} height={36} className="h-9 w-9 object-contain" />}
+                            iconAlign="center"
+                            contentClassName="!pt-4 sm:pl-[52px]"
+                            icon={<Image src={logo} alt="" width={36} height={36} className="mr-1 h-9 w-9 object-contain sm:mr-2" />}
                             configured={configured}
                             checked={active}
                             disabled={!restaurantId}
                             ariaLabel={`Ativar ${title}`}
                             onChange={checked => changeTracking({ [enabled]: checked })}
                         >
-                            <div className={isMeta ? "space-y-2" : "space-y-1"}>
+                            <div className="space-y-2">
                                 <Input
                                     label={label}
                                     placeholder={placeholder}
@@ -287,9 +281,9 @@ function IntegracoesContent() {
                                 <p id={`${id}-help`} className="text-sm panel-type-sm text-gray-500 panel-text-secondary">{help}</p>
                             </div>
                             {isMeta && (
-                                <div className="space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                                <div className="flex flex-col gap-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                     <p>O Pixel registra eventos no navegador. Com a API de Conversões configurada, o iMenu também envia eventos pelo servidor. Quando um evento é enviado pelos dois canais, o mesmo ID ajuda a Meta a contar uma única vez.</p>
-                                    <CollapsibleSection title="Eventos enviados pela API de Conversões" chevronSize="md" inlineChevron>
+                                    <CollapsibleSection title="Eventos enviados pela API de Conversões" chevronSize="md" inlineChevron compactHeader>
                                         <dl className="space-y-2">
                                             {META_CAPI_EVENTS.map(([event, when]) => (
                                                 <div key={event} className="grid gap-0.5 sm:grid-cols-[9rem_1fr] sm:gap-3">

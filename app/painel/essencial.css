@@ -35,9 +35,6 @@
 .panel-essencial .panel-border-standard { border-color: var(--panel-border); }
 .panel-essencial .panel-radius-card { border-radius: var(--panel-radius); }
 .panel-essencial .panel-radius-top { border-top-left-radius: var(--panel-radius); border-top-right-radius: var(--panel-radius); }
-.panel-essencial .panel-surface-shadow:not(button):not([role="tooltip"]) {
-    box-shadow: 0 0 0 1px var(--panel-border);
-}
 .panel-essencial :where(button, a, input, select, textarea, [tabindex]):focus-visible {
     outline: 2px solid var(--panel-action);
     outline-offset: 3px;
@@ -84,7 +81,7 @@
     }
 }
 
-.panel-essencial .panel-mobile-content .panel-section-spacing > :not(:last-child) { margin-block-end: 24px; }
+.panel-essencial :is(.panel-mobile-content, .creation-mobile-content) .panel-section-spacing > :not(:last-child) { margin-block-end: 24px; }
 
 /* Explicit panel variants are selected at call sites; generic utility classes are not restyled. */
 .panel-essencial [data-ui="button"] .panel-icon { font-size: 16px; }
@@ -226,22 +223,18 @@
 .panel-essencial .panel-store-status { border-radius: 9999px; font-size: 12px; padding: 3px 12px; }
 
 /* Flat cards retain a single subtle outline; contrasting surfaces replace internal order dividers. */
-.panel-essencial .panel-mobile-content [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]) {
+.panel-essencial :is(.panel-mobile-content, .creation-mobile-content) [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]) {
     border-color: var(--panel-border);
 }
-.panel-essencial :is([data-panel-path="/painel/cardapio"], [data-panel-path="/painel/tempo-e-taxa"], [data-panel-path="/painel/impressora"]) div.panel-surface-shadow.panel-radius-card.bg-white.border-gray-200:not(.relative, .cursor-pointer, .cursor-move, .border-dashed, [class*="hover:border"]) {
-    border-color: var(--panel-border);
-    box-shadow: none !important;
-}
-.panel-essencial .panel-mobile-content [data-ui="card"] [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]) {
+.panel-essencial :is(.panel-mobile-content, .creation-mobile-content) [data-ui="card"] [data-ui="card"]:not(.panel-order, .panel-history-table, .border-red-200, .border-blue-200, .shadow-xl, [role="dialog"]) {
     background-color: var(--panel-card-inset);
 }
 /* Normalize legacy neutral copy to the existing text roles; leave headings, icons,
    controls, intentional hover/disabled states and navigation untouched. */
-.panel-essencial .panel-mobile-content :where(p, span, small, label, div):is(.text-gray-400, .text-gray-500, .text-gray-600):not(.panel-icon, .panel-text-primary, .panel-accent, [role="heading"], [class*="hover:"], [class*="disabled:"], [aria-disabled="true"], :where(button:disabled *, [aria-disabled="true"] *)) {
+.panel-essencial :is(.panel-mobile-content, .creation-mobile-content) :where(p, span, small, label, div):is(.text-gray-400, .text-gray-500, .text-gray-600):not(.panel-icon, .panel-text-primary, .panel-accent, [role="heading"], [class*="hover:"], [class*="disabled:"], [aria-disabled="true"], :where(button:disabled *, [aria-disabled="true"] *)) {
     color: var(--panel-muted);
 }
-.panel-essencial .panel-mobile-content :where(p, span, small, label, div):is(.text-gray-700, .text-gray-800, .text-gray-900):not(.panel-icon, .panel-text-secondary, .panel-accent, [role="heading"], [class*="hover:"], [class*="disabled:"], [aria-disabled="true"], :where(button:disabled *, [aria-disabled="true"] *)) {
+.panel-essencial :is(.panel-mobile-content, .creation-mobile-content) :where(p, span, small, label, div):is(.text-gray-700, .text-gray-800, .text-gray-900):not(.panel-icon, .panel-text-secondary, .panel-accent, [role="heading"], [class*="hover:"], [class*="disabled:"], [aria-disabled="true"], :where(button:disabled *, [aria-disabled="true"] *)) {
     color: var(--panel-text);
 }
 
@@ -525,4 +518,59 @@
 @media (max-width:767px) {
   .panel-essencial [data-panel-path="/painel/configuracoes"] h1,
   .panel-essencial [data-panel-path="/painel/analytics"] h1 { font-size:25px; line-height:32px; }
+}
+
+/* Shared menu editor: panel and onboarding use identical row and input treatment. */
+.panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input:focus-visible {
+    outline: none !important;
+    outline-offset: 0 !important;
+    box-shadow: none !important;
+}
+.panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor.animate-fadeUp {
+    animation: none !important;
+}
+.panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor {
+    min-height: 80px;
+    opacity: 1 !important;
+    transform: none !important;
+    box-shadow: none !important;
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease !important;
+}
+.panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-row {
+    min-height: 80px;
+}
+@media (max-width: 767px) {
+    .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor > div:first-child {
+        width: 100%;
+    }
+    .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input:not([type="file"]) {
+        font-size: 14px !important;
+        line-height: 20px !important;
+    }
+    .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input[aria-label^="Estoque de "] {
+        font-size: 16px !important;
+        transform: scale(0.875);
+        transform-origin: right center;
+        width: calc(3rem / 0.875);
+        margin-left: calc(3rem - (3rem / 0.875));
+    }
+    .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input[placeholder="Adicionar uma descrição..."] {
+        font-size: 12px !important;
+        line-height: 16px !important;
+    }
+    .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input[placeholder="Nome do item"],
+    .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input[placeholder="Adicionar uma descrição..."] {
+        min-width: 0 !important;
+        max-width: calc(100% - 20px) !important;
+    }
+    .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor div:has(> input[type="number"]) {
+        min-width: 72px;
+        justify-content: flex-end;
+    }
+    .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor > div:last-child {
+        width: 100%;
+        justify-content: flex-end;
+        gap: 8px;
+        padding-left: 0;
+    }
 }
