@@ -52,6 +52,7 @@ export default function RestaurantAddressCard({ address, open, onOpenChange, ...
                         <AddressForm
                             {...formProps}
                             embedded
+                            fillContainer
                             initialData={address}
                             onDone={() => editor.setExpanded(false)}
                         />

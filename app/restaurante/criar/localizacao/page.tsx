@@ -196,7 +196,7 @@ export default function LocalizacaoPage() {
 
     return (
         <main className="flex flex-col items-center px-4 pb-32 pt-4 sm:px-6 [&_h2>div.relative]:ml-2">
-            <div className="mt-4 w-full max-w-4xl 2xl:max-w-6xl">
+            <div className="mt-4 w-full max-w-2xl 2xl:max-w-3xl">
                 <div className="mb-8">
                     <p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">
                         Etapa 4/4
@@ -210,7 +210,6 @@ export default function LocalizacaoPage() {
                     restaurantId={restaurantId}
                     isNew={false}
                     hideMinimumOrder
-                    fullWidth
                 />
 
                 <section className="mt-10">
@@ -231,7 +230,7 @@ export default function LocalizacaoPage() {
             </div>
 
             <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4">
-                <div className="mx-auto flex max-w-4xl 2xl:max-w-6xl items-center justify-between">
+                <div className="mx-auto flex max-w-2xl 2xl:max-w-3xl items-center justify-between">
                     <button
                         onClick={() => router.push("/restaurante/criar/loja")}
                         className="cursor-pointer text-[13px] font-medium text-brand panel-accent"

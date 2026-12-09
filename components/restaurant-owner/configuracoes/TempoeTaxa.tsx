@@ -36,7 +36,6 @@ type DeliveryRulesProps = {
     initialRules?: unknown;
     initialMinOrder?: unknown;
     hideMinimumOrder?: boolean;
-    fullWidth?: boolean;
 };
 
 type EditableNeighborhoodRule = NeighborhoodDeliveryRule & {
@@ -74,7 +73,7 @@ function parseMoneyInput(value: string) {
 }
 
 const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
-    ({ restaurantId, isNew, initialRules, initialMinOrder, hideMinimumOrder, fullWidth = false }, ref) => {
+    ({ restaurantId, isNew, initialRules, initialMinOrder, hideMinimumOrder }, ref) => {
         const radiusRef = useRef<RadiusDeliveryRulesRef>(null);
         const [mode, setMode] = useState<DeliveryFeeMode>("radius");
         const [smallCityModeEnabled, setSmallCityModeEnabled] = useState(false);
@@ -290,7 +289,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
         };
 
         return (
-            <div className={fullWidth ? "w-full" : "mx-auto max-w-2xl 2xl:max-w-3xl"}>
+            <div className="mx-auto max-w-2xl 2xl:max-w-3xl">
                 {modeToast && (
                     <Toast message={modeToast} type="error" onClose={() => setModeToast(null)} />
                 )}
@@ -452,7 +451,6 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                         initialRules={initialRules}
                         initialMinOrder={initialMinOrder}
                         hideMinimumOrder={hideMinimumOrder}
-                        fullWidth={fullWidth}
                     />
                 </div>
             </div>
