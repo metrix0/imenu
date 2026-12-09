@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
 import { Check, ChevronRight, Plus, Search, ShoppingBag, TriangleAlert } from "lucide-react";
 import Card from "@/components/ui/Card";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
@@ -41,7 +43,7 @@ const PREVIEW_ITEMS = [
     { category: "Bebidas", name: "Refrigerante 350 ml", description: "Lata gelada", price: "R$ 6,00", image: MENU_EXAMPLE_IMAGES.cola },
 ];
 
-const swatchClasses = "relative inline-flex shrink-0 cursor-pointer items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default";
+const swatchClasses = "relative inline-flex shrink-0 cursor-pointer items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default";
 const circleClasses = "flex size-9 shrink-0 items-center justify-center rounded-full border border-black/15";
 
 function Swatch({ color, selected }: { color: string; selected: boolean }) {
@@ -60,7 +62,7 @@ function MenuPreview({ profile, dark, color }: { profile: StoreProfilePreview; d
     return (
         <figure className="w-full max-w-60 self-center justify-self-center">
             <figcaption className="mb-2 text-center text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Prévia do cardápio</figcaption>
-            <div className={`${dark ? "imenu-menu-theme-dark" : ""} flex min-h-[25rem] flex-col overflow-hidden rounded-[22px] border border-[var(--im-menu-border,#e2e5e9)] bg-[var(--im-menu-bg,#fff)] text-[var(--im-menu-text,#111827)]`}
+            <div className={`${dark ? "imenu-menu-theme-dark" : ""} flex min-h-[25rem] flex-col overflow-hidden rounded-[22px] border border-gray-200 bg-[var(--im-menu-bg,#fff)] text-[var(--im-menu-text,#111827)]`}
                 style={getMenuBrandTokens(color, dark) as CSSProperties}>
                 <div className="relative h-[5.375rem] shrink-0 overflow-hidden">
                     <img src={profile.bannerUrl || "/placeholders/banner.webp"} alt="" className="size-full object-cover" />
@@ -105,6 +107,69 @@ function MenuPreview({ profile, dark, color }: { profile: StoreProfilePreview; d
     );
 }
 
+type Hsl = [number, number, number];
+
+function hexToHsl(hex: string): Hsl {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const delta = max - min, light = (max + min) / 2;
+    const hue = !delta ? 0 : max === r ? ((g - b) / delta + 6) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+    return [Math.round(hue * 60), delta ? Math.round(delta / (1 - Math.abs(2 * light - 1)) * 100) : 0, Math.round(light * 100)];
+}
+
+function hslToHex([h, s, l]: Hsl): string {
+    const light = l / 100, a = s / 100 * Math.min(light, 1 - light);
+    const channel = (n: number) => {
+        const k = (n + h / 30) % 12;
+        return Math.round(255 * (light - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+    };
+    return "#" + channel(0) + channel(8) + channel(4);
+}
+
+function CustomColorPicker({ initial, onCancel, onChoose }: { initial: string; onCancel: () => void; onChoose: (color: string) => void }) {
+    const [hex, setHex] = useState(initial);
+    const [hsl, setHsl] = useState<Hsl>(() => hexToHsl(initial));
+    const valid = /^#[0-9a-f]{6}$/i.test(hex);
+    const tracks = [
+        "linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
+        `linear-gradient(to right, hsl(${hsl[0]} 0% ${hsl[2]}%), hsl(${hsl[0]} 100% ${hsl[2]}%))`,
+        `linear-gradient(to right, black, hsl(${hsl[0]} ${hsl[1]}% 50%), white)`,
+    ];
+    return (
+        <div className="relative z-20 mt-1 w-72 max-w-full space-y-3 md:absolute md:left-0 md:top-full rounded-[10px] border border-gray-200 bg-white p-3 shadow-lg">
+            {["Tom", "Saturação", "Luminosidade"].map((label, i) => (
+                <label key={label} className="block text-xs font-medium text-gray-700 panel-text-primary">
+                    {label}
+                    <input type="range" min={0} max={i === 0 ? 360 : 100} value={hsl[i]}
+                        className="mt-1 block h-5 w-full cursor-pointer appearance-none rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-gray-800 [&::-webkit-slider-thumb]:shadow [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-gray-800"
+                        style={{ background: tracks[i] }}
+                        onChange={event => {
+                            const next: Hsl = [...hsl];
+                            next[i] = Number(event.target.value);
+                            setHsl(next);
+                            setHex(hslToHex(next));
+                        }} />
+                </label>
+            ))}
+            <div className="flex items-end gap-2">
+                <span aria-hidden="true" className="size-11 shrink-0 rounded-lg border border-black/10" style={{ backgroundColor: valid ? hex : hslToHex(hsl) }} />
+                <div className="min-w-0 flex-1">
+                    <Input label="Cor HEX" value={hex.toUpperCase()} maxLength={7} spellCheck={false} aria-invalid={!valid}
+                        onChange={event => {
+                            const value = event.target.value;
+                            setHex(value);
+                            if (/^#[0-9a-f]{6}$/i.test(value)) setHsl(hexToHsl(value));
+                        }} />
+                </div>
+            </div>
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="secondary" onClick={onCancel}>Cancelar</Button>
+                <Button type="button" disabled={!valid} onClick={() => onChoose(hex)}>Aplicar</Button>
+            </div>
+        </div>
+    );
+}
+
 export default function MenuAppearanceCard({ restaurantId, initialColor, initialDarkMenu, profile }: {
     restaurantId: string;
     initialColor?: string | null;
@@ -118,6 +183,19 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
     const [themeError, setThemeError] = useState<string | null>(null);
     const [salesFeature, setSalesFeature] = useState<PlusAppearanceFeature | null>(null);
     const [warning, setWarning] = useState<{ chosen: string; recommended: string } | null>(null);
+    const [pickerOpen, setPickerOpen] = useState(false);
+    const pickerId = useId();
+    const paletteRef = useRef<HTMLDivElement>(null);
+    const pickerTrigger = useRef<HTMLButtonElement>(null);
+    const closePicker = () => { setPickerOpen(false); pickerTrigger.current?.focus(); };
+    useEffect(() => {
+        if (!pickerOpen) return;
+        const dismiss = (event: PointerEvent) => {
+            if (!paletteRef.current?.contains(event.target as Node)) setPickerOpen(false);
+        };
+        document.addEventListener("pointerdown", dismiss);
+        return () => document.removeEventListener("pointerdown", dismiss);
+    }, [pickerOpen]);
     const darkSelected = darkMenu && plus === true;
     const selected = plus === true ? color : DEFAULT_MENU_BRAND_COLOR;
 
@@ -187,49 +265,43 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
         if (recommended) setWarning({ chosen: next, recommended });
         else apply(next);
     };
-    const bindColorPicker = (input: HTMLInputElement | null) => {
-        if (!input) return;
-        // Native change commits the picker selection. Input events can fire while it is still open.
-        const commitColor = () => choose(input.value);
-        input.addEventListener("change", commitColor);
-        return () => input.removeEventListener("change", commitColor);
-    };
     const pickerLabel = customColor ? "Editar cor personalizada" : "Escolher outra cor";
     const pickerSwatch = customColor ? <Swatch color={customColor} selected /> : (
-        <span aria-hidden="true" className={`${circleClasses} border-2 border-dashed !border-gray-400 bg-gradient-to-br from-white to-gray-100 text-gray-700`}>
+        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full border border-dashed border-gray-400 bg-white text-gray-500 transition-colors group-hover:border-brand group-hover:text-brand">
             <PanelIcon icon={Plus} />
         </span>
     );
 
     const palette = (
-        <div className="flex flex-wrap items-center gap-x-1 gap-y-5 pb-4 sm:gap-x-2">
-            {COLORS.map(option => (
-                <button key={option.color} type="button"
-                    onClick={() => choose(option.color)}
-                    disabled={plus === null}
-                    aria-label={option.label}
-                    aria-pressed={selected === option.color}
-                    title={option.label}
-                    className={swatchClasses}>
-                    <Swatch color={option.color} selected={selected === option.color} />
-                    {option.color === DEFAULT_MENU_BRAND_COLOR && <span aria-hidden="true" className="absolute left-1/2 top-full -translate-x-1/2 pt-0.5 text-[10px] leading-3 text-gray-500 panel-text-secondary">Padrão</span>}
-                </button>
-            ))}
-            {plus === true ? (
-                <span className={`${swatchClasses} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand`}>
-                    {pickerSwatch}
-                    <input ref={bindColorPicker} type="color" defaultValue={selected}
-                        aria-label={pickerLabel} title={pickerLabel}
-                        className="absolute inset-0 size-full cursor-pointer opacity-0"
-                        onClick={event => { event.currentTarget.value = selected; }} />
-                </span>
-            ) : (
-                <button type="button" className={swatchClasses} disabled={plus === null}
-                    aria-label={pickerLabel} title={pickerLabel}
-                    onClick={() => setSalesFeature("menu_brand_color")}>
+        <div ref={paletteRef} className="relative" onBlur={event => {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setPickerOpen(false);
+        }} onKeyDown={event => {
+            if (event.key === "Escape" && pickerOpen) { event.stopPropagation(); closePicker(); }
+        }}>
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-5 pb-4 sm:gap-x-2">
+                {COLORS.map(option => (
+                    <button key={option.color} type="button"
+                        onClick={() => { setPickerOpen(false); choose(option.color); }}
+                        disabled={plus === null}
+                        aria-label={option.label}
+                        aria-pressed={selected === option.color}
+                        title={option.label}
+                        className={swatchClasses}>
+                        <Swatch color={option.color} selected={selected === option.color} />
+                        {option.color === DEFAULT_MENU_BRAND_COLOR && <span aria-hidden="true" className="absolute left-1/2 top-full -translate-x-1/2 pt-0.5 text-[10px] leading-3 text-gray-500 panel-text-secondary">Padrão</span>}
+                    </button>
+                ))}
+                <button ref={pickerTrigger} type="button" className={`${swatchClasses} group`} disabled={plus === null}
+                    aria-label={pickerLabel} title={pickerLabel} aria-expanded={plus === true ? pickerOpen : undefined}
+                    aria-controls={pickerOpen ? pickerId : undefined}
+                    onClick={() => plus === true ? setPickerOpen(open => !open) : setSalesFeature("menu_brand_color")}>
                     {pickerSwatch}
                 </button>
-            )}
+            </div>
+            {pickerOpen && plus === true && <div id={pickerId}>
+                <CustomColorPicker initial={selected} onCancel={closePicker}
+                    onChoose={value => { closePicker(); choose(value); }} />
+            </div>}
         </div>
     );
 
@@ -237,10 +309,11 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
         <>
             <PanelSection id="personalizar-cardapio" label="Personalize seu cardápio" hideHeading>
                 <Card className="!p-3 sm:!p-4">
-                    <div className="mx-auto grid max-w-4xl items-center gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] md:gap-6 lg:gap-8">
+                    <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] md:gap-6 lg:gap-8">
                         <ConfigurationCard embedded title="Personalize seu cardápio" plus={plus ?? undefined}
+                            className="md:flex md:flex-col md:self-stretch"
                             description="Veja como o tema e a cor de destaque aparecem para seus clientes.">
-                            <div className="mt-5 space-y-5">
+                            <div className="mt-5 space-y-5 md:my-auto md:py-4">
                                 <div className="min-w-0" role="group" aria-labelledby="menu-theme-label">
                                     <div className="mb-2 flex items-baseline gap-x-2 sm:gap-x-3">
                                         <span id="menu-theme-label" className="shrink-0 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Tema do cardápio</span>
