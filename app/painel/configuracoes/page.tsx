@@ -1068,13 +1068,11 @@ export default function ConfiguracoesPage() {
                         <Card className="border panel-control-border border-gray-200 panel-border-standard">
                             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
-                                    <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                        Som de novos pedidos
-                                    </h3>
-                                    <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                        Escolha por quanto tempo o aviso sonoro de chegada de
-                                        pedido deve tocar.
-                                    </p>
+                                    <ConfigurationCard
+                                        embedded
+                                        title="Som de novos pedidos"
+                                        description="Escolha por quanto tempo o aviso sonoro de chegada de pedido deve tocar."
+                                    />
                                 </div>
 
                                 <Button
@@ -1145,15 +1143,12 @@ export default function ConfiguracoesPage() {
                             <Card className="border panel-control-border border-gray-200 panel-border-standard">
                                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                                     <div>
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                                Exportar Cardápio para Impressão
-                                            </h3>
-                                            {pdfAccess !== null && <Badge variant={pdfAccess ? "success" : "orange"} icon={pdfAccess ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)}>{pdfAccess ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>}
-                                        </div>
-                                        <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                            Baixe um PDF pronto para imprimir, com suas categorias, produtos, descrições e preços.
-                                        </p>
+                                        <ConfigurationCard
+                                            embedded
+                                            title="Exportar Cardápio para Impressão"
+                                            plus={pdfAccess ?? undefined}
+                                            description="Baixe um PDF pronto para imprimir, com suas categorias, produtos, descrições e preços."
+                                        />
                                     </div>
                                     <div className="flex shrink-0 items-start">
                                         {pdfAccess === null ? (
@@ -1183,12 +1178,11 @@ export default function ConfiguracoesPage() {
 
                         {restaurant && shareableUrl && (
                             <Card className="border panel-control-border border-gray-200 panel-border-standard">
-                                <h3 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                    Compartilhar Cardápio Delivery
-                                </h3>
-                                <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                    Divulgue seu link ou use o QR Code.
-                                </p>
+                                <ConfigurationCard
+                                    embedded
+                                    title="Compartilhar Cardápio Delivery"
+                                    description="Divulgue seu link ou use o QR Code."
+                                />
                                 <MenuShareControls
                                     url={shareableUrl}
                                     label="delivery"
@@ -1206,12 +1200,11 @@ export default function ConfiguracoesPage() {
                             <Card className="border panel-control-border border-gray-200 panel-border-standard">
                                 <div id="pausar-conta" className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                                     <div>
-                                        <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                            {restaurant.paused_at ? "Conta pausada" : "Pausar Conta"}
-                                        </h3>
-                                        <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                            Oculte seu cardápio, suspenda novos pedidos, o robô WhatsApp, as automações e a impressora, sem apagar seus dados. Para reativar, basta clicar em Loja pausada no painel ou em Reativar conta aqui.
-                                        </p>
+                                        <ConfigurationCard
+                                            embedded
+                                            title={restaurant.paused_at ? "Conta pausada" : "Pausar Conta"}
+                                            description="Oculte seu cardápio, suspenda novos pedidos, o robô WhatsApp, as automações e a impressora, sem apagar seus dados. Para reativar, basta clicar em Loja pausada no painel ou em Reativar conta aqui."
+                                        />
                                     </div>
                                     <Button variant="secondary" className="shrink-0 gap-2 sm:min-w-36 !border-yellow-200 bg-white text-yellow-800 hover:bg-yellow-50 hover:!border-yellow-300" onClick={() => setPauseModalOpen(true)} leftIcon={<PanelIcon icon={restaurant.paused_at ? LucidePlayCircle : LucidePauseCircle} />}>
 
@@ -1223,13 +1216,11 @@ export default function ConfiguracoesPage() {
                         <Card className="border panel-control-border border-gray-200 panel-border-standard">
                                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                                     <div>
-                                        <h3 className="mb-2 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                            Deletar Conta
-                                        </h3>
-                                        <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                            Ação irreversível. Todos os seus dados serão
-                                            apagados.
-                                        </p>
+                                        <ConfigurationCard
+                                            embedded
+                                            title="Deletar Conta"
+                                            description="Ação irreversível. Todos os seus dados serão apagados."
+                                        />
                                     </div>
                                     <Button
                                         variant="secondary"
