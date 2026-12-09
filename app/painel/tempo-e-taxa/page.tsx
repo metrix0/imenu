@@ -147,45 +147,42 @@ export default function PainelTempoETaxaPage() {
                 isNew={false}
             />
 
-            <section className="mx-auto mt-10 max-w-2xl border-t border-gray-200 panel-border-standard pt-8 2xl:max-w-3xl">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                        <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Endereço do restaurante</h2>
-                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Este endereço é usado como origem para as regras de entrega.</p>
-                    </div>
-
-                    {!editingAddress && (
+            <section className="mx-auto mt-10 max-w-2xl 2xl:max-w-3xl">
+                <ConfigurationCard
+                    title="Endereço do restaurante"
+                    description={<>
+                        {addressLine || "Endereço não cadastrado."}
+                        <span className="mt-1 block">Este endereço é usado como origem para as regras de entrega.</span>
+                    </>}
+                    inlineContent={!editingAddress ? (
                         <Button
                             type="button"
+                            variant="secondary"
                             onClick={() => setEditingAddress(true)}
                             className="w-full sm:w-auto"
                         >
                             Alterar endereço
                         </Button>
+                    ) : undefined}
+                >
+                    {editingAddress && (
+                        <div className="mt-4">
+                            <AddressForm
+                                embedded
+                                restaurantId={restaurantId}
+                                smallCityModeEnabled={smallCityModeEnabled}
+                                onSmallCityModeActivated={() => {
+                                    setSmallCityModeEnabled(true);
+                                    setDeliveryRulesRevision(revision => revision + 1);
+                                }}
+                                initialData={address}
+                                onSubmit={saveAddress}
+                                isLoading={savingAddress}
+                                onDone={() => setEditingAddress(false)}
+                            />
+                        </div>
                     )}
-                </div>
-
-                {!editingAddress ? (
-                    <div className="mt-5 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-4 py-3 text-sm panel-type-sm text-gray-700">
-                        {addressLine || "Endereço não cadastrado."}
-                    </div>
-                ) : (
-                    <div className="mt-6 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard bg-white p-4 sm:p-6">
-                        <AddressForm
-                            embedded
-                            restaurantId={restaurantId}
-                            smallCityModeEnabled={smallCityModeEnabled}
-                            onSmallCityModeActivated={() => {
-                                setSmallCityModeEnabled(true);
-                                setDeliveryRulesRevision(revision => revision + 1);
-                            }}
-                            initialData={address}
-                            onSubmit={saveAddress}
-                            isLoading={savingAddress}
-                            onDone={() => setEditingAddress(false)}
-                        />
-                    </div>
-                )}
+                </ConfigurationCard>
             </section>
 
             <section className="mx-auto mt-10 max-w-2xl 2xl:max-w-3xl">
