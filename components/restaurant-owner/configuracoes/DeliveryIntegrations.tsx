@@ -15,7 +15,7 @@ import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import type { DeliveryConfig } from "@/lib/delivery/providers";
 
-const IFOOD_RELEASE_AT = Date.parse("2027-01-05T00:00:00-03:00");
+const IFOOD_RELEASE_AT = Date.parse("2027-01-04T00:00:00-03:00");
 
 function ifoodReleaseLabel(now = Date.now()) {
     const days = Math.ceil((IFOOD_RELEASE_AT - now) / 86_400_000);
