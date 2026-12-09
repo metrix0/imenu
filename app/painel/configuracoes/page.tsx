@@ -143,12 +143,10 @@ function StoreDetails({ restaurant, onSaveAddress, onSmallCityModeActivated }: {
             />
             <div>
                 <div className="flex min-w-0 items-center justify-between gap-3">
-                    <ConfigurationCard
-                        embedded
-                        className="flex-1"
-                        title="Endereço do restaurante"
-                        description={summary || "Endereço não cadastrado."}
-                    />
+                    <div className="min-w-0">
+                        <h3 className="text-xs panel-type-xs font-medium leading-[18px] text-gray-900 panel-text-primary">Endereço do restaurante</h3>
+                        <p className="mt-1 break-words text-sm panel-type-sm text-gray-600 panel-text-secondary">{summary || "Endereço não cadastrado."}</p>
+                    </div>
                     <Button
                         {...addressEditor.triggerProps}
                         variant="secondary"

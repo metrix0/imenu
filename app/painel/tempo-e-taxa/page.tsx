@@ -8,6 +8,7 @@ import DeliveryRules from "@/components/restaurant-owner/configuracoes/TempoeTax
 import AddressForm, { saveRestaurantAddress } from "@/components/restaurant-owner/configuracoes/AddressForm";
 import Button from "@/components/ui/Button";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
+import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { PageLoader } from "@/components/ui/Loader";
 import { AddressData } from "@/lib/types/types";
@@ -16,7 +17,9 @@ export default function PainelTempoETaxaPage() {
     const { restaurantId, setRestaurantId } = useCreationStore();
     const [isLoading, setIsLoading] = useState(true);
     const [address, setAddress] = useState<Partial<AddressData>>({});
-    const [editingAddress, setEditingAddress] = useState(false);
+    const addressEditor = useCollapsible();
+    const [addressFormMounted, setAddressFormMounted] = useState(false);
+    const editingAddress = addressEditor.expanded;
     const [savingAddress, setSavingAddress] = useState(false);
     const [smallCityModeEnabled, setSmallCityModeEnabled] = useState(false);
     const [deliveryRulesRevision, setDeliveryRulesRevision] = useState(0);
@@ -151,21 +154,25 @@ export default function PainelTempoETaxaPage() {
                 <ConfigurationCard
                     title="Endereço do restaurante"
                     description={<>
-                        {addressLine || "Endereço não cadastrado."}
-                        <span className="mt-1 block">Este endereço é usado como origem para as regras de entrega.</span>
+                        {!editingAddress && <span className="block">{addressLine || "Endereço não cadastrado."}</span>}
+                        <span className={editingAddress ? "block" : "mt-1 block"}>Este endereço é usado como origem para as regras de entrega.</span>
                     </>}
                     inlineContent={!editingAddress ? (
                         <Button
-                            type="button"
+                            {...addressEditor.triggerProps}
                             variant="secondary"
-                            onClick={() => setEditingAddress(true)}
+                            onClick={() => {
+                                setAddressFormMounted(true);
+                                addressEditor.setExpanded(true);
+                            }}
                             className="w-full sm:w-auto"
                         >
                             Alterar endereço
                         </Button>
                     ) : undefined}
                 >
-                    {editingAddress && (
+                    <CollapsibleContent id={addressEditor.contentId} expanded={editingAddress}>
+                        {addressFormMounted && (
                         <div className="mt-4">
                             <AddressForm
                                 embedded
@@ -178,10 +185,11 @@ export default function PainelTempoETaxaPage() {
                                 initialData={address}
                                 onSubmit={saveAddress}
                                 isLoading={savingAddress}
-                                onDone={() => setEditingAddress(false)}
+                                onDone={() => addressEditor.setExpanded(false)}
                             />
                         </div>
-                    )}
+                        )}
+                    </CollapsibleContent>
                 </ConfigurationCard>
             </section>
 
