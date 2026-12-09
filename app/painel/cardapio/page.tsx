@@ -1,7 +1,7 @@
 "use client";
 
 import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
-import { PageSaveHeader } from "@/components/ui/SaveStatus";
+import { PageHeader } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
 
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -264,29 +264,21 @@ export default function MenuManagerPage() {
                 }
             `}</style>
 
-            <PageSaveHeader>
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:gap-3">
-                    <div className="min-w-min flex-1">
-                        <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Cardápio</h1>
-                        <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg">
-                            Defina quais os itens seus clientes podem pedir.
-                        </p>
-                    </div>
-                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:justify-end sm:gap-3">
-                        {restaurantSlug && (
-                            <Button
-                                type="button"
-                                variant="primary"
-                                className="shrink-0 whitespace-nowrap"
-                                rightIcon={<PanelIcon icon={LucideExternalLink} aria-hidden="true" />}
-                                onClick={() => window.open(`/${encodeURIComponent(restaurantSlug)}`, "_blank", "noopener,noreferrer")}
-                            >
-                                Abrir cardápio
-                            </Button>
-                        )}
-                    </div>
-                </div>
-            </PageSaveHeader>
+            <PageHeader
+                title="Cardápio"
+                description="Defina quais os itens seus clientes podem pedir."
+                actions={restaurantSlug && (
+                    <Button
+                        type="button"
+                        variant="primary"
+                        className="shrink-0 whitespace-nowrap"
+                        rightIcon={<PanelIcon icon={LucideExternalLink} aria-hidden="true" />}
+                        onClick={() => window.open(`/${encodeURIComponent(restaurantSlug)}`, "_blank", "noopener,noreferrer")}
+                    >
+                        Abrir cardápio
+                    </Button>
+                )}
+            />
 
             <div className="max-w-full overflow-hidden border-b border-gray-200 panel-border-standard">
                 <Tabs
