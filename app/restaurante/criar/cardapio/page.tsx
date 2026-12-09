@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import Button from "@/components/ui/Button";
+import { PageHeader } from "@/components/ui/SaveStatus";
 import Toast from "@/components/ui/Toast";
 import Loader from "@/components/ui/Loader";
 import CardapioTab from "@/components/restaurant-owner/cardapio/tabs/CardapioTab";
@@ -118,16 +119,13 @@ export default function CriarCardapioPage() {
     if (!restaurantId) return null;
 
     return (
-        <main className="flex min-h-screen flex-col items-center bg-white px-4 pb-32 pt-4 sm:px-6">
-            <div className="mt-4 w-full max-w-4xl">
-                <div className="mb-8 text-center sm:text-left">
+        <main className="flex flex-col items-center px-4 pb-32 pt-4 sm:px-6">
+            <div className="mt-4 w-full max-w-6xl">
+                <div className="mb-8">
                     <p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">
                         Etapa 1/4
                     </p>
-                    <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Cardápio</h1>
-                    <p className="mt-1 text-gray-500 panel-text-secondary">
-                        Adicione seus primeiros produtos.
-                    </p>
+                    <PageHeader title="Cardápio" description="Adicione seus primeiros produtos." />
                 </div>
 
                 <div className="mb-6">
@@ -135,14 +133,14 @@ export default function CriarCardapioPage() {
                         <button
                             type="button"
                             onClick={openScanner}
-                            className="group relative flex w-full min-h-48 cursor-pointer flex-col items-start overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-[#7653ff]/35 bg-gradient-to-br from-[#815dff] via-[#6A3AFF] to-[#4d25cc] p-6 text-left text-white shadow-[0_12px_30px_rgba(106,58,255,0.20)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_38px_rgba(106,58,255,0.30)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A3AFF]/35"
+                            className="group relative flex w-full min-h-48 cursor-pointer flex-col items-start overflow-hidden rounded-2xl panel-radius-card border panel-control-border border-[#7653ff]/35 bg-gradient-to-br from-[#815dff] via-[#6A3AFF] to-[#4d25cc] p-6 text-left text-white shadow-none transition-colors duration-150 hover:border-[#4d25cc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6A3AFF]/35"
                         >
                             <span className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-white/10 transition-transform duration-300 group-hover:scale-110" />
                             <span className="pointer-events-none absolute -bottom-16 right-10 h-32 w-32 rounded-full bg-black/10" />
                             <span className="relative mb-5 flex h-12 w-12 items-center justify-center rounded-xl panel-radius-card border panel-control-border border-white/15 bg-white/15 text-xl panel-type-xl shadow-sm panel-surface-shadow backdrop-blur-sm transition-transform duration-200 group-hover:scale-110">
                                 <PanelIcon icon={LucideSparkles} />
                             </span>
-                            <span className="relative inline-flex items-center gap-2 text-lg panel-type-lg font-semibold panel-weight-medium">
+                            <span className="relative inline-flex items-center gap-2 !text-base !leading-6 !font-bold">
                                 Scanear Cardápio com IA
                             </span>
                             <span className="relative mt-1 max-w-sm text-sm panel-type-sm leading-5 text-white/80">
@@ -167,12 +165,12 @@ export default function CriarCardapioPage() {
                                 setCatEdit(null);
                                 setCatOpen(true);
                             }}
-                            className="group flex min-h-48 cursor-pointer flex-col items-start rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-6 text-left shadow-sm panel-surface-shadow transition-all duration-200 hover:-translate-y-1 hover:border-brand/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/20"
+                            className="group flex min-h-48 cursor-pointer flex-col items-start rounded-2xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-6 text-left shadow-none transition-colors duration-150 hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/20"
                         >
                             <span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl panel-radius-card bg-brand/10 text-lg panel-type-lg text-brand panel-accent transition-transform duration-200 group-hover:scale-110">
                                 <PanelIcon icon={LucidePlus} />
                             </span>
-                            <span className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                            <span className="!text-base !leading-6 !font-bold text-gray-900 panel-text-primary">
                                 Adicionar manualmente
                             </span>
                             <span className="mt-1 text-sm panel-type-sm leading-5 text-gray-500 panel-text-secondary">
@@ -182,7 +180,7 @@ export default function CriarCardapioPage() {
                     </div>
                 </div>
 
-                <div className="rounded-xl panel-radius-card border panel-control-border border-gray-100 panel-border-standard bg-gray-50/50 p-4">
+                <div className="min-w-0">
                     <CardapioTab
                         categories={categories}
                         items={items}
@@ -215,7 +213,7 @@ export default function CriarCardapioPage() {
             </div>
 
             <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4">
-                <div className="mx-auto flex max-w-4xl items-center justify-between">
+                <div className="mx-auto flex max-w-6xl items-center justify-between">
                     <button
                         onClick={() => router.back()}
                         className="cursor-pointer text-[13px] font-medium text-brand panel-accent"

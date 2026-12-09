@@ -8,6 +8,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import "../../painel/essencial.css";
+import "../../painel/mobile.css";
 import "./mobile.css";
 
 export default function CreationLayout({
@@ -64,7 +65,7 @@ export default function CreationLayout({
 
     return (
         <PanelAppearance>
-            <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-hidden bg-white [&_.panel-neighborhood-fields_button]:!text-red">
+            <div className="flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-[#f5f5f5] [&_.panel-neighborhood-fields_button]:!text-red">
                 <header className="top-0 z-10 flex w-full items-center justify-between bg-white px-4 py-5 sm:px-2 sm:py-7 2xl:px-4 2xl:py-10">
                     <div className="relative h-6 w-32 sm:ml-4 2xl:h-8 2xl:w-60">
                         <Image

@@ -153,8 +153,12 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
             {enabled && (
                 <div className="space-y-5">
                     <div>
-                        <h2 className="mb-1 text-lg panel-type-lg font-medium text-gray-900 panel-text-primary">Horários em que encomendas são feitas</h2>
-                        <p className="mb-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">Defina os dias e horários disponíveis para agendar entregas ou retiradas de encomendas.</p>
+                        <ConfigurationCard
+                            embedded
+                            className="mb-3"
+                            title="Horários em que encomendas são feitas"
+                            description="Defina os dias e horários disponíveis para agendar entregas ou retiradas de encomendas."
+                        />
                         <div className="rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5">
                             <WeeklyScheduleClick value={preorderHours} onChange={saveHours} />
                         </div>

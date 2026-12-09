@@ -9,6 +9,7 @@ import DeliveryRules, {
 } from "@/components/restaurant-owner/configuracoes/TempoeTaxa";
 import AddressForm from "@/components/restaurant-owner/configuracoes/AddressForm";
 import Button from "@/components/ui/Button";
+import { PageHeader } from "@/components/ui/SaveStatus";
 import Loader from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
 import Tooltip from "@/components/ui/Tooltip";
@@ -205,16 +206,11 @@ export default function LocalizacaoPage() {
 
     return (
         <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-8 sm:px-6 [&_h2>div.relative]:ml-2">
-            <div className="mb-8 text-center sm:text-left">
+            <div className="mb-8">
                 <p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">
                     Etapa 4/4
                 </p>
-                <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">
-                    Configurações de Entrega
-                </h1>
-                <p className="mt-1 text-gray-500 panel-text-secondary 2xl:text-lg">
-                    Defina suas faixas de entrega e o valor mínimo de pedido.
-                </p>
+                <PageHeader title="Configurações de Entrega" description="Defina suas faixas de entrega e o valor mínimo de pedido." />
             </div>
 
             <DeliveryRules
@@ -269,8 +265,8 @@ export default function LocalizacaoPage() {
                 )}
             </section>
 
-            <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-                <div className="mx-auto flex max-w-4xl items-center justify-between">
+            <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4">
+                <div className="mx-auto flex max-w-6xl items-center justify-between">
                     <button
                         onClick={() => router.push("/restaurante/criar/loja")}
                         className="cursor-pointer text-[13px] font-medium text-brand panel-accent"

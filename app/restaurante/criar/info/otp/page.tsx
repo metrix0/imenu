@@ -339,7 +339,7 @@ function Verification() {
     return (
         <>
             <main className="flex min-h-[calc(100vh-80px)] w-full min-w-0 flex-1 items-start justify-center overflow-x-hidden bg-gray-50 panel-bg-canvas p-4 sm:p-6">
-                <Card className="mt-8 w-full min-w-0 max-w-full border panel-control-border border-gray-200 panel-border-standard p-5 text-center shadow-sm panel-surface-shadow sm:max-w-2xl sm:p-12">
+                <Card className="mt-8 w-full min-w-0 max-w-full border panel-control-border border-gray-200 panel-border-standard p-5 text-center sm:max-w-2xl sm:p-8">
                     <h1 className="mb-2 text-2xl panel-type-2xl font-bold panel-weight-medium">
                         Confirme seu e-mail
                     </h1>

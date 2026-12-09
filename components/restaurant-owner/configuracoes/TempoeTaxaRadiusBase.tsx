@@ -1,5 +1,6 @@
 "use client";
 import Card from "@/components/ui/Card";
+import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { DEFAULT_DELIVERY_RANGES } from "@/lib/delivery/defaultRanges";
 
@@ -19,7 +20,6 @@ import { supabase } from "@/lib/database/supabaseClient";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import DeliveryTimeInput from "./DeliveryTimeInput";
-import Switch from "@/components/ui/Switch";
 import Tooltip from "@/components/ui/Tooltip";
 import { Target as LucideTarget, Clock as LucideClock, DollarSign as LucideDollarSign, Trash2 as LucideTrash2, Info as LucideInfo } from "lucide-react";
 
@@ -589,53 +589,40 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                     </Button>
                 </Card>
 
-                <Card className="mb-8 !p-6">
-                    <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium mb-3">
-                        Pedido Mínimo
-                        <Tooltip text="O valor mínimo para alguém pedir no seu restaurante.">
-                            <PanelIcon
-                                icon={LucideInfo}
-                                className="text-gray-700 text-sm panel-type-sm"
-                            />
-                        </Tooltip>
-                    </h2>
-
-                    <Input
-                        numeric
-                        aria-label="Valor mínimo do pedido"
-                        icon="R$"
-                        iconPosition="left"
-                        defaultValue="20"
-                        ref={minOrderRef}
-                        onChange={() =>
-                            setEditRevision((revision) => revision + 1)
-                        }
-                        className="w-full"
-                    />
-                </Card>
-
-                <Card className="mb-8 !p-6">
-                    <div className="flex items-center justify-between gap-6">
-                        <div>
-                            <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
-                                Retirada no balcão
-                            </h2>
-                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                Permita que o cliente escolha retirar o
-                                pedido diretamente no restaurante.
-                            </p>
-                        </div>
-
-                        <Switch
-                            aria-label="Permitir retirada no balcão"
-                            checked={pickupEnabled}
-                            onClick={() => {
-                                setPickupEnabled(!pickupEnabled);
-                                setEditRevision((revision) => revision + 1);
-                            }}
+                <ConfigurationCard
+                    className="mb-8"
+                    title="Pedido Mínimo"
+                    titleBadge={<Tooltip text="O valor mínimo para alguém pedir no seu restaurante.">
+                        <PanelIcon icon={LucideInfo} className="text-gray-700 text-sm panel-type-sm" />
+                    </Tooltip>}
+                >
+                    <div className="mt-3">
+                        <Input
+                            numeric
+                            aria-label="Valor mínimo do pedido"
+                            icon="R$"
+                            iconPosition="left"
+                            defaultValue="20"
+                            ref={minOrderRef}
+                            onChange={() =>
+                                setEditRevision((revision) => revision + 1)
+                            }
+                            className="w-full"
                         />
                     </div>
-                </Card>
+                </ConfigurationCard>
+
+                <ConfigurationCard
+                    className="mb-8"
+                    title="Retirada no balcão"
+                    description="Permita que o cliente escolha retirar o pedido diretamente no restaurante."
+                    ariaLabel="Permitir retirada no balcão"
+                    checked={pickupEnabled}
+                    onChange={(checked) => {
+                        setPickupEnabled(checked);
+                        setEditRevision((revision) => revision + 1);
+                    }}
+                />
             </div>
         );
     }

@@ -46,7 +46,7 @@ export default function ConfigurationCard({
     const groupMobileBadges = reserveConfigurationStatus && plus !== undefined && !compact;
     const spaceWrappedPlusBadge = plus !== undefined && !groupMobileBadges && !titleBadge;
     const titleText = <span id={titleId} role={compact ? undefined : "heading"} aria-level={compact ? undefined : 3}
-        className={compact ? "font-medium text-gray-900 panel-text-primary" : "!text-base !leading-6 !font-bold text-gray-900 panel-text-primary"}>{mobileTitle ? <><span className="sm:hidden">{mobileTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</span>;
+        className={compact ? "!text-[14px] !leading-[20px] font-medium text-gray-900 panel-text-primary" : "!text-[16px] !leading-[24px] !font-bold text-gray-900 panel-text-primary"}>{mobileTitle ? <><span className="sm:hidden">{mobileTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</span>;
     const heading = <>
         {icon && <span className={`mt-0.5 flex shrink-0 items-center justify-center ${compact ? checked ? "text-brand panel-accent" : "text-gray-500 panel-text-secondary" : ""}`}>{icon}</span>}
         <span className="min-w-0 flex-1">
@@ -105,7 +105,7 @@ export default function ConfigurationCard({
                 </span>
             </span>
         </div>}
-        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 text-xs panel-type-xs" : "mt-1 md:pointer-fine:mt-0 text-sm panel-type-sm"} text-gray-500 panel-text-secondary ${hasInlineContent ? "lg:col-start-1 lg:row-start-2" : ""}`}>{description}</div>}
+        {description && <div id={descriptionId} className={`min-w-0 break-words ${compact ? "mt-0.5 !text-[12px] !leading-[18px]" : "mt-1 md:pointer-fine:mt-0 !text-[14px] !leading-[20px]"} text-gray-500 panel-text-secondary ${hasInlineContent ? "lg:col-start-1 lg:row-start-2" : ""}`}>{description}</div>}
     </>;
     const content = <>
         {hasInlineContent ? (

@@ -44,29 +44,29 @@
     }
 
     /* Cardápio */
-    .panel-mobile-content[data-panel-path^="/painel/cardapio"] .py-20 .flex.gap-4 {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/cardapio"], [data-creation-path^="/restaurante/criar/cardapio"]) .py-20 .flex.gap-4 {
         width: 100%;
         flex-direction: column;
     }
 
-    .panel-mobile-content[data-panel-path^="/painel/cardapio"] .py-20 .flex.gap-4 > button {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/cardapio"], [data-creation-path^="/restaurante/criar/cardapio"]) .py-20 .flex.gap-4 > button {
         width: 100%;
     }
 
-    .panel-mobile-content[data-panel-path^="/painel/cardapio"] .group.flex.items-center.justify-between.p-4 {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/cardapio"], [data-creation-path^="/restaurante/criar/cardapio"]) .group.flex.items-center.justify-between.p-4 {
         flex-direction: column;
         align-items: stretch;
         gap: 0.75rem;
     }
 
-    .panel-mobile-content[data-panel-path^="/painel/cardapio"] .group.flex.items-center.justify-between.p-4 > .flex.items-center.gap-4 {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/cardapio"], [data-creation-path^="/restaurante/criar/cardapio"]) .group.flex.items-center.justify-between.p-4 > .flex.items-center.gap-4 {
         justify-content: flex-end;
         flex-wrap: wrap;
         gap: 0.5rem;
         padding-left: 0;
     }
 
-    .panel-mobile-content[data-panel-path^="/painel/cardapio"] .flex.items-center.justify-between.mb-3 {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/cardapio"], [data-creation-path^="/restaurante/criar/cardapio"]) .flex.items-center.justify-between.mb-3 {
         flex-wrap: wrap;
         gap: 0.5rem;
     }
@@ -129,52 +129,52 @@
     }
 
     /* Taxa e tempo: mantém a matriz de faixas legível com rolagem horizontal */
-    .panel-mobile-content[data-panel-path^="/painel/tempo-e-taxa"] .max-w-2xl {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/tempo-e-taxa"], [data-creation-path^="/restaurante/criar/localizacao"]) .max-w-2xl {
         max-width: 100%;
     }
 
-    .panel-mobile-content[data-panel-path^="/painel/tempo-e-taxa"] .max-w-2xl > .p-6:first-of-type:has(> .space-y-3) {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/tempo-e-taxa"], [data-creation-path^="/restaurante/criar/localizacao"]) .max-w-2xl > .p-6:first-of-type:has(> .space-y-3) {
         overflow-x: auto;
         padding: 1rem;
     }
 
-    .panel-mobile-content[data-panel-path^="/painel/tempo-e-taxa"] .max-w-2xl > .p-6:first-of-type:has(> .space-y-3) > .flex,
-    .panel-mobile-content[data-panel-path^="/painel/tempo-e-taxa"] .max-w-2xl > .p-6:first-of-type:has(> .space-y-3) > .space-y-3 {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/tempo-e-taxa"], [data-creation-path^="/restaurante/criar/localizacao"]) .max-w-2xl > .p-6:first-of-type:has(> .space-y-3) > .flex,
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/tempo-e-taxa"], [data-creation-path^="/restaurante/criar/localizacao"]) .max-w-2xl > .p-6:first-of-type:has(> .space-y-3) > .space-y-3 {
         min-width: 520px;
     }
 
-    .panel-mobile-content[data-panel-path^="/painel/tempo-e-taxa"] .flex.items-center.justify-between.gap-6 {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/tempo-e-taxa"], [data-creation-path^="/restaurante/criar/localizacao"]) .flex.items-center.justify-between.gap-6 {
         align-items: flex-start;
         gap: 1rem;
     }
 
     /* Horários */
-    .panel-mobile-content[data-panel-path^="/painel/disponibilidade"] .flex.items-center.gap-2 {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/disponibilidade"], [data-creation-path^="/restaurante/criar/disponibilidade"]) .flex.items-center.gap-2 {
         flex-wrap: wrap;
     }
 
-    .panel-mobile-content[data-panel-path^="/painel/disponibilidade"] .overflow-x-auto {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/disponibilidade"], [data-creation-path^="/restaurante/criar/disponibilidade"]) .overflow-x-auto {
         overscroll-behavior-x: contain;
         -webkit-overflow-scrolling: touch;
     }
 
-    .panel-mobile-content[data-panel-path^="/painel/disponibilidade"] .flex.flex-col.select-none.relative {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/disponibilidade"], [data-creation-path^="/restaurante/criar/disponibilidade"]) .flex.flex-col.select-none.relative {
         min-width: 720px;
     }
 
-    .panel-mobile-content[data-panel-path^="/painel/disponibilidade"] .flex.flex-col.select-none.relative > .flex.pb-4,
-    .panel-mobile-content[data-panel-path^="/painel/disponibilidade"] .flex.flex-col.select-none.relative > .flex.relative {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/disponibilidade"], [data-creation-path^="/restaurante/criar/disponibilidade"]) .flex.flex-col.select-none.relative > .flex.pb-4,
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/disponibilidade"], [data-creation-path^="/restaurante/criar/disponibilidade"]) .flex.flex-col.select-none.relative > .flex.relative {
         min-width: 720px;
     }
 
     /* Loja */
-    .panel-mobile-content[data-panel-path^="/painel/loja"] .flex.justify-between.items-end {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/loja"], [data-creation-path^="/restaurante/criar/loja"]) .flex.justify-between.items-end {
         flex-direction: column;
         align-items: flex-start;
         gap: 0.75rem;
     }
 
-    .panel-mobile-content[data-panel-path^="/painel/loja"] .max-w-6xl {
+    :is(.panel-mobile-content, .creation-mobile-content):is([data-panel-path^="/painel/loja"], [data-creation-path^="/restaurante/criar/loja"]) .max-w-6xl {
         min-width: 0;
     }
 
@@ -270,22 +270,22 @@
         max-width: 80rem;
     }
 
-    .panel-mobile-content h1.text-3xl:not([class*="2xl:text-"]) {
+    :is(.panel-mobile-content, .creation-mobile-content) h1.text-3xl:not([class*="2xl:text-"]):not([class*="panel-type-"]) {
         font-size: 2.25rem;
         line-height: 2.75rem;
     }
 
-    .panel-mobile-content h2.text-xl:not([class*="2xl:text-"]) {
+    :is(.panel-mobile-content, .creation-mobile-content) h2.text-xl:not([class*="2xl:text-"]):not([class*="panel-type-"]) {
         font-size: 1.5rem;
         line-height: 2rem;
     }
 
-    .panel-mobile-content .text-sm:not([class*="2xl:text-"]) {
+    :is(.panel-mobile-content, .creation-mobile-content) .text-sm:not([class*="2xl:text-"]):not([class*="panel-type-"]) {
         font-size: 1rem;
         line-height: 1.5rem;
     }
 
-    .panel-mobile-content .text-xs:not([class*="2xl:text-"]) {
+    :is(.panel-mobile-content, .creation-mobile-content) .text-xs:not([class*="2xl:text-"]):not([class*="panel-type-"]) {
         font-size: 0.875rem;
         line-height: 1.25rem;
     }
