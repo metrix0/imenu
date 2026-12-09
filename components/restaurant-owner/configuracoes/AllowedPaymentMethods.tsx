@@ -67,7 +67,7 @@ export default function AllowedPaymentMethods({
                 description={<>
                     Escolha quais formas aparecem para o cliente no checkout.{" "}
                     <strong>Pix (Online) tem taxa de processamento de 0,99%</strong>{" "}
-                    sobre o valor pago e os repasses são processados diariamente às 12:00.
+                    sobre o valor pago e os repasses são processados diariamente às 12:00. As outras formas não possuem taxas nem comissões.
                 </>}
             />
 

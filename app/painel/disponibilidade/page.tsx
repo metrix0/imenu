@@ -1,6 +1,6 @@
 "use client";
 
-import { PageHeader } from "@/components/ui/SaveStatus";
+import { PageHeader, PageSaveStatusProvider } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { readPanelHours, updatePanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
@@ -14,6 +14,10 @@ import Card from "@/components/ui/Card";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 
 export default function DisponibilidadePage() {
+    return <PageSaveStatusProvider><DisponibilidadeContent /></PageSaveStatusProvider>;
+}
+
+function DisponibilidadeContent() {
     const { restaurantId, setRestaurantId } = useCreationStore();
     const [availability, setAvailability] = useState<Availability>({});
     const [preorderOnly, setPreorderOnly] = useState(false);
@@ -238,9 +242,9 @@ export default function DisponibilidadePage() {
                  </PageHeader>
             </div>
 
-            {!preorderOnly && <div role="region" aria-label="Horários da semana" className="bg-white border panel-control-border border-gray-200 panel-border-standard rounded-xl panel-radius-card p-5 sm:py-6 sm:pr-6">
+            {!preorderOnly && <Card role="region" aria-label="Horários da semana" className="sm:py-6 sm:pr-6">
                 <WeeklyScheduleClick value={availability} onChange={handleScheduleChange} />
-            </div>}
+            </Card>}
             {!preorderOnly && orderSchedulingCard}
             <div id="preorder-mode" className="mt-6 scroll-mt-24">
                 <PreorderModeToggle restaurantId={restaurantId} enabled={preorderOnly} onChange={(enabled) => {

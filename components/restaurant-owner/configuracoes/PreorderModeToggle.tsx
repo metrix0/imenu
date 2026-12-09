@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import SaveStatus from "@/components/ui/SaveStatus";
+import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import WeeklyScheduleClick, { type Availability } from "@/components/restaurant-owner/configuracoes/WeeklyScheduleClick";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -26,6 +27,7 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
     }, [openConfirmationSignal, enabled]);
     const [saving, setSaving] = useState(false);
     const [savingSettings, setSavingSettings] = useState(false);
+    const [hasAttemptedSave, setHasAttemptedSave] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [preorderHours, setPreorderHours] = useState<Availability>({});
     const [minDays, setMinDays] = useState(0);
@@ -58,6 +60,7 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
 
     const saveMode = async (nextEnabled: boolean) => {
         if (!restaurantId || saving) return;
+        setHasAttemptedSave(true);
         setSaving(true);
         setError(null);
         try {
@@ -100,6 +103,7 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
         if (!restaurantId) return;
         const previous = preorderHours;
         setPreorderHours(hours);
+        setHasAttemptedSave(true);
         setSavingSettings(true);
         setError(null);
         const { error: saveError } = await supabase.from("restaurants")
@@ -120,6 +124,7 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
             setMinDays(savedMinDays);
             return;
         }
+        setHasAttemptedSave(true);
         setSavingSettings(true);
         setError(null);
         const { error: saveError } = await supabase.from("restaurants")
@@ -136,6 +141,7 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
 
     return (
         <>
+            <SaveStatus status={!hasAttemptedSave ? "idle" : error ? "error" : saving || savingSettings ? "saving" : "saved"} />
             <ConfigurationCard
                 className="mb-5"
                 title="Trabalho apenas com encomendas"
@@ -143,11 +149,7 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
                 checked={enabled}
                 disabled={!restaurantId || saving}
                 onChange={() => enabled ? void saveMode(false) : setConfirmOpen(true)}
-                footer={<>
-                    {enabled && <p className="mt-2 text-xs panel-type-xs font-medium text-green-700">Modo encomendas ativo</p>}
-                    {error && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-600">{error}</p>}
-                    <SaveStatus status={error ? "error" : saving || savingSettings ? "saving" : "saved"} />
-                </>}
+                footer={error ? <p role="alert" className="mt-2 text-sm panel-type-sm text-red-600">{error}</p> : undefined}
             />
 
             {enabled && (
@@ -159,11 +161,11 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
                             title="Horários em que encomendas são feitas"
                             description="Defina os dias e horários disponíveis para agendar entregas ou retiradas de encomendas."
                         />
-                        <div className="rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-5">
+                        <Card>
                             <WeeklyScheduleClick value={preorderHours} onChange={saveHours} />
-                        </div>
+                        </Card>
                     </div>
-                    <div className="rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-4 sm:p-5">
+                    <Card className="!p-4 sm:!p-5">
                         <Input
                             label="Dias até encomenda"
                             type="number"
@@ -178,7 +180,7 @@ export default function PreorderModeToggle({ restaurantId, enabled, onChange, op
                         <p className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Antecedência mínima para realizar um pedido. Use 0 para permitir encomendas no mesmo dia.
                         </p>
-                    </div>
+                    </Card>
                 </div>
             )}
             <ConfirmModal

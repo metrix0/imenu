@@ -8,6 +8,7 @@ import DeliveryRules, {
     DeliveryRulesRef,
 } from "@/components/restaurant-owner/configuracoes/TempoeTaxa";
 import AddressForm from "@/components/restaurant-owner/configuracoes/AddressForm";
+import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Loader from "@/components/ui/Loader";
@@ -205,65 +206,68 @@ export default function LocalizacaoPage() {
     if (!restaurantId) return null;
 
     return (
-        <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-8 sm:px-6 [&_h2>div.relative]:ml-2">
-            <div className="mb-8">
-                <p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">
-                    Etapa 4/4
-                </p>
-                <PageHeader title="Configurações de Entrega" description="Defina suas faixas de entrega e o valor mínimo de pedido." />
-            </div>
-
-            <DeliveryRules
-                key={`${restaurantId}:${deliveryRulesRevision}`}
-                ref={rulesRef}
-                restaurantId={restaurantId}
-                isNew={false}
-            />
-
-            <section className="mx-auto mt-10 max-w-2xl border-t border-gray-200 panel-border-standard pt-8 2xl:max-w-3xl">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                        <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                            Endereço do restaurante
-                        </h2>
-                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                            Este endereço é usado como origem para as regras de entrega.
-                        </p>
-                    </div>
-
-                    {!editingAddress && (
-                        <Button
-                            type="button"
-                            onClick={() => setEditingAddress(true)}
-                            className="w-full sm:w-auto"
-                        >
-                            Alterar endereço
-                        </Button>
-                    )}
+        <main className="flex flex-col items-center px-4 pb-32 pt-4 sm:px-6 [&_h2>div.relative]:ml-2">
+            <div className="mt-4 w-full max-w-6xl">
+                <div className="mb-8">
+                    <p className="mb-2 text-xs panel-type-xs font-bold panel-weight-medium uppercase tracking-[0.18em] text-brand panel-accent">
+                        Etapa 4/4
+                    </p>
+                    <PageHeader title="Configurações de Entrega" />
                 </div>
 
-                {!editingAddress ? (
-                    <div className="mt-5 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-4 py-3 text-sm panel-type-sm text-gray-700">
-                        {addressLine || "Endereço não cadastrado."}
+                <DeliveryRules
+                    key={`${restaurantId}:${deliveryRulesRevision}`}
+                    ref={rulesRef}
+                    restaurantId={restaurantId}
+                    isNew={false}
+                    hideMinimumOrder
+                />
+
+                <section className="mx-auto mt-10 max-w-2xl border-t border-gray-200 panel-border-standard pt-8 2xl:max-w-3xl">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                            <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                                Endereço do restaurante
+                            </h2>
+                            <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                                Este endereço é usado como origem para as regras de entrega.
+                            </p>
+                        </div>
+
+                        {!editingAddress && (
+                            <Button
+                                type="button"
+                                onClick={() => setEditingAddress(true)}
+                                className="w-full sm:w-auto"
+                            >
+                                Alterar endereço
+                            </Button>
+                        )}
                     </div>
-                ) : (
-                    <div className="mt-6 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard bg-white p-4 sm:p-6">
-                        <AddressForm
-                            embedded
-                            restaurantId={restaurantId}
-                            smallCityModeEnabled={smallCityModeEnabled}
-                            onSmallCityModeActivated={() => {
-                                setSmallCityModeEnabled(true);
-                                setDeliveryRulesRevision(revision => revision + 1);
-                            }}
-                            initialData={address}
-                            onSubmit={saveAddress}
-                            isLoading={savingAddress}
-                            onDone={() => setEditingAddress(false)}
-                        />
-                    </div>
-                )}
-            </section>
+
+                    {!editingAddress ? (
+                        <div className="mt-5 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas px-4 py-3 text-sm panel-type-sm text-gray-700">
+                            {addressLine || "Endereço não cadastrado."}
+                        </div>
+                    ) : (
+                        <Card className="mt-6 !p-4 sm:!p-6">
+                            <AddressForm
+                                embedded
+                                restaurantId={restaurantId}
+                                smallCityModeEnabled={smallCityModeEnabled}
+                                onSmallCityModeActivated={() => {
+                                    setSmallCityModeEnabled(true);
+                                    setDeliveryRulesRevision(revision => revision + 1);
+                                }}
+                                initialData={address}
+                                onSubmit={saveAddress}
+                                isLoading={savingAddress}
+                                onDone={() => setEditingAddress(false)}
+                            />
+                        </Card>
+                    )}
+                </section>
+            </div>
 
             <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 panel-border-standard bg-white p-4">
                 <div className="mx-auto flex max-w-6xl items-center justify-between">

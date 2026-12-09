@@ -35,6 +35,7 @@ type DeliveryRulesProps = {
     isNew: boolean;
     initialRules?: unknown;
     initialMinOrder?: unknown;
+    hideMinimumOrder?: boolean;
 };
 
 type EditableNeighborhoodRule = NeighborhoodDeliveryRule & {
@@ -72,7 +73,7 @@ function parseMoneyInput(value: string) {
 }
 
 const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
-    ({ restaurantId, isNew, initialRules, initialMinOrder }, ref) => {
+    ({ restaurantId, isNew, initialRules, initialMinOrder, hideMinimumOrder }, ref) => {
         const radiusRef = useRef<RadiusDeliveryRulesRef>(null);
         const [mode, setMode] = useState<DeliveryFeeMode>("radius");
         const [smallCityModeEnabled, setSmallCityModeEnabled] = useState(false);
@@ -449,6 +450,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                         isNew={isNew}
                         initialRules={initialRules}
                         initialMinOrder={initialMinOrder}
+                        hideMinimumOrder={hideMinimumOrder}
                     />
                 </div>
             </div>

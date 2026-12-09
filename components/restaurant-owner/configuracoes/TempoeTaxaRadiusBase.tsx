@@ -42,10 +42,11 @@ type DeliveryRulesProps = {
     isNew: boolean;
     initialRules?: unknown;
     initialMinOrder?: unknown;
+    hideMinimumOrder?: boolean;
 };
 
 const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
-    ({ restaurantId, isNew }, ref) => {
+    ({ restaurantId, isNew, hideMinimumOrder = false }, ref) => {
         const {
             deliveryRules,
             minOrder,
@@ -333,7 +334,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                 restaurantId,
                 finalRules
             );
-            setMinOrder(
+            if (!hideMinimumOrder) setMinOrder(
                 restaurantId,
                 minOrderValue
             );
@@ -350,10 +351,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                         body: JSON.stringify({
                             delivery_fee_json:
                                 finalRules,
-                            min_order_cents:
-                                Math.round(
-                                    minOrderValue * 100
-                                ),
+                            ...(!hideMinimumOrder ? { min_order_cents: Math.round(minOrderValue * 100) } : {}),
                             pickup_enabled:
                                 pickupEnabled,
                         }),
@@ -590,7 +588,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
                 </Card>
 
                 <ConfigurationCard
-                    className="mb-8"
+                    className={`mb-8 ${hideMinimumOrder ? "hidden" : ""}`}
                     title="Pedido Mínimo"
                     titleBadge={<Tooltip text="O valor mínimo para alguém pedir no seu restaurante.">
                         <PanelIcon icon={LucideInfo} className="text-gray-700 text-sm panel-type-sm" />
