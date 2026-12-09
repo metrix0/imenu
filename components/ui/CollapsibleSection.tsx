@@ -190,7 +190,7 @@ export default function CollapsibleSection({
                 )}
             </div>
             <CollapsibleContent id={contentId} expanded={expanded}>
-                <div className={`space-y-4 pt-4 ${icon ? "sm:pl-[52px]" : ""}`}>{children}</div>
+                <div className={`space-y-4 ${compactHeader ? "pt-2" : "pt-4"} ${icon ? "sm:pl-[52px]" : ""}`}>{children}</div>
             </CollapsibleContent>
             {footer}
         </section>

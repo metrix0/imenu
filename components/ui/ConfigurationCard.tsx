@@ -16,6 +16,8 @@ type Props = {
     mobileTitle?: ReactNode;
     description?: ReactNode;
     icon?: ReactNode;
+    iconAlign?: "start" | "center";
+    contentClassName?: string;
     titleBadge?: ReactNode;
     plus?: boolean;
     configured?: boolean;
@@ -35,7 +37,7 @@ type Props = {
 
 // Shared configuration header, using the Modo Vitrine typography for features.
 export default function ConfigurationCard({
-    title, titleSize = "default", mobileTitle, description, icon, titleBadge, plus, configured, checked, onChange,
+    title, titleSize = "default", mobileTitle, description, icon, iconAlign = "start", contentClassName = "", titleBadge, plus, configured, checked, onChange,
     disabled, ariaLabel, toggleTooltip, collapse, children, inlineContent, footer, className = "", embedded = false, compact = false,
 }: Props) {
     const id = useId();
@@ -69,7 +71,7 @@ export default function ConfigurationCard({
     const headerContent = <>
         <div className={`flex min-w-0 justify-between gap-2 sm:gap-3 ${compact ? "items-center" : "items-start"} ${hasInlineContent ? "min-h-9" : ""}`}>
             <div className="flex min-w-0 flex-1 items-start gap-2">
-                {icon && <span className={`mt-0.5 flex shrink-0 items-center justify-center ${compact ? checked ? "text-brand panel-accent" : "text-gray-500 panel-text-secondary" : ""}`}>{icon}</span>}
+                {icon && <span className={`flex shrink-0 items-center justify-center ${iconAlign === "center" ? "self-center" : "mt-0.5"} ${compact ? checked ? "text-brand panel-accent" : "text-gray-500 panel-text-secondary" : ""}`}>{icon}</span>}
                 <div className="min-w-0 flex-1">
                     {collapse ? <button {...disclosure.triggerProps} disabled={collapse.disabled}
                         aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
@@ -120,7 +122,7 @@ export default function ConfigurationCard({
             </div>
         ) : headerContent}
         {collapse ? <CollapsibleContent id={disclosure.contentId} expanded={disclosure.expanded} className="[overflow-anchor:none]">
-            <div className="min-w-0 space-y-3 pt-3">{children}</div>
+            <div className={`min-w-0 space-y-3 pt-3 ${contentClassName}`}>{children}</div>
         </CollapsibleContent> : children}
         {footer}
     </>;

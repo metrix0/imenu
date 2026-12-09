@@ -258,6 +258,8 @@ function IntegracoesContent() {
                             className={`px-3 py-3 sm:px-4 ${index > 0 ? "border-t border-gray-200 panel-border-standard pt-6" : ""}`}
                             title={title}
                             description={description}
+                            iconAlign="center"
+                            contentClassName="!pt-4 sm:pl-[52px]"
                             icon={<Image src={logo} alt="" width={36} height={36} className="mr-1 h-9 w-9 object-contain sm:mr-2" />}
                             configured={configured}
                             checked={active}
@@ -279,7 +281,7 @@ function IntegracoesContent() {
                                 <p id={`${id}-help`} className="text-sm panel-type-sm text-gray-500 panel-text-secondary">{help}</p>
                             </div>
                             {isMeta && (
-                                <div className="space-y-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                                <div className="flex flex-col gap-3 text-sm panel-type-sm text-gray-600 panel-text-secondary">
                                     <p>O Pixel registra eventos no navegador. Com a API de Conversões configurada, o iMenu também envia eventos pelo servidor. Quando um evento é enviado pelos dois canais, o mesmo ID ajuda a Meta a contar uma única vez.</p>
                                     <CollapsibleSection title="Eventos enviados pela API de Conversões" chevronSize="md" inlineChevron compactHeader>
                                         <dl className="space-y-2">
