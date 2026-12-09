@@ -219,6 +219,7 @@ function IntegracoesContent() {
                         embedded
                         className="min-w-0 flex-1"
                         title="Solicitar integrações"
+                        titleSize="large"
                         plus={hasLoadedPlusAccess ? iaPlusActive : undefined}
                         description="Com o iMenu Plus, solicite integrações e novas funcionalidades para serem adicionadas em até 3 dias úteis."
                     />
@@ -238,7 +239,7 @@ function IntegracoesContent() {
 
             {restaurantId && <DeliveryIntegrations key={restaurantId} restaurantId={restaurantId} onSaveState={setDeliverySaveState} />}
 
-            <Card className="space-y-6 !p-3 sm:!p-4">
+            <Card className="space-y-4 !p-3 sm:!p-4">
                 <ConfigurationCard embedded title="Rastreamento de anúncios" />
                 {trackingLoadError && (
                     <p role="alert" className="text-sm panel-type-sm text-red-600">Não foi possível carregar o rastreamento de anúncios.</p>
@@ -254,7 +255,7 @@ function IntegracoesContent() {
                             embedded
                             collapse={{}}
                             key={id}
-                            className={index > 0 ? "border-t border-gray-200 panel-border-standard pt-6" : undefined}
+                            className={`px-3 py-3 sm:px-4 ${index > 0 ? "border-t border-gray-200 panel-border-standard pt-6" : ""}`}
                             title={title}
                             description={description}
                             icon={<Image src={logo} alt="" width={36} height={36} className="h-9 w-9 object-contain" />}

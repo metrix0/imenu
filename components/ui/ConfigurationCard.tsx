@@ -12,6 +12,7 @@ import Tooltip from "@/components/ui/Tooltip";
 
 type Props = {
     title: string;
+    titleSize?: "default" | "large";
     mobileTitle?: ReactNode;
     description?: ReactNode;
     icon?: ReactNode;
@@ -34,7 +35,7 @@ type Props = {
 
 // Shared configuration header, using the Modo Vitrine typography for features.
 export default function ConfigurationCard({
-    title, mobileTitle, description, icon, titleBadge, plus, configured, checked, onChange,
+    title, titleSize = "default", mobileTitle, description, icon, titleBadge, plus, configured, checked, onChange,
     disabled, ariaLabel, toggleTooltip, collapse, children, inlineContent, footer, className = "", embedded = false, compact = false,
 }: Props) {
     const id = useId();
@@ -46,7 +47,7 @@ export default function ConfigurationCard({
     const groupMobileBadges = reserveConfigurationStatus && plus !== undefined && !compact;
     const spaceWrappedPlusBadge = plus !== undefined && !groupMobileBadges && !titleBadge;
     const titleText = <span id={titleId} role={compact ? undefined : "heading"} aria-level={compact ? undefined : 3}
-        className={compact ? "!text-[14px] !leading-[20px] font-medium text-gray-900 panel-text-primary" : "!text-[16px] !leading-[24px] !font-bold text-gray-900 panel-text-primary"}>{mobileTitle ? <><span className="sm:hidden">{mobileTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</span>;
+        className={compact ? "!text-[14px] !leading-[20px] font-medium text-gray-900 panel-text-primary" : titleSize === "large" ? "!text-[20px] !leading-[28px] !font-semibold text-gray-900 panel-text-primary" : "!text-[16px] !leading-[24px] !font-bold text-gray-900 panel-text-primary"}>{mobileTitle ? <><span className="sm:hidden">{mobileTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</span>;
     const heading = <>
         <span className="min-w-0 flex-1">
             <span className={plus !== undefined ? `block sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1 ${spaceWrappedPlusBadge ? "max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1" : ""}` : "flex flex-wrap items-center gap-x-2 gap-y-1"}>

@@ -92,12 +92,12 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
         } catch (cause) { setError(cause instanceof Error ? cause.message : "Falha ao solicitar o entregador."); }
         finally { setRetrying(""); }
     }
-    return <Card className="mb-6 space-y-6 !p-3 sm:!p-4">
+    return <Card className="mb-6 space-y-4 !p-3 sm:!p-4">
         <ConfigurationCard embedded title="Delivery e Parceiros" />
         {error && <div role="alert" className="space-y-2 text-sm panel-type-sm text-red-600"><p>{error}</p>{!config && <Button variant="secondary" onClick={() => setLoadVersion(value => value + 1)}>Tentar novamente</Button>}</div>}
         {!config && !error && <div className="py-6" role="status" aria-label="Carregando"><ListLoader lines={3} /></div>}
         {config && <>
-            <div className="flex flex-col items-start gap-3 sm:flex-row sm:gap-4">
+            <div className="flex flex-col items-start gap-3 px-3 py-3 sm:flex-row sm:gap-4 sm:px-4">
                 <ConfigurationCard
                     embedded
                     className="min-w-0 flex-1"
@@ -112,7 +112,7 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
             <ConfigurationCard
                 embedded
                 collapse={{}}
-                className="border-t border-gray-200 panel-border-standard pt-6"
+                className="border-t border-gray-200 panel-border-standard px-3 pb-3 pt-6 sm:px-4"
                 title="Machine (Chama Delivery)"
                 description="Solicite um entregador automaticamente ao aceitar pedidos de entrega."
                 icon={<Image src="/logos/machine.svg" alt="" width={36} height={36} className="h-9 w-9 object-contain" />}
