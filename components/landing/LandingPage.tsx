@@ -68,6 +68,7 @@ const RESOURCE_SECTIONS: readonly { title: string; imenu?: string; competitor?: 
             ["Identidade visual personalizada", "check", "limited"],
             ["Sem marca d'água", "check", "limited"],
             ["Painel para Garçom e Motoboy", "check", "limited"],
+            ["Cores do cardápio", "iMenu Plus", "-"],
         ],
     },
     {
@@ -114,6 +115,7 @@ const RESOURCE_SECTIONS: readonly { title: string; imenu?: string; competitor?: 
             ["Relatórios e Analytics", "analyticsDetails", "limited"],
             ["Link para WhatsApp e redes", "check", "limited"],
             ["Mensagens de Marketing Automáticas", "iMenu Plus", "limited"],
+            ["Planilha de pedidos", "iMenu Plus", "-"],
         ],
     },
     {
