@@ -11,7 +11,7 @@ export type UsageRow = { id: string; name: string; activated_at: string | null; 
 const activeUsageSource = `
 WITH plus AS (
     SELECT DISTINCT ON (a.restaurant_id) a.restaurant_id, a.activated_at, r.name,
-        r.dark_menu_enabled, r.menu_brand_color, NOW() AS usage_end, NOW() - INTERVAL '48 hours' AS bot_usage_start,
+        r.dark_menu_enabled, NOW() AS usage_end, NOW() - INTERVAL '48 hours' AS bot_usage_start,
         GREATEST(NOW() - INTERVAL '30 days', COALESCE(a.activated_at, NOW() - INTERVAL '30 days')) AS usage_start
     FROM public.restaurant_addons a
     JOIN public.restaurants r ON r.id = a.restaurant_id
@@ -45,7 +45,7 @@ SELECT p.restaurant_id::text AS id, p.name, p.activated_at, ${extraColumns}
     (SELECT COUNT(*)::int FROM public.items i WHERE i.restaurant_id = p.restaurant_id
       AND i.is_available IS TRUE AND jsonb_array_length(CASE WHEN jsonb_typeof(i.gallery_media::jsonb) = 'array' THEN i.gallery_media::jsonb ELSE '[]'::jsonb END) > 0) AS menu_media,
     CASE WHEN EXISTS (SELECT 1 FROM public.automatic_upsell u WHERE u.restaurant_id = p.restaurant_id AND u.enabled IS TRUE) THEN 1 ELSE 0 END AS automatic_upsell,
-    CASE WHEN p.dark_menu_enabled IS TRUE OR (p.menu_brand_color ~* '^#[0-9a-f]{6}$' AND LOWER(p.menu_brand_color) <> '#f14400') THEN 1 ELSE 0 END AS dark_menu
+    CASE WHEN p.dark_menu_enabled IS TRUE THEN 1 ELSE 0 END AS dark_menu
 FROM plus p
 LEFT JOIN public.whatsapp_bot_settings ws ON ws.restaurant_id = p.restaurant_id
 LEFT JOIN public.whatsapp_connections wc ON wc.restaurant_id = p.restaurant_id
@@ -106,7 +106,7 @@ export const usageSql = buildPlusUsageSql();
 const profileUsageSource = `
 WITH plus AS (
     SELECT DISTINCT ON (a.restaurant_id) a.restaurant_id, a.activated_at, r.name,
-        r.dark_menu_enabled, r.menu_brand_color, period.usage_end,
+        r.dark_menu_enabled, period.usage_end,
         period.usage_end - INTERVAL '48 hours' AS bot_usage_start,
         GREATEST(period.usage_end - INTERVAL '30 days', COALESCE(a.activated_at, period.usage_end - INTERVAL '30 days')) AS usage_start
     FROM public.restaurant_addons a
@@ -143,7 +143,7 @@ export const profileUsageSql = buildPlusUsageSql(profileUsageSource);
 // Unlike developer reporting, this includes test accounts and plans ending earlier today.
 const expiryUsageSource = `
 WITH plus AS (
-    SELECT a.restaurant_id, a.activated_at, r.name, r.dark_menu_enabled, r.menu_brand_color,
+    SELECT a.restaurant_id, a.activated_at, r.name, r.dark_menu_enabled,
         NOW() AS usage_end, NOW() - INTERVAL '48 hours' AS bot_usage_start,
         GREATEST(NOW() - INTERVAL '30 days', COALESCE(a.activated_at, NOW() - INTERVAL '30 days')) AS usage_start
     FROM public.restaurant_addons a

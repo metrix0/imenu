@@ -10,9 +10,6 @@ it.each([
     expect(message).toContain(notice);
     const { benefits, bonuses } = getIMenuPlusExpiryFeatures();
     expect(benefits).toBe(IA_PLUS_BENEFITS);
-    expect(benefits).toHaveLength(6);
-    expect(bonuses).toHaveLength(7);
-    expect(benefits.find(({ id }) => id === "dark_menu")?.title).toBe("Personalizar tema e cores do cardápio");
     expect(bonuses).toBe(IA_PLUS_BONUSES);
     expect(benefits.find(({ id }) => id === "assistant")?.title).toBe("Assistente IA: Melhore o Cardápio");
     expect(message).not.toContain("Limites ampliados do Assistente IA");

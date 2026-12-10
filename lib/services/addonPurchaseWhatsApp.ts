@@ -24,7 +24,6 @@ const purchaseBenefitLabels: Record<string, string> = {
     assistant: "✨ Assistente IA para melhorar seu cardápio",
     whatsapp_ai: "🤖 Robô WhatsApp com IA para receber pedidos",
     nfce: "🧾 Emissão ilimitada de notas fiscais",
-    dark_menu: "🎨 Personalizar tema e cores do cardápio",
 };
 
 const purchaseBonusLabels: Record<string, string> = {
@@ -32,6 +31,7 @@ const purchaseBonusLabels: Record<string, string> = {
     menu_media: "Múltiplas fotos e vídeos no cardápio",
     order_notifications: "Atualizações de pedidos pelo WhatsApp",
     menu_pdf: "Cardápio em PDF",
+    dark_menu: "Tema escuro",
     menu_watermark: "Remoção da marca d’água",
     exclusive_support: "Atendimento exclusivo",
 };

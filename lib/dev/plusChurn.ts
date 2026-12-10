@@ -65,7 +65,7 @@ export const PLUS_CHURN_RECOVERY_BOUNDS = `
 
 export const plusChurnRecoveryUsageSql = buildPlusUsageSql(`
 WITH churn_bounds AS (${PLUS_CHURN_RECOVERY_BOUNDS}), plus AS (
-    SELECT r.id AS restaurant_id, r.name, a.activated_at, r.dark_menu_enabled, r.menu_brand_color,
+    SELECT r.id AS restaurant_id, r.name, a.activated_at, r.dark_menu_enabled,
            churn.event_at AS usage_end,
            COALESCE(a.activated_at, churn.event_at - INTERVAL '30 days') AS usage_start,
            COALESCE(a.activated_at, churn.event_at - INTERVAL '30 days') AS bot_usage_start,

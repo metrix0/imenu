@@ -64,8 +64,8 @@ export default function IMenuPlusPage() {
                 </p>
                 <p>
                     Os {IA_PLUS_BENEFITS.length} recursos principais são <strong>Automações de Marketing WhatsApp</strong>,
-                    {" "}<strong>Notas Fiscais</strong>, <strong>Assistente IA</strong>, <strong>Vendas IA</strong>,
-                    {" "}<strong>{IA_PLUS_WHATSAPP_ORDERING.title}</strong> e <strong>Personalizar tema e cores do cardápio</strong>. O robô responde dúvidas,
+                    {" "}<strong>Notas Fiscais</strong>, <strong>Assistente IA</strong>, <strong>Vendas IA</strong> e
+                    {" "}<strong>{IA_PLUS_WHATSAPP_ORDERING.title}</strong>. O robô responde dúvidas,
                     monta a sacola e finaliza pedidos na própria conversa.
                 </p>
                 <p>
@@ -96,7 +96,7 @@ export default function IMenuPlusPage() {
                     <span key="assist"><strong>Gratuito com condições de uso:</strong> Assistente IA, inclusive geração de imagens, e visualização de análises gratuitas quando disponíveis.</span>,
                     <span key="marketing"><strong>Plus:</strong> mensagens automáticas de marketing para carrinho, reativação e hábitos de compra.</span>,
                     <span key="robot"><strong>Plus:</strong> {IA_PLUS_WHATSAPP_ORDERING.description}</span>,
-                    <span key="dark"><strong>Plus:</strong> personalização do tema e das cores em Loja; sem Plus válido, o cardápio volta ao tema e à cor padrão.</span>,
+                    <span key="dark"><strong>Plus:</strong> Cardápio com Tema Escuro em Configurações; sem Plus válido a apresentação volta ao tema claro.</span>,
                     <span key="vendas"><strong>Plus:</strong> acesso ampliado ao Assistente e ao Vendas IA, incluindo revisão e aplicação de melhorias aprovadas.</span>,
                 ]} />
                 <p>
@@ -251,6 +251,7 @@ export default function IMenuPlusPage() {
                     <span key="upsell"><strong>Upsells automáticos:</strong> recomendações de produtos que combinam com a compra, buscando oportunidades de aumentar o ticket médio.</span>,
                     <span key="status"><strong>Atualizações pelo WhatsApp:</strong> avisos de andamento do pedido conforme as condições de conexão, elegibilidade e envio aplicáveis.</span>,
                     <span key="pdf"><strong>Download do cardápio em PDF:</strong> exportação para imprimir ou compartilhar, exclusiva do iMenu Plus.</span>,
+                    <span key="tema"><strong>Cardápio com Tema Escuro:</strong> pode ser ativado em Configurações. Sem Plus válido, o cardápio volta ao tema claro.</span>,
                 ]} />
                 <p>
                     Atenção à diferença entre <strong>upsell manual</strong> e automático:

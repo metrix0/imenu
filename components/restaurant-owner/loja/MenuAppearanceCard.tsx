@@ -382,8 +382,10 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                 inlineActions
             />
             <IaPlusSalesModal open={salesFeature !== null} onClose={() => setSalesFeature(null)}
-                restaurantId={restaurantId} contextFeature="dark_menu"
-                contextMessage="Com o iMenu Plus, personalize o tema e as cores do seu cardápio."
+                restaurantId={restaurantId} contextFeature={salesFeature ?? "menu_brand_color"}
+                contextMessage={salesFeature === "dark_menu"
+                    ? "Com o iMenu Plus, ofereça seu cardápio com tema escuro."
+                    : "Com o iMenu Plus, personalize o cardápio com as cores da sua marca."}
                 onPaid={() => { setSalesFeature(null); return useSalesStore.getState().refreshPlus(restaurantId); }} />
         </>
     );

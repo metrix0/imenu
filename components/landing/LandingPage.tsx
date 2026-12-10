@@ -881,7 +881,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                 <ul className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                     {FREE_PLAN_FEATURES.map((title) => (
                                         <li key={title} className="flex items-start gap-2 text-sm leading-5 text-gray-700">
-                                            <FontAwesomeIcon icon={icons.faCheck} aria-hidden="true" className="mt-1 size-3.5 shrink-0 text-brand" />
+                                            <FontAwesomeIcon icon={icons.faCheck} aria-hidden="true" className="mt-1 shrink-0 text-brand" />
                                             <span>{title}</span>
                                         </li>
                                     ))}

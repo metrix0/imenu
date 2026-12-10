@@ -19,8 +19,7 @@ test("recommends exactly the top two unused tracked features from the global lis
 test("skips NFC-e even when measurable and skips already used top-ranked features", () => {
     const message = buildPlusActivationMessage({ ...unused, nfce: 0, marketing: 1, assistant: 1, sales: 1 });
     expect(message).toContain(IA_PLUS_BENEFITS[4].title);
-    expect(message).toContain(IA_PLUS_BENEFITS[5].title);
-    expect(message).not.toContain(IA_PLUS_BONUSES[0].title);
+    expect(message).toContain(IA_PLUS_BONUSES[0].title);
     expect(message).not.toContain(IA_PLUS_BENEFITS[1].title);
     expect(message).not.toContain(IA_PLUS_BONUSES[2].title);
 });
