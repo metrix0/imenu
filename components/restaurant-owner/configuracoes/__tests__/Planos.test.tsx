@@ -134,7 +134,7 @@ test("PROMOQR shows the discounted first-month price with no purchase history", 
     expect(plusCard).toContain("25,00");
     expect(plusCard).toContain("49,99");
     expect(plusCard).toContain("line-through");
-    expect(plusCard).toContain("1º mês via Pix");
+    expect(plusCard).toContain("1º mês");
     expect(renderBilling(fixtures.empty)).not.toContain("25,00");
     expect(renderBilling(fixtures.active, false, "PROMOQR")).toContain("O cupom PROMOQR é válido até 27/11/2026</div>");
 });

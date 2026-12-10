@@ -2,6 +2,7 @@ import type { AddonProduct } from "@/lib/addons/products";
 import { rememberAffiliateReferral } from "@/lib/analytics/affiliateAttribution";
 import { getCouponDiscount, getCouponPriceCents, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE } from "@/lib/addons/promoQr";
 import { verifySupportCoupon } from "@/lib/addons/supportCoupon";
+import { couponSubscriptionReference, findCouponSubscription, isCouponSubscriptionReference, startAsaasCouponSubscription } from "@/lib/addons/asaasCoupon";
 import { createMercadoPagoPixCharge, getMercadoPagoPixPayment, isMercadoPagoPixFailureStatus, MercadoPagoPixApiError } from "@/lib/payments/mercadoPagoPix";
 import { activateMercadoPagoQrTablePrepaid, saveMercadoPagoQrTablePayment, setMercadoPagoQrTablePending } from "@/lib/qr-table/mercadoPagoBilling";
 import { createHash } from "node:crypto";
@@ -318,9 +319,6 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
             if (product.key !== "ia_plus" || renew || !(coupon === PROMO_QR_CODE ? isPromoQrDate() : verifySupportCoupon(coupon, restaurantId))) {
                 return NextResponse.json({ error: "Este cupom não está disponível." }, { status: 400 });
             }
-            if (paymentMethod !== "pix") {
-                return NextResponse.json({ error: "O cupom é válido somente para pagamento via Pix." }, { status: 400 });
-            }
             const supportIssuedAt = parseSupportCoupon(coupon)?.issuedAt;
             const eligible = await query<{ eligible: boolean }>(`
                 SELECT NOT EXISTS (
@@ -413,6 +411,9 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
         const card = body.card as CreditCardPaymentData;
         const existingSubscription =
             await findExistingAsaasSubscription(addon.id);
+        if (existingSubscription && wantsPromo) {
+            return NextResponse.json({ error: "Já existe uma assinatura de cartão. Finalize ou cancele antes de usar o cupom." }, { status: 409 });
+        }
         if (existingSubscription) {
             await setAsaasSubscriptionPending(
                 addon.id,
@@ -438,6 +439,39 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
                 { error: "Validade do cartão inválida." },
                 { status: 400 }
             );
+        }
+
+        if (addon.payment_provider === "asaas" && addon.asaas_subscription_id && !existingSubscription && addon.status !== "canceled") {
+            const previous = await asaasRequest<{ externalReference?: string; status?: string; deleted?: boolean }>(
+                `/subscriptions/${encodeURIComponent(addon.asaas_subscription_id)}`
+            ).catch(error => {
+                if (error instanceof AsaasApiError && error.status === 404) return null;
+                throw error;
+            });
+            if (previous && !previous.deleted && previous.status === "ACTIVE" && isCouponSubscriptionReference(previous.externalReference)
+                && (!wantsPromo || previous.externalReference !== couponSubscriptionReference(addon.id, coupon))) {
+                return NextResponse.json({ error: "Já existe um pagamento de cupom em andamento. Finalize-o ou escolha Pix." }, { status: 409 });
+            }
+        }
+        if (wantsPromo) {
+            const existing = await findCouponSubscription(couponSubscriptionReference(addon.id, coupon));
+            const subscriptionId = await startAsaasCouponSubscription({
+                addon, coupon, discountedCents: expectedPriceCents, customerId, name: product.name, existing,
+                saveSubscription: id => setAsaasSubscriptionPending(addon.id, id, preserveAccess),
+                card: {
+                    creditCard: {
+                        holderName: card.holderName.trim(), number: digits(card.number), expiryMonth: expiry[1],
+                        expiryYear: expiry[2].length === 2 ? `20${expiry[2]}` : expiry[2], ccv: digits(card.ccv),
+                    },
+                    creditCardHolderInfo: {
+                        name: card.holderName.trim(), email: card.email.trim(), cpfCnpj: digits(card.cpfCnpj),
+                        postalCode: digits(card.postalCode), addressNumber: card.addressNumber.trim(),
+                        addressComplement: card.addressComplement?.trim() || undefined, mobilePhone: digits(card.mobilePhone),
+                    },
+                    remoteIp: getClientIp(request),
+                },
+            });
+            return NextResponse.json({ active: false, recurring: true, paymentMethod, paymentStatus: "PENDING", transactionId: subscriptionId });
         }
 
         const subscription = await asaasRequest<AsaasSubscription>(

@@ -17,7 +17,7 @@ export default function IaPlusProductCard({ active, onLearnMore, presentation = 
             description={presentation === "plans" ? <>Restaurantes iMenu Plus vendem, em média, <strong>3 vezes mais</strong>.</> : "Venda mais com iMenu Plus."}
             priceLabel={promoPrice ?? IA_PLUS_PRICE_LABEL}
             originalPriceLabel={promoPrice ? IA_PLUS_PRICE_LABEL : undefined}
-            priceSuffix={promoPrice ? "1º mês via Pix" : undefined}
+            priceSuffix={promoPrice ? "1º mês" : undefined}
             features={IA_PLUS_BENEFITS.map((benefit) => benefit.title)}
             featureDetails={presentation === "plans" ? IA_PLUS_BENEFITS : undefined}
             bonuses={IA_PLUS_BONUSES.map((bonus) => bonus.title)}

@@ -428,7 +428,7 @@ export default function QrCodeMesaSettingsSection({
             {promoQr && !loading && (
                 <div role="status" className={`${presentation === "plans" ? "" : "mb-5 "}rounded-xl panel-radius-card border panel-control-border border-brand/20 bg-brand/5 px-4 py-3 text-sm panel-type-sm text-gray-700`}>
                     {eligiblePromo ? (
-                        <><strong className="text-brand panel-accent">PROMOQR aplicado!</strong> Primeiro mês do iMenu Plus por <strong>{PROMO_QR_PRICE_LABEL}</strong> (50% de desconto), via Pix. Válido até 27/11/2026.</>
+                        <><strong className="text-brand panel-accent">PROMOQR aplicado!</strong> Primeiro mês do iMenu Plus por <strong>{PROMO_QR_PRICE_LABEL}</strong> (50% de desconto), via cartão ou Pix. Válido até 27/11/2026.</>
                     ) : (
                         <>O cupom PROMOQR é válido até 27/11/2026</>
                     )}
@@ -436,7 +436,7 @@ export default function QrCodeMesaSettingsSection({
             )}
             {supportCoupon && !loading && couponVerification?.key === verificationKey && (
                 <div role="status" className={`${presentation === "plans" ? "" : "mb-5 "}rounded-xl panel-radius-card border panel-control-border border-brand/20 bg-brand/5 px-4 py-3 text-sm panel-type-sm text-gray-700`}>
-                    {eligiblePromo ? <><strong className="text-brand panel-accent">Cupom aplicado!</strong> Primeiro mês do iMenu Plus por <strong>{getCouponPriceLabel(appliedCoupon)}</strong> ({getCouponDiscount(appliedCoupon)}% de desconto), via Pix.</> : couponVerification.failed || !billing ? "Não foi possível verificar o cupom. Recarregue a página." : !verifiedSupport ? "Este cupom não está disponível para seu restaurante." : plusHistory?.active ? "O cupom pode ser usado após o vencimento do iMenu Plus." : "Este cupom já foi utilizado."}
+                    {eligiblePromo ? <><strong className="text-brand panel-accent">Cupom aplicado!</strong> Primeiro mês do iMenu Plus por <strong>{getCouponPriceLabel(appliedCoupon)}</strong> ({getCouponDiscount(appliedCoupon)}% de desconto), via cartão ou Pix.</> : couponVerification.failed || !billing ? "Não foi possível verificar o cupom. Recarregue a página." : !verifiedSupport ? "Este cupom não está disponível para seu restaurante." : plusHistory?.active ? "O cupom pode ser usado após o vencimento do iMenu Plus." : "Este cupom já foi utilizado."}
                 </div>
             )}
             <QrCodeMesaSalesModal

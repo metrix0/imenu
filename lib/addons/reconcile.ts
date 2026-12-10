@@ -1,6 +1,7 @@
 import type { AddonProduct } from "@/lib/addons/products";
 import { recordAffiliatePurchase } from "@/lib/analytics/affiliateAttribution";
 import { getPlusPixExpectedCents } from "@/lib/addons/supportCoupon";
+import { expectedAsaasPlusCents } from "@/lib/addons/asaasCoupon";
 import { getMercadoPagoPixPayment, isMercadoPagoPixFailureStatus, MercadoPagoPixApiError } from "@/lib/payments/mercadoPagoPix";
 import { activateMercadoPagoQrTablePrepaid, saveMercadoPagoQrTablePayment, markMercadoPagoQrTablePaymentFailure } from "@/lib/qr-table/mercadoPagoBilling";
 import { NextResponse } from "next/server";
@@ -30,6 +31,7 @@ import { sendAddonPurchaseWhatsApp } from "@/lib/services/addonPurchaseWhatsApp"
 type AsaasPayment = {
     id?: string;
     subscription?: string;
+    externalReference?: string;
     value?: number;
     status?: string;
     billingType?: string;
@@ -248,7 +250,7 @@ async function reconcileAsaasPayments(
         `/payments?${parameter}=${encodeURIComponent(value)}&limit=100`
     );
     const payments = paymentList.data || [];
-    if (addon.product_key === "ia_plus" && payments.some(payment => CONFIRMED_PAYMENT_STATUSES.has(String(payment.status || "").toUpperCase()) && Math.round(Number(payment.value) * 100) !== addon.price_cents)) {
+    if (addon.product_key === "ia_plus" && payments.some(payment => CONFIRMED_PAYMENT_STATUSES.has(String(payment.status || "").toUpperCase()) && Math.round(Number(payment.value) * 100) !== expectedAsaasPlusCents(addon, payment))) {
         throw new Error("Cobrança Asaas divergente do adicional.");
     }
     const isConfirmed = (payment: (typeof payments)[number]) =>

@@ -199,7 +199,7 @@ export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout
                 <span className="!text-[26px] font-bold panel-weight-medium tracking-tight text-gray-900 panel-text-primary">{promoPrice ?? IA_PLUS_PRICE_LABEL}</span>
                 <span className="text-xs panel-type-xs text-gray-500 panel-text-secondary">{promoPrice !== null ? "1º mês" : "/mês"}</span>
               </div>
-              <p className="shrink-0 text-right text-[11px] leading-4 text-gray-500 panel-text-secondary sm:mt-0.5 sm:text-left">{promoPrice !== null ? <>Via Pix<span className="sm:hidden"><br /></span><span className="hidden sm:inline"> · </span>sem renovação automática</> : <>Cartão ou Pix<span className="sm:hidden"><br /></span><span className="hidden sm:inline"> · </span>cancele quando quiser</>}</p>
+              <p className="shrink-0 text-right text-[11px] leading-4 text-gray-500 panel-text-secondary sm:mt-0.5 sm:text-left"><>Cartão ou Pix<span className="sm:hidden"><br /></span><span className="hidden sm:inline"> · </span>cancele quando quiser</></p>
             </div>
             <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="hidden shrink-0 items-center gap-1.5 text-xs panel-type-xs text-gray-500 panel-text-secondary transition hover:text-brand sm:inline-flex">
               <PanelIcon icon={faWhatsapp} className="text-lg panel-type-lg text-green-600" />
