@@ -312,7 +312,7 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
     return (
         <>
             <PanelSection id="personalizar-cardapio" label="Personalize seu cardápio" hideHeading>
-                <Card className="!p-3 sm:!p-4">
+                <Card>
                     <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] md:gap-6 lg:gap-8">
                         <ConfigurationCard embedded className="md:flex md:flex-col md:self-stretch" title="Personalize seu cardápio" plus={plus === true ? true : undefined}
                             description="Veja como o tema e a cor de destaque aparecem para seus clientes.">
