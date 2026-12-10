@@ -22,14 +22,14 @@ export const IA_PLUS_BENEFITS = [
   { ...IA_PLUS_WHATSAPP_ORDERING, milestoneLabel: "o robô que finaliza pedidos no WhatsApp" },
 ] as const;
 export const IA_PLUS_BONUSES = [
-  { id: "menu_media", title: "Múltiplas fotos e vídeo no cardápio", description: "Mostre cada produto com até três mídias no total, com múltiplas fotos e até um vídeo.", icon: Film },
   { id: "exclusive_support", title: "Atendimento exclusivo", description: "Solicite integrações e novas funcionalidades com atendimento exclusivo e entrega em até 3 dias úteis.", icon: Headset },
+  { id: "menu_brand_color", title: "Cores do cardápio", description: "Personalize as cores de destaque do cardápio com a identidade da sua marca.", icon: Palette },
+  { id: "dark_menu", title: "Cardápio Tema Escuro", description: "Personalize seu cardápio com uma aparência escura.", icon: Moon },
+  { id: "menu_media", title: "Múltiplas fotos e vídeo no cardápio", description: "Mostre cada produto com até três mídias no total, com múltiplas fotos e até um vídeo.", icon: Film },
   { id: "automatic_upsell", title: "Upsells automáticos", description: "Sugira automaticamente produtos que combinam com o pedido para aumentar o ticket médio.", icon: ShoppingCart },
   { id: "order_notifications", title: "Atualizações de pedidos pelo WhatsApp", description: "Notifique clientes pelo WhatsApp quando o pedido estiver pronto ou sair para entrega.", icon: MessageCircle },
   { id: "menu_pdf", title: "Download Cardápio em PDF", description: "Baixe seu cardápio em PDF para imprimir ou compartilhar.", icon: FileDown },
   { id: "orders_export", title: "Planilha de pedidos", description: "Exporte seus pedidos para uma planilha customizável.", icon: FileSpreadsheet },
-  { id: "dark_menu", title: "Cardápio Tema Escuro", description: "Personalize seu cardápio com uma aparência escura.", icon: Moon },
-  { id: "menu_brand_color", title: "Cores do cardápio", description: "Personalize as cores de destaque do cardápio com a identidade da sua marca.", icon: Palette },
   { id: "menu_watermark", title: "Desativar marca d’água no cardápio", description: "Remova a assinatura do iMenu no rodapé do cardápio.", icon: Eraser },
 ] as const;
 // Both expiry channels use the exact current product titles without overrides.
