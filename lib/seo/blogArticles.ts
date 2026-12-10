@@ -17,6 +17,18 @@ export type BlogArticleDefinition = {
 
 export const BLOG_ARTICLES: BlogArticleDefinition[] = [
     {
+        slug: "imprimir-pedidos-duas-lojas-mesmo-computador",
+        title: "Como imprimir pedidos de duas lojas no mesmo computador",
+        shortTitle: "Imprimir pedidos de duas lojas",
+        metaTitle: "Como Imprimir Pedidos de Duas Lojas no Mesmo Computador | iMenu",
+        metaDescription: "Configure o iMenu Impressora no Windows para imprimir comandas de duas lojas no mesmo computador. Use uma só impressora ou escolha uma para cada loja.",
+        excerpt: "Veja como adicionar duas lojas no iMenu Impressora, configurar uma impressora por conta e conferir as comandas antes do primeiro turno.",
+        category: "Delivery",
+        readingTime: "4 min de leitura",
+        publishedAt: "2026-12-10",
+        updatedAt: "2026-12-10",
+    },
+    {
         slug: "como-personalizar-cores-cardapio-digital",
         title: "Como personalizar as cores do cardápio digital do seu restaurante",
         shortTitle: "Cores do cardápio digital",

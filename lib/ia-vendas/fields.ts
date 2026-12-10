@@ -1,6 +1,8 @@
 /** Explicit commercial fields; account data, credentials and order history are never exposed. */
 export const FIELDS = {
   restaurants: {
+    dark_menu_enabled: { type: "boolean", nullable: false, required: false },
+    menu_brand_color: { type: "text", nullable: true, required: false },
     name: {
       type: "text",
       nullable: true,

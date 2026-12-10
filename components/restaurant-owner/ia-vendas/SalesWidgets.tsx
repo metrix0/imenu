@@ -9,6 +9,7 @@ import Button from "@/components/ui/Button";
 import Tooltip from "@/components/ui/Tooltip";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { operationReviewStatus, supportsIndividualReview, type Action, type Data, type Operation } from "@/lib/ia-vendas/types";
+import { recommendMenuBrandColor } from "@/lib/menu/brandColor";
 import { categoryScheduleDetails } from "@/lib/menu/categorySchedule";
 import { descriptionDiff } from "@/lib/ia-vendas/descriptionDiff";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -81,6 +82,8 @@ const labels: Record<string, string> = {
   is_closed: "Fechamento manual até",
   pickup_enabled: "Retirada",
   allowed_payment_methods: "Formas de pagamento",
+  dark_menu_enabled: "Tema do cardápio",
+  menu_brand_color: "Cor de destaque",
   prep_time_min_minutes: "Preparo mínimo (min)",
   prep_time_max_minutes: "Preparo máximo (min)",
   prep_time_source: "Origem do prazo",
@@ -177,6 +180,12 @@ function display(
   op?: Data,
 ): string {
   if (k === "availability_schedule") return categoryScheduleDetails(v) ?? "Sem agendamento no item";
+  if (k === "dark_menu_enabled") return v === true ? "Escuro" : "Claro";
+  if (k === "menu_brand_color") {
+    if (v == null) return "Laranja (padrão)";
+    const recommended = v === op?.values?.menu_brand_color ? recommendMenuBrandColor(v) : null;
+    return recommended ? `${v} (melhor contraste: ${recommended})` : String(v);
+  }
   if (v == null || v === "") return "Não definido";
   if (typeof v === "boolean") return v ? "Sim" : "Não";
   if (typeof v === "number") {

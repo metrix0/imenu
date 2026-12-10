@@ -1,4 +1,5 @@
 import { CHECKOUT_PAYMENT_METHODS, LEGACY_CARD_METHOD, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
+import { normalizeMenuBrandColor } from "@/lib/menu/brandColor";
 import { validateCategorySchedule } from "@/lib/menu/categorySchedule";
 import { FIELDS } from "./fields";
 import { object, SalesError, type Data } from "./types";
@@ -351,7 +352,8 @@ function actionFieldSchema(
 ): Data {
   const special = ACTION_SPECIAL_SCHEMAS[name];
   let schema: Data;
-  if (special) schema = special;
+  if (name === "menu_brand_color") schema = { type: "string", pattern: "^#[0-9a-fA-F]{6}$", description: "Cor hexadecimal #RRGGBB ou null para o laranja padrão." };
+  else if (special) schema = special;
   else if (definition.type === "boolean") schema = { type: "boolean" };
   else if (definition.type === "uuid") schema = UUID_SCHEMA;
   else if (["integer", "smallint"].includes(definition.type))
@@ -451,6 +453,11 @@ export function validate(entity: string, input: unknown, create = false): Data {
       !/^[a-zA-Z0-9_/-]+\.(png|jpg|jpeg|webp)$/.test(v)
     )
       throw new SalesError("Imagem inválida.");
+  }
+  if (entity === "restaurants" && value.menu_brand_color != null) {
+    if (!/^#[0-9a-f]{6}$/i.test(value.menu_brand_color))
+      throw new SalesError("Use uma cor no formato #RRGGBB ou a cor padrão.");
+    value.menu_brand_color = normalizeMenuBrandColor(value.menu_brand_color);
   }
   if (create)
     for (const [name, d] of Object.entries(defs))

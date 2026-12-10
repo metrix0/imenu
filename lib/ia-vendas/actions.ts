@@ -139,6 +139,12 @@ const selectFields = (r: Data, names: string[]) =>
 const parameter = (e: string, k: string, v: any) =>
   (k !== "availability_schedule" || v !== null) && fields(e)[k]?.type === "jsonb"
     ? JSON.stringify(v) : v;
+async function requireMenuAppearanceAccess(c: PoolClient, restaurant: string, entity: string, values: Data) {
+  if (entity !== "restaurants") return;
+  if ((values.dark_menu_enabled === true || Object.hasOwn(values, "menu_brand_color")) &&
+    !(await hasIMenuPlusAccess(restaurant, c)))
+    throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
+}
 async function write(c: PoolClient, restaurant: string, op: Operation) {
   if (op.kind === "delete") {
     await deletable(c, op.entity, op.id);
@@ -151,11 +157,13 @@ async function write(c: PoolClient, restaurant: string, op: Operation) {
   if (op.kind === "update") {
     const entries = Object.entries(op.values);
     if (!entries.length) throw new SalesError("Alteração vazia.");
+    const appearanceChanged = op.entity === "restaurants" &&
+      (Object.hasOwn(op.values, "dark_menu_enabled") || Object.hasOwn(op.values, "menu_brand_color"));
     return (
       await c.query(
         `UPDATE public.${op.entity} t SET ${entries.map(([k], i) => op.entity === "whatsapp_bot_settings" && k === "automations"
           ? `"${k}"=COALESCE(t."${k}",'{}'::jsonb) || $${i + 3}::jsonb`
-          : `"${k}"=$${i + 3}`).join(",")} WHERE ${scope(op.entity)} AND t.${key(op.entity)}=$2 RETURNING t.*`,
+          : `"${k}"=$${i + 3}`).join(",")}${appearanceChanged ? ",updated_at=NOW()" : ""} WHERE ${scope(op.entity)} AND t.${key(op.entity)}=$2 RETURNING t.*`,
         [
           restaurant,
           op.id,
@@ -250,6 +258,7 @@ export async function propose(
           : validate(d.entity, d.values, d.kind === "create");
       if (d.kind === "delete") await deletable(c, d.entity, id);
       else {
+        await requireMenuAppearanceAccess(c, restaurant, d.entity, values);
         validateMerged(d.entity, { ...old, ...values });
         await references(c, restaurant, d.entity, { ...old, ...values }, ops);
       }
@@ -361,6 +370,7 @@ async function mutateOperations(c: PoolClient, restaurant: string, operations: O
         }
       : original;
     if (op.kind !== "delete") {
+      await requireMenuAppearanceAccess(c, restaurant, op.entity, op.values);
       if (op.entity === "automatic_upsell" && op.values.enabled === true &&
         !(await hasIMenuPlusAccess(restaurant, c)))
         throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
