@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { query } from "@/lib/database/sql";
+import { expectedAsaasPlusCents, isCouponSubscriptionReference } from "@/lib/addons/asaasCoupon";
 import { resolveAsaasSubscriptionId } from "@/lib/qr-table/asaasSubscription";
 import type { QrTableAddon } from "@/lib/qr-table/types";
 import { asaasRequest } from "@/lib/qr-table/asaas";
@@ -64,7 +65,9 @@ async function findAddon(
     checkoutId: string | null,
     payment: AsaasPayment | null
 ): Promise<QrTableAddon | null> {
-    const externalReference = String(payment?.externalReference || "");
+    const reference = String(payment?.externalReference || "");
+    // Coupon invoices are associated by the stored subscription, not by a stale reference.
+    const externalReference = isCouponSubscriptionReference(reference) ? "" : reference;
     const subscriptionId = String(payment?.subscription || "");
     const paymentCheckoutId = String(payment?.checkoutSession || "");
 
@@ -235,7 +238,7 @@ async function processEvent(payload: AsaasWebhook): Promise<void> {
             }
         }
 
-        if (addon.product_key === "ia_plus" && (!payment || Math.round(Number(payment.value) * 100) !== addon.price_cents)) {
+        if (addon.product_key === "ia_plus" && (!payment || Math.round(Number(payment.value) * 100) !== expectedAsaasPlusCents(addon, payment))) {
             throw new Error("Cobrança Asaas divergente do iMenu Plus.");
         }
         await activateAddon(addon.id, payment, subscriptionId);
@@ -276,7 +279,7 @@ async function processEvent(payload: AsaasWebhook): Promise<void> {
     await savePayment(addon.id, payment, event);
 
     if (event === "PAYMENT_CONFIRMED" || event === "PAYMENT_RECEIVED") {
-        if (addon.product_key === "ia_plus" && Math.round(Number(payment.value) * 100) !== addon.price_cents) {
+        if (addon.product_key === "ia_plus" && Math.round(Number(payment.value) * 100) !== expectedAsaasPlusCents(addon, payment)) {
             throw new Error("Cobrança Asaas divergente do iMenu Plus.");
         }
         await activateAddon(addon.id, payment);

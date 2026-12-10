@@ -60,7 +60,7 @@ const ADDON_PURCHASE_MESSAGES: Record<AddonPurchaseRow["product_key"], string> =
         "",
         `*E ainda ganha ${IA_PLUS_BONUSES.length} bônus:*`,
         "",
-        ...formatPurchaseFeatures(IA_PLUS_BONUSES, purchaseBonusLabels).map((label) => `- ${label}`),
+        ...IA_PLUS_BONUSES.map(({ id, title }) => `- ${purchaseBonusLabels[id] ?? title}`),
         "",
         "🚀 Como assinante Plus, você também pode solicitar novas funcionalidades e integrações diretamente por aqui, com entrega em até 3 dias úteis!",
         "",

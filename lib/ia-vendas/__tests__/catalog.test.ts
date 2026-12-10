@@ -12,6 +12,8 @@ const week = {
   "6": [],
 };
 const samples: Record<string, unknown> = {
+  dark_menu_enabled: true,
+  menu_brand_color: "#2563eb",
   name: "Teste",
   description: "Descrição",
   logo_url: "https://example.com/logo.png",
@@ -171,4 +173,11 @@ test("loyalty rewards reject invalid extras and a duplicate of the primary item"
   expect(() => validateMerged("loyalty_programs", {
     active: true, goal_count: 10, reward_item_id: uuid, additional_rewards: [reward],
   })).toThrow("Selecione itens de recompensa diferentes");
+});
+
+test("menu appearance normalizes valid accents without treating invalid colors as reset", () => {
+  expect(validate("restaurants", { menu_brand_color: "#AABBCC" })).toEqual({ menu_brand_color: "#aabbcc" });
+  expect(validate("restaurants", { menu_brand_color: "#F14400" })).toEqual({ menu_brand_color: null });
+  expect(validate("restaurants", { dark_menu_enabled: false })).toEqual({ dark_menu_enabled: false });
+  expect(() => validate("restaurants", { menu_brand_color: "azul" })).toThrow("#RRGGBB");
 });

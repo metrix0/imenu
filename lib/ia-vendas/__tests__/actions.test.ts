@@ -31,6 +31,8 @@ const c = {
       return {
         rows: [{ operations: JSON.parse(params[5]), status: "pending" }],
       };
+    if (sql.includes("UPDATE public.restaurants"))
+      return { rows: [{ ...current, dark_menu_enabled: params[2], menu_brand_color: params[3] }] };
     if (sql.includes("UPDATE public.items"))
       return { rows: [{ ...current, price_cents: params[2] }] };
     if (sql.includes("UPDATE public.ia_vendas_actions")) {
@@ -403,4 +405,35 @@ test("one conflicted operation rolls back without blocking another row", async (
   const result = await reviewOperation(restaurant, id, "apply", 1);
   expect(result.operations[1].review_status).toBe("applied");
   expect(result.operations[0].review_status).toBeUndefined();
+});
+
+test("menu appearance is scoped, reviewed before mutation and reversible", async () => {
+  current = { id: restaurant, name: "Loja", dark_menu_enabled: false, menu_brand_color: null };
+  const draft = {
+    title: "Visual do cardápio",
+    reason: "Pedido do dono",
+    operations: [{
+      entity: "restaurants", kind: "update", id: restaurant,
+      values: { dark_menu_enabled: true, menu_brand_color: "#2563eb" },
+    }],
+  };
+  plus = false;
+  await expect(propose(restaurant, id, id, draft)).rejects.toMatchObject({ status: 402 });
+  plus = true;
+  const proposal = await propose(restaurant, id, id, draft);
+  expect(proposal.operations[0].before).toEqual({ dark_menu_enabled: false, menu_brand_color: null });
+  expect(calls.some(({ sql }) => sql.startsWith("UPDATE public.restaurants"))).toBe(false);
+  expect(calls.find(({ sql }) => sql.includes("SELECT t.*"))?.params).toEqual([restaurant, restaurant]);
+
+  action.operations = proposal.operations;
+  plus = false;
+  await expect(execute(restaurant, id, false)).rejects.toMatchObject({ status: 402 });
+  plus = true;
+  const applied = await execute(restaurant, id, false);
+  expect(applied.operations[0].after).toEqual(draft.operations[0].values);
+  current = { ...current, ...applied.operations[0].after };
+  action = applied;
+  await expect(execute(restaurant, id, true)).resolves.toMatchObject({ status: "undone" });
+  expect(calls.filter(({ sql }) => sql.startsWith("UPDATE public.restaurants")).map(({ params }) => params))
+    .toEqual([[restaurant, restaurant, true, "#2563eb"], [restaurant, restaurant, false, null]]);
 });

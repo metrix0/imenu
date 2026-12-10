@@ -6,6 +6,8 @@ import Input from "@/components/ui/Input";
 import Dropdown from "@/components/ui/Dropdown";
 import Tabs from "@/components/ui/Tabs";
 import Loader from "@/components/ui/Loader";
+import PanelSplash from "@/components/common/PanelSplash";
+import { createPortal } from "react-dom";
 import ListLoader from "@/components/ui/ListLoader";
 import Toast from "@/components/ui/Toast";
 import Tooltip from "@/components/ui/Tooltip";
@@ -50,6 +52,19 @@ const menuComponents = new Set(["Button","Input","Dropdown","Tabs","Loader","Lis
 export default function UIShowcase() {
     const [area, setArea] = useState<ShowcaseArea>("Painel");
     const [tab, setTab] = useState("Hoje");
+    const [splashRun, setSplashRun] = useState(0);
+    const [splashActive, setSplashActive] = useState(false);
+
+    useEffect(() => {
+        if (!splashActive) return;
+        const previousOverflow = document.documentElement.style.overflow;
+        document.documentElement.style.overflow = "hidden";
+        const timer = window.setTimeout(() => setSplashActive(false), 2500);
+        return () => {
+            window.clearTimeout(timer);
+            document.documentElement.style.overflow = previousOverflow;
+        };
+    }, [splashActive, splashRun]);
 
     // Toast state
     const [showToast, setShowToast] = useState<"success" | "error" | "info" | null>(null);
@@ -84,6 +99,7 @@ export default function UIShowcase() {
 
     return (
         <div className="min-w-0 space-y-6">
+            {splashRun > 0 && createPortal(<PanelSplash key={splashRun} active={splashActive} />, document.body)}
             <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-brand panel-accent mb-10 tracking-wide">
                 UI Component Showcase
             </h1>
@@ -157,6 +173,12 @@ export default function UIShowcase() {
                 title="Loader"
             >
                 <Loader /><PageLoader />
+            </ComponentBlock>
+
+            <ComponentBlock title="PanelSplash">
+                <Button variant="secondary" onClick={() => { setSplashRun(run => run + 1); setSplashActive(true); }}>
+                    Visualizar splash screen
+                </Button>
             </ComponentBlock>
 
             {/* === LIST LOADER === */}

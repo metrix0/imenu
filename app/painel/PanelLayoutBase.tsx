@@ -1,6 +1,7 @@
 "use client";
 
 import PanelNavigation, { type PanelMenuItem } from "@/components/common/PanelNavigation";
+import PanelSplash from "@/components/common/PanelSplash";
 
 import { createContext, useEffect, useRef, useState } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
@@ -9,7 +10,6 @@ import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
-import Loader from "@/components/ui/Loader";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import SupportButton, {
     type SupportButtonRef,
@@ -491,15 +491,11 @@ export default function PainelLayout({
     };
 
     if (isChecking) {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-gray-50 panel-bg-canvas">
-                <Loader />
-            </div>
-        );
+        return <><PanelSplash active /></>;
     }
 
     if (isPasswordRecoveryFlow) {
-        return <main className="min-h-screen bg-gray-50 panel-bg-canvas">{children}</main>;
+        return <><PanelSplash active={false} /><main className="min-h-screen bg-gray-50 panel-bg-canvas">{children}</main></>;
     }
 
     const manuallyOpen = isManualOpeningActive(storeOverride?.manual_open_until, scheduleNow);
@@ -548,6 +544,8 @@ export default function PainelLayout({
     );
 
     return (
+        <>
+        <PanelSplash active={false} />
         <OrderSoundProvider>
             <OrderMilestonePlusPopup />
             <Modal
@@ -658,5 +656,6 @@ export default function PainelLayout({
                 </PanelStoreOpenContext.Provider>
             </PanelNavigation>
         </OrderSoundProvider>
+        </>
     );
 }

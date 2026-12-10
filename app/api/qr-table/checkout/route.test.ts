@@ -20,14 +20,15 @@ jest.mock("@/lib/auth/restaurantOwner", () => ({
 jest.mock("@/lib/payments/types", () => ({ getCreditCardPaymentDataError: jest.fn() }));
 jest.mock("@/lib/payments/mercadoPagoPix", () => ({ createMercadoPagoPixCharge: jest.fn(), getMercadoPagoPixPayment: jest.fn(), isMercadoPagoPixFailureStatus: () => false, MercadoPagoPixApiError: class extends Error {} }));
 jest.mock("@/lib/payments/payzu", () => ({ getPayZuPixCharge: jest.fn(), PayZuApiError: class extends Error {} }));
-jest.mock("@/lib/qr-table/asaas", () => ({ asaasRequest: jest.fn(), AsaasApiError: class extends Error {} }));
+jest.mock("@/lib/qr-table/asaas", () => ({ asaasRequest: jest.fn(), formatAsaasDate: () => new Date(Date.now()).toISOString().slice(0, 10), AsaasApiError: class extends Error {} }));
 jest.mock("@/lib/qr-table/payzuBilling", () => ({ QR_TABLE_PRICE_CENTS: 500, savePayZuQrTablePayment: jest.fn(), activatePayZuQrTablePrepaid: jest.fn() }));
 jest.mock("@/lib/qr-table/mercadoPagoBilling", () => ({ setMercadoPagoQrTablePending: jest.fn(), saveMercadoPagoQrTablePayment: jest.fn(), activateMercadoPagoQrTablePrepaid: jest.fn() }));
 const addonId = "10000000-0000-4000-8000-000000000001";
-const initial = { id: addonId, status: "pending", payment_provider: null, payzu_payment_method: null };
+const initial = { id: addonId, price_cents: 4999, status: "pending", payment_provider: null, payzu_payment_method: null };
 const send = (body = {}) => POST(new Request("https://example.com/api/qr-table/checkout", { method: "POST", body: JSON.stringify({ restaurantId: "restaurant", paymentMethod: "pix", ...body }) }));
 beforeEach(() => {
     jest.clearAllMocks();
+    (asaasRequest as jest.Mock).mockReset();
     (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(false);
     (query as jest.Mock).mockResolvedValue({ rows: [initial] });
     (createMercadoPagoPixCharge as jest.Mock).mockImplementation(async input => ({ id: "123", status: "pending", amount: 5, paymentMethodId: "pix", externalReference: input.externalReference, qrCodeText: "pix-payload", qrCodeBase64: "image" }));
@@ -113,14 +114,70 @@ it("rejects PROMOQR when Plus is active or the coupon was already redeemed", asy
     expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
 });
 
-it("never uses PROMOQR for a recurring credit-card subscription", async () => {
+// Card validation and every provider request are mocked in this suite.
+const card = {
+    number: "", holderName: "Mock Owner", expiry: "12/30", ccv: "",
+    cpfCnpj: "", email: "owner@example.com", postalCode: "",
+    addressNumber: "1", mobilePhone: "",
+};
+const payCard = (coupon?: string, extra = {}) => iaPlusCheckout(new Request("https://example.com/api/ia-plus/checkout", {
+    method: "POST", headers: { "x-forwarded-for": "192.0.2.1" },
+    body: JSON.stringify({ restaurantId: "restaurant", paymentMethod: "credit_card", card, coupon, ...extra }),
+}));
+
+async function expectDiscountedCard(coupon: string) {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ eligible: true }] });
+    const reference = addonId + ":coupon:" + coupon;
+    const today = new Date(Date.now()).toISOString().slice(0, 10);
+    const first = { id: "pay-1", subscription: "sub-1", customer: "cus-1", billingType: "CREDIT_CARD",
+        status: "PENDING", value: 49.99, dueDate: today, externalReference: reference };
+    const discounted = { ...first, value: 25, externalReference: reference + ":" + today };
+    const request = asaasRequest as jest.Mock;
+    request.mockResolvedValueOnce({ data: [] })
+        .mockResolvedValueOnce({ data: [{ id: "cus-1" }] })
+        .mockResolvedValueOnce({ data: [] })
+        .mockResolvedValueOnce({ id: "sub-1", customer: "cus-1", billingType: "CREDIT_CARD", cycle: "MONTHLY",
+            status: "ACTIVE", value: 49.99, externalReference: reference })
+        .mockResolvedValueOnce({ data: [first] }).mockResolvedValueOnce(discounted)
+        .mockResolvedValueOnce({ creditCardToken: "mock-token" }).mockResolvedValueOnce({})
+        .mockResolvedValueOnce(discounted).mockResolvedValueOnce({ ...discounted, status: "CONFIRMED" });
+    const response = await payCard(coupon);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ recurring: true, transactionId: "sub-1" });
+    expect(request.mock.calls[3][0]).toBe("/subscriptions");
+    expect(JSON.parse(request.mock.calls[3][1].body)).toMatchObject({ value: 49.99, externalReference: reference });
+    expect(JSON.parse(request.mock.calls[3][1].body)).not.toHaveProperty("creditCard");
+    expect(request.mock.calls[5][0]).toBe("/payments/pay-1");
+    expect(JSON.parse(request.mock.calls[5][1].body)).toMatchObject({ value: 25 });
+    expect(request.mock.calls[9][0]).toBe("/payments/pay-1/payWithCreditCard");
+    expect(request).toHaveBeenCalledTimes(10);
+    expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
+}
+
+it("applies PROMOQR to the first card invoice only during the campaign", async () => {
     jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-01T12:00:00-03:00"));
-    const response = await iaPlusCheckout(new Request("https://example.com/api/ia-plus/checkout", {
-        method: "POST",
-        body: JSON.stringify({ restaurantId: "restaurant", paymentMethod: "credit_card", card: {}, coupon: "PROMOQR" }),
-    }));
-    expect(response.status).toBe(400);
+    await expectDiscountedCard("PROMOQR");
+});
+
+it("rejects expired PROMOQR and coupon renewals on card", async () => {
+    jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T12:00:00-03:00"));
+    expect((await payCard("PROMOQR")).status).toBe(400);
+    jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-01T12:00:00-03:00"));
+    expect((await payCard("PROMOQR", { renew: true })).status).toBe(400);
     expect(asaasRequest).not.toHaveBeenCalled();
+});
+
+it("keeps regular card checkout at full price without coupon tokenization", async () => {
+    const request = asaasRequest as jest.Mock;
+    request.mockResolvedValueOnce({ data: [] })
+        .mockResolvedValueOnce({ data: [{ id: "cus-1" }] })
+        .mockResolvedValueOnce({ id: "regular-sub", status: "ACTIVE" });
+    const response = await payCard();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ recurring: true, transactionId: "regular-sub" });
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(request.mock.calls[2][0]).toBe("/subscriptions");
+    expect(JSON.parse(request.mock.calls[2][1].body)).toMatchObject({ value: 49.99, externalReference: addonId, creditCard: { number: card.number } });
 });
 
 describe("restaurant-bound support coupons", () => {
@@ -154,13 +211,27 @@ describe("restaurant-bound support coupons", () => {
         }));
     });
 
-    it("rejects another restaurant, tampering, expiry and recurring card", async () => {
+    it("rejects another restaurant, tampering and expiry on Pix and card", async () => {
         const coupon = createSupportCoupon("restaurant", 50, now);
         expect((await pay(coupon, { restaurantId: "other" })).status).toBe(400);
         expect((await pay(coupon.replace(/^SD50/, "SD80"))).status).toBe(400);
         expect((await pay(createSupportCoupon("restaurant", 50, now - 30 * 86400000))).status).toBe(400);
-        expect((await pay(coupon, { paymentMethod: "credit_card", card: {} })).status).toBe(400);
+        expect((await payCard(coupon, { restaurantId: "other" })).status).toBe(400);
+        expect((await payCard(coupon.replace(/^SD50/, "SD80"))).status).toBe(400);
+        expect((await payCard(createSupportCoupon("restaurant", 50, now - 30 * 86400000))).status).toBe(400);
+        expect((await payCard(coupon, { renew: true })).status).toBe(400);
+        expect(asaasRequest).not.toHaveBeenCalled();
         expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
+    });
+
+    it("applies the signed support coupon to the first card invoice only", async () => {
+        await expectDiscountedCard(createSupportCoupon("restaurant", 50, now));
+    });
+
+    it("rejects an already redeemed support coupon on card", async () => {
+        (query as jest.Mock).mockResolvedValueOnce({ rows: [{ eligible: false }] });
+        expect((await payCard(createSupportCoupon("restaurant", 50, now))).status).toBe(403);
+        expect(asaasRequest).not.toHaveBeenCalled();
     });
 
     it("rejects an already redeemed coupon or active Plus", async () => {
