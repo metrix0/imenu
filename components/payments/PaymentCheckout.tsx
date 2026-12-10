@@ -33,7 +33,7 @@ export type PaymentCheckoutResult = {
 export type PaymentCheckoutProduct = {
     name: string;
     periodLabel: string;
-    detail: string;
+    detail?: string;
     priceLabel: string;
     icon: PanelIconSource;
     pixDescription: string;
@@ -403,9 +403,11 @@ export default function PaymentCheckout({
                                         {product.priceLabel}
                                     </span>
                                 </div>
-                                <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                    {product.detail}
-                                </p>
+                                {product.detail && (
+                                    <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                                        {product.detail}
+                                    </p>
+                                )}
                             </div>
                         </div>
 

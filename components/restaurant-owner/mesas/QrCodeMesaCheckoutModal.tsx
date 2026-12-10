@@ -32,7 +32,6 @@ type QrCodeMesaCheckoutModalProps = {
 const PLUS_PAYMENT_PRODUCT = {
     name: "iMenu Plus",
     periodLabel: "30 dias (1 mês)",
-    detail: "Automações de Marketing WhatsApp, Assistente IA e Vendas IA",
     priceLabel: IA_PLUS_PRICE_LABEL,
     icon: LucideSparkles,
     pixDescription: "Pagamento único • acesso por 1 mês",
