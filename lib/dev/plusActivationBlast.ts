@@ -25,7 +25,7 @@ const MIN_DAILY_GMV_CENTS = 7000;
 const excluded = new Set(["nfce", "exclusive_support", "menu_pdf"]);
 const emojis: Record<string, string> = {
     marketing: "📢", assistant: "✨", sales: "📈", whatsapp_ai: "🤖",
-    menu_media: "📸", automatic_upsell: "🛒", order_notifications: "💬", dark_menu: "🌙",
+    menu_media: "📸", automatic_upsell: "🛒", order_notifications: "💬", dark_menu: "🎨",
 };
 
 type FeatureUsage = Partial<Record<typeof measuredFeatures[number], number | null>>;

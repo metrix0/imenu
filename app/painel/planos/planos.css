@@ -197,12 +197,8 @@
 @container (min-width: 800px) {
     .panel-essencial .plans-plus-feature-list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .panel-essencial .plans-plus-feature-list li { grid-column: span 2; flex-direction: column; gap: 10px; }
-    .panel-essencial .plans-plus-feature-list li:nth-child(4), .panel-essencial .plans-plus-feature-list li:last-child:nth-child(odd) { grid-column: span 3; }
+    .panel-essencial .plans-plus-feature-list li:last-child:nth-child(odd) { grid-column: span 2; }
     .panel-essencial .plans-plus-bonus-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@container (min-width: 1040px) {
-    .panel-essencial .plans-plus-feature-list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    .panel-essencial .plans-plus-feature-list li, .panel-essencial .plans-plus-feature-list li:nth-child(4), .panel-essencial .plans-plus-feature-list li:last-child:nth-child(odd) { grid-column: auto; }
 }
 @container (max-width: 559px) {
     .panel-essencial .plans-plus-header { flex-direction: column; align-items: stretch; gap: 16px; padding: 18px 16px; }
