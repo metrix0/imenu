@@ -314,9 +314,9 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
             <PanelSection id="personalizar-cardapio" label="Personalize seu cardápio" hideHeading>
                 <Card className="!p-3 sm:!p-4">
                     <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] md:gap-6 lg:gap-8">
-                        <ConfigurationCard embedded title="Personalize seu cardápio" plus={plus === true ? true : undefined}
+                        <ConfigurationCard embedded className="md:flex md:flex-col md:self-stretch" title="Personalize seu cardápio" plus={plus === true ? true : undefined}
                             description="Veja como o tema e a cor de destaque aparecem para seus clientes.">
-                            <div className="mt-6 space-y-5">
+                            <div className="mt-6 flex flex-col gap-5 md:flex-1">
                                 <div className="min-w-0" role="group" aria-labelledby="menu-theme-label">
                                     <div className="mb-2 flex items-center gap-x-2 sm:gap-x-3">
                                         <span id="menu-theme-label" className="shrink-0 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Tema do cardápio</span>
@@ -344,10 +344,10 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                                     <legend className="mb-2 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Cor de destaque</legend>
                                     {palette}
                                 </fieldset>
-                                <div className="!mt-3 flex flex-wrap justify-start gap-2">
+                                <div className="-mt-2 grid grid-cols-2 gap-2 md:mt-auto md:flex md:justify-start">
                                     <Button type="button" variant="secondary" disabled={!dirty || saving} onClick={discard}>Descartar</Button>
-                                    <Tooltip text="Recurso exclusivo do iMenu Plus" disabled={plus !== false} parentClassName="inline-flex">
-                                        <Button type="button" loading={saving} disabled={plus === null || (plus === true && !dirty)}
+                                    <Tooltip text="Recurso exclusivo do iMenu Plus" disabled={plus !== false} parentClassName="flex min-w-0 md:inline-flex">
+                                        <Button type="button" className="w-full md:w-auto" loading={saving} disabled={plus === null || (plus === true && !dirty)}
                                             rightIcon={plus === false ? <PanelIcon icon={Lock} /> : undefined} onClick={() => void saveAppearance()}>Aplicar</Button>
                                     </Tooltip>
                                 </div>
