@@ -344,7 +344,7 @@ export default function MenuAppearanceCard({ restaurantId, initialColor, initial
                                     <legend className="mb-2 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Cor de destaque</legend>
                                     {palette}
                                 </fieldset>
-                                <div className="flex flex-wrap justify-end gap-2">
+                                <div className="!mt-3 flex flex-wrap justify-start gap-2">
                                     <Button type="button" variant="secondary" disabled={!dirty || saving} onClick={discard}>Descartar</Button>
                                     <Tooltip text="Recurso exclusivo do iMenu Plus" disabled={plus !== false} parentClassName="inline-flex">
                                         <Button type="button" loading={saving} disabled={plus === null || (plus === true && !dirty)}
