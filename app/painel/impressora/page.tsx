@@ -192,19 +192,6 @@ export default function ImpressoraPage() {
                     description="Ative para enviar os pedidos ao iMenu Impressora. Ao baixar o aplicativo, esta opção é ativada automaticamente."
                     className="mb-6"
                 />
-                <ConfigurationCard
-                    title="Imprimir automaticamente"
-                    checked={printerSettings?.automatic ?? true}
-                    disabled={!settingsReady}
-                    description="Ao desativar, os pedidos ficam na fila até você imprimi-los no aplicativo."
-                    onChange={(automatic) => {
-                        if (!settingsReady) return;
-                        setPrinterSettings({ ...printerSettings, automatic });
-                        automaticSave.schedule(automatic);
-                    }}
-                    className="mb-6"
-                />
-                {automaticSave.error && <p role="alert" className="mb-6 text-sm panel-type-sm text-red-700">{automaticSave.error} <button type="button" className="underline" onClick={automaticSave.retry}>Tentar novamente</button></p>}
                 {settingsError && <p role="alert" className="mb-6 text-sm panel-type-sm text-red-700">{settingsError}</p>}
 
                 {/* Main Card */}
@@ -304,6 +291,19 @@ export default function ImpressoraPage() {
                         <MobilePrintSettingsSection key={restaurantId} restaurantId={restaurantId} />
                     </div>
                 )}
+                <ConfigurationCard
+                    title="Imprimir automaticamente"
+                    checked={printerSettings?.automatic ?? true}
+                    disabled={!settingsReady}
+                    description="Ao desativar, os pedidos ficam na fila até você imprimi-los no aplicativo."
+                    onChange={(automatic) => {
+                        if (!settingsReady) return;
+                        setPrinterSettings({ ...printerSettings, automatic });
+                        automaticSave.schedule(automatic);
+                    }}
+                    className="mt-6"
+                />
+                {automaticSave.error && <p role="alert" className="mt-3 text-sm panel-type-sm text-red-700">{automaticSave.error} <button type="button" className="underline" onClick={automaticSave.retry}>Tentar novamente</button></p>}
             </div>
         </div>
     );
