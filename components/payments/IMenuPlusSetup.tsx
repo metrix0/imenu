@@ -31,7 +31,7 @@ const CHECKOUT_STEPS = [
     { title: "Marketing WhatsApp", description: "Escolha quais mensagens enviar automaticamente." },
     { title: "Robô WhatsApp", description: "Escolha como o robô pode ajudar no atendimento aos seus clientes." },
     { title: "Seu cardápio", description: "Configure a aparência e as recomendações de produtos." },
-    { title: "Explore seu iMenu Plus", description: "Isso é só o começo! Explore mais recursos no seu painel." },
+    { title: "Explore seu iMenu Plus", description: "Conheça estes recursos e muito mais no seu painel." },
 ] as const;
 const FINAL_STEP = CHECKOUT_STEPS.length - 1;
 
@@ -45,15 +45,15 @@ const SETTINGS = [
 ] as const;
 
 const EXPLORE_GROUPS = [
-    { title: "Inteligência para vender", features: [
+    { title: "Vendas", features: [
         { id: "assistant", title: "Assistente IA", description: "Melhore seu cardápio e crie imagens." },
         { id: "sales", title: "Vendas IA", description: "Analise vendas e aplique sugestões." },
     ] },
-    { title: "Seu cardápio", features: [
+    { title: "Cardápio", features: [
         { id: "menu_media", title: "Fotos e vídeos", description: "Até três mídias por produto." },
         { id: "menu_pdf", title: "Cardápio em PDF", description: "Baixe e compartilhe seu cardápio." },
     ] },
-    { title: "Gestão da loja", features: [
+    { title: "Gestão", features: [
         { id: "nfce", title: "Notas fiscais", description: "Configure a emissão automática." },
         { id: "orders_export", title: "Planilha de pedidos", description: "Exporte pedidos pelo Analytics." },
     ] },
@@ -293,8 +293,8 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                                     description={description}
                                     checked={reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]}
                                     onChange={(checked) => toggle(key, checked)}
-                                    ariaLabel={title} icon={<PanelIcon icon={Icon} iconSize={18} aria-hidden="true"
-                                        className={(reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]) ? "mt-px text-brand" : "mt-px text-gray-500"} />} />
+                                    ariaLabel={title} iconAlign="title" icon={<PanelIcon icon={Icon} iconSize={18} aria-hidden="true"
+                                        className={(reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]) ? "text-brand" : "text-gray-500"} />} />
                             ))}
                             {step === 3 && restaurantId && (
                                 <MenuAppearanceCard
@@ -331,7 +331,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                             <Card className="mt-5 divide-y divide-gray-200 !p-0">
                                 {EXPLORE_GROUPS.map(group => (
                                     <section key={group.title} className="px-4 py-3.5 sm:px-5 sm:py-4">
-                                        <h3 className="mb-3 text-sm font-semibold text-gray-900">{group.title}</h3>
+                                        <h3 className="mb-3 text-sm font-semibold text-brand panel-accent">{group.title}</h3>
                                         <ul className="grid gap-3.5 sm:grid-cols-2 sm:gap-5">
                                             {group.features.map(({ id, title, description }) => {
                                                 const feature = PLUS_FEATURES.find(item => item.id === id);
