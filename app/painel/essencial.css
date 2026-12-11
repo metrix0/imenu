@@ -319,7 +319,7 @@
     .panel-essencial .panel-page-heading { align-items: stretch; }
     .panel-essencial .panel-page-actions { width: 100%; }
     .panel-essencial [data-ui="button"] { min-height: 44px; }
-    .panel-essencial :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px; }
+    .panel-essencial :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 14px; }
     .panel-essencial .panel-mobile-header button { min-height: 44px; }
     .panel-essencial .panel-nav-link { min-height: 44px; }
     .panel-essencial.panel-modal [role="dialog"] > .p-4,
