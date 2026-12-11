@@ -40,8 +40,6 @@ export function getCreditCardPaymentDataError(
     const cardNumber = digits(card.number);
     const ccv = digits(card.ccv);
     const cpfCnpj = digits(card.cpfCnpj);
-    const postalCode = digits(card.postalCode);
-    const mobilePhone = digits(card.mobilePhone);
     const expiry = card.expiry.trim().match(/^(\d{2})\/(\d{2}|\d{4})$/);
     const month = expiry ? Number(expiry[1]) : 0;
 
@@ -58,19 +56,22 @@ export function getCreditCardPaymentDataError(
         return "Confira o CVV do cartão.";
     }
     if (cpfCnpj.length !== 11 && cpfCnpj.length !== 14) {
-        return "Confira o CPF/CNPJ do titular.";
+        return "Confira o CPF/CNPJ.";
     }
+    return getCreditCardBillingDataError(card);
+}
+
+export function getCreditCardBillingDataError(
+    card: Pick<CreditCardPaymentData, "email" | "postalCode" | "addressNumber">
+): string | null {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(card.email.trim())) {
         return "Confira o e-mail do titular.";
     }
-    if (postalCode.length !== 8) {
+    if (digits(card.postalCode).length !== 8) {
         return "Confira o CEP.";
     }
     if (!card.addressNumber.trim()) {
         return "Confira o número do endereço.";
-    }
-    if (mobilePhone.length !== 10 && mobilePhone.length !== 11) {
-        return "Confira o celular do titular.";
     }
 
     return null;

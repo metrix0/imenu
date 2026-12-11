@@ -27,13 +27,21 @@ afterAll(() => { if (previous === undefined) delete process.env.SUPABASE_SERVICE
 const card = { holderName: "Test Card", number: "4111111111111111", expiry: "12/30", ccv: "123", cpfCnpj: "12345678901", email: "test@example.com", postalCode: "12345678", addressNumber: "1", mobilePhone: "11987654321" };
 const makeRequest = (body: object) => new Request("https://example.com/api/ia-plus/checkout", { method: "POST", headers: { "x-forwarded-for": "192.0.2.1", "content-type": "application/json" }, body: JSON.stringify({ restaurantId, ...body }) });
 
-test("regular card retains the original direct subscription at full price", async () => {
+test("regular card uses the saved account phone and retains the original full-price subscription", async () => {
+    const { requireRestaurantOwner } = jest.requireMock("@/lib/auth/restaurantOwner");
+    requireRestaurantOwner.mockResolvedValue({ user: { id: "user", email: "test@example.com", phone: "+5511987654321" }, restaurant: { name: "QA" } });
     (asaasRequest as jest.Mock).mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [{ id: "cus-1" }] }).mockResolvedValueOnce({ id: "sub-1", status: "ACTIVE" });
-    const response = await checkoutAddon(makeRequest({ paymentMethod: "credit_card", card }), IA_PLUS);
+    const response = await checkoutAddon(makeRequest({ paymentMethod: "credit_card", card: { ...card, mobilePhone: "" } }), IA_PLUS);
     expect(response.status).toBe(200);
     expect(asaasRequest).toHaveBeenCalledTimes(3);
     expect((asaasRequest as jest.Mock).mock.calls[2][0]).toBe("/subscriptions");
-    expect(JSON.parse((asaasRequest as jest.Mock).mock.calls[2][1].body)).toMatchObject({ value: 49.99, externalReference: "addon-1", creditCard: { number: card.number } });
+    expect(JSON.parse((asaasRequest as jest.Mock).mock.calls[2][1].body)).toMatchObject({ value: 49.99, externalReference: "addon-1", creditCard: { number: card.number }, creditCardHolderInfo: { phone: "11987654321" } });
+});
+
+test("card without any saved contact stops before provider calls", async () => {
+    const response = await checkoutAddon(makeRequest({ paymentMethod: "credit_card", card: { ...card, mobilePhone: "" } }), IA_PLUS);
+    expect(response.status).toBe(400);
+    expect(asaasRequest).not.toHaveBeenCalled();
 });
 
 test.each([false, true])("Pix coupon=%s preserves the exact amount and provider path", async discounted => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { PanelIcon, iconVariants, type PanelIconSource } from "@/components/ui/PanelIcon";
 import {
     faCalendarDays,
@@ -13,6 +13,7 @@ import Loader from "@/components/ui/Loader";
 import {
     EMPTY_CREDIT_CARD_PAYMENT_DATA,
     getCreditCardPaymentDataError,
+    getCreditCardBillingDataError,
     type CreditCardPaymentData,
     type OnlinePaymentMethod,
     type PaymentCheckoutInput,
@@ -101,9 +102,12 @@ export default function PaymentCheckout({
     const [phase, setPhase] = useState<Phase>("form");
     const [paymentMethod, setPaymentMethod] =
         useState<OnlinePaymentMethod>("pix");
-    const [card, setCard] = useState<CreditCardPaymentData>(
-        EMPTY_CREDIT_CARD_PAYMENT_DATA
-    );
+    const formId = useId();
+    const [{ card, billingPrefilled }, setCardState] = useState({
+        card: EMPTY_CREDIT_CARD_PAYMENT_DATA,
+        billingPrefilled: false,
+    });
+    const setCard = (value: CreditCardPaymentData) => setCardState(current => ({ ...current, card: value }));
     const [processing, setProcessing] = useState(false);
     const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
     const [pixResult, setPixResult] =
@@ -144,7 +148,8 @@ export default function PaymentCheckout({
         void loadCardPrefill().then((prefill) => {
             if (disposed) return;
 
-            setCard((current) => ({
+            setCardState(({ card: current, billingPrefilled: previouslyPrefilled }) => {
+                const filled = {
                 ...current,
                 number: current.number || prefill.number || "",
                 holderName: current.holderName || prefill.holderName || "",
@@ -161,8 +166,15 @@ export default function PaymentCheckout({
                     "",
                 mobilePhone:
                     current.mobilePhone || prefill.mobilePhone || "",
-            }));
-        });
+                };
+                const fromAccount = !getCreditCardBillingDataError({
+                    email: prefill.email || "", postalCode: prefill.postalCode || "", addressNumber: prefill.addressNumber || "",
+                }) && (["email", "postalCode", "addressNumber"] as const).every(field =>
+                    !current[field] || (previouslyPrefilled && current[field] === prefill[field])
+                );
+                return { card: filled, billingPrefilled: fromAccount };
+            });
+        }).catch(() => undefined);
 
         return () => {
             disposed = true;
@@ -358,6 +370,7 @@ export default function PaymentCheckout({
                             Pagamento
                         </h2>
 
+                        <form id={formId} autoComplete="on" noValidate onSubmit={event => { event.preventDefault(); if (!processing) void pay(); }}>
                         <PaymentForm
                             method={paymentMethod}
                             card={card}
@@ -371,7 +384,9 @@ export default function PaymentCheckout({
                             pixDescription={product.pixDescription}
                             cardDescription={product.cardDescription}
                             pixOnly={pixOnly}
+                            billingPrefilled={billingPrefilled}
                         />
+                        </form>
 
                         <p className="mt-5 text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
                             {paymentMethod === "credit_card"
@@ -462,10 +477,10 @@ export default function PaymentCheckout({
                     </Button>
                 )}
                 <Button
-                    type="button"
+                    type="submit"
+                    form={formId}
                     variant="primary"
                     loading={processing}
-                    onClick={() => void pay()}
                     className="w-full sm:w-auto sm:min-w-48"
                 >
                     Pagar {product.priceLabel}

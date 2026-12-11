@@ -47,24 +47,6 @@ function textValue(value: unknown): string {
     return String(value).trim();
 }
 
-function formatOwnerPhone(value: unknown): string {
-    let digits = textValue(value).replace(/\D/g, "");
-
-    if (digits.startsWith("55") && digits.length >= 12) {
-        digits = digits.slice(2);
-    }
-
-    digits = digits.slice(0, 11);
-    if (digits.length <= 2) return digits;
-    if (digits.length <= 6) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-    }
-    if (digits.length <= 10) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-    }
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-}
-
 function formatPostalCode(value: unknown): string {
     const digits = textValue(value).replace(/\D/g, "").slice(0, 8);
     return digits.length > 5
@@ -120,12 +102,8 @@ export default function QrCodeMesaCheckoutModal({
             !Array.isArray(restaurant.address)
                 ? (restaurant.address as Record<string, unknown>)
                 : {};
-        const ownerPhone =
-            user?.user_metadata?.phone ?? user?.phone ?? "";
-
         return {
             email: user?.email || "",
-            mobilePhone: formatOwnerPhone(ownerPhone),
             postalCode: formatPostalCode(address.cep),
             addressNumber: textValue(address.number),
             addressComplement: textValue(address.complement),

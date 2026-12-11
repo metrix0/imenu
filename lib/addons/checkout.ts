@@ -68,6 +68,19 @@ function digits(value: string): string {
     return value.replace(/\D/g, "");
 }
 
+function savedPhone(...values: unknown[]): string | undefined {
+    for (const value of values) {
+        if (typeof value !== "string") continue;
+        const raw = digits(value);
+        const phone = raw.startsWith("55") && (raw.length === 12 || raw.length === 13) ? raw.slice(2) : raw;
+        if (phone.length === 10 || phone.length === 11) return phone;
+    }
+}
+
+function asaasContactFields(phone: string) {
+    return { phone, ...(phone.length === 11 ? { mobilePhone: phone } : {}) };
+}
+
 function getClientIp(request: Request): string {
     const forwarded = request.headers.get("x-forwarded-for");
     const candidate =
@@ -214,7 +227,7 @@ async function getOrCreateAsaasCustomer(
             name: card.holderName.trim(),
             cpfCnpj,
             email: card.email.trim(),
-            mobilePhone: digits(card.mobilePhone),
+            ...asaasContactFields(card.mobilePhone),
             postalCode: digits(card.postalCode),
             addressNumber: card.addressNumber.trim(),
             complement: card.addressComplement?.trim() || undefined,
@@ -340,6 +353,12 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
                 return NextResponse.json({ error: "Este cupom só pode ser usado uma vez e exige que o iMenu Plus esteja inativo." }, { status: 403 });
             }
         }
+        const phone = paymentMethod === "credit_card" ? savedPhone(
+            owner.user.user_metadata?.phone, owner.user.phone, owner.restaurant.phone, body.card?.mobilePhone
+        ) : undefined;
+        if (paymentMethod === "credit_card" && !phone) {
+            return NextResponse.json({ error: "Cadastre um telefone válido nos dados da sua conta ou loja para pagar com cartão, ou escolha Pix." }, { status: 400 });
+        }
         const expectedPriceCents = wantsPromo ? getCouponPriceCents(coupon)! : product.priceCents;
         if (product.key === "ia_plus" && !renew) await rememberAffiliateReferral(request, owner.user.id);
         const addon = await prepareAddon(restaurantId, source, product);
@@ -408,7 +427,7 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
                 transactionId: payment.id, qrCodeText: payment.qrCodeText, qrCodeBase64: payment.qrCodeBase64, qrCodeUrl: payment.qrCodeUrl });
         }
 
-        const card = body.card as CreditCardPaymentData;
+        const card = { ...(body.card as CreditCardPaymentData), mobilePhone: phone! };
         const existingSubscription =
             await findExistingAsaasSubscription(addon.id);
         if (existingSubscription && wantsPromo) {
@@ -466,7 +485,7 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
                     creditCardHolderInfo: {
                         name: card.holderName.trim(), email: card.email.trim(), cpfCnpj: digits(card.cpfCnpj),
                         postalCode: digits(card.postalCode), addressNumber: card.addressNumber.trim(),
-                        addressComplement: card.addressComplement?.trim() || undefined, mobilePhone: digits(card.mobilePhone),
+                        addressComplement: card.addressComplement?.trim() || undefined, ...asaasContactFields(card.mobilePhone),
                     },
                     remoteIp: getClientIp(request),
                 },
@@ -508,7 +527,7 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
                                       card.addressComplement.trim(),
                               }
                             : {}),
-                        mobilePhone: digits(card.mobilePhone),
+                        ...asaasContactFields(card.mobilePhone),
                     },
                     remoteIp: getClientIp(request),
                 }),
