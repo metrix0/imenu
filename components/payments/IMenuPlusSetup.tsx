@@ -367,7 +367,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                         disabled={(final && saving) || (step === 1 && Boolean(restaurantId) && !setup && !loadError)}
                         rightIcon={final ? undefined : <ArrowRight size={16} aria-hidden="true" />}
                         onClick={advance}>
-                        {final ? "Concluir" : step === 0 ? "Configurar agora" : reviewingMarketing ? "Confirmar e continuar" : "Continuar"}
+                        {final ? "Aproveitar vantagens" : step === 0 ? "Configurar agora" : reviewingMarketing ? "Confirmar e continuar" : "Continuar"}
                     </Button>
                 </div>
             </ModalFlowStep>
