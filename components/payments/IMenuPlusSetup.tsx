@@ -330,23 +330,20 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                         <>
                             <div className="mt-6 grid gap-5 max-[375px]:mt-4 max-[375px]:gap-3 md:mt-7 md:grid-cols-3 md:gap-6">
                                 {EXPLORE_GROUPS.map(group => (
-                                    <section key={group.title} className="min-w-0">
-                                        <h3 className="border-b border-gray-200 pb-2 text-sm font-semibold text-brand panel-accent">{group.title}</h3>
-                                        <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 max-[375px]:mt-2 md:grid-cols-1 md:gap-y-4">
-                                            {group.features.map(({ id, title, description }) => {
-                                                const feature = PLUS_FEATURES.find(item => item.id === id);
-                                                return <li key={id} className="flex min-w-0 items-start gap-2 md:min-h-[64px]">
-                                                    {feature && <span className="flex h-5 w-5 shrink-0 items-center justify-center text-gray-700 panel-text-primary max-[375px]:hidden">
-                                                        <PanelIcon icon={feature.icon} iconSize={18} />
-                                                    </span>}
-                                                    <div className="min-w-0">
-                                                        <p className="text-sm font-semibold leading-5 text-gray-900 panel-text-primary">{title}</p>
-                                                        <p className="mt-1 text-[13px] leading-[18px] text-gray-600 panel-text-secondary">{description}</p>
-                                                    </div>
-                                                </li>;
-                                            })}
-                                        </ul>
-                                    </section>
+                                    <ul key={group.title} className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-1 md:gap-y-4">
+                                        {group.features.map(({ id, title, description }) => {
+                                            const feature = PLUS_FEATURES.find(item => item.id === id);
+                                            return <li key={id} className="flex min-w-0 items-start gap-2 md:min-h-[64px]">
+                                                {feature && <span className="flex h-5 w-5 shrink-0 items-center justify-center text-brand panel-accent">
+                                                    <PanelIcon icon={feature.icon} iconSize={18} />
+                                                </span>}
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-semibold leading-5 text-gray-900 panel-text-primary">{title}</p>
+                                                    <p className="mt-1 text-[13px] leading-[18px] text-gray-600 panel-text-secondary">{description}</p>
+                                                </div>
+                                            </li>;
+                                        })}
+                                    </ul>
                                 ))}
                             </div>
                             <Card className="mt-6 flex flex-wrap items-center justify-between gap-3 !bg-[#f7f8fa] !p-3.5 max-[375px]:mt-4 max-[375px]:gap-2 max-[375px]:!p-3 md:mt-6 md:!p-4">

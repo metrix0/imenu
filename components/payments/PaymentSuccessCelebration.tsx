@@ -170,7 +170,7 @@ export default function PaymentSuccessCelebration({
     const [savingSetup, setSavingSetup] = useState(false);
     const [setupLayout, setSetupLayout] = useState<"default" | "marketing" | "personalize" | "explore">("default");
     const wideSetup = setupLayout === "personalize" || setupLayout === "explore";
-    const setupHeight = setupLayout === "personalize" ? 720 : setupLayout === "explore" ? 750 : setupLayout === "marketing" ? 640 : 560;
+    const setupHeight = setupLayout === "personalize" ? 720 : setupLayout === "explore" ? 650 : setupLayout === "marketing" ? 640 : 560;
     const savingSetupRef = useRef(false);
     const setupHandoffKey = renderSetup ? `payment-success:${successEventName}` : null;
     const changeSetupSaving = useCallback((saving: boolean) => {
@@ -329,7 +329,7 @@ export default function PaymentSuccessCelebration({
         <Modal height={renderSetup ? setupHeight : 560}
             open={popup.open}
             onClose={() => closeCelebration()}
-            className={renderSetup ? (setupLayout === "personalize" ? "max-w-4xl overflow-y-hidden!" : wideSetup ? "max-w-3xl overflow-y-hidden! md:!h-[530px]" : "max-w-xl overflow-y-hidden!") : "max-w-xl"}
+            className={renderSetup ? (setupLayout === "personalize" ? "max-w-4xl overflow-y-hidden!" : wideSetup ? "max-w-3xl overflow-y-hidden! md:!h-[490px]" : "max-w-xl overflow-y-hidden!") : "max-w-xl"}
             bodyClassName={renderSetup ? "h-full min-h-0" : undefined}
             fixedHeight={Boolean(renderSetup)}
             showCloseButton={!savingSetup}
