@@ -431,7 +431,8 @@
 @keyframes panel-calendar-enter { from { opacity:0; transform:translateY(-5px); } to { opacity:1; transform:translateY(0); } }
 @media (max-width:1023px) { .panel-essencial .panel-history-filters { grid-template-columns:1fr 1fr; } :where(.panel-essencial) .panel-history-filters > :first-child { grid-column:1/-1; } }
 @media (max-width:767px) {
-  .panel-essencial .panel-history-filters { grid-template-columns:1fr; gap:12px; }
+  .panel-essencial .panel-history-filters { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .panel-essencial .panel-history-filters [data-ui="dropdown-trigger"] { gap:6px; padding-inline:8px; }
   .panel-essencial .panel-period-bar { max-width:none; }
   .panel-essencial .panel-menu-row { flex-wrap:wrap; gap:12px; padding:16px; }
   .panel-essencial .panel-menu-row > div:first-child { flex-basis:100%; }

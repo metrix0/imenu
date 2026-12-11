@@ -105,7 +105,7 @@ export default function ClientesPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 pb-20 pt-8 sm:px-6">
       <PageHeader title="Clientes" description="Conheça quem compra de você e acompanhe cada relacionamento." />
-      <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(180px,1fr)]">
+      <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(180px,1fr)] sm:gap-4">
         <div className="min-w-0">
           <Input
             label="Buscar cliente"
