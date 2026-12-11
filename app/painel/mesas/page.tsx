@@ -78,8 +78,8 @@ export default function MesasPage() {
 
     const active = true;
 
-    const loadData = useCallback(async () => {
-        setLoading(true);
+    const loadData = useCallback(async (initialLoad = false) => {
+        if (initialLoad) setLoading(true);
         try {
             const {
                 data: { session },
@@ -150,7 +150,7 @@ export default function MesasPage() {
     }, [restaurantId, setRestaurantId]);
 
     useEffect(() => {
-        void loadData();
+        void loadData(true);
 
         const checkoutState = new URLSearchParams(window.location.search).get(
             "checkout"

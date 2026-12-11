@@ -113,6 +113,7 @@ export default function CardapioTab({
 
         setLocalCategories(normalized);
         localCategoriesRef.current = normalized;
+        setSelectedCategoryId(current => current && !categories.some(category => category.id === current) ? "" : current);
 
         const needsNormalization =
             categories.length === normalized.length &&

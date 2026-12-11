@@ -50,8 +50,8 @@ export default function MenuManagerPage() {
         useState<MenuItemType | null>(null);
     const [aiModalOpen, setAiModalOpen] = useState(false);
 
-    const loadMenuData = async (id: string) => {
-        setIsLoading(true);
+    const loadMenuData = async (id: string, initialLoad = false) => {
+        if (initialLoad) setIsLoading(true);
 
         try {
             const [catsRes, itemsRes] = await Promise.all([
@@ -103,7 +103,7 @@ export default function MenuManagerPage() {
                     if (!active || useCreationStore.getState().restaurantId !== restaurantId) return;
                     setRestaurantSlug(data?.url_slug ?? null);
                 }
-                if (active) void loadMenuData(restaurantId);
+                if (active) void loadMenuData(restaurantId, true);
                 return;
             }
 
