@@ -9,6 +9,7 @@ import {
     getAsaasBalance,
     getPayoutCutoffAt,
     getPayoutDashboardData,
+    getPayoutDashboardOverview,
     markPayoutPaidManually,
     PayoutValidationError,
     retryFailedPayout,
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
     try {
         const params = new URL(request.url).searchParams;
         if (["history", "failed", "runs"].includes(params.get("section") || "")) return NextResponse.json(await payoutHistory(params));
+        if (params.get("section") === "overview") return NextResponse.json(await getPayoutDashboardOverview());
         const data = await getPayoutDashboardData({ readOnly: true });
         const restaurantIds = Array.from(
             new Set([

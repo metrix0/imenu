@@ -1,7 +1,7 @@
 import { query, withTransaction } from "@/lib/database/sql";
 import { getMercadoPagoPixPayment } from "@/lib/payments/mercadoPagoPix";
 import { PAYOUT_RETRY_CONFIRMATION_REQUIRED } from "@/lib/services/payoutAutomation";
-import { createPayoutPlan, isAsaasTransferSafeToRetry, markPayoutPaidManually, reconcileProcessingPayouts, retryFailedPayout } from "./payouts";
+import { createPayoutPlan, getPayoutDashboardOverview, isAsaasTransferSafeToRetry, markPayoutPaidManually, reconcileProcessingPayouts, retryFailedPayout } from "./payouts";
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
 jest.mock("@/lib/payments/mercadoPagoPix", () => ({ getMercadoPagoPixPayment: jest.fn() }));
 beforeEach(() => {
@@ -13,6 +13,24 @@ beforeEach(() => {
         paymentMethodId: "pix", amount: 50, feeCents: id === "123" ? 10 : 50,
     }));
 });
+it("returns unverified gross amounts immediately without contacting a payment provider", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [
+        { restaurant_id: "r", restaurant_name: "R", payment_info: "pix@example.com", payment_info_type: "EMAIL", gross_cents: "10000" },
+    ] }).mockResolvedValueOnce({ rows: [
+        { restaurant_id: "r", restaurant_name: "R", waiting_gross_cents: "500", next_eligible_at: "2026-12-11T15:00:00Z" },
+        { restaurant_id: "w", restaurant_name: "W", payment_info: null, payment_info_type: null, waiting_gross_cents: "300" },
+    ] });
+    const result = await getPayoutDashboardOverview();
+    expect(result.payables).toMatchObject([
+        { restaurantId: "r", grossCents: 10000, waitingGrossCents: 500, canSend: false },
+        { restaurantId: "w", grossCents: 0, waitingGrossCents: 300, canSend: false },
+    ]);
+    expect(result.payables[0]).not.toHaveProperty("payzuFeeCents");
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(getMercadoPagoPixPayment).not.toHaveBeenCalled();
+    expect(withTransaction).not.toHaveBeenCalled();
+});
+
 it("combines verified Mercado Pago fees without changing the 1% total deduction", async () => {
     const plan = await createPayoutPlan({ cutoffAt: new Date(), adjustToOnePercent: true });
     expect(plan).toMatchObject({ grossCents: 10000, payzuFeeCents: 60, discountCents: 40, totalNetCents: 9900 });
