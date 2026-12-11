@@ -44,7 +44,7 @@ const variants: Record<BadgeVariant, string> = {
 const modes: Record<BadgeMode, string> = {
     default:
         "inline-flex shrink-0 items-center gap-1 align-middle rounded-full px-2 py-1 !text-[11px] leading-none font-semibold panel-weight-medium",
-    pill: "inline-flex shrink-0 items-center justify-center gap-1 align-middle rounded-full px-1.5 py-0.5 !text-[9px] leading-none font-semibold panel-weight-medium tracking-wide",
+    pill: "inline-flex shrink-0 items-center justify-center gap-1 align-middle rounded-full min-h-[13px] px-1.5 py-0.5 !text-[9px] leading-none font-semibold panel-weight-medium tracking-wide",
 };
 
 export default function Badge({
@@ -69,7 +69,9 @@ export default function Badge({
             {...props}
         >
             {icon && <PanelIcon icon={icon} className="shrink-0" aria-hidden="true" />}
-            {children}
+            {mode === "pill" && shouldUppercase ? (
+                <span style={{top: 1}} className="relative ![font-size:inherit]">{children}</span>
+            ) : children}
             {infoText && (
                 <Tooltip text={infoText} size="medium" showOnClick parentClassName="inline-flex shrink-0 items-center leading-none">
                     <button type="button" aria-label={infoLabel} className="relative inline-flex h-[1em] w-[1em] items-center justify-center text-inherit after:absolute after:-inset-1 after:content-['']">
