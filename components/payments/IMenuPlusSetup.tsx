@@ -28,10 +28,10 @@ import { useAutoSave } from "@/lib/utils/useAutoSave";
 
 const CHECKOUT_STEPS = [
     { title: "Obrigado pela compra!", description: "Seu iMenu Plus está ativo! Configure seus novos recursos em poucos passos." },
-    { title: "Marketing WhatsApp", description: "Escolha quais mensagens enviar automaticamente." },
+    { title: "Marketing WhatsApp", description: "Você pode personalizar as mensagens na aba Marketing." },
     { title: "Robô WhatsApp", description: "Escolha como o robô pode ajudar no atendimento aos seus clientes." },
     { title: "Seu cardápio", description: "Configure a aparência e as recomendações de produtos." },
-    { title: "Explore seu iMenu Plus", description: "Conheça estes recursos e muito mais no seu painel." },
+    { title: "Explore seu iMenu Plus", description: "Conheça estes recursos e muito mais..." },
 ] as const;
 const FINAL_STEP = CHECKOUT_STEPS.length - 1;
 
@@ -51,7 +51,7 @@ const EXPLORE_GROUPS = [
     ] },
     { title: "Cardápio", features: [
         { id: "menu_media", title: "Fotos e vídeos", description: "Até três mídias por produto." },
-        { id: "menu_pdf", title: "Cardápio em PDF", description: "Baixe e compartilhe seu cardápio." },
+        { id: "menu_watermark", title: "Sem marca d’água", description: "Remova a assinatura do iMenu." },
     ] },
     { title: "Gestão", features: [
         { id: "nfce", title: "Notas fiscais", description: "Configure a emissão automática." },
