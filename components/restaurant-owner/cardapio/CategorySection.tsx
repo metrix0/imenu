@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, ReactNode, useEffect, useRef, useCallback } from "react";
+import { useState, ReactNode, useEffect, useRef } from "react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { supabase } from "@/lib/database/supabaseClient";
@@ -22,6 +22,11 @@ interface CategorySectionProps {
     onOpenItemDetails: (item: MenuItemType) => void;
     isFeatured?: boolean;
     dragHandle?: ReactNode;
+    onItemDragStart: (event: React.DragEvent, item: MenuItemType) => void;
+    onItemDragEnd: (event: React.DragEvent) => void;
+    onItemPointerStart: (event: React.PointerEvent<HTMLSpanElement>, item: MenuItemType) => void;
+    itemDropTarget?: { itemId: string | null; after: boolean };
+    itemDragDisabled: boolean;
 }
 
 export default function CategorySection({
@@ -34,146 +39,22 @@ export default function CategorySection({
     onEditCategory,
     onOpenItemDetails,
     isFeatured = false,
-    dragHandle
+    dragHandle,
+    onItemDragStart,
+    onItemDragEnd,
+    onItemPointerStart,
+    itemDropTarget,
+    itemDragDisabled
 }: CategorySectionProps) {
     const [isCreating, setIsCreating] = useState(false);
     const [localItems, setLocalItems] = useState<MenuItemType[]>(items);
     const [editingItemIds, setEditingItemIds] = useState<Set<string>>(new Set());
-    const [desktopDraggedItemId, setDesktopDraggedItemId] = useState<string | null>(null);
-    const [mobileDragPreview, setMobileDragPreview] = useState<{ name: string; x: number; y: number } | null>(null);
     const localItemsRef = useRef<MenuItemType[]>(items);
-    const mobileDraggedItemIdRef = useRef<string | null>(null);
-    const activePointerIdRef = useRef<number | null>(null);
 
     useEffect(() => {
         setLocalItems(items);
         localItemsRef.current = items;
     }, [items]);
-
-    const reorderMobileItem = useCallback((targetItemId: string) => {
-        const draggedItemId = mobileDraggedItemIdRef.current;
-        if (!draggedItemId || draggedItemId === targetItemId) return;
-
-        const currentList = [...localItemsRef.current];
-        const draggedIndex = currentList.findIndex((item) => item.id === draggedItemId);
-        const targetIndex = currentList.findIndex((item) => item.id === targetItemId);
-        if (draggedIndex === -1 || targetIndex === -1) return;
-
-        const [removed] = currentList.splice(draggedIndex, 1);
-        currentList.splice(targetIndex, 0, removed);
-
-        const updatedList = currentList.map((item, index) => ({ ...item, position: index }));
-        localItemsRef.current = updatedList;
-        setLocalItems(updatedList);
-    }, []);
-
-    const saveItemOrder = useCallback(async (finalList: MenuItemType[]) => {
-        try {
-            const results = await Promise.all(
-                finalList.map((item) =>
-                    supabase.from("items").update({ position: item.position }).eq("id", item.id)
-                )
-            );
-            const failed = results.find((result) => result.error);
-            if (failed?.error) throw failed.error;
-        } catch (error) {
-            console.error("Erro ao salvar ordem dos itens:", error);
-        }
-    }, []);
-
-    const finishMobileDrag = useCallback((pointerId?: number) => {
-        if (
-            pointerId !== undefined &&
-            activePointerIdRef.current !== null &&
-            activePointerIdRef.current !== pointerId
-        ) return;
-
-        const wasDragging = Boolean(mobileDraggedItemIdRef.current);
-        mobileDraggedItemIdRef.current = null;
-        activePointerIdRef.current = null;
-        setMobileDragPreview(null);
-        if (wasDragging) void saveItemOrder(localItemsRef.current);
-    }, [saveItemOrder]);
-
-    useEffect(() => {
-        const handleMove = (event: PointerEvent) => {
-            if (
-                activePointerIdRef.current !== event.pointerId ||
-                !mobileDraggedItemIdRef.current ||
-                isCreating
-            ) return;
-
-            setMobileDragPreview((current) => current ? { ...current, x: event.clientX, y: event.clientY } : current);
-            const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-menu-item-id]");
-            const targetItemId = target?.dataset.menuItemId;
-            if (targetItemId) reorderMobileItem(targetItemId);
-        };
-
-        const handleEnd = (event: PointerEvent) => finishMobileDrag(event.pointerId);
-        const handleBlur = () => finishMobileDrag();
-        const handleVisibilityChange = () => {
-            if (document.hidden) finishMobileDrag();
-        };
-
-        window.addEventListener("pointermove", handleMove);
-        window.addEventListener("pointerup", handleEnd);
-        window.addEventListener("pointercancel", handleEnd);
-        window.addEventListener("blur", handleBlur);
-        document.addEventListener("visibilitychange", handleVisibilityChange);
-
-        return () => {
-            window.removeEventListener("pointermove", handleMove);
-            window.removeEventListener("pointerup", handleEnd);
-            window.removeEventListener("pointercancel", handleEnd);
-            window.removeEventListener("blur", handleBlur);
-            document.removeEventListener("visibilitychange", handleVisibilityChange);
-        };
-    }, [finishMobileDrag, isCreating, reorderMobileItem]);
-
-    const handleDragStart = (e: React.DragEvent, itemId: string) => {
-        e.stopPropagation();
-        setDesktopDraggedItemId(itemId);
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("text/plain", itemId);
-
-        const emptyImg = new Image();
-        emptyImg.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-        e.dataTransfer.setDragImage(emptyImg, 0, 0);
-    };
-
-    const handleDragEnd = (e: React.DragEvent) => {
-        e.stopPropagation();
-        setDesktopDraggedItemId(null);
-        void saveItemOrder(localItemsRef.current);
-    };
-
-    const handleDragOver = (e: React.DragEvent, targetItemId: string) => {
-        e.preventDefault();
-        e.stopPropagation();
-
-        if (!desktopDraggedItemId || desktopDraggedItemId === targetItemId) return;
-
-        const currentList = [...localItems];
-        const draggedIndex = currentList.findIndex((item) => item.id === desktopDraggedItemId);
-        const targetIndex = currentList.findIndex((item) => item.id === targetItemId);
-        if (draggedIndex === -1 || targetIndex === -1) return;
-
-        const [removed] = currentList.splice(draggedIndex, 1);
-        currentList.splice(targetIndex, 0, removed);
-
-        const updatedList = currentList.map((item, index) => ({ ...item, position: index }));
-        localItemsRef.current = updatedList;
-        setLocalItems(updatedList);
-    };
-
-    const handlePointerStart = (e: React.PointerEvent<HTMLSpanElement>, itemId: string) => {
-        if (e.pointerType === "mouse" || isCreating || activePointerIdRef.current !== null) return;
-        e.stopPropagation();
-        activePointerIdRef.current = e.pointerId;
-        mobileDraggedItemIdRef.current = itemId;
-        const item = localItemsRef.current.find((current) => current.id === itemId);
-        if (item) setMobileDragPreview({ name: item.name, x: e.clientX, y: e.clientY });
-    };
 
     const handleCreateItem = async (partialItem: MenuItemType) => {
         const { error } = await supabase.from("items").insert({
@@ -246,16 +127,6 @@ export default function CategorySection({
 
     return (
         <div className="mb-10 animate-fadeUp">
-            {mobileDragPreview && (
-                <div
-                    className="pointer-events-none fixed z-[9999] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 font-medium text-gray-900 panel-text-primary shadow-xl opacity-95 md:hidden"
-                    style={{ left: mobileDragPreview.x + 12, top: mobileDragPreview.y + 12 }}
-                >
-                    <PanelIcon icon={LucideGripVertical} className="text-gray-400" />
-                    <span className="truncate">{mobileDragPreview.name}</span>
-                </div>
-            )}
-
             <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 md:flex md:flex-wrap md:justify-between">
                 <div className="flex min-w-0 items-center gap-3">
                     {dragHandle && (
@@ -285,16 +156,15 @@ export default function CategorySection({
                 </div>
             </div>
 
-            <div className="bg-white border panel-control-border border-gray-200 panel-border-standard rounded-xl panel-radius-card 2xl:mt-4 overflow-hidden shadow-sm panel-surface-shadow 2xl:shadow-lg">
+            <div className={`bg-white border panel-control-border border-gray-200 panel-border-standard rounded-xl panel-radius-card 2xl:mt-4 overflow-hidden shadow-sm panel-surface-shadow 2xl:shadow-lg ${itemDropTarget && !itemDropTarget.itemId ? "outline outline-2 outline-brand" : ""}`}>
                 {localItems.slice(0, visibleCount ?? localItems.length).map((item) => (
                     <div
                         key={item.id}
                         data-menu-item-id={item.id}
-                        draggable={!isCreating && !editingItemIds.has(item.id)}
-                        onDragStart={(e) => handleDragStart(e, item.id)}
-                        onDragOver={(e) => handleDragOver(e, item.id)}
-                        onDragEnd={handleDragEnd}
-                        className="transition-transform duration-200"
+                        draggable={!itemDragDisabled && !isCreating && !editingItemIds.has(item.id)}
+                        onDragStart={(e) => onItemDragStart(e, item)}
+                        onDragEnd={onItemDragEnd}
+                        className={`relative transition-transform duration-200 ${itemDropTarget?.itemId === item.id ? (itemDropTarget.after ? "after:bottom-0" : "after:top-0") + " after:absolute after:inset-x-0 after:z-10 after:h-0.5 after:bg-brand after:pointer-events-none" : ""}`}
                     >
                         <MenuItemRow
                             item={item}
@@ -320,10 +190,11 @@ export default function CategorySection({
                                     return next;
                                 })
                             }
-                            dragHandle={!isCreating ? (
+                            dragHandle={!isCreating && !editingItemIds.has(item.id) ? (
                                 <span
                                     className="inline-flex touch-none"
-                                    onPointerDown={(e) => handlePointerStart(e, item.id)}
+                                    data-item-drag-handle="true"
+                                    onPointerDown={(e) => onItemPointerStart(e, item)}
                                 >
                                     <PanelIcon icon={LucideGripVertical} className="text-sm panel-type-sm" />
                                 </span>

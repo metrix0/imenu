@@ -22,6 +22,7 @@ import ItemDetailsModal from "@/components/restaurant-owner/cardapio/ItemDetails
 import ScanMenuModal from "@/components/restaurant-owner/ScanMenuImageModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import type { Category } from "@/lib/types/types";
+import type { ItemOrderChange } from "@/lib/menu/itemOrder";
 import { ExternalLink as LucideExternalLink } from "lucide-react";
 
 const TABS = [
@@ -241,6 +242,11 @@ export default function MenuManagerPage() {
                         restaurantId={restaurantId}
                         onRefresh={() => loadMenuData(restaurantId)}
                         onItemUpdated={handleItemUpdated}
+                        onItemsReordered={(changes: ItemOrderChange[]) => setItems(current => {
+                            const byId = new Map(changes.map(change => [change.id, change]));
+                            return current.map(item => ({ ...item, ...byId.get(item.id) }));
+                        })}
+                        onOrderError={() => setToast({ message: "Não foi possível mover o item. Confira a ordem e tente novamente.", type: "error" })}
                         onEditCategory={handleEditCategory}
                         onOpenItemDetails={handleOpenItemDetails}
                         onNewCategory={handleNewCategory}

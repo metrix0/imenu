@@ -12,6 +12,7 @@ import Dropdown from "@/components/ui/Dropdown";
 import CategorySection from "@/components/restaurant-owner/cardapio/CategorySection";
 import OrganizeCategoriesModal from "@/components/restaurant-owner/cardapio/OrganizeCategoriesModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
+import { planItemMove, type ItemOrderChange, type ItemDropTarget } from "@/lib/menu/itemOrder";
 import type { Category } from "@/lib/types/types";
 import { Sparkles as LucideSparkles, Layers as LucideLayers, Plus as LucidePlus, GripVertical as LucideGripVertical, Search as LucideSearch, ScanLine as LucideScanLine, FileText as LucideFileText, Image as LucideImage } from "lucide-react";
 
@@ -21,6 +22,8 @@ interface CardapioTabProps {
     restaurantId: string;
     onRefresh: () => void;
     onItemUpdated: (item: MenuItemType) => void;
+    onItemsReordered: (changes: ItemOrderChange[]) => void;
+    onOrderError: () => void;
     onEditCategory: (cat: Category) => void;
     onOpenItemDetails: (item: MenuItemType) => void;
     onNewCategory: () => void;
@@ -33,6 +36,8 @@ export default function CardapioTab({
     restaurantId,
     onRefresh,
     onItemUpdated,
+    onItemsReordered,
+    onOrderError,
     onEditCategory,
     onOpenItemDetails,
     onNewCategory,
@@ -148,6 +153,144 @@ export default function CardapioTab({
     }, [categories, restaurantId]);
 
     const isFiltering = searchTerm.length > 0 || selectedCategoryId !== "";
+    const [itemDropTarget, setItemDropTarget] = useState<ItemDropTarget | null>(null);
+    const [itemPreview, setItemPreview] = useState<{ name: string; x: number; y: number } | null>(null);
+    const [itemSaving, setItemSaving] = useState(false);
+    const itemSavingRef = useRef(false);
+    const itemDragRef = useRef<{ id: string; name: string; pointerId?: number; startX: number; startY: number; moved: boolean } | null>(null);
+    const itemTargetRef = useRef<ItemDropTarget | null>(null);
+    const itemPointerRef = useRef<{ x: number; y: number } | null>(null);
+    const itemFrameRef = useRef<number>(0);
+
+    const updateItemTarget = useCallback((x: number, y: number) => {
+        const element = document.elementFromPoint(x, y);
+        const category = element?.closest<HTMLElement>("[data-category-id]");
+        const row = element?.closest<HTMLElement>("[data-menu-item-id]");
+        const categoryId = category?.dataset.categoryId;
+        const itemId = row?.dataset.menuItemId ?? null;
+        const rect = row?.getBoundingClientRect();
+        const target = categoryId && itemId !== itemDragRef.current?.id
+            ? { categoryId, itemId, after: !!rect && y > rect.top + rect.height / 2 }
+            : null;
+        const previous = itemTargetRef.current;
+        if (previous?.categoryId === target?.categoryId && previous?.itemId === target?.itemId && previous?.after === target?.after) return;
+        itemTargetRef.current = target;
+        setItemDropTarget(target);
+    }, []);
+
+    const clearItemDrag = useCallback(() => {
+        itemDragRef.current = null;
+        itemTargetRef.current = null;
+        itemPointerRef.current = null;
+        cancelAnimationFrame(itemFrameRef.current);
+        setItemDropTarget(null);
+        setItemPreview(null);
+    }, []);
+
+    const finishItemDrag = useCallback(async (commit: boolean) => {
+        const drag = itemDragRef.current;
+        const target = itemTargetRef.current;
+        clearItemDrag();
+        if (!commit || !drag?.moved || !target || itemSavingRef.current) return;
+        if (!categories.some(category => category.id === target.categoryId)) return;
+        const changes = planItemMove(items, drag.id, target);
+        if (!changes.length) return;
+        itemSavingRef.current = true;
+        setItemSaving(true);
+        try {
+            const results = await Promise.allSettled(changes.map(change =>
+                supabase.from("items").update({ category_id: change.category_id, position: change.position })
+                    .eq("id", change.id).eq("restaurant_id", restaurantId).select("id").single()
+            ));
+            if (results.some(result => result.status === "rejected" || result.value.error || !result.value.data)) {
+                throw new Error("Não foi possível salvar a ordem dos itens.");
+            }
+            onItemsReordered(changes);
+        } catch (error) {
+            console.error("Erro ao mover item:", error);
+            onOrderError();
+            onRefresh();
+        } finally {
+            itemSavingRef.current = false;
+            setItemSaving(false);
+        }
+    }, [categories, items, restaurantId, clearItemDrag, onItemsReordered, onOrderError, onRefresh]);
+
+    const startItemDrag = (event: React.DragEvent, item: MenuItemType) => {
+        event.stopPropagation();
+        if (itemSavingRef.current || itemDragRef.current || draggedCatId || mobileDraggedCatIdRef.current) {
+            event.preventDefault();
+            return;
+        }
+        itemDragRef.current = { id: item.id, name: item.name, startX: event.clientX, startY: event.clientY, moved: true };
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", item.id);
+    };
+
+    const startItemPointer = (event: React.PointerEvent<HTMLSpanElement>, item: MenuItemType) => {
+        if (event.pointerType === "mouse" || !event.isPrimary || itemSavingRef.current || itemDragRef.current || draggedCatId || mobileDraggedCatIdRef.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+        itemDragRef.current = { id: item.id, name: item.name, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
+    };
+
+    useEffect(() => {
+        const scrollFrame = () => {
+            const point = itemPointerRef.current;
+            if (!point || !itemDragRef.current?.moved) return;
+            let scroller = document.elementFromPoint(point.x, point.y) as HTMLElement | null;
+            while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) {
+                scroller = scroller.parentElement;
+            }
+            const scrollRoot = scroller ?? document.scrollingElement;
+            const rect = scroller?.getBoundingClientRect();
+            const top = Math.max(0, rect?.top ?? 0);
+            const bottom = Math.min(window.innerHeight, rect?.bottom ?? window.innerHeight);
+            const delta = point.y < top + 64 ? -Math.min(20, (top + 64 - point.y) / 3)
+                : point.y > bottom - 64 ? Math.min(20, (point.y - bottom + 64) / 3) : 0;
+            if (scrollRoot && delta) {
+                scrollRoot.scrollTop += delta;
+                updateItemTarget(point.x, point.y);
+            }
+            itemFrameRef.current = requestAnimationFrame(scrollFrame);
+        };
+        const move = (event: PointerEvent) => {
+            const drag = itemDragRef.current;
+            if (!drag || drag.pointerId !== event.pointerId) return;
+            if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
+            event.preventDefault();
+            const firstMove = !drag.moved;
+            drag.moved = true;
+            itemPointerRef.current = { x: event.clientX, y: event.clientY };
+            setItemPreview({ name: drag.name, x: event.clientX, y: event.clientY });
+            updateItemTarget(event.clientX, event.clientY);
+            if (firstMove) itemFrameRef.current = requestAnimationFrame(scrollFrame);
+        };
+        const up = (event: PointerEvent) => {
+            if (!itemDragRef.current || itemDragRef.current.pointerId !== event.pointerId) return;
+            updateItemTarget(event.clientX, event.clientY);
+            void finishItemDrag(true);
+        };
+        const cancel = (event: PointerEvent) => {
+            if (itemDragRef.current?.pointerId === event.pointerId) clearItemDrag();
+        };
+        const blur = () => clearItemDrag();
+        const hidden = () => { if (document.hidden) clearItemDrag(); };
+        window.addEventListener("pointermove", move, { passive: false });
+        window.addEventListener("pointerup", up);
+        window.addEventListener("pointercancel", cancel);
+        window.addEventListener("blur", blur);
+        document.addEventListener("visibilitychange", hidden);
+        return () => {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+            window.removeEventListener("pointercancel", cancel);
+            window.removeEventListener("blur", blur);
+            document.removeEventListener("visibilitychange", hidden);
+        };
+    }, [clearItemDrag, finishItemDrag, updateItemTarget]);
+    useEffect(() => () => cancelAnimationFrame(itemFrameRef.current), []);
+
 
     const saveOrder = useCallback(async (finalList: Category[]) => {
         try {
@@ -392,7 +535,7 @@ export default function CardapioTab({
     const matchingItems = (category: Category) => items.filter(item => item.category_id === category.id && (
         normalizeSearch(category.name).includes(normalizedSearch) ||
         normalizeSearch(`${item.name} ${item.description || ""}`).includes(normalizedSearch)
-    ));
+    )).sort((first, second) => (first.position ?? 0) - (second.position ?? 0));
     const displayCategories = localCategories.filter((category) => {
         const matchesSearch = normalizeSearch(category.name).includes(normalizedSearch) || matchingItems(category).length > 0;
         const matchesSelect = selectedCategoryId
@@ -491,6 +634,13 @@ export default function CardapioTab({
 
     return (
         <div className="w-full min-w-0 max-w-full space-y-6 overflow-x-clip">
+            {itemPreview && (
+                <div className="pointer-events-none fixed z-[9999] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 font-medium text-gray-900 panel-text-primary shadow-xl opacity-95"
+                    style={{ left: Math.min(Math.max(8, itemPreview.x + 12), Math.max(8, window.innerWidth - 200)), top: Math.min(itemPreview.y + 12, window.innerHeight - 52) }}>
+                    <PanelIcon icon={LucideGripVertical} className="text-gray-400" />
+                    <span className="truncate">{itemPreview.name}</span>
+                </div>
+            )}
             {mobileDragPreview && mobileDidMoveRef.current && (
                 <div
                     className="pointer-events-none fixed z-[9999] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white px-4 py-3 font-bold panel-weight-medium text-gray-800 panel-text-primary shadow-xl opacity-95 md:hidden"
@@ -601,7 +751,21 @@ export default function CardapioTab({
                             }
                         }}
                         onDragStart={(e) => handleDragStart(e, category.id)}
-                        onDragOver={(e) => handleDragOver(e, category.id)}
+                        onDragOver={(e) => {
+                            if (itemDragRef.current) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                e.dataTransfer.dropEffect = "move";
+                                updateItemTarget(e.clientX, e.clientY);
+                            } else handleDragOver(e, category.id);
+                        }}
+                        onDrop={(e) => {
+                            if (!itemDragRef.current) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            updateItemTarget(e.clientX, e.clientY);
+                            void finishItemDrag(true);
+                        }}
                         onDragEnd={handleFinalDragEnd}
                         className="min-w-0 max-w-full overflow-hidden transition-transform"
                     >
@@ -612,6 +776,11 @@ export default function CardapioTab({
                             restaurantId={restaurantId}
                             onRefresh={onRefresh}
                             onItemUpdated={onItemUpdated}
+                            onItemDragStart={startItemDrag}
+                            onItemDragEnd={(event) => { event.stopPropagation(); clearItemDrag(); }}
+                            onItemPointerStart={startItemPointer}
+                            itemDropTarget={itemDropTarget?.categoryId === category.id ? itemDropTarget : undefined}
+                            itemDragDisabled={itemSaving}
                             onEditCategory={() => onEditCategory(category)}
                             onOpenItemDetails={onOpenItemDetails}
                             isFeatured={localCategories[0]?.id === category.id}
