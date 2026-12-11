@@ -42,6 +42,7 @@ type PaymentSuccessCelebrationProps = {
             restaurantId: string | null;
             onClose: () => void;
             onSavingChange: (saving: boolean) => void;
+            onLayoutChange: (layout: "default" | "marketing" | "personalize" | "explore") => void;
         }) => ReactNode;
         title?: never;
         description?: never;
@@ -167,6 +168,9 @@ export default function PaymentSuccessCelebration({
     const [requested, setRequested] = useState(false);
     const [purchasedRestaurantId, setPurchasedRestaurantId] = useState<string | null>(null);
     const [savingSetup, setSavingSetup] = useState(false);
+    const [setupLayout, setSetupLayout] = useState<"default" | "marketing" | "personalize" | "explore">("default");
+    const wideSetup = setupLayout === "personalize" || setupLayout === "explore";
+    const setupHeight = setupLayout === "personalize" ? 720 : setupLayout === "explore" ? 660 : setupLayout === "marketing" ? 640 : 560;
     const savingSetupRef = useRef(false);
     const setupHandoffKey = renderSetup ? `payment-success:${successEventName}` : null;
     const changeSetupSaving = useCallback((saving: boolean) => {
@@ -312,6 +316,7 @@ export default function PaymentSuccessCelebration({
         partyCleanupRef.current = null;
         popup.dismiss();
         setRequested(false);
+        setSetupLayout("default");
         setPurchasedRestaurantId(null);
 
         if (reloadAfterCloseRef.current) {
@@ -321,10 +326,10 @@ export default function PaymentSuccessCelebration({
     };
 
     return (
-        <Modal height={560}
+        <Modal height={renderSetup ? setupHeight : 560}
             open={popup.open}
             onClose={() => closeCelebration()}
-            className={renderSetup ? "max-w-xl overflow-y-hidden!" : "max-w-xl"}
+            className={renderSetup ? (wideSetup ? "max-w-3xl overflow-y-hidden!" : "max-w-xl overflow-y-hidden!") : "max-w-xl"}
             bodyClassName={renderSetup ? "h-full min-h-0" : undefined}
             fixedHeight={Boolean(renderSetup)}
             showCloseButton={!savingSetup}
@@ -333,6 +338,7 @@ export default function PaymentSuccessCelebration({
                 restaurantId: purchasedRestaurantId ?? restaurantId,
                 onClose: closeCelebration,
                 onSavingChange: changeSetupSaving,
+                onLayoutChange: setSetupLayout,
             }) : <div className="px-6 pb-6 pt-7 text-center sm:px-8 sm:pb-8 sm:pt-8">
                 <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-brand/10 p-2">
                     <Image

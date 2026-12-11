@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
-    ArrowLeft, ArrowRight, CalendarClock, Eraser, PackageCheck,
+    ArrowLeft, ArrowRight, CalendarClock, PackageCheck, TriangleAlert,
     ShoppingCart, TrendingUp, UserRoundCheck,
 } from "lucide-react";
 
@@ -11,6 +11,9 @@ import { SupportWhatsappBadge } from "@/components/common/SupportButton";
 import Card from "@/components/ui/Card";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import MenuAppearanceControls from "@/components/restaurant-owner/loja/MenuAppearanceControls";
+import MenuPreview from "@/components/restaurant-owner/loja/MenuPreview";
+import type { StoreProfilePreview } from "@/components/restaurant-owner/loja/StoreProfileManager";
+import WarningBox from "@/components/ui/WarningBox";
 import Button from "@/components/ui/Button";
 import ListLoader from "@/components/ui/ListLoader";
 import ModalFlowStep from "@/components/ui/ModalFlowStep";
@@ -40,16 +43,21 @@ const SETTINGS = [
     { key: "aiEnabled", title: IA_PLUS_WHATSAPP_ORDERING.title, description: IA_PLUS_WHATSAPP_ORDERING.description, icon: IA_PLUS_WHATSAPP_ORDERING.icon, step: 2 },
     { key: "orderNotificationsEnabled", title: "Atualizações de pedidos", description: "Avise quando o pedido estiver pronto ou sair para entrega.", icon: PackageCheck, step: 2 },
     { key: "upsell", title: "Upsell Automático", description: "Sugira itens complementares no carrinho.", icon: TrendingUp, step: 3 },
-    { key: "watermark", title: "Remover marca d’água", description: "Remova a assinatura do iMenu no rodapé do cardápio.", icon: Eraser, step: 3 },
 ] as const;
 
-const EXPLORE_FEATURES = [
-    { id: "assistant", title: "Assistente IA", description: "Crie imagens e melhore seu cardápio com IA." },
-    { id: "sales", title: "Vendas IA", description: "Descubra oportunidades para vender mais." },
-    { id: "menu_media", title: "Fotos e vídeos", description: "Adicione até três mídias por produto." },
-    { id: "nfce", title: "Notas fiscais", description: "Configure a emissão automática de NFC-e." },
-    { id: "menu_pdf", title: "Cardápio em PDF", description: "Baixe, imprima e compartilhe seu cardápio." },
-    { id: "orders_export", title: "Planilha de pedidos", description: "Exporte seus pedidos pelo Analytics." },
+const EXPLORE_GROUPS = [
+    { title: "Inteligência para vender", features: [
+        { id: "assistant", title: "Assistente IA", description: "Melhore seu cardápio e crie imagens." },
+        { id: "sales", title: "Vendas IA", description: "Analise vendas e aplique sugestões." },
+    ] },
+    { title: "Seu cardápio", features: [
+        { id: "menu_media", title: "Fotos e vídeos", description: "Até três mídias por produto." },
+        { id: "menu_pdf", title: "Cardápio em PDF", description: "Baixe e compartilhe seu cardápio." },
+    ] },
+    { title: "Gestão da loja", features: [
+        { id: "nfce", title: "Notas fiscais", description: "Configure a emissão automática." },
+        { id: "orders_export", title: "Planilha de pedidos", description: "Exporte pedidos pelo Analytics." },
+    ] },
 ] as const;
 const PLUS_FEATURES = [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES];
 
@@ -60,7 +68,7 @@ type MarketingReview = {
     choices: Pick<Values, AutomationKind>;
     unconfigured: AutomationKind[];
 };
-type Setup = { values: Values; connected: boolean; marketingReview: MarketingReview | null };
+type Setup = { values: Values; connected: boolean; marketingReview: MarketingReview | null; profile: StoreProfilePreview };
 
 function isMarketingSetting(key: SettingKey): key is AutomationKind {
     return AUTOMATION_KINDS.some((kind) => kind === key);
@@ -71,7 +79,7 @@ async function loadSetup(id: string): Promise<Setup> {
         crmRequest("/api/automations", id) as Promise<{ plus: boolean; settings: AutomationSettings; configuredKinds: AutomationKind[]; connected: boolean }>,
         crmRequest("/api/whatsapp/settings", id) as Promise<{ plus: boolean; aiEnabled: boolean; orderNotificationsEnabled: boolean }>,
         supabase.from("automatic_upsell").select("enabled").eq("restaurant_id", id).maybeSingle(),
-        supabase.from("restaurants").select("dark_menu_enabled,menu_brand_color,menu_watermark_disabled").eq("id", id).single(),
+        supabase.from("restaurants").select("dark_menu_enabled,menu_brand_color,name,logo_url,banner_url").eq("id", id).single(),
     ]);
     if (!marketing.plus || !whatsapp.plus) throw new Error("Os ajustes rápidos estão disponíveis com o iMenu Plus ativo.");
     if (upsell.error || restaurant.error) throw new Error("Não foi possível carregar as configurações do cardápio.");
@@ -80,6 +88,11 @@ async function loadSetup(id: string): Promise<Setup> {
     const suggested = (kind: AutomationKind) => unconfigured.includes(kind) || marketing.settings[kind].enabled;
     return {
         connected: marketing.connected,
+        profile: {
+            name: restaurant.data.name ?? "Sua loja",
+            logoUrl: restaurant.data.logo_url ? supabase.storage.from("restaurant-logos").getPublicUrl(restaurant.data.logo_url).data.publicUrl : null,
+            bannerUrl: restaurant.data.banner_url ? supabase.storage.from("menu-banners").getPublicUrl(restaurant.data.banner_url).data.publicUrl : null,
+        },
         marketingReview: unconfigured.length ? {
             choices: { habit: suggested("habit"), reactivation: suggested("reactivation"), cart: suggested("cart") },
             unconfigured,
@@ -92,7 +105,6 @@ async function loadSetup(id: string): Promise<Setup> {
             orderNotificationsEnabled: whatsapp.orderNotificationsEnabled,
             upsell: upsell.data?.enabled === true,
             darkMenu: restaurant.data.dark_menu_enabled === true,
-            watermark: restaurant.data.menu_watermark_disabled === true,
             brandColor: normalizeMenuBrandColor(restaurant.data.menu_brand_color) ?? DEFAULT_MENU_BRAND_COLOR,
         },
     };
@@ -120,8 +132,8 @@ async function saveSetting(id: string, key: keyof Values, value: Values[keyof Va
         if (error) throw new Error("Não foi possível salvar o Upsell Automático.");
         return;
     }
-    if (key === "darkMenu" || key === "watermark") {
-        const response = await qrTableAuthenticatedFetch(key === "darkMenu" ? "/api/menu/dark-theme" : "/api/menu/watermark", {
+    if (key === "darkMenu") {
+        const response = await qrTableAuthenticatedFetch("/api/menu/dark-theme", {
             method: "PATCH",
             body: JSON.stringify({ restaurantId: id, enabled }),
         });
@@ -141,9 +153,10 @@ type IMenuPlusSetupProps = {
     restaurantId: string | null;
     onClose: () => void;
     onSavingChange: (saving: boolean) => void;
+    onLayoutChange: (layout: "default" | "marketing" | "personalize" | "explore") => void;
 };
 
-export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange }: IMenuPlusSetupProps) {
+export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, onLayoutChange }: IMenuPlusSetupProps) {
     const [step, setStep] = useState(0);
     const [reverse, setReverse] = useState(false);
     const [animate, setAnimate] = useState(false);
@@ -196,6 +209,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange }
     const goToStep = (next: number) => {
         setReverse(next < step);
         setAnimate(true);
+        onLayoutChange(next === 1 ? "marketing" : next === 3 ? "personalize" : next === FINAL_STEP ? "explore" : "default");
         setStep(next);
     };
     const scheduleSettings = (next: Setup) => {
@@ -271,29 +285,32 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange }
                     {settingsStep && setup && (
                         <div className="mt-5 space-y-2.5">
                             {step <= 2 && !setup.connected && (
-                                <p className="pb-1 text-sm text-gray-600">
-                                    Para enviar mensagens, conecte o WhatsApp na página Robô WhatsApp.
-                                </p>
+                                <WarningBox icon={TriangleAlert}>
+                                    Conecte o WhatsApp na página Robô WhatsApp para enviar mensagens.
+                                </WarningBox>
                             )}
-                            {step === 3 && <Card className="!p-3">
-                                <div className="flex flex-col gap-3">
-                                    <MenuAppearanceControls
-                                        compact
-                                        appearance={{ color: setup.values.brandColor, dark: setup.values.darkMenu }}
-                                        onChange={appearance => scheduleSettings({
-                                            ...setup, values: { ...setup.values, brandColor: appearance.color, darkMenu: appearance.dark },
-                                        })}
-                                    />
-                                </div>
-                            </Card>}
                             {SETTINGS.filter((setting) => setting.step === step).map(({ key, title, description, icon: Icon }) => (
                                 <ConfigurationCard key={key} title={title} className={step === 3 ? "!p-3" : undefined}
                                     description={description}
                                     checked={reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]}
                                     onChange={(checked) => toggle(key, checked)}
-                                    ariaLabel={title} icon={<Icon size={18} aria-hidden="true"
-                                        className={(reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]) ? "text-brand" : "text-gray-500"} />} />
+                                    ariaLabel={title} icon={<PanelIcon icon={Icon} iconSize={18} aria-hidden="true"
+                                        className={(reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]) ? "mt-px text-brand" : "mt-px text-gray-500"} />} />
                             ))}
+                            {step === 3 && restaurantId && <Card className="!p-3 sm:!p-5">
+                                <div className="grid items-center gap-3 md:grid-cols-[minmax(0,1fr)_220px] md:gap-6">
+                                    <div className="flex min-w-0 flex-col gap-3 sm:gap-5">
+                                        <MenuAppearanceControls
+                                            compact
+                                            appearance={{ color: setup.values.brandColor, dark: setup.values.darkMenu }}
+                                            onChange={appearance => scheduleSettings({
+                                                ...setup, values: { ...setup.values, brandColor: appearance.color, darkMenu: appearance.dark },
+                                            })}
+                                        />
+                                    </div>
+                                    <MenuPreview profile={setup.profile} dark={setup.values.darkMenu} color={setup.values.brandColor} restaurantId={restaurantId} />
+                                </div>
+                            </Card>}
                         </div>
                     )}
 
@@ -312,22 +329,30 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange }
 
                     {final && (
                         <>
-                            <ul className="mt-4 grid gap-2 min-[380px]:grid-cols-2">
-                                {EXPLORE_FEATURES.map(({ id, title, description }) => {
-                                    const feature = PLUS_FEATURES.find(item => item.id === id);
-                                    return <li key={id}>
-                                        <Card className="flex h-full items-start gap-2 !p-2.5 sm:!p-3">
-                                            {feature && <PanelIcon icon={feature.icon} className="mt-0.5 shrink-0 text-brand" />}
-                                            <div className="min-w-0">
-                                                <p className="text-sm font-medium text-gray-900">{title}</p>
-                                                <p className="mt-0.5 text-xs leading-4 text-gray-600">{description}</p>
-                                            </div>
-                                        </Card>
-                                    </li>;
-                                })}
-                            </ul>
-                            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <p className="text-sm text-gray-600"><strong>Atendimento exclusivo</strong> para integrações e melhorias.</p>
+                            <div className="mt-4 space-y-2 sm:space-y-3">
+                                {EXPLORE_GROUPS.map(group => (
+                                    <Card key={group.title} className="!p-2.5 sm:!p-4">
+                                        <h3 className="mb-1.5 text-xs font-semibold text-gray-500">{group.title}</h3>
+                                        <ul className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+                                            {group.features.map(({ id, title, description }) => {
+                                                const feature = PLUS_FEATURES.find(item => item.id === id);
+                                                return <li key={id} className="flex min-w-0 items-start gap-2.5">
+                                                    {feature && <PanelIcon icon={feature.icon} iconSize={18} className="mt-px shrink-0 text-brand" />}
+                                                    <div className="min-w-0">
+                                                        <p className="text-sm font-semibold leading-5 text-gray-900">{title}</p>
+                                                        <p className="text-xs leading-5 text-gray-600">{description}</p>
+                                                    </div>
+                                                </li>;
+                                            })}
+                                        </ul>
+                                    </Card>
+                                ))}
+                            </div>
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <p className="text-sm font-semibold text-gray-900">Atendimento exclusivo</p>
+                                    <p className="text-xs text-gray-600">Integrações e melhorias</p>
+                                </div>
                                 <SupportWhatsappBadge />
                             </div>
                         </>
