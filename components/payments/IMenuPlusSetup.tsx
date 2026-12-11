@@ -51,7 +51,7 @@ const EXPLORE_GROUPS = [
     ] },
     { title: "Cardápio", features: [
         { id: "menu_media", title: "Fotos e vídeos", description: "Até três mídias por produto." },
-        { id: "automatic_upsell", title: "Upsell automático", description: "Aumente o valor de cada pedido." },
+        { id: "menu_pdf", title: "Cardápio em PDF", description: "Baixe e compartilhe seu cardápio." },
     ] },
     { title: "Gestão", features: [
         { id: "nfce", title: "Notas fiscais", description: "Configure a emissão automática." },
