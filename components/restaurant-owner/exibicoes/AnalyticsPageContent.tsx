@@ -24,10 +24,10 @@ export default function AnalyticsPageContent() {
                 description="Vendas e comportamento dos clientes."
                 rowClassName="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4"
                 titleContainerClassName="panel-page-heading mb-0! min-w-0"
-                actionsClassName="flex flex-wrap items-center gap-3 lg:justify-end"
+                actionsClassName="flex flex-wrap items-center gap-2 sm:gap-3 lg:justify-end"
                 actions={<>
                     <OrdersExportButton key={restaurantId} restaurantId={restaurantId} currentRange={range} />
-                    <ShortcutDatePicker value={range} onChange={setRange} />
+                    <ShortcutDatePicker value={range} onChange={setRange} compactOnMobile />
                 </>}
             />
             <AnalyticsDashboard restaurantId={restaurantId} startDate={startDate} endDate={endDate} />
