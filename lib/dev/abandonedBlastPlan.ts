@@ -45,6 +45,12 @@ export function dailyCampaignId(day: string, kind: "abandoned" | "abandoned_plus
 }
 
 
+export const FIRST_MONTH_FEEDBACK_WINDOW = `a.current_period_ends_at <= a.activated_at + INTERVAL '35 days'
+                  AND (a.current_period_ends_at AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN
+                      (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 1 AND
+                      (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 7
+                  AND public.imenu_plus_has_access(a, NOW())`;
+
 export async function getFirstMonthFeedbackRecipients(day: string) {
     const campaignId = dailyCampaignId(day, "plus_feedback");
     const [prior, candidates] = await Promise.all([
@@ -78,12 +84,7 @@ export async function getFirstMonthFeedbackRecipients(day: string) {
                 ) first_paid ON TRUE
                 WHERE a.product_key = 'ia_plus'
                   AND a.activated_at IS NOT NULL
-                  AND a.current_period_ends_at IS NOT NULL
-                  AND a.current_period_ends_at > NOW()
-                  AND a.current_period_ends_at <= a.activated_at + INTERVAL '35 days'
-                  AND (a.current_period_ends_at AT TIME ZONE 'America/Sao_Paulo')::date =
-                      (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 7
-                  AND public.imenu_plus_has_access(a, NOW())
+                  AND ${FIRST_MONTH_FEEDBACK_WINDOW}
                 ORDER BY COALESCE(r.user_id, r.id), pix_first DESC, a.activated_at, a.id
             )
             SELECT addon_id, account_id, restaurant_name, owner_phone, store_phone, pix_first
@@ -108,12 +109,16 @@ export async function getFirstMonthFeedbackRecipients(day: string) {
          FROM support_blast_recipients recipient
          JOIN support_blast_campaigns campaign ON campaign.id = recipient.campaign_id
          WHERE campaign.message = ANY($1::text[]) AND recipient.phone = ANY($2::text[])
+           AND (recipient.status NOT IN ('failed','skipped_recent','pending','processing') OR
+                (recipient.status IN ('pending','processing') AND campaign.status IN ('running','paused')))
          UNION
          SELECT NULL::text AS phone, COALESCE(owned.user_id, owned.id)::text AS account_id
          FROM whatsapp_outbound_messages outbound
          JOIN support_blast_campaigns campaign ON campaign.id::text = split_part(outbound.dedupe_key, ':', 4)
          JOIN restaurants owned ON owned.id = outbound.restaurant_id
-         WHERE outbound.dedupe_key LIKE 'support:bulk:%' AND outbound.status = 'sent'
+         WHERE outbound.dedupe_key LIKE 'support:bulk:%' AND (outbound.status IN ('sending','sent') OR
+              (outbound.status = 'failed' AND COALESCE(outbound.last_error, '') NOT IN
+                  ('Contato já abordado.', 'Número não existe no WhatsApp.','Contato bloqueado.','Envio cancelado.')))
            AND campaign.message = ANY($1::text[])
            AND COALESCE(owned.user_id, owned.id)::text = ANY($3::text[])`,
         [PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, [...new Set(eligible.flatMap(row => row.phones))], eligible.map(row => row.accountId)]

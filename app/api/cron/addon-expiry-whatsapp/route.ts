@@ -4,7 +4,7 @@ import {buildExpiryMessage as buildMessage,CARD_RENEWAL_FAILURE_MESSAGE,CARD_REN
 import { automationPhones, resolveAutomationRecipient, type AutomationContact } from "@/lib/services/automationRecipient";
 import { query } from "@/lib/database/sql";
 import { expiryUsageSql, getUsedPlusFeatures, type UsageRow } from "@/lib/dev/plusUsage";
-import { sendWahaText } from "@/lib/services/wahaClient";
+import { isWahaHttpErrorStatus, sendWahaText } from "@/lib/services/wahaClient";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -224,7 +224,7 @@ export async function GET(request: Request) {
         const chatId = phone + "@c.us";
 
         const claim = await query(
-            "INSERT INTO public.whatsapp_outbound_messages (dedupe_key, restaurant_id, chat_id, message_type, status, updated_at) VALUES ($1, $2, $3, 'text', 'sending', NOW()) ON CONFLICT (dedupe_key) DO NOTHING RETURNING dedupe_key",
+            "INSERT INTO public.whatsapp_outbound_messages (dedupe_key, restaurant_id, chat_id, message_type, status, updated_at) VALUES ($1, $2, $3, 'text', 'sending', NOW()) ON CONFLICT (dedupe_key) DO UPDATE SET status='sending', updated_at=NOW(), last_error=NULL WHERE whatsapp_outbound_messages.status='failed' AND (whatsapp_outbound_messages.context->>'retryable'='true' OR whatsapp_outbound_messages.last_error='Número não existe no WhatsApp.') RETURNING dedupe_key",
             [dedupeKey, restaurantId, chatId]
         );
 
@@ -233,6 +233,7 @@ export async function GET(request: Request) {
             continue;
         }
 
+        let dispatchStarted = false;
         try {
             let message = defaultMessage;
             if (expiry) {
@@ -247,13 +248,19 @@ export async function GET(request: Request) {
                 }
             }
             await query("UPDATE whatsapp_outbound_messages SET context=$2::jsonb WHERE dedupe_key=$1", [dedupeKey, JSON.stringify({ message, sender: "support" })]);
-            const resolved = await resolveAutomationRecipient(sessionName, contact);
+            const resolved = await resolveAutomationRecipient(sessionName, contact).catch(error => {
+                if (error instanceof Error && error.message === "Contato bloqueado.") throw error;
+                return resolveAutomationRecipient(sessionName, contact);
+            });
             if (!resolved) throw new Error("Número não existe no WhatsApp.");
-            await sendWahaText(
-                sessionName,
-                resolved.chatId,
-                message
-            );
+            dispatchStarted = true;
+            try {
+                await sendWahaText(sessionName, resolved.chatId, message);
+            } catch (error) {
+                if (!isWahaHttpErrorStatus(error, 429)) throw error;
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                await sendWahaText(sessionName, resolved.chatId, message);
+            }
 
             await query(
                 "UPDATE public.whatsapp_outbound_messages SET status = 'sent', chat_id = $2, last_error = NULL, updated_at = NOW() WHERE dedupe_key = $1",
@@ -262,12 +269,13 @@ export async function GET(request: Request) {
             sent += 1;
         } catch (error) {
             await query(
-                "UPDATE public.whatsapp_outbound_messages SET status = 'failed', last_error = $2, updated_at = NOW() WHERE dedupe_key = $1",
+                "UPDATE public.whatsapp_outbound_messages SET status = 'failed', last_error = $2, context=COALESCE(context,'{}'::jsonb) || jsonb_build_object('retryable',$3::boolean), updated_at = NOW() WHERE dedupe_key = $1",
                 [
                     dedupeKey,
                     error instanceof Error
                         ? error.message.slice(0, 500)
                         : "Falha ao enviar pelo WAHA",
+                    !dispatchStarted || isWahaHttpErrorStatus(error, 429),
                 ]
             );
             failed += 1;
@@ -280,5 +288,5 @@ export async function GET(request: Request) {
         sent,
         skipped,
         failed,
-    });
+    }, { status: failed ? 503 : 200 });
 }

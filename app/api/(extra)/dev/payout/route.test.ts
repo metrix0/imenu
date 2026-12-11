@@ -5,6 +5,7 @@ import {
     createPayoutPlan,
     getAsaasBalance,
     getPayoutDashboardData,
+    getPayoutDashboardOverview,
     markPayoutPaidManually,
     retryFailedPayout,
     sendPayouts,
@@ -21,6 +22,7 @@ jest.mock("@/lib/services/payouts", () => ({
     getAsaasBalance: jest.fn(),
     getPayoutCutoffAt: jest.fn(() => new Date("2026-10-23T00:00:00Z")),
     getPayoutDashboardData: jest.fn(),
+    getPayoutDashboardOverview: jest.fn(),
     markPayoutPaidManually: jest.fn(),
     retryFailedPayout: jest.fn(),
     sendPayouts: jest.fn(),
@@ -162,6 +164,24 @@ test("loads staging payout dashboard without reconciling production records", as
     expect(getPayoutDashboardData).toHaveBeenCalledWith({ readOnly: true });
     expect(await response.json()).not.toHaveProperty("outstandingPayoutCents");
     expect(query).not.toHaveBeenCalled();
+});
+
+it("loads the authenticated overview without waiting for provider verification", async () => {
+    (getPayoutDashboardOverview as jest.Mock).mockResolvedValue({ asaasConfigured: true, payables: [{ grossCents: 10000, canSend: false }] });
+    const response = await GET(new Request("https://example.com/api/dev/payout?section=overview", {
+        headers: { authorization: "Bearer token" },
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ payables: [{ grossCents: 10000, canSend: false }] });
+    expect(getPayoutDashboardOverview).toHaveBeenCalledTimes(1);
+    expect(getPayoutDashboardData).not.toHaveBeenCalled();
+    expect(sendPayouts).not.toHaveBeenCalled();
+});
+
+it("blocks unauthenticated overview reads", async () => {
+    const response = await GET(new Request("https://example.com/api/dev/payout?section=overview"));
+    expect(response.status).toBe(401);
+    expect(getPayoutDashboardOverview).not.toHaveBeenCalled();
 });
 
 it("blocks unauthenticated payout reads and transfers", async () => {

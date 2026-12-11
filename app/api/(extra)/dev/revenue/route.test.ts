@@ -80,7 +80,7 @@ it("includes cancellation events without increasing purchase counts or revenue",
     expect(body.purchases.rows[1]).toMatchObject({ isCancellation: false });
     const [sql, params] = mockQuery.mock.calls[1];
     expect(sql).toContain("paid.addon_id = churn.addon_id AND paid.paid_at < churn.event_at");
-    expect(sql).toContain("outbound.dedupe_key = 'support:addon-expiry:' || p.restaurant_id || ':'");
+    expect(sql).toContain("expiry.dedupe_key = 'support:addon-expiry:' || p.restaurant_id || ':'");
     expect(sql).toContain("to_char((p.event_at AT TIME ZONE 'America/Sao_Paulo')::date - 1, 'YYYY-MM-DD')");
     expect(sql).not.toContain("churn_blast.status");
     expect(params).toHaveLength(3);
@@ -123,4 +123,16 @@ it("rejects invalid groups before querying", async () => {
     const response = await GET(new Request("https://example.com/api/dev/revenue?group=invalid"));
     expect(response.status).toBe(400);
     expect(mockQuery).not.toHaveBeenCalled();
+});
+
+it("keeps a sent card failure notice separate from D-1 and the skipped feedback", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{}] }).mockResolvedValueOnce({ rows: [{
+        is_cancellation: true, renewal_status: "sent", renewal_at: "2026-12-08T18:00:00Z",
+        feedback_status: "skipped_recent", churn_status: null,
+    }] });
+    const response = await GET(new Request("https://example.com/api/dev/revenue?group=activity"));
+    expect((await response.json()).purchases.rows[0]).toMatchObject({
+        expectsRenewalNotice: true, churnNotificationSent: false, feedback: { status: "skipped_recent" },
+        renewal: { status: "sent", at: "2026-12-08T18:00:00Z" },
+    });
 });

@@ -207,10 +207,10 @@ function normalizePixKey(value: string, type: PixKeyType): string {
     return digits;
 }
 
-async function getPayables(
+async function getPayableRows(
     cutoffAt: Date,
     options: { retryPayoutId?: string; restaurantId?: string } = {}
-): Promise<VerifiedPayables> {
+): Promise<PayableRestaurant[]> {
     const { rows } = await query<PayableRestaurant>(
         `
         WITH last_payout AS (
@@ -243,6 +243,15 @@ async function getPayables(
         `,
         [cutoffAt.toISOString(), options.retryPayoutId || null, options.restaurantId || null]
     );
+
+    return rows;
+}
+
+async function getPayables(
+    cutoffAt: Date,
+    options: { retryPayoutId?: string; restaurantId?: string } = {}
+): Promise<VerifiedPayables> {
+    const rows = await getPayableRows(cutoffAt, options);
 
     // Exclude unverified orders, not all of a restaurant's verified sales.
     const payables: PayableRestaurant[] = [];
@@ -1269,6 +1278,34 @@ export async function retryFailedPayout(
         failedCount: result.status === "failed" ? 1 : 0,
         validationErrors: [],
         results: [result],
+    };
+}
+
+// Fast read-only dashboard snapshot. Gross amounts are candidates, not verified payouts.
+export async function getPayoutDashboardOverview() {
+    const cutoffAt = getPayoutCutoffAt();
+    const [rows, waiting] = await Promise.all([
+        getPayableRows(cutoffAt),
+        getWaitingPayables(cutoffAt),
+    ]);
+    const waitingByRestaurant = new Map(waiting.map(row => [row.restaurant_id, row]));
+    const existing = new Set(rows.map(row => row.restaurant_id));
+    const toOverview = (row: Pick<PayableRestaurant, "restaurant_id" | "restaurant_name" | "payment_info" | "payment_info_type">, grossCents: number) => ({
+        restaurantId: row.restaurant_id,
+        restaurantName: row.restaurant_name,
+        grossCents,
+        pixKey: row.payment_info,
+        pixKeyType: row.payment_info_type,
+        canSend: false as const,
+        waitingGrossCents: Number(waitingByRestaurant.get(row.restaurant_id)?.waiting_gross_cents) || 0,
+        nextEligibleAt: waitingByRestaurant.get(row.restaurant_id)?.next_eligible_at || null,
+    });
+    return {
+        asaasConfigured: Boolean(getAsaasApiKey()),
+        payables: [
+            ...rows.map(row => toOverview(row, Number(row.gross_cents) || 0)),
+            ...waiting.filter(row => !existing.has(row.restaurant_id)).map(row => toOverview(row, 0)),
+        ],
     };
 }
 

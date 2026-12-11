@@ -23,6 +23,8 @@ import { MISSING_PIX_TYPE_REASON, PAYOUT_BLAST_AUTOMATIONS, PAYOUT_RETRY_CONFIRM
 type Payable = { restaurantId: string; restaurantName: string; grossCents: number; payzuFeeCents: number; waitingGrossCents: number; canSend: boolean; pixKey: string | null; pixKeyType: string | null; nextEligibleAt: string | null };
 type PayoutRestaurantError = { restaurantId: string; restaurantName: string; orderId: string; paymentRef: string; grossCents: number; message: string };
 type Dashboard = { asaasBalanceCents: number | null; asaasConfigured: boolean; asaasError: string | null; cutoffAt: string; payables: Payable[]; validationErrors: PayoutRestaurantError[] };
+type Overview = { asaasConfigured: boolean; payables: Array<Omit<Payable, "payzuFeeCents"> & { canSend: false }> };
+type DisplayPayable = Payable | Overview["payables"][number];
 type TroubledPayout = { id: string; restaurant_name: string; amount_cents: number; status: string; failure_reason: string | null; alert_status: string | null };
 type History = {
     id: string; restaurant_id: string; alert_status?: string | null; alert_message?: string | null; alert_error?: string | null; restaurant_name: string; created_at: string; amount_cents: number; status: string; failure_reason: string | null;
@@ -41,11 +43,11 @@ function PayoutStatus({ status, showInfo = false }: { status?: string; showInfo?
     return <Badge variant={status === "failed" || status === "cancelled" || status === "canceled" || status === "blocked" ? "danger" : status === "partial" ? "warning" : status === "paid" || status === "completed" ? "success" : status === "running" || status === "processing" ? "info" : "neutral"}>{showInfo ? <><span className="truncate">{label}</span><Info size={12} className="shrink-0" aria-hidden="true" /></> : label}</Badge>;
 }
 
-function payablePix(row: Payable) {
+function payablePix(row: DisplayPayable) {
     return row.pixKey ? `${row.pixKeyType || "Sem tipo de PIX"} · ${row.pixKey}` : "Não cadastrado";
 }
 
-function payableWaiting(row: Payable) {
+function payableWaiting(row: DisplayPayable) {
     const amount = money(row.waitingGrossCents);
     return row.waitingGrossCents > 0 && row.nextEligibleAt
         ? `${amount} · Até ${formatDateTime(row.nextEligibleAt)}`
@@ -180,6 +182,11 @@ export default function PayoutsSection() {
     const [validationPage,setValidationPage] = useState(0);
     const [historyTab,setHistoryTab] = useState("Histórico");
     const [data, setData] = useState<Dashboard | null>(null);
+    const [overview, setOverview] = useState<Overview | null>(null);
+    const [overviewLoading, setOverviewLoading] = useState(true);
+    const [overviewError, setOverviewError] = useState("");
+    const [verificationLoading, setVerificationLoading] = useState(true);
+    const [verificationError, setVerificationError] = useState("");
     const [revision, setRevision] = useState(0);
     const [page, setPage] = useState(0);
     const [error, setError] = useState("");
@@ -190,14 +197,38 @@ export default function PayoutsSection() {
     const [manualPayment, setManualPayment] = useState<{ payable?: Payable; payout?: History } | null>(null);
     useEffect(() => {
         const controller = new AbortController();
-        void devJson<Dashboard>("/api/dev/payout", { signal: controller.signal }).then(result => {setData(result);setSelectedRestaurantIds(result.payables.filter(row=>row.canSend && row.grossCents > 0).map(row=>row.restaurantId));}).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+        setData(null);
+        setOverview(null);
+        setSelectedRestaurantIds([]);
+        setPage(0);
+        setValidationPage(0);
+        setOverviewLoading(true);
+        setOverviewError("");
+        setVerificationLoading(true);
+        setVerificationError("");
+        const overviewSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
+        const verificationSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(180_000)]);
+        void devJson<Overview>("/api/dev/payout?section=overview", { signal: overviewSignal })
+            .then(result => { if (!controller.signal.aborted) setOverview(result); })
+            .catch(e => { if (!controller.signal.aborted) setOverviewError(overviewSignal.aborted ? "Tempo limite ao carregar os valores brutos." : e.message); })
+            .finally(() => { if (!controller.signal.aborted) setOverviewLoading(false); });
+        void devJson<Dashboard>("/api/dev/payout", { signal: verificationSignal })
+            .then(result => {
+                if (controller.signal.aborted) return;
+                setData(result);
+                setSelectedRestaurantIds(result.payables.filter(row=>row.canSend && row.grossCents > 0).map(row=>row.restaurantId));
+            })
+            .catch(e => { if (!controller.signal.aborted) setVerificationError(verificationSignal.aborted ? "Tempo limite ao validar pagamentos." : e.message); })
+            .finally(() => { if (!controller.signal.aborted) setVerificationLoading(false); });
         return () => controller.abort();
     }, [revision]);
-    const payables = [...(data?.payables || [])].sort((a,b)=>Number(!b.pixKey)-Number(!a.pixKey)||b.grossCents-a.grossCents);
+    const display = data ?? overview;
+    const payables: DisplayPayable[] = [...(display?.payables || [])].sort((a,b)=>Number(!b.pixKey)-Number(!a.pixKey)||b.grossCents-a.grossCents);
     const net = (row: Payable) => calculateOnePercentPayout(row.grossCents, row.payzuFeeCents).netCents;
-    const totals = summarizeOnePercentPayouts(payables);
-    const grossIncludingWaiting = totals.grossCents + payables.reduce((sum, row) => sum + row.waitingGrossCents, 0);
-    const eligible = payables.filter(row=>row.canSend && row.grossCents > 0);
+    const totals = summarizeOnePercentPayouts(data?.payables || []);
+    const gross = data ? totals.grossCents : payables.reduce((sum, row) => sum + row.grossCents, 0);
+    const grossIncludingWaiting = gross + payables.reduce((sum, row) => sum + row.waitingGrossCents, 0);
+    const eligible = (data?.payables || []).filter(row=>row.canSend && row.grossCents > 0);
     const selectedForBatch = eligible.filter(row=>selectedRestaurantIds.includes(row.restaurantId));
     const selected = eligible.filter(row=>confirmation?.ids?.includes(row.restaurantId));
     const selectedTotal = summarizeOnePercentPayouts(selectedForBatch).netCents;
@@ -253,9 +284,11 @@ export default function PayoutsSection() {
     return <>
         {error && <p role="alert" className="text-red-700">{error}</p>}{message && <p role="status" className="text-green-700">{message}</p>}
         <HistoryTable section="failed" revision={revision} canRetry={Boolean(data?.asaasConfigured)} busy={sending} onRetry={payout => setConfirmation({ retry: payout })} onMarkPaid={payout => setManualPayment({ payout })} />
-        {!data ? <DevLoading /> : <>
-            <dl className={styles.metricStrip}><div><dt>Saldo Asaas</dt><dd>{data.asaasBalanceCents === null ? "—" : money(data.asaasBalanceCents)}</dd>{data.asaasError ? <p className="mt-2 text-sm panel-type-sm text-red-700">{data.asaasError}</p> : !data.asaasConfigured && <p>Asaas não configurado.</p>}</div><div><dt>Total a repassar (líquido)</dt><dd>{money(totals.netCents)}</dd><p>{money(totals.grossCents)} bruto · Gateway {money(totals.payzuFeeCents)} · Desconto {money(totals.discountCents)} · 1% total · {money(grossIncludingWaiting)} c/ à liberar</p></div></dl>
-            {data.validationErrors?.length > 0 && <section className={`${styles.tableSection} ${styles.payoutTable}`}>
+        {!data && overviewError && <p role="alert" className="text-red-700">{overviewError}</p>}
+        {!data && verificationError && <div className="flex flex-wrap items-center gap-3"><p role="alert" className="text-red-700">{verificationError}</p><Button variant="secondary" onClick={() => setRevision(r => r + 1)}>Tentar novamente</Button></div>}
+        {!display ? (overviewLoading ? <DevLoading /> : null) : <>
+            <dl className={styles.metricStrip}><div><dt>Saldo Asaas</dt><dd>{data?.asaasBalanceCents == null ? "—" : money(data.asaasBalanceCents)}</dd>{data?.asaasError ? <p className="mt-2 text-sm panel-type-sm text-red-700">{data.asaasError}</p> : !display.asaasConfigured && <p>Asaas não configurado.</p>}</div><div><dt>Total a repassar (líquido)</dt><dd>{data ? money(totals.netCents) : "—"}</dd><p>{data ? <>{money(gross)} bruto · Gateway {money(totals.payzuFeeCents)} · Desconto {money(totals.discountCents)} · 1% total · {money(grossIncludingWaiting)} c/ à liberar</> : <>{money(gross)} bruto não validado · {money(grossIncludingWaiting)} c/ à liberar</>}</p>{!data && verificationLoading && <p role="status">Validando pagamentos...</p>}</div></dl>
+            {data && data.validationErrors?.length > 0 && <section className={`${styles.tableSection} ${styles.payoutTable}`}>
                 <h2>Pedidos excluídos por validação <Badge variant="danger">{data.validationErrors.length} pedido(s)</Badge></h2>
                 <PagedTable pageSize={10} data={{rows:data.validationErrors.slice(validationPage*10,(validationPage+1)*10),total:data.validationErrors.length,page:validationPage,pageCount:Math.ceil(data.validationErrors.length/10)}} onPage={setValidationPage} rowKey={row => row.orderId} columns={[
                     { key: "restaurant", label: "Restaurante", render: row => row.restaurantName },
@@ -264,19 +297,25 @@ export default function PayoutsSection() {
                     { key: "error", label: "Motivo", render: row => <p className="max-w-xl break-words text-xs panel-type-xs text-red-700">{row.message}</p> },
                 ]} />
             </section>}
-            <section className={`${styles.tableSection} ${styles.payoutTable} ${styles.payoutPayables}`}><div className="mb-3.5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg panel-type-lg font-semibold panel-weight-medium">Valores por restaurante</h2><div className="flex w-full flex-wrap items-center gap-3 md:w-auto"><Button className="min-w-0 w-full md:w-auto" leftIcon={<Send size={16} aria-hidden="true" />} disabled={sending || !data.asaasConfigured || !selectedForBatch.length} onClick={() => setConfirmation({ids:selectedForBatch.map(row=>row.restaurantId)})}>Enviar selecionados — {money(selectedTotal)}</Button></div></div>
+            <section className={`${styles.tableSection} ${styles.payoutTable} ${styles.payoutPayables}`}><div className="mb-3.5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg panel-type-lg font-semibold panel-weight-medium">Valores por restaurante</h2><div className="flex w-full flex-wrap items-center gap-3 md:w-auto"><Button className="min-w-0 w-full md:w-auto" leftIcon={<Send size={16} aria-hidden="true" />} disabled={sending || !data?.asaasConfigured || !selectedForBatch.length} onClick={() => setConfirmation({ids:selectedForBatch.map(row=>row.restaurantId)})}>Enviar selecionados — {data ? money(selectedTotal) : "—"}</Button></div></div>
                 <PagedTable pageSize={10} data={{ rows: payables.slice(page * 10, (page + 1) * 10), total: payables.length, page, pageCount: Math.ceil(payables.length / 10) }} onPage={setPage} rowKey={r => r.restaurantId} columns={[
                     {key:"select",label:"Selecionar",header:<input type="checkbox" aria-label="Selecionar todos os restaurantes elegíveis" checked={eligible.length > 0 && selectedForBatch.length === eligible.length} ref={element=>{if(element)element.indeterminate=selectedForBatch.length > 0 && selectedForBatch.length < eligible.length;}} disabled={sending || !eligible.length} onChange={event=>setSelectedRestaurantIds(event.target.checked ? eligible.map(row=>row.restaurantId) : [])} className="h-4 w-4 cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-40" />,render:r=><input type="checkbox" aria-label={`Selecionar ${r.restaurantName}`} checked={selectedRestaurantIds.includes(r.restaurantId)} disabled={sending || !r.canSend || r.grossCents <= 0} onChange={event=>setSelectedRestaurantIds(current=>event.target.checked ? [...current.filter(id=>id!==r.restaurantId),r.restaurantId] : current.filter(id=>id!==r.restaurantId))} className="h-4 w-4 cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-40" />},
                     { key: "name", label: "Restaurante", render: r => <button type="button" title={r.restaurantName} className={styles.profileLink} onClick={() => openProfile({ id: r.restaurantId, name: r.restaurantName })}>{r.restaurantName}</button> },
                     { key: "pix", label: "PIX", render: r => <span className="block truncate text-xs panel-type-xs" title={payablePix(r)}>{r.pixKey ? <><span className={r.pixKeyType ? "text-gray-500 panel-text-secondary" : "text-red-700"}>{r.pixKeyType || "Sem tipo de PIX"} · </span>{r.pixKey}</> : <span className="text-red-700">Não cadastrado</span>}</span> },
                     { key: "breakdown", label: "Bruto / Gateway / Desconto / Lucro", render: r => {
+                        if (!("payzuFeeCents" in r)) return <span>{money(r.grossCents)} / — / — / —</span>;
                         const payout = calculateOnePercentPayout(r.grossCents, r.payzuFeeCents);
                         const figures = `R$ ${payoutFigure(r.grossCents)} / ${payoutFigure(r.payzuFeeCents)} / ${payoutFigure(r.grossCents - payout.netCents)} / ${payoutFigure(payout.discountCents)}`;
                         return <span className={styles.payoutBreakdown} title={figures}>{figures}</span>;
                     } },
-                    { key: "net", label: "Repasse líquido", className: styles.numericCell, render: r => <span className="font-semibold panel-weight-medium" title={money(net(r))}>{money(net(r))}</span> },
+                    { key: "net", label: "Repasse líquido", className: styles.numericCell, render: r => "payzuFeeCents" in r ? <span className="font-semibold panel-weight-medium" title={money(net(r))}>{money(net(r))}</span> : "—" },
                     { key: "waiting", label: "A liberar", className: styles.numericCell, render: r => <span title={payableWaiting(r)}>{money(r.waitingGrossCents)}</span> },
                     { key: "send", label: "", render: r => {
+                        if (!("payzuFeeCents" in r)) return <div className={styles.payoutRowActions}>
+                            <PayoutDetails name={r.restaurantName} text={`PIX: ${payablePix(r)}\nBruto não validado: ${money(r.grossCents)}\nA liberar: ${payableWaiting(r)}`} className={styles.payoutCompactDetails} />
+                            <Button variant="secondary" disabled><Send className={styles.payoutActionIcon} size={16} aria-hidden="true" /><span>Enviar repasse</span></Button>
+                            <Button variant="secondary" disabled><Check className={styles.payoutActionIcon} size={16} aria-hidden="true" /><span>Marcar pago</span></Button>
+                        </div>;
                         const payout = calculateOnePercentPayout(r.grossCents, r.payzuFeeCents);
                         const details = [
                             `PIX: ${payablePix(r)}`,
@@ -286,10 +325,10 @@ export default function PayoutsSection() {
                         ].join("\n");
                         return <div className={styles.payoutRowActions}>
                             <PayoutDetails name={r.restaurantName} text={details} className={styles.payoutCompactDetails} />
-                            <Button variant="secondary" title="Enviar repasse" aria-label={`Enviar repasse de ${r.restaurantName}`} disabled={sending || !data.asaasConfigured || !r.canSend || r.grossCents <= 0} onClick={() => setConfirmation({ ids: [r.restaurantId] })}>
+                            <Button variant="secondary" title="Enviar repasse" aria-label={`Enviar repasse de ${r.restaurantName}`} disabled={sending || !data?.asaasConfigured || !r.canSend || r.grossCents <= 0} onClick={() => setConfirmation({ ids: [r.restaurantId] })}>
                                 <Send className={styles.payoutActionIcon} size={16} aria-hidden="true" /><span>Enviar repasse</span>
                             </Button>
-                            <Button variant="secondary" title="Marcar como pago" aria-label={`Marcar repasse de ${r.restaurantName} como pago`} disabled={sending || r.grossCents <= 0} onClick={() => setManualPayment({ payable: r })}>
+                            <Button variant="secondary" title="Marcar como pago" aria-label={`Marcar repasse de ${r.restaurantName} como pago`} disabled={sending || !data || r.grossCents <= 0} onClick={() => setManualPayment({ payable: r })}>
                                 <Check className={styles.payoutActionIcon} size={16} aria-hidden="true" /><span>Marcar pago</span>
                             </Button>
                         </div>;

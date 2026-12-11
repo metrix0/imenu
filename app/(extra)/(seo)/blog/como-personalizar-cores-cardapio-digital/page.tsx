@@ -17,7 +17,7 @@ const sections = [
 const faq = [
     {
         question: "Posso usar as cores da minha marca no cardápio digital?",
-        answer: "Sim. Com o iMenu Plus ativo, escolha uma cor da paleta ou selecione uma cor personalizada em Loja, na seção Personalize seu cardápio.",
+        answer: "Sim. Em Loja → Personalize seu cardápio, você pode testar as cores da sua marca na prévia. Para publicar uma cor personalizada, é preciso ter o iMenu Plus ativo.",
     },
     {
         question: "A cor de destaque funciona no tema escuro?",
@@ -48,7 +48,7 @@ export default function ComoPersonalizarCoresCardapioDigitalPage() {
                 <p>
                     Comece por uma cor reconhecível da sua marca e use-a como destaque para facilitar a navegação.
                     No iMenu, você pode combinar essa cor com um tema claro ou escuro e conferir o resultado na prévia.
-                    A personalização de tema e cor de destaque faz parte do iMenu Plus.
+                    Você pode testar o tema e as cores na prévia em qualquer plano. A publicação do tema escuro ou de uma cor personalizada exige iMenu Plus.
                 </p>
                 <p>
                     Uma hamburgueria que usa preto e laranja no letreiro pode testar o laranja nos botões
@@ -71,9 +71,9 @@ export default function ComoPersonalizarCoresCardapioDigitalPage() {
             <BlogSection id="personalizar-no-imenu" title="Como mudar o tema e a cor do cardápio no iMenu">
                 <BlogSteps items={[
                     { title: "Abra a página Loja", description: "No painel, abra Loja e encontre Personalize seu cardápio." },
-                    { title: "Escolha o tema", description: "Selecione claro ou escuro e observe a prévia." },
-                    { title: "Escolha a cor de destaque", description: "Use uma opção da paleta ou abra o seletor para escolher uma cor personalizada." },
-                    { title: "Confira o cardápio publicado", description: "Depois de salvar a escolha, abra o link em um celular e examine os preços, os botões e a sacola." },
+                    { title: "Escolha o tema", description: "Teste os temas claro e escuro na prévia." },
+                    { title: "Escolha a cor de destaque", description: "Teste uma cor da paleta ou abra o seletor para experimentar uma cor personalizada." },
+                    { title: "Confira o cardápio publicado", description: "Com o Plus ativo, clique em Aplicar para publicar a personalização. Abra o link no celular e confira os preços, os botões e a sacola." },
                 ]} />
                 <p>
                     Para preparar as categorias e descrições antes de divulgar o link, veja também

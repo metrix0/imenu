@@ -5,6 +5,7 @@ import { PLUS_CHECKOUT_RECOVERY_MESSAGE, checkoutRecoveryCampaignId, getCheckout
 import { SALES_POTENTIAL_BLAST_MESSAGE, buildSalesPotentialBlastMessage, getSalesPotentialBlastCandidates, meetsSalesPotentialBlastMinimum, ANALYSIS_OUTREACH_MESSAGE, buildAnalysisOutreachMessage, getAnalysisOutreachCandidates, isAnalysisOutreachEnabled, meetsAnalysisOutreachMinimum } from "@/lib/dev/analysisOutreach";
 import { ABANDONED_BLAST_MESSAGE, LEGACY_PLUS_ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_DAILY_LIMIT, RECOVERY_COOLDOWN_DAYS, RECOVERY_MESSAGES, PLUS_CHURN_MESSAGES, ABANDONED_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { getPlusChurnRecoveryCandidates } from "@/lib/dev/plusChurn";
+import { FIRST_MONTH_FEEDBACK_WINDOW } from "@/lib/dev/abandonedBlastPlan";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
 import { PLUS_ACTIVATION_MESSAGE, PLUS_ACTIVATION_KEY_PREFIX, getPlusActivationCandidates } from "@/lib/dev/plusActivationBlast";
 import { MANUAL_BLAST_COOLDOWN_DAYS } from "@/lib/dev/supportBulk";
@@ -136,7 +137,7 @@ export async function createSupportBlast(input: {
     await withTransaction(async (client) => {
         const inserted = await client.query(
             "INSERT INTO support_blast_campaigns (id, sender, message, daily_limit, skip_recent, total, image_path, status) VALUES ($1, $2, $3, $4, $5, $6, $7, 'running') ON CONFLICT (id) DO NOTHING RETURNING id",
-            [id, input.sender, input.message.trim(), dailyLimit, input.skipRecent, rows.length, input.imagePath || null]
+            [id, input.sender, input.message.trim(), dailyLimit, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES.includes(input.message.trim()) ? false : input.skipRecent, rows.length, input.imagePath || null]
         );
         if (!inserted.rowCount) return; // Cron retry: leave the existing campaign untouched.
         // Assign one slot to every recipient. Cadenced sends are distributed over
@@ -576,6 +577,16 @@ LIMIT 1`, [accountIds]);
         restaurantId = selected.restaurant_id;
         automationContact = selected;
     }
+    const isFeedback = PLUS_FIRST_MONTH_FEEDBACK_MESSAGES.includes(item.campaign_message);
+    if (isFeedback) {
+        const eligible = await query(
+            `SELECT 1 FROM restaurant_addons a WHERE a.restaurant_id = $1
+             AND a.product_key = 'ia_plus' AND ${FIRST_MONTH_FEEDBACK_WINDOW} LIMIT 1`, [restaurantId]);
+        if (!eligible.rowCount) {
+            await finishRecipient(item.id, "skipped_reactivated", "Período de feedback encerrado.");
+            return "skipped";
+        }
+    }
     const cooldownGroup = RECOVERY_MESSAGES.includes(item.campaign_message) ? "recovery"
         : isAnalysisOutreach ? "plus-analysis"
         : isCheckoutRecovery ? "plus-checkout"
@@ -607,7 +618,7 @@ LIMIT 1`, [accountIds]);
         return "skipped";
     }
 
-    let activationDispatchStarted = false;
+    let dispatchStarted = false;
     try {
         let resolvedChatId: string;
         if (automatic && automationContact) {
@@ -662,7 +673,7 @@ LIMIT 1`, [accountIds]);
             await sendWahaImage(session.session_name, resolvedChatId, data.signedUrl, item.message);
         } else {
             try {
-                if (isPlusActivation) activationDispatchStarted = true;
+                dispatchStarted = true;
                 await sendWahaText(session.session_name, resolvedChatId, item.message);
             } catch (firstError) {
                 // A 500 response may still mean WhatsApp delivered the message.
@@ -707,7 +718,7 @@ LIMIT 1`, [accountIds]);
         return "sent";
     } catch (error) {
         const message = error instanceof Error ? error.message.slice(0, 500) : "WAHA send failed";
-        if (isPlusActivation && !activationDispatchStarted) {
+        if ((isPlusActivation && !dispatchStarted) || (isFeedback && (!dispatchStarted || isWahaHttpErrorStatus(error, 429)))) {
             // Confirmed pre-send failure: no WhatsApp dispatch occurred, so a later day can retry.
             await query("DELETE FROM whatsapp_outbound_messages WHERE dedupe_key = $1 AND status = 'sending'", [dedupeKey]);
         } else {
