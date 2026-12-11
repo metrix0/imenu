@@ -46,6 +46,27 @@ export async function captureAffiliateEvent(
     }
 }
 
+// Read the attribution that would be used by a new checkout, without creating a referral.
+export async function getCheckoutAffiliateCode(request: Request, userId: string): Promise<string | null> {
+    const referral = readAffiliateCookie(request);
+    const { rows } = await query<{ code: string | null }>(
+        `SELECT COALESCE(
+            (SELECT affiliate_code FROM public.affiliate_referrals WHERE user_id = $1),
+            (SELECT partner.code FROM public.affiliate_partners partner
+             WHERE partner.code = $2
+               AND NOT EXISTS (
+                 SELECT 1 FROM public.restaurants restaurant
+                 JOIN public.restaurant_addons addon ON addon.restaurant_id = restaurant.id AND addon.product_key = 'ia_plus'
+                 JOIN public.restaurant_addon_payments payment ON payment.addon_id = addon.id
+                 WHERE restaurant.user_id = $1 AND payment.paid_at IS NOT NULL AND payment.amount_cents > 0
+                   AND UPPER(payment.status) IN ${CONFIRMED_AFFILIATE_PAYMENT_STATUSES}
+               ))
+        ) AS code`,
+        [userId, referral?.code ?? null]
+    );
+    return rows[0]?.code ?? null;
+}
+
 export async function rememberAffiliateReferral(request: Request, userId: string): Promise<void> {
     const referral = readAffiliateCookie(request);
     if (!referral) return;

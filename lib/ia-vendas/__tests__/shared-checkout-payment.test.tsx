@@ -29,7 +29,7 @@ test("shared checkout displays the exact-cent AI recharge with Pix as its only p
   const html = renderToStaticMarkup(
     <PaymentCheckout product={product} pixOnly {...handlers} />,
   );
-  expect(html).toContain("Finalizar pedido");
+  expect(html).toContain("Finalizar assinatura");
   expect(html).toContain("Créditos do Assistente IA");
   expect(html).toContain("R$ 1,64");
   expect(html).toContain("Pagar R$ 1,64");
@@ -46,4 +46,13 @@ test("the same checkout still supports both Pix and card for recurring Plus bill
   expect(html).toContain("Pagar R$ 49,99");
   expect((html.match(/data-ui="choice"/g) || [])).toHaveLength(2);
   expect(html).toContain("Cartão de crédito");
+  expect(html).not.toContain("Indicação:");
+});
+
+test("referral confirmation is independent from the coupon and price", () => {
+  const html = renderToStaticMarkup(<PaymentCheckout product={product} referralCode="partner-a" promoLabel="Cupom (-50%)" originalPriceLabel="R$ 3,28" {...handlers} />);
+  expect(html).toContain("Indicação:");
+  expect(html).toContain("partner-a");
+  expect(html).toContain("Cupom (-50%)");
+  expect(html).toContain("Pagar R$ 1,64");
 });

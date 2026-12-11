@@ -19,7 +19,7 @@ import {
     type OnlinePaymentMethod,
     type PaymentCheckoutInput,
 } from "@/lib/payments/types";
-import { Copy as LucideCopy, Check as LucideCheck, Lock as LucideLock } from "lucide-react";
+import { Copy as LucideCopy, Check as LucideCheck, Lock as LucideLock, CheckCircle2 } from "lucide-react";
 
 export type PaymentCheckoutResult = {
     active: boolean;
@@ -51,6 +51,7 @@ export type PaymentCheckoutProps = {
     product: PaymentCheckoutProduct;
     originalPriceLabel?: string;
     promoLabel?: string;
+    referralCode?: string;
     pixOnly?: boolean;
     onBack?: () => void;
     onClose: () => void;
@@ -90,6 +91,7 @@ export default function PaymentCheckout({
     product,
     originalPriceLabel,
     promoLabel,
+    referralCode,
     pixOnly = false,
     onBack,
     onClose,
@@ -419,6 +421,12 @@ export default function PaymentCheckout({
                             </ul>
                         )}
 
+                        {referralCode && (
+                            <div role="status" className="mt-4 flex items-start gap-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                                <PanelIcon icon={CheckCircle2} className="mt-0.5 shrink-0 text-green-600" aria-hidden="true" />
+                                <span className="min-w-0 break-all">Indicação: <strong className="font-medium text-gray-900 panel-text-primary">{referralCode}</strong></span>
+                            </div>
+                        )}
                         <div className="mt-4 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4">
                             {promoLabel && originalPriceLabel && (
                                 <>

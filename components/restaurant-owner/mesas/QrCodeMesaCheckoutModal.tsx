@@ -2,7 +2,7 @@
 import { IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import { getCouponDiscount, getCouponPriceLabel, PROMO_QR_CODE } from "@/lib/addons/promoQr";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 
 import PaymentCheckout from "@/components/payments/PaymentCheckout";
@@ -10,6 +10,7 @@ import PaymentCheckoutModal from "@/components/payments/PaymentCheckoutModal";
 import { supabase } from "@/lib/database/supabaseClient";
 import {
     reconcileQrTableCheckout,
+    qrTableAuthenticatedFetch,
     startQrTableCheckout,
 } from "@/lib/qr-table/clientApi";
 import type { QrTableSource } from "@/lib/qr-table/types";
@@ -71,6 +72,21 @@ export default function QrCodeMesaCheckoutModal({
     onBack,
     onPaid,
 }: QrCodeMesaCheckoutModalProps) {
+    const [referral, setReferral] = useState<{ restaurantId: string; code: string } | null>(null);
+    useEffect(() => {
+        setReferral(null);
+        if (!open || renewal || productKey !== "ia_plus") return;
+        const controller = new AbortController();
+        void qrTableAuthenticatedFetch(`/api/ia-plus/checkout?restaurantId=${encodeURIComponent(restaurantId)}`, {
+            cache: "no-store", signal: controller.signal,
+        }).then(async response => {
+            if (!response.ok) return;
+            const { code } = await response.json();
+            if (!controller.signal.aborted && typeof code === "string" && code) setReferral({ restaurantId, code });
+        }).catch(() => undefined);
+        return () => controller.abort();
+    }, [open, renewal, productKey, restaurantId]);
+
     const renewalTransactionId = useRef<string | undefined>(undefined);
     const earlyRenewal = renewal && !!currentPeriodEndsAt && Date.parse(currentPeriodEndsAt) > Date.now();
 
@@ -159,6 +175,7 @@ export default function QrCodeMesaCheckoutModal({
             pixConfirmationDescription: "Após a confirmação do Pix, 30 dias serão adicionados ao seu período de acesso atual.",
         } : PLUS_PAYMENT_PRODUCT,
         originalPriceLabel: discounted ? IA_PLUS_PRICE_LABEL : undefined,
+        referralCode: open && !renewal && referral?.restaurantId === restaurantId ? referral.code : undefined,
         promoLabel: discounted ? `${couponLabel} (-${discount}%)` : undefined,
         onBack,
         startPayment,
