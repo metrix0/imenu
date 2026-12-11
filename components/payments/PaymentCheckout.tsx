@@ -380,10 +380,6 @@ export default function PaymentCheckout({
                             billingPrefilled={billingPrefilled}
                         />
                         </form>
-                        <div className="mt-4 flex items-center gap-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                            <PanelIcon icon={iconVariants(LucideLock, faLock)} iconSize={14} aria-hidden="true" />
-                            Pagamento seguro
-                        </div>
                     </div>
 
                     <div className="border-t border-gray-100 panel-border-standard bg-gray-50/60 px-6 py-5 sm:px-8 md:border-l md:border-t-0">
@@ -453,6 +449,10 @@ export default function PaymentCheckout({
                                 ? product.cardNotice
                                 : product.pixNotice}
                         </p>
+                        <div className="mt-4 flex items-center gap-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                            <PanelIcon icon={iconVariants(LucideLock, faLock)} iconSize={14} aria-hidden="true" />
+                            Pagamento seguro
+                        </div>
                     </div>
                 </div>
             </div>
