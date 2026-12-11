@@ -136,7 +136,7 @@ export default function ClientesPage() {
           {error}
         </p>
       ) : null}
-      <div className="[&_table]:table-fixed [&_table]:min-w-[1020px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:px-2 [&_td]:px-2">
+      <div className="[&_[data-ui=table]::-webkit-scrollbar]:h-[6px] [&_table]:table-fixed [&_table]:min-w-[1020px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:px-2 [&_td]:px-2">
       <DataTable
         loading={loading}
         sortKey={sortKey}
