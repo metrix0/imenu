@@ -23,9 +23,17 @@ export default function PanelSplash({ active }: { active: boolean }) {
             </div>
             <style>{`
                 [data-panel-splash] {
-                    opacity: 1;
-                    visibility: visible;
+                    opacity: 0;
+                    visibility: hidden;
+                    pointer-events: none;
                     transition: opacity 180ms ease, visibility 180ms;
+                }
+                [data-panel-splash][data-active="true"] {
+                    animation: panel-splash-show 0s 200ms both;
+                }
+                @keyframes panel-splash-show {
+                    from { opacity: 0; visibility: hidden; pointer-events: none; }
+                    to { opacity: 1; visibility: visible; pointer-events: auto; }
                 }
                 [data-panel-splash][data-active="false"] {
                     opacity: 0;
@@ -33,10 +41,10 @@ export default function PanelSplash({ active }: { active: boolean }) {
                     pointer-events: none;
                 }
                 .panel-splash-logo {
-                    animation: panel-splash-reveal 480ms cubic-bezier(.2,.75,.2,1) both;
+                    animation: panel-splash-reveal 480ms cubic-bezier(.2,.75,.2,1) 200ms both;
                 }
                 .panel-splash-progress {
-                    animation: panel-splash-progress 1050ms ease-in-out infinite;
+                    animation: panel-splash-progress 1050ms ease-in-out 200ms infinite backwards;
                 }
                 @keyframes panel-splash-reveal {
                     from { clip-path: inset(0 78% 0 0); transform: translateX(39%); }
