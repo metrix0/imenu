@@ -164,7 +164,13 @@ export async function markMercadoPagoQrTablePaymentFailure(input: {
                 mercadopago_order_id = $2,
                 mercadopago_order_status = $3,
                 current_period_ends_at = CASE
-                    WHEN $4 THEN NOW()
+                    -- An unpaid Plus renewal never granted access, so canceling it
+                    -- must not revoke the previous paid period.
+                    WHEN $4 AND (
+                        product_key <> 'ia_plus'
+                        OR $3 NOT IN ('CANCELED', 'CANCELLED')
+                        OR UPPER(COALESCE(mercadopago_order_status, '')) = 'APPROVED'
+                    ) THEN NOW()
                     ELSE current_period_ends_at
                 END,
                 updated_at = NOW()

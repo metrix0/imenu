@@ -21,9 +21,26 @@ it("expires QR Mesa access immediately for refunded or canceled Mercado Pago pay
     });
 
     const [sql, values] = (query as jest.Mock).mock.calls[0];
-    expect(String(sql)).toMatch(/WHEN\s+\$4\s+THEN NOW\(\)/);
+    expect(String(sql)).toMatch(/WHEN\s+\$4\s+AND\s+\([\s\S]*?\) THEN NOW\(\)/);
+    expect(String(sql)).toContain("product_key <> 'ia_plus'");
     expect(String(sql)).not.toContain("current_period_ends_at <= NOW()");
     expect(values[3]).toBe(true);
+});
+
+it.each(["canceled", "cancelled"])("protects previously paid Plus access when an unpaid Pix renewal is %s", async (status) => {
+    await markMercadoPagoQrTablePaymentFailure({
+        addonId: "10000000-0000-4000-8000-000000000001",
+        paymentId: "123",
+        status,
+        expireAccess: true,
+    });
+
+    const [sql, values] = (query as jest.Mock).mock.calls[0];
+    expect(String(sql)).toContain("OR $3 NOT IN ('CANCELED', 'CANCELLED')");
+    expect(String(sql)).toContain("OR UPPER(COALESCE(mercadopago_order_status, '')) = 'APPROVED'");
+    expect(String(sql)).toContain("ELSE current_period_ends_at");
+    expect(String(sql)).toContain("AND mercadopago_order_id = $2");
+    expect(values).toEqual(["10000000-0000-4000-8000-000000000001", "123", status.toUpperCase(), true]);
 });
 
 const activationInput = {
