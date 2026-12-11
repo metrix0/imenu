@@ -14,7 +14,7 @@ type ExpiringAddonRow = {
     id: string;
     product_key: string;
     current_period_ends_at: string | Date;
-    reminder_kind: "pix" | "card";
+    reminder_kind: "pix" | "card" | "card_renewal";
 };
 
 function productName(productKey: string): string {
@@ -49,6 +49,7 @@ export async function GET(request: Request) {
 
         const result = await query<ExpiringAddonRow>(
             `
+            WITH eligible AS (
             SELECT
                 id,
                 product_key,
@@ -92,7 +93,49 @@ export async function GET(request: Request) {
                   )::date <= (
                     NOW() AT TIME ZONE 'America/Sao_Paulo'
                   )::date
-              AND ($2::text IS NULL OR TO_CHAR(current_period_ends_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') <> $2)
+
+            UNION ALL
+            -- Previously paid recurring cards: only after their effective access ends.
+            SELECT a.id, a.product_key, public.imenu_plus_effective_end(a) AS current_period_ends_at,
+                   'card_renewal' AS reminder_kind
+            FROM public.restaurant_addons a
+            JOIN public.restaurants r ON r.id = a.restaurant_id
+            JOIN LATERAL (
+                SELECT p.due_date, p.billing_type, p.status, p.paid_at, p.amount_cents
+                FROM public.restaurant_addon_payments p
+                WHERE p.addon_id = a.id AND p.due_date = public.imenu_plus_card_due_date(a)
+                ORDER BY p.created_at DESC, p.id DESC
+                LIMIT 1
+            ) renewal ON TRUE
+            WHERE a.restaurant_id = $1
+              AND a.product_key = 'ia_plus'
+              AND a.payment_provider = 'asaas'
+              AND a.asaas_subscription_id IS NOT NULL
+              AND a.status IN ('active', 'past_due')
+              AND a.canceled_at IS NULL
+              AND public.imenu_plus_effective_end(a) <= NOW()
+              AND NOT public.imenu_plus_has_access(a)
+              AND UPPER(renewal.billing_type) = 'CREDIT_CARD'
+              AND UPPER(renewal.status) IN ('OVERDUE', 'CREDIT_CARD_CAPTURE_REFUSED', 'PENDING')
+              AND renewal.paid_at IS NULL
+              AND renewal.amount_cents > 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM public.restaurant_addon_payments paid
+                  WHERE paid.addon_id = a.id AND paid.due_date = renewal.due_date
+                    AND paid.paid_at IS NOT NULL
+                    AND UPPER(paid.status) IN ('CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH')
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM public.restaurant_addons other
+                  JOIN public.restaurants owned ON owned.id = other.restaurant_id
+                  WHERE COALESCE(owned.user_id, owned.id) = COALESCE(r.user_id, r.id)
+                    AND other.id <> a.id
+                    AND public.imenu_plus_has_access(other)
+              )
+            )
+            SELECT id, product_key, current_period_ends_at, reminder_kind
+            FROM eligible
+            WHERE ($2::text IS NULL OR TO_CHAR(current_period_ends_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') <> $2)
             ORDER BY current_period_ends_at ASC, product_key ASC
             `,
             [restaurantId, seenExpiryDate]

@@ -22,7 +22,7 @@ type ExpiringAddonNotice = {
     productKey: string;
     productName: string;
     expiresAt: string;
-    reminderKind: "pix" | "card";
+    reminderKind: "pix" | "card" | "card_renewal";
 };
 
 type ExpiringAddonPayload = {
@@ -155,6 +155,7 @@ export default function AddonExpiryPopup() {
     const expired = notices.length > 0 && notices.every(notice => new Date(notice.expiresAt).getTime() <= Date.now());
     const canceledCard = notices.some((notice) => notice.reminderKind === "card");
     const prepaidPix = notices.some((notice) => notice.reminderKind === "pix");
+    const unpaidCardRenewal = notices.some((notice) => notice.reminderKind === "card_renewal");
     const { benefits, bonuses } = getIMenuPlusExpiryFeatures();
     const renew = () => {
         close();
@@ -187,7 +188,9 @@ export default function AddonExpiryPopup() {
                             : `${notices.length} adicionais ${expired ? "venceram" : "vencem hoje"}`}
                     </h2>
                     <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
-                        {canceledCard && !prepaidPix
+                        {unpaidCardRenewal && !prepaidPix
+                            ? "O pagamento da renovação não foi confirmado. Renove para recuperar seus recursos."
+                            : canceledCard && !prepaidPix
                             ? (expired ? "Sua assinatura foi cancelada. Renove para recuperar seus recursos." : "Sua assinatura foi cancelada. Renove para continuar usando seus recursos.")
                             : (expired ? "O Pix não renova automaticamente. Renove para recuperar seus benefícios." : "O Pix não renova automaticamente. Renove hoje para manter seus benefícios.")}
                     </p>
