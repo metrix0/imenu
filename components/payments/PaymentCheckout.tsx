@@ -344,7 +344,7 @@ export default function PaymentCheckout({
         <>
             <div className="shrink-0 border-b border-gray-100 panel-border-standard px-6 py-5 sm:px-8">
                 <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                    Finalizar pedido
+                    Finalizar assinatura
                 </h2>
                 <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Confira seu pedido e escolha a forma de pagamento.
@@ -387,19 +387,12 @@ export default function PaymentCheckout({
                                 <PanelIcon icon={product.icon} />
                             </span>
                             <div className="min-w-0 flex-1">
-                                <div className="flex items-start justify-between gap-3">
-                                    <div>
-                                        <p className="font-medium text-gray-900 panel-text-primary">
-                                            {product.name}
-                                        </p>
-                                        <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                            {product.periodLabel}
-                                        </p>
-                                    </div>
-                                    <span className="shrink-0 font-medium text-gray-900 panel-text-primary">
-                                        {product.priceLabel}
-                                    </span>
-                                </div>
+                                <p className="font-medium text-gray-900 panel-text-primary">
+                                    {product.name}
+                                </p>
+                                <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                                    {product.periodLabel}
+                                </p>
                                 {product.detail && (
                                     <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                         {product.detail}
@@ -409,11 +402,11 @@ export default function PaymentCheckout({
                         </div>
 
                         <div className="mt-4 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4">
-                            <h2 className="mb-4 !pr-0 font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
-                                Resumo de valores
-                            </h2>
                             {promoLabel && originalPriceLabel && (
                                 <>
+                                    <h2 className="mb-4 !pr-0 font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
+                                        Resumo de valores
+                                    </h2>
                                     <div className="flex justify-between text-[15px] text-gray-600 panel-text-secondary 2xl:text-lg">
                                         <span>Subtotal</span>
                                         <span>{originalPriceLabel}</span>
@@ -423,7 +416,7 @@ export default function PaymentCheckout({
                                     </div>
                                 </>
                             )}
-                            <div className={`flex justify-between font-semibold panel-weight-medium text-gray-900 panel-text-primary ${promoLabel && originalPriceLabel ? "mt-3 border-t border-gray-200 panel-border-standard pt-3" : ""}`}>
+                            <div className={`flex justify-between font-semibold panel-weight-medium text-gray-900 panel-text-primary ${promoLabel && originalPriceLabel ? "mt-3 border-t border-gray-200 panel-border-standard pt-3" : "text-lg panel-type-lg"}`}>
                                 <span>Total</span>
                                 <span>{product.priceLabel}</span>
                             </div>
