@@ -124,11 +124,8 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
                                 }}
                                 className={`px-4 py-3 transition-colors ${onViewOrder ? "cursor-pointer hover:bg-gray-50" : ""}`}
                             >
-                                <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-stretch justify-between gap-3">
                                     <div className="min-w-0">
-                                        <p className="mb-1 text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary tabular-nums">
-                                            {fmtMoney(order.total_cents)}
-                                        </p>
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                                 #{order.display_id || order.id.slice(0, 4)}
@@ -151,7 +148,12 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
                                         </p>
                                     </div>
 
-                                    {actionButtons(order)}
+                                    <div className="flex shrink-0 flex-col items-end justify-between gap-1">
+                                        {actionButtons(order)}
+                                        <p className="text-right text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary tabular-nums whitespace-nowrap">
+                                            {fmtMoney(order.total_cents)}
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         ))}
