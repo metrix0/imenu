@@ -59,6 +59,8 @@ export default function ApplicationInstallPrompt() {
         id: `onboarding-welcome:${onboardingMenuIdentifier || "none"}`,
         priority: AUTO_POPUP_PRIORITY.onboarding,
         enabled: Boolean(onboardingMenuIdentifier),
+        // Registration welcome must still open after the higher-priority payment modal reloads.
+        bypassSessionLimit: true,
     });
     const applicationPopup = useAutoPopup({
         id: "application-install",
