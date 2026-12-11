@@ -4,6 +4,8 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { PanelIcon, iconVariants, type PanelIconSource } from "@/components/ui/PanelIcon";
 import {
     faCopy,
+    faCheck,
+    faLock,
 } from "@fortawesome/free-solid-svg-icons";
 
 import PaymentForm from "@/components/payments/PaymentForm";
@@ -17,7 +19,7 @@ import {
     type OnlinePaymentMethod,
     type PaymentCheckoutInput,
 } from "@/lib/payments/types";
-import { Copy as LucideCopy } from "lucide-react";
+import { Copy as LucideCopy, Check as LucideCheck, Lock as LucideLock } from "lucide-react";
 
 export type PaymentCheckoutResult = {
     active: boolean;
@@ -34,6 +36,7 @@ export type PaymentCheckoutProduct = {
     name: string;
     periodLabel: string;
     detail?: string;
+    highlights?: readonly string[];
     priceLabel: string;
     icon: PanelIconSource;
     pixDescription: string;
@@ -375,6 +378,10 @@ export default function PaymentCheckout({
                             billingPrefilled={billingPrefilled}
                         />
                         </form>
+                        <div className="mt-4 flex items-center gap-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                            <PanelIcon icon={iconVariants(LucideLock, faLock)} iconSize={14} aria-hidden="true" />
+                            Pagamento seguro
+                        </div>
                     </div>
 
                     <div className="border-t border-gray-100 panel-border-standard bg-gray-50/60 px-6 py-5 sm:px-8 md:border-l md:border-t-0">
@@ -400,6 +407,17 @@ export default function PaymentCheckout({
                                 )}
                             </div>
                         </div>
+
+                        {!!product.highlights?.length && (
+                            <ul className="mt-4 space-y-2 text-xs panel-type-xs text-gray-600 panel-text-secondary">
+                                {product.highlights.map(highlight => (
+                                    <li key={highlight} className="flex items-start gap-2">
+                                        <PanelIcon icon={iconVariants(LucideCheck, faCheck)} iconSize={16} className="mt-0.5 shrink-0 text-green-600" aria-hidden="true" />
+                                        <span>{highlight}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
 
                         <div className="mt-4 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4">
                             {promoLabel && originalPriceLabel && (

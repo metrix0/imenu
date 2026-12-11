@@ -32,6 +32,10 @@ type QrCodeMesaCheckoutModalProps = {
 const PLUS_PAYMENT_PRODUCT = {
     name: "iMenu Plus",
     periodLabel: "30 dias (1 mês)",
+    highlights: [
+        "Acesso a todos os recursos Plus",
+        "Ativação imediata após confirmação",
+    ],
     priceLabel: IA_PLUS_PRICE_LABEL,
     icon: LucideCrown,
     pixDescription: "Pagamento único • acesso por 1 mês",
