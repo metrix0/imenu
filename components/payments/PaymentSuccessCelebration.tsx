@@ -329,7 +329,7 @@ export default function PaymentSuccessCelebration({
         <Modal height={renderSetup ? setupHeight : 560}
             open={popup.open}
             onClose={() => closeCelebration()}
-            className={renderSetup ? (wideSetup ? "max-w-3xl overflow-y-hidden!" : "max-w-xl overflow-y-hidden!") : "max-w-xl"}
+            className={renderSetup ? (setupLayout === "personalize" ? "max-w-4xl overflow-y-hidden!" : wideSetup ? "max-w-3xl overflow-y-hidden!" : "max-w-xl overflow-y-hidden!") : "max-w-xl"}
             bodyClassName={renderSetup ? "h-full min-h-0" : undefined}
             fixedHeight={Boolean(renderSetup)}
             showCloseButton={!savingSetup}

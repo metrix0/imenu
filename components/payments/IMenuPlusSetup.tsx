@@ -3,15 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
-    ArrowLeft, ArrowRight, CalendarClock, PackageCheck, TriangleAlert,
+    ArrowLeft, ArrowRight, CalendarClock, Headset, PackageCheck, TriangleAlert,
     ShoppingCart, TrendingUp, UserRoundCheck,
 } from "lucide-react";
 
 import { SupportWhatsappBadge } from "@/components/common/SupportButton";
 import Card from "@/components/ui/Card";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import MenuAppearanceControls from "@/components/restaurant-owner/loja/MenuAppearanceControls";
-import MenuPreview from "@/components/restaurant-owner/loja/MenuPreview";
+import MenuAppearanceCard from "@/components/restaurant-owner/loja/MenuAppearanceCard";
 import type { StoreProfilePreview } from "@/components/restaurant-owner/loja/StoreProfileManager";
 import WarningBox from "@/components/ui/WarningBox";
 import Button from "@/components/ui/Button";
@@ -31,7 +30,7 @@ const CHECKOUT_STEPS = [
     { title: "Obrigado pela compra!", description: "Seu iMenu Plus está ativo! Configure seus novos recursos em poucos passos." },
     { title: "Marketing WhatsApp", description: "Escolha quais mensagens enviar automaticamente." },
     { title: "Robô WhatsApp", description: "Escolha como o robô pode ajudar no atendimento aos seus clientes." },
-    { title: "Personalize seu cardápio", description: "Escolha o visual e as recomendações do seu cardápio." },
+    { title: "Seu cardápio", description: "Configure a aparência e as recomendações de produtos." },
     { title: "Explore seu iMenu Plus", description: "Isso é só o começo! Explore mais recursos no seu painel." },
 ] as const;
 const FINAL_STEP = CHECKOUT_STEPS.length - 1;
@@ -297,20 +296,20 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                                     ariaLabel={title} icon={<PanelIcon icon={Icon} iconSize={18} aria-hidden="true"
                                         className={(reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]) ? "mt-px text-brand" : "mt-px text-gray-500"} />} />
                             ))}
-                            {step === 3 && restaurantId && <Card className="!p-3 sm:!p-5">
-                                <div className="grid items-center gap-3 md:grid-cols-[minmax(0,1fr)_220px] md:gap-6">
-                                    <div className="flex min-w-0 flex-col gap-3 sm:gap-5">
-                                        <MenuAppearanceControls
-                                            compact
-                                            appearance={{ color: setup.values.brandColor, dark: setup.values.darkMenu }}
-                                            onChange={appearance => scheduleSettings({
-                                                ...setup, values: { ...setup.values, brandColor: appearance.color, darkMenu: appearance.dark },
-                                            })}
-                                        />
-                                    </div>
-                                    <MenuPreview profile={setup.profile} dark={setup.values.darkMenu} color={setup.values.brandColor} restaurantId={restaurantId} />
-                                </div>
-                            </Card>}
+                            {step === 3 && restaurantId && (
+                                <MenuAppearanceCard
+                                    restaurantId={restaurantId}
+                                    initialColor={setup.values.brandColor}
+                                    initialDarkMenu={setup.values.darkMenu}
+                                    profile={setup.profile}
+                                    autosave={{
+                                        appearance: { color: setup.values.brandColor, dark: setup.values.darkMenu },
+                                        onChange: appearance => scheduleSettings({
+                                            ...setup, values: { ...setup.values, brandColor: appearance.color, darkMenu: appearance.dark },
+                                        }),
+                                    }}
+                                />
+                            )}
                         </div>
                     )}
 
@@ -329,32 +328,39 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
 
                     {final && (
                         <>
-                            <div className="mt-4 space-y-2 sm:space-y-3">
+                            <Card className="mt-5 divide-y divide-gray-200 !p-0">
                                 {EXPLORE_GROUPS.map(group => (
-                                    <Card key={group.title} className="!p-2.5 sm:!p-4">
-                                        <h3 className="mb-1.5 text-xs font-semibold text-gray-500">{group.title}</h3>
-                                        <ul className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+                                    <section key={group.title} className="px-4 py-3.5 sm:px-5 sm:py-4">
+                                        <h3 className="mb-3 text-sm font-semibold text-gray-900">{group.title}</h3>
+                                        <ul className="grid gap-3.5 sm:grid-cols-2 sm:gap-5">
                                             {group.features.map(({ id, title, description }) => {
                                                 const feature = PLUS_FEATURES.find(item => item.id === id);
-                                                return <li key={id} className="flex min-w-0 items-start gap-2.5">
-                                                    {feature && <PanelIcon icon={feature.icon} iconSize={18} className="mt-px shrink-0 text-brand" />}
+                                                return <li key={id} className="flex min-w-0 items-start gap-3">
+                                                    {feature && <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+                                                        <PanelIcon icon={feature.icon} iconSize={18} />
+                                                    </span>}
                                                     <div className="min-w-0">
-                                                        <p className="text-sm font-semibold leading-5 text-gray-900">{title}</p>
-                                                        <p className="text-xs leading-5 text-gray-600">{description}</p>
+                                                        <p className="text-sm font-medium leading-5 text-gray-900">{title}</p>
+                                                        <p className="mt-0.5 text-xs leading-[18px] text-gray-600">{description}</p>
                                                     </div>
                                                 </li>;
                                             })}
                                         </ul>
-                                    </Card>
+                                    </section>
                                 ))}
-                            </div>
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                    <p className="text-sm font-semibold text-gray-900">Atendimento exclusivo</p>
-                                    <p className="text-xs text-gray-600">Integrações e melhorias</p>
+                            </Card>
+                            <Card className="mt-3 flex flex-wrap items-center justify-between gap-3 !p-4 sm:!px-5">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+                                        <PanelIcon icon={Headset} iconSize={18} />
+                                    </span>
+                                    <div>
+                                        <p className="text-sm font-medium leading-5 text-gray-900">Atendimento exclusivo</p>
+                                        <p className="mt-0.5 text-xs leading-[18px] text-gray-600">Integrações e melhorias</p>
+                                    </div>
                                 </div>
                                 <SupportWhatsappBadge />
-                            </div>
+                            </Card>
                         </>
                     )}
                 </div>
