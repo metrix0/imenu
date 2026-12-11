@@ -122,17 +122,20 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
                                         onViewOrder(order);
                                     }
                                 }}
-                                className={`space-y-3 p-4 transition-colors ${onViewOrder ? "cursor-pointer hover:bg-gray-50" : ""}`}
+                                className={`px-4 py-3 transition-colors ${onViewOrder ? "cursor-pointer hover:bg-gray-50" : ""}`}
                             >
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0">
+                                        <p className="mb-1 text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary tabular-nums">
+                                            {fmtMoney(order.total_cents)}
+                                        </p>
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                                 #{order.display_id || order.id.slice(0, 4)}
                                             </span>
                                             {statusBadge(order)}
                                         </div>
-                                        <div className="mt-2 flex min-w-0 items-center gap-2">
+                                        <div className="mt-1 flex min-w-0 items-center gap-2">
                                             <p className="min-w-0 truncate text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
                                                 {order.customer_name}
                                             </p>
@@ -149,13 +152,6 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
                                     </div>
 
                                     {actionButtons(order)}
-                                </div>
-
-                                <div className="flex items-center justify-between border-t border-gray-100 panel-border-standard pt-3 text-sm panel-type-sm">
-                                    <span className="text-gray-500 panel-text-secondary">Valor</span>
-                                    <span className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                                        {fmtMoney(order.total_cents)}
-                                    </span>
                                 </div>
                             </div>
                         ))}
