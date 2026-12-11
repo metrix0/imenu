@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, isValidElement, useEffect, useRef, useState, type CSSProperties } from "react";
+import { ReactNode, isValidElement, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { icons } from "@/lib/utils/fontawesome";
@@ -13,6 +13,77 @@ let originalBodyOverflow = "";
 let originalHtmlOverflow = "";
 let originalBodyWidth = "";
 let originalModalScrollbarWidth = "";
+let activeOverscrollLocks = 0;
+let originalBodyOverscroll = "";
+let originalHtmlOverscroll = "";
+
+/** Shared, reference-counted scroll lock for centered dialogs and panel sheets. */
+export function acquireModalScrollLock(preventOverscroll = false): () => void {
+    if (activeScrollLocks === 0) {
+        const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+        originalBodyOverflow = document.body.style.overflow;
+        originalHtmlOverflow = document.documentElement.style.overflow;
+        originalBodyWidth = document.body.style.width;
+        originalModalScrollbarWidth = document.documentElement.style.getPropertyValue("--modal-scrollbar-width");
+        if (scrollbarWidth > 0) document.body.style.width = `calc(100% - ${scrollbarWidth}px)`;
+        document.documentElement.style.setProperty("--modal-scrollbar-width", `${scrollbarWidth}px`);
+        document.body.style.overflow = "hidden";
+        document.documentElement.style.overflow = "hidden";
+    }
+    activeScrollLocks += 1;
+
+    if (preventOverscroll) {
+        if (activeOverscrollLocks === 0) {
+            originalBodyOverscroll = document.body.style.overscrollBehavior;
+            originalHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+            document.body.style.overscrollBehavior = "none";
+            document.documentElement.style.overscrollBehavior = "none";
+        }
+        activeOverscrollLocks += 1;
+    }
+
+    let released = false;
+    return () => {
+        if (released) return;
+        released = true;
+        if (preventOverscroll && --activeOverscrollLocks === 0) {
+            document.body.style.overscrollBehavior = originalBodyOverscroll;
+            document.documentElement.style.overscrollBehavior = originalHtmlOverscroll;
+        }
+        if (--activeScrollLocks === 0) {
+            document.body.style.overflow = originalBodyOverflow;
+            document.documentElement.style.overflow = originalHtmlOverflow;
+            document.body.style.width = originalBodyWidth;
+            if (originalModalScrollbarWidth) {
+                document.documentElement.style.setProperty("--modal-scrollbar-width", originalModalScrollbarWidth);
+            } else {
+                document.documentElement.style.removeProperty("--modal-scrollbar-width");
+            }
+        }
+    };
+}
+
+/** Keep the last committed open content until the longest exit animation has finished. */
+export function useModalExitSnapshot<T>(open: boolean, value: T): T {
+    const lastOpen = useRef<{ value: T } | null>(null);
+    const [retaining, setRetaining] = useState(open);
+
+    useLayoutEffect(() => {
+        if (open) lastOpen.current = { value };
+    }, [open, value]);
+
+    useLayoutEffect(() => {
+        if (open) {
+            setRetaining(true);
+            return;
+        }
+        if (!lastOpen.current) return;
+        const timer = window.setTimeout(() => { lastOpen.current = null; setRetaining(false); }, 350);
+        return () => window.clearTimeout(timer);
+    }, [open]);
+
+    return open || !retaining || !lastOpen.current ? value : lastOpen.current.value;
+}
 
 export type ModalHeight = number | `${number}dvh`;
 
@@ -44,7 +115,9 @@ export default function Modal({
     const panel = usePanelAppearance();
     const [mounted, setMounted] = useState(open);
     const [active, setActive] = useState(false);
-    const scrollLocked = useRef(false);
+    const releaseScrollLock = useRef<(() => void) | null>(null);
+    const snapshot = useModalExitSnapshot(open, { children, className, bodyClassName, showCloseButton, fixedHeight, height });
+    if (panel) ({ children, className, bodyClassName, showCloseButton, fixedHeight, height } = snapshot);
     const requestedHeight = typeof height === "number" ? `${height}px` : height;
     const childUsesFixedPanelLayout =
         panel &&
@@ -54,45 +127,12 @@ export default function Modal({
     const useFixedHeight = fixedHeight || childUsesFixedPanelLayout;
 
     function lockPageScroll() {
-        if (scrollLocked.current) return;
-
-        if (activeScrollLocks === 0) {
-            const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-
-            originalBodyOverflow = document.body.style.overflow;
-            originalHtmlOverflow = document.documentElement.style.overflow;
-            originalBodyWidth = document.body.style.width;
-            originalModalScrollbarWidth = document.documentElement.style.getPropertyValue("--modal-scrollbar-width");
-
-            if (scrollbarWidth > 0) {
-                document.body.style.width = `calc(100% - ${scrollbarWidth}px)`;
-            }
-            document.documentElement.style.setProperty("--modal-scrollbar-width", `${scrollbarWidth}px`);
-
-            document.body.style.overflow = "hidden";
-            document.documentElement.style.overflow = "hidden";
-        }
-
-        activeScrollLocks += 1;
-        scrollLocked.current = true;
+        if (!releaseScrollLock.current) releaseScrollLock.current = acquireModalScrollLock();
     }
 
     function restorePageScroll() {
-        if (!scrollLocked.current) return;
-
-        activeScrollLocks = Math.max(0, activeScrollLocks - 1);
-        scrollLocked.current = false;
-
-        if (activeScrollLocks === 0) {
-            document.body.style.overflow = originalBodyOverflow;
-            document.documentElement.style.overflow = originalHtmlOverflow;
-            document.body.style.width = originalBodyWidth;
-            if (originalModalScrollbarWidth) {
-                document.documentElement.style.setProperty("--modal-scrollbar-width", originalModalScrollbarWidth);
-            } else {
-                document.documentElement.style.removeProperty("--modal-scrollbar-width");
-            }
-        }
+        releaseScrollLock.current?.();
+        releaseScrollLock.current = null;
     }
 
     useEffect(() => {
@@ -151,12 +191,13 @@ export default function Modal({
     const visible = keepMounted ? open : active;
 
     return createPortal(
-        <div inert={keepMounted && !open} aria-hidden={keepMounted && !open} className={`${keepMounted && !open ? "pointer-events-none" : ""} ${panel ? "panel-essencial panel-modal" : ""} fixed inset-0 z-50 isolate flex min-h-[100dvh] w-screen items-center justify-center overflow-y-auto p-3 sm:p-6 ${panel ? "" : "2xl:p-8"}`}>
+        <div aria-hidden={!open} className={`${keepMounted && !open ? "pointer-events-none" : ""} ${panel ? "panel-essencial panel-modal" : ""} fixed inset-0 z-50 isolate flex min-h-[100dvh] w-screen items-center justify-center overflow-y-auto p-3 sm:p-6 ${panel ? "" : "2xl:p-8"}`}>
             {/* Backdrop blur disabled: causes major scroll FPS drops in Chrome without GPU acceleration. */}
             <button
                 type="button"
                 aria-label="Fechar modal pelo fundo"
-                onClick={onClose}
+                onClick={open ? onClose : undefined}
+                tabIndex={open ? undefined : -1}
                 className={`fixed inset-0 min-h-[100dvh] w-screen ${
                     panel
                         ? "bg-[#1d1d1d]/40"
@@ -176,11 +217,12 @@ export default function Modal({
                           } as CSSProperties)
                         : { height }
                 }
-                aria-modal="true"
+                inert={!open}
+                aria-modal={open || undefined}
                 onClick={(event: { stopPropagation(): void }) =>
                     event.stopPropagation()
                 }
-                className={`relative flex w-full max-w-2xl flex-col overflow-y-auto transition-all duration-200 ${panel ? "bg-white" : "bg-[var(--im-menu-surface,#fff)]"} ${
+                className={`relative flex w-full max-w-2xl flex-col overflow-y-auto ${open ? "transition-all" : "transition-[transform,translate,scale,opacity]"} duration-200 ${panel ? "bg-white" : "bg-[var(--im-menu-surface,#fff)]"} ${
                     panel
                         ? "rounded-[10px] border panel-control-border border-[#e2e5e9] shadow-[0_20px_60px_#1d1d1d26] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1 max-h-[min(var(--modal-requested-height),calc(100dvh-24px))] sm:max-h-[min(var(--modal-requested-height),calc(100dvh-48px))]"
                         : "max-h-[92dvh] rounded-xl panel-radius-card shadow-2xl sm:max-h-[90dvh] sm:rounded-2xl 2xl:max-h-[88dvh]"

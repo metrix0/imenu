@@ -9,7 +9,7 @@ import {
     useAutoPopup,
 } from "@/components/common/AutoPopupProvider";
 import Button from "@/components/ui/Button";
-import Modal from "@/components/ui/Modal";
+import Modal, { useModalExitSnapshot } from "@/components/ui/Modal";
 import ShareMenuModal from "@/components/restaurant-owner/ShareMenuModal";
 import { supabase } from "@/lib/database/supabaseClient";
 import { Bell as LucideBell } from "lucide-react";
@@ -55,6 +55,7 @@ export default function ApplicationInstallPrompt() {
         string | null
     >(null);
 
+    const displayedMenuIdentifier = useModalExitSnapshot(Boolean(onboardingMenuIdentifier), onboardingMenuIdentifier);
     const onboardingPopup = useAutoPopup({
         id: `onboarding-welcome:${onboardingMenuIdentifier || "none"}`,
         priority: AUTO_POPUP_PRIORITY.onboarding,
@@ -159,11 +160,11 @@ export default function ApplicationInstallPrompt() {
 
     return (
         <>
-            {onboardingMenuIdentifier && (
+            {displayedMenuIdentifier && (
                 <ShareMenuModal
-                    isOpen={onboardingPopup.open}
+                    isOpen={Boolean(onboardingMenuIdentifier) && onboardingPopup.open}
                     onClose={closeOnboardingWelcome}
-                    restaurantId={onboardingMenuIdentifier}
+                    restaurantId={displayedMenuIdentifier}
                     variant="welcome"
                 />
             )}

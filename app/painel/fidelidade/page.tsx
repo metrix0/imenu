@@ -1,6 +1,7 @@
 "use client";
 
 import { PageHeader } from "@/components/ui/SaveStatus";
+import { useModalExitSnapshot } from "@/components/ui/Modal";
 import { useEffect, useState } from "react";
 import { useLoyaltyStore } from "@/lib/stores/restaurant-owner/loyaltyStore";
 import DataTable from "@/components/ui/DataTable";
@@ -56,6 +57,7 @@ const CUSTOMERS_PAGE_SIZE = 10;
 function LoyaltyCustomers({ restaurantId, goal }: { restaurantId: string; goal: number }) {
     const [rows, setRows] = useState<LoyaltyCustomer[]>([]);
     const [selected, setSelected] = useState<LoyaltyCustomer | null>(null);
+    const displayedCustomer = useModalExitSnapshot(Boolean(selected), selected);
     const [page, setPage] = useState(0);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -123,12 +125,12 @@ function LoyaltyCustomers({ restaurantId, goal }: { restaurantId: string; goal: 
                     )}
                 </>
             )}
-            {selected && (
+            {displayedCustomer && (
                 <CustomerDetailsModal
-                    key={selected.id}
-                    open
+                    key={displayedCustomer.id}
+                    open={Boolean(selected)}
                     restaurantId={restaurantId}
-                    selected={{ phone: selected.customer_phone, name: selected.name }}
+                    selected={{ phone: displayedCustomer.customer_phone, name: displayedCustomer.name }}
                     onClose={() => setSelected(null)}
                 />
             )}

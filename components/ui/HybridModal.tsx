@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import Modal from "./Modal";
+import Modal, { acquireModalScrollLock, useModalExitSnapshot } from "./Modal";
 import ModalCloseButton from "./ModalCloseButton";
 import { usePanelAppearance } from "./PanelAppearance";
 
@@ -30,6 +30,10 @@ export default function DraggableModal({
                                             ...props
                                        }: DraggableModalProps) {
     const panel = usePanelAppearance();
+    const snapshot = useModalExitSnapshot(open, { height, handle, dragRegionHeight, xPadding, contentClassName, children, props });
+    if (panel) ({ height, handle, dragRegionHeight, xPadding, contentClassName, children, props } = snapshot);
+    const retainedOpen = useModalExitSnapshot(open, open);
+    const scrollOpen = panel ? retainedOpen : open;
     const startY = useRef(0);
     const currentY = useRef(0);
     const closingRef = useRef(false);
@@ -43,10 +47,11 @@ export default function DraggableModal({
         pointerDrag.current = null;
         if (open) {
             closingRef.current = false;
-            requestAnimationFrame(() => {
+            const frame = requestAnimationFrame(() => {
                 setAnimating(true);
                 setTranslateY(0);
             });
+            return () => cancelAnimationFrame(frame);
         } else {
             closingRef.current = true;
             setAnimating(true);
@@ -169,7 +174,8 @@ export default function DraggableModal({
     }, []);
 
     useEffect(() => {
-        if (!open || isDesktop) return;
+        if (!scrollOpen || isDesktop) return;
+        if (panel) return acquireModalScrollLock(true);
 
         const body = document.body;
         const html = document.documentElement;
@@ -186,7 +192,7 @@ export default function DraggableModal({
             body.style.overscrollBehavior = previousBodyOverscroll;
             html.style.overscrollBehavior = previousHtmlOverscroll;
         };
-    }, [open, isDesktop]);
+    }, [scrollOpen, isDesktop, panel]);
 
     return (
         <>{isDesktop ?
@@ -205,6 +211,7 @@ export default function DraggableModal({
                 overscrollBehavior: "none",
             }}
             onClick={backdropClose}
+            inert={!open}
         >
             <div
                 {...props}

@@ -8,7 +8,7 @@ import Badge from "@/components/ui/Badge";
 import { PanelIcon, iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
 import { faLock as faBadgeLock } from "@fortawesome/free-solid-svg-icons";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
-import Modal from "@/components/ui/Modal";
+import Modal, { useModalExitSnapshot } from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Input from "@/components/ui/Input";
 import Tooltip from "@/components/ui/Tooltip";
@@ -132,6 +132,7 @@ function thisMonth() {
 
 export function NfceUpgradeButton({ restaurant, onPaid, row = false, compact = false, iconOnly = false }: { restaurant: string; onPaid: () => void | Promise<void>; row?: boolean; compact?: boolean; iconOnly?: boolean }) {
     const [open, setOpen] = useState(false);
+    const offerPresent = useModalExitSnapshot(open, open);
 
     return <>
         {iconOnly ? (
@@ -162,7 +163,7 @@ export function NfceUpgradeButton({ restaurant, onPaid, row = false, compact = f
                 </Button>
             </Tooltip>
         )}
-        {open && <IaPlusSalesModal open onClose={() => setOpen(false)} restaurantId={restaurant}
+        {offerPresent && <IaPlusSalesModal open={open} onClose={() => setOpen(false)} restaurantId={restaurant}
             contextFeature="nfce"
             contextMessage="Com o iMenu Plus, emita NFC-e e baixe os XMLs das suas notas fiscais por período."
             onPaid={() => { setOpen(false); return onPaid(); }} />}
@@ -171,6 +172,7 @@ export function NfceUpgradeButton({ restaurant, onPaid, row = false, compact = f
 
 export function NfceHistoryButton({ restaurant, history, onPaid }: { restaurant: string; history: HistoryView; onPaid: () => void | Promise<void> }) {
     const [open, setOpen] = useState(false);
+    const offerPresent = useModalExitSnapshot(open, open);
     const [receipt, setReceipt] = useState<string | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [removed, setRemoved] = useState(false);
@@ -242,7 +244,7 @@ export function NfceHistoryButton({ restaurant, history, onPaid }: { restaurant:
             </Button>
         </Tooltip>
         {showPlusOffer ? (
-            open && <IaPlusSalesModal open onClose={() => setOpen(false)} restaurantId={restaurant}
+            offerPresent && <IaPlusSalesModal open={open} onClose={() => setOpen(false)} restaurantId={restaurant}
                 contextFeature="nfce"
                 contextMessage="Com o iMenu Plus, emita NFC-e e baixe os XMLs das suas notas fiscais por período."
                 onPaid={() => { setOpen(false); return onPaid(); }} />

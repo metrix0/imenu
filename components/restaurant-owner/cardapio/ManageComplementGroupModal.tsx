@@ -5,7 +5,7 @@ import Input from "@/components/ui/Input";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
-import Modal from "@/components/ui/Modal";
+import Modal, { useModalExitSnapshot } from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Toast from "@/components/ui/Toast";
 import Tooltip from "@/components/ui/Tooltip";
@@ -159,7 +159,8 @@ export default function ManageComplementGroupModal({
     onClose,
     onGroupChange,
 }: ManageComplementGroupModalProps) {
-    const [draft, setDraft] = useState<SharedComplementGroup | null>(null);
+    const [currentDraft, setDraft] = useState<SharedComplementGroup | null>(null);
+    const draft = useModalExitSnapshot(open, currentDraft);
     const [isSaving, setIsSaving] = useState(false);
     const [allowDragId, setAllowDragId] = useState<string | null>(null);
     const [draggedOptionId, setDraggedOptionId] = useState<string | null>(null);
