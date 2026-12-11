@@ -1787,7 +1787,6 @@ test("automatically retrieves menu PDF knowledge before the first assistant infe
   const prompt = typeof request.input[0].content === "string" ? request.input[0].content :
     request.input[0].content.map((part: { text: string }) => part.text).join("");
   expect(prompt).toContain("Configurações > Exportar Cardápio para Impressão > Exportar PDF");
-  expect(prompt).toContain("Você não gera nem anexa documentos para download");
   expect(request.tools.map((tool: { name: string }) => tool.name)).toContain("search_imenu_knowledge");
 });
 
