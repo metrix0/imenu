@@ -2,7 +2,7 @@ import { GET } from "./route";
 import { query } from "@/lib/database/sql";
 import { sendNtfyNotification } from "@/lib/services/ntfy";
 import { alarmUnnotifiedPayoutFailures, notifyPayoutProblem } from "@/lib/services/payoutNotifications";
-import { createPayoutPlan, getAsaasBalance, sendPayouts } from "@/lib/services/payouts";
+import { createPayoutPlan, getAsaasBalance, sendPayouts, withPayoutReservation } from "@/lib/services/payouts";
 import { transferMercadoPagoToAsaas } from "@/lib/services/mercadoPagoPayout";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
@@ -19,6 +19,7 @@ jest.mock("@/lib/services/payouts", () => ({
     PayoutValidationError: class extends Error {},
     reconcileProcessingPayouts: jest.fn(),
     sendPayouts: jest.fn(),
+    withPayoutReservation: jest.fn(),
 }));
 jest.mock("@/lib/services/mercadoPagoPayout", () => ({
     transferMercadoPagoToAsaas: jest.fn(),
@@ -68,6 +69,7 @@ beforeEach(() => {
         }
         return { rows: [], rowCount: 1 };
     });
+    (withPayoutReservation as jest.Mock).mockImplementation(async (_row, _cutoff, reserve) => reserve({ query }));
     (getAsaasBalance as jest.Mock).mockResolvedValue(100000);
     (transferMercadoPagoToAsaas as jest.Mock).mockResolvedValue(null);
     (sendPayouts as jest.Mock).mockResolvedValue({
@@ -189,6 +191,19 @@ test("alarms for overdue payouts with orders even on a day with no new payouts",
         incidentKey: "payout:overdue:run-1",
         message: expect.stringContaining("15/11/2026 · Melkis Monte Mor"),
     }));
+    expect(notifyPayoutProblem).not.toHaveBeenCalled();
+    expect(sendPayouts).not.toHaveBeenCalled();
+});
+
+test("does not create a failed payout when another request already reserved its orders", async () => {
+    (createPayoutPlan as jest.Mock).mockResolvedValue({
+        payables: [missing], sendable: [], validationErrors: [],
+        grossCents: 0, payzuFeeCents: 0, discountCents: 0, totalNetCents: 0,
+    });
+    (withPayoutReservation as jest.Mock).mockResolvedValueOnce(null);
+    const response = await GET(request());
+    expect(await response.json()).toMatchObject({ success: false, blocked: true, failedCount: 0 });
+    expect(query).not.toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.payouts"), expect.anything());
     expect(notifyPayoutProblem).not.toHaveBeenCalled();
     expect(sendPayouts).not.toHaveBeenCalled();
 });
