@@ -184,21 +184,21 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
 
     return (
         <>
-            <div className="mt-6 flex min-w-0 flex-col gap-3 sm:flex-row">
-                <div className="min-w-0 flex-1">
+            <div className={`${label === "delivery" ? "mt-6" : ""} grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] gap-2 sm:flex sm:gap-3`}>
+                <div className="col-span-3 min-w-0 flex-1">
                     <Input value={url} readOnly aria-label={`Link do cardápio ${label}`} className="min-w-0" />
                 </div>
-                <Button variant="secondary" size="field" onClick={() => void onCopy()} className="shrink-0" leftIcon={<PanelIcon icon={LucideCopy} />}>
+                <Button variant="secondary" size="field" onClick={() => void onCopy()} className="shrink-0 whitespace-nowrap px-2 sm:px-[14px]" leftIcon={<PanelIcon icon={LucideCopy} />}>
 
                     Copiar link
                 </Button>
-                <Button variant="secondary" size="field" onClick={() => window.open(url, "_blank", "noopener,noreferrer")} className="shrink-0">
-                    Abrir cardápio
+                <Button variant="secondary" size="field" onClick={() => window.open(url, "_blank", "noopener,noreferrer")} aria-label="Abrir cardápio" className="shrink-0 whitespace-nowrap px-2 sm:px-[14px]">
+                    <span className="max-[374px]:hidden">Abrir cardápio</span><span className="hidden max-[374px]:inline">Abrir</span>
                 </Button>
-                <Button variant="secondary" size="field" aria-expanded={showQr} aria-controls={qrId}
-                    onClick={() => setShowQr((current) => !current)} className="shrink-0" leftIcon={<PanelIcon icon={LucideQrCode} />}>
+                <Button variant="secondary" size="field" aria-label="QR Code" aria-expanded={showQr} aria-controls={qrId}
+                    onClick={() => setShowQr((current) => !current)} className="shrink-0 whitespace-nowrap px-2 sm:px-[14px]" leftIcon={<PanelIcon icon={LucideQrCode} />}>
 
-                    QR Code
+                    <span className="sm:hidden">QR</span><span className="hidden sm:inline">QR Code</span>
                 </Button>
             </div>
             <div id={qrId} hidden={!showQr}>
@@ -378,6 +378,7 @@ export default function ConfiguracoesPage() {
     const [isSavingWhatsappConfirmation, setIsSavingWhatsappConfirmation] =
         useState(false);
     const [isSavingVitrine, setIsSavingVitrine] = useState(false);
+    const [vitrineDetailsOpen, setVitrineDetailsOpen] = useState(false);
     const [confirmAutoAcceptOpen, setConfirmAutoAcceptOpen] = useState(false);
     const [isSavingSmallCityMode, setIsSavingSmallCityMode] = useState(false);
     const [confirmSmallCityModeOpen, setConfirmSmallCityModeOpen] = useState(false);
@@ -1014,7 +1015,11 @@ export default function ConfiguracoesPage() {
                                 description="Crie um cardápio separado dos demais, exclusivo para visualização. Seus clientes podem consultar produtos e preços, mas não realizar pedidos."
                                 checked={restaurant.vitrine_enabled === true}
                                 disabled={isSavingVitrine}
-                                onChange={enabled => void saveVitrineMode(enabled)}
+                                onChange={enabled => {
+                                    if (enabled) setVitrineDetailsOpen(true);
+                                    void saveVitrineMode(enabled);
+                                }}
+                                collapse={{ open: Boolean(restaurant.vitrine_enabled && vitrineUrl && vitrineDetailsOpen), onOpenChange: setVitrineDetailsOpen, disabled: !restaurant.vitrine_enabled || !vitrineUrl }}
                                 footer={<SaveStatus status={saveErrors.vitrine ? "error" : isSavingVitrine ? "saving" : "saved"} />}
                             >
                                 {restaurant.vitrine_enabled && vitrineUrl && (
