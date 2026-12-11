@@ -154,3 +154,31 @@ test("does not start WhatsApp automation while paused", async () => {
     expect(getWhatsAppAiReply).not.toHaveBeenCalled();
     expect(sendWahaText).not.toHaveBeenCalled();
 });
+
+test.each([
+    "Olá! Sou o atendimento automático da loja.",
+    "Resposta automática: obrigado por entrar em contato.",
+    "No momento estamos fechados. Retornaremos assim que voltarmos.",
+    "Seja muito bem-vindo! Faça seu pedido https://example.com/menu",
+])("ignores automated text before CRM, AI or traditional flows: %s", async (body) => {
+    await processIncomingWhatsAppMessage({ ...input, body });
+    expect(getCrmReply).not.toHaveBeenCalled();
+    expect(getWhatsAppAiReply).not.toHaveBeenCalled();
+    expect(sendWahaText).not.toHaveBeenCalled();
+    expect(sendWahaList).not.toHaveBeenCalled();
+    expect(startWahaTyping).not.toHaveBeenCalled();
+});
+
+test("silent AI loop stop never sends a fallback or menu", async () => {
+    (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ skipReply: true });
+    await processIncomingWhatsAppMessage(input);
+    expect(sendWahaText).not.toHaveBeenCalled();
+    expect(sendWahaList).not.toHaveBeenCalled();
+    expect(stopWahaTyping).toHaveBeenCalled();
+});
+
+test("an ordinary opening-hours question still reaches the AI", async () => {
+    (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ text: "Abrimos às 9h." });
+    await processIncomingWhatsAppMessage({ ...input, body: "Qual o horário de atendimento?" });
+    expect(sendWahaText).toHaveBeenCalledWith("session", "chat", "Abrimos às 9h.");
+});

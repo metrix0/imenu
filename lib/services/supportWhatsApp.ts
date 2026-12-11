@@ -1,3 +1,4 @@
+import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { isSupportContactExcluded, SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
 import { query, withAdvisoryLock } from "@/lib/database/sql";
 import { recordDevAlert, resolveDevIncident } from "@/lib/dev/health";
@@ -712,52 +713,7 @@ function shouldIgnoreAutomatedSupportMessage(input: {
     originalBody: string;
     messageBody: string;
 }): boolean {
-    const textValue = normalize(input.originalBody);
-    const rawText = input.originalBody.toLowerCase();
-
-    if (
-        textValue.includes("sou o atendimento automatico") ||
-        textValue.includes("resposta automatica")
-    ) {
-        return true;
-    }
-
-    const isAwayMessage =
-        textValue.includes("no momento estamos fechados") ||
-        textValue.includes("no momento nao estamos por aqui") ||
-        textValue.includes("fora do horario") ||
-        textValue.includes("fora do nosso horario");
-    const promisesLaterReply =
-        textValue.includes("responderemos") ||
-        textValue.includes("retornaremos") ||
-        textValue.includes("assim que voltarmos") ||
-        textValue.includes("assim que estivermos online") ||
-        textValue.includes("horario de atendimento");
-
-    if (isAwayMessage && promisesLaterReply) {
-        return true;
-    }
-
-    const isWelcomeMessage =
-        textValue.includes("seja bem vindo") ||
-        textValue.includes("seja muito bem vindo");
-    const hasOrderCallToAction = [
-        "peca online",
-        "faca seu pedido",
-        "pedido online",
-        "segue nosso cardapio",
-        "segue o nosso cardapio",
-        "confira nosso cardapio",
-    ].some((term) => textValue.includes(term));
-    const hasLink =
-        rawText.includes("http://") ||
-        rawText.includes("https://") ||
-        rawText.includes("www.") ||
-        rawText.includes("imenuapp.com.br");
-
-    if (isWelcomeMessage && hasOrderCallToAction && hasLink) {
-        return true;
-    }
+    if (isAutomatedWhatsAppText(input.originalBody)) return true;
 
     if (
         !input.originalBody &&

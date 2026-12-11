@@ -1,6 +1,6 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import sharp from "sharp";
-import { findWahaSentTextSince, requestWahaPairingCode, sendWahaImage } from "./wahaClient";
+import { findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage } from "./wahaClient";
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
 const originalFetch = global.fetch;
 beforeEach(() => { (isSupportContactExcluded as jest.Mock).mockResolvedValue(false); });
@@ -105,4 +105,20 @@ test("blocked WAHA recipient never receives text, list or image", async () => {
   await expect(sendWahaList("imenu-support", "5511988576886@c.us", [{ title: "Opção", rowId: "one" }])).rejects.toThrow("excluído");
   await expect(sendWahaImage("imenu-blast", "99389989204047@lid", "https://storage.test/blocked.png", "Teste")).rejects.toThrow("excluído");
   expect(calls).not.toHaveBeenCalled();
+});
+
+test("loop activity can include non-text messages without changing default history or counting current input twice", async () => {
+  process.env.WAHA_API_URL = "http://waha.test";
+  process.env.WAHA_API_KEY = "test-only";
+  const timestamp = Math.floor(Date.now() / 1000);
+  const messages = [
+    { id: "current", timestamp, fromMe: false, body: "Oi" },
+    { id: "media", timestamp: timestamp - 1, fromMe: true, hasMedia: true },
+    { id: "text", timestamp: timestamp - 2, fromMe: false, body: " Olá " },
+  ];
+  global.fetch = jest.fn().mockImplementation(async () => new Response(JSON.stringify(messages), { status: 200 }));
+  expect(await getWahaRecentTextHistory("session", "123@lid", "current", 30, 3000))
+    .toEqual([expect.objectContaining({ id: "text", body: "Olá" })]);
+  expect(await getWahaRecentTextHistory("session", "123@lid", "current", 30, 3000, true))
+    .toEqual([expect.objectContaining({ id: "text", body: "Olá" }), expect.objectContaining({ id: "media", body: "" })]);
 });

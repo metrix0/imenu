@@ -1,3 +1,4 @@
+import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { handleOrderNotificationReply } from "@/lib/services/whatsappNotification";
 import { getCrmReply } from "@/lib/services/crmAutomations";
 import { query, withAdvisoryLock, withTransaction } from "@/lib/database/sql";
@@ -892,6 +893,10 @@ async function processIncomingWhatsAppMessageUnlocked({
 }): Promise<void> {
     const paused = await query("SELECT id FROM restaurants WHERE id = $1 AND paused_at IS NOT NULL", [restaurantId]);
     if (paused.rows.length) return;
+    if (isAutomatedWhatsAppText(body)) {
+        console.info("[WHATSAPP_AUTOMATION] inbound_automated_message_ignored", { restaurantId });
+        return;
+    }
     const phone = await resolveWahaChatPhone(sessionName, chatId);
     if (phone === "5519997235394" || phone === "19997235394") return;
 
@@ -1011,6 +1016,10 @@ async function processIncomingWhatsAppMessageUnlocked({
             orderingOnly: checkoutOnly,
         });
         if (aiReply) {
+            if (aiReply.skipReply) {
+                console.info("[WHATSAPP_AUTOMATION] ai_loop_no_reply", { restaurantId });
+                return;
+            }
             // The owner may have taken over while the model was answering.
             if (!(await canBotRespond(restaurantId, chatId))) return;
             if (aiReply.flow) {
