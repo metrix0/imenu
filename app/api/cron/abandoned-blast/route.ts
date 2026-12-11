@@ -46,7 +46,7 @@ export async function GET(request: Request) {
         }
         const { plans, eligible, recipients, sendable } = await getRecoveryPlan(day);
         if (!recipients.length) {
-            return NextResponse.json({ day, eligible, queued: 0, feedbackQueued, feedbackError });
+            return NextResponse.json({ day, eligible, queued: 0, feedbackQueued, feedbackError }, { status: feedbackError ? 503 : 200 });
         }
 
         const campaigns: Array<{ kind: string; id: string }> = [];
@@ -73,7 +73,7 @@ export async function GET(request: Request) {
             skipped: recipients.length - sendable.length,
             feedbackQueued,
             feedbackError,
-        }, { headers: { "Cache-Control": "no-store" } });
+        }, { status: feedbackError ? 503 : 200, headers: { "Cache-Control": "no-store" } });
     } catch (error) {
         console.error("[ABANDONED_BLAST] Failed:", error);
         return NextResponse.json({ error: "Falha ao preparar envio automático." }, { status: 500 });

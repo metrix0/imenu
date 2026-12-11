@@ -280,3 +280,21 @@ test("outside 19h São Paulo does not schedule messages", async () => {
     expect(mockQuery).not.toHaveBeenCalled();
     expect(mockBlast).not.toHaveBeenCalled();
 });
+
+test("a skipped recent contact can re-enter the feedback queue before expiry", async () => {
+    mockQuery.mockImplementation(async (sql: string) => {
+        if (sql.includes("WITH first_month AS")) {
+            expect(sql).toContain("::date BETWEEN");
+            expect(sql).toContain("::date + 1 AND");
+            expect(sql).toContain("::date + 7");
+            return { rows: [{ account_id: "eligible", restaurant_name: "Loja", owner_phone: phone }] };
+        }
+        if (sql.includes("SELECT DISTINCT recipient.phone")) {
+            expect(sql).toContain("recipient.status NOT IN ('failed','skipped_recent','pending','processing')");
+            expect(sql).toContain("outbound.status IN ('sending','sent')");
+        }
+        return { rows: [] };
+    });
+    expect(await (await GET(request())).json()).toMatchObject({ feedbackQueued: 1 });
+    expect(mockBlast).toHaveBeenCalledWith(expect.objectContaining({ skipRecent: false, dailyLimit: null }));
+});

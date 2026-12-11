@@ -7,7 +7,7 @@ import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES } from "@/lib/addons/products";
 
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn().mockResolvedValue(false) }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
-jest.mock("@/lib/services/wahaClient", () => ({ sendWahaText: jest.fn(), checkWahaPhoneExists: jest.fn() }));
+jest.mock("@/lib/services/wahaClient", () => ({ isWahaHttpErrorStatus: (error: { status?: number }, status: number) => error.status === status, sendWahaText: jest.fn(), checkWahaPhoneExists: jest.fn() }));
 
 const makeRequest = (authorized = true) =>
     new Request("https://example.com/api/cron/addon-expiry-whatsapp", {
@@ -174,7 +174,7 @@ it("warns on pending renewals on the final grace day using the existing renewal 
     expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 1 });
     expect(sendWahaText).toHaveBeenCalledWith("support-session", "5511912345678@c.us", CARD_RENEWAL_PENDING_MESSAGE);
     expect(CARD_RENEWAL_PENDING_MESSAGE).toContain("à meia-noite");
-    expect(query).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (dedupe_key) DO NOTHING"), [
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("whatsapp_outbound_messages.status='failed'"), [
         "support:addon-renewal-failure:restaurant-1:addon-1:2026-11-14", "restaurant-1", "5511912345678@c.us",
     ]);
 });
@@ -226,4 +226,20 @@ it("still sends the correct reminder without badges when usage cannot be measure
         expect(await (await GET(makeRequest())).json()).toMatchObject({ sent: 1 });
         expect((sendWahaText as jest.Mock).mock.calls[0][2]).not.toContain("EM USO");
     } finally { log.mockRestore(); }
+});
+
+it("recovers a transient recipient lookup before dispatching once", async () => {
+    mockDatabase([{ ...baseRow, reminder_kind: "pix" }]);
+    (checkWahaPhoneExists as jest.Mock).mockRejectedValueOnce(new Error("temporary outage"));
+    expect((await GET(makeRequest())).status).toBe(200);
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+});
+
+it("reports an ambiguous dispatch failure without repeating the send", async () => {
+    mockDatabase([], true, [failedRenewal]);
+    (sendWahaText as jest.Mock).mockRejectedValueOnce(new Error("timeout"));
+    expect((await GET(makeRequest())).status).toBe(503);
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("jsonb_build_object('retryable'"),
+        [expect.any(String), "timeout", false]);
 });

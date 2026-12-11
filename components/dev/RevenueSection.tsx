@@ -16,6 +16,17 @@ const notificationStatuses = {
     failed: { label: "Falha", variant: "danger" },
 } as const;
 
+type Notice = { status: string | null; at: string | null };
+function noticeText(notice: Notice) {
+    const labels: Record<string, string> = {
+        sent: "Enviada", sending: "Enviando", failed: "Falha", scheduled: "Agendada",
+        processing: "Em andamento", skipped_recent: "Ignorada por contato recente",
+        skipped_reactivated: "Ignorada", paused: "Pausada", cancelled: "Cancelada",
+    };
+    const status = notice.status ? labels[notice.status] || "Ignorada" : "Sem registro";
+    return notice.at ? status + " · " + formatDateTime(notice.at) : status;
+}
+
 type Purchase = {
     id: string;
     restaurantId: string;
@@ -29,6 +40,10 @@ type Purchase = {
     origin: string | null;
     isRenewal: boolean;
     isCancellation: boolean;
+    expiry: Notice;
+    feedback: Notice;
+    renewal: Notice;
+    expectsRenewalNotice: boolean;
     churnNotificationSent: boolean;
     feedbackNotificationSent: boolean;
     notificationStatus: keyof typeof notificationStatuses | null;
@@ -143,10 +158,11 @@ export default function RevenueSection() {
                         { key: "provider", label: "Provedor", className: "whitespace-nowrap", render: row => providerLabel(row.provider) },
                         { key: "notificationStatus", label: "Notificação", className: "whitespace-nowrap", render: row => {
                             if (row.isCancellation) {
-                                const complete = row.feedbackNotificationSent && row.churnNotificationSent;
+                                const complete = row.feedbackNotificationSent && (row.expectsRenewalNotice ? row.renewal.status === "sent" : row.churnNotificationSent);
                                 return <BlastSummaryBadge complete={complete} details={<>
-                                    <div>7d: {row.feedbackNotificationSent ? "Enviada" : "Não enviada"}</div>
-                                    <div>D-1: {row.churnNotificationSent ? "Enviada" : "Não enviada"}</div>
+                                    <div>7d: {noticeText(row.feedback)}</div>
+                                    {(!row.expectsRenewalNotice || row.expiry.status) && <div>D-1: {noticeText(row.expiry)}</div>}
+                                    {row.expectsRenewalNotice && <div>Falha na renovação: {noticeText(row.renewal)}</div>}
                                 </>} />;
                             }
                             if (row.isRenewal) return "—";

@@ -24,6 +24,7 @@ export async function GET(request: Request) {
             ...blasts.value,
             followups: followup.status === "fulfilled" ? followup.value : 0,
         }, {
+            status: blasts.value.failed > 0 ? 503 : 200,
             headers: { "Cache-Control": "no-store" },
         });
     } catch (error) {
