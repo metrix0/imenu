@@ -3,19 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
-    ArrowLeft, ArrowRight, Bot, CalendarClock, FileText, Moon, PackageCheck,
-    Settings, ShoppingCart, Sparkles, TrendingUp, UserRoundCheck,
+    ArrowLeft, ArrowRight, CalendarClock, Eraser, PackageCheck,
+    ShoppingCart, TrendingUp, UserRoundCheck,
 } from "lucide-react";
 
 import { SupportWhatsappBadge } from "@/components/common/SupportButton";
-import Badge from "@/components/ui/Badge";
+import Card from "@/components/ui/Card";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import MenuAppearanceControls from "@/components/restaurant-owner/loja/MenuAppearanceControls";
 import Button from "@/components/ui/Button";
 import ListLoader from "@/components/ui/ListLoader";
 import ModalFlowStep from "@/components/ui/ModalFlowStep";
 import SaveStatus from "@/components/ui/SaveStatus";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
-import { IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
-import { nfceRequest } from "@/components/restaurant-owner/pedidos/NfceHistory";
+import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
+import { DEFAULT_MENU_BRAND_COLOR, normalizeMenuBrandColor } from "@/lib/menu/brandColor";
 import { crmRequest } from "@/lib/api/crm";
 import { supabase } from "@/lib/database/supabaseClient";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
@@ -23,11 +25,11 @@ import { AUTOMATION_KINDS, AUTOMATION_LABELS, type AutomationKind, type Automati
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 
 const CHECKOUT_STEPS = [
-    { title: "Obrigado pela compra!", description: "Seu iMenu Plus está ativo! Ative os recursos automaticamente." },
+    { title: "Obrigado pela compra!", description: "Seu iMenu Plus está ativo! Configure seus novos recursos em poucos passos." },
     { title: "Marketing WhatsApp", description: "Escolha quais mensagens enviar automaticamente." },
     { title: "Robô WhatsApp", description: "Escolha como o robô pode ajudar no atendimento aos seus clientes." },
-    { title: "Seu cardápio", description: "Personalize o visual e as recomendações do seu cardápio." },
-    { title: "Explore seu iMenu Plus", description: "Você pode fazer os demais ajustes nas páginas do painel a qualquer momento." },
+    { title: "Personalize seu cardápio", description: "Escolha o visual e as recomendações do seu cardápio." },
+    { title: "Explore seu iMenu Plus", description: "Isso é só o começo! Explore mais recursos no seu painel." },
 ] as const;
 const FINAL_STEP = CHECKOUT_STEPS.length - 1;
 
@@ -38,41 +40,38 @@ const SETTINGS = [
     { key: "aiEnabled", title: IA_PLUS_WHATSAPP_ORDERING.title, description: IA_PLUS_WHATSAPP_ORDERING.description, icon: IA_PLUS_WHATSAPP_ORDERING.icon, step: 2 },
     { key: "orderNotificationsEnabled", title: "Atualizações de pedidos", description: "Avise quando o pedido estiver pronto ou sair para entrega.", icon: PackageCheck, step: 2 },
     { key: "upsell", title: "Upsell Automático", description: "Sugira itens complementares no carrinho.", icon: TrendingUp, step: 3 },
-    { key: "darkMenu", title: "Cardápio com Tema Escuro", description: "Mostre o cardápio com o visual escuro para seus clientes.", icon: Moon, step: 3 },
-    { key: "nfce", title: "Notas Fiscais", description: "Emita notas fiscais dos pedidos automaticamente, sem limites.", icon: FileText, step: 3 },
+    { key: "watermark", title: "Remover marca d’água", description: "Remova a assinatura do iMenu no rodapé do cardápio.", icon: Eraser, step: 3 },
 ] as const;
 
-const PANEL_SECTIONS = [
-    { title: "Marketing WhatsApp", description: "Mensagens, ofertas e limites de envio", icon: CalendarClock },
-    { title: "Robô WhatsApp", description: "Conexão e mensagens do robô", icon: Bot },
-    { title: "Cardápio", description: "Fotos, vídeos e recomendações", icon: ShoppingCart },
-    { title: "Configurações", description: "Tema e download do cardápio em PDF", icon: Settings },
-    { title: "Assistente IA", description: "Converse sobre a sua loja", icon: Sparkles },
-    { title: "Vendas IA", description: "Acompanhe as análises de vendas", icon: TrendingUp },
+const EXPLORE_FEATURES = [
+    { id: "assistant", title: "Assistente IA", description: "Crie imagens e melhore seu cardápio com IA." },
+    { id: "sales", title: "Vendas IA", description: "Descubra oportunidades para vender mais." },
+    { id: "menu_media", title: "Fotos e vídeos", description: "Adicione até três mídias por produto." },
+    { id: "nfce", title: "Notas fiscais", description: "Configure a emissão automática de NFC-e." },
+    { id: "menu_pdf", title: "Cardápio em PDF", description: "Baixe, imprima e compartilhe seu cardápio." },
+    { id: "orders_export", title: "Planilha de pedidos", description: "Exporte seus pedidos pelo Analytics." },
 ] as const;
+const PLUS_FEATURES = [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES];
 
 type SettingKey = typeof SETTINGS[number]["key"];
-type Values = Record<SettingKey, boolean>;
+type Values = Record<SettingKey, boolean> & { darkMenu: boolean; brandColor: string };
+const SAVE_KEYS = [...SETTINGS.map(({ key }) => key), "darkMenu", "brandColor"] as const;
 type MarketingReview = {
     choices: Pick<Values, AutomationKind>;
     unconfigured: AutomationKind[];
 };
-type FiscalSetup = { available: boolean; enabled: boolean; configured: boolean };
-type FiscalSettings = { available: boolean; environment: number | null; issuer: { data: Record<string, unknown>; next_number: number } | null };
-type Setup = { values: Values; connected: boolean; marketingReview: MarketingReview | null; fiscal: FiscalSetup };
+type Setup = { values: Values; connected: boolean; marketingReview: MarketingReview | null };
 
 function isMarketingSetting(key: SettingKey): key is AutomationKind {
     return AUTOMATION_KINDS.some((kind) => kind === key);
 }
 
 async function loadSetup(id: string): Promise<Setup> {
-    const [marketing, whatsapp, upsell, restaurant, fiscal] = await Promise.all([
+    const [marketing, whatsapp, upsell, restaurant] = await Promise.all([
         crmRequest("/api/automations", id) as Promise<{ plus: boolean; settings: AutomationSettings; configuredKinds: AutomationKind[]; connected: boolean }>,
         crmRequest("/api/whatsapp/settings", id) as Promise<{ plus: boolean; aiEnabled: boolean; orderNotificationsEnabled: boolean }>,
         supabase.from("automatic_upsell").select("enabled").eq("restaurant_id", id).maybeSingle(),
-        supabase.from("restaurants").select("dark_menu_enabled").eq("id", id).single(),
-        nfceRequest(id, { action: "list" }).then(async response => await response.json() as FiscalSetup)
-            .catch((): FiscalSetup => ({ available: false, enabled: false, configured: false })),
+        supabase.from("restaurants").select("dark_menu_enabled,menu_brand_color,menu_watermark_disabled").eq("id", id).single(),
     ]);
     if (!marketing.plus || !whatsapp.plus) throw new Error("Os ajustes rápidos estão disponíveis com o iMenu Plus ativo.");
     if (upsell.error || restaurant.error) throw new Error("Não foi possível carregar as configurações do cardápio.");
@@ -81,7 +80,6 @@ async function loadSetup(id: string): Promise<Setup> {
     const suggested = (kind: AutomationKind) => unconfigured.includes(kind) || marketing.settings[kind].enabled;
     return {
         connected: marketing.connected,
-        fiscal,
         marketingReview: unconfigured.length ? {
             choices: { habit: suggested("habit"), reactivation: suggested("reactivation"), cart: suggested("cart") },
             unconfigured,
@@ -94,25 +92,26 @@ async function loadSetup(id: string): Promise<Setup> {
             orderNotificationsEnabled: whatsapp.orderNotificationsEnabled,
             upsell: upsell.data?.enabled === true,
             darkMenu: restaurant.data.dark_menu_enabled === true,
-            nfce: fiscal.available && fiscal.enabled === true,
+            watermark: restaurant.data.menu_watermark_disabled === true,
+            brandColor: normalizeMenuBrandColor(restaurant.data.menu_brand_color) ?? DEFAULT_MENU_BRAND_COLOR,
         },
     };
 }
 
-async function saveSetting(id: string, key: SettingKey, enabled: boolean) {
-    if (key === "nfce") {
-        const current = await nfceRequest(id, { action: "settings" }).then(async response => await response.json() as FiscalSettings);
-        if (!current.available || !current.environment) throw new Error("A emissão fiscal está indisponível neste ambiente.");
-        const form = new FormData();
-        form.set("settings", JSON.stringify({
-            ...(current.issuer?.data ?? {}),
-            series: current.issuer?.data?.series ?? 1,
-            nextNumber: current.issuer?.next_number ?? 1,
-            enabled,
-        }));
-        await nfceRequest(id, { action: "settings" }, { method: "POST", body: form });
+async function saveSetting(id: string, key: keyof Values, value: Values[keyof Values]) {
+    if (key === "brandColor") {
+        const response = await qrTableAuthenticatedFetch("/api/menu/brand-color", {
+            method: "PATCH",
+            body: JSON.stringify({ restaurantId: id, color: normalizeMenuBrandColor(value) }),
+        });
+        if (!response.ok) throw new Error("Não foi possível salvar a cor do cardápio.");
+        const result = await response.json();
+        if ((normalizeMenuBrandColor(result.color) ?? DEFAULT_MENU_BRAND_COLOR) !== value) {
+            throw new Error("Não foi possível confirmar a cor salva.");
+        }
         return;
     }
+    const enabled = value === true;
     if (key === "upsell") {
         const { error } = await supabase.from("automatic_upsell").upsert(
             { restaurant_id: id, enabled },
@@ -121,12 +120,14 @@ async function saveSetting(id: string, key: SettingKey, enabled: boolean) {
         if (error) throw new Error("Não foi possível salvar o Upsell Automático.");
         return;
     }
-    if (key === "darkMenu") {
-        const response = await qrTableAuthenticatedFetch("/api/menu/dark-theme", {
+    if (key === "darkMenu" || key === "watermark") {
+        const response = await qrTableAuthenticatedFetch(key === "darkMenu" ? "/api/menu/dark-theme" : "/api/menu/watermark", {
             method: "PATCH",
             body: JSON.stringify({ restaurantId: id, enabled }),
         });
-        if (!response.ok) throw new Error("Não foi possível salvar o tema do cardápio.");
+        if (!response.ok) throw new Error("Não foi possível salvar a aparência do cardápio.");
+        const result = await response.json();
+        if (result.enabled !== enabled) throw new Error("Não foi possível confirmar a alteração salva.");
         return;
     }
     const marketing = isMarketingSetting(key);
@@ -169,14 +170,14 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange }
     const save = useAutoSave<Values>(restaurantId, async (values) => {
         if (!restaurantId) throw new Error("Restaurante não encontrado.");
         let failure: unknown;
-        for (const { key } of SETTINGS) {
+        for (const key of SAVE_KEYS) {
             const value = values[key];
             if (persisted.current[key] === value) continue;
             // A failed response can follow a successful write. Resend that setting on retry.
             delete persisted.current[key];
             try {
                 await saveSetting(restaurantId, key, value);
-                persisted.current[key] = value;
+                persisted.current = { ...persisted.current, [key]: value };
             } catch (error) {
                 failure ??= error;
             }
@@ -241,7 +242,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange }
     return (
         <div className="h-full min-h-0 overflow-hidden">
             <ModalFlowStep key={step} animate={animate} reverse={reverse}>
-                <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5 pt-7 sm:px-8 sm:pt-8">
+                <div className={`min-h-0 flex-1 overflow-y-auto sm:px-8 ${step === 3 ? "px-4 pb-2 pt-6" : final ? "px-4 pb-4 pt-7 sm:pt-8" : "px-6 pb-5 pt-7 sm:pt-8"}`}>
                     <div className={step === 0 ? "flex min-h-full flex-col justify-center text-center" : "relative"}>
                         {step === 0 && (
                             <div className="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-brand/10">
@@ -274,24 +275,22 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange }
                                     Para enviar mensagens, conecte o WhatsApp na página Robô WhatsApp.
                                 </p>
                             )}
+                            {step === 3 && <Card className="!p-3">
+                                <div className="flex flex-col gap-3">
+                                    <MenuAppearanceControls
+                                        compact
+                                        appearance={{ color: setup.values.brandColor, dark: setup.values.darkMenu }}
+                                        onChange={appearance => scheduleSettings({
+                                            ...setup, values: { ...setup.values, brandColor: appearance.color, darkMenu: appearance.dark },
+                                        })}
+                                    />
+                                </div>
+                            </Card>}
                             {SETTINGS.filter((setting) => setting.step === step).map(({ key, title, description, icon: Icon }) => (
-                                <ConfigurationCard key={key} title={title}
-                                    description={key === "nfce" ? <>
-                                        {description}
-                                        {setup.values.nfce && !setup.fiscal.configured && (
-                                            <span className="mt-1 flex flex-wrap items-center gap-x-1">
-                                                Conclua a configuração em
-                                                <strong className="inline-flex items-center gap-1 font-semibold text-gray-700">
-                                                    <Settings size={13} className="shrink-0" aria-hidden="true" />Configurações.
-                                                </strong>
-                                            </span>
-                                        )}
-                                    </> : description}
+                                <ConfigurationCard key={key} title={title} className={step === 3 ? "!p-3" : undefined}
+                                    description={description}
                                     checked={reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]}
                                     onChange={(checked) => toggle(key, checked)}
-                                    disabled={key === "nfce" && !setup.fiscal.available}
-                                    titleBadge={key === "darkMenu" ? <Badge variant="neutral">Opcional</Badge> : undefined}
-                                    configured={key === "nfce" && setup.values.nfce ? setup.fiscal.configured : undefined}
                                     ariaLabel={title} icon={<Icon size={18} aria-hidden="true"
                                         className={(reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]) ? "text-brand" : "text-gray-500"} />} />
                             ))}
@@ -313,19 +312,22 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange }
 
                     {final && (
                         <>
-                            <ul className="mt-5 grid gap-2 sm:grid-cols-2">
-                                {PANEL_SECTIONS.map(({ title, description, icon: Icon }) => (
-                                    <li key={title} className="flex min-h-[64px] items-center gap-3 rounded-lg border border-gray-200 bg-white p-3">
-                                        <Icon size={18} aria-hidden="true" className="shrink-0 text-brand" />
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-medium text-gray-900">{title}</p>
-                                            <p className="text-xs text-gray-600">{description}</p>
-                                        </div>
-                                    </li>
-                                ))}
+                            <ul className="mt-4 grid gap-2 min-[380px]:grid-cols-2">
+                                {EXPLORE_FEATURES.map(({ id, title, description }) => {
+                                    const feature = PLUS_FEATURES.find(item => item.id === id);
+                                    return <li key={id}>
+                                        <Card className="flex h-full items-start gap-2 !p-2.5 sm:!p-3">
+                                            {feature && <PanelIcon icon={feature.icon} className="mt-0.5 shrink-0 text-brand" />}
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-medium text-gray-900">{title}</p>
+                                                <p className="mt-0.5 text-xs leading-4 text-gray-600">{description}</p>
+                                            </div>
+                                        </Card>
+                                    </li>;
+                                })}
                             </ul>
-                            <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <p className="text-sm text-gray-600">Membros iMenu Plus possuem <strong>atendimento prioritário</strong>.</p>
+                            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <p className="text-sm text-gray-600"><strong>Atendimento exclusivo</strong> para integrações e melhorias.</p>
                                 <SupportWhatsappBadge />
                             </div>
                         </>
