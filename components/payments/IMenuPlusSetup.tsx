@@ -51,7 +51,7 @@ const EXPLORE_GROUPS = [
     ] },
     { title: "Cardápio", features: [
         { id: "menu_media", title: "Fotos e vídeos", description: "Até três mídias por produto." },
-        { id: "menu_watermark", title: "Sem marca d’água", description: "Remova a assinatura do iMenu." },
+        { id: "automatic_upsell", title: "Upsell automático", description: "Aumente o valor de cada pedido." },
     ] },
     { title: "Gestão", features: [
         { id: "nfce", title: "Notas fiscais", description: "Configure a emissão automática." },
