@@ -1,3 +1,4 @@
+import { searchSupportKnowledge } from "@/lib/services/supportMcp";
 import {
   asksAboutWholeMenu,
   ensureSalesAnalysisBridge,
@@ -30,6 +31,7 @@ import OpenAI from "openai";
 import { batchResponse, readBatch, saveToolResult, BatchPending } from "../batch";
 jest.mock("../batch", () => ({ ...jest.requireActual("../batch"), batchResponse: jest.fn(), readBatch: jest.fn(), saveToolResult: jest.fn() }));
 jest.mock("openai", () => jest.fn());
+jest.mock("@/lib/services/supportMcp", () => ({ searchSupportKnowledge: jest.fn() }));
 jest.mock("@/lib/analytics/posthogConsumer", () => ({
   loadPostHogConsumerMetrics: jest.fn().mockResolvedValue({ available: false }),
 }));
@@ -204,6 +206,7 @@ test("Vendas IA CTA always has a textual bridge", () => {
 });
 
 beforeEach(() => {
+  (searchSupportKnowledge as jest.Mock).mockReset().mockResolvedValue([]);
   (potential as jest.Mock).mockReset().mockImplementation(jest.requireActual("../peers").potential);
   (analysisPhotos as jest.Mock).mockReset().mockResolvedValue([]);
   create.mockReset();
@@ -1758,4 +1761,63 @@ test("exact menu shortcut avoids the generic Vendas IA handoff without changing 
   expect(asksAboutWholeMenu("Revise meus itens e melhore meu cardápio")).toBe(true);
   expect(instantAssistantInstructions("Revise meus itens e melhore meu cardápio")).toContain("Atalho instantâneo");
   expect(instantAssistantInstructions("Revise meus itens e melhore meu cardápio!")).toBe("");
+});
+
+test("automatically retrieves menu PDF knowledge before the first assistant inference", async () => {
+  const message = "Quero meu cardápio em PDF";
+  (query as jest.Mock).mockImplementation(async (sql: string) => ({
+    rows: sql.includes("SELECT * FROM public.ia_vendas_conversations")
+      ? [{ kind: "chat", summary: "" }]
+      : sql.includes("RETURNING id") ? [{ id: "user" }]
+      : sql.includes("SELECT role,content,cards") ? [{ role: "user", content: message }] : [],
+  }));
+  (searchSupportKnowledge as jest.Mock).mockResolvedValue([{
+    id: "pdf", title: "Exportar cardápio em PDF para impressão",
+    content: "Configurações > Exportar Cardápio para Impressão > Exportar PDF. Exige iMenu Plus.",
+  }]);
+  create.mockResolvedValueOnce({
+    status: "completed", output: [], output_text: JSON.stringify({ reply: "Abra Configurações.", summary: "" }),
+    usage: { input_tokens: 100, output_tokens: 20 },
+  });
+  await runChat({ ...args, deep: false, text: message });
+  expect(searchSupportKnowledge).toHaveBeenCalledTimes(1);
+  expect(searchSupportKnowledge).toHaveBeenCalledWith(message, 5);
+  expect(create).toHaveBeenCalledTimes(1);
+  const request = create.mock.calls[0][0];
+  const prompt = typeof request.input[0].content === "string" ? request.input[0].content :
+    request.input[0].content.map((part: { text: string }) => part.text).join("");
+  expect(prompt).toContain("Configurações > Exportar Cardápio para Impressão > Exportar PDF");
+  expect(prompt).toContain("Você não gera nem anexa documentos para download");
+  expect(request.tools.map((tool: { name: string }) => tool.name)).toContain("search_imenu_knowledge");
+});
+
+test("automatic knowledge search recovers a short follow-up and deduplicates results", async () => {
+  const { retrieveSupportKnowledge } = await import("@/lib/services/supportKnowledgeContext");
+  (searchSupportKnowledge as jest.Mock)
+    .mockResolvedValueOnce([{ id: "one", title: "A", content: "A" }])
+    .mockResolvedValueOnce([{ id: "one", title: "A", content: "A" }, { id: "two", title: "B", content: "B" }]);
+  const result = await retrieveSupportKnowledge([
+    { direction: "inbound", body: "Quero imprimir o meu cardápio" },
+    { direction: "outbound", body: "Você quer imprimir em PDF?" },
+    { direction: "inbound", body: "sim" },
+  ]);
+  expect(searchSupportKnowledge).toHaveBeenNthCalledWith(1, "sim", 5);
+  expect(searchSupportKnowledge).toHaveBeenNthCalledWith(2, "Quero imprimir o meu cardápio sim", 3);
+  expect(result.automaticKnowledge.map(item => item.id)).toEqual(["one", "two"]);
+});
+
+test("failed automatic retrieval does not break normal assistant chat", async () => {
+  (query as jest.Mock).mockImplementation(async (sql: string) => ({
+    rows: sql.includes("SELECT * FROM public.ia_vendas_conversations")
+      ? [{ kind: "chat", summary: "" }]
+      : sql.includes("RETURNING id") ? [{ id: "user" }] : [],
+  }));
+  (searchSupportKnowledge as jest.Mock).mockRejectedValueOnce(new Error("unavailable"));
+  create.mockResolvedValueOnce({
+    status: "completed", output: [], output_text: JSON.stringify({ reply: "Olá!", summary: "" }),
+    usage: { input_tokens: 100, output_tokens: 20 },
+  });
+  await runChat({ ...args, deep: false, text: "Olá" });
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(create.mock.calls[0][0].input)).toContain("Não foi possível recuperar automaticamente");
 });
