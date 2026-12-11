@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
-    ArrowLeft, ArrowRight, CalendarClock, Headset, PackageCheck, TriangleAlert,
+    ArrowLeft, ArrowRight, CalendarClock, PackageCheck, TriangleAlert,
     ShoppingCart, TrendingUp, UserRoundCheck,
 } from "lucide-react";
 
@@ -269,7 +269,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                             <h2 ref={heading} tabIndex={-1} className={`text-2xl font-bold text-gray-900 outline-none sm:text-3xl ${step === 0 ? "mx-auto" : ""}`}>
                                 {current.title}
                             </h2>
-                            {step > 0 && <SaveStatus status={save.status} className="absolute -top-1.5 right-9 sm:static" />}
+                            {step > 0 && (!final || save.status !== "saved") && <SaveStatus status={save.status} className="absolute -top-1.5 right-9 sm:static" />}
                         </div>
                         <p className="mt-2 text-sm leading-relaxed text-gray-600 sm:text-base">{current.description}</p>
                     </div>
@@ -328,38 +328,33 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
 
                     {final && (
                         <>
-                            <Card className="mt-5 divide-y divide-gray-200 !p-0">
+                            <div className="mt-6 grid gap-5 max-[375px]:mt-4 max-[375px]:gap-3 md:mt-7 md:grid-cols-3 md:gap-6">
                                 {EXPLORE_GROUPS.map(group => (
-                                    <section key={group.title} className="px-4 py-3.5 sm:px-5 sm:py-4">
-                                        <h3 className="mb-3 text-sm font-semibold text-brand panel-accent">{group.title}</h3>
-                                        <ul className="grid gap-3.5 sm:grid-cols-2 sm:gap-5">
+                                    <section key={group.title} className="min-w-0">
+                                        <h3 className="border-b border-gray-200 pb-2 text-sm font-semibold text-brand panel-accent">{group.title}</h3>
+                                        <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 max-[375px]:mt-2 md:grid-cols-1 md:gap-y-4">
                                             {group.features.map(({ id, title, description }) => {
                                                 const feature = PLUS_FEATURES.find(item => item.id === id);
-                                                return <li key={id} className="flex min-w-0 items-start gap-3">
-                                                    {feature && <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+                                                return <li key={id} className="flex min-w-0 items-start gap-2 md:min-h-[64px]">
+                                                    {feature && <span className="flex h-5 w-5 shrink-0 items-center justify-center text-gray-700 panel-text-primary max-[375px]:hidden">
                                                         <PanelIcon icon={feature.icon} iconSize={18} />
                                                     </span>}
                                                     <div className="min-w-0">
-                                                        <p className="text-sm font-medium leading-5 text-gray-900">{title}</p>
-                                                        <p className="mt-0.5 text-xs leading-[18px] text-gray-600">{description}</p>
+                                                        <p className="text-sm font-semibold leading-5 text-gray-900 panel-text-primary">{title}</p>
+                                                        <p className="mt-1 text-[13px] leading-[18px] text-gray-600 panel-text-secondary">{description}</p>
                                                     </div>
                                                 </li>;
                                             })}
                                         </ul>
                                     </section>
                                 ))}
-                            </Card>
-                            <Card className="mt-3 flex flex-wrap items-center justify-between gap-3 !p-4 sm:!px-5">
-                                <div className="flex min-w-0 items-center gap-3">
-                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
-                                        <PanelIcon icon={Headset} iconSize={18} />
-                                    </span>
-                                    <div>
-                                        <p className="text-sm font-medium leading-5 text-gray-900">Atendimento exclusivo</p>
-                                        <p className="mt-0.5 text-xs leading-[18px] text-gray-600">Integrações e melhorias</p>
-                                    </div>
+                            </div>
+                            <Card className="mt-6 flex flex-wrap items-center justify-between gap-3 !bg-[#f7f8fa] !p-3.5 max-[375px]:mt-4 max-[375px]:gap-2 max-[375px]:!p-3 md:mt-6 md:!p-4">
+                                <div className="min-w-0">
+                                    <p className="text-sm font-semibold leading-5 text-gray-900 panel-text-primary">Atendimento exclusivo</p>
+                                    <p className="mt-0.5 text-xs leading-[18px] text-gray-600 panel-text-secondary">Integrações e melhorias</p>
                                 </div>
-                                <SupportWhatsappBadge />
+                                <div className="shrink-0"><SupportWhatsappBadge /></div>
                             </Card>
                         </>
                     )}
