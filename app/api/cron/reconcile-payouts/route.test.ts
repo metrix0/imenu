@@ -17,8 +17,8 @@ function request(authorized = true) {
         headers: { authorization: authorized ? "Bearer test-secret" : "Bearer invalid" },
     });
 }
-function setRun(status: string, failed_count = 0, error_message: string | null = null) {
-    (query as jest.Mock).mockResolvedValue({ rows: [{ status, failed_count, error_message }] });
+function setRun(status: string, failed_count = 0, error_message: string | null = null, has_unpaid_payouts = false) {
+    (query as jest.Mock).mockResolvedValue({ rows: [{ status, failed_count, error_message, has_unpaid_payouts }] });
 }
 
 beforeEach(() => {
@@ -51,11 +51,26 @@ test("does not alarm when the run is missing but no payments are due", async () 
     expect(sendNtfyNotification).not.toHaveBeenCalled();
 });
 
-test.each(["failed", "partial", "blocked", "running"])("alarms on an incomplete %s daily run", async status => {
+test.each(["failed", "partial", "blocked", "running"])("alarms on an incomplete %s daily run with due payments", async status => {
     setRun(status);
+    (hasDuePayouts as jest.Mock).mockResolvedValue(true);
     expect((await GET(request())).status).toBe(200);
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ trigger: "alarm" }));
+    expect(hasDuePayouts).toHaveBeenCalledWith(new Date("2026-12-11T13:00:00Z"));
+});
+
+test.each(["failed", "partial", "blocked", "running"])("does not alarm on an incomplete %s run when nothing remains due", async status => {
+    setRun(status);
+    await GET(request());
+    expect(sendNtfyNotification).not.toHaveBeenCalled();
+});
+
+test("alarms on reserved unpaid payout records even when no unreserved orders remain", async () => {
+    setRun("failed", 1, null, true);
+    await GET(request());
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("p.status IN ('failed', 'cancelled', 'pending')"), ["2026-12-11"]);
     expect(hasDuePayouts).not.toHaveBeenCalled();
+    expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ trigger: "alarm" }));
 });
 
 test.each(["completed", "processing"])("does not alarm on a normal %s run", async status => {
@@ -71,15 +86,22 @@ test("does not alarm on a normal no-sales run", async () => {
 });
 
 test("alarms if a processing run also has a confirmed failure", async () => {
-    setRun("processing", 1);
+    setRun("processing", 1, null, true);
     await GET(request());
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ trigger: "alarm" }));
 });
 
 test("alarms if a processing run has a recorded execution error", async () => {
     setRun("processing", 0, "Erro de validação");
+    (hasDuePayouts as jest.Mock).mockResolvedValue(true);
     await GET(request());
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ trigger: "alarm" }));
+});
+
+test("does not alarm on processing with a historical failure when nothing remains due", async () => {
+    setRun("processing", 1, "Erro anterior");
+    await GET(request());
+    expect(sendNtfyNotification).not.toHaveBeenCalled();
 });
 
 test("does not check the daily run before the reconciliation schedule", async () => {
@@ -97,6 +119,7 @@ test("preserves authorization", async () => {
 
 test("still checks the daily run if transfer reconciliation throws", async () => {
     setRun("failed");
+    (hasDuePayouts as jest.Mock).mockResolvedValue(true);
     (reconcileProcessingPayouts as jest.Mock).mockRejectedValueOnce(new Error("reconcile failed"));
     expect((await GET(request())).status).toBe(500);
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ trigger: "alarm" }));
