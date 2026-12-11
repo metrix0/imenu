@@ -128,5 +128,5 @@ export default function ConfigurationCard({
     </>;
     return embedded
         ? <section data-configuration-card="" aria-labelledby={titleId} className={`min-w-0 ${className}`}>{content}</section>
-        : <Card data-configuration-card="" aria-labelledby={titleId} className={`min-w-0 ${compact ? "!p-3" : "!p-3 sm:!p-4"} ${className}`}>{content}</Card>;
+        : <Card data-configuration-card="" aria-labelledby={titleId} className={`min-w-0 ${compact ? "!p-3" : ""} ${className}`}>{content}</Card>;
 }
