@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { reconcileProcessingPayouts } from "@/lib/services/payouts";
+import { query } from "@/lib/database/sql";
+import { sendNtfyNotification } from "@/lib/services/ntfy";
+import { getPayoutCutoffAt, hasDuePayouts, reconcileProcessingPayouts } from "@/lib/services/payouts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,13 +15,51 @@ function isAuthorized(request: Request): boolean {
     );
 }
 
+async function checkDailyPayout(now = new Date()): Promise<void> {
+    const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(now);
+    // Match the existing VPS schedule: daily payout 14:30 UTC, reconciliation 15:05 UTC.
+    if (now < new Date(`${day}T15:05:00Z`)) return;
+
+    const { rows } = await query<{ status: string; failed_count: number; error_message: string | null }>(
+        `SELECT status, failed_count, error_message FROM public.payout_automation_runs WHERE run_date = $1`,
+        [day]
+    );
+    const run = rows[0];
+    let reason: string;
+    if (!run) {
+        const cutoff = getPayoutCutoffAt(new Date(`${day}T14:30:00Z`));
+        if (!(await hasDuePayouts(cutoff))) return;
+        reason = "O repasse automático não foi executado e ainda há pagamentos elegíveis.";
+    } else {
+        // No eligible sales is a normal no-op, not a failed payout.
+        if (run.status === "blocked" && run.error_message === "Nenhum restaurante com valor e chave PIX válidos para pagar.") return;
+        const incomplete = ["failed", "partial", "blocked", "running"].includes(run.status) ||
+            (run.status === "processing" && (Number(run.failed_count) > 0 || Boolean(run.error_message)));
+        if (!incomplete) return;
+        reason = `Status: ${run.status}. ${run.error_message || "O repasse automático não foi concluído."}`;
+    }
+
+    await sendNtfyNotification({
+        source: "cron/reconcile-payouts",
+        operation: "Verificação do repasse diário",
+        trigger: "alarm",
+        incidentKey: `payout:daily-reconciliation:${day}`,
+        title: "ALARM TRIGGER - iMenu: repasse diário não concluído",
+        message: `Data: ${day}\n${reason}`,
+    });
+}
+
 export async function GET(request: Request) {
     if (!isAuthorized(request)) {
         return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     }
 
     try {
-        await reconcileProcessingPayouts();
+        try {
+            await reconcileProcessingPayouts();
+        } finally {
+            await checkDailyPayout();
+        }
         return NextResponse.json({ success: true });
     } catch (error) {
         console.error("[PAYOUT_RECONCILIATION] Falha", error);

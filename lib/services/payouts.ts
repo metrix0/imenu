@@ -247,6 +247,11 @@ async function getPayableRows(
     return rows;
 }
 
+// Use the same local eligibility and payout boundaries as the daily run.
+export async function hasDuePayouts(cutoffAt: Date): Promise<boolean> {
+    return (await getPayableRows(cutoffAt)).length > 0;
+}
+
 async function getPayables(
     cutoffAt: Date,
     options: { retryPayoutId?: string; restaurantId?: string } = {}
