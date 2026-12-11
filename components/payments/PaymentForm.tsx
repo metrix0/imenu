@@ -209,7 +209,7 @@ export default function PaymentForm({
                             <button
                                 {...details.triggerProps}
                                 disabled={cardDisabled}
-                                className="flex w-full items-center justify-between gap-2 py-2 text-left text-sm panel-type-sm font-medium text-gray-700 panel-text-secondary"
+                                className="flex w-full cursor-pointer items-center justify-between gap-2 py-2 text-left text-sm panel-type-sm font-medium text-gray-700 panel-text-secondary disabled:cursor-not-allowed"
                             >
                                 Dados de cobrança
                                 <CollapsibleChevron expanded={details.expanded} size="md" />

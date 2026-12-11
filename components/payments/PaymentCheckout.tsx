@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { PanelIcon, iconVariants, type PanelIconSource } from "@/components/ui/PanelIcon";
 import {
-    faCalendarDays,
     faCopy,
 } from "@fortawesome/free-solid-svg-icons";
 
@@ -18,7 +17,7 @@ import {
     type OnlinePaymentMethod,
     type PaymentCheckoutInput,
 } from "@/lib/payments/types";
-import { Copy as LucideCopy, CalendarDays as LucideCalendarDays } from "lucide-react";
+import { Copy as LucideCopy } from "lucide-react";
 
 export type PaymentCheckoutResult = {
     active: boolean;
@@ -114,17 +113,6 @@ export default function PaymentCheckout({
         useState<PaymentCheckoutResult | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
-
-    const today = useMemo(
-        () =>
-            new Intl.DateTimeFormat("pt-BR", {
-                weekday: "long",
-                day: "2-digit",
-                month: "long",
-                year: "numeric",
-            }).format(new Date()),
-        []
-    );
 
     const completePayment = useCallback(async () => {
         setAwaitingConfirmation(false);
@@ -400,7 +388,7 @@ export default function PaymentCheckout({
                             Seu pedido
                         </h2>
 
-                        <div className="mt-4 flex items-start gap-3 border-b border-gray-200 panel-border-standard pb-4">
+                        <div className="mt-4 flex items-start gap-3">
                             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/10 text-brand panel-accent">
                                 <PanelIcon icon={product.icon} />
                             </span>
@@ -423,21 +411,6 @@ export default function PaymentCheckout({
                                         {product.detail}
                                     </p>
                                 )}
-                            </div>
-                        </div>
-
-                        <div className="flex items-start gap-3 border-b border-gray-200 panel-border-standard py-4">
-                            <PanelIcon
-                                icon={iconVariants(LucideCalendarDays, faCalendarDays)}
-                                className="mt-0.5 text-gray-500 panel-text-secondary"
-                            />
-                            <div>
-                                <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                    Data da compra
-                                </p>
-                                <p className="mt-0.5 text-sm panel-type-sm font-medium capitalize text-gray-900 panel-text-primary">
-                                    {today}
-                                </p>
                             </div>
                         </div>
 

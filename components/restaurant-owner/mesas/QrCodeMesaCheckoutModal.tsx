@@ -13,7 +13,7 @@ import {
     startQrTableCheckout,
 } from "@/lib/qr-table/clientApi";
 import type { QrTableSource } from "@/lib/qr-table/types";
-import { Sparkles as LucideSparkles } from "lucide-react";
+import { Crown as LucideCrown } from "lucide-react";
 
 type QrCodeMesaCheckoutModalProps = {
     open: boolean;
@@ -33,7 +33,7 @@ const PLUS_PAYMENT_PRODUCT = {
     name: "iMenu Plus",
     periodLabel: "30 dias (1 mês)",
     priceLabel: IA_PLUS_PRICE_LABEL,
-    icon: LucideSparkles,
+    icon: LucideCrown,
     pixDescription: "Pagamento único • acesso por 1 mês",
     cardDescription: "Cobrança recorrente mensal • cancele quando quiser",
     pixNotice: "O Pix libera um mês de acesso ao iMenu Plus.",
