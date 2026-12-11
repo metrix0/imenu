@@ -15,7 +15,7 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
     const title = ai ? IA_PLUS_WHATSAPP_ORDERING.title : "Atualizar cliente sobre pedido automaticamente";
     const [enabled, setEnabled] = useState(initialEnabled);
     const [sales, setSales] = useState(false);
-    const [detailsOpen, setDetailsOpen] = useState(initialEnabled);
+    const [detailsOpen, setDetailsOpen] = useState(false);
     const canExpand = !ai && Boolean(children) && plus && enabled;
     const save = useAutoSave<boolean>(restaurantId, async (value) => {
         const { data: { session } } = await supabase.auth.getSession();
