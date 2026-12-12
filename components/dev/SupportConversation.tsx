@@ -1,15 +1,16 @@
 "use client";
 
 import { Send, Sparkles } from "lucide-react";
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Textarea from "@/components/ui/Textarea";
 import { useSupportPolling } from "@/lib/dev/useSupportPolling";
 import DevLoading from "./DevLoading";
 import { devJson } from "@/lib/dev/client";
+import { supabase } from "@/lib/database/supabaseClient";
 import { formatDateTime } from "@/lib/dev/dashboardFormat";
 
-type Message = { id:string; direction:string; body:string; model:string|null; dedupe_key?:string|null; created_at:string };
+type Message = { id:string; direction:string; body:string; model:string|null; dedupe_key?:string|null; created_at:string; media_mimetype?:string|null; media_filename?:string|null };
 
 type ConversationContext = { id: string; mode: "ai" | "human" };
 type Props = { url: string; fallback?: string | null; scrollToBottomOnLoad?: boolean; possibleHandoff?: boolean; manualLabel?: string; onSent?: () => void; onSendingChange?: (sending: boolean) => void };
@@ -21,11 +22,28 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
     const inputId = useId();
     const [reply, setReply] = useState("");
     const [sending, setSending] = useState(false);
+    const [generating, setGenerating] = useState(false);
     const [error, setError] = useState("");
     const [requestId, setRequestId] = useState<string | null>(null);
     const needsTakeover = conversation.mode === "ai";
+    async function generateReply() {
+        if (sending || generating) return;
+        setGenerating(true);
+        setError("");
+        onSendingChange?.(true);
+        try {
+            const result = await devJson<{text:string}>("/api/dev/support/drafts", {method:"POST",body:JSON.stringify({id:conversation.id,action:"generate_ai_answer"})});
+            setReply(result.text);
+            setRequestId(null);
+        } catch (caught) {
+            setError(caught instanceof Error ? caught.message : "Não foi possível gerar a resposta.");
+        } finally {
+            setGenerating(false);
+            onSendingChange?.(false);
+        }
+    }
     async function sendReply() {
-        if (!reply.trim() || sending) return;
+        if (!reply.trim() || sending || generating) return;
         const id = requestId || window.crypto.randomUUID();
         setRequestId(id);
         setError("");
@@ -58,15 +76,53 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
     return <div className="space-y-3">
         <div>
             <label htmlFor={inputId} className="mb-2 block text-sm panel-type-sm font-medium">{label}</label>
-            <Textarea id={inputId} value={reply} maxLength={8000} rows={4} disabled={sending}
+            <Textarea id={inputId} value={reply} maxLength={8000} rows={4} disabled={sending || generating}
                 placeholder="Digite sua resposta..."
                 className="w-full resize-y rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-white p-3 text-sm panel-type-sm focus:border-[#d93d00] focus:outline-none"
                 onChange={event => { setReply(event.target.value); setRequestId(null); }} />
         </div>
         {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
-        <Button leftIcon={<Send size={16} aria-hidden="true" />} loading={sending} disabled={!reply.trim() || sending}
-            onClick={() => void sendReply()}>{needsTakeover ? "Assumir e enviar" : "Enviar mensagem"}</Button>
+        <div className="flex flex-wrap items-center gap-2">
+            <Button leftIcon={<Send size={16} aria-hidden="true" />} loading={sending} disabled={!reply.trim() || sending || generating}
+                onClick={() => void sendReply()}>{needsTakeover ? "Assumir e enviar" : "Enviar mensagem"}</Button>
+            <Button variant="secondary" leftIcon={<Sparkles size={16} aria-hidden="true" />} loading={generating}
+                disabled={sending || generating} onClick={() => void generateReply()}>Gerar resposta com IA</Button>
+        </div>
     </div>;
+}
+
+function SupportMessageMedia({message}: {message:Message}) {
+    const [src,setSrc] = useState<string | null>(null);
+    const [failed,setFailed] = useState(false);
+    useEffect(() => {
+        const controller = new AbortController();
+        let objectUrl:string | undefined;
+        void (async () => {
+            const {data:{session}} = await supabase.auth.getSession();
+            if (!session) throw new Error("Sessão indisponível.");
+            const response = await fetch("/api/dev/support/drafts?media_id="+encodeURIComponent(message.id), {
+                headers:{Authorization:"Bearer "+session.access_token},signal:controller.signal,cache:"no-store",
+            });
+            if (!response.ok) throw new Error("Mídia indisponível.");
+            const blob = await response.blob();
+            if (controller.signal.aborted) return;
+            objectUrl = URL.createObjectURL(blob);
+            setSrc(objectUrl);
+        })().catch(() => {if(!controller.signal.aborted)setFailed(true);});
+        return () => {controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
+    },[message.id]);
+    if (failed) return <p className="text-xs text-gray-500">Mídia indisponível.</p>;
+    if (!src) return <div className="flex min-h-12 items-center"><DevLoading/></div>;
+    const mime = message.media_mimetype || "";
+    const name = message.media_filename || "Mídia";
+    if (/^image\/(jpeg|png|gif|webp|avif|bmp)$/i.test(mime)) return <a href={src} target="_blank" rel="noreferrer" className="block">
+        {/* Object URLs originate from the authenticated support-media endpoint. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={name} className="max-h-72 max-w-full rounded-lg object-contain" />
+    </a>;
+    if (mime.startsWith("audio/")) return <audio controls src={src} className="max-w-full" />;
+    if (mime.startsWith("video/")) return <video controls src={src} className="max-h-72 max-w-full rounded-lg" />;
+    return <a href={src} download={name} className="break-all underline">{name}</a>;
 }
 
 function scrollParent(element: HTMLDivElement | null) {
@@ -111,7 +167,7 @@ export default function SupportConversation({url,fallback,scrollToBottomOnLoad=f
     }, [loading, messages]);
     if(loading)return <div className="flex min-h-32 items-center justify-center"><DevLoading/></div>;
     if(error && !hasLoaded.current)return <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>;
-    const visible = messages.length ? messages : fallback ? [{id:"fallback",direction:"inbound",body:fallback,model:null,created_at:""}] : [];
+    const visible: Message[] = messages.length ? messages : fallback ? [{id:"fallback",direction:"inbound",body:fallback,model:null,created_at:""}] : [];
     return <div className="space-y-5">
         {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         <div ref={conversationRef} aria-label="Conversa" className="space-y-5">
@@ -122,7 +178,8 @@ export default function SupportConversation({url,fallback,scrollToBottomOnLoad=f
                     {!incoming && <div aria-hidden="true" className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#fff1ea] text-[#c43700]"><Sparkles size={14}/></div>}
                     <div className="min-w-0 flex-1">
                         <p className="mb-1 text-[11px] font-semibold panel-weight-medium text-gray-500 panel-text-secondary">{incoming ? "Cliente" : message.model ? "iMenu · IA" : "iMenu"}</p>
-                        <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[#1d1d1d]">{message.body}</p>
+                        {message.media_mimetype && <SupportMessageMedia message={message}/>}
+                        {(!message.media_mimetype || message.body !== "[Mídia enviada]") && <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[#1d1d1d]">{message.body}</p>}
                         {message.created_at && <time dateTime={message.created_at} className="mt-1 block text-right text-[11px] leading-4 text-[#626973]">{formatDateTime(message.created_at)}</time>}
                     </div>
                 </div>

@@ -1,11 +1,11 @@
 import { GET, POST } from "./route";
 import { authorize } from "@/lib/dev/authorize";
 import { query, withTransaction } from "@/lib/database/sql";
-import { sendTrackedSupportText, markSupportHumanTakeover } from "@/lib/services/supportWhatsApp";
+import { sendTrackedSupportText, markSupportHumanTakeover, generateSupportReplyDraft } from "@/lib/services/supportWhatsApp";
 
 jest.mock("@/lib/dev/authorize", () => ({authorize:jest.fn()}));
 jest.mock("@/lib/database/sql", () => ({query:jest.fn(),withTransaction:jest.fn()}));
-jest.mock("@/lib/services/supportWhatsApp", () => ({sendTrackedSupportText:jest.fn(),markSupportHumanTakeover:jest.fn()}));
+jest.mock("@/lib/services/supportWhatsApp", () => ({sendTrackedSupportText:jest.fn(),markSupportHumanTakeover:jest.fn(),generateSupportReplyDraft:jest.fn()}));
 const id="30000000-0000-4000-8000-000000000001";
 const originalUrl=process.env.IMENU_SUPPORT_PUBLIC_URL;
 const lockedQuery=jest.fn();
@@ -160,4 +160,33 @@ it("returns the live conversation identity and mode for either context type", as
   const response = await GET(new Request(`https://example.com/api/dev/support/drafts?${key}=${id}`));
   expect(await response.json()).toEqual({messages:[],conversation:{id,mode:"ai"}});
  }
+});
+
+
+it("generates an editable AI answer without taking over or sending, including preview",async()=>{
+ process.env.IMENU_SUPPORT_PUBLIC_URL="https://preview.imenuapp.com.br";
+ (generateSupportReplyDraft as jest.Mock).mockResolvedValue("Resposta da IA");
+ const response=await POST(new Request("https://preview.imenuapp.com.br/api/dev/support/drafts",{method:"POST",body:JSON.stringify({id,action:"generate_ai_answer"})}));
+ expect(response.status).toBe(200);
+ expect(await response.json()).toEqual({text:"Resposta da IA"});
+ expect(generateSupportReplyDraft).toHaveBeenCalledWith(id,"https://preview.imenuapp.com.br");
+ expect(sendTrackedSupportText).not.toHaveBeenCalled();
+ expect(markSupportHumanTakeover).not.toHaveBeenCalled();
+});
+
+
+it("requires developer authorization before returning attachment bytes",async()=>{
+ (authorize as jest.Mock).mockResolvedValue(new Response(null,{status:401}));
+ const response=await GET(new Request("https://example.com/api/dev/support/drafts?media_id="+id));
+ expect(response.status).toBe(401);
+ expect(query).not.toHaveBeenCalled();
+});
+it("serves unexpired attachment bytes privately",async()=>{
+ (query as jest.Mock).mockResolvedValueOnce({rows:[{data:Buffer.from("fixture"),mimetype:"image/png",filename:"fixture.png",originalBody:""}]});
+ const response=await GET(new Request("https://example.com/api/dev/support/drafts?media_id="+id));
+ expect(response.status).toBe(200);
+ expect(response.headers.get("Content-Type")).toBe("image/png");
+ expect(response.headers.get("Cache-Control")).toContain("no-store");
+ expect(await response.text()).toBe("fixture");
+ expect(query).toHaveBeenCalledWith(expect.stringContaining("expires_at>NOW()"),[id]);
 });

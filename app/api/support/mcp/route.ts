@@ -39,6 +39,7 @@ function rpcError(
 export async function POST(request: NextRequest) {
     const conversationId =
         request.nextUrl.searchParams.get("conversationId")?.trim() || "";
+    const draftId = request.nextUrl.searchParams.get("draftId") || undefined;
     const authorization =
         request.headers.get("authorization")?.trim() || "";
     const token = authorization.replace(/^Bearer\s+/i, "").trim();
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
     if (
         !conversationId ||
         !token ||
-        !verifySupportMcpToken(conversationId, token)
+        !verifySupportMcpToken(conversationId, token, draftId)
     ) {
         return NextResponse.json(
             { error: "Unauthorized" },
@@ -94,7 +95,8 @@ export async function POST(request: NextRequest) {
             const result = await executeSupportMcpTool(
                 conversationId,
                 name,
-                args
+                args,
+                draftId
             );
 
             return rpcResult(body.id, {
