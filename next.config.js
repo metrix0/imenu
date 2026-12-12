@@ -32,6 +32,11 @@ const nextConfig = {
   async redirects() {
     return [
       {
+        source: '/testar-robo',
+        destination: '/?testar-robo=1',
+        permanent: false
+      },
+      {
         source: '/restaurante/dados/termos-e-condicoes',
         destination: '/restaurante/dados/termos',
         permanent: true

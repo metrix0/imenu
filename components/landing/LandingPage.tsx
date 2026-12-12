@@ -20,6 +20,8 @@ import SupportButton, {
     SupportButtonRef,
 } from "@/components/common/SupportButton";
 import BestSellers from "@/components/landing/BestSellers";
+import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
+import Modal from "@/components/ui/Modal";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import SignupConfirmationHandler from "@/components/auth/SignupConfirmationHandler";
 import { useLandingExperiment } from "@/lib/analytics/useLandingExperiment";
@@ -280,9 +282,11 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
     const [autoRotate, setAutoRotate] = useState(true);
     const [loading, setLoading] = useState(true);
     const [showPanelShortcutPrompt, setShowPanelShortcutPrompt] = useState(false);
+    const [testOpen, setTestOpen] = useState(false);
 
     useEffect(() => {
         try {
+            if (new URLSearchParams(window.location.search).get("testar-robo") === "1") return;
             if (window.localStorage.getItem(PANEL_AUTO_REDIRECT_KEY) === "true") {
                 router.replace("/painel");
                 return;
@@ -345,6 +349,22 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
         const timer = window.setTimeout(() => setLoading(false), 1000);
         return () => window.clearTimeout(timer);
     }, []);
+
+    useEffect(() => {
+        if (loading || new URLSearchParams(window.location.search).get("testar-robo") !== "1") return;
+        document.getElementById("testar-robo")?.scrollIntoView({ block: "center", behavior: "instant" });
+        const frame = window.requestAnimationFrame(() => setTestOpen(true));
+        return () => window.cancelAnimationFrame(frame);
+    }, [loading]);
+
+    function closeTest() {
+        setTestOpen(false);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("testar-robo")) {
+            url.searchParams.delete("testar-robo");
+            window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+        }
+    }
 
     useEffect(() => {
         document.title = "iMenu - Cardápio Digital";
@@ -675,30 +695,20 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                         reconhece a foto do seu cardápio.
                                     </div>
                                 </div>
-                                <div className="flex flex-col gap-3">
-                                    <Button
-                                        variant="secondary"
-                                        onClick={() =>
-                                            window.location.assign(
-                                                "https://www.imenuapp.com.br/pizzaria-la-grucia"
-                                            )
-                                        }
-                                        className="gap-2"
-                                    >
-                                        <FontAwesomeIcon icon={faBurger} />
+                                <div id="testar-robo" className="grid min-w-0 auto-rows-fr grid-cols-1 gap-3">
+                                    <Button variant="secondary"
+                                        onClick={() => window.location.assign("https://www.imenuapp.com.br/pizzaria-la-grucia")}
+                                        leftIcon={<FontAwesomeIcon icon={faBurger} />}>
                                         Ver Exemplo
                                     </Button>
-                                    <Button variant="secondary" onClick={() => router.push("/testar-robo")}
-                                        leftIcon={<Bot size={18} aria-hidden="true" />} className="!px-3">
+                                    <Button variant="secondary" onClick={() => setTestOpen(true)}
+                                        leftIcon={<Bot size={18} aria-hidden="true" />}>
                                         Testar robô WhatsApp
                                     </Button>
+                                    <Button onClick={() => router.push("/restaurante/registrar")}>
+                                        {LANDING_EXPERIMENT.variants[heroVariant]}
+                                    </Button>
                                 </div>
-                                <Button
-                                    onClick={() => router.push("/restaurante/registrar")}
-                                    className="mb-3"
-                                >
-                                    {LANDING_EXPERIMENT.variants[heroVariant]}
-                                </Button>
                             </div>
                         </div>
                     </div>
@@ -1001,6 +1011,13 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     </div>
                 </div>
             </section>
+
+            <Modal open={testOpen} onClose={closeTest} height={680} fixedHeight showCloseButton className="!max-w-lg" bodyClassName="flex min-h-0 flex-1 flex-col">
+                <div className="flex h-full min-h-0 flex-col gap-4 p-4 sm:p-5">
+                    <h2 className="pr-12 text-xl font-semibold">Testar robô WhatsApp</h2>
+                    {testOpen && <PublicWhatsAppDemo />}
+                </div>
+            </Modal>
 
             <Footer />
             <SupportButton

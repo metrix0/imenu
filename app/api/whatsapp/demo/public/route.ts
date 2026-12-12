@@ -41,6 +41,18 @@ function requestIp(request: Request) {
 
 const limited = () => NextResponse.json({ error: "Limite de testes atingido. Tente novamente mais tarde." }, { status: 429 });
 
+export async function GET() {
+    try {
+        const restaurant = await getPublicWhatsAppDemoRestaurant();
+        if (!restaurant) return NextResponse.json({ error: "Demonstração temporariamente indisponível." }, { status: 503 });
+        return NextResponse.json({ name: restaurant.name || "Pizzaria La Grucia", logoPath: restaurant.logo_url }, {
+            headers: { "Cache-Control": "public, max-age=60" },
+        });
+    } catch {
+        return NextResponse.json({ error: "Demonstração temporariamente indisponível." }, { status: 503 });
+    }
+}
+
 export async function POST(request: Request) {
     if (!sameOrigin(request)) return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
     if (Number(request.headers.get("content-length")) > 12_000) return NextResponse.json({ error: "Mensagem muito longa." }, { status: 413 });
