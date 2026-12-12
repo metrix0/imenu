@@ -696,7 +696,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                         reconhece a foto do seu cardápio.
                                     </div>
                                 </div>
-                                <div id="testar-robo" className="mb-3 flex flex-col gap-3">
+                                <div id="testar-robo" className="mb-3 grid grid-cols-2 gap-3 md:flex md:flex-col">
                                     <Button
                                         variant="secondary"
                                         onClick={() =>
@@ -704,7 +704,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                                 "https://www.imenuapp.com.br/pizzaria-la-grucia"
                                             )
                                         }
-                                        className="gap-2"
+                                        className="gap-2 max-[360px]:!px-2"
                                     >
                                         <FontAwesomeIcon icon={faBurger} />
                                         Ver Exemplo
@@ -712,13 +712,13 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                     <Button
                                         variant="secondary"
                                         onClick={() => setTestOpen(true)}
-                                        className="gap-2"
+                                        className="gap-2 max-[360px]:!px-2"
                                         aria-label="Testar robô WhatsApp"
                                     >
                                         <FontAwesomeIcon icon={faRobot} />
                                         Testar Robô
                                     </Button>
-                                    <Button onClick={() => router.push("/restaurante/registrar")}>
+                                    <Button className="col-span-2" onClick={() => router.push("/restaurante/registrar")}>
                                         {LANDING_EXPERIMENT.variants[heroVariant]}
                                     </Button>
                                 </div>
