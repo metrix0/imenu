@@ -731,7 +731,7 @@ export default function SalesPage() {
                           <PanelTabCard key={i} tab={card.tab} />
                         ) : null;
                       if (card.type === "menu_scan" && !isAnalysis)
-                        return <Button key={i} variant="secondary" loading={scanPreparing} disabled={disabled || scanPreparing || (scan?.open && scan.conversation === sales.conversation_id)} leftIcon={<PanelIcon icon={ScanLine} />} onClick={() => void openMenuScan(card)}>Scanear Cardápio</Button>;
+                        return <Button key={i} className="mt-3" variant="secondary" loading={scanPreparing} disabled={disabled || scanPreparing || (scan?.open && scan.conversation === sales.conversation_id)} leftIcon={<PanelIcon icon={ScanLine} />} onClick={() => void openMenuScan(card)}>Scanear Cardápio</Button>;
                       if (card.type === "sales_analysis_cta")
                         return <SalesAnalysisSuggestionCard key={i} />;
                       if (card.type === "image_limit")
