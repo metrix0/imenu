@@ -93,10 +93,10 @@ export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = fal
             <button type="button" aria-label="Reiniciar conversa" title="Reiniciar conversa" disabled={pending} onClick={reset}
                 className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-white/15 disabled:opacity-50"><RotateCw size={18} /></button>
         </div>
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e2e5e9] bg-white px-4 py-3">
+        {showAiToggle && <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e2e5e9] bg-white px-4 py-3">
             <div><p className="text-sm font-medium text-gray-900">{IA_PLUS_WHATSAPP_ORDERING.title}</p><div className="mt-1 text-xs leading-5 text-gray-500">Este é um recurso <Badge variant="orange" icon={Crown} className="whitespace-nowrap">iMenu Plus</Badge>. Você pode testá-lo aqui.</div></div>
-            {showAiToggle && <Switch aria-label={IA_PLUS_WHATSAPP_ORDERING.title} checked={aiEnabled} disabled={pending} onClick={() => setAiEnabled(value => !value)} />}
-        </div>
+            <Switch aria-label={IA_PLUS_WHATSAPP_ORDERING.title} checked={aiEnabled} disabled={pending} onClick={() => setAiEnabled(value => !value)} />
+        </div>}
         <div ref={scroll} role="log" aria-label="Conversa de teste" className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#efeae2] p-4"
             style={{ backgroundImage: "radial-gradient(#dcd6ca 0.8px, transparent 0.8px)", backgroundSize: "16px 16px" }}>
             <div className="mx-auto mb-4 w-fit max-w-full rounded-lg bg-[#fff4ce] px-3 py-2 text-center text-xs text-[#615738]">Ambiente de teste. Nenhum pedido ou mensagem real será enviado.</div>

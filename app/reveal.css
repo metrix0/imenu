@@ -34,11 +34,7 @@
 }
 
 #testar-robo > button {
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    padding: 0.625rem 0.75rem;
-    white-space: normal;
+    white-space: nowrap;
 }
 
 /* Let the original header render untouched; only body cells influence column proportions. */
@@ -106,7 +102,7 @@ body:has(#logos) #recursos tbody td:nth-child(3) {
     }
 
     #testar-robo > button {
-        padding: 0.75rem 0.75rem !important;
+        padding: 0.75rem 1.5rem !important;
         font-size: 1.125rem !important;
     }
 
