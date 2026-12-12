@@ -12,7 +12,7 @@ jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/auth/restaurantOwner", () => ({
     requireRestaurantOwner: jest.fn(async () => ({
-        user: { email: "owner@example.com" },
+        user: { email: "owner@example.com", phone: "+5511987654321" },
         restaurant: { name: "Restaurant" },
     })),
     RestaurantOwnerAuthError: class extends Error {},
@@ -150,6 +150,7 @@ async function expectDiscountedCard(coupon: string) {
     expect(request.mock.calls[5][0]).toBe("/payments/pay-1");
     expect(JSON.parse(request.mock.calls[5][1].body)).toMatchObject({ value: 25 });
     expect(request.mock.calls[9][0]).toBe("/payments/pay-1/payWithCreditCard");
+    expect(JSON.parse(request.mock.calls[6][1].body)).toMatchObject({ creditCardHolderInfo: { phone: "11987654321" } });
     expect(request).toHaveBeenCalledTimes(10);
     expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
 }

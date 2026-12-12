@@ -14,6 +14,7 @@ import {
     type SendPayoutResult,
     reconcileProcessingPayouts,
     sendPayouts,
+    withPayoutReservation,
 } from "@/lib/services/payouts";
 import { transferMercadoPagoToAsaas, isMercadoPagoPayoutComplete, reconcileMercadoPagoFunding, assertMercadoPagoPayoutConfigured, MercadoPagoPayoutError } from "@/lib/services/mercadoPagoPayout";
 
@@ -298,7 +299,7 @@ export async function GET(request: Request) {
             const { netCents, payzuFeeCents, discountCents } = calculateOnePercentPayout(
                 grossCents, row.provider_fee_cents
             );
-            const { rows } = await query<{ id: string }>(
+            const reservation = await withPayoutReservation(row, cutoffAt, client => client.query<{ id: string }>(
                 `INSERT INTO public.payouts (
                     restaurant_id, amount_cents, gross_cents, payzu_fee_cents, discount_cents,
                     pix_address_key, status, created_at, order_count, automation_run_id, failure_reason
@@ -307,11 +308,11 @@ export async function GET(request: Request) {
                     WHERE automation_run_id IS NOT NULL DO NOTHING RETURNING id`,
                 [row.restaurant_id, netCents, grossCents, payzuFeeCents, discountCents,
                     cutoffAt.toISOString(), orderCount, runId, pixProblem.reason]
-            );
-            if (rows[0]) {
-                missingPixPayoutIds.push(rows[0].id);
-                await notifyPayoutProblem(row.restaurant_id, pixProblem.kind);
-            }
+            ));
+            const payoutId = reservation?.rows[0]?.id;
+            if (!payoutId) continue;
+            missingPixPayoutIds.push(payoutId);
+            await notifyPayoutProblem(row.restaurant_id, pixProblem.kind);
             missingPixFailures.push({
                 restaurantId: row.restaurant_id,
                 restaurantName: row.restaurant_name,

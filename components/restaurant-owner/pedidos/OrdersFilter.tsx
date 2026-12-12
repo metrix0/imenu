@@ -30,7 +30,6 @@ export default function OrdersFilter({ search, onSearchChange, range, onRangeCha
         <Input label="Buscar pedido" placeholder="Número, cliente ou endereço" icon={<PanelIcon icon={Search} />} value={search} onChange={event => onSearchChange(event.target.value)} />
         <Dropdown label="Situação" value={selectedStatus} onChange={event => onStatusChange(event.target.value)} options={[
             { value: "todas", label: "Todas as situações" },
-            { value: "pending_online_payment", label: "À Pagar" },
             { value: "pending_physical_payment", label: "Pendente (Pgt. Entrega)" },
             { value: "paid", label: "Pendente (Pago)" },
             { value: "preparing", label: "Preparando" },

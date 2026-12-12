@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Modal from "@/components/ui/Modal";
+import Modal, { useModalExitSnapshot } from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
@@ -43,6 +43,7 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
     const [mediaBusy, setMediaBusy] = useState(false);
     const plusActive = useRestaurantPlus(restaurantId);
     const [plusSalesOpen, setPlusSalesOpen] = useState(false);
+    const plusSalesPresent = useModalExitSnapshot(plusSalesOpen, plusSalesOpen);
     const [copied, setCopied] = useState(false);
     const [copyError, setCopyError] = useState("");
     const save = useAutoSave<Availability>(`${restaurantId}:${item.id}`, async value => {
@@ -132,8 +133,8 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                 </div>
             </div>
         </Modal>
-        {plusSalesOpen && <IaPlusSalesModal
-            open
+        {plusSalesPresent && <IaPlusSalesModal
+            open={plusSalesOpen}
             onClose={() => setPlusSalesOpen(false)}
             restaurantId={restaurantId}
             contextFeature="menu_media"

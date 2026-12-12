@@ -1,7 +1,7 @@
 import type { NextFetchEvent } from "next/server";
 import { proxy } from "@/proxy";
 import { query } from "@/lib/database/sql";
-import { captureAffiliateEvent, recordAffiliatePurchase, rememberAffiliateReferral } from "../affiliateAttribution";
+import { captureAffiliateEvent, getCheckoutAffiliateCode, recordAffiliatePurchase, rememberAffiliateReferral } from "../affiliateAttribution";
 import { normalizeAffiliateCode, readAffiliateCookie } from "../affiliateCode";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
@@ -47,6 +47,17 @@ test("validates the link format and stores one referral for an authenticated buy
     expect(db).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (user_id) DO NOTHING"), ["user", "partner-a", visitId]);
     await rememberAffiliateReferral(new Request("https://www.imenuapp.com.br/"), "user");
     expect(db).toHaveBeenCalledTimes(1);
+});
+
+test("reads the effective checkout attribution without recording a referral", async () => {
+    const request = new Request("https://www.imenuapp.com.br/", {
+        headers: { cookie: `imenu_affiliate=partner-a.${visitId}` },
+    });
+    db.mockResolvedValueOnce({ rows: [{ code: "original-partner" }], rowCount: 1 });
+    expect(await getCheckoutAffiliateCode(request, "user")).toBe("original-partner");
+    expect(db).toHaveBeenCalledWith(expect.stringContaining("SELECT COALESCE"), ["user", "partner-a"]);
+    expect(db).toHaveBeenCalledTimes(1);
+    expect(await getCheckoutAffiliateCode(new Request("https://www.imenuapp.com.br/"), "user")).toBeNull();
 });
 
 test("captures linked visit and confirmed purchase events", async () => {

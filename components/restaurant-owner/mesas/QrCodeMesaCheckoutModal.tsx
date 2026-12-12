@@ -2,7 +2,7 @@
 import { IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import { getCouponDiscount, getCouponPriceLabel, PROMO_QR_CODE } from "@/lib/addons/promoQr";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 
 import PaymentCheckout from "@/components/payments/PaymentCheckout";
@@ -10,10 +10,11 @@ import PaymentCheckoutModal from "@/components/payments/PaymentCheckoutModal";
 import { supabase } from "@/lib/database/supabaseClient";
 import {
     reconcileQrTableCheckout,
+    qrTableAuthenticatedFetch,
     startQrTableCheckout,
 } from "@/lib/qr-table/clientApi";
 import type { QrTableSource } from "@/lib/qr-table/types";
-import { Sparkles as LucideSparkles } from "lucide-react";
+import { Crown as LucideCrown } from "lucide-react";
 
 type QrCodeMesaCheckoutModalProps = {
     open: boolean;
@@ -32,8 +33,12 @@ type QrCodeMesaCheckoutModalProps = {
 const PLUS_PAYMENT_PRODUCT = {
     name: "iMenu Plus",
     periodLabel: "30 dias (1 mês)",
+    highlights: [
+        "Acesso a todos os recursos Plus",
+        "Ativação imediata após confirmação",
+    ],
     priceLabel: IA_PLUS_PRICE_LABEL,
-    icon: LucideSparkles,
+    icon: LucideCrown,
     pixDescription: "Pagamento único • acesso por 1 mês",
     cardDescription: "Cobrança recorrente mensal • cancele quando quiser",
     pixNotice: "O Pix libera um mês de acesso ao iMenu Plus.",
@@ -45,24 +50,6 @@ const PLUS_PAYMENT_PRODUCT = {
 function textValue(value: unknown): string {
     if (value === null || value === undefined) return "";
     return String(value).trim();
-}
-
-function formatOwnerPhone(value: unknown): string {
-    let digits = textValue(value).replace(/\D/g, "");
-
-    if (digits.startsWith("55") && digits.length >= 12) {
-        digits = digits.slice(2);
-    }
-
-    digits = digits.slice(0, 11);
-    if (digits.length <= 2) return digits;
-    if (digits.length <= 6) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-    }
-    if (digits.length <= 10) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-    }
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
 function formatPostalCode(value: unknown): string {
@@ -85,6 +72,21 @@ export default function QrCodeMesaCheckoutModal({
     onBack,
     onPaid,
 }: QrCodeMesaCheckoutModalProps) {
+    const [referral, setReferral] = useState<{ restaurantId: string; code: string } | null>(null);
+    useEffect(() => {
+        setReferral(null);
+        if (!open || renewal || productKey !== "ia_plus") return;
+        const controller = new AbortController();
+        void qrTableAuthenticatedFetch(`/api/ia-plus/checkout?restaurantId=${encodeURIComponent(restaurantId)}`, {
+            cache: "no-store", signal: controller.signal,
+        }).then(async response => {
+            if (!response.ok) return;
+            const { code } = await response.json();
+            if (!controller.signal.aborted && typeof code === "string" && code) setReferral({ restaurantId, code });
+        }).catch(() => undefined);
+        return () => controller.abort();
+    }, [open, renewal, productKey, restaurantId]);
+
     const renewalTransactionId = useRef<string | undefined>(undefined);
     const earlyRenewal = renewal && !!currentPeriodEndsAt && Date.parse(currentPeriodEndsAt) > Date.now();
 
@@ -120,12 +122,8 @@ export default function QrCodeMesaCheckoutModal({
             !Array.isArray(restaurant.address)
                 ? (restaurant.address as Record<string, unknown>)
                 : {};
-        const ownerPhone =
-            user?.user_metadata?.phone ?? user?.phone ?? "";
-
         return {
             email: user?.email || "",
-            mobilePhone: formatOwnerPhone(ownerPhone),
             postalCode: formatPostalCode(address.cep),
             addressNumber: textValue(address.number),
             addressComplement: textValue(address.complement),
@@ -177,6 +175,7 @@ export default function QrCodeMesaCheckoutModal({
             pixConfirmationDescription: "Após a confirmação do Pix, 30 dias serão adicionados ao seu período de acesso atual.",
         } : PLUS_PAYMENT_PRODUCT,
         originalPriceLabel: discounted ? IA_PLUS_PRICE_LABEL : undefined,
+        referralCode: open && !renewal && referral?.restaurantId === restaurantId ? referral.code : undefined,
         promoLabel: discounted ? `${couponLabel} (-${discount}%)` : undefined,
         onBack,
         startPayment,

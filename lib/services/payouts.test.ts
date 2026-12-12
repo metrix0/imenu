@@ -1,7 +1,10 @@
+import { EventEmitter } from "node:events";
+import * as https from "node:https";
 import { query, withTransaction } from "@/lib/database/sql";
 import { getMercadoPagoPixPayment } from "@/lib/payments/mercadoPagoPix";
 import { PAYOUT_RETRY_CONFIRMATION_REQUIRED } from "@/lib/services/payoutAutomation";
-import { createPayoutPlan, getPayoutDashboardOverview, isAsaasTransferSafeToRetry, markPayoutPaidManually, reconcileProcessingPayouts, retryFailedPayout } from "./payouts";
+import { createPayoutPlan, getPayoutDashboardOverview, isAsaasTransferSafeToRetry, markPayoutPaidManually, reconcileProcessingPayouts, retryFailedPayout, sendPayouts, withPayoutReservation } from "./payouts";
+jest.mock("node:https", () => ({ request: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
 jest.mock("@/lib/payments/mercadoPagoPix", () => ({ getMercadoPagoPixPayment: jest.fn() }));
 beforeEach(() => {
@@ -47,14 +50,15 @@ it("does not infer a missing PIX type when planning transfers", async () => {
     expect(plan.totalNetCents).toBe(0);
 });
 
-it("excludes only a Mercado Pago charge with an unconfirmed fee", async () => {
+it("holds the restaurant payout when a Mercado Pago fee is unconfirmed", async () => {
     (getMercadoPagoPixPayment as jest.Mock).mockImplementation(async ({ id }: { id: string }) => ({
         id, externalReference: id === "123" ? "first" : "second", status: "approved",
         paymentMethodId: "pix", amount: 50, feeCents: id === "123" ? null : 50,
     }));
     const plan = await createPayoutPlan({ cutoffAt: new Date(), adjustToOnePercent: true });
-    expect(plan).toMatchObject({ grossCents: 5000, payzuFeeCents: 50, totalNetCents: 4950 });
-    expect(plan.sendable[0].row.payments).toMatchObject([{ id: "second" }]);
+    expect(plan).toMatchObject({ grossCents: 0, payzuFeeCents: 0, totalNetCents: 0 });
+    expect(plan.sendable).toHaveLength(0);
+    expect(plan.payables).toHaveLength(0);
     expect(plan.validationErrors).toMatchObject([{ orderId: "first", paymentRef: "123", message: expect.stringContaining("confirmar a taxa") }]);
 });
 it("excludes legacy PayZu orders rather than assuming they were paid", async () => {
@@ -68,7 +72,7 @@ it("excludes legacy PayZu orders rather than assuming they were paid", async () 
     expect(getMercadoPagoPixPayment).not.toHaveBeenCalled();
 });
 
-it("keeps verified Mercado Pago orders from the SAME restaurant when one is pending", async () => {
+it("holds the entire restaurant batch until its pending payment is approved", async () => {
     (query as jest.Mock).mockResolvedValue({ rows: [{
         restaurant_id: "r", restaurant_name: "R", payment_info: "pix@example.com", payment_info_type: "EMAIL",
         gross_cents: 7000, pix_order_count: 2,
@@ -80,14 +84,22 @@ it("keeps verified Mercado Pago orders from the SAME restaurant when one is pend
             : { id, externalReference: "approved", status: "approved", paymentMethodId: "pix", amount: 50, feeCents: 50 }
     );
     const plan = await createPayoutPlan({ cutoffAt: new Date(), adjustToOnePercent: true, restaurantIds: ["r"] });
-    expect(plan).toMatchObject({ grossCents: 5000, payzuFeeCents: 50, totalNetCents: 4950 });
-    expect(plan.sendable).toHaveLength(1);
-    expect(plan.sendable[0].row.payments).toEqual([{ id: "approved", payment_ref: "222", total_cents: 5000 }]);
-    expect(plan.sendable[0].orderCount).toBe(1);
+    expect(plan).toMatchObject({ grossCents: 0, totalNetCents: 0, payables: [], sendable: [] });
     expect(plan.validationErrors).toMatchObject([{ restaurantId: "r", orderId: "pending", grossCents: 2000, message: expect.stringContaining("não aprovado (pending)") }]);
+    expect(withTransaction).not.toHaveBeenCalled();
+
+    // The cutoff has not advanced, so both orders become payable on the next attempt.
+    (getMercadoPagoPixPayment as jest.Mock).mockImplementation(async ({ id }: { id: string }) =>
+        id === "111"
+            ? { id, externalReference: "pending", status: "approved", paymentMethodId: "pix", amount: 20, feeCents: 20 }
+            : { id, externalReference: "approved", status: "approved", paymentMethodId: "pix", amount: 50, feeCents: 50 }
+    );
+    const recovered = await createPayoutPlan({ cutoffAt: new Date(), adjustToOnePercent: true, restaurantIds: ["r"] });
+    expect(recovered).toMatchObject({ grossCents: 7000, totalNetCents: 6930, validationErrors: [] });
+    expect(recovered.sendable[0].row.payments.map(payment => payment.id)).toEqual(["pending", "approved"]);
 });
 
-it("excludes multiple failed orders of one restaurant without discarding verified orders", async () => {
+it("holds verified orders when other orders in the same restaurant fail validation", async () => {
     (query as jest.Mock).mockResolvedValue({ rows: [{
         restaurant_id: "r", restaurant_name: "R", payment_info: "pix@example.com", payment_info_type: "EMAIL",
         gross_cents: 12000, pix_order_count: 3,
@@ -104,10 +116,10 @@ it("excludes multiple failed orders of one restaurant without discarding verifie
             amount: 50, feeCents: 50 };
     });
     const plan = await createPayoutPlan({ cutoffAt: new Date(), adjustToOnePercent: true, restaurantIds: ["r"] });
-    expect(plan.sendable).toHaveLength(1);
-    expect(plan.totalNetCents).toBe(4950);
+    expect(plan.sendable).toHaveLength(0);
+    expect(plan.payables).toHaveLength(0);
+    expect(plan.totalNetCents).toBe(0);
     expect(plan.validationErrors.map(error => error.orderId)).toEqual(["bad1", "bad2"]);
-    expect(plan.sendable[0].row.payments.map(payment => payment.id)).toEqual(["good"]);
 });
 
 it("keeps another restaurant payable when one Mercado Pago payment is pending", async () => {
@@ -289,8 +301,9 @@ describe("manual payout settlement", () => {
         const clientQuery = jest.fn(async (sql: string, _params?: unknown[]) => {
             if (sql.includes("FROM public.restaurants WHERE id = $1 FOR UPDATE"))
                 return { rows: [{ name: "Loja", payment_info: null }] };
-            if (sql.includes("MAX(created_at)"))
-                return { rows: [{ latest: new Date("2026-11-01T13:00:00Z") }] };
+            if (sql.includes("jsonb_agg"))
+                return { rows: [{ restaurant_id: "r", payment_info: null, payment_info_type: null,
+                    payments: [{ id: "first", payment_ref: "123", total_cents: 5000 }, { id: "second", payment_ref: "456", total_cents: 5000 }] }] };
             return { rows: [{ id: "manual-payout-id" }] };
         });
         (withTransaction as jest.Mock).mockImplementation(async cb => cb({ query: clientQuery }));
@@ -308,6 +321,17 @@ describe("manual payout settlement", () => {
         expect(getMercadoPagoPixPayment).toHaveBeenCalledTimes(2);
     });
 
+    it("blocks manual settlement when one of the orders is unverified", async () => {
+        (getMercadoPagoPixPayment as jest.Mock).mockImplementation(async ({ id }: { id: string }) => ({
+            id, externalReference: id === "123" ? "first" : "second",
+            status: id === "123" ? "pending" : "approved", paymentMethodId: "pix", amount: 50, feeCents: 50,
+        }));
+        await expect(markPayoutPaidManually({
+            restaurantId: "r", cutoffAt, expectedAmountCents: 4950,
+        })).rejects.toMatchObject({ status: 409, details: { validationErrors: [expect.objectContaining({ orderId: "first" })] } });
+        expect(withTransaction).not.toHaveBeenCalled();
+    });
+
     it("rejects changes to the payout boundary before writing", async () => {
         (query as jest.Mock).mockImplementation(async (sql: string) =>
             sql.startsWith("SELECT MAX(created_at)")
@@ -319,12 +343,120 @@ describe("manual payout settlement", () => {
         );
         const clientQuery = jest.fn(async (sql: string, _params?: unknown[]) =>
             sql.includes("FOR UPDATE") ? { rows: [{ name: "Loja", payment_info: null }] }
-                : { rows: [{ latest: new Date("2026-11-02T13:00:00Z") }] }
+                : { rows: [] }
         );
         (withTransaction as jest.Mock).mockImplementation(async cb => cb({ query: clientQuery }));
         await expect(markPayoutPaidManually({
             restaurantId: "r", cutoffAt, expectedAmountCents: 4950,
         })).rejects.toMatchObject({ status: 409 });
         expect(clientQuery.mock.calls.some(([sql]) => sql.includes("INSERT INTO public.payouts"))).toBe(false);
+    });
+});
+
+describe("atomic payout reservation", () => {
+    const row = {
+        restaurant_id: "r", restaurant_name: "R", payment_info: "pix@example.com",
+        payment_info_type: "EMAIL" as const, gross_cents: 10000, pix_order_count: 2,
+        provider_fee_cents: 60,
+        payments: [{ id: "first", payment_ref: "123", total_cents: 5000 }, { id: "second", payment_ref: "456", total_cents: 5000 }],
+    };
+    const cutoffAt = new Date(Date.now() - 90 * 60_000);
+
+    it("rejects a changed order set or PIX key under the restaurant lock", async () => {
+        for (const current of [
+            { ...row, payments: [row.payments[1]] },
+            { ...row, payments: [...row.payments, { id: "newly-eligible", payment_ref: "789", total_cents: 1000 }] },
+            { ...row, payment_info: "other@example.com" },
+            { ...row, payments: [{ ...row.payments[0], total_cents: 4000 }, row.payments[1]] },
+        ]) {
+            const clientQuery = jest.fn(async (sql: string) => ({
+                rows: sql.includes("FOR UPDATE") ? [{ id: "r" }] : [current],
+            }));
+            (withTransaction as jest.Mock).mockImplementation(async cb => cb({ query: clientQuery }));
+            const reserve = jest.fn();
+            expect(await withPayoutReservation(row, cutoffAt, reserve)).toBeNull();
+            expect(clientQuery.mock.calls[0][0]).toContain("FOR UPDATE");
+            expect(clientQuery.mock.calls[1][0]).toContain("jsonb_agg");
+            expect(reserve).not.toHaveBeenCalled();
+        }
+    });
+
+    it("does not reserve or send a partial restaurant payout", async () => {
+        const originalKey = process.env.ASAAS_API_KEY;
+        process.env.ASAAS_API_KEY = "test-key";
+        (query as jest.Mock).mockImplementation(async (sql: string) => ({
+            rows: sql.includes("jsonb_agg") ? [row] : [],
+        }));
+        (getMercadoPagoPixPayment as jest.Mock).mockImplementation(async ({ id }: { id: string }) => ({
+            id, externalReference: id === "123" ? "first" : "second",
+            status: id === "123" ? "pending" : "approved", paymentMethodId: "pix", amount: 50, feeCents: 50,
+        }));
+        try {
+            await expect(sendPayouts({ cutoffAt, discountPercent: 1, adjustToOnePercent: true }))
+                .rejects.toMatchObject({ status: 409, details: { validationErrors: [expect.objectContaining({ orderId: "first" })] } });
+            expect(withTransaction).not.toHaveBeenCalled();
+            expect(https.request).not.toHaveBeenCalled();
+        } finally {
+            if (originalKey === undefined) delete process.env.ASAAS_API_KEY;
+            else process.env.ASAAS_API_KEY = originalKey;
+        }
+    });
+
+    it.each([undefined, "cron-run"])("sends only one transfer for overlapping plans (second run: %s)", async automationRunId => {
+        const originalKey = process.env.ASAAS_API_KEY;
+        process.env.ASAAS_API_KEY = "test-key";
+        let reserved = false;
+        let tail = Promise.resolve();
+        let reads = 0;
+        let releasePlans!: () => void;
+        const bothPlans = new Promise<void>(resolve => { releasePlans = resolve; });
+        (query as jest.Mock).mockImplementation(async (sql: string) => {
+            if (sql.includes("jsonb_agg")) {
+                if (++reads === 2) releasePlans();
+                await bothPlans;
+                return { rows: [row] };
+            }
+            return { rows: [] };
+        });
+        (withTransaction as jest.Mock).mockImplementation(async cb => {
+            const previous = tail;
+            let release!: () => void;
+            tail = new Promise<void>(resolve => { release = resolve; });
+            await previous;
+            try {
+                return await cb({ query: async (sql: string) => {
+                    if (sql.includes("FOR UPDATE")) return { rows: [{ id: "r" }] };
+                    if (sql.includes("jsonb_agg")) return { rows: reserved ? [] : [row] };
+                    if (sql.includes("INSERT INTO public.payouts")) {
+                        reserved = true;
+                        return { rows: [{ id: "reserved-payout" }] };
+                    }
+                    throw new Error("Unexpected transaction query");
+                } });
+            } finally { release(); }
+        });
+        (https.request as jest.Mock).mockImplementation((url: URL, options: { method: string }, callback) => {
+            const request = new EventEmitter() as EventEmitter & { write: jest.Mock; end: () => void };
+            request.write = jest.fn();
+            request.end = () => {
+                const response = Object.assign(new EventEmitter(), { statusCode: 200 });
+                callback(response);
+                response.emit("data", JSON.stringify(url.pathname.endsWith("/finance/balance")
+                    ? { balance: 1000 } : { id: "transfer-id", status: "DONE" }));
+                response.emit("end");
+            };
+            return request;
+        });
+        try {
+            const input = { cutoffAt, discountPercent: 1, adjustToOnePercent: true };
+            const results = await Promise.all([sendPayouts(input), sendPayouts({ ...input, automationRunId })]);
+            expect(results.reduce((sum, result) => sum + result.paidCount, 0)).toBe(1);
+            expect(results.reduce((sum, result) => sum + result.failedCount, 0)).toBe(1);
+            expect((https.request as jest.Mock).mock.calls.filter(([, options]) => options.method === "POST")).toHaveLength(1);
+            expect(getMercadoPagoPixPayment).toHaveBeenCalledTimes(4);
+        } finally {
+            if (originalKey === undefined) delete process.env.ASAAS_API_KEY;
+            else process.env.ASAAS_API_KEY = originalKey;
+        }
     });
 });

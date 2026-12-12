@@ -503,7 +503,8 @@ export async function getWahaRecentTextHistory(
     chatId: string,
     currentMessageId: string,
     limit = 5,
-    timeoutMs = 20_000
+    timeoutMs = 20_000,
+    includeNonText = false
 ): Promise<WahaTextHistoryMessage[]> {
     const messages = await wahaRequest<WahaTextHistoryMessage[]>(
         `/api/${encodeURIComponent(sessionName)}/chats/${encodeURIComponent(chatId)}/messages?limit=${limit + 1}&downloadMedia=false`,
@@ -526,14 +527,16 @@ export async function getWahaRecentTextHistory(
         .slice(0, limit)
         .filter(
             (message) =>
-                !message.hasMedia &&
-                typeof message.body === "string" &&
-                message.body.trim().length > 0
+                includeNonText || (
+                    !message.hasMedia &&
+                    typeof message.body === "string" &&
+                    message.body.trim().length > 0
+                )
         )
         .sort((first, second) => first.timestamp - second.timestamp)
         .map((message) => ({
             ...message,
-            body: message.body.trim(),
+            body: typeof message.body === "string" ? message.body.trim() : "",
         }));
 }
 

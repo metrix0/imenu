@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { reconcileProcessingPayouts } from "@/lib/services/payouts";
+import { query } from "@/lib/database/sql";
+import { sendNtfyNotification } from "@/lib/services/ntfy";
+import { getPayoutCutoffAt, hasDuePayouts, reconcileProcessingPayouts } from "@/lib/services/payouts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,13 +15,56 @@ function isAuthorized(request: Request): boolean {
     );
 }
 
+async function checkDailyPayout(now = new Date()): Promise<void> {
+    const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(now);
+    // Match the existing VPS schedule: daily payout 14:30 UTC, reconciliation 15:05 UTC.
+    if (now < new Date(`${day}T15:05:00Z`)) return;
+
+    const { rows } = await query<{ status: string; failed_count: number; error_message: string | null; has_unpaid_payouts: boolean }>(
+        `SELECT run.status, run.failed_count, run.error_message,
+                EXISTS (SELECT 1 FROM public.payouts p
+                        WHERE p.automation_run_id = run.id
+                          AND p.status IN ('failed', 'cancelled', 'pending')
+                          AND p.order_count > 0 AND p.amount_cents > 0) AS has_unpaid_payouts
+         FROM public.payout_automation_runs run WHERE run.run_date = $1`,
+        [day]
+    );
+    const run = rows[0];
+    let reason: string;
+    if (!run) {
+        reason = "O repasse automático não foi executado e ainda há pagamentos elegíveis.";
+    } else {
+        const incomplete = ["failed", "partial", "blocked", "running"].includes(run.status) ||
+            (run.status === "processing" && (Number(run.failed_count) > 0 || Boolean(run.error_message)));
+        if (!incomplete) return;
+        reason = `Status: ${run.status}. ${run.error_message || "O repasse automático não foi concluído."}`;
+    }
+
+    // Failed payout records already reserve their orders and are excluded from the payable query.
+    const cutoff = getPayoutCutoffAt(new Date(`${day}T14:30:00Z`));
+    if (!run?.has_unpaid_payouts && !(await hasDuePayouts(cutoff))) return;
+
+    await sendNtfyNotification({
+        source: "cron/reconcile-payouts",
+        operation: "Verificação do repasse diário",
+        trigger: "alarm",
+        incidentKey: `payout:daily-reconciliation:${day}`,
+        title: "ALARM TRIGGER - iMenu: repasse diário não concluído",
+        message: `Data: ${day}\n${reason}`,
+    });
+}
+
 export async function GET(request: Request) {
     if (!isAuthorized(request)) {
         return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     }
 
     try {
-        await reconcileProcessingPayouts();
+        try {
+            await reconcileProcessingPayouts();
+        } finally {
+            await checkDailyPayout();
+        }
         return NextResponse.json({ success: true });
     } catch (error) {
         console.error("[PAYOUT_RECONCILIATION] Falha", error);

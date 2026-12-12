@@ -77,3 +77,30 @@ it("não retorna novamente o período já exibido no navegador", async () => {
     expect(params).toEqual(["restaurant-1", "2026-11-22"]);
     expect(query).toHaveBeenCalledTimes(1);
 });
+
+it("retorna renovação de cartão não paga após o fim do acesso efetivo", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({
+        rows: [{ id: "card-renewal", product_key: "ia_plus", reminder_kind: "card_renewal", current_period_ends_at: "2026-12-10T03:00:00Z" }],
+    }).mockResolvedValueOnce({ rows: [] });
+    const response = await GET(new Request("https://example.com/api/addons/expiring?restaurantId=restaurant-1"));
+    expect(response.status).toBe(200);
+    expect((await response.json()).notices).toEqual([{
+        addonId: "card-renewal",
+        productKey: "ia_plus",
+        productName: "iMenu Plus",
+        expiresAt: "2026-12-10T03:00:00.000Z",
+        reminderKind: "card_renewal",
+    }]);
+    const [sql, params] = (query as jest.Mock).mock.calls[0];
+    expect(sql).toContain("p.due_date = public.imenu_plus_card_due_date(a)");
+    expect(sql).toContain("a.status IN ('active', 'past_due')");
+    expect(sql).toContain("a.canceled_at IS NULL");
+    expect(sql).toContain("public.imenu_plus_effective_end(a) <= NOW()");
+    expect(sql).toContain("NOT public.imenu_plus_has_access(a)");
+    expect(sql).toContain("UPPER(renewal.status) IN ('OVERDUE', 'CREDIT_CARD_CAPTURE_REFUSED', 'PENDING')");
+    expect(sql).toContain("renewal.paid_at IS NULL");
+    expect(sql).toContain("renewal.amount_cents > 0");
+    expect(sql).toContain("paid.due_date = renewal.due_date");
+    expect(sql).toContain("public.imenu_plus_has_access(other)");
+    expect(params).toEqual(["restaurant-1", null]);
+});

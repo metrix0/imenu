@@ -16,7 +16,7 @@ type Props = {
     mobileTitle?: ReactNode;
     description?: ReactNode;
     icon?: ReactNode;
-    iconAlign?: "start" | "center";
+    iconAlign?: "start" | "center" | "title";
     contentClassName?: string;
     titleBadge?: ReactNode;
     plus?: boolean;
@@ -70,8 +70,8 @@ export default function ConfigurationCard({
     const hasInlineContent = inlineContent !== undefined;
     const headerContent = <>
         <div className={`flex min-w-0 justify-between gap-2 sm:gap-3 ${compact ? "items-center" : "items-start"} ${hasInlineContent ? "min-h-9" : ""}`}>
-            <div className="flex min-w-0 flex-1 items-start gap-2">
-                {icon && <span className={`flex shrink-0 items-center justify-center ${iconAlign === "center" ? "self-center" : "mt-0.5"} ${compact ? checked ? "text-brand panel-accent" : "text-gray-500 panel-text-secondary" : ""}`}>{icon}</span>}
+            <div className={`flex min-w-0 flex-1 items-start ${iconAlign === "title" ? "gap-3" : "gap-2"}`}>
+                {icon && <span className={`flex shrink-0 items-center justify-center ${iconAlign === "center" ? "self-center" : iconAlign === "title" ? "h-6 w-5" : "mt-0.5"} ${compact ? checked ? "text-brand panel-accent" : "text-gray-500 panel-text-secondary" : ""}`}>{icon}</span>}
                 <div className="min-w-0 flex-1">
                     {collapse ? <button {...disclosure.triggerProps} disabled={collapse.disabled}
                         aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
@@ -128,5 +128,5 @@ export default function ConfigurationCard({
     </>;
     return embedded
         ? <section data-configuration-card="" aria-labelledby={titleId} className={`min-w-0 ${className}`}>{content}</section>
-        : <Card data-configuration-card="" aria-labelledby={titleId} className={`min-w-0 ${compact ? "!p-3" : "!p-3 sm:!p-4"} ${className}`}>{content}</Card>;
+        : <Card data-configuration-card="" aria-labelledby={titleId} className={`min-w-0 ${compact ? "!p-3" : ""} ${className}`}>{content}</Card>;
 }

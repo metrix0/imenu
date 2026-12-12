@@ -156,7 +156,8 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
                         onClick={() => { setAmount(""); setSubmitError(""); setMovementType("withdrawal"); setMovementOpen(true); }}
                         className="gap-2" leftIcon={<PanelIcon icon={ArrowLeftRight} aria-hidden="true" />}>
 
-                        Registrar movimentação de caixa
+                        <span className="hidden sm:inline">Registrar movimentação de caixa</span>
+                        <span className="sm:hidden">Movimentar caixa</span>
                     </Button>
                     {dateControls}
                 </div>

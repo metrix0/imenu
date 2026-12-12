@@ -140,6 +140,10 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
     const etaRange = !isScheduled && !isCounterOrder ? formatEtaRange(details?.delivery_eta) : null;
 
     const wasOpenRef = useRef(isOpen);
+    // Keep the fiscal content in place throughout Modal's exit transition.
+    const lastFiscalSection = useRef(fiscalSection);
+    if (isOpen) lastFiscalSection.current = fiscalSection;
+    const displayedFiscalSection = isOpen ? fiscalSection : lastFiscalSection.current;
 
     useEffect(() => {
         const wasOpen = wasOpenRef.current;
@@ -420,7 +424,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
 
                                 {/* Totais */}
                                 <div className="flex flex-col-reverse gap-4 md:flex-row md:items-start md:justify-end md:gap-6">
-                                    {fiscalSection && <div className="min-w-0 flex-1">{fiscalSection}</div>}
+                                    {displayedFiscalSection && <div className="min-w-0 flex-1">{displayedFiscalSection}</div>}
                                     <div className="w-full md:w-1/2 md:shrink-0 space-y-2 2xl:space-y-3 sm:mx-4">
                                         <div className="flex justify-between text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
                                             <span>Subtotal</span>

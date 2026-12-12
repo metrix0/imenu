@@ -2,6 +2,7 @@ import { alarmUnnotifiedPayoutFailures, notifyPayoutProblem, notifyUpcomingPayou
 import { getMercadoPagoPixPayment } from "@/lib/payments/mercadoPagoPix";
 import { inferPixKeyType, type PixKeyType } from "@/lib/payments/pixKeyType";
 import * as https from "node:https";
+import type { PoolClient } from "pg";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { query, withTransaction } from "@/lib/database/sql";
@@ -209,9 +210,10 @@ function normalizePixKey(value: string, type: PixKeyType): string {
 
 async function getPayableRows(
     cutoffAt: Date,
-    options: { retryPayoutId?: string; restaurantId?: string } = {}
+    options: { retryPayoutId?: string; restaurantId?: string } = {},
+    read: (sql: string, params: unknown[]) => Promise<{ rows: PayableRestaurant[] }> = query<PayableRestaurant>
 ): Promise<PayableRestaurant[]> {
-    const { rows } = await query<PayableRestaurant>(
+    const { rows } = await read(
         `
         WITH last_payout AS (
             SELECT restaurant_id, MAX(created_at) AS last_created_at
@@ -247,13 +249,49 @@ async function getPayableRows(
     return rows;
 }
 
+// Serialize new payout reservations with manual settlement using the restaurant row.
+export async function withPayoutReservation<T>(
+    row: PayableRestaurant,
+    cutoffAt: Date,
+    reserve: (client: PoolClient) => Promise<T>
+): Promise<T | null> {
+    return withTransaction(async client => {
+        const restaurant = await client.query(
+            "SELECT id FROM public.restaurants WHERE id = $1 FOR UPDATE",
+            [row.restaurant_id]
+        );
+        if (!restaurant.rows.length) return null;
+
+        // Recheck the previously verified orders after acquiring the lock.
+        // Keep provider requests outside the transaction.
+        const [current] = await getPayableRows(cutoffAt, { restaurantId: row.restaurant_id },
+            (sql, params) => client.query<PayableRestaurant>(sql, params));
+        if (!current || current.payment_info !== row.payment_info ||
+            current.payment_info_type !== row.payment_info_type || !row.payments.length ||
+            current.payments.length !== row.payments.length) return null;
+        const eligible = new Map(current.payments.map(payment => [payment.id, payment]));
+        if (!row.payments.every(payment => {
+            const match = eligible.get(payment.id);
+            return match?.payment_ref === payment.payment_ref &&
+                Number(match.total_cents) === Number(payment.total_cents);
+        })) return null;
+
+        return reserve(client);
+    });
+}
+
+// Use the same local eligibility and payout boundaries as the daily run.
+export async function hasDuePayouts(cutoffAt: Date): Promise<boolean> {
+    return (await getPayableRows(cutoffAt)).length > 0;
+}
+
 async function getPayables(
     cutoffAt: Date,
     options: { retryPayoutId?: string; restaurantId?: string } = {}
 ): Promise<VerifiedPayables> {
     const rows = await getPayableRows(cutoffAt, options);
 
-    // Exclude unverified orders, not all of a restaurant's verified sales.
+    // A payout advances the entire restaurant's cutoff. Never reserve a partially verified batch.
     const payables: PayableRestaurant[] = [];
     const validationErrors: PayoutRestaurantError[] = [];
     for (const row of rows) {
@@ -300,12 +338,13 @@ async function getPayables(
                         orderId: order.id,
                         paymentRef: order.payment_ref,
                         grossCents: Number(order.total_cents) || 0,
-                        message: fee.reason instanceof Error ? fee.reason.message : "Não foi possível validar o pagamento.",
+                        message: (fee.reason instanceof Error ? fee.reason.message : "Não foi possível validar o pagamento.") +
+                            " Repasse do restaurante pendente até a validação de todos os pedidos.",
                     });
                 }
             }
         }
-        if (grossCents > 0) {
+        if (grossCents > 0 && verifiedPayments.length === row.payments.length) {
             payables.push({
                 ...row,
                 gross_cents: grossCents,
@@ -831,6 +870,13 @@ export async function sendPayouts(input: {
     }
 
     if (plan.sendable.length === 0) {
+        if (plan.validationErrors.length > 0) {
+            throw new PayoutValidationError(
+                "Repasses pendentes: nem todos os pedidos foram validados no Mercado Pago.",
+                409,
+                { validationErrors: plan.validationErrors }
+            );
+        }
         throw new PayoutValidationError(
             "Nenhum restaurante com valor e chave PIX válidos para pagar.",
             400
@@ -870,7 +916,7 @@ export async function sendPayouts(input: {
         const keyType = item.row.payment_info_type!;
         const pixKey = normalizePixKey(item.row.payment_info!, keyType);
 
-        const payoutInsert = await query<{ id: string }>(
+        const payoutInsert = await withPayoutReservation(item.row, input.cutoffAt, client => client.query<{ id: string }>(
             `
             INSERT INTO public.payouts (
                 restaurant_id,
@@ -902,8 +948,8 @@ export async function sendPayouts(input: {
                 item.orderCount,
                 input.automationRunId || null,
             ]
-        );
-        let payoutId = payoutInsert.rows[0]?.id;
+        ));
+        const payoutId = payoutInsert?.rows[0]?.id;
 
         if (!payoutId && input.automationRunId) {
             const existing = await query<{ id: string; status: string }>(
@@ -934,7 +980,7 @@ export async function sendPayouts(input: {
                 restaurantName: item.row.restaurant_name,
                 amountCents: item.netCents,
                 status: "failed",
-                message: "Não foi possível reservar o repasse no banco.",
+                message: "Os pedidos ou a chave PIX mudaram antes da reserva. Atualize a lista.",
             });
             continue;
         }
@@ -1010,17 +1056,18 @@ export async function markPayoutPaidManually(input:
         throw new PayoutValidationError("O período de segurança mudou. Atualize a lista.", 409);
     }
 
-    // Snapshot the payout boundary before validating the original charges.
-    const previous = await query<{ latest: Date | null }>(
-        "SELECT MAX(created_at) AS latest FROM public.payouts WHERE restaurant_id = $1",
-        [input.restaurantId]
-    );
-    const previousBoundary = previous.rows[0]?.latest
-        ? new Date(previous.rows[0].latest).getTime() : null;
     const verified = await getPayables(cutoffAt, { restaurantId: input.restaurantId });
+    if (verified.validationErrors.length > 0) {
+        throw new PayoutValidationError(
+            "Repasse pendente: nem todos os pedidos foram validados no Mercado Pago.",
+            409,
+            { validationErrors: verified.validationErrors }
+        );
+    }
     const row = verified.payables.find(item => item.restaurant_id === input.restaurantId);
     if (!row) throw new PayoutValidationError(
-        "Nenhum pedido elegível e confirmado para este restaurante. Atualize a lista.", 409
+        "Nenhum pedido elegível e confirmado para este restaurante. Atualize a lista.",
+        409
     );
     const grossCents = Number(row.gross_cents);
     const amounts = calculateOnePercentPayout(grossCents, row.provider_fee_cents);
@@ -1028,24 +1075,7 @@ export async function markPayoutPaidManually(input:
         throw new PayoutValidationError("O valor do repasse mudou. Atualize a lista.", 409);
     }
 
-    return withTransaction(async client => {
-        // Serializes manual confirmations for the same restaurant.
-        const restaurant = await client.query<{ name: string; payment_info: string | null }>(
-            "SELECT name, payment_info FROM public.restaurants WHERE id = $1 FOR UPDATE",
-            [input.restaurantId]
-        );
-        if (!restaurant.rows[0]) throw new PayoutValidationError("Restaurante não encontrado.", 404);
-        const latest = await client.query<{ latest: Date | null }>(
-            "SELECT MAX(created_at) AS latest FROM public.payouts WHERE restaurant_id = $1",
-            [input.restaurantId]
-        );
-        const currentBoundary = latest.rows[0]?.latest
-            ? new Date(latest.rows[0].latest).getTime() : null;
-        if (currentBoundary !== previousBoundary) {
-            throw new PayoutValidationError(
-                "Outro repasse foi registrado enquanto você confirmava. Atualize a lista.", 409
-            );
-        }
+    const reservation = await withPayoutReservation(row, cutoffAt, async client => {
         const inserted = await client.query<{ id: string }>(
             `INSERT INTO public.payouts
                (restaurant_id, amount_cents, gross_cents, payzu_fee_cents,
@@ -1054,7 +1084,7 @@ export async function markPayoutPaidManually(input:
              VALUES ($1, $2, $3, $4, $5, $6, 'paid', $7, NOW(), $8, $9)
              RETURNING id`,
             [input.restaurantId, amounts.netCents, grossCents, amounts.payzuFeeCents,
-                amounts.discountCents, restaurant.rows[0].payment_info,
+                amounts.discountCents, row.payment_info,
                 cutoffAt.toISOString(), Number(row.pix_order_count), note]
         );
         // The payout boundary is the verified cutoff, not NOW(): newer
@@ -1062,9 +1092,13 @@ export async function markPayoutPaidManually(input:
         return {
             payoutId: inserted.rows[0].id,
             amountCents: amounts.netCents,
-            restaurantName: restaurant.rows[0].name,
+            restaurantName: row.restaurant_name,
         };
     });
+    if (!reservation) throw new PayoutValidationError(
+        "Os pedidos ou a chave PIX mudaram antes da reserva. Atualize a lista.", 409
+    );
+    return reservation;
 }
 
 export async function retryFailedPayout(

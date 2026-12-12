@@ -147,3 +147,46 @@ test("logs sanitized model failure diagnostics while preserving fallback", async
         expect(JSON.stringify(warn.mock.calls)).not.toContain("private customer message");
     } finally { warn.mockRestore(); }
 });
+
+const exchangedMessages = (count: number, end = Date.now() / 1000) =>
+    Array.from({ length: count }, (_, i) => ({
+        id: "history-" + i, fromMe: i % 2 === 0, body: "Mensagem " + i,
+        timestamp: end - (count - i) * 5,
+    }));
+
+test("reviews 10 exchanged messages in two minutes and stops an automated loop silently", async () => {
+    (getWahaRecentTextHistory as jest.Mock).mockResolvedValue(exchangedMessages(9));
+    create.mockResolvedValue({ output_text: "NO_REPLY", output: [] });
+    expect(await getWhatsAppAiReply(input)).toEqual({ skipReply: true });
+    expect(getWahaRecentTextHistory).toHaveBeenCalledWith("session", "chat", "message", 30, 3000, true);
+    expect(create.mock.calls[0][0].instructions).toContain("10 mensagens trocadas em 2 minutos");
+    expect(create.mock.calls[0][0].input).toHaveLength(10);
+    expect(create).toHaveBeenCalledTimes(1);
+});
+
+test("a legitimate customer question still gets an answer during high activity", async () => {
+    (getWahaRecentTextHistory as jest.Mock).mockResolvedValue(exchangedMessages(9));
+    create.mockResolvedValue({ output_text: "Temos pizza!", output: [] });
+    expect(await getWhatsAppAiReply(input)).toEqual({ text: "Temos pizza!" });
+});
+
+test("ordinary activity keeps six history messages and does not trigger loop review", async () => {
+    (getWahaRecentTextHistory as jest.Mock).mockResolvedValue(exchangedMessages(8));
+    await getWhatsAppAiReply(input);
+    expect(create.mock.calls[0][0].instructions).not.toContain("Verificação de possível loop");
+    expect(create.mock.calls[0][0].input).toHaveLength(7);
+});
+
+test("does not forward an unexpected internal NO_REPLY token outside loop review", async () => {
+    create.mockResolvedValue({ output_text: "NO_REPLY", output: [] });
+    expect(await getWhatsAppAiReply(input)).toBeNull();
+});
+
+test("reviews a recent two-minute burst but not an old burst or one-way traffic", async () => {
+    const { shouldReviewWhatsAppLoop } = await import("./whatsappLoopProtection");
+    const now = Date.now();
+    expect(shouldReviewWhatsAppLoop(exchangedMessages(10, now / 1000 - 600), now)).toBe(true);
+    expect(shouldReviewWhatsAppLoop(exchangedMessages(10, now / 1000 - 960), now)).toBe(false);
+    expect(shouldReviewWhatsAppLoop(exchangedMessages(9, now / 1000).map(m => ({ ...m, fromMe: false })), now)).toBe(false);
+    expect(shouldReviewWhatsAppLoop(exchangedMessages(9, now / 1000).map((m, i) => ({ ...m, timestamp: now / 1000 - (9 - i) * 20 })), now)).toBe(false);
+});

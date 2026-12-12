@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { PanelIcon, iconVariants, type PanelIconSource } from "@/components/ui/PanelIcon";
 import {
-    faCalendarDays,
     faCopy,
+    faCheck,
+    faLock,
 } from "@fortawesome/free-solid-svg-icons";
 
 import PaymentForm from "@/components/payments/PaymentForm";
@@ -13,11 +14,12 @@ import Loader from "@/components/ui/Loader";
 import {
     EMPTY_CREDIT_CARD_PAYMENT_DATA,
     getCreditCardPaymentDataError,
+    getCreditCardBillingDataError,
     type CreditCardPaymentData,
     type OnlinePaymentMethod,
     type PaymentCheckoutInput,
 } from "@/lib/payments/types";
-import { Copy as LucideCopy, CalendarDays as LucideCalendarDays } from "lucide-react";
+import { Copy as LucideCopy, Check as LucideCheck, Lock as LucideLock, CheckCircle2 } from "lucide-react";
 
 export type PaymentCheckoutResult = {
     active: boolean;
@@ -34,6 +36,7 @@ export type PaymentCheckoutProduct = {
     name: string;
     periodLabel: string;
     detail?: string;
+    highlights?: readonly string[];
     priceLabel: string;
     icon: PanelIconSource;
     pixDescription: string;
@@ -48,6 +51,7 @@ export type PaymentCheckoutProps = {
     product: PaymentCheckoutProduct;
     originalPriceLabel?: string;
     promoLabel?: string;
+    referralCode?: string;
     pixOnly?: boolean;
     onBack?: () => void;
     onClose: () => void;
@@ -87,6 +91,7 @@ export default function PaymentCheckout({
     product,
     originalPriceLabel,
     promoLabel,
+    referralCode,
     pixOnly = false,
     onBack,
     onClose,
@@ -101,26 +106,18 @@ export default function PaymentCheckout({
     const [phase, setPhase] = useState<Phase>("form");
     const [paymentMethod, setPaymentMethod] =
         useState<OnlinePaymentMethod>("pix");
-    const [card, setCard] = useState<CreditCardPaymentData>(
-        EMPTY_CREDIT_CARD_PAYMENT_DATA
-    );
+    const formId = useId();
+    const [{ card, billingPrefilled }, setCardState] = useState({
+        card: EMPTY_CREDIT_CARD_PAYMENT_DATA,
+        billingPrefilled: false,
+    });
+    const setCard = (value: CreditCardPaymentData) => setCardState(current => ({ ...current, card: value }));
     const [processing, setProcessing] = useState(false);
     const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
     const [pixResult, setPixResult] =
         useState<PaymentCheckoutResult | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
-
-    const today = useMemo(
-        () =>
-            new Intl.DateTimeFormat("pt-BR", {
-                weekday: "long",
-                day: "2-digit",
-                month: "long",
-                year: "numeric",
-            }).format(new Date()),
-        []
-    );
 
     const completePayment = useCallback(async () => {
         setAwaitingConfirmation(false);
@@ -144,7 +141,8 @@ export default function PaymentCheckout({
         void loadCardPrefill().then((prefill) => {
             if (disposed) return;
 
-            setCard((current) => ({
+            setCardState(({ card: current, billingPrefilled: previouslyPrefilled }) => {
+                const filled = {
                 ...current,
                 number: current.number || prefill.number || "",
                 holderName: current.holderName || prefill.holderName || "",
@@ -161,8 +159,15 @@ export default function PaymentCheckout({
                     "",
                 mobilePhone:
                     current.mobilePhone || prefill.mobilePhone || "",
-            }));
-        });
+                };
+                const fromAccount = !getCreditCardBillingDataError({
+                    email: prefill.email || "", postalCode: prefill.postalCode || "", addressNumber: prefill.addressNumber || "",
+                }) && (["email", "postalCode", "addressNumber"] as const).every(field =>
+                    !current[field] || (previouslyPrefilled && current[field] === prefill[field])
+                );
+                return { card: filled, billingPrefilled: fromAccount };
+            });
+        }).catch(() => undefined);
 
         return () => {
             disposed = true;
@@ -344,7 +349,7 @@ export default function PaymentCheckout({
         <>
             <div className="shrink-0 border-b border-gray-100 panel-border-standard px-6 py-5 sm:px-8">
                 <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">
-                    Finalizar pedido
+                    Finalizar assinatura
                 </h2>
                 <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Confira seu pedido e escolha a forma de pagamento.
@@ -358,6 +363,7 @@ export default function PaymentCheckout({
                             Pagamento
                         </h2>
 
+                        <form id={formId} autoComplete="on" noValidate onSubmit={event => { event.preventDefault(); if (!processing) void pay(); }}>
                         <PaymentForm
                             method={paymentMethod}
                             card={card}
@@ -371,13 +377,9 @@ export default function PaymentCheckout({
                             pixDescription={product.pixDescription}
                             cardDescription={product.cardDescription}
                             pixOnly={pixOnly}
+                            billingPrefilled={billingPrefilled}
                         />
-
-                        <p className="mt-5 text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
-                            {paymentMethod === "credit_card"
-                                ? product.cardNotice
-                                : product.pixNotice}
-                        </p>
+                        </form>
                     </div>
 
                     <div className="border-t border-gray-100 panel-border-standard bg-gray-50/60 px-6 py-5 sm:px-8 md:border-l md:border-t-0">
@@ -385,24 +387,17 @@ export default function PaymentCheckout({
                             Seu pedido
                         </h2>
 
-                        <div className="mt-4 flex items-start gap-3 border-b border-gray-200 panel-border-standard pb-4">
+                        <div className="mt-4 flex items-start gap-3">
                             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/10 text-brand panel-accent">
                                 <PanelIcon icon={product.icon} />
                             </span>
                             <div className="min-w-0 flex-1">
-                                <div className="flex items-start justify-between gap-3">
-                                    <div>
-                                        <p className="font-medium text-gray-900 panel-text-primary">
-                                            {product.name}
-                                        </p>
-                                        <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                            {product.periodLabel}
-                                        </p>
-                                    </div>
-                                    <span className="shrink-0 font-medium text-gray-900 panel-text-primary">
-                                        {product.priceLabel}
-                                    </span>
-                                </div>
+                                <p className="font-medium text-gray-900 panel-text-primary">
+                                    {product.name}
+                                </p>
+                                <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                                    {product.periodLabel}
+                                </p>
                                 {product.detail && (
                                     <p className="mt-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                         {product.detail}
@@ -411,34 +406,52 @@ export default function PaymentCheckout({
                             </div>
                         </div>
 
-                        <div className="flex items-start gap-3 border-b border-gray-200 panel-border-standard py-4">
-                            <PanelIcon
-                                icon={iconVariants(LucideCalendarDays, faCalendarDays)}
-                                className="mt-0.5 text-gray-500 panel-text-secondary"
-                            />
-                            <div>
-                                <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                    Data da compra
-                                </p>
-                                <p className="mt-0.5 text-sm panel-type-sm font-medium capitalize text-gray-900 panel-text-primary">
-                                    {today}
-                                </p>
-                            </div>
-                        </div>
+                        {!!product.highlights?.length && (
+                            <ul className="mt-4 space-y-2 text-xs panel-type-xs text-gray-600 panel-text-secondary">
+                                {product.highlights.map(highlight => (
+                                    <li key={highlight} className="flex items-start gap-2">
+                                        <PanelIcon icon={iconVariants(LucideCheck, faCheck)} iconSize={16} className="mt-0.5 shrink-0 text-green-600" aria-hidden="true" />
+                                        <span>{highlight}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
 
-                        <div className="mt-4 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4">
-                            <h2 className="mb-4 !pr-0 font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
-                                Resumo de valores
-                            </h2>
-                            <div className="flex justify-between text-[15px] text-gray-600 panel-text-secondary 2xl:text-lg">
-                                <span>Subtotal</span>
-                                <span>{product.priceLabel}</span>
+                        {referralCode && (
+                            <div role="status" className="mt-4 flex items-start gap-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                                <PanelIcon icon={CheckCircle2} className="mt-0.5 shrink-0 text-green-600" aria-hidden="true" />
+                                <span className="min-w-0 break-all">Indicação: <strong className="font-medium text-gray-900 panel-text-primary">{referralCode}</strong></span>
                             </div>
-                            {promoLabel && <div className="mt-3 flex justify-between gap-3 text-sm panel-type-sm text-brand panel-accent"><span>{promoLabel}</span><span className="line-through text-gray-400">{originalPriceLabel}</span></div>}
-                            <div className="mt-3 flex justify-between border-t border-gray-200 panel-border-standard pt-3 font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                        )}
+                        <div className="mt-4 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-4">
+                            {promoLabel && originalPriceLabel && (
+                                <>
+                                    <h2 className="mb-4 !pr-0 font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
+                                        Resumo de valores
+                                    </h2>
+                                    <div className="flex justify-between text-[15px] text-gray-600 panel-text-secondary 2xl:text-lg">
+                                        <span>Subtotal</span>
+                                        <span>{originalPriceLabel}</span>
+                                    </div>
+                                    <div className="mt-3 text-sm panel-type-sm text-brand panel-accent">
+                                        {promoLabel}
+                                    </div>
+                                </>
+                            )}
+                            <div className={`flex justify-between font-semibold panel-weight-medium text-gray-900 panel-text-primary ${promoLabel && originalPriceLabel ? "mt-3 border-t border-gray-200 panel-border-standard pt-3" : "text-lg panel-type-lg"}`}>
                                 <span>Total</span>
                                 <span>{product.priceLabel}</span>
                             </div>
+                        </div>
+
+                        <p className="mt-5 text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
+                            {paymentMethod === "credit_card"
+                                ? product.cardNotice
+                                : product.pixNotice}
+                        </p>
+                        <div className="mt-4 flex items-center gap-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                            <PanelIcon icon={iconVariants(LucideLock, faLock)} iconSize={14} aria-hidden="true" />
+                            Pagamento seguro
                         </div>
                     </div>
                 </div>
@@ -462,10 +475,10 @@ export default function PaymentCheckout({
                     </Button>
                 )}
                 <Button
-                    type="button"
+                    type="submit"
+                    form={formId}
                     variant="primary"
                     loading={processing}
-                    onClick={() => void pay()}
                     className="w-full sm:w-auto sm:min-w-48"
                 >
                     Pagar {product.priceLabel}

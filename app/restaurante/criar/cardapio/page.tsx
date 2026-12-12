@@ -196,6 +196,11 @@ export default function CriarCardapioPage() {
                                 )
                             )
                         }
+                        onItemsReordered={(changes) => setItems(current => {
+                            const byId = new Map(changes.map(change => [change.id, change]));
+                            return current.map(item => ({ ...item, ...byId.get(item.id) }));
+                        })}
+                        onOrderError={() => setToast({ message: "Não foi possível mover o item. Confira a ordem e tente novamente.", type: "error" })}
                         onEditCategory={(category) => {
                             setCatEdit(category);
                             setCatOpen(true);
