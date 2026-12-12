@@ -153,3 +153,11 @@ it("does not take over a possible handoff if sending is blocked",async()=>{
  expect(response.status).toBe(409);
  expect(markSupportHumanTakeover).not.toHaveBeenCalled();
 });
+
+it("returns the live conversation identity and mode for either context type", async () => {
+ for (const key of ["id", "conversation_id"]) {
+  (query as jest.Mock).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{id,mode:"ai"}]});
+  const response = await GET(new Request(`https://example.com/api/dev/support/drafts?${key}=${id}`));
+  expect(await response.json()).toEqual({messages:[],conversation:{id,mode:"ai"}});
+ }
+});

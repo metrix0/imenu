@@ -145,6 +145,7 @@ async function refreshConnection(
 }
 
 async function getDashboardData(params = new URLSearchParams()) {
+    const live = params.get("live") === "1";
     const supportPage = devPage(params, "support_page");
     const handoffPage = devPage(params, "handoff_page");
     const possiblePage = devPage(params, "possible_page");
@@ -177,9 +178,9 @@ async function getDashboardData(params = new URLSearchParams()) {
                 )
             )`;
     const knowledgePage = devPage(params, "knowledge_page");
-    if (process.env.IMENU_SUPPORT_PUBLIC_URL?.trim().replace(/\/+$/, "") === "https://www.imenuapp.com.br") await releaseExpiredSupportHandoffs();
+    if (!live && process.env.IMENU_SUPPORT_PUBLIC_URL?.trim().replace(/\/+$/, "") === "https://www.imenuapp.com.br") await releaseExpiredSupportHandoffs();
 
-    const [connection, blastConnection] = await Promise.all([
+    const [connection, blastConnection] = live ? [null, null] : await Promise.all([
         refreshConnection("default"),
         refreshConnection("blast"),
     ]);
@@ -194,7 +195,7 @@ async function getDashboardData(params = new URLSearchParams()) {
         }>(
             `SELECT (SELECT COUNT(*)::int FROM support_conversations c WHERE c.created_at >= CURRENT_DATE) AS conversations_today, (SELECT COUNT(*)::int FROM support_messages m JOIN support_conversations c ON c.id=m.conversation_id WHERE m.direction = 'outbound' AND m.model IS NOT NULL AND m.created_at >= CURRENT_DATE) AS ai_replies_today, (SELECT COUNT(*)::int FROM support_conversations c WHERE c.mode = 'human' AND NOT ${SUPPORT_CONVERSATION_BLACKLISTED_SQL}) AS human_conversations, (SELECT COUNT(*)::int FROM support_knowledge WHERE enabled = true) AS knowledge_entries, (SELECT COUNT(*)::int FROM support_knowledge) AS total_knowledge, (SELECT COUNT(*)::int FROM support_conversations c) AS total_conversations`
         ),
-        query<{
+        live ? null : query<{
             id: string;
             title: string;
             content: string;
@@ -244,6 +245,13 @@ async function getDashboardData(params = new URLSearchParams()) {
         ),
     ]);
 
+    const conversationData = {
+        stats: stats.rows[0], conversations: conversations.rows, handedOff: handedOff.rows,
+        possibleHandoffs: possibleHandoffs.rows[0].rows, possibleHandoffTotal: possibleHandoffs.rows[0].total,
+    };
+    // Polling only reads conversation data; no provider calls, handoff release or metrics scan.
+    if (live) return conversationData;
+
     // Ignore imported history and unusually long waits, but keep their impact visible to the dashboard.
     const responseTimes = await query(`WITH replies AS (
         SELECT reply.conversation_id,reply.model,reply.dedupe_key,EXTRACT(EPOCH FROM reply.created_at-inbound.created_at) seconds
@@ -269,12 +277,8 @@ async function getDashboardData(params = new URLSearchParams()) {
         responseTimes: responseTimes.rows[0],
         connection,
         blastConnection,
-        stats: stats.rows[0],
-        knowledge: knowledge.rows,
-        conversations: conversations.rows,
-        handedOff: handedOff.rows,
-        possibleHandoffs: possibleHandoffs.rows[0].rows,
-        possibleHandoffTotal: possibleHandoffs.rows[0].total,
+        knowledge: knowledge?.rows ?? [],
+        ...conversationData,
     };
 }
 

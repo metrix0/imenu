@@ -38,6 +38,7 @@ import { formatPhone, getWhatsappUrl, statusPresentation } from "@/lib/dev/suppo
 import { useDevProfile, PhoneLink } from "./DevProfileProvider";
 import { formatResponseTime } from "@/lib/dev/dashboardFormat";
 import { devJson } from "@/lib/dev/client";
+import { useSupportPolling } from "@/lib/dev/useSupportPolling";
 
 
 const BlastSendsChart = dynamic(() => import("./BlastSendsChart"), { ssr: false });
@@ -293,15 +294,17 @@ export default function SupportSection({ section = "support" }: { section?: "sup
         return session?.access_token || null;
     }, []);
 
-    const loadDashboard = useCallback(async () => {
+    const loadDashboard = useCallback(async (live = false, signal?: AbortSignal) => {
         const token = await getAccessToken();
+        if (signal?.aborted) return;
         if (!token) {
             setAccessState("signed-out");
             setLoading(false);
             return;
         }
 
-        const response = await fetch(`/api/dev/support?support_page=${supportPage}&handoff_page=${handoffPage}&possible_page=${possiblePage}&knowledge_page=${knowledgePage}`, {
+        const response = await fetch(`/api/dev/support?support_page=${supportPage}&handoff_page=${handoffPage}&possible_page=${possiblePage}&knowledge_page=${knowledgePage}${live ? "&live=1" : ""}`, {
+            signal,
             headers: { Authorization: "Bearer " + token },
             cache: "no-store",
         });
@@ -309,6 +312,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
             error?: string;
         };
 
+        if (signal?.aborted) return;
         if (response.status === 401) {
             setAccessState("signed-out");
             setLoading(false);
@@ -323,10 +327,13 @@ export default function SupportSection({ section = "support" }: { section?: "sup
             throw new Error(payload.error || "Erro ao carregar suporte.");
         }
 
-        setData(payload);
-        setError("");
+        setData(current => live && current ? { ...current, ...payload } : payload);
+        if (!live) setError("");
         setLoading(false);
     }, [getAccessToken, supportPage, handoffPage, possiblePage, knowledgePage]);
+
+    const pollDashboard = useCallback((signal: AbortSignal) => loadDashboard(true, signal), [loadDashboard]);
+    useSupportPolling(pollDashboard, section === "support" && accessState === "allowed" && Boolean(data) && !action, 15000, false);
 
     useEffect(() => {
         if (data && possiblePage > 0 && possiblePage >= Math.ceil(data.possibleHandoffTotal / 25)) {
@@ -361,6 +368,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
 
     useEffect(() => {
         let active = true;
+        const controller = new AbortController();
 
         const checkAccess = async () => {
             const {
@@ -384,7 +392,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
 
             setAccessState("allowed");
             try {
-                await loadDashboard();
+                await loadDashboard(false, controller.signal);
             } catch (caught) {
                 if (!active) return;
                 setError(
@@ -399,6 +407,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
         void checkAccess();
         return () => {
             active = false;
+            controller.abort();
         };
     }, [loadDashboard]);
 

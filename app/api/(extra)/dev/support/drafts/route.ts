@@ -32,7 +32,13 @@ export async function GET(request: Request) {
                 WHERE ${condition} AND (m.direction='inbound' OR m.send_status='sent')
                 ORDER BY m.created_at DESC,m.id DESC LIMIT 40
             ) messages ORDER BY created_at,id`,[contextId]);
-            return NextResponse.json({messages:messages.rows},{headers:{"Cache-Control":"no-store"}});
+            const conversation = await query<{ id: string; mode: "ai" | "human" }>(
+                conversationId
+                    ? "SELECT id,mode FROM support_conversations WHERE id=$1"
+                    : `SELECT c.id,c.mode FROM support_ai_reply_drafts d ${CONVERSATION_JOIN} WHERE d.id=$1 AND c.id IS NOT NULL`,
+                [contextId]
+            );
+            return NextResponse.json({messages:messages.rows,conversation:conversation.rows[0] ?? null},{headers:{"Cache-Control":"no-store"}});
         } catch(error) {
             console.error("[SUPPORT_DRAFTS] context failed:",error);
             return NextResponse.json({error:"Não foi possível carregar a conversa."},{status:500});
