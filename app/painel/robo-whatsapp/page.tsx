@@ -42,6 +42,7 @@ type RestaurantInfo = {
     id: string;
     name: string;
     url_slug: string | null;
+    logo_url: string | null;
     store_whatsapp: string | null;
     phone: string | null;
 };
@@ -981,6 +982,7 @@ export default function RoboWhatsAppPage() {
                 <div className="flex h-full min-h-0 flex-col gap-4 p-4 sm:p-5">
                     <h2 className="pr-12 text-xl font-semibold">Testar meu robô</h2>
                     {testOpen && restaurantId && <WhatsAppTestChat key={restaurantId} name={restaurant?.name || "Meu restaurante"}
+                        logoUrl={restaurant?.logo_url ? supabase.storage.from("restaurant-logos").getPublicUrl(restaurant.logo_url).data.publicUrl : null}
                         initialAiEnabled={Boolean(plus && notificationSettings?.aiEnabled)} sendMessage={async input => {
                             const session = await getAuthenticatedSession();
                             if (!session) throw new Error("Sua sessão expirou. Entre novamente.");

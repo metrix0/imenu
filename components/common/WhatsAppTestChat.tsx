@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, RotateCw, Send } from "lucide-react";
+import { Store, RotateCw, Send } from "lucide-react";
+import Badge from "@/components/ui/Badge";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Switch from "@/components/ui/Switch";
@@ -12,6 +14,7 @@ type Reply = { messages: WhatsAppDemoMessage[]; handedOff: boolean };
 type ChatMessage = WhatsAppDemoMessage & { incoming: boolean; time: string };
 type Props = {
     name: string;
+    logoUrl?: string | null;
     initialAiEnabled?: boolean;
     sendMessage: (input: { sessionId: string; text: string; aiEnabled: boolean }) => Promise<Reply>;
 };
@@ -20,7 +23,17 @@ function timeNow() {
     return new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
-export default function WhatsAppTestChat({ name, initialAiEnabled = false, sendMessage }: Props) {
+// WhatsApp uses single asterisks for bold; also accept Markdown double asterisks.
+function renderChatText(text: string) {
+    return text.split(/(\*\*[^*\r\n]+\*\*|\*[^*\r\n]+\*)/g).map((part, index) => {
+        if (/^\*\*[^*\r\n]+\*\*$/.test(part)) return <strong key={index} className="font-bold">{part.slice(2, -2)}</strong>;
+        if (/^\*[^*\r\n]+\*$/.test(part)) return <strong key={index} className="font-bold">{part.slice(1, -1)}</strong>;
+        return part;
+    });
+}
+
+export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = false, sendMessage }: Props) {
+    const [failedLogo, setFailedLogo] = useState<string | null>(null);
     const [aiEnabled, setAiEnabled] = useState(initialAiEnabled);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [text, setText] = useState("");
@@ -70,7 +83,9 @@ export default function WhatsAppTestChat({ name, initialAiEnabled = false, sendM
     return <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-[#dedbd4]">
         <div className="flex shrink-0 items-center justify-between gap-3 bg-[#075e54] px-4 py-3 text-white">
             <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15"><MessageCircle size={22} /></div>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15">
+                    {logoUrl && failedLogo !== logoUrl ? <img src={logoUrl} alt="" className="h-full w-full object-cover" onError={() => setFailedLogo(logoUrl)} /> : <PanelIcon icon={Store} iconSize={22} aria-hidden="true" />}
+                </div>
                 <div className="min-w-0"><p className="truncate text-sm font-semibold !text-white">{name}</p>
                     <p className="text-xs !text-white/80">{pending ? "digitando..." : "Teste do robô"}</p></div>
             </div>
@@ -78,7 +93,7 @@ export default function WhatsAppTestChat({ name, initialAiEnabled = false, sendM
                 className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-white/15 disabled:opacity-50"><RotateCw size={18} /></button>
         </div>
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e2e5e9] bg-white px-4 py-3">
-            <div><p className="text-sm font-medium text-gray-900">{IA_PLUS_WHATSAPP_ORDERING.title}</p><p className="text-xs text-gray-500">Ativar IA apenas neste teste</p></div>
+            <div><p className="text-sm font-medium text-gray-900">{IA_PLUS_WHATSAPP_ORDERING.title}</p><div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-gray-500">Teste o recurso <Badge variant="orange">iMenu Plus</Badge></div></div>
             <Switch aria-label={IA_PLUS_WHATSAPP_ORDERING.title} checked={aiEnabled} disabled={pending} onClick={() => setAiEnabled(value => !value)} />
         </div>
         <div ref={scroll} role="log" aria-label="Conversa de teste" className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#efeae2] p-4"
@@ -87,7 +102,7 @@ export default function WhatsAppTestChat({ name, initialAiEnabled = false, sendM
             {!messages.length && <p className="pt-5 text-center text-sm text-[#625f58]">Envie uma mensagem para iniciar a conversa.</p>}
             {messages.map((message, index) => <div key={index} className={`flex ${message.incoming ? "justify-start" : "justify-end"}`}>
                 <div className={`max-w-[88%] overflow-hidden rounded-lg px-3 py-2 text-sm text-[#172321] shadow-sm ${message.incoming ? "rounded-tl-none bg-white" : "rounded-tr-none bg-[#d9fdd3]"}`}>
-                    <p className="whitespace-pre-wrap break-words !text-[#172321]">{message.text}</p>
+                    <p className="whitespace-pre-wrap break-words !text-[#172321]">{renderChatText(message.text)}</p>
                     {message.options && <div className="mt-2 divide-y divide-[#e2e5e9] border-t border-[#e2e5e9]">
                         {message.options.map(option => <button key={option.rowId} type="button" disabled={pending || handedOff} onClick={() => void send(option.title)}
                             className="block w-full cursor-pointer py-2 text-center text-sm font-medium text-[#087f6d] hover:bg-[#f0f9f5] disabled:opacity-50">{option.title}</button>)}
