@@ -410,7 +410,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
     }, [autoRotate]);
 
     return (
-        <div className="w-full max-w-screen overflow-x-clip">
+        <div className="isolate w-full max-w-screen overflow-x-clip">
             <SignupConfirmationHandler />
             <header className="flex w-full flex-col items-center justify-between gap-4 border-gray-200 bg-white px-8 py-7 md:flex-row md:gap-0 md:py-5 min-[1400px]:px-12 min-[1400px]:py-6 2xl:px-16 2xl:py-8">
                 <div className="flex items-center gap-2 text-xl font-bold text-brand">
@@ -1035,6 +1035,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
             <Footer />
             <SupportButton
                 ref={supportBtnRef}
+                floatingClassName="!z-[60]"
                 bottomClassName={`!transition-normal duration-300 ${
                     loading ? "-bottom-24" : "bottom-6"
                 }`}
