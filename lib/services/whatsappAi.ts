@@ -5,7 +5,8 @@ import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query } from "@/lib/database/sql";
 import { normalizeCustomerPhone } from "@/lib/services/crmRules";
 import { isCategoryAvailable, type CategorySchedule } from "@/lib/menu/categorySchedule";
-import { getWahaRecentTextHistory, startWahaTyping } from "@/lib/services/wahaClient";
+import type { WhatsAppDemoOrder } from "./whatsappOrderTools";
+import { getWahaRecentTextHistory, startWahaTyping, type WahaTextHistoryMessage } from "@/lib/services/wahaClient";
 import { shouldReviewWhatsAppLoop, WHATSAPP_LOOP_NO_REPLY, WHATSAPP_LOOP_REVIEW_RULE } from "@/lib/services/whatsappLoopProtection";
 import {
     buildWhatsAppOpeningContext,
@@ -66,11 +67,12 @@ async function searchMenu(restaurantId: string, search: string, checkout: boolea
 }
 
 export async function getWhatsAppAiReply({
-    restaurantId, sessionName, chatId, messageId, body, variables, restaurantHours, phone, orderingOnly,
+    restaurantId, sessionName, chatId, messageId, body, variables, restaurantHours, phone, orderingOnly, demo,
 }: {
     restaurantId: string; sessionName: string; chatId: string; messageId: string;
     body: string; variables: WhatsAppTemplateVariables; restaurantHours: RestaurantOpeningData;
     phone?: string | null; orderingOnly?: boolean;
+    demo?: { history: WahaTextHistoryMessage[]; order: WhatsAppDemoOrder };
 }): Promise<AiReply | null> {
     let typingTimer: ReturnType<typeof setInterval> | undefined;
     let typingUpdate = Promise.resolve();
@@ -82,11 +84,12 @@ export async function getWhatsAppAiReply({
         if (!body.trim()) return null;
         const apiKey = openAiFeatureKey("whatsapp");
         const customerPhone = normalizeCustomerPhone(phone);
-        const canOrder = Boolean(customerPhone && variables.LINK_DO_CARDAPIO);
+        const canOrder = Boolean((customerPhone || demo) && variables.LINK_DO_CARDAPIO);
         if ((orderingOnly && !canOrder) || (!canOrder && !apiKey) ||
-            !(await hasIMenuPlusAccess(restaurantId))) return null;
+            (!demo && !(await hasIMenuPlusAccess(restaurantId)))) return null;
 
         // Reuse the outbound limits before paying for a model call, too.
+        if (!demo) {
         const recent = await query<{ chat_count: number; restaurant_count: number }>(
             `SELECT COUNT(*) FILTER (WHERE chat_id=$2 AND created_at>NOW()-INTERVAL '60 seconds')::int chat_count,
                     COUNT(*)::int restaurant_count
@@ -95,11 +98,12 @@ export async function getWhatsAppAiReply({
             [restaurantId, chatId]
         );
         if (recent.rows[0]?.chat_count >= 10 || recent.rows[0]?.restaurant_count >= 100) return null;
+        }
 
         const orderModule = canOrder ? await import("@/lib/services/whatsappOrderTools") : null;
-        const checkout = orderModule && customerPhone ? await orderModule.loadWhatsAppOrderTools({
-            restaurantId, chatId, phone: customerPhone, menuLink: variables.LINK_DO_CARDAPIO!,
-        }).catch((error: unknown) => {
+        const checkout = orderModule && (customerPhone || demo) ? await orderModule.loadWhatsAppOrderTools({
+            restaurantId, chatId, phone: customerPhone ?? "", menuLink: variables.LINK_DO_CARDAPIO!,
+        }, demo?.order).catch((error: unknown) => {
             // Deployments without the draft column can still answer menu questions.
             if (error && typeof error === "object" && "code" in error && error.code === "42703") return null;
             throw error;
@@ -109,11 +113,11 @@ export async function getWhatsAppAiReply({
         if (confirmation) return { text: confirmation };
         if (!apiKey) return null;
 
-        typingTimer = setInterval(() => {
+        if (!demo) typingTimer = setInterval(() => {
             typingUpdate = startWahaTyping(sessionName, chatId).catch(() => undefined);
         }, 8_000);
         // Reuse the existing history request. Expand model context only for loop review.
-        const history = await getWahaRecentTextHistory(sessionName, chatId, messageId, 30, 3_000, true)
+        const history = demo ? demo.history : await getWahaRecentTextHistory(sessionName, chatId, messageId, 30, 3_000, true)
             .catch(() => []);
         const shouldReviewLoop = shouldReviewWhatsAppLoop(history);
         const input: ResponseInput = (shouldReviewLoop ? history : history.slice(-6))

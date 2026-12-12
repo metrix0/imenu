@@ -265,3 +265,20 @@ it("mantém as respostas sobre o cardápio enquanto a migração do carrinho est
     expect(create.mock.calls[0][0].tools).not.toContainEqual(expect.objectContaining({ name: "order_review" }));
     expect(orderInsert).toBeNull();
 });
+
+it("confirma a sacola de teste sem gravar pedido, alterar estoque ou cobrar Pix", async () => {
+    const demo: { draft: WhatsAppOrderDraft | null } = { draft: null };
+    const checkout = await loadWhatsAppOrderTools(context, demo);
+    await checkout.execute("order_set_item", add);
+    await checkout.execute("order_set_details", { name: "Cliente", payment: "pix", schedule: "agora", destination: "retirada" });
+    const summary = await checkout.execute("order_review", {});
+    if (!summary || !("reply" in summary)) throw new Error(JSON.stringify(summary));
+    const code = summary.reply.match(/CONFIRMAR \d{6}/)?.[0];
+    if (!code) throw new Error("Resumo sem código");
+    expect(await (await loadWhatsAppOrderTools(context, demo)).confirm(code)).toContain("Nenhum pedido real foi enviado");
+    expect(orderInsert).toBeNull();
+    expect(draft).toBeNull();
+    expect(writes).toEqual([]);
+    expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
+    expect((query as jest.Mock).mock.calls.some(([sql]) => /UPDATE whatsapp_conversations|INSERT INTO orders/.test(sql))).toBe(false);
+});

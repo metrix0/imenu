@@ -69,11 +69,16 @@ const ORDER_INSTRUCTIONS = [
     "Em caso de dúvida sobre Pix, chame order_receipt para o último pedido deste chat ou order_status para o acompanhamento. Nunca confirme pagamento com base em foto ou texto do cliente.",
 ].join("\n");
 
-export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext) {
-    let state = await readWhatsAppOrderDraft(context);
+export type WhatsAppDemoOrder = { draft: WhatsAppOrderDraft | null };
+
+export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo?: WhatsAppDemoOrder) {
+    let state = demo ? { revision: demo.draft?.revision ?? null, draft: demo.draft } : await readWhatsAppOrderDraft(context);
     const activeDraft = () => state.draft?.receipt ? null : state.draft;
     async function update(draft: Omit<WhatsAppOrderDraft, "revision" | "expiresAt"> | null) {
-        const saved = await saveWhatsAppOrderDraft(context, state.revision, draft);
+        const saved = demo
+            ? draft && { ...draft, revision: randomUUID(), expiresAt: Date.now() + 30 * 60_000 }
+            : await saveWhatsAppOrderDraft(context, state.revision, draft);
+        if (demo) demo.draft = saved;
         state = { revision: saved?.revision ?? null, draft: saved };
     }
 
@@ -104,6 +109,7 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext) {
     }
 
     async function receipt(orderId: string) {
+        if (demo) return "Pedido de teste confirmado. Nenhum pedido real foi enviado.";
         const { rows } = await query<{
             display_id: string | null; status: string; payment_paid_at: string | null; pix_copia_cola: string | null;
         }>(
@@ -137,6 +143,10 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext) {
             const current = await currentQuote(draft);
             if (current.quote.hash !== draft.quote.hash) {
                 return "O pedido mudou desde o último resumo. Confira os valores atualizados.\n\n" + await review(draft, current);
+            }
+            if (demo) {
+                await update({ items: [], receipt: { code, orderId: "demo" } });
+                return receipt("demo");
             }
             const confirmation = { ...context, draft: { ...draft, quote: draft.quote }, point: current.point };
             const request = new Request(new URL("/api/orders", context.menuLink), {
