@@ -16,6 +16,7 @@ type Props = {
     name: string;
     logoUrl?: string | null;
     initialAiEnabled?: boolean;
+    showAiToggle?: boolean;
     sendMessage: (input: { sessionId: string; text: string; aiEnabled: boolean }) => Promise<Reply>;
 };
 
@@ -32,7 +33,7 @@ function renderChatText(text: string) {
     });
 }
 
-export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = false, sendMessage }: Props) {
+export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = false, showAiToggle = true, sendMessage }: Props) {
     const [failedLogo, setFailedLogo] = useState<string | null>(null);
     const [aiEnabled, setAiEnabled] = useState(initialAiEnabled);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -59,7 +60,7 @@ export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = fal
         setMessages(previous => [...previous, { text: trimmed, incoming: false, time }]);
         setText("");
         try {
-            const result = await sendMessage({ sessionId: sessionId.current, text: trimmed, aiEnabled });
+            const result = await sendMessage({ sessionId: sessionId.current, text: trimmed, aiEnabled: showAiToggle ? aiEnabled : true });
             setMessages(previous => [...previous, ...result.messages.map(message => ({ ...message, incoming: true, time: timeNow() }))]);
             setHandedOff(result.handedOff);
         } catch (caught) {
@@ -94,7 +95,7 @@ export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = fal
         </div>
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e2e5e9] bg-white px-4 py-3">
             <div><p className="text-sm font-medium text-gray-900">{IA_PLUS_WHATSAPP_ORDERING.title}</p><div className="mt-1 text-xs leading-5 text-gray-500">Este é um recurso <Badge variant="orange" icon={Crown} className="whitespace-nowrap">iMenu Plus</Badge>. Você pode testá-lo aqui.</div></div>
-            <Switch aria-label={IA_PLUS_WHATSAPP_ORDERING.title} checked={aiEnabled} disabled={pending} onClick={() => setAiEnabled(value => !value)} />
+            {showAiToggle && <Switch aria-label={IA_PLUS_WHATSAPP_ORDERING.title} checked={aiEnabled} disabled={pending} onClick={() => setAiEnabled(value => !value)} />}
         </div>
         <div ref={scroll} role="log" aria-label="Conversa de teste" className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#efeae2] p-4"
             style={{ backgroundImage: "radial-gradient(#dcd6ca 0.8px, transparent 0.8px)", backgroundSize: "16px 16px" }}>

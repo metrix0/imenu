@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ArrowRight, Check, ChevronDown, Crown, ExternalLink, FileText, Image as ImageIcon, Info, Link2, ScanLine, ShoppingBag, Sparkles } from "lucide-react";
+import { ArrowRight, Bot, Check, ChevronDown, Crown, ExternalLink, FileText, Image as ImageIcon, Info, Link2, ScanLine, ShoppingBag, Sparkles } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faArrowRight,
@@ -675,18 +675,24 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                         reconhece a foto do seu cardápio.
                                     </div>
                                 </div>
-                                <Button
-                                    variant="secondary"
-                                    onClick={() =>
-                                        window.location.assign(
-                                            "https://www.imenuapp.com.br/pizzaria-la-grucia"
-                                        )
-                                    }
-                                    className="gap-2"
-                                >
-                                    <FontAwesomeIcon icon={faBurger} />
-                                    Ver Exemplo
-                                </Button>
+                                <div className="flex flex-col gap-3">
+                                    <Button
+                                        variant="secondary"
+                                        onClick={() =>
+                                            window.location.assign(
+                                                "https://www.imenuapp.com.br/pizzaria-la-grucia"
+                                            )
+                                        }
+                                        className="gap-2"
+                                    >
+                                        <FontAwesomeIcon icon={faBurger} />
+                                        Ver Exemplo
+                                    </Button>
+                                    <Button variant="secondary" onClick={() => router.push("/testar-robo")}
+                                        leftIcon={<Bot size={18} aria-hidden="true" />} className="!px-3">
+                                        Testar robô WhatsApp
+                                    </Button>
+                                </div>
                                 <Button
                                     onClick={() => router.push("/restaurante/registrar")}
                                     className="mb-3"
