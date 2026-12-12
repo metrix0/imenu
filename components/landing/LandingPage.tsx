@@ -8,7 +8,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faArrowRight,
     faBurger,
-    faRobot,
     faWandMagicSparkles,
 } from "@fortawesome/free-solid-svg-icons";
 import { icons } from "@/lib/utils/fontawesome";
@@ -696,32 +695,25 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                         reconhece a foto do seu cardápio.
                                     </div>
                                 </div>
-                                <div id="testar-robo" className="mb-3 grid grid-cols-2 gap-3 md:flex md:flex-col">
-                                    <Button
-                                        variant="secondary"
-                                        onClick={() =>
-                                            window.location.assign(
-                                                "https://www.imenuapp.com.br/pizzaria-la-grucia"
-                                            )
-                                        }
-                                        className="gap-2 max-[360px]:!px-2"
-                                    >
-                                        <FontAwesomeIcon icon={faBurger} />
-                                        Ver Exemplo
-                                    </Button>
-                                    <Button
-                                        variant="secondary"
-                                        onClick={() => setTestOpen(true)}
-                                        className="gap-2 max-[360px]:!px-2"
-                                        aria-label="Testar robô WhatsApp"
-                                    >
-                                        <FontAwesomeIcon icon={faRobot} />
-                                        Testar Robô
-                                    </Button>
-                                    <Button className="col-span-2" onClick={() => router.push("/restaurante/registrar")}>
-                                        {LANDING_EXPERIMENT.variants[heroVariant]}
-                                    </Button>
-                                </div>
+                                <Button
+                                    id="testar-robo"
+                                    variant="secondary"
+                                    onClick={() =>
+                                        window.location.assign(
+                                            "https://www.imenuapp.com.br/pizzaria-la-grucia"
+                                        )
+                                    }
+                                    className="gap-2"
+                                >
+                                    <FontAwesomeIcon icon={faBurger} />
+                                    Ver Exemplo
+                                </Button>
+                                <Button
+                                    onClick={() => router.push("/restaurante/registrar")}
+                                    className="mb-3"
+                                >
+                                    {LANDING_EXPERIMENT.variants[heroVariant]}
+                                </Button>
                             </div>
                         </div>
                     </div>

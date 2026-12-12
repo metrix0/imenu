@@ -33,7 +33,7 @@
     opacity: 1;
 }
 
-#testar-robo > button {
+#logos + div > div:last-child > button {
     white-space: nowrap;
 }
 
@@ -101,9 +101,13 @@ body:has(#logos) #recursos tbody td:nth-child(3) {
         line-height: 1.65 !important;
     }
 
-    #testar-robo > button {
+    #logos + div > div:last-child > button {
         padding: 0.75rem 1.5rem !important;
         font-size: 1.125rem !important;
+    }
+
+    #logos + div > div:last-child > button + button {
+        margin-top: 0 !important;
     }
 
     body:has(#logos) header nav > a,
