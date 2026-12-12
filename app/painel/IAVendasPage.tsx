@@ -18,11 +18,14 @@ import {
   Utensils,
   ImageIcon,
   BadgePercent,
+  ScanLine,
 } from "lucide-react";
 import IaPlusSalesModal, { IaPlusLimitMessage } from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import AiUsage from "@/components/restaurant-owner/ia-vendas/AiUsage";
 import CreditPurchaseCalculator from "@/components/restaurant-owner/ia-vendas/CreditPurchaseCalculator";
 import Button from "@/components/ui/Button";
+import ScanMenuModal, { type ScanMenuSource } from "@/components/restaurant-owner/ScanMenuImageModal";
+import { supabase } from "@/lib/database/supabaseClient";
 import Dropdown from "@/components/ui/Dropdown";
 import Modal from "@/components/ui/Modal";
 import Tooltip from "@/components/ui/Tooltip";
@@ -46,6 +49,15 @@ import { SupportWhatsappBadge } from "@/components/common/SupportButton";
 import { capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { usePlusExposure } from "@/lib/analytics/plusExposure";
 import { PanelIcon } from "@/components/ui/PanelIcon";
+
+type AssistantScan = {
+  key: string;
+  restaurant: string;
+  conversation: string;
+  categories: { id: string; name: string; position: number }[];
+  source: ScanMenuSource;
+  open: boolean;
+};
 
 type MessagePart =
   | { type: "text"; content: string }
@@ -90,6 +102,8 @@ export default function SalesPage() {
     [attachments, setAttachments] = useState<Data[]>([]),
     [uploading, setUploading] = useState(false),
     [localError, setLocalError] = useState(""),
+    [scan, setScan] = useState<AssistantScan | null>(null),
+    [scanPreparing, setScanPreparing] = useState(false),
     [{ modal, renderedModal }, setModalState] = useState<{
       modal: "batch" | "history" | "instructions" | "rename" | "buy_tokens" | null;
       renderedModal: "batch" | "history" | "instructions" | "rename" | null;
@@ -273,6 +287,45 @@ export default function SalesPage() {
                 ) : Date.parse(m.created_at) >= emptyThreadStart.current),
           )
         : sales.messages;
+  const openMenuScan = useCallback(async (card: Data) => {
+    const current = useSalesStore.getState();
+    const restaurant = current.restaurant_id;
+    const conversation = current.conversation_id;
+    if (!restaurant || !conversation || useCreationStore.getState().restaurantId !== restaurant) return;
+    const stillCurrent = () => useCreationStore.getState().restaurantId === restaurant &&
+      useSalesStore.getState().conversation_id === conversation;
+    setScanPreparing(true);
+    setLocalError("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Entre na sua conta para usar o scanner.");
+      const [categories, files] = await Promise.all([
+        supabase.from("categories").select("id,name,position").eq("restaurant_id", restaurant).order("position"),
+        Promise.all((Array.isArray(card.files) ? card.files : []).map(async (source: Data) => {
+          const params = new URLSearchParams({ restaurant_id: restaurant, id: source.id });
+          const response = await fetch("/api/ia-vendas/attachments?" + params.toString(), {
+            headers: { Authorization: "Bearer " + session.access_token }, cache: "no-store",
+          });
+          if (!response.ok) throw new Error("Não foi possível abrir o anexo para o scanner.");
+          return new File([await response.blob()], source.name, { type: source.mime });
+        })),
+      ]);
+      if (categories.error) throw categories.error;
+      if (!stillCurrent()) return;
+      setScan({ key: crypto.randomUUID(), restaurant, conversation, categories: categories.data || [],
+        source: { files, menuUrl: typeof card.menu_url === "string" ? card.menu_url : undefined }, open: true });
+    } catch (error) {
+      if (stillCurrent()) setLocalError(error instanceof Error ? error.message : "Não foi possível abrir o scanner.");
+    } finally {
+      setScanPreparing(false);
+    }
+  }, []);
+  const openScanFromReply = useCallback((previousId?: string) => {
+    const latest = useSalesStore.getState().messages.at(-1);
+    if (!latest || latest.id === previousId || latest.role !== "assistant") return;
+    const card = latest.cards.find(card => card.type === "menu_scan");
+    if (card) void openMenuScan(card);
+  }, [openMenuScan]);
   const sendNewConversation = useCallback(async (draft: string, pendingAttachments: Data[]) => {
     const created = await useSalesStore.getState().command("create_conversation");
     if (!created?.id || useSalesStore.getState().conversation_id !== created.id) {
@@ -281,12 +334,14 @@ export default function SalesPage() {
       return;
     }
     setNewConversation(false);
+    const previousId = useSalesStore.getState().messages.at(-1)?.id;
     const sent = await useSalesStore.getState().send(draft, pendingAttachments, false);
+    if (sent && useSalesStore.getState().conversation_id === created.id) openScanFromReply(previousId);
     if (!sent) {
       setText((current) => current ? `${draft}\n${current}` : draft);
       setAttachments((current) => current.length ? current : pendingAttachments);
     }
-  }, []);
+  }, [openScanFromReply]);
   useEffect(() => {
     if (pathname !== "/painel/assistente-ia" || !restaurant || sales.restaurant_id !== restaurant || useSalesStore.getState().loading) return;
 
@@ -383,6 +438,8 @@ export default function SalesPage() {
       await sendNewConversation(draft, pendingAttachments);
       return;
     }
+    const previousId = sales.messages.at(-1)?.id;
+    const sentConversation = sales.conversation_id;
     const sent = await sales.send(
       draft,
       pendingAttachments,
@@ -391,6 +448,7 @@ export default function SalesPage() {
         ? { report_id: selectedReport.id, opportunity_id: opportunity?.id }
         : {},
     );
+    if (sent && !isAnalysis && useSalesStore.getState().conversation_id === sentConversation) openScanFromReply(previousId);
     if (!sent) {
       setText((current) => current ? `${draft}\n${current}` : draft);
       setAttachments((current) => current.length ? current : pendingAttachments);
@@ -672,6 +730,8 @@ export default function SalesPage() {
                         return isPanelTabKey(card.tab) ? (
                           <PanelTabCard key={i} tab={card.tab} />
                         ) : null;
+                      if (card.type === "menu_scan" && !isAnalysis)
+                        return <Button key={i} variant="secondary" loading={scanPreparing} disabled={disabled || scanPreparing || (scan?.open && scan.conversation === sales.conversation_id)} leftIcon={<PanelIcon icon={ScanLine} />} onClick={() => void openMenuScan(card)}>Scanear Cardápio</Button>;
                       if (card.type === "sales_analysis_cta")
                         return <SalesAnalysisSuggestionCard key={i} />;
                       if (card.type === "image_limit")
@@ -1184,6 +1244,11 @@ export default function SalesPage() {
 
         </section>
       </div>
+      {scan && scan.restaurant === restaurant && scan.conversation === sales.conversation_id && !isAnalysis && (
+        <ScanMenuModal key={scan.key} open={scan.open} restaurantId={scan.restaurant} existingCategories={scan.categories} initialSource={scan.source}
+          onClose={() => setScan(current => current ? { ...current, open: false } : null)}
+          onRefresh={() => { if (useCreationStore.getState().restaurantId === scan.restaurant && useSalesStore.getState().conversation_id === scan.conversation) void useSalesStore.getState().load(scan.restaurant, scan.conversation); }} />
+      )}
       {restaurant && <IaPlusSalesModal active={plus === true} open={plusModal !== null} checkout={plusModal === "checkout"} contextFeature={isAnalysis ? "sales" : "assistant"} contextMessage={plusContext} restaurantId={restaurant} onClose={() => setPlusModal(null)} onPaid={async () => { setPlusModal(null); sales.clearUpgrade(); await sales.load(restaurant, sales.conversation_id || undefined); }} />}
       <Modal
         open={modal === "buy_tokens"}

@@ -125,18 +125,22 @@ function getBlockedMenuLinkProvider(value: string): "iFood" | "Claude" | "ChatGP
     return null;
 }
 
+export type ScanMenuSource = { files?: File[]; menuUrl?: string };
+
 export default function ScanMenuModal({
     open,
     onClose,
     restaurantId,
     existingCategories,
     onRefresh,
+    initialSource,
 }: {
     open: boolean;
     onClose: () => void;
     restaurantId: string;
     existingCategories: { id: string; name: string; position: number }[];
     onRefresh: () => void;
+    initialSource?: ScanMenuSource;
 }) {
     return (
         <ScanModal
@@ -145,6 +149,7 @@ export default function ScanMenuModal({
             onClose={onClose}
             restaurantId={restaurantId}
             existingCategories={existingCategories}
+            initialSource={initialSource}
         />
     );
 }
@@ -155,17 +160,20 @@ function ScanModal({
     restaurantId,
     existingCategories,
     onRefresh,
+    initialSource,
 }: {
     open: boolean;
     onClose: () => void;
     restaurantId: string;
     existingCategories: { id: string; name: string; position: number }[];
     onRefresh: () => void;
+    initialSource?: ScanMenuSource;
 }) {
     const pathname = usePathname();
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const previewUrlsRef = useRef<Set<string>>(new Set());
     const scanAttempt = useRef<ScanAttempt | null>(null);
+    const initialSourceStarted = useRef(false);
 
     const [uploads, setUploads] = useState<SelectedUpload[]>([]);
     const [menuUrl, setMenuUrl] = useState("");
@@ -325,7 +333,7 @@ function ScanModal({
         setToast({ message, type: "error", duration: 10_000 });
     }
 
-    async function handleFilesSelected(selectedFiles: FileList | null) {
+    async function handleFilesSelected(selectedFiles: FileList | File[] | null, isActive = () => true) {
         if (!selectedFiles) return;
 
         const selected = Array.from(selectedFiles);
@@ -361,9 +369,13 @@ function ScanModal({
 
         setUploads((current) => [...current, ...newUploads]);
 
+        const urls: string[] = [];
         for (const upload of newUploads) {
+            if (!isActive()) return;
             try {
                 const publicUrl = await uploadFullMenuImageAI(upload.file, true);
+                if (!isActive()) return;
+                urls.push(publicUrl);
 
                 setUploads((current) =>
                     current.map((entry) =>
@@ -382,6 +394,7 @@ function ScanModal({
                     message: `Imagem "${upload.file.name}" enviada com sucesso!`,
                 });
             } catch (error) {
+                if (!isActive()) return;
                 console.error("UPLOAD ERROR", error);
 
                 setUploads((current) =>
@@ -401,9 +414,10 @@ function ScanModal({
                     message: `Erro ao enviar "${upload.file.name}".`,
                 });
             } finally {
-                scheduleToastClear();
+                if (isActive()) scheduleToastClear();
             }
         }
+        return urls.length === newUploads.length ? urls : undefined;
     }
 
     function openFilePicker() {
@@ -499,6 +513,34 @@ function ScanModal({
             if (scanAttempt.current === attempt) setIsScanning(false);
         }
     }
+
+    // Assistant entry point: use the same upload, scan, review and save workflow.
+    useEffect(() => {
+        if (!open || !access?.allowed || !initialSource || initialSourceStarted.current) return;
+        initialSourceStarted.current = true;
+        let active = true;
+        const start = async () => {
+            if (initialSource.menuUrl) {
+                setMenuUrl(initialSource.menuUrl);
+                setShowLinkField(true);
+                if (!getBlockedMenuLinkProvider(initialSource.menuUrl)) await runScan([], initialSource.menuUrl);
+            } else if (initialSource.files?.length) {
+                setIsScanning(true);
+                const urls = await handleFilesSelected(initialSource.files, () => active);
+                if (!active) return;
+                if (urls?.length) await runScan(urls);
+                else setIsScanning(false);
+            }
+        };
+        void start().catch(error => {
+            if (!active) return;
+            setIsScanning(false);
+            showScanError(error instanceof Error ? error.message : String(error));
+        });
+        return () => { active = false; };
+        // Start only once per Scanner invocation; ordinary modal usage is unchanged.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, access?.allowed, initialSource]);
 
     async function showScanResult(aiResult: ScannedResult, attempt: ScanAttempt) {
         try {
