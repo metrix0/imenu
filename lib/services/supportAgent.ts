@@ -336,7 +336,13 @@ function getSupportMcpBaseUrl(): string {
     if (vercelUrl) return "https://" + vercelUrl.replace(/\/+$/, "");
 
     const imenuPublicUrl = process.env.IMENU_PUBLIC_URL?.trim();
-    if (imenuPublicUrl) return imenuPublicUrl.replace(/\/+$/, "");
+    if (imenuPublicUrl) {
+        const base = imenuPublicUrl.replace(/\/+$/, "");
+        // The VPS staging hostname is IP-restricted; OpenAI must use the public preview.
+        return base === "https://vps-stage.imenuapp.com.br"
+            ? "https://preview.imenuapp.com.br"
+            : base;
+    }
 
     const productionUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
     if (productionUrl) {

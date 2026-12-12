@@ -282,3 +282,23 @@ test("support audio uses the dedicated transcription model and key", async () =>
     expect(OpenAI).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "audio-test-key" }));
     expect(transcribe).toHaveBeenCalledWith(expect.objectContaining({ model: "gpt-4o-mini-transcribe" }), expect.anything());
 });
+
+
+test("uses the public preview MCP endpoint when the VPS staging URL is IP-restricted", async () => {
+    delete process.env.IMENU_SUPPORT_PUBLIC_URL;
+    delete process.env.IMENU_SUPPORT_MCP_BASE_URL;
+    delete process.env.VERCEL_URL;
+    process.env.IMENU_PUBLIC_URL = "https://vps-stage.imenuapp.com.br";
+    (query as jest.Mock)
+        .mockResolvedValueOnce({ rows: [{ direction: "inbound", body: "Como configuro a impressora?" }] })
+        .mockResolvedValueOnce({ rows: [{ mode: "ai", handoff_prompted_at: null }] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ should_review_loop: false }] })
+        .mockResolvedValueOnce({ rows: [{ mode: "ai", handoff_prompted_at: null }] });
+    (searchSupportKnowledge as jest.Mock).mockResolvedValue([]);
+    create.mockResolvedValue({ status: "completed", output_text: "Qual o modelo da impressora?" });
+    await generateSupportReply("conversation-1");
+    expect(create.mock.calls[0][0].tools[0].server_url).toBe(
+        "https://preview.imenuapp.com.br/api/support/mcp?conversationId=conversation-1"
+    );
+});
