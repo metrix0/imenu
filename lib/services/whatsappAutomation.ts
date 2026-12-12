@@ -21,6 +21,7 @@ import {
     startWahaTyping,
     stopWahaTyping,
     type WahaListRow,
+    type WahaTextHistoryMessage,
 } from "@/lib/services/wahaClient";
 
 type ConversationRow = {
@@ -849,18 +850,18 @@ async function answerFlow({
         return;
     }
 
-    const template = flow === "menu_link"
-        ? templates.menu_link
-        : flow === "delivery"
-          ? templates.delivery
-          : templates.payment;
+    const text = renderBotFlowText(flow, templates, variables);
     await sendTrackedText({
         dedupeKey: `${inboundMessageId}:${flow}`,
         restaurantId,
         sessionName,
         chatId,
-        text: renderWhatsAppTemplate(template, variables),
+        text,
     });
+}
+
+function renderBotFlowText(flow: BotFlow, templates: WhatsAppMessageTemplates, variables: WhatsAppTemplateVariables) {
+    return flow === "order_status" ? ORDER_PHONE_REQUEST_TEXT : renderWhatsAppTemplate(templates[flow], variables);
 }
 
 export async function markOwnerTookOverConversation({
@@ -981,6 +982,43 @@ async function processIncomingWhatsAppMessageUnlocked({
         return;
     }
 
+    await respondToBotMessage({ restaurantId, sessionName, chatId, body, hasMedia, messageId,
+        prepared, phone, restaurant, templates, variables, aiEnabled,
+        sendTrackedText, sendTrackedMenu, answerFlow, canBotRespond,
+        getAiReply: async input => (await import("@/lib/services/whatsappAi")).getWhatsAppAiReply(input),
+    });
+    } finally {
+        await typingPromise;
+        try {
+            await stopWahaTyping(sessionName, chatId);
+        } catch (error) {
+            console.warn("[WHATSAPP_AUTOMATION] stop_typing_failed", {
+                restaurantId,
+                error,
+            });
+        }
+    }
+}
+
+type BotTransport = {
+    sendTrackedText: typeof sendTrackedText;
+    sendTrackedMenu: typeof sendTrackedMenu;
+    answerFlow: typeof answerFlow;
+    canBotRespond: typeof canBotRespond;
+};
+
+// Shared conversation routing; transport and side effects are supplied by the caller.
+async function respondToBotMessage({
+    restaurantId, sessionName, chatId, body, hasMedia, messageId, prepared, phone,
+    restaurant, templates, variables, aiEnabled, sendTrackedText, sendTrackedMenu, answerFlow,
+    canBotRespond, getAiReply, demoOrdering = false,
+}: {
+    restaurantId: string; sessionName: string; chatId: string; body: string; hasMedia: boolean;
+    messageId: string; prepared: PreparedConversation; phone: string | null;
+    restaurant: NonNullable<Awaited<ReturnType<typeof getRestaurantTemplateData>>>;
+    templates: WhatsAppMessageTemplates; variables: WhatsAppTemplateVariables; aiEnabled: boolean;
+    getAiReply: typeof import("./whatsappAi").getWhatsAppAiReply; demoOrdering?: boolean;
+} & BotTransport) {
     if (hasMedia && !normalize(body)) {
         await sendTrackedText({
             dedupeKey: `${messageId}:unsupported_media`,
@@ -1004,14 +1042,13 @@ async function processIncomingWhatsAppMessageUnlocked({
 
     const flow = detectFlow(body);
     const checkoutOnly = prepared.state === "welcome" || flow === "menu_link";
-    const checkoutShortcut = phone && checkoutOnly && (
+    const checkoutShortcut = (phone || demoOrdering) && checkoutOnly && (
         flow === "menu_link"
             ? ["fazer pedido", "quero pedir"].includes(normalize(body))
             : !flow && !["", "oi", "ola", "opa", "bom dia", "boa tarde", "boa noite"].includes(normalize(body))
     );
     if (aiEnabled && ((!flow && !checkoutOnly) || checkoutShortcut)) {
-        const { getWhatsAppAiReply } = await import("@/lib/services/whatsappAi");
-        const aiReply = await getWhatsAppAiReply({
+        const aiReply = await getAiReply({
             restaurantId, sessionName, chatId, messageId, body, variables, restaurantHours: restaurant, phone,
             orderingOnly: checkoutOnly,
         });
@@ -1084,17 +1121,54 @@ async function processIncomingWhatsAppMessageUnlocked({
             chatId,
         });
     }
-    } finally {
-        await typingPromise;
-        try {
-            await stopWahaTyping(sessionName, chatId);
-        } catch (error) {
-            console.warn("[WHATSAPP_AUTOMATION] stop_typing_failed", {
-                restaurantId,
-                error,
-            });
-        }
+}
+
+export type WhatsAppDemoMessage = { text: string; options?: WahaListRow[] };
+export type WhatsAppDemoState = {
+    history: WahaTextHistoryMessage[];
+    order: import("./whatsappOrderTools").WhatsAppDemoOrder;
+    handedOff: boolean;
+};
+
+export async function simulateWhatsAppBotMessage(restaurantId: string, body: string, aiEnabled: boolean, state: WhatsAppDemoState) {
+    const messages: WhatsAppDemoMessage[] = [];
+    if (state.handedOff) return { messages, handedOff: true };
+    const [restaurant, { templates }] = await Promise.all([
+        getRestaurantTemplateData(restaurantId), getWhatsAppBotSettings(restaurantId),
+    ]);
+    if (!restaurant) throw new Error("Restaurante não encontrado.");
+    const variables = buildRestaurantTemplateVariables(restaurant, { NOME_DO_CLIENTE: "Cliente" });
+    const prepared: PreparedConversation = { state: state.history.length ? "continue" : "welcome", customerName: "Cliente" };
+    const messageId = String(Date.now());
+    const last = state.history[state.history.length - 1];
+    if (getPhoneCandidates(body).length && last?.fromMe && [ORDER_PHONE_REQUEST_TEXT, ORDER_PHONE_RETRY_TEXT].includes(last.body)) {
+        messages.push({ text: ORDER_PHONE_RETRY_TEXT });
+    } else if (!isAutomatedWhatsAppText(body) && !isComandaMessage(body)) {
+        await respondToBotMessage({
+            restaurantId, sessionName: "", chatId: "", body, hasMedia: false, messageId, prepared,
+            phone: null, restaurant, templates, variables, aiEnabled, demoOrdering: true,
+            sendTrackedText: async ({ text }) => { messages.push({ text }); return true; },
+            sendTrackedMenu: async ({ rows = MENU_ROWS }) => {
+                messages.push({ text: "Escolha uma opção para continuar:", options: rows }); return true;
+            },
+            answerFlow: async ({ flow }) => {
+                messages.push({ text: renderBotFlowText(flow, templates, variables) });
+                if (flow === "handoff") state.handedOff = true;
+            },
+            canBotRespond: async () => !state.handedOff,
+            getAiReply: async input => (await import("./whatsappAi")).getWhatsAppAiReply({
+                ...input, demo: { history: state.history, order: state.order },
+            }),
+        });
     }
+    const timestamp = Math.floor(Date.now() / 1000);
+    state.history = [...state.history, { id: messageId, timestamp, fromMe: false, body },
+        ...messages.map((message, index) => ({
+            id: messageId + ":" + index, timestamp, fromMe: true,
+            body: message.options ? MENU_TEXT : message.text,
+        })),
+    ].slice(-30);
+    return { messages, handedOff: state.handedOff };
 }
 
 // Keep the entire reply sequence serialized, not only the conversation-state update.

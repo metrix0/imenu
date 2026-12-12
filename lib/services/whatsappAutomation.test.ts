@@ -4,7 +4,7 @@ import { getCrmReply } from "@/lib/services/crmAutomations";
 import { sendWahaText, sendWahaList, startWahaTyping, stopWahaTyping, resolveWahaChatPhone } from "@/lib/services/wahaClient";
 import { DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, getWhatsAppBotSettings } from "@/lib/services/whatsappMessageTemplates";
 import { sendOwnerPush } from "@/lib/push/server";
-import { isRecentWahaMessage, processIncomingWhatsAppMessage } from "./whatsappAutomation";
+import { isRecentWahaMessage, processIncomingWhatsAppMessage, simulateWhatsAppBotMessage, type WhatsAppDemoState } from "./whatsappAutomation";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withAdvisoryLock: jest.fn(), withTransaction: jest.fn() }));
 jest.mock("@/lib/services/whatsappAi", () => ({ getWhatsAppAiReply: jest.fn() }));
@@ -181,4 +181,25 @@ test("an ordinary opening-hours question still reaches the AI", async () => {
     (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ text: "Abrimos às 9h." });
     await processIncomingWhatsAppMessage({ ...input, body: "Qual o horário de atendimento?" });
     expect(sendWahaText).toHaveBeenCalledWith("session", "chat", "Abrimos às 9h.");
+});
+
+test("test chat uses shared templates and AI without WAHA, CRM or owner notifications", async () => {
+    const state: WhatsAppDemoState = { history: [], order: { draft: null }, handedOff: false };
+    const welcome = await simulateWhatsAppBotMessage("restaurant", "Oi", false, state);
+    expect(welcome.messages[1].options).toHaveLength(5);
+    const menu = await simulateWhatsAppBotMessage("restaurant", "cardapio", false, state);
+    expect(menu.messages[0].text).toContain("https://example.com/loja");
+    expect(getWhatsAppAiReply).not.toHaveBeenCalled();
+    (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ text: "Temos pizza!" });
+    const ai = await simulateWhatsAppBotMessage("restaurant", "Vocês vendem pizza?", true, state);
+    expect(ai.messages[0].text).toBe("Temos pizza!");
+    expect(getWhatsAppAiReply).toHaveBeenCalledWith(expect.objectContaining({ demo: expect.objectContaining({ history: expect.any(Array) }) }));
+    expect((await simulateWhatsAppBotMessage("restaurant", "atendente", true, state)).handedOff).toBe(true);
+    expect((await simulateWhatsAppBotMessage("restaurant", "Oi", true, state)).messages).toEqual([]);
+    expect(sendWahaText).not.toHaveBeenCalled();
+    expect(sendWahaList).not.toHaveBeenCalled();
+    expect(startWahaTyping).not.toHaveBeenCalled();
+    expect(sendOwnerPush).not.toHaveBeenCalled();
+    expect(getCrmReply).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
 });

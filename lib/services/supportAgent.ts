@@ -1,6 +1,8 @@
 import { retrieveSupportKnowledge, formatSupportKnowledge } from "@/lib/services/supportKnowledgeContext";
 import { openAiFeatureKey, type OpenAIFeature } from "@/lib/api/openAiFeatureKeys";
 import OpenAI, { toFile } from "openai";
+import { randomUUID } from "node:crypto";
+import type { WahaDownloadedMedia } from "@/lib/services/wahaClient";
 import type { ResponseOutputItem } from "openai/resources/responses/responses";
 import { cacheDeveloperInstructions, explicitPromptCache, supportsExplicitPromptCache } from "@/lib/api/openAiPromptCache";
 import { openAiAlertFetch } from "@/lib/services/openAiAlerts";
@@ -13,6 +15,7 @@ import {
 } from "@/lib/services/supportMcp";
 
 type SupportMessage = {
+    id?: string;
     direction: "inbound" | "outbound";
     body: string;
     sender: "customer" | "human" | "automated" | "unknown";
@@ -333,7 +336,13 @@ function getSupportMcpBaseUrl(): string {
     if (vercelUrl) return "https://" + vercelUrl.replace(/\/+$/, "");
 
     const imenuPublicUrl = process.env.IMENU_PUBLIC_URL?.trim();
-    if (imenuPublicUrl) return imenuPublicUrl.replace(/\/+$/, "");
+    if (imenuPublicUrl) {
+        const base = imenuPublicUrl.replace(/\/+$/, "");
+        // The VPS staging hostname is IP-restricted; OpenAI must use the public preview.
+        return base === "https://vps-stage.imenuapp.com.br"
+            ? "https://preview.imenuapp.com.br"
+            : base;
+    }
 
     const productionUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
     if (productionUrl) {
@@ -564,15 +573,58 @@ export async function transcribeSupportAudio(
     return limitMediaContext(text, 4_000);
 }
 
-export async function generateSupportReply(
-    conversationId: string
+export async function describeSupportMedia(media: WahaDownloadedMedia, originalBody: string) {
+    let intentBody = originalBody;
+    let messageBody: string;
+    let unsupportedMedia = false;
+    if (media.mimetype.startsWith("image/")) {
+        const analysis = await analyzeSupportImage(media.data, media.mimetype, originalBody);
+        messageBody = originalBody ? "[Imagem]\nLegenda: " + originalBody + "\nAnálise: " + analysis : "[Imagem]\n" + analysis;
+    } else if (media.mimetype.startsWith("audio/")) {
+        const transcription = await transcribeSupportAudio(media.data, media.mimetype, media.filename);
+        intentBody = transcription;
+        messageBody = "[Áudio transcrito]\n" + transcription + (originalBody ? "\nLegenda: " + originalBody : "");
+    } else {
+        unsupportedMedia = true;
+        messageBody = (originalBody ? originalBody + "\n" : "") + "[Mídia não suportada: " + media.mimetype + "]";
+    }
+    return { intentBody, messageBody, unsupportedMedia };
+}
+
+export type SupportReplyOptions = {
+    draft?: boolean;
+    messageOverride?: { id: string; body: string };
+    mcpBaseUrl?: string;
+};
+
+export async function generateSupportReply(conversationId: string, options?: SupportReplyOptions): Promise<SupportAgentReply> {
+    if (!options?.draft) return generateSupportReplyCore(conversationId);
+    const draftId = randomUUID();
+    const inserted = await query(
+        `INSERT INTO support_ai_generation_contexts (id,conversation_id,restaurant_id,handoff_prompted_at)
+         SELECT $2,id,restaurant_id,handoff_prompted_at FROM support_conversations c
+         WHERE id=$1 AND NOT ${SUPPORT_CONVERSATION_BLACKLISTED_SQL}`,
+        [conversationId,draftId]);
+    if (!inserted.rowCount) throw new Error("Support conversation unavailable for AI.");
+    try {
+        return await generateSupportReplyCore(conversationId, draftId, options);
+    } finally {
+        await query("DELETE FROM support_ai_generation_contexts WHERE id=$1", [draftId]).catch(error =>
+            console.warn("[SUPPORT_AI] draft context cleanup failed:", error));
+    }
+}
+
+async function generateSupportReplyCore(
+    conversationId: string,
+    draftId?: string,
+    options?: SupportReplyOptions
 ): Promise<SupportAgentReply> {
     const apiKey = openAiFeatureKey("support");
     if (!apiKey) throw new Error("OPENAI_API_KEY is not configured.");
 
     const [history, conversationResult, incidentResult, loopReviewResult] = await Promise.all([
         query<SupportMessage>(
-            "SELECT direction, body, CASE WHEN direction = 'inbound' THEN 'customer' WHEN model IS NOT NULL OR dedupe_key IS NOT NULL THEN 'automated' WHEN provider_message_id IS NULL THEN 'human' ELSE 'unknown' END AS sender FROM (SELECT direction, body, model, dedupe_key, provider_message_id, created_at FROM support_messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 30) recent ORDER BY created_at ASC",
+            "SELECT id, direction, body, CASE WHEN direction = 'inbound' THEN 'customer' WHEN model IS NOT NULL OR dedupe_key IS NOT NULL THEN 'automated' WHEN provider_message_id IS NULL THEN 'human' ELSE 'unknown' END AS sender FROM (SELECT id, direction, body, model, dedupe_key, provider_message_id, created_at FROM support_messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 30) recent ORDER BY created_at ASC",
             [conversationId]
         ),
         query<SupportConversation>(
@@ -614,6 +666,10 @@ export async function generateSupportReply(
     if (!conversation) throw new Error("Support conversation not found.");
     if (conversation.blacklisted) throw new Error("Support AI disabled for this contact.");
 
+    if (options?.messageOverride) {
+        const message = history.rows.find(row => row.id === options.messageOverride?.id && row.direction === "inbound");
+        if (message) message.body = options.messageOverride.body;
+    }
     const { automaticKnowledgeQuery, contextualKnowledgeQuery, automaticKnowledge } = await retrieveSupportKnowledge(history.rows);
 
     const handoffBlocked = conversation.blocked_handoff;
@@ -645,9 +701,10 @@ export async function generateSupportReply(
     const cacheSupport = supportsExplicitPromptCache(model);
     const client = new OpenAI({ apiKey, fetch: openAiAlertFetch("Suporte IA", "support") });
     const serverUrl =
-        getSupportMcpBaseUrl() +
+        (options?.mcpBaseUrl || getSupportMcpBaseUrl()) +
         "/api/support/mcp?conversationId=" +
-        encodeURIComponent(conversationId);
+        encodeURIComponent(conversationId) +
+        (draftId ? "&draftId=" + encodeURIComponent(draftId) : "");
 
     const request = {
             model,
@@ -675,7 +732,7 @@ export async function generateSupportReply(
                     server_description:
                         "Curated iMenu knowledge plus read-only, restaurant-scoped account diagnostics.",
                     server_url: serverUrl,
-                    authorization: createSupportMcpToken(conversationId),
+                    authorization: draftId ? createSupportMcpToken(conversationId, draftId) : createSupportMcpToken(conversationId),
                     require_approval: "never",
                 } as any,
             ],
@@ -738,10 +795,13 @@ export async function generateSupportReply(
         mode: "ai" | "human";
         handoff_prompted_at: string | null;
     }>(
-        "SELECT mode, handoff_prompted_at FROM support_conversations WHERE id = $1 LIMIT 1",
-        [conversationId]
+        draftId
+            ? "SELECT mode, handoff_prompted_at FROM support_ai_generation_contexts WHERE id=$1 AND conversation_id=$2 AND expires_at>NOW()"
+            : "SELECT mode, handoff_prompted_at FROM support_conversations WHERE id = $1 LIMIT 1",
+        draftId ? [draftId, conversationId] : [conversationId]
     );
     const currentState = stateResult.rows[0];
+    if (draftId && !currentState) throw new Error("Support AI draft expired.");
     const handoffState: SupportAgentReply["handoffState"] =
         currentState?.mode === "human"
             ? "handed_off"

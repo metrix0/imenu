@@ -2,7 +2,7 @@ import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { classifySupportFollowup, generateSupportReply } from "@/lib/services/supportAgent";
 import { query } from "@/lib/database/sql";
 import { recordDevAlert, resolveDevIncident } from "@/lib/dev/health";
-import { resolveWahaChatPhone, sendWahaText, getWahaQrCode } from "@/lib/services/wahaClient";
+import { resolveWahaChatPhone, sendWahaText, getWahaQrCode, getWahaMessageMedia } from "@/lib/services/wahaClient";
 import { handleSupportSessionStatus, isSecondaryBlastRecipient, releaseExpiredSupportHandoffs, sendTrackedSupportText, type SupportConnectionRow } from "./supportWhatsApp";
 
 jest.mock("@/lib/dev/health", () => ({ recordDevAlert: jest.fn(), resolveDevIncident: jest.fn() }));
@@ -12,7 +12,7 @@ jest.mock("@/lib/database/sql", () => ({
     withAdvisoryLock: jest.fn(async (_key: string, run: () => Promise<unknown>) => run()),
 }));
 jest.mock("@/lib/services/supportAgent", () => ({
-    analyzeSupportImage: jest.fn(),
+    describeSupportMedia: jest.fn(),
     generateSupportReply: jest.fn(),
     classifySupportFollowup: jest.fn(),
     transcribeSupportAudio: jest.fn(),
@@ -20,6 +20,7 @@ jest.mock("@/lib/services/supportAgent", () => ({
 jest.mock("@/lib/services/wahaClient", () => ({
     resolveWahaChatPhone: jest.fn(),
     getWahaQrCode: jest.fn().mockResolvedValue(null),
+    getWahaMessageMedia: jest.fn(),
     sendWahaText: jest.fn(),
     startWahaTyping: jest.fn().mockResolvedValue(undefined),
     stopWahaTyping: jest.fn().mockResolvedValue(undefined),
@@ -402,5 +403,27 @@ test("a newly blacklisted conversation cannot send a tracked reply", async () =>
         conversationId: "test", sessionName: "imenu-support",
         chatId: "5511999999999@c.us", text: "Teste", dedupeKey: "test",
     })).resolves.toBe(false);
+    expect(sendWahaText).not.toHaveBeenCalled();
+});
+
+
+test("retains an incoming attachment during human support without invoking AI or sending",async()=>{
+    const row={id:"conversation-media",chat_id:"5511999999999@c.us",phone:"5511999999999",
+        customer_name:null,restaurant_id:"restaurant-test",mode:"human",handoff_prompted_at:null};
+    const data=Buffer.from("fixture");
+    (getWahaMessageMedia as jest.Mock).mockResolvedValue({data,mimetype:"image/png",filename:"fixture.png"});
+    (query as jest.Mock).mockImplementation(async(sql:string)=>{
+        if(sql.startsWith("SELECT phone FROM support_conversations"))return {rows:[{phone:row.phone}],rowCount:1};
+        if(sql.includes("bool_or(blocked_handoff)"))return {rows:[{blacklisted:false,blocked_handoff:false}],rowCount:1};
+        if(sql.includes("SELECT id, chat_id, phone")&&sql.includes("support_conversations"))return {rows:[row],rowCount:1};
+        if(sql.startsWith("UPDATE support_conversations SET phone"))return {rows:[row],rowCount:1};
+        return {rows:[],rowCount:1};
+    });
+    const {processSupportIncomingWhatsAppMessage}=await import("./supportWhatsApp");
+    await processSupportIncomingWhatsAppMessage({sessionName:"imenu-support",chatId:row.chat_id,body:"",hasMedia:true,
+        messageId:"provider-media",customerName:null,botEnabled:true});
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO support_messages"),[row.id,"[Mídia enviada]","provider-media"]);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("INTERVAL '24 hours'"),[row.id,"provider-media",data,"image/png","fixture.png",""]);
+    expect(generateSupportReply).not.toHaveBeenCalled();
     expect(sendWahaText).not.toHaveBeenCalled();
 });

@@ -20,6 +20,8 @@ import SupportButton, {
     SupportButtonRef,
 } from "@/components/common/SupportButton";
 import BestSellers from "@/components/landing/BestSellers";
+import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
+import Modal from "@/components/ui/Modal";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import SignupConfirmationHandler from "@/components/auth/SignupConfirmationHandler";
 import { useLandingExperiment } from "@/lib/analytics/useLandingExperiment";
@@ -280,9 +282,11 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
     const [autoRotate, setAutoRotate] = useState(true);
     const [loading, setLoading] = useState(true);
     const [showPanelShortcutPrompt, setShowPanelShortcutPrompt] = useState(false);
+    const [testOpen, setTestOpen] = useState(false);
 
     useEffect(() => {
         try {
+            if (new URLSearchParams(window.location.search).get("testar-robo") === "1") return;
             if (window.localStorage.getItem(PANEL_AUTO_REDIRECT_KEY) === "true") {
                 router.replace("/painel");
                 return;
@@ -347,6 +351,22 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
     }, []);
 
     useEffect(() => {
+        if (loading || new URLSearchParams(window.location.search).get("testar-robo") !== "1") return;
+        document.getElementById("testar-robo")?.scrollIntoView({ block: "center", behavior: "instant" });
+        const frame = window.requestAnimationFrame(() => setTestOpen(true));
+        return () => window.cancelAnimationFrame(frame);
+    }, [loading]);
+
+    function closeTest() {
+        setTestOpen(false);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("testar-robo")) {
+            url.searchParams.delete("testar-robo");
+            window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+        }
+    }
+
+    useEffect(() => {
         document.title = "iMenu - Cardápio Digital";
     }, []);
 
@@ -389,7 +409,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
     }, [autoRotate]);
 
     return (
-        <div className="w-full max-w-screen overflow-x-clip">
+        <div className="isolate w-full max-w-screen overflow-x-clip">
             <SignupConfirmationHandler />
             <header className="flex w-full flex-col items-center justify-between gap-4 border-gray-200 bg-white px-8 py-7 md:flex-row md:gap-0 md:py-5 min-[1400px]:px-12 min-[1400px]:py-6 2xl:px-16 2xl:py-8">
                 <div className="flex items-center gap-2 text-xl font-bold text-brand">
@@ -676,6 +696,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                     </div>
                                 </div>
                                 <Button
+                                    id="testar-robo"
                                     variant="secondary"
                                     onClick={() =>
                                         window.location.assign(
@@ -996,9 +1017,17 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                 </div>
             </section>
 
+            <Modal open={testOpen} onClose={closeTest} height={680} fixedHeight showCloseButton className="!max-w-lg" bodyClassName="flex min-h-0 flex-1 flex-col">
+                <div className="flex h-full min-h-0 flex-col gap-4 p-4 sm:p-5">
+                    <h2 className="pr-12 text-xl font-semibold">Testar robô WhatsApp</h2>
+                    {testOpen && <PublicWhatsAppDemo />}
+                </div>
+            </Modal>
+
             <Footer />
             <SupportButton
                 ref={supportBtnRef}
+                floatingClassName="!z-[60]"
                 bottomClassName={`!transition-normal duration-300 ${
                     loading ? "-bottom-24" : "bottom-6"
                 }`}

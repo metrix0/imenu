@@ -77,7 +77,7 @@ async function requireOwnedRestaurant(
 
     const { data: restaurant, error } = await supabase
         .from("restaurants")
-        .select("id, name, url_slug, store_whatsapp, phone")
+        .select("id, name, url_slug, logo_url, store_whatsapp, phone")
         .eq("id", restaurantId)
         .eq("user_id", user.id)
         .maybeSingle();

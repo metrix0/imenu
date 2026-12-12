@@ -1,16 +1,18 @@
 import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { isSupportContactExcluded, SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
 import { query, withAdvisoryLock } from "@/lib/database/sql";
+import { retainSupportMedia, loadSupportMedia } from "@/lib/services/supportMedia";
 import { recordDevAlert, resolveDevIncident } from "@/lib/dev/health";
 import {
-    analyzeSupportImage,
+    describeSupportMedia,
     generateSupportReply,
     classifySupportFollowup,
-    transcribeSupportAudio,
+    type SupportReplyOptions,
 } from "@/lib/services/supportAgent";
 import {
     extractWahaPhone,
     getWahaMessageMedia,
+    type WahaDownloadedMedia,
     getWahaQrCode,
     getWahaRecentTextHistory,
     resolveWahaChatPhone,
@@ -121,10 +123,10 @@ function isRetryableSupportAiError(error: unknown): boolean {
     );
 }
 
-async function generateSupportReplyWithRetry(conversationId: string) {
+async function generateSupportReplyWithRetry(conversationId: string, options?: SupportReplyOptions) {
     for (let attempt = 0; ; attempt += 1) {
         try {
-            return await generateSupportReply(conversationId);
+            return await (options ? generateSupportReply(conversationId, options) : generateSupportReply(conversationId));
         } catch (error) {
             const delayMs = SUPPORT_AI_RETRY_DELAYS_MS[attempt];
             if (delayMs === undefined || !isRetryableSupportAiError(error)) {
@@ -954,6 +956,68 @@ export async function markSupportHumanTakeover(input: {
     }
 }
 
+async function getSupportAutomaticReply(input: {
+    conversationId: string; customerName: string | null; originalBody: string; intentBody: string;
+    messageBody: string; hasMedia: boolean; mediaProcessingFailed: boolean; unsupportedMedia: boolean;
+}): Promise<{text:string;kind:string} | null> {
+    if (isInitialHelpGreeting(input.intentBody)) {
+        const personName = getPersonName(input.customerName);
+        return {kind:"greeting", text:personName ? "Olá, " + personName + "! Como podemos ajudar você hoje?" : "Olá! Como podemos ajudar você hoje?"};
+    }
+    if (isKnownInfrastructureQuotaError(input.messageBody)) return {kind:"known-infrastructure",text:KNOWN_INFRASTRUCTURE_QUOTA_MESSAGE};
+    if (isQrCodeMesaQuestion(input.intentBody)) return {kind:"qr-code-mesa",text:QR_CODE_MESA_MESSAGE};
+    if (isGenericPricingQuestion(input.intentBody) && !(await hasRecentSpecificPricingContext(input.conversationId))) {
+        return {kind:"free-pricing",text:GENERIC_FREE_MESSAGE};
+    }
+    if (input.hasMedia && !input.originalBody && (input.mediaProcessingFailed || input.unsupportedMedia)) {
+        return {kind:"media",text:input.unsupportedMedia
+            ? "Consigo analisar imagens e áudios, mas ainda não esse tipo de arquivo. Pode explicar por texto?"
+            : "Não consegui analisar essa mídia agora. Pode reenviar ou explicar por texto?"};
+    }
+    return null;
+}
+
+// Drafts use the same shortcuts and model, but do not send, take over, or update the live account selection.
+export async function generateSupportReplyDraft(conversationId:string, mcpBaseUrl?:string):Promise<string | null> {
+    if (await isSupportConversationBlacklisted(conversationId)) throw new Error("Support AI disabled for this contact.");
+    const {rows:[latest]} = await query<{id:string;body:string;customer_name:string|null}>(
+        `SELECT m.id,m.body,c.customer_name FROM support_messages m JOIN support_conversations c ON c.id=m.conversation_id
+         WHERE m.conversation_id=$1 AND m.direction='inbound' ORDER BY m.created_at DESC,m.id DESC LIMIT 1`,[conversationId]);
+    if (!latest) return null;
+    const media = await loadSupportMedia(latest.id);
+    let messageBody = latest.body;
+    let originalBody = media?.originalBody ?? latest.body;
+    let intentBody = originalBody;
+    let unsupportedMedia = messageBody.includes("[Mídia não suportada:");
+    let mediaProcessingFailed = messageBody.includes("[Mídia não pôde ser analisada]") || messageBody === "[Mídia enviada]";
+    const isAnalyzed = messageBody.startsWith("[Imagem]\n") || messageBody.startsWith("[Áudio transcrito]\n");
+    if (!media && isAnalyzed) {
+        originalBody = messageBody.includes("\nLegenda: ") ? messageBody.split("\nLegenda: ")[1].split("\nAnálise: ")[0] : "";
+        intentBody = originalBody;
+    }
+    if (messageBody.startsWith("[Áudio transcrito]\n")) intentBody = messageBody.slice("[Áudio transcrito]\n".length).split("\nLegenda: ")[0];
+    if (media && !isAnalyzed) {
+        try {
+            ({messageBody,intentBody,unsupportedMedia} = await describeSupportMedia(media,originalBody));
+            mediaProcessingFailed = false;
+        } catch (error) {
+            console.warn("[SUPPORT_WHATSAPP] draft_media_processing_failed:", error);
+            mediaProcessingFailed = true;
+            messageBody = (originalBody ? originalBody + "\n" : "") + "[Mídia não pôde ser analisada]";
+        }
+    }
+    if (!media && (mediaProcessingFailed || unsupportedMedia)) {
+        originalBody = originalBody.replace(/(?:\n)?\[Mídia (?:enviada|não pôde ser analisada|não suportada:[^\]]*)\]$/,"").trim();
+        intentBody = originalBody;
+    }
+    const automatic = await getSupportAutomaticReply({conversationId,customerName:latest.customer_name,originalBody,intentBody,messageBody,
+        hasMedia:!!media || mediaProcessingFailed || unsupportedMedia || isAnalyzed,mediaProcessingFailed,unsupportedMedia});
+    if (automatic) return automatic.text;
+    const reply = await generateSupportReplyWithRetry(conversationId,{draft:true,mcpBaseUrl,
+        messageOverride:{id:latest.id,body:messageBody}});
+    return reply.skipReply ? null : reply.text;
+}
+
 export async function processSupportIncomingWhatsAppMessage(input: {
     sessionName: string;
     chatId: string;
@@ -985,65 +1049,20 @@ export async function processSupportIncomingWhatsAppMessage(input: {
     let mediaProcessingFailed = false;
     let unsupportedMedia = false;
 
-    if (
-        input.hasMedia &&
-        !excluded &&
-        conversation.mode === "ai" &&
-        input.botEnabled
-    ) {
+    let retainedMedia: WahaDownloadedMedia | null = null;
+    if (input.hasMedia && !excluded) {
         try {
-            const media = await getWahaMessageMedia(
-                input.sessionName,
-                input.chatId,
-                input.messageId
-            );
-            if (!media) {
-                throw new Error("WAHA returned no downloadable media");
-            }
-
-            if (media.mimetype.startsWith("image/")) {
-                const analysis = await analyzeSupportImage(
-                    media.data,
-                    media.mimetype,
-                    originalBody
-                );
-                messageBody = originalBody
-                    ? "[Imagem]\nLegenda: " +
-                      originalBody +
-                      "\nAnálise: " +
-                      analysis
-                    : "[Imagem]\n" + analysis;
-            } else if (media.mimetype.startsWith("audio/")) {
-                const transcription = await transcribeSupportAudio(
-                    media.data,
-                    media.mimetype,
-                    media.filename
-                );
-                intentBody = transcription;
-                messageBody = originalBody
-                    ? "[Áudio transcrito]\n" +
-                      transcription +
-                      "\nLegenda: " +
-                      originalBody
-                    : "[Áudio transcrito]\n" + transcription;
-            } else {
-                unsupportedMedia = true;
-                messageBody = originalBody
-                    ? originalBody +
-                      "\n[Mídia não suportada: " +
-                      media.mimetype +
-                      "]"
-                    : "[Mídia não suportada: " + media.mimetype + "]";
+            retainedMedia = await getWahaMessageMedia(input.sessionName,input.chatId,input.messageId);
+            if (!retainedMedia) throw new Error("WAHA returned no downloadable media");
+            if (conversation.mode === "ai" && input.botEnabled) {
+                ({messageBody,intentBody,unsupportedMedia} = await describeSupportMedia(retainedMedia,originalBody));
             }
         } catch (error) {
-            mediaProcessingFailed = true;
-            console.warn(
-                "[SUPPORT_WHATSAPP] media_processing_failed:",
-                error
-            );
-            messageBody = originalBody
-                ? originalBody + "\n[Mídia não pôde ser analisada]"
-                : "[Mídia não pôde ser analisada]";
+            console.warn("[SUPPORT_WHATSAPP] media_processing_failed:", error);
+            if (conversation.mode === "ai" && input.botEnabled) {
+                mediaProcessingFailed = true;
+                messageBody = originalBody ? originalBody + "\n[Mídia não pôde ser analisada]" : "[Mídia não pôde ser analisada]";
+            }
         }
     }
 
@@ -1051,6 +1070,11 @@ export async function processSupportIncomingWhatsAppMessage(input: {
         "INSERT INTO support_messages (conversation_id, direction, body, provider_message_id, send_status) VALUES ($1, 'inbound', $2, $3, 'received') ON CONFLICT (provider_message_id) WHERE provider_message_id IS NOT NULL DO NOTHING",
         [conversation.id, messageBody, storageMessageId]
     );
+
+    if (retainedMedia) {
+        try { await retainSupportMedia(conversation.id,storageMessageId,retainedMedia,originalBody); }
+        catch (error) { console.warn("[SUPPORT_WHATSAPP] media_retention_failed:",error); }
+    }
 
     if (excluded || conversation.mode === "human" || !input.botEnabled) return;
 
@@ -1124,76 +1148,12 @@ export async function processSupportIncomingWhatsAppMessage(input: {
         });
 
         try {
-            if (isInitialHelpGreeting(intentBody)) {
-                const personName = getPersonName(
-                    input.customerName || conversation.customer_name
-                );
-                const greeting = personName
-                    ? "Olá, " +
-                      personName +
-                      "! Como podemos ajudar você hoje?"
-                    : "Olá! Como podemos ajudar você hoje?";
-
-                await sendTrackedSupportText({
-                    conversationId: conversation.id,
-                    sessionName: input.sessionName,
-                    chatId: input.chatId,
-                    text: greeting,
-                    dedupeKey: storageMessageId + ":greeting",
-                });
-                return;
-            }
-
-            if (isKnownInfrastructureQuotaError(messageBody)) {
-                await sendTrackedSupportText({
-                    conversationId: conversation.id,
-                    sessionName: input.sessionName,
-                    chatId: input.chatId,
-                    text: KNOWN_INFRASTRUCTURE_QUOTA_MESSAGE,
-                    dedupeKey: storageMessageId + ":known-infrastructure",
-                });
-                return;
-            }
-
-            if (isQrCodeMesaQuestion(intentBody)) {
-                await sendTrackedSupportText({
-                    conversationId: conversation.id,
-                    sessionName: input.sessionName,
-                    chatId: input.chatId,
-                    text: QR_CODE_MESA_MESSAGE,
-                    dedupeKey: storageMessageId + ":qr-code-mesa",
-                });
-                return;
-            }
-
-            if (
-                isGenericPricingQuestion(intentBody) &&
-                !(await hasRecentSpecificPricingContext(conversation.id))
-            ) {
-                await sendTrackedSupportText({
-                    conversationId: conversation.id,
-                    sessionName: input.sessionName,
-                    chatId: input.chatId,
-                    text: GENERIC_FREE_MESSAGE,
-                    dedupeKey: storageMessageId + ":free-pricing",
-                });
-                return;
-            }
-
-            if (
-                input.hasMedia &&
-                !originalBody &&
-                (mediaProcessingFailed || unsupportedMedia)
-            ) {
-                await sendTrackedSupportText({
-                    conversationId: conversation.id,
-                    sessionName: input.sessionName,
-                    chatId: input.chatId,
-                    text: unsupportedMedia
-                        ? "Consigo analisar imagens e áudios, mas ainda não esse tipo de arquivo. Pode explicar por texto?"
-                        : "Não consegui analisar essa mídia agora. Pode reenviar ou explicar por texto?",
-                    dedupeKey: storageMessageId + ":media",
-                });
+            const automatic = await getSupportAutomaticReply({conversationId:conversation.id,
+                customerName:input.customerName || conversation.customer_name, originalBody, intentBody, messageBody,
+                hasMedia:input.hasMedia, mediaProcessingFailed, unsupportedMedia});
+            if (automatic) {
+                await sendTrackedSupportText({conversationId:conversation.id,sessionName:input.sessionName,chatId:input.chatId,
+                    text:automatic.text,dedupeKey:storageMessageId+":"+automatic.kind});
                 return;
             }
 

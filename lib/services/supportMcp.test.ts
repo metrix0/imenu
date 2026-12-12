@@ -170,3 +170,14 @@ describe("public menu links for support", () => {
         expect(mockedQuery).toHaveBeenCalledTimes(1);
     });
 });
+
+
+it("simulates the initial handoff in draft context without updating the live conversation",async()=>{
+ mockedQuery.mockResolvedValueOnce({rows:[{id:"conversation-1",phone:"5511999999999",restaurant_id:null,handoff_prompted_at:null,blacklisted:false,blocked_handoff:false}]})
+    .mockResolvedValueOnce({rows:[{restaurant_id:null,handoff_prompted_at:null}]})
+    .mockResolvedValueOnce({rows:[],rowCount:1});
+ const result=await executeSupportMcpTool("conversation-1","request_human_handoff",{},"draft-1");
+ expect(result).toMatchObject({state:"prompted",handed_off:false});
+ expect(mockedQuery).toHaveBeenCalledWith(expect.stringContaining("UPDATE support_ai_generation_contexts"),["draft-1","conversation-1"]);
+ expect(mockedQuery.mock.calls.some(([sql])=>String(sql).includes("UPDATE support_conversations"))).toBe(false);
+});

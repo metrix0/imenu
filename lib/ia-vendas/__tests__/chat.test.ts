@@ -164,6 +164,33 @@ test.each([
   }
 });
 
+test.each([
+  { message: "Importe https://example.com/menu", params: { menu_url: "https://example.com/menu" }, expected: [{ type: "menu_scan", files: [], menu_url: "https://example.com/menu" }] },
+  { message: "Quero scanear meu cardápio", params: {}, expected: [{ type: "menu_scan", files: [] }] },
+  { message: "Quero scanear meu cardápio", params: { menu_url: "https://example.com/other" }, expected: [] },
+])("Scanner tool uses only the owner's source: $message / $params", async ({ message, params, expected }) => {
+  (query as jest.Mock).mockImplementation(async (sql: string) => ({
+    rows: sql.includes("SELECT * FROM public.ia_vendas_conversations")
+      ? [{ kind: "chat", summary: "" }]
+      : sql.includes("RETURNING id") ? [{ id: "user" }] : [],
+  }));
+  const transactionQuery = jest.fn().mockResolvedValue({ rows: [] });
+  (withTransaction as jest.Mock).mockImplementation(fn => fn({ query: transactionQuery }));
+  create.mockResolvedValueOnce({
+    status: "completed", output: [{ type: "function_call", name: "scan_menu", call_id: "scan", arguments: JSON.stringify(params) }],
+    usage: { input_tokens: 100, output_tokens: 20 },
+  }).mockResolvedValueOnce({
+    status: "completed", output: [],
+    output_text: JSON.stringify({ reply: "Use o Scanner para revisar os produtos.", summary: "" }),
+    usage: { input_tokens: 100, output_tokens: 20 },
+  });
+  await runChat({ ...args, deep: false, text: message });
+  expect(create.mock.calls[0][0].tools).toEqual(expect.arrayContaining([expect.objectContaining({ name: "scan_menu" })]));
+  const saved = transactionQuery.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO public.ia_vendas_messages"));
+  expect(JSON.parse(saved![1][4])).toEqual(expected);
+  expect(propose).not.toHaveBeenCalled();
+});
+
 test("existing Vendas IA tab skips the optional validator", async () => {
   (query as jest.Mock).mockImplementation(async (sql: string) => ({
     rows: sql.includes("SELECT * FROM public.ia_vendas_conversations")

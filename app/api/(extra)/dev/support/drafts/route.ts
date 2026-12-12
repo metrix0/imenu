@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { query, withTransaction } from "@/lib/database/sql";
-import { sendTrackedSupportText, markSupportHumanTakeover } from "@/lib/services/supportWhatsApp";
+import { loadSupportMedia } from "@/lib/services/supportMedia";
+import { sendTrackedSupportText, markSupportHumanTakeover, generateSupportReplyDraft } from "@/lib/services/supportWhatsApp";
 import { supportBlacklistMatchSql } from "@/lib/services/supportExclusions";
 import { devPage, DEV_PAGE_SIZE, paged } from "@/lib/dev/pagination";
 
@@ -19,6 +20,22 @@ export async function GET(request: Request) {
     if (denied) return denied;
 
     const params = new URL(request.url).searchParams;
+    const mediaId = params.get("media_id");
+    if (mediaId) {
+        if (!UUID.test(mediaId)) return NextResponse.json({error:"Mídia inválida."},{status:400});
+        try {
+            const media = await loadSupportMedia(mediaId);
+            if (!media) return NextResponse.json({error:"Mídia indisponível."},{status:404});
+            const mimetype = /^(image\/(jpeg|png|gif|webp|avif|bmp)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+)$/i.test(media.mimetype)
+                ? media.mimetype : "application/octet-stream";
+            return new Response(new Uint8Array(media.data), {headers:{
+                "Content-Type":mimetype,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff",
+            }});
+        } catch (error) {
+            console.error("[SUPPORT_DRAFTS] media load failed:",error);
+            return NextResponse.json({error:"Não foi possível carregar a mídia."},{status:500});
+        }
+    }
     const id = params.get("id");
     const conversationId = params.get("conversation_id");
     if (id || conversationId) {
@@ -28,11 +45,19 @@ export async function GET(request: Request) {
             const source = conversationId ? "support_messages m" : `support_ai_reply_drafts d ${CONVERSATION_JOIN} JOIN support_messages m ON m.conversation_id=c.id`;
             const condition = conversationId ? "m.conversation_id=$1" : "d.id=$1";
             const messages = await query(`SELECT * FROM (
-                SELECT m.id,m.direction,m.body,m.model,m.dedupe_key,m.created_at FROM ${source}
+                SELECT m.id,m.direction,m.body,m.model,m.dedupe_key,m.created_at,
+                       media.mimetype AS media_mimetype, media.filename AS media_filename
+                FROM ${source} LEFT JOIN support_message_media media ON media.message_id=m.id AND media.expires_at>NOW()
                 WHERE ${condition} AND (m.direction='inbound' OR m.send_status='sent')
                 ORDER BY m.created_at DESC,m.id DESC LIMIT 40
             ) messages ORDER BY created_at,id`,[contextId]);
-            return NextResponse.json({messages:messages.rows},{headers:{"Cache-Control":"no-store"}});
+            const conversation = await query<{ id: string; mode: "ai" | "human" }>(
+                conversationId
+                    ? "SELECT id,mode FROM support_conversations WHERE id=$1"
+                    : `SELECT c.id,c.mode FROM support_ai_reply_drafts d ${CONVERSATION_JOIN} WHERE d.id=$1 AND c.id IS NOT NULL`,
+                [contextId]
+            );
+            return NextResponse.json({messages:messages.rows,conversation:conversation.rows[0] ?? null},{headers:{"Cache-Control":"no-store"}});
         } catch(error) {
             console.error("[SUPPORT_DRAFTS] context failed:",error);
             return NextResponse.json({error:"Não foi possível carregar a conversa."},{status:500});
@@ -79,9 +104,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
     const denied = await authorize(request);
     if (denied) return denied;
-    if (!(process.env.IMENU_SUPPORT_PUBLIC_URL?.trim().replace(/\/+$/, "") === "https://www.imenuapp.com.br")) {
-        return NextResponse.json({ error: "Revisões de suporte disponíveis apenas na produção." }, { status: 403 });
-    }
+
 
     let body: { id?: unknown; action?: unknown; text?: unknown; requestId?: unknown; possibleHandoff?: unknown };
     try { body = await request.json(); }
@@ -90,6 +113,21 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Resposta inválida." }, { status: 400 });
     }
 
+    if (body.action === "generate_ai_answer") {
+        try {
+            const origin = new URL(request.url).origin;
+            const mcpBaseUrl = origin === "https://preview.imenuapp.com.br" ? origin : undefined;
+            const text = await generateSupportReplyDraft(body.id,mcpBaseUrl);
+            if (!text) return NextResponse.json({error:"A IA não gerou uma resposta para esta conversa."},{status:409});
+            return NextResponse.json({text},{headers:{"Cache-Control":"no-store"}});
+        } catch (error) {
+            console.error("[SUPPORT_DRAFTS] AI generation failed:",error);
+            return NextResponse.json({error:"Não foi possível gerar a resposta com IA."},{status:500});
+        }
+    }
+    if (!(process.env.IMENU_SUPPORT_PUBLIC_URL?.trim().replace(/\/+$/, "") === "https://www.imenuapp.com.br")) {
+        return NextResponse.json({ error: "Revisões de suporte disponíveis apenas na produção." }, { status: 403 });
+    }
     try {
         if (body.action === "send_human_message") {
             const text = typeof body.text === "string" ? body.text.trim() : "";

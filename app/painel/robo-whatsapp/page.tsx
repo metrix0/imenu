@@ -15,6 +15,8 @@ import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 
 import OrderNotificationSettings from "@/components/restaurant-owner/pedidos/OrderNotificationSettings";
 import Button from "@/components/ui/Button";
+import Modal from "@/components/ui/Modal";
+import WhatsAppTestChat from "@/components/common/WhatsAppTestChat";
 import Input from "@/components/ui/Input";
 import { ConnectedStorePhonePrompt } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import Badge, { type BadgeVariant } from "@/components/ui/Badge";
@@ -34,12 +36,13 @@ import type {
     WhatsAppTemplateKey,
 } from "@/lib/services/whatsappMessageTemplates";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
-import { Plus as LucidePlus, QrCode as LucideQrCode, RotateCw as LucideRotateCw, Power as LucidePower, TriangleAlert as LucideTriangleAlert } from "lucide-react";
+import { Bot as LucideBot, Plus as LucidePlus, QrCode as LucideQrCode, RotateCw as LucideRotateCw, Power as LucidePower, TriangleAlert as LucideTriangleAlert } from "lucide-react";
 
 type RestaurantInfo = {
     id: string;
     name: string;
     url_slug: string | null;
+    logo_url: string | null;
     store_whatsapp: string | null;
     phone: string | null;
 };
@@ -234,6 +237,7 @@ function connectionPresentation(connection: WhatsAppConnection | null): { label:
 export default function RoboWhatsAppPage() {
     const { restaurantId, setRestaurantId } = useCreationStore();
     const plus = useRestaurantPlus(restaurantId);
+    const [testOpen, setTestOpen] = useState(false);
     const [messagesChanged, setMessagesChanged] = useState(false);
     const [notificationTemplateChanged, setNotificationTemplateChanged] = useState(false);
     const editorRefs = useRef<Record<string, TemplateEditorHandle | null>>({});
@@ -633,14 +637,9 @@ export default function RoboWhatsAppPage() {
 
     return (
         <div className="mx-auto max-w-4xl px-4 pb-24 pt-8 sm:px-6">
-            <PageSaveHeader>
-<div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <h1 className="mb-2 text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Robô WhatsApp</h1>
-                    <p className="text-gray-600 panel-text-secondary">Conecte o número e personalize as respostas automáticas.</p>
-                </div>
-            </div>
-</PageSaveHeader>
+            <PageSaveHeader className="mb-6" title="Robô WhatsApp"
+                description="Conecte o número e personalize as respostas automáticas."
+                actions={<Button variant="secondary" disabled={!restaurantId} leftIcon={<PanelIcon icon={LucideBot} />} onClick={() => setTestOpen(true)}>Testar meu robô</Button>} />
 
             <div className="space-y-6">
                 <section aria-label="WhatsApp do restaurante" className="@container min-w-0">
@@ -978,6 +977,25 @@ export default function RoboWhatsAppPage() {
 
                 <PanelFeatureCallout feature="marketing" />
             </div>
+
+            <Modal open={testOpen} onClose={() => setTestOpen(false)} height={680} fixedHeight showCloseButton className="!max-w-lg" bodyClassName="flex min-h-0 flex-1 flex-col">
+                <div className="flex h-full min-h-0 flex-col gap-4 p-4 sm:p-5">
+                    <h2 className="pr-12 text-xl font-semibold">Testar meu robô</h2>
+                    {testOpen && restaurantId && <WhatsAppTestChat key={restaurantId} name={restaurant?.name || "Meu restaurante"}
+                        logoUrl={restaurant?.logo_url ? supabase.storage.from("restaurant-logos").getPublicUrl(restaurant.logo_url).data.publicUrl : null}
+                        initialAiEnabled={true} sendMessage={async input => {
+                            const session = await getAuthenticatedSession();
+                            if (!session) throw new Error("Sua sessão expirou. Entre novamente.");
+                            const response = await fetch(`/api/whatsapp/demo?restaurantId=${encodeURIComponent(restaurantId)}`, {
+                                method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+                                body: JSON.stringify(input),
+                            });
+                            const data = await response.json();
+                            if (!response.ok) throw new Error(data.error || "Não foi possível testar o robô.");
+                            return data;
+                        }} />}
+                </div>
+            </Modal>
 
             <ConnectedStorePhonePrompt restaurantId={restaurantId} storeWasEmpty={Boolean(restaurant && restaurant.id === restaurantId && !restaurant.store_whatsapp?.trim())} connection={connection} />
 

@@ -3,7 +3,7 @@
 import { Eye, Send } from "lucide-react";
 import SupportConversation from "./SupportConversation";
 import { useDevProfile } from "./DevProfileProvider";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import styles from "./dashboard.module.css";
@@ -16,6 +16,7 @@ import { devJson } from "@/lib/dev/client";
 import { formatDateTime } from "@/lib/dev/dashboardFormat";
 import { formatPhone, getWhatsappUrl } from "@/lib/dev/supportView";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
+import { useSupportPolling } from "@/lib/dev/useSupportPolling";
 
 type Tab = "Pendentes" | "Aprovadas" | "Rejeitadas";
 type Draft = {
@@ -43,22 +44,20 @@ export default function SupportDraftsSection() {
     const [modalError, setModalError] = useState("");
     const [action, setAction] = useState("");
     const [rejectingId, setRejectingId] = useState<string | null>(null);
+    const [manualSending, setManualSending] = useState(false);
 
-    useEffect(() => {
-        const controller = new AbortController();
-        setLoading(true);
-        void devJson<DraftPage>("/api/dev/support/drafts?status=" + statusByTab[tab] + "&page=" + page, {
-            signal: controller.signal,
-        }).then((result) => {
-            setData(result);
-            setError("");
-        }).catch((caught) => {
-            if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Falha ao carregar respostas.");
-        }).finally(() => {
-            if (!controller.signal.aborted) setLoading(false);
-        });
-        return () => controller.abort();
+    const loadDrafts = useCallback(async (signal: AbortSignal, initial: boolean) => {
+        if (initial) setLoading(true);
+        try {
+            const result = await devJson<DraftPage>("/api/dev/support/drafts?status=" + statusByTab[tab] + "&page=" + page, { signal });
+            if (!signal.aborted) { setData(result); setError(""); }
+        } catch (caught) {
+            if (!signal.aborted) setError(caught instanceof Error ? caught.message : "Falha ao carregar respostas.");
+        } finally {
+            if (!signal.aborted) setLoading(false);
+        }
     }, [tab, page, revision]);
+    useSupportPolling(loadDrafts, !action && !rejectingId && !manualSending, 15000);
 
     const selectedId = selected?.id || null;
     const save = useCallback(async (text: string) => {
@@ -76,7 +75,7 @@ export default function SupportDraftsSection() {
     };
 
     const close = () => {
-        if (action || saveStatus === "saving") return;
+        if (action || manualSending || saveStatus === "saving") return;
         if (saveStatus === "error") {
             if (!window.confirm("A edição não foi salva. Descartar alterações?")) return;
             reset();
@@ -85,7 +84,7 @@ export default function SupportDraftsSection() {
     };
 
     const review = async (next: "approve" | "reject") => {
-        if (!selected || saveStatus === "saving" || saveStatus === "error" || !reply.trim()) return;
+        if (!selected || manualSending || saveStatus === "saving" || saveStatus === "error" || !reply.trim()) return;
         setAction(next);
         setModalError("");
         try {
@@ -161,7 +160,8 @@ export default function SupportDraftsSection() {
                 </div>
                 <section className="space-y-3" aria-label="Conversa">
                     <h3 className="text-sm panel-type-sm font-medium">Conversa</h3>
-                    <SupportConversation url={"/api/dev/support/drafts?id="+selected.id} fallback={selected.inbound_message}/>
+                    <SupportConversation key={selected.id} url={"/api/dev/support/drafts?id="+selected.id} fallback={selected.inbound_message}
+                        manualLabel="Mensagem manual" onSendingChange={setManualSending} onSent={() => setRevision(value => value + 1)} />
                 </section>
                 <div>
                     <label htmlFor="support-draft-reply" className="mb-2 block text-sm panel-type-sm font-medium">Resposta</label>
@@ -174,9 +174,9 @@ export default function SupportDraftsSection() {
                 {modalError && <p role="alert" className="text-sm panel-type-sm text-red-700">{modalError}</p>}
                 <div className="flex flex-wrap items-center gap-2">
                     {selected.review_status === "pending" && <>
-                        <Button leftIcon={<Send size={16} aria-hidden="true" />} loading={action === "approve"} disabled={Boolean(action) || saveStatus === "saving" || saveStatus === "error" || !reply.trim()}
+                        <Button leftIcon={<Send size={16} aria-hidden="true" />} loading={action === "approve"} disabled={manualSending || Boolean(action) || saveStatus === "saving" || saveStatus === "error" || !reply.trim()}
                             onClick={() => void review("approve")}>Aprovar e enviar</Button>
-                        <Button variant="secondary" loading={action === "reject"} disabled={Boolean(action) || saveStatus === "saving" || saveStatus === "error"}
+                        <Button variant="secondary" loading={action === "reject"} disabled={manualSending || Boolean(action) || saveStatus === "saving" || saveStatus === "error"}
                             onClick={() => void review("reject")}>Rejeitar</Button>
                     </>}
                     {whatsappUrl && <Button variant="secondary" onClick={() => window.open(whatsappUrl, "_blank", "noopener,noreferrer")}>Abrir WhatsApp</Button>}

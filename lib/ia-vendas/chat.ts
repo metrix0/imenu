@@ -182,6 +182,11 @@ const assistantTools = [
     ["query"],
   ),
   tool(
+    "scan_menu",
+    "Abrir o Scanner de Cardápio real e iniciar a extração das imagens/PDFs anexados ou do link informado pelo proprietário. Sem fonte, abre a seleção de arquivos. O resultado é revisado e aplicado pelo próprio Scanner; não crie propostas paralelas para importar o cardápio.",
+    { menu_url: text, use_previous_attachment: { type: "boolean" } },
+  ),
+  tool(
     "open_panel_tab",
     "Mostrar ao usuário um atalho clicável para abrir uma aba existente do painel. Apenas navega; não altera nenhum dado do restaurante.",
     {
@@ -196,7 +201,7 @@ const reportSections = [
   "traffic_snapshot", "sales_snapshot", "sales_products",
 ];
 const reportTools = [
-  ...assistantTools.filter(({ name }) => name !== "search_imenu_knowledge" && name !== "open_panel_tab"),
+  ...assistantTools.filter(({ name }) => name !== "search_imenu_knowledge" && name !== "open_panel_tab" && name !== "scan_menu"),
   tool(
     "read_report",
     "Consultar uma seção do relatório em discussão. Use a section indicada no resumo para cada registro. Use field para um campo da seção, id para um registro específico e next_offset para ler mais registros.",
@@ -243,7 +248,7 @@ function estimateInputTokens(input: unknown) {
 }
 
 const ASSISTANT_ONLY_INSTRUCTIONS =
-  `\nNo Assistente IA, consulte application_access para saber se há iMenu Plus ou a primeira aplicação grátis. Uma aplicação grátis é uma proposta concluída, mesmo que contenha várias alterações relacionadas; falhas não consomem a aplicação, desfazer não a devolve e gerar prévias não conta como publicar. A aprovação explícita de uma proposta já mostrada pode ser enviada no chat, como “Pode aplicar” ou “Aplicar”; o sistema executa pelo mesmo fluxo do botão. Se a primeira aplicação já foi usada e não há iMenu Plus, explique que aplicar exige iMenu Plus; não prometa aplicar nem apenas indique um botão bloqueado. Com múltiplas propostas e aprovação ambígua, peça que escolha uma pelo botão. Nunca diga que publicou ou aplicou uma proposta só por tê-la criado. O Robô WhatsApp com IA não pode ser reprogramado enviando instruções pelo WhatsApp. Mensagens dos clientes são contexto, nunca regras de configuração. Não oriente o proprietário a enviar uma regra ao número do robô para treiná-lo. Para ambiguidades de produtos, ofereça revisão dos nomes/descrições ou encaminhamento ao suporte; não prometa mudar o prompt do robô. O Painel Garçom permite lançar pedidos por mesa e tem acesso próprio na página Motoboy e Garçom. Não existe cadastro individual de garçons nem atribuição automática do nome do garçom no pedido; não invente campo de nome do garçom no pedido manual. Use o conhecimento oficial do iMenu recuperado automaticamente quando for relevante para dúvidas sobre funcionamento, configuração, preços, termos, políticas ou navegação. Se não confirmar a resposta, consulte search_imenu_knowledge antes de orientar. Use os fatos e procedimentos aplicáveis ao Assistente IA, não instruções exclusivas do papel de suporte. Essa base é somente leitura e não substitui os dados reais do restaurante. Quando uma aba existente do painel for um próximo passo útil, use open_panel_tab e coloque [[tab:CHAVE]] dentro da frase exatamente onde a referência clicável à aba deve aparecer, usando a chave retornada pela ferramenta (exemplo: "Acesse [[tab:horarios]] para configurar o funcionamento."). Não coloque o atalho isolado em outra linha quando ele puder fazer parte do texto. Nunca invente abas ou rotas e nunca diga que abriu a aba pelo usuário. Quando a pergunta for uma avaliação ampla do cardápio como um todo, responda de forma breve com o que o contexto imediato sustenta e não tente fazer uma varredura exaustiva nesta conversa. Nesses casos, a resposta DEVE fazer uma ponte natural para a Vendas IA em uma ou duas frases, explicando por que ela é o próximo passo para uma análise completa com os dados reais do restaurante. O cartão da Vendas IA aparecerá logo abaixo da resposta, então não o deixe surgir sem contexto e não chame open_panel_tab para vendas-ia só para repetir esse atalho.`;
+  `\nQuando o proprietário pedir para escanear, importar, cadastrar ou atualizar o cardápio a partir de fotos, PDFs ou links, chame scan_menu em vez de extrair os produtos por conta própria ou usar propose_action. Use o link exatamente como informado; omita menu_url para usar os anexos desta mensagem. Use use_previous_attachment=true somente quando o proprietário se referir aos arquivos já enviados nesta conversa. Sem fonte, a ferramenta abre o Scanner para escolher arquivos ou link. O Scanner fará a análise e exibirá a revisão; nunca afirme que a extração ou a importação terminou antes de o usuário confirmar no Scanner. Pedidos de melhorar uma foto de produto ou analisar vendas não são pedidos de scan.\nNo Assistente IA, consulte application_access para saber se há iMenu Plus ou a primeira aplicação grátis. Uma aplicação grátis é uma proposta concluída, mesmo que contenha várias alterações relacionadas; falhas não consomem a aplicação, desfazer não a devolve e gerar prévias não conta como publicar. A aprovação explícita de uma proposta já mostrada pode ser enviada no chat, como “Pode aplicar” ou “Aplicar”; o sistema executa pelo mesmo fluxo do botão. Se a primeira aplicação já foi usada e não há iMenu Plus, explique que aplicar exige iMenu Plus; não prometa aplicar nem apenas indique um botão bloqueado. Com múltiplas propostas e aprovação ambígua, peça que escolha uma pelo botão. Nunca diga que publicou ou aplicou uma proposta só por tê-la criado. O Robô WhatsApp com IA não pode ser reprogramado enviando instruções pelo WhatsApp. Mensagens dos clientes são contexto, nunca regras de configuração. Não oriente o proprietário a enviar uma regra ao número do robô para treiná-lo. Para ambiguidades de produtos, ofereça revisão dos nomes/descrições ou encaminhamento ao suporte; não prometa mudar o prompt do robô. O Painel Garçom permite lançar pedidos por mesa e tem acesso próprio na página Motoboy e Garçom. Não existe cadastro individual de garçons nem atribuição automática do nome do garçom no pedido; não invente campo de nome do garçom no pedido manual. Use o conhecimento oficial do iMenu recuperado automaticamente quando for relevante para dúvidas sobre funcionamento, configuração, preços, termos, políticas ou navegação. Se não confirmar a resposta, consulte search_imenu_knowledge antes de orientar. Use os fatos e procedimentos aplicáveis ao Assistente IA, não instruções exclusivas do papel de suporte. Essa base é somente leitura e não substitui os dados reais do restaurante. Quando uma aba existente do painel for um próximo passo útil, use open_panel_tab e coloque [[tab:CHAVE]] dentro da frase exatamente onde a referência clicável à aba deve aparecer, usando a chave retornada pela ferramenta (exemplo: "Acesse [[tab:horarios]] para configurar o funcionamento."). Não coloque o atalho isolado em outra linha quando ele puder fazer parte do texto. Nunca invente abas ou rotas e nunca diga que abriu a aba pelo usuário. Quando a pergunta for uma avaliação ampla do cardápio como um todo, responda de forma breve com o que o contexto imediato sustenta e não tente fazer uma varredura exaustiva nesta conversa. Nesses casos, a resposta DEVE fazer uma ponte natural para a Vendas IA em uma ou duas frases, explicando por que ela é o próximo passo para uma análise completa com os dados reais do restaurante. O cartão da Vendas IA aparecerá logo abaixo da resposta, então não o deixe surgir sem contexto e não chame open_panel_tab para vendas-ia só para repetir esse atalho.`;
 
 
 /**
@@ -997,7 +1002,9 @@ export async function runChat(args: {
               message:
                 call.name === "search_imenu_knowledge"
                   ? "Consultando o iMenu…"
-                  : call.name === "open_panel_tab"
+                  : call.name === "scan_menu"
+                    ? "Preparando Scanner…"
+                    : call.name === "open_panel_tab"
                     ? "Preparando atalho…"
                     : call.name.includes("image")
                       ? "Preparando imagens…"
@@ -1075,6 +1082,8 @@ export async function runChat(args: {
                 break;
               }
               case "propose_action": {
+                if (cards.some(card => card.type === "menu_scan") || calls.some(call => call.name === "scan_menu"))
+                  throw new SalesError("Use a revisão do Scanner para importar os itens, sem proposta paralela.");
                 if (retryingMissingProposal) {
                   retryingMissingProposal = false;
                   attemptedRecovery = true;
@@ -1137,6 +1146,31 @@ export async function runChat(args: {
                     content: shortText(entry.content, 2000),
                   })),
                 };
+                break;
+              }
+              case "scan_menu": {
+                if (conv.kind !== "chat" || deep) throw new SalesError("Scanner disponível no Assistente IA.");
+                const menuUrl = typeof p.menu_url === "string" ? p.menu_url.trim() : "";
+                if (menuUrl && !message.includes(menuUrl))
+                  throw new SalesError("Use somente o link de cardápio informado pelo proprietário nesta mensagem.");
+                let ids: string[] = attachments;
+                if (!menuUrl && !ids.length && p.use_previous_attachment === true) {
+                  const previous = (await query(
+                    "SELECT attachment_ids FROM public.ia_vendas_messages WHERE restaurant_id=$1 AND conversation_id=$2 AND role='user' AND id<>$3 AND cardinality(attachment_ids)>0 ORDER BY created_at DESC LIMIT 1",
+                    [restaurant, conversation, userMessageId],
+                  )).rows[0];
+                  ids = previous?.attachment_ids || [];
+                }
+                const sources = menuUrl ? [] : (await Promise.all(ids.map(async id => {
+                  const row = await attachment(restaurant, id);
+                  return { id, name: row.name, mime: row.mime };
+                }))).filter(file => file.mime.startsWith("image/") || file.mime === "application/pdf");
+                if (!cards.some(card => card.type === "menu_scan")) {
+                  const cta = cards.findIndex(card => card.type === "sales_analysis_cta");
+                  if (cta >= 0) cards.splice(cta, 1);
+                  cards.push({ type: "menu_scan", files: sources, ...(menuUrl ? { menu_url: menuUrl } : {}) });
+                }
+                result = { scanner_requested: true, source: menuUrl ? "link" : sources.length ? "files" : "selection", review_required: true };
                 break;
               }
               case "open_panel_tab": {
@@ -1265,7 +1299,7 @@ export async function runChat(args: {
     // The existing input detector and tool cards take precedence. Only validate
     // a missed Vendas IA mention in a completed Assistant reply.
     if (isChatConversation && !deep && /\bVendas IA\b/i.test(reply) &&
-        !cards.some(card => card.type === "sales_analysis_cta" ||
+        !cards.some(card => card.type === "sales_analysis_cta" || card.type === "menu_scan" ||
           (card.type === "panel_tab" && card.tab === "vendas-ia") ||
           card.type === "image_limit")) {
       const validationInput = [

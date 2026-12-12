@@ -25,6 +25,8 @@ const BLOCKED_TABLES = new Set([
     "support_whatsapp_connection",
     "support_conversations",
     "support_messages",
+    "support_message_media",
+    "support_ai_generation_contexts",
     "support_knowledge",
     "support_blacklist",
     "support_contact_exclusions",
@@ -918,18 +920,19 @@ async function getPixPayoutExpectation(conversation: SupportConversation) {
     };
 }
 
-export function createSupportMcpToken(conversationId: string): string {
+export function createSupportMcpToken(conversationId: string, draftId?: string): string {
     return createHmac("sha256", getWahaWebhookHmacKey())
-        .update("support-mcp:" + conversationId)
+        .update("support-mcp:" + conversationId + (draftId ? ":draft:" + draftId : ""))
         .digest("hex");
 }
 
 export function verifySupportMcpToken(
     conversationId: string,
-    token: string
+    token: string,
+    draftId?: string
 ): boolean {
     const expected = Buffer.from(
-        createSupportMcpToken(conversationId),
+        createSupportMcpToken(conversationId, draftId),
         "utf8"
     );
     const received = Buffer.from(token, "utf8");
@@ -943,7 +946,8 @@ export function verifySupportMcpToken(
 export async function executeSupportMcpTool(
     conversationId: string,
     name: string,
-    rawArgs: unknown
+    rawArgs: unknown,
+    draftId?: string
 ): Promise<unknown> {
     const args =
         rawArgs && typeof rawArgs === "object"
@@ -951,6 +955,21 @@ export async function executeSupportMcpTool(
             : {};
     const conversation = await getConversation(conversationId);
     if (conversation.blacklisted) return { error: "Contato bloqueado para atendimento automático." };
+    if (draftId) {
+        const { rows: [context] } = await query<Pick<SupportConversation, "restaurant_id" | "handoff_prompted_at">>(
+            "SELECT restaurant_id,handoff_prompted_at FROM support_ai_generation_contexts WHERE id=$1 AND conversation_id=$2 AND expires_at>NOW()",
+            [draftId,conversationId]);
+        if (!context) throw new Error("Support AI draft expired.");
+        Object.assign(conversation, context);
+    }
+    const selectRestaurant = async (restaurantId: string) => {
+        if (draftId) {
+            await query("UPDATE support_ai_generation_contexts SET restaurant_id=$3 WHERE id=$1 AND conversation_id=$2 AND expires_at>NOW()",
+                [draftId,conversationId,restaurantId]);
+        } else {
+            await query("UPDATE support_conversations SET restaurant_id = $2, updated_at = NOW() WHERE id = $1", [conversationId,restaurantId]);
+        }
+    };
 
     if (name === "search_knowledge") {
         const search = String(args.query || "").trim();
@@ -974,10 +993,7 @@ export async function executeSupportMcpTool(
         ) {
             selectedRestaurantId = restaurants[0].id;
             if (selectedRestaurantId !== conversation.restaurant_id) {
-                await query(
-                    "UPDATE support_conversations SET restaurant_id = $2, updated_at = NOW() WHERE id = $1",
-                    [conversationId, selectedRestaurantId]
-                );
+                await selectRestaurant(selectedRestaurantId);
             }
         }
 
@@ -1010,10 +1026,7 @@ export async function executeSupportMcpTool(
             };
         }
 
-        await query(
-            "UPDATE support_conversations SET restaurant_id = $2, updated_at = NOW() WHERE id = $1",
-            [conversationId, restaurantId]
-        );
+        await selectRestaurant(restaurantId);
 
         return { selected_restaurant_id: restaurantId };
     }
@@ -1075,10 +1088,14 @@ export async function executeSupportMcpTool(
         }
 
         if (!conversation.handoff_prompted_at) {
-            await query(
-                "UPDATE support_conversations SET handoff_prompted_at = COALESCE(handoff_prompted_at, NOW()), updated_at = NOW() WHERE id = $1",
-                [conversationId]
-            );
+            if (draftId) {
+                await query("UPDATE support_ai_generation_contexts SET handoff_prompted_at=COALESCE(handoff_prompted_at,NOW()) WHERE id=$1 AND conversation_id=$2 AND expires_at>NOW()", [draftId,conversationId]);
+            } else {
+                await query(
+                    "UPDATE support_conversations SET handoff_prompted_at = COALESCE(handoff_prompted_at, NOW()), updated_at = NOW() WHERE id = $1",
+                    [conversationId]
+                );
+            }
 
             return {
                 state: "prompted",
@@ -1112,10 +1129,14 @@ export async function executeSupportMcpTool(
             };
         }
 
-        await query(
-            "UPDATE support_conversations SET mode = 'human', human_started_at = NOW(), last_human_reply_at = NULL, updated_at = NOW() WHERE id = $1",
-            [conversationId]
-        );
+        if (draftId) {
+            await query("UPDATE support_ai_generation_contexts SET mode='human' WHERE id=$1 AND conversation_id=$2 AND expires_at>NOW()", [draftId,conversationId]);
+        } else {
+            await query(
+                "UPDATE support_conversations SET mode = 'human', human_started_at = NOW(), last_human_reply_at = NULL, updated_at = NOW() WHERE id = $1",
+                [conversationId]
+            );
+        }
 
         return {
             state: "handed_off",
