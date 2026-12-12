@@ -983,7 +983,7 @@ export default function RoboWhatsAppPage() {
                     <h2 className="pr-12 text-xl font-semibold">Testar meu robô</h2>
                     {testOpen && restaurantId && <WhatsAppTestChat key={restaurantId} name={restaurant?.name || "Meu restaurante"}
                         logoUrl={restaurant?.logo_url ? supabase.storage.from("restaurant-logos").getPublicUrl(restaurant.logo_url).data.publicUrl : null}
-                        initialAiEnabled={Boolean(plus && notificationSettings?.aiEnabled)} sendMessage={async input => {
+                        initialAiEnabled={true} sendMessage={async input => {
                             const session = await getAuthenticatedSession();
                             if (!session) throw new Error("Sua sessão expirou. Entre novamente.");
                             const response = await fetch(`/api/whatsapp/demo?restaurantId=${encodeURIComponent(restaurantId)}`, {
