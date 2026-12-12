@@ -639,7 +639,7 @@ export default function RoboWhatsAppPage() {
         <div className="mx-auto max-w-4xl px-4 pb-24 pt-8 sm:px-6">
             <PageSaveHeader className="mb-6" title="Robô WhatsApp"
                 description="Conecte o número e personalize as respostas automáticas."
-                actions={<Button variant="primary" disabled={!restaurantId} leftIcon={<PanelIcon icon={LucideBot} />} onClick={() => setTestOpen(true)}>Testar meu robô</Button>} />
+                actions={<Button variant="secondary" disabled={!restaurantId} leftIcon={<PanelIcon icon={LucideBot} />} onClick={() => setTestOpen(true)}>Testar meu robô</Button>} />
 
             <div className="space-y-6">
                 <section aria-label="WhatsApp do restaurante" className="@container min-w-0">
