@@ -79,7 +79,12 @@ function ReplyComposer({ conversation, possibleHandoff, label, onSent, onSending
             <Textarea id={inputId} value={reply} maxLength={8000} rows={4} disabled={sending || generating}
                 placeholder="Digite sua resposta..."
                 className="w-full resize-y rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-white p-3 text-sm panel-type-sm focus:border-[#d93d00] focus:outline-none"
-                onChange={event => { setReply(event.target.value); setRequestId(null); }} />
+                onChange={event => { setReply(event.target.value); setRequestId(null); }}
+                onKeyDown={event => {
+                    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                    event.preventDefault();
+                    if (!event.repeat) void sendReply();
+                }} />
         </div>
         {error && <p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>}
         <div className="flex flex-wrap items-center gap-2">
