@@ -690,7 +690,7 @@ export async function sendWahaText(
                 session: sessionName,
                 chatId,
                 text,
-                linkPreview: true,
+                linkPreview: sessionName !== SUPPORT_WAHA_SESSION_NAME && sessionName !== BLAST_WAHA_SESSION_NAME,
             }),
         }
     );

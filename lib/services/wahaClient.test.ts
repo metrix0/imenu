@@ -2,6 +2,10 @@ import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import sharp from "sharp";
 import { findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage } from "./wahaClient";
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
+jest.mock("@/lib/services/wahaAlerts", () => ({
+  ...jest.requireActual("@/lib/services/wahaAlerts"),
+  resolveOfficialWahaFailure: jest.fn(),
+}));
 const originalFetch = global.fetch;
 beforeEach(() => { (isSupportContactExcluded as jest.Mock).mockResolvedValue(false); });
 afterEach(() => {
@@ -94,6 +98,26 @@ test("rejects pairing-code responses without a valid code", async () => {
   await expect(requestWahaPairingCode("imenu-test", "5511999991234")).rejects.toThrow(
     "WAHA não retornou um código de conexão válido."
   );
+});
+
+test.each([
+  ["imenu-support", false],
+  ["imenu-blast", false],
+  ["restaurant-test-session", true],
+])("WAHA link previews for %s are %s", async (sessionName, linkPreview) => {
+  process.env.WAHA_API_URL = "http://waha.test";
+  process.env.WAHA_API_KEY = "test-only";
+  const { sendWahaText } = await import("./wahaClient");
+  const fetchMock = jest.fn().mockResolvedValue(new Response('{"id":"test"}', { status: 200 }));
+  global.fetch = fetchMock;
+  const text = "Abra o Cardápio: https://imenuapp.com.br/painel/cardapio";
+  await sendWahaText(sessionName, "5500000000123@c.us", text);
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+    session: sessionName,
+    chatId: "5500000000123@c.us",
+    text,
+    linkPreview,
+  });
 });
 
 test("blocked WAHA recipient never receives text, list or image", async () => {
