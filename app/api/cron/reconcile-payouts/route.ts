@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { query } from "@/lib/database/sql";
 import { sendNtfyNotification } from "@/lib/services/ntfy";
+import { alarmUnnotifiedPayoutFailures } from "@/lib/services/payoutNotifications";
 import { getPayoutCutoffAt, hasDuePayouts, reconcileProcessingPayouts } from "@/lib/services/payouts";
 
 export const runtime = "nodejs";
@@ -20,12 +21,16 @@ async function checkDailyPayout(now = new Date()): Promise<void> {
     // Match the existing VPS schedule: daily payout 14:30 UTC, reconciliation 15:05 UTC.
     if (now < new Date(`${day}T15:05:00Z`)) return;
 
-    const { rows } = await query<{ status: string; failed_count: number; error_message: string | null; has_unpaid_payouts: boolean }>(
+    const { rows } = await query<{ status: string; failed_count: number; error_message: string | null; has_pending_payouts: boolean; failed_payout_ids: string[] }>(
         `SELECT run.status, run.failed_count, run.error_message,
                 EXISTS (SELECT 1 FROM public.payouts p
                         WHERE p.automation_run_id = run.id
-                          AND p.status IN ('failed', 'cancelled', 'pending')
-                          AND p.order_count > 0 AND p.amount_cents > 0) AS has_unpaid_payouts
+                          AND p.status = 'pending'
+                          AND p.order_count > 0 AND p.amount_cents > 0) AS has_pending_payouts,
+                ARRAY(SELECT p.id FROM public.payouts p
+                      WHERE p.automation_run_id = run.id
+                        AND p.status IN ('failed', 'cancelled')
+                        AND p.order_count > 0 AND p.amount_cents > 0) AS failed_payout_ids
          FROM public.payout_automation_runs run WHERE run.run_date = $1`,
         [day]
     );
@@ -37,12 +42,14 @@ async function checkDailyPayout(now = new Date()): Promise<void> {
         const incomplete = ["failed", "partial", "blocked", "running"].includes(run.status) ||
             (run.status === "processing" && (Number(run.failed_count) > 0 || Boolean(run.error_message)));
         if (!incomplete) return;
+        // Individual failures use the existing notice-aware alarm and incident key.
+        await alarmUnnotifiedPayoutFailures(run.failed_payout_ids);
         reason = `Status: ${run.status}. ${run.error_message || "O repasse automático não foi concluído."}`;
     }
 
-    // Failed payout records already reserve their orders and are excluded from the payable query.
+    // Reserved failed payouts are handled above; only pending or unreserved payments need a run-level alarm.
     const cutoff = getPayoutCutoffAt(new Date(`${day}T14:30:00Z`));
-    if (!run?.has_unpaid_payouts && !(await hasDuePayouts(cutoff))) return;
+    if (!run?.has_pending_payouts && !(await hasDuePayouts(cutoff))) return;
 
     await sendNtfyNotification({
         source: "cron/reconcile-payouts",
