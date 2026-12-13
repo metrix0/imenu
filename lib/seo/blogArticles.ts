@@ -17,6 +17,18 @@ export type BlogArticleDefinition = {
 
 export const BLOG_ARTICLES: BlogArticleDefinition[] = [
     {
+        slug: "ticket-medio-delivery-vs-retirada",
+        title: "Delivery ou retirada: qual tem o maior ticket médio?",
+        shortTitle: "Ticket médio de delivery e retirada",
+        metaTitle: "Ticket Médio de Delivery vs. Retirada | Pesquisa iMenu",
+        metaDescription: "Compare subtotal, taxa de entrega e ticket médio em 5.202 pedidos de delivery e retirada registrados em novembro de 2026 no iMenu.",
+        excerpt: "Em 37 restaurantes com os dois canais, o total médio foi maior na entrega e o subtotal médio dos pedidos ficou próximo ao da retirada.",
+        category: "Gestão",
+        readingTime: "4 min de leitura",
+        publishedAt: "2026-12-13",
+        updatedAt: "2026-12-13",
+    },
+    {
         slug: "imprimir-pedidos-duas-lojas-mesmo-computador",
         title: "Como imprimir pedidos de duas lojas no mesmo computador",
         shortTitle: "Imprimir pedidos de duas lojas",
