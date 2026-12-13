@@ -181,3 +181,83 @@ it("simulates the initial handoff in draft context without updating the live con
  expect(mockedQuery).toHaveBeenCalledWith(expect.stringContaining("UPDATE support_ai_generation_contexts"),["draft-1","conversation-1"]);
  expect(mockedQuery.mock.calls.some(([sql])=>String(sql).includes("UPDATE support_conversations"))).toBe(false);
 });
+
+
+describe("related restaurant data for support", () => {
+    const tables = [
+        ["item_subcategories", "item_id", "public.items", 'scope_item.id = "item_subcategories"."item_id"', "scope_item.restaurant_id = $1"],
+        ["subitems", "item_subcategory_id", "public.item_subcategories", 'scope_group.id = "subitems"."item_subcategory_id"', "scope_item.restaurant_id = $1"],
+        ["item_media", "item_id", "public.items", 'scope_item.id = "item_media"."item_id"', "scope_item.restaurant_id = $1"],
+        ["order_items", "order_id", "public.orders", 'scope_order.id = "order_items"."order_id"', "scope_order.restaurant_id = $1"],
+        ["order_item_subitems", "order_item_id", "public.order_items", 'scope_order_item.id = "order_item_subitems"."order_item_id"', "scope_order.restaurant_id = $1"],
+        ["restaurant_addon_payments", "addon_id", "public.restaurant_addons", 'scope_addon.id = "restaurant_addon_payments"."addon_id"', "scope_addon.restaurant_id = $1"],
+    ];
+    const conversation = {
+        id: "conversation-1",
+        phone: "5511999991234",
+        restaurant_id: "restaurant-1",
+        blacklisted: false,
+    };
+
+    it("discovers the six explicitly allowed related tables without exposing support or arbitrary tables", async () => {
+        mockedQuery
+            .mockResolvedValueOnce({ rows: [conversation] })
+            .mockResolvedValueOnce({ rows: [
+                ...tables.map(([table_name]) => ({ table_name })),
+                { table_name: "items" },
+                { table_name: "support_messages" },
+                { table_name: "owner_push_subscriptions" },
+            ] });
+        const result = await executeSupportMcpTool(conversation.id, "list_restaurant_data_sources", {});
+        expect(result).toEqual({ sources: ["restaurants", ...tables.map(([name]) => name), "items"] });
+        expect(mockedQuery).toHaveBeenNthCalledWith(2,
+            expect.stringContaining("c.table_name = ANY($1::text[])"), [tables.map(([name]) => name)]);
+    });
+
+    it.each(tables)("scopes %s through its actual parent and verified conversation phone", async (table, key, parent, relation, scope) => {
+        mockedQuery
+            .mockResolvedValueOnce({ rows: [conversation] })
+            .mockResolvedValueOnce({ rows: [{ table_name: table }] })
+            .mockResolvedValueOnce({ rows: [
+                { column_name: "id", data_type: "uuid" },
+                { column_name: key, data_type: "uuid" },
+                { column_name: "secret", data_type: "text" },
+            ] })
+            .mockResolvedValueOnce({ rows: [{ id: "related-row" }] });
+        const result = await executeSupportMcpTool(conversation.id, "query_restaurant_data", {
+            table, restaurant_id: "other-restaurant", columns: ["id", "secret"],
+            filters: [{ column: key, operator: "eq", value: "parent-id" }], limit: 500,
+        });
+        expect(result).toEqual({ table, restaurant_id: conversation.restaurant_id, rows: [{ id: "related-row" }] });
+        const [sql, params] = mockedQuery.mock.calls[3];
+        expect(sql).toContain('SELECT "id" FROM public."' + table + '"');
+        expect(sql).toContain(parent);
+        expect(sql).toContain(relation);
+        expect(sql).toContain(scope);
+        expect(sql).toContain("scope_restaurant.id = $1");
+        expect(sql).toContain("ANY($2::text[])");
+        expect(sql).toContain('"' + key + '" = $3');
+        expect(sql).toContain("LIMIT $4");
+        expect(sql).not.toContain('"secret"');
+        expect(params).toEqual(["restaurant-1", expect.arrayContaining(["5511999991234"]), "parent-id", 50]);
+    });
+
+    it("does not query related data without a conversation phone", async () => {
+        mockedQuery
+            .mockResolvedValueOnce({ rows: [{ ...conversation, phone: null }] })
+            .mockResolvedValueOnce({ rows: [{ table_name: "order_items" }] })
+            .mockResolvedValueOnce({ rows: [{ column_name: "id", data_type: "uuid" }] });
+        await expect(executeSupportMcpTool(conversation.id, "query_restaurant_data", { table: "order_items" }))
+            .resolves.toMatchObject({ error: expect.stringContaining("WhatsApp") });
+        expect(mockedQuery).toHaveBeenCalledTimes(3);
+    });
+
+    it("continues to reject tables outside the supported data sources", async () => {
+        mockedQuery
+            .mockResolvedValueOnce({ rows: [conversation] })
+            .mockResolvedValueOnce({ rows: [{ table_name: "items" }, { table_name: "support_messages" }] });
+        await expect(executeSupportMcpTool(conversation.id, "query_restaurant_data", { table: "support_messages" }))
+            .rejects.toThrow("Data source is not available");
+        expect(mockedQuery).toHaveBeenCalledTimes(2);
+    });
+});
