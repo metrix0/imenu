@@ -10,9 +10,8 @@ import Modal, { useModalExitSnapshot } from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
-import Card from "@/components/ui/Card";
 import Tooltip from "@/components/ui/Tooltip";
-import CustomerDetailsModal, { CustomerProfileButton } from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
+import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
 import { OrderWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
 import { crmRequest } from "@/lib/api/crm";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
@@ -389,27 +388,24 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                             <div className="space-y-8 panel-section-spacing">
                                 {/* Cliente */}
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <Card className="min-w-0 self-start !p-3">
+                                    <div className="min-w-0 self-start space-y-2">
                                         <h4 className="break-words text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">{details.customer_name || "Cliente"}</h4>
                                         <div className="flex items-center justify-between gap-2">
                                             <p className="min-w-0 flex-1 break-words text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">{details.customer_phone}</p>
-                                            <div className="flex shrink-0 items-center">
+                                            <div className="flex shrink-0 items-center gap-2">
                                                 <Tooltip text={conversationDisabledReason || "Ver conversa"} showOnClick={Boolean(conversationDisabledReason)} parentClassName="!inline-flex shrink-0" tooltipClassName="!z-[100]">
                                                     <Button type="button" variant="secondary" iconOnly aria-label="Ver conversa" disabled={Boolean(conversationDisabledReason)}
-                                                        className="!border-transparent !bg-transparent !text-[#626973] hover:!bg-transparent hover:!text-[#1d1d1d]"
                                                         leftIcon={<PanelIcon icon={MessageCircle} />} onClick={() => orderId && setConversationOpenFor(orderId)} />
                                                 </Tooltip>
-                                                {!staffToken && restaurantId ? (
-                                                    <CustomerProfileButton name={details.customer_name || "Cliente"} onClick={() => setProfileSelection({ name: details.customer_name || null, phone: details.customer_phone })} />
-                                                ) : (
-                                                    <Tooltip text="Disponível apenas para o responsável pela loja." showOnClick tooltipClassName="!z-[100]">
-                                                        <Button type="button" variant="secondary" iconOnly disabled aria-label="Ver perfil do cliente"
-                                                            className="!border-transparent !bg-transparent !text-[#626973]" leftIcon={<PanelIcon icon={UserRound} />} />
-                                                    </Tooltip>
-                                                )}
+                                                <Tooltip text={!staffToken && restaurantId ? "Ver perfil do cliente" : "Disponível apenas para o responsável pela loja."}
+                                                    showOnClick={Boolean(staffToken || !restaurantId)} parentClassName="!inline-flex shrink-0" tooltipClassName="!z-[100]">
+                                                    <Button type="button" variant="secondary" iconOnly disabled={Boolean(staffToken || !restaurantId)}
+                                                        aria-label={`Abrir perfil de ${details.customer_name || "Cliente"}`} leftIcon={<PanelIcon icon={UserRound} />}
+                                                        onClick={() => setProfileSelection({ name: details.customer_name || null, phone: details.customer_phone })} />
+                                                </Tooltip>
                                             </div>
                                         </div>
-                                    </Card>
+                                    </div>
                                     <div className="min-w-0 space-y-2">
                                         {isReadyOnSite ? (
                                             <h4 className="flex items-start gap-2 text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">
