@@ -883,8 +883,8 @@ function ScanModal({
 
     return (
         <>
-            <Modal height={scanResult ? 700 : 420} className={scanResult ? undefined : "!max-w-lg"} open={open && (access?.allowed === true || Boolean(accessError))} onClose={handleClose} showCloseButton>
-                <div className="p-6 w-full max-w-3xl 2xl:max-w-4xl overflow-y-auto">
+            <Modal height={scanResult ? 700 : 420} className={scanResult ? "!overflow-hidden" : "!max-w-lg"} bodyClassName={scanResult ? "flex min-h-0 flex-col !overflow-hidden" : undefined} open={open && (access?.allowed === true || Boolean(accessError))} onClose={handleClose} showCloseButton>
+                <div className={`p-6 w-full max-w-3xl 2xl:max-w-4xl overflow-y-auto ${scanResult ? "min-h-0 flex-1" : ""}`}>
                     {!access && !accessError && <div className="flex min-h-40 items-center justify-center"><Loader /></div>}
                     {accessError && <div className="space-y-4">
                         <p role="alert" className="text-sm panel-type-sm text-red-700">{accessError}</p>
@@ -1223,29 +1223,31 @@ function ScanModal({
                                 })}
                             </div>
 
-                            <div className="flex justify-end gap-2 pt-4">
-                                <Button
-                                    variant="secondary"
-                                    onClick={() => {
-                                        interruptScan("back");
-                                        setScanResult(null);
-                                        resetUploads();
-                                    }}
-                                >
-                                    Voltar
-                                </Button>
-                                <Button
-                                    variant="primary"
-                                    onClick={handleSaveAll}
-                                    loading={isSaving}
-                                >
-                                    Aplicar itens
-                                </Button>
-                            </div>
                         </div>
                     )}
 
                 </div>
+                {access?.allowed && scanResult && (
+                    <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-gray-200 panel-border-standard px-6 py-4">
+                        <Button
+                            variant="secondary"
+                            onClick={() => {
+                                interruptScan("back");
+                                setScanResult(null);
+                                resetUploads();
+                            }}
+                        >
+                            Voltar
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleSaveAll}
+                            loading={isSaving}
+                        >
+                            Aplicar itens
+                        </Button>
+                    </div>
+                )}
             </Modal>
 
             {toast && (
