@@ -674,7 +674,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                     </span>
                                     <span className="min-w-0 flex-1 self-center space-y-1">
                                         <span className="flex min-w-0 items-center justify-between gap-2">
-                                            <span className={`min-w-0 truncate text-sm leading-5 panel-text-primary ${contact.unread ? "font-bold" : "font-medium"}`}>{contactName(contact)}</span>
+                                            <span className="min-w-0 truncate text-sm leading-5 font-medium panel-text-primary">{contactName(contact)}</span>
                                             <time dateTime={contact.last_at} className="shrink-0 whitespace-nowrap text-[11px] leading-4 tabular-nums panel-text-secondary">
                                                 {new Date(contact.last_at).toDateString() === new Date().toDateString()
                                                     ? formatTime.format(new Date(contact.last_at)) : formatDate.format(new Date(contact.last_at))}
@@ -683,7 +683,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                         <span className="flex min-w-0 items-center gap-1.5 pr-9">
                                             {contact.has_media && !contact.last_message && <PanelIcon icon={Paperclip} iconSize={13} className="shrink-0 panel-text-secondary" />}
                                             <span className="min-w-0 flex-1 truncate text-xs leading-4 panel-text-secondary">{previewText(contact)}</span>
-                                            {contact.unread && <span className="ml-auto size-2 shrink-0 rounded-full bg-brand" aria-hidden="true" />}
+                                            <span className={`ml-auto size-2 shrink-0 rounded-full bg-brand ${contact.unread ? "" : "invisible"}`} aria-hidden="true" />
                                         </span>
                                     </span>
                                 </button>
