@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 
 
@@ -55,6 +56,14 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
                 toggleTooltip={!plus ? (ai ? "Disponível com iMenu Plus. Assine o plano para finalizar pedidos pelo WhatsApp com IA." : "Disponível com iMenu Plus. Assine o plano para ativar as atualizações automáticas de pedidos.") : undefined}
                 collapse={!ai && children ? { open: canExpand && detailsOpen, onOpenChange: setDetailsOpen, disabled: !canExpand } : undefined}
                 footer={<>
+                    {!ai && (
+                        <p className="mt-2 text-[11px] leading-4 text-gray-500 panel-text-secondary sm:text-xs">
+                            Quer avisar o cliente quando o pedido chegar à sua porta?{" "}
+                            <Link href="/painel/motoboy-garcom" className="font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                                Conheça o Painel Motoboy.
+                            </Link>
+                        </p>
+                    )}
                     {save.status === "error" && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-600">{save.error}</p>}
                     <SaveStatus status={status} />
                 </>}
