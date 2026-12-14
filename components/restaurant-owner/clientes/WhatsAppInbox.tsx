@@ -203,31 +203,28 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
     }
 
     const limit = attachment ? 1024 : 4096;
+    const disabled = busy || !connected;
     return (
-        <div className="shrink-0 space-y-2 border-t border-[#e2e5e9] bg-white panel-border-standard px-3 py-3 sm:px-4">
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-            {!connected ? (
-                <div className="flex min-h-10 items-center">
-                    <p className="px-1 text-sm text-gray-600 panel-text-secondary">Conecte o WhatsApp para enviar mensagens.</p>
-                </div>
-            ) : !contact.human ? (
+        <div className="shrink-0 bg-[var(--panel-surface)] px-3 py-3 sm:px-6 md:px-8">
+            {error && <p role="alert" className="mx-auto mb-2 max-w-3xl text-sm text-red-700">{error}</p>}
+            {connected && !contact.human ? (
                 <Button type="button" variant="secondary" className="w-full" leftIcon={<PanelIcon icon={UserRound} />} loading={busy} onClick={() => void submit("takeover")}>
                     O robô está conversando. Clique para assumir
                 </Button>
             ) : (
-                <form onSubmit={event => { event.preventDefault(); void submit("send"); }} className="space-y-2">
+                <form onSubmit={event => { event.preventDefault(); void submit("send"); }} className="mx-auto max-w-3xl space-y-2">
                     {attachment && (
                         <div className="flex items-center gap-2 rounded-lg border border-[#e2e5e9] panel-border-standard px-3 py-2 text-sm">
                             <PanelIcon icon={Paperclip} />
                             <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
-                            <button type="button" className="shrink-0 cursor-pointer text-xs font-semibold underline disabled:cursor-not-allowed" disabled={busy} onClick={() => {
+                            <button type="button" className="shrink-0 cursor-pointer text-xs font-semibold underline disabled:cursor-not-allowed" disabled={disabled} onClick={() => {
                                 requestId.current = null;
                                 setAttachment(null);
                             }}>Remover</button>
                         </div>
                     )}
-                    <div className="relative flex items-end gap-2">
-                        {emojiOpen && (
+                    <div className={`relative flex items-end gap-1 rounded-[16px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-surface)] p-2 ${!connected ? "opacity-50" : ""}`}>
+                        {emojiOpen && connected && (
                             <div role="group" aria-label="Emojis" className="absolute bottom-full left-0 z-10 mb-2 grid grid-cols-8 gap-1 rounded-lg border border-[#e2e5e9] bg-white panel-border-standard p-2 shadow-sm">
                                 {emojiOptions.map(emoji => (
                                     <button key={emoji} type="button" className="h-8 w-8 cursor-pointer rounded-md hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-brand"
@@ -245,7 +242,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                                 ))}
                             </div>
                         )}
-                        <input type="file" className="hidden" ref={fileInput} aria-label="Selecionar anexo" onChange={event => {
+                        <input type="file" disabled={disabled} className="hidden" ref={fileInput} aria-label="Selecionar anexo" onChange={event => {
                             const file = event.target.files?.[0];
                             event.target.value = "";
                             if (!file) return;
@@ -257,13 +254,15 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                             setError("");
                             setAttachment(file);
                         }} />
-                        <Button type="button" variant="secondary" iconOnly aria-label="Anexar arquivo" title="Anexar arquivo"
-                            leftIcon={<PanelIcon icon={Paperclip} />} disabled={busy} onClick={() => fileInput.current?.click()} />
-                        <Button type="button" variant="secondary" iconOnly aria-label="Emojis" title="Emojis"
-                            aria-expanded={emojiOpen} leftIcon={<PanelIcon icon={Smile} />} disabled={busy} onClick={() => setEmojiOpen(!emojiOpen)} />
-                        <Textarea ref={textarea} rows={1} placeholder="Mensagem" aria-label="Mensagem"
-                            className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-[#e2e5e9] panel-border-standard px-3 py-2.5 text-base leading-5 sm:min-h-10 sm:py-2 sm:text-sm"
-                            value={body} maxLength={limit} disabled={busy}
+                        <button type="button" aria-label="Anexar arquivo" title="Anexar arquivo"
+                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
+                            disabled={disabled} onClick={() => fileInput.current?.click()}><PanelIcon icon={Paperclip} iconSize={19} /></button>
+                        <button type="button" aria-label="Emojis" title="Emojis"
+                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
+                            aria-expanded={emojiOpen && connected} disabled={disabled} onClick={() => setEmojiOpen(!emojiOpen)}><PanelIcon icon={Smile} iconSize={19} /></button>
+                        <Textarea ref={textarea} rows={1} placeholder={connected ? "Mensagem" : "WhatsApp desconectado"} aria-label="Mensagem"
+                            className="max-h-40 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto !border-0 !bg-transparent px-2 py-2.5 text-sm panel-type-sm leading-5 !outline-none"
+                            value={body} maxLength={limit} disabled={disabled}
                             onChange={event => changeText(event.target.value)}
                             onKeyDown={event => {
                                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -272,11 +271,11 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                                 }
                             }} />
                         <Button type="submit" iconOnly aria-label="Enviar mensagem" title="Enviar mensagem" loading={busy}
-                            leftIcon={<PanelIcon icon={Send} />} disabled={(!body.trim() && !attachment) || body.length > limit} />
+                            leftIcon={<PanelIcon icon={Send} />} disabled={disabled || (!body.trim() && !attachment) || body.length > limit} />
                     </div>
                     {body.length > limit && <p className="text-xs text-red-700" role="alert">Reduza a legenda para até {limit} caracteres.</p>}
-                    <button type="button" disabled={busy} className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-gray-600 underline underline-offset-2 panel-text-secondary disabled:cursor-not-allowed"
-                        onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={14} />Devolver ao robô</button>
+                    {connected && <button type="button" disabled={busy} className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-gray-600 underline underline-offset-2 panel-text-secondary disabled:cursor-not-allowed"
+                        onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={14} />Devolver ao robô</button>}
                 </form>
             )}
         </div>
@@ -421,7 +420,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
             <div ref={scroller} onScroll={() => {
                 const el = scroller.current;
                 if (el) followBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
-            }} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-[#f7f8fa] panel-bg-canvas px-4 py-4 sm:px-6">
+            }} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[var(--panel-surface)] px-4 py-5 md:px-8">
                 {hasOlder && <div className="pb-2 text-center">
                     <Button variant="secondary" loading={loadingOlder} onClick={() => void loadOlder()}>Carregar mensagens anteriores</Button>
                 </div>}
@@ -435,9 +434,9 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                         <div key={message.id}>
                             {(!previous || day !== dateLabel(previous.created_at)) && <div className="my-3 flex justify-center"><Badge variant="neutral">{day}</Badge></div>}
                             <div className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
-                                <div className={`max-w-[88%] rounded-lg border px-3 py-2 sm:max-w-[78%] ${incoming
-                                    ? "border-[#e2e5e9] bg-white panel-border-standard"
-                                    : "border-[#f6d9cb] bg-[#fff1ea] panel-border-standard"}`}>
+                                <div className={`max-w-[85%] rounded-[18px] px-4 py-2.5 md:max-w-[75%] ${incoming
+                                    ? "bg-[var(--panel-background)]"
+                                    : "bg-[#e9e9e9]"}`}>
                                     {message.body && <p className="whitespace-pre-wrap break-words text-sm text-gray-900 panel-text-primary">{message.body}</p>}
                                     {message.has_media && <button type="button" disabled={attachmentExpired || downloading !== null} onClick={() => {
                                         setDownloadError("");
@@ -461,8 +460,8 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     );
                 })}
             </div>
-            {(result.connected || modal) && <ThreadComposer key={contact.chat_id} restaurantId={restaurantId}
-                contact={contact} connected={result.connected} onChange={onChange} />}
+            <ThreadComposer key={contact.chat_id} restaurantId={restaurantId}
+                contact={contact} connected={result.connected} onChange={onChange} />
         </section>
     );
 }
@@ -597,7 +596,7 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                     {connected === false && <div className="shrink-0 px-3 pb-3"><DisconnectedBanner /></div>}
                     <InboxConnectors connected={connected} />
                 </aside>
-                <div className={`h-full min-h-0 min-w-0 bg-[#f7f8fa] lg:block ${selected ? "block" : "hidden"}`}>
+                <div className={`h-full min-h-0 min-w-0 bg-[var(--panel-surface)] lg:block ${selected ? "block" : "hidden"}`}>
                     {selected ? <InboxThread key={selected} restaurantId={restaurantId} selection={{ chatId: selected }}
                         revision={revision} onChange={refresh} onBack={() => setSelected(null)} onOpenProfile={profile.showProfile} /> : <InboxEmpty />}
                 </div>
