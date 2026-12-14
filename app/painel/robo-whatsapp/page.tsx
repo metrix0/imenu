@@ -146,7 +146,7 @@ const TEMPLATE_FIELDS: TemplateField[] = [
     {
         key: "status_notification",
         title: "Atualização automática do pedido",
-        description: "Enviada quando o pedido sai para entrega, fica pronto no balcão ou o entregador notifica a chegada.",
+        description: "Enviada conforme as opções de atualização do pedido ou quando o entregador notifica a chegada.",
         variables: [...BASE_VARIABLES, "NUMERO_DO_PEDIDO", "STATUS_DO_PEDIDO"],
     },
 ];
@@ -241,7 +241,7 @@ export default function RoboWhatsAppPage() {
     const [messagesChanged, setMessagesChanged] = useState(false);
     const [notificationTemplateChanged, setNotificationTemplateChanged] = useState(false);
     const editorRefs = useRef<Record<string, TemplateEditorHandle | null>>({});
-    const [notificationSettings,setNotificationSettings]=useState<{enabled:boolean;aiEnabled:boolean;withoutRecentInteraction:boolean}|null>(null);
+    const [notificationSettings,setNotificationSettings]=useState<{enabled:boolean;aiEnabled:boolean;withoutRecentInteraction:boolean;readyEnabled:boolean;acceptedEnabled:boolean}|null>(null);
     const [loading, setLoading] = useState(true);
     const [whatsAppAction, setWhatsAppAction] = useState<
         "connect" | "reconnect" | "refresh_qr" | "disconnect" | null
@@ -362,7 +362,7 @@ export default function RoboWhatsAppPage() {
 
             if (settingsResponse.ok) {
                 if (typeof settingsData.plus === "boolean") useCreationStore.getState().rememberPlus(resolvedRestaurantId, settingsData.plus, checkedAt);
-                setNotificationSettings({enabled:settingsData.orderNotificationsEnabled===true,aiEnabled:settingsData.aiEnabled===true,withoutRecentInteraction:settingsData.orderNotificationsWithoutRecentInteraction===true});
+                setNotificationSettings({enabled:settingsData.orderNotificationsEnabled===true,aiEnabled:settingsData.aiEnabled===true,withoutRecentInteraction:settingsData.orderNotificationsWithoutRecentInteraction===true,readyEnabled:settingsData.orderNotificationsReadyEnabled!==false,acceptedEnabled:settingsData.orderNotificationsAcceptedEnabled===true});
                 setTemplates(settingsData.templates);
                 setVariables(settingsData.variables || []);
                 setHandoffs(settingsData.conversations || []);
@@ -955,6 +955,8 @@ export default function RoboWhatsAppPage() {
                         plus={plus}
                         initialEnabled={notificationSettings.enabled}
                         initialWithoutRecentInteraction={notificationSettings.withoutRecentInteraction}
+                        initialReadyEnabled={notificationSettings.readyEnabled}
+                        initialAcceptedEnabled={notificationSettings.acceptedEnabled}
                         templateSaveStatus={notificationTemplateChanged ? saveStatus : "idle"}
                     >
                         {templates && TEMPLATE_FIELDS.filter((field) => field.key === "status_notification").map((field) =>

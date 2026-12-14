@@ -100,7 +100,7 @@ export async function GET(request: NextRequest) {
 
         const [access, notificationSettings] = await Promise.all([
             hasIMenuPlusAccess(restaurantId),
-            query<{enabled: boolean; ai_enabled: boolean; without_recent_interaction: boolean}>("SELECT COALESCE(automations->>'order_notifications_enabled','false')='true' enabled, COALESCE(automations->>'ai_enabled','false')='true' ai_enabled, COALESCE(automations->>'order_notifications_without_recent_interaction','false')='true' without_recent_interaction FROM whatsapp_bot_settings WHERE restaurant_id=$1", [restaurantId]),
+            query<{enabled: boolean; ai_enabled: boolean; without_recent_interaction: boolean; ready_enabled: boolean; accepted_enabled: boolean}>("SELECT COALESCE(automations->>'order_notifications_enabled','false')='true' enabled, COALESCE(automations->>'ai_enabled','false')='true' ai_enabled, COALESCE(automations->>'order_notifications_without_recent_interaction','false')='true' without_recent_interaction, COALESCE(automations->>'order_notifications_ready_enabled','true')='true' ready_enabled, COALESCE(automations->>'order_notifications_accepted_enabled','false')='true' accepted_enabled FROM whatsapp_bot_settings WHERE restaurant_id=$1", [restaurantId]),
         ]);
         const previewVariables = buildRestaurantTemplateVariables(restaurant);
         const variables = Object.entries(previewVariables).map(([key, value]) => ({
@@ -114,6 +114,8 @@ export async function GET(request: NextRequest) {
             orderNotificationsEnabled: notificationSettings.rows[0]?.enabled === true,
             aiEnabled: notificationSettings.rows[0]?.ai_enabled === true,
             orderNotificationsWithoutRecentInteraction: notificationSettings.rows[0]?.without_recent_interaction === true,
+            orderNotificationsReadyEnabled: notificationSettings.rows[0]?.ready_enabled !== false,
+            orderNotificationsAcceptedEnabled: notificationSettings.rows[0]?.accepted_enabled === true,
             plus: access,
             templates,
             variables,
@@ -181,12 +183,14 @@ export async function PATCH(request: NextRequest) {
 
         await requireRestaurantOwner(request, restaurantId);
         const body = await request.json();
-        if (typeof body?.orderNotificationsEnabled === "boolean" || typeof body?.aiEnabled === "boolean" || typeof body?.orderNotificationsWithoutRecentInteraction === "boolean") {
+        if (typeof body?.orderNotificationsEnabled === "boolean" || typeof body?.aiEnabled === "boolean" || typeof body?.orderNotificationsWithoutRecentInteraction === "boolean" || typeof body?.orderNotificationsReadyEnabled === "boolean" || typeof body?.orderNotificationsAcceptedEnabled === "boolean") {
             if (!(await hasIMenuPlusAccess(restaurantId))) return NextResponse.json({error:"Recurso exclusivo do iMenu Plus."},{status:402});
             const settings: Record<string, boolean> = {};
             if (typeof body.orderNotificationsEnabled === "boolean") settings.order_notifications_enabled = body.orderNotificationsEnabled;
             if (typeof body.aiEnabled === "boolean") settings.ai_enabled = body.aiEnabled;
             if (typeof body.orderNotificationsWithoutRecentInteraction === "boolean") settings.order_notifications_without_recent_interaction = body.orderNotificationsWithoutRecentInteraction;
+            if (typeof body.orderNotificationsReadyEnabled === "boolean") settings.order_notifications_ready_enabled = body.orderNotificationsReadyEnabled;
+            if (typeof body.orderNotificationsAcceptedEnabled === "boolean") settings.order_notifications_accepted_enabled = body.orderNotificationsAcceptedEnabled;
             await query(`INSERT INTO whatsapp_bot_settings (restaurant_id,message_templates,automations,updated_at)
                 VALUES ($1,'{}'::jsonb,$2::jsonb,NOW())
                 ON CONFLICT (restaurant_id) DO UPDATE SET automations=COALESCE(whatsapp_bot_settings.automations,'{}'::jsonb) ||

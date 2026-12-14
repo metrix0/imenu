@@ -13,17 +13,26 @@ export function normalizeNotificationPhone(value: unknown): string | null {
     if (digits.length === 10 || digits.length === 11) digits = "55" + digits;
     return /^55\d{10,11}$/.test(digits) ? digits : null;
 }
-export function notificationKey(id: string, kind: "ready" | "arrival") { return "order:" + id + ":" + kind; }
+type AutomaticNotificationKind = "ready" | "accepted";
+type NotificationKind = AutomaticNotificationKind | "arrival";
 
-export async function getOrderNotificationContext(id: string) {
+export function notificationKey(id: string, kind: NotificationKind) { return "order:" + id + ":" + kind; }
+
+function automaticNotificationEnabled(order: { enabled: boolean; ready_enabled: boolean; accepted_enabled: boolean }, kind: AutomaticNotificationKind) {
+    return order.enabled && (kind === "ready" ? order.ready_enabled !== false : order.accepted_enabled === true);
+}
+
+export async function getOrderNotificationContext(id: string, kind?: NotificationKind) {
     const { rows: [order] } = await query<{
         id: string; restaurant_id: string; display_id: number | null; customer_phone: string | null;
         customer_name: string | null; is_delivery: string; status: string; total_cents: number;
         session_name: string | null; connection_status: string | null; desired_state: string | null;
-        enabled: boolean; without_recent_interaction: boolean; paused_at: string | null;
+        enabled: boolean; ready_enabled: boolean; accepted_enabled: boolean; without_recent_interaction: boolean; paused_at: string | null;
     }>(`SELECT o.id,o.restaurant_id,o.display_id,o.customer_phone,o.customer_name,o.is_delivery,o.status,o.total_cents,
         c.session_name,c.status connection_status,c.desired_state,r.paused_at,
         COALESCE(s.automations->>'order_notifications_enabled','false')='true' enabled,
+        COALESCE(s.automations->>'order_notifications_ready_enabled','true')='true' ready_enabled,
+        COALESCE(s.automations->>'order_notifications_accepted_enabled','false')='true' accepted_enabled,
         COALESCE(s.automations->>'order_notifications_without_recent_interaction','false')='true' without_recent_interaction
         FROM orders o JOIN restaurants r ON r.id=o.restaurant_id LEFT JOIN whatsapp_connections c ON c.restaurant_id=o.restaurant_id
         LEFT JOIN whatsapp_bot_settings s ON s.restaurant_id=o.restaurant_id
@@ -32,6 +41,10 @@ export async function getOrderNotificationContext(id: string) {
     const plus = await hasIMenuPlusAccess(order.restaurant_id);
     const phone = normalizeNotificationPhone(order.customer_phone);
     const connected = !order.paused_at && !!order.session_name && order.connection_status === "WORKING" && order.desired_state === "connected";
+    // Disabled automatic events must not contact WAHA to resolve a customer.
+    if (kind && kind !== "arrival" && !automaticNotificationEnabled(order, kind)) {
+        return { ...order, plus, phone, connected, recent: false, chatId: null, arrivalStatus: null };
+    }
     const chats = phone ? [phone + "@c.us", phone + "@s.whatsapp.net"] : [];
     if (phone && connected) {
         const lid = await getWahaPhoneLid(order.session_name!, phone);
@@ -66,14 +79,15 @@ async function sendOnce(key: string, restaurantId: string, chatId: string, kind:
     return true;
 }
 
-export async function sendOrderNotification(id: string, kind: "ready" | "arrival", confirmed = false) {
-    const order = await getOrderNotificationContext(id);
+export async function sendOrderNotification(id: string, kind: NotificationKind, confirmed = false) {
+    const order = await getOrderNotificationContext(id, kind);
     if (order.paused_at) return { skipped: true };
+    if (kind !== "arrival" && !automaticNotificationEnabled(order, kind)) return { skipped: true };
     if (!order.plus) throw new OrderNotificationError("Recurso exclusivo do iMenu Plus.", 402);
     if (!order.connected || !order.chatId) throw new OrderNotificationError("Conecte o WhatsApp e confira o telefone do cliente.");
-    if (kind === "ready" && (!order.enabled || (!order.recent && order.without_recent_interaction !== true))) return { skipped: true };
+    if (kind !== "arrival" && !order.recent && order.without_recent_interaction !== true) return { skipped: true };
     if (kind === "arrival" && !order.recent && !confirmed) return { confirmationRequired: true };
-    if (order.status !== "delivering" || order.is_delivery === "mesa" ||
+    if (order.status !== (kind === "accepted" ? "preparing" : "delivering") || order.is_delivery === "mesa" ||
         (kind === "arrival" && order.is_delivery !== "entrega")) throw new OrderNotificationError("Este pedido não está disponível para notificação.");
     const pickup = order.is_delivery !== "entrega";
     const [restaurant, templates, items] = await Promise.all([
@@ -82,12 +96,18 @@ export async function sendOrderNotification(id: string, kind: "ready" | "arrival
     ]);
     if (!restaurant) throw new OrderNotificationError("Restaurante não encontrado.", 404);
     const number = String(order.display_id ?? id.slice(0,8).toUpperCase());
-    const statusText = kind === "arrival" ? "chegou! O entregador está aguardando você no local. 📍"
+    const statusText = kind === "accepted" ? "foi aceito e está sendo preparado! 👨‍🍳"
+        : kind === "arrival" ? "chegou! O entregador está aguardando você no local. 📍"
         : pickup ? "está pronto no balcão para você retirar! ✅" : "saiu para entrega! 🛵";
     const text = renderWhatsAppTemplate(templates.status_notification, buildRestaurantTemplateVariables(restaurant, {
         NOME_DO_CLIENTE: order.customer_name?.trim() || "Cliente", NUMERO_DO_PEDIDO: number, STATUS_DO_PEDIDO: statusText,
     })).slice(0,600) + "\n\nPedido #" + number + "\n" + items.rows.map(item => item.quantity + "x " + item.name.slice(0,48)).join("\n") +
         "\nTotal: " + (order.total_cents/100).toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
+    if (kind === "accepted") {
+        const sent = await sendOnce(notificationKey(id, kind), order.restaurant_id, order.chatId, "text",
+            () => sendWahaText(order.session_name!, order.chatId!, text));
+        return { sent, duplicate: !sent };
+    }
     const action = kind === "arrival" ? "collected" : pickup ? "pickup" : "thanks";
     const rows = [{ title: kind === "arrival" ? "Já peguei o pedido" : pickup ? "Estou indo buscar" : "Ok, obrigado",
         rowId: "order_reply:" + id + ":" + kind + ":" + action }];
@@ -97,8 +117,9 @@ export async function sendOrderNotification(id: string, kind: "ready" | "arrival
 }
 
 export async function notifyOrderStatusUpdate(id: string, status: string): Promise<void> {
-    if (status !== "delivering") return;
-    try { await sendOrderNotification(id, "ready"); }
+    const kind = status === "preparing" ? "accepted" : status === "delivering" ? "ready" : null;
+    if (!kind) return;
+    try { await sendOrderNotification(id, kind); }
     catch (error) { console.error("[WHATSAPP_NOTIFICATION]", { id, error }); }
 }
 export async function handleOrderNotificationReply(restaurantId: string, sessionName: string, chatId: string, body: string, phone: string | null) {

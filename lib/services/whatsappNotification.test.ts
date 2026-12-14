@@ -39,7 +39,7 @@ test("normalizes local and international Brazilian phones",()=>{
     expect(normalizeNotificationPhone("(19) 99999-9999")).toBe("5519999999999");
     expect(normalizeNotificationPhone("invalid")).toBeNull();
 });
-test.each(["preparing","done","canceled"])("does not automatically notify status %s",async(status)=>{
+test.each(["done","canceled"])("does not automatically notify status %s",async(status)=>{
     await notifyOrderStatusUpdate(id,status);expect(query).not.toHaveBeenCalled();
 });
 test("requires Plus on the server",async()=>{
@@ -61,7 +61,7 @@ test("automatically sends manual notification with recent interaction",async()=>
 });
 test("claims only once for concurrent requests and repeated status transitions",async()=>{
     await Promise.all([sendOrderNotification(id,"ready"),sendOrderNotification(id,"ready")]);
-    await notifyOrderStatusUpdate(id,"preparing");await notifyOrderStatusUpdate(id,"delivering");
+    await notifyOrderStatusUpdate(id,"delivering");
     expect(sendWahaOrderOptions).toHaveBeenCalledTimes(1);
 });
 test("arrival has a separate dedupe key and includes order details",async()=>{
@@ -114,4 +114,60 @@ test("the restriction override does not enable automatic notifications or bypass
     expect(await sendOrderNotification(id, "ready")).toEqual({ skipped: true });
     expect(await sendOrderNotification(id, "arrival")).toEqual({ confirmationRequired: true });
     expect(sendWahaOrderOptions).not.toHaveBeenCalled();
+});
+
+test("preserves existing default: acceptance off and dispatch on", async () => {
+    order.status = "preparing";
+    await notifyOrderStatusUpdate(id, "preparing");
+    expect(getWahaPhoneLid).not.toHaveBeenCalled();
+    expect(sendWahaText).not.toHaveBeenCalled();
+    order.status = "delivering";
+    await notifyOrderStatusUpdate(id, "delivering");
+    expect(sendWahaOrderOptions).toHaveBeenCalledTimes(1);
+});
+
+test.each(["entrega", "balcao"])("acceptance works independently of dispatch for %s", async (delivery) => {
+    order.is_delivery = delivery;
+    order.status = "preparing";
+    order.accepted_enabled = true;
+    order.ready_enabled = false;
+    await Promise.all([notifyOrderStatusUpdate(id, "preparing"), notifyOrderStatusUpdate(id, "preparing")]);
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect((sendWahaText as jest.Mock).mock.calls[0][2]).toContain("foi aceito e está sendo preparado");
+    order.status = "delivering";
+    await notifyOrderStatusUpdate(id, "delivering");
+    expect(sendWahaOrderOptions).not.toHaveBeenCalled();
+});
+
+test("acceptance and dispatch have independent dedupe keys", async () => {
+    order.accepted_enabled = true;
+    order.status = "preparing";
+    await notifyOrderStatusUpdate(id, "preparing");
+    order.status = "delivering";
+    await notifyOrderStatusUpdate(id, "delivering");
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect(sendWahaOrderOptions).toHaveBeenCalledTimes(1);
+    expect(claims).toEqual(new Set(["order:" + id + ":accepted", "order:" + id + ":ready"]));
+});
+
+test("acceptance honors the master switch, Plus, and the seven-day restriction", async () => {
+    order.status = "preparing";
+    order.accepted_enabled = true;
+    order.enabled = false;
+    expect(await sendOrderNotification(id, "accepted")).toEqual({ skipped: true });
+    order.enabled = true;
+    order.addon_status = "pending";
+    await expect(sendOrderNotification(id, "accepted")).rejects.toMatchObject({ status: 402 });
+    order.addon_status = "active";
+    recent = false;
+    expect(await sendOrderNotification(id, "accepted")).toEqual({ skipped: true });
+    expect(sendWahaText).not.toHaveBeenCalled();
+    order.without_recent_interaction = true;
+    expect(await sendOrderNotification(id, "accepted")).toMatchObject({ sent: true });
+});
+
+test("disabling dispatch does not affect manual arrival", async () => {
+    order.ready_enabled = false;
+    expect(await sendOrderNotification(id, "ready")).toEqual({ skipped: true });
+    expect(await sendOrderNotification(id, "arrival")).toMatchObject({ sent: true });
 });

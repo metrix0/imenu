@@ -71,3 +71,32 @@ it("requires Plus before removing the notification restriction", async () => {
     expect(response.status).toBe(402);
     expect(query).not.toHaveBeenCalled();
 });
+
+it.each([
+    ["orderNotificationsReadyEnabled", "order_notifications_ready_enabled"],
+    ["orderNotificationsAcceptedEnabled", "order_notifications_accepted_enabled"],
+])("saves %s independently", async (field, key) => {
+    jest.clearAllMocks();
+    (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(true);
+    (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 1 });
+    for (const value of [true, false]) {
+        const response = await PATCH(new NextRequest("http://localhost/api/whatsapp/settings?restaurantId=restaurant", {
+            method: "PATCH", body: JSON.stringify({ [field]: value }),
+        }));
+        expect(response.status).toBe(200);
+        const calls = (query as jest.Mock).mock.calls;
+        const [sql, parameters] = calls[calls.length - 1];
+        expect(sql).toMatch(/COALESCE\(whatsapp_bot_settings.automations.*\|\|/s);
+        expect(parameters).toEqual(["restaurant", JSON.stringify({ [key]: value })]);
+    }
+});
+
+it("requires Plus before changing notification event preferences", async () => {
+    jest.clearAllMocks();
+    (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(false);
+    const response = await PATCH(new NextRequest("http://localhost/api/whatsapp/settings?restaurantId=restaurant", {
+        method: "PATCH", body: JSON.stringify({ orderNotificationsReadyEnabled: false, orderNotificationsAcceptedEnabled: true }),
+    }));
+    expect(response.status).toBe(402);
+    expect(query).not.toHaveBeenCalled();
+});
