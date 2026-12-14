@@ -30,7 +30,7 @@ function isWhatsAppVariable(variable: TemplateVariable): boolean {
 function getVariableTone(variable: TemplateVariable): string {
     return isWhatsAppVariable(variable)
         ? "border-green-200 bg-green-50 text-green-700"
-        : "border-brand/20 bg-brand/5 text-brand panel-accent";
+        : "border-red-200 bg-red-50 text-red-700";
 }
 
 function createVariableBadge(variable: TemplateVariable): HTMLSpanElement {
@@ -39,15 +39,9 @@ function createVariableBadge(variable: TemplateVariable): HTMLSpanElement {
     badge.dataset.variableToken = variable.token;
     badge.dataset.variablePreview = variable.examples?.length ? `${variable.token}\n${variable.examples.join("\n")}` : variable.token;
     badge.className =
-        "group relative mx-0.5 inline-grid max-w-full cursor-default gap-0.5 align-middle text-xs panel-type-xs";
+        `group relative mx-0.5 inline-block max-w-full cursor-default align-middle whitespace-pre-wrap [overflow-wrap:anywhere] border panel-control-border px-1.5 py-0.5 text-xs panel-type-xs leading-5 ${variable.value.includes("\n") ? "rounded-md panel-control-radius" : "rounded-sm"} ${getVariableTone(variable)}`;
     badge.style.fontWeight = "inherit";
-
-    for (const line of variable.value.split("\n")) {
-        const valueLine = document.createElement("span");
-        valueLine.className = `block max-w-full whitespace-pre-wrap break-words rounded-sm border panel-control-border px-1.5 py-0.5 leading-5 ${getVariableTone(variable)}`;
-        valueLine.textContent = line || "\u00A0";
-        badge.append(valueLine);
-    }
+    badge.textContent = variable.value || "\u00A0";
 
     return badge;
 }
@@ -350,9 +344,9 @@ export function VariablePicker({
                                     className={`cursor-pointer border panel-control-border px-3 py-1.5 text-left text-xs panel-type-xs transition-colors ${
                                         variable.examples?.length || variable.value.includes("\n") ? "rounded-md panel-control-radius" : "rounded-full"
                                     } ${
-                                        isWhatsAppVariable(variable)
-                                            ? "border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
-                                            : "border-brand/20 bg-brand/5 text-brand panel-accent hover:bg-brand/10"
+                                        getVariableTone(variable)
+                                    } ${
+                                        isWhatsAppVariable(variable) ? "hover:bg-green-100" : "hover:bg-red-100"
                                     }`}
                                     title={variable.token}
                                 >
