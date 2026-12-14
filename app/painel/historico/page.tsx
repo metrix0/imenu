@@ -12,6 +12,7 @@ import type { DateRange } from "@/lib/utils/dateRange";
 import OrdersFilter from "@/components/restaurant-owner/pedidos/OrdersFilter";
 import OrdersTable, { Order } from "@/components/restaurant-owner/pedidos/OrdersTable";
 import { OrderWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
+import { useModalExitSnapshot } from "@/components/ui/Modal";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
 import MobilePrintButton, { useMobilePrintSettings } from "@/components/restaurant-owner/pedidos/MobilePrintButton";
 import CreatePanelOrderModal from "@/components/restaurant-owner/CreatePanelOrderModal";
@@ -190,6 +191,7 @@ export default function HistoricoPage() {
     const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
     const [conversationOrderId, setConversationOrderId] = useState<string | null>(null);
+    const retainedConversationOrderId = useModalExitSnapshot(Boolean(conversationOrderId), conversationOrderId);
     const [editingOrder, setEditingOrder] = useState<{ id: string } | null>(null);
     const [orderToEditWithFiscal, setOrderToEditWithFiscal] = useState<Order | null>(null);
     const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
@@ -386,9 +388,9 @@ export default function HistoricoPage() {
 
             {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-            {restaurantId && conversationPlus === true && conversationOrderId && (
-                <OrderWhatsAppConversationModal key={conversationOrderId} restaurantId={restaurantId}
-                    orderId={conversationOrderId} onClose={() => setConversationOrderId(null)} />
+            {restaurantId && conversationPlus === true && retainedConversationOrderId && (
+                <OrderWhatsAppConversationModal key={retainedConversationOrderId} restaurantId={restaurantId}
+                    orderId={retainedConversationOrderId} open={Boolean(conversationOrderId)} onClose={() => setConversationOrderId(null)} />
             )}
 
             <OrderDetailsModal

@@ -569,14 +569,14 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     );
 }
 
-export function OrderWhatsAppConversationModal({ restaurantId, orderId, onClose }: {
-    restaurantId: string; orderId: string; onClose: () => void;
+export function OrderWhatsAppConversationModal({ restaurantId, orderId, open, onClose }: {
+    restaurantId: string; orderId: string; open: boolean; onClose: () => void;
 }) {
     const { revision, refresh } = useInboxRefresh(restaurantId);
     const profile = useInboxCustomerProfile(restaurantId);
     return (
         <>
-            <HybridModal open onClose={() => { if (!profile.open) onClose(); }} height={0.85} handle={false} dragRegionHeight={12} xPadding={false}
+            <HybridModal open={open} onClose={() => { if (!profile.open) onClose(); }} height={0.85} handle={false} dragRegionHeight={12} xPadding={false}
                 className="max-md:[&>[data-ui=modal-close]]:!top-3.5" contentClassName="h-full !p-0 overflow-hidden">
                 <div className="h-full min-h-0">
                     <InboxThread key={orderId} restaurantId={restaurantId} selection={{ orderId }} revision={revision}

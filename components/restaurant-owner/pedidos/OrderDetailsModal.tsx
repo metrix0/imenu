@@ -6,11 +6,11 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
-import Modal from "@/components/ui/Modal";
+import Modal, { useModalExitSnapshot } from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
-import OrderWhatsAppBadge from "./OrderWhatsAppBadge";
+import { WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
 import { OrderWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
 import { crmRequest } from "@/lib/api/crm";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
@@ -75,6 +75,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
     const [conversationOpenFor, setConversationOpenFor] = useState<string | null>(null);
     const orderId = order?.id;
     const conversationOpen = Boolean(isOpen && restaurantId && orderId && conversationOpenFor === orderId);
+    const retainedConversationId = useModalExitSnapshot(conversationOpen, conversationOpen ? orderId : null);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState(false);
     const [details, setDetails] = useState<OrderDetail | null>(null);
@@ -333,7 +334,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
 
     return (
         <>
-            <Modal height={760} open={isOpen && !conversationOpen} onClose={onClose} bodyClassName="flex flex-col !overflow-hidden">
+            <Modal height={760} open={isOpen && !retainedConversationId} onClose={onClose} bodyClassName="flex flex-col !overflow-hidden">
                 <div className="w-full max-w-2xl min-h-0 bg-white rounded-lg panel-radius-card flex flex-col">
                     {/* Header */}
                     <div className="shrink-0 p-4 sm:p-5 border-b border-gray-100 panel-border-standard flex justify-between items-start gap-3">
@@ -374,15 +375,15 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                             <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
                                             <span className="min-w-0 break-words">{details.customer_name}</span>
                                         </h4>
-                                        {!staffToken && orderId && (details.whatsapp_chat_id || conversationAvailableFor === orderId) ? (
-                                            <div className="text-sm panel-type-sm 2xl:text-base">
-                                                <OrderWhatsAppBadge onClick={() => setConversationOpenFor(orderId)}>{details.customer_phone || "Conversa"}</OrderWhatsAppBadge>
-                                            </div>
-                                        ) : details.customer_phone && (
+                                        {details.customer_phone && (
                                             <p className="flex items-center gap-2 text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
                                                 <PanelIcon icon={LucidePhone} className="w-4 shrink-0 text-gray-400" />
                                                 {details.customer_phone}
                                             </p>
+                                        )}
+                                        {!staffToken && orderId && (details.whatsapp_chat_id || conversationAvailableFor === orderId) && (
+                                            <Button type="button" variant="secondary" className="!min-h-8 px-2.5 py-1 !text-green-600"
+                                                leftIcon={<WhatsAppButtonIcon className="!text-green-600" />} onClick={() => setConversationOpenFor(orderId)}>Ver conversa</Button>
                                         )}
                                     </div>
                                     <div className="min-w-0 space-y-2">
@@ -518,9 +519,9 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                     </div>
                 </div>
             </Modal>
-            {conversationOpen && restaurantId && orderId && (
-                <OrderWhatsAppConversationModal key={orderId} restaurantId={restaurantId} orderId={orderId}
-                    onClose={() => setConversationOpenFor(null)} />
+            {retainedConversationId && restaurantId && (
+                <OrderWhatsAppConversationModal key={retainedConversationId} restaurantId={restaurantId} orderId={retainedConversationId}
+                    open={conversationOpen} onClose={() => setConversationOpenFor(null)} />
             )}
 
             <ConfirmModal

@@ -19,6 +19,7 @@ import OrderCard, {
 } from "@/components/restaurant-owner/OrderCard"; // Ajustado imports
 import ShareMenuModal from "@/components/restaurant-owner/ShareMenuModal";
 import { OrderWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
+import { useModalExitSnapshot } from "@/components/ui/Modal";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
 import MobilePrintButton, { useMobilePrintSettings } from "@/components/restaurant-owner/pedidos/MobilePrintButton";
 import CreatePanelOrderModal from "@/components/restaurant-owner/CreatePanelOrderModal";
@@ -84,6 +85,7 @@ export default function PainelPedidosAtivosPage() {
     const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
     const [conversationOrderId, setConversationOrderId] = useState<string | null>(null);
+    const retainedConversationOrderId = useModalExitSnapshot(Boolean(conversationOrderId), conversationOrderId);
     const { soundEnabled, enableSound } = useOrderSound();
     const orderModalRef = useRef<PanelOrderModalHandle>(null);
 
@@ -441,9 +443,9 @@ export default function PainelPedidosAtivosPage() {
                 />
             )}
 
-            {conversationOrderId && restaurantId && (
-                <OrderWhatsAppConversationModal key={conversationOrderId} restaurantId={restaurantId}
-                    orderId={conversationOrderId} onClose={() => setConversationOrderId(null)} />
+            {retainedConversationOrderId && restaurantId && (
+                <OrderWhatsAppConversationModal key={retainedConversationOrderId} restaurantId={restaurantId}
+                    orderId={retainedConversationOrderId} open={Boolean(conversationOrderId)} onClose={() => setConversationOrderId(null)} />
             )}
 
             <PanelOrderModal
