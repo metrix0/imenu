@@ -4,7 +4,7 @@
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient"; // Ajustado para o seu import padrão
-import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore"; // Ajustado para o seu import padrão
+import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore"; // Ajustado para o seu import padrão
 import { PageLoader } from "@/components/ui/Loader";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Toast from "@/components/ui/Toast";
@@ -73,6 +73,7 @@ export default function PainelPedidosAtivosPage() {
         restaurantSlug,
     } = useCreationStore();
 
+    const conversationPlus = useRestaurantPlus(restaurantId);
     const mobilePrint = useMobilePrintSettings(restaurantId);
     const [orders, setOrders] = useState<OrderData[]>([]);
     const [courierError, setCourierError] = useState<{ id: number; message: string } | null>(null);
@@ -410,7 +411,7 @@ export default function PainelPedidosAtivosPage() {
                             order={order}
                             onStatusChange={() => fetchOrders(restaurantId)}
                             onViewOrder={handleViewOrder}
-                            onViewConversation={setConversationOrderId}
+                            onViewConversation={conversationPlus === true ? setConversationOrderId : undefined}
                             mobilePrintAction={mobilePrint?.enabled && <MobilePrintButton iconOnly restaurantId={restaurantId} orderId={order.id} settings={mobilePrint} />}
                             onCourierError={showCourierError}
                         />

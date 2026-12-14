@@ -1,10 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
 import Badge from "@/components/ui/Badge";
 import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
 
-export default function OrderWhatsAppBadge({ onClick, children, showLabel = false }: { onClick: () => void; children?: ReactNode; showLabel?: boolean }) {
+export default function OrderWhatsAppBadge({ onClick, sourceBadge = false }: { onClick?: () => void; sourceBadge?: boolean }) {
+    if (!onClick) return sourceBadge ? <Badge variant="success">WhatsApp</Badge> : null;
     return (
         <button
             type="button"
@@ -14,9 +14,7 @@ export default function OrderWhatsAppBadge({ onClick, children, showLabel = fals
             onClick={event => { event.stopPropagation(); onClick(); }}
             onKeyDown={event => event.stopPropagation()}
         >
-            <PanelIcon icon={WhatsApp} iconSize={16} className="shrink-0 !text-green-600" />
-            {children && <span>{children}</span>}
-            {showLabel && <Badge variant="success">Ver conversa</Badge>}
+            {sourceBadge ? <Badge variant="success" className="cursor-pointer">WhatsApp</Badge> : <PanelIcon icon={WhatsApp} iconSize={16} className="shrink-0 !text-green-600" />}
         </button>
     );
 }

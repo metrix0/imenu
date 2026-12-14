@@ -432,13 +432,16 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, onViewCo
                     <OrderBadge status={cardStatus} readyOnSite={isReadyOnSite} />
                 </div>
                 <div className="panel-order-meta flex items-center gap-2">
-                    {!isTableOrder && (
-                        cashChangeObservation ? (
-                            <CashChangeInfo text={withCashChangeAmount(cashChangeObservation, order.total_cents)}>
-                                {paymentBadge}
-                            </CashChangeInfo>
-                        ) : paymentBadge
-                    )}
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        {!isTableOrder && (
+                            cashChangeObservation ? (
+                                <CashChangeInfo text={withCashChangeAmount(cashChangeObservation, order.total_cents)}>
+                                    {paymentBadge}
+                                </CashChangeInfo>
+                            ) : paymentBadge
+                        )}
+                        {order.whatsapp_chat_id && <OrderWhatsAppBadge sourceBadge onClick={onViewConversation ? () => onViewConversation(order.id) : undefined} />}
+                    </div>
                     {isScheduled ? (
                         <TimeInfo
                             text={scheduledTooltip}
@@ -467,8 +470,6 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, onViewCo
                             <PanelIcon icon={iconVariants(LucideArmchair, faChair)} className="shrink-0 text-gray-400" />
                             <span>{order.table_name_snapshot || "Mesa"}</span>
                         </span>
-                    ) : order.whatsapp_chat_id && onViewConversation ? (
-                        <OrderWhatsAppBadge onClick={() => onViewConversation(order.id)}>{order.customer_phone ? formatPhone(order.customer_phone) : "Conversa"}</OrderWhatsAppBadge>
                     ) : order.customer_phone ? (
                         <span className="flex shrink-0 items-center gap-1.5" title={formatPhone(order.customer_phone)}>
                             <PanelIcon icon={iconVariants(LucidePhone, faPhone)} className="shrink-0 text-gray-400" />
