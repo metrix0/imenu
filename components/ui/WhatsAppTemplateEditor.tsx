@@ -16,6 +16,7 @@ export type TemplateEditorHandle = {
 };
 
 const WHATSAPP_VARIABLES = [
+    "NOME_DO_RESTAURANTE",
     "NOME_DO_CLIENTE",
     "NUMERO_DO_PEDIDO",
     "STATUS_DO_PEDIDO",
