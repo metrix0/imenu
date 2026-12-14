@@ -211,9 +211,9 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                                         parentClassName="!flex items-center leading-none"
                                     >
                                         <button type="button" aria-label="Por que a NFC-e para delivery não é recomendada?" className="inline-flex shrink-0 cursor-help rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                                            <Badge variant="notRecommended" className="gap-1">
+                                            <Badge variant="notRecommended" mode="pill" uppercase={false} className="gap-1">
                                                 Não recomendado
-                                                <PanelIcon icon={LucideInfo} className="text-[11px]" aria-hidden="true" />
+                                                <PanelIcon icon={LucideInfo} aria-hidden="true" />
                                             </Badge>
                                         </button>
                                     </Tooltip>

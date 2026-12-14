@@ -86,7 +86,7 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
                                     setReadyEnabled(value);
                                     readySave.schedule(value);
                                 }}
-                                after={<Badge variant="recommended">Recomendado<PanelIcon icon={BadgeStarIcon} className="shrink-0" aria-hidden="true" /></Badge>}
+                                after={<Badge variant="recommended" mode="pill" uppercase={false}>Recomendado<PanelIcon icon={BadgeStarIcon} className="shrink-0" aria-hidden="true" /></Badge>}
                             />
                             <SettingsToggle aligned label="Pedido aceito (em preparo)"
                                 checked={acceptedEnabled}
@@ -103,7 +103,7 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
                                     setWithoutRecentInteraction(value);
                                     restrictionSave.schedule(value);
                                 }}
-                                after={<Badge variant="notRecommended" infoText="O envio de muitas mensagens pode fazer o WhatsApp restringir sua conta por 24 horas." infoLabel="Por que não é recomendado?">Não recomendado</Badge>}
+                                after={<Badge variant="notRecommended" mode="pill" uppercase={false} infoText="O envio de muitas mensagens pode fazer o WhatsApp restringir sua conta por 24 horas." infoLabel="Por que não é recomendado?">Não recomendado</Badge>}
                             />
                         </SettingsToggleGroup>
                         <div className="flex flex-wrap items-center gap-2">
