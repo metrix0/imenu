@@ -84,7 +84,7 @@ export default function UIShowcase() {
         { key: "STATUS_DO_PEDIDO", label: "Status", token: "{{STATUS_DO_PEDIDO}}", value: "Pronto" },
         { key: "PROMOCAO", label: "Promoção", token: "{{PROMOCAO}}", value: "10% de desconto" },
     ];
-    const badgeVariants = ["brand", "neutral", "success", "warning", "notRecommended", "info", "danger", "orange", "purple"] as const;
+    const badgeVariants = ["brand", "neutral", "success", "warning", "recommended", "notRecommended", "info", "danger", "orange", "purple"] as const;
     const columns = [
         { key: "name", label: "Produto", sortable: true, render: (row: { id: string; name: string; value: string }) => row.name },
         { key: "value", label: "Valor", render: (row: { id: string; name: string; value: string }) => row.value },
@@ -221,7 +221,7 @@ export default function UIShowcase() {
 
             <ComponentBlock title="Badge">
                 {(["default", "pill"] as const).map(mode => <div key={mode} className="space-y-2"><p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">{mode}</p><div className="flex flex-wrap items-center gap-3">{badgeVariants.map(variant => <Badge key={variant} mode={mode} variant={variant}>{variant}</Badge>)}</div></div>)}
-                <div className="flex flex-wrap items-center gap-3"><Badge variant="orange" icon={badgeIconVariants(BadgeLockIcon, faBadgeLock)}>Incluso no iMenu Plus</Badge><Badge variant="success" icon={badgeIconVariants(BadgeCheckIcon, faBadgeCheck)}>Plano ativo</Badge><Badge variant="brand" icon={BadgeStarIcon}>Recomendado</Badge><Badge variant="brand" icon={BadgeStarIcon} infoText="Opção recomendada" infoLabel="Mais informações sobre a recomendação">Recomendado</Badge></div>
+                <div className="flex flex-wrap items-center gap-3"><Badge variant="orange" icon={badgeIconVariants(BadgeLockIcon, faBadgeLock)}>Incluso no iMenu Plus</Badge><Badge variant="success" icon={badgeIconVariants(BadgeCheckIcon, faBadgeCheck)}>Plano ativo</Badge><Badge variant="recommended" icon={BadgeStarIcon}>Recomendado</Badge><Badge variant="recommended" icon={BadgeStarIcon} infoText="Opção recomendada" infoLabel="Mais informações sobre a recomendação">Recomendado</Badge></div>
             </ComponentBlock>
             <ComponentBlock title="OrderBadge">
                 <div className="flex flex-wrap items-center gap-3">

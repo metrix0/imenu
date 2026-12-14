@@ -10,6 +10,7 @@ export type BadgeVariant =
     | "neutral"
     | "success"
     | "warning"
+    | "recommended"
     | "notRecommended"
     | "info"
     | "danger"
@@ -33,7 +34,8 @@ const variants: Record<BadgeVariant, string> = {
     neutral: "bg-gray-50 panel-bg-canvas !text-gray-600 ring-gray-200",
     success: "bg-green-50 !text-green-700 ring-green-200",
     warning: "bg-yellow-50 !text-yellow-700 ring-yellow-200",
-    notRecommended: "bg-yellow-50 !text-yellow-700 ring-yellow-200",
+    recommended: "bg-[#fff1ea] !text-[#c43700]",
+    notRecommended: "bg-[#fff4d6] !text-[#946200]",
     info: "bg-blue-50 !text-blue-700 ring-blue-200",
     danger: "bg-red-50 !text-red-700 ring-red-200",
     orange: "bg-orange-50 !text-orange-800 ring-orange-200",
@@ -59,19 +61,22 @@ export default function Badge({
     ...props
 }: BadgeProps) {
     const shouldUppercase = uppercase ?? (mode === "pill");
+    const recommendation = variant === "recommended" || variant === "notRecommended";
+    const badgeIcon = icon && <PanelIcon icon={icon} className="shrink-0" aria-hidden="true" />;
 
     return (
         <span
             data-ui="badge"
             data-variant={variant}
             data-mode={mode}
-            className={`${modes[mode]} ring-1 ring-inset ${shouldUppercase ? "uppercase" : ""} ${variants[variant]} ${className}`}
+            className={`${modes[mode]} ${recommendation ? "ring-0" : "ring-1 ring-inset"} ${shouldUppercase ? "uppercase" : ""} ${variants[variant]} ${className}`}
             {...props}
         >
-            {icon && <PanelIcon icon={icon} className="shrink-0" aria-hidden="true" />}
+            {!recommendation && badgeIcon}
             {mode === "pill" && shouldUppercase ? (
                 <span style={{top: 1}} className="relative ![font-size:inherit]">{children}</span>
             ) : children}
+            {recommendation && badgeIcon}
             {infoText && (
                 <Tooltip text={infoText} size="medium" showOnClick parentClassName="inline-flex shrink-0 items-center leading-none">
                     <button type="button" aria-label={infoLabel} className="relative inline-flex h-[1em] w-[1em] items-center justify-center text-inherit after:absolute after:-inset-1 after:content-['']">

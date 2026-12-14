@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import Badge from "@/components/ui/Badge";
-import { PanelIcon } from "@/components/ui/PanelIcon";
 import { Star as BadgeStarIcon } from "lucide-react";
 import Switch from "@/components/ui/Switch";
 
@@ -91,7 +90,7 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
                             />
                             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                                 <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Saiu para entrega ou pronto para retirada</span>
-                                <Badge variant="brand">Recomendado<PanelIcon icon={BadgeStarIcon} className="shrink-0" aria-hidden="true" /></Badge>
+                                <Badge variant="recommended" icon={BadgeStarIcon}>Recomendado</Badge>
                             </div>
                         </div>
                         <div className="flex items-center gap-2">
