@@ -30,7 +30,7 @@ function isWhatsAppVariable(variable: TemplateVariable): boolean {
 function getVariableTone(variable: TemplateVariable): string {
     return isWhatsAppVariable(variable)
         ? "border-green-200 bg-green-50 text-green-700"
-        : "border-brand/20 bg-brand/5 text-[color:var(--panel-accent-text,#c43700)]";
+        : "border-[#f6cdbb] bg-[#fff1ea] text-[color:var(--panel-accent-text,#c43700)]";
 }
 
 function createVariableBadge(variable: TemplateVariable): HTMLSpanElement {
@@ -344,15 +344,15 @@ export function VariablePicker({
                                     className={`cursor-pointer rounded-lg border panel-control-border px-3 py-1.5 text-left text-xs panel-type-xs transition-colors ${
                                         getVariableTone(variable)
                                     } ${
-                                        isWhatsAppVariable(variable) ? "hover:bg-green-100" : "hover:bg-brand/10"
+                                        isWhatsAppVariable(variable) ? "hover:bg-green-100" : "hover:bg-[#ffe7dc]"
                                     }`}
                                     title={variable.token}
                                 >
                                     <span className="font-semibold panel-weight-medium">{variable.label}</span>
                                     {variable.examples?.length ? (
-                                        <span className="mt-1 block whitespace-pre-line opacity-75">{variable.examples.join("\n")}</span>
+                                        <span className="mt-1 block whitespace-pre-line">{variable.examples.join("\n")}</span>
                                     ) : (
-                                        <span className="ml-1 whitespace-pre-line opacity-75">({variable.value})</span>
+                                        <span className="ml-1 whitespace-pre-line">({variable.value})</span>
                                     )}
                                 </button>
                             ))}
