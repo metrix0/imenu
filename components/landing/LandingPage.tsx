@@ -637,7 +637,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             ))}
                         </div>
 
-                        <div className="delay-300 md:reveal md:fade-right relative z-50 flex h-full flex-1 flex-col gap-8 md:flex-row min-[1400px]:gap-10 2xl:gap-12 2xl:min-w-[34.5rem]">
+                        <div className="reveal fade-right delay-300 max-md:!opacity-100 max-md:!transform-none max-md:!transition-none relative z-50 flex h-full flex-1 flex-col gap-8 md:flex-row min-[1400px]:gap-10 2xl:gap-12 2xl:min-w-[34.5rem]">
                             <div className="w-full md:w-[45%] min-[1400px]:w-[47%] 2xl:w-[50%]">
                                 <div className="relative mx-auto aspect-[9/16] h-full max-h-[65svh] w-full max-w-sm overflow-hidden min-[1400px]:max-h-[68svh]">
                                     <div
