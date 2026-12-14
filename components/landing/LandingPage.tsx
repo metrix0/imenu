@@ -16,6 +16,7 @@ import SupportButton, {
     SupportButtonRef,
 } from "@/components/common/SupportButton";
 import BestSellers from "@/components/landing/BestSellers";
+import LandingPhoneAnimation from "@/components/landing/LandingPhoneAnimation";
 import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
 import Modal from "@/components/ui/Modal";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
@@ -467,14 +468,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                 <div className="-mt-10 flex flex-col justify-start md:mt-0 md:justify-center">
                     <div className="flex items-center justify-center md:hidden">
                         <div className="relative top-0 z-1 h-120 w-100 overflow-hidden">
-                            <video
-                                src="/images/CellphoneVideo.webm"
-                                autoPlay
-                                loop
-                                muted
-                                playsInline
-                                className="absolute inset-0 h-full w-full object-cover"
-                            />
+                            <LandingPhoneAnimation />
                         </div>
                     </div>
 
@@ -554,14 +548,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
 
                 <div className="flex items-center justify-center">
                     <div className="absolute top-0 hidden h-full w-100 overflow-hidden md:block min-[1400px]:w-112 2xl:w-128">
-                        <video
-                            src="/images/CellphoneVideo.webm"
-                            autoPlay
-                            loop
-                            muted
-                            playsInline
-                            className="absolute inset-0 h-full w-full object-cover"
-                        />
+                        <LandingPhoneAnimation />
                     </div>
                 </div>
             </section>
