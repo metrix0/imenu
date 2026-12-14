@@ -4,13 +4,15 @@ import { PageHeader } from "@/components/ui/SaveStatus";
 import { LEGACY_CARD_METHOD, isCardAtDeliveryMethod } from "@/lib/payments/deliveryMethods";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
-import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore"; // Store Global
+import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore"; // Store Global
 import Pagination from "@/components/ui/Pagination";
 import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
 import { orderSearchFilter } from "@/lib/utils/orderSearch";
 import type { DateRange } from "@/lib/utils/dateRange";
 import OrdersFilter from "@/components/restaurant-owner/pedidos/OrdersFilter";
 import OrdersTable, { Order } from "@/components/restaurant-owner/pedidos/OrdersTable";
+import { OrderWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
+import { useModalExitSnapshot } from "@/components/ui/Modal";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
 import MobilePrintButton, { useMobilePrintSettings } from "@/components/restaurant-owner/pedidos/MobilePrintButton";
 import CreatePanelOrderModal from "@/components/restaurant-owner/CreatePanelOrderModal";
@@ -149,6 +151,7 @@ const PAGE_SIZE = 10;
 
 export default function HistoricoPage() {
     const { restaurantId, setRestaurantId } = useCreationStore();
+    const conversationPlus = useRestaurantPlus(restaurantId);
     const mobilePrint = useMobilePrintSettings(restaurantId);
     const [isLoading, setIsLoading] = useState(true);
     const [orders, setOrders] = useState<Order[]>([]);
@@ -187,6 +190,8 @@ export default function HistoricoPage() {
     // Modal
     const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+    const [conversationOrderId, setConversationOrderId] = useState<string | null>(null);
+    const retainedConversationOrderId = useModalExitSnapshot(Boolean(conversationOrderId), conversationOrderId);
     const [editingOrder, setEditingOrder] = useState<{ id: string } | null>(null);
     const [orderToEditWithFiscal, setOrderToEditWithFiscal] = useState<Order | null>(null);
     const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
@@ -231,7 +236,7 @@ export default function HistoricoPage() {
         try {
             let query = supabase
                 .from("orders")
-                .select("id, display_id, created_at, customer_name, customer_address, status, payment_method, is_delivery, table_name_snapshot, total_cents", { count: 'exact' })
+                .select("id, display_id, created_at, customer_name, customer_address, status, payment_method, is_delivery, table_name_snapshot, total_cents, whatsapp_chat_id", { count: 'exact' })
                 .eq("restaurant_id", restId)
                 .neq("status", "pending_online_payment")
                 .order("created_at", { ascending: false })
@@ -339,6 +344,7 @@ export default function HistoricoPage() {
                 orders={orders}
                 isLoading={isLoading || (orders.length > 0 && !fiscal.ready)}
                 reserveFiscalSpace={fiscal.archive || (fiscal.plus === true && fiscal.enabled && orders.some(order => isFiscalChannelEnabled(fiscal.channels, order.is_delivery)))}
+                onViewConversation={conversationPlus === true ? setConversationOrderId : undefined}
                 onViewOrder={handleViewOrder}
                 onEditOrder={handleEditOrder}
                 onViewFiscal={order => handleViewOrder(order, true)}
@@ -381,6 +387,11 @@ export default function HistoricoPage() {
             />
 
             {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+
+            {restaurantId && conversationPlus === true && retainedConversationOrderId && (
+                <OrderWhatsAppConversationModal key={retainedConversationOrderId} restaurantId={restaurantId}
+                    orderId={retainedConversationOrderId} open={Boolean(conversationOrderId)} onClose={() => setConversationOrderId(null)} />
+            )}
 
             <OrderDetailsModal
                 isOpen={isDetailsOpen}

@@ -4,7 +4,7 @@
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient"; // Ajustado para o seu import padrão
-import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore"; // Ajustado para o seu import padrão
+import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore"; // Ajustado para o seu import padrão
 import { PageLoader } from "@/components/ui/Loader";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Toast from "@/components/ui/Toast";
@@ -18,6 +18,9 @@ import OrderCard, {
     OrderData,
 } from "@/components/restaurant-owner/OrderCard"; // Ajustado imports
 import ShareMenuModal from "@/components/restaurant-owner/ShareMenuModal";
+import { OrderWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
+import { useModalExitSnapshot } from "@/components/ui/Modal";
+import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
 import MobilePrintButton, { useMobilePrintSettings } from "@/components/restaurant-owner/pedidos/MobilePrintButton";
 import CreatePanelOrderModal from "@/components/restaurant-owner/CreatePanelOrderModal";
@@ -71,6 +74,7 @@ export default function PainelPedidosAtivosPage() {
         restaurantSlug,
     } = useCreationStore();
 
+    const conversationPlus = useRestaurantPlus(restaurantId);
     const mobilePrint = useMobilePrintSettings(restaurantId);
     const [orders, setOrders] = useState<OrderData[]>([]);
     const [courierError, setCourierError] = useState<{ id: number; message: string } | null>(null);
@@ -82,6 +86,10 @@ export default function PainelPedidosAtivosPage() {
     // Novo: Estado para detalhes do pedido
     const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+    const [conversationOrderId, setConversationOrderId] = useState<string | null>(null);
+    const retainedConversationOrderId = useModalExitSnapshot(Boolean(conversationOrderId), conversationOrderId);
+    const [profileOrder, setProfileOrder] = useState<OrderData | null>(null);
+    const retainedProfileOrder = useModalExitSnapshot(Boolean(profileOrder), profileOrder);
     const { soundEnabled, enableSound } = useOrderSound();
     const orderModalRef = useRef<PanelOrderModalHandle>(null);
 
@@ -406,6 +414,8 @@ export default function PainelPedidosAtivosPage() {
                             order={order}
                             onStatusChange={() => fetchOrders(restaurantId)}
                             onViewOrder={handleViewOrder}
+                            onViewConversation={conversationPlus === true ? setConversationOrderId : undefined}
+                            onViewProfile={setProfileOrder}
                             mobilePrintAction={mobilePrint?.enabled && <MobilePrintButton iconOnly restaurantId={restaurantId} orderId={order.id} settings={mobilePrint} />}
                             onCourierError={showCourierError}
                         />
@@ -436,6 +446,17 @@ export default function PainelPedidosAtivosPage() {
                         orderModalRef.current?.open({ id: order.id });
                     }}
                 />
+            )}
+
+            {retainedConversationOrderId && restaurantId && (
+                <OrderWhatsAppConversationModal key={retainedConversationOrderId} restaurantId={restaurantId}
+                    orderId={retainedConversationOrderId} open={Boolean(conversationOrderId)} onClose={() => setConversationOrderId(null)} />
+            )}
+
+            {retainedProfileOrder && restaurantId && (
+                <CustomerDetailsModal key={retainedProfileOrder.id} restaurantId={restaurantId}
+                    selected={{ name: retainedProfileOrder.customer_name || null, phone: retainedProfileOrder.customer_phone || null }}
+                    open={Boolean(profileOrder)} onClose={() => setProfileOrder(null)} />
             )}
 
             <PanelOrderModal

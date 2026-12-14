@@ -6,7 +6,7 @@ import { useState, useRef, useEffect } from "react";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown";
-import Switch from "@/components/ui/Switch";
+import SettingsToggle from "@/components/ui/SettingsToggle";
 import { supabase } from "@/lib/database/supabaseClient";
 import Card from "@/components/ui/Card";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -236,13 +236,14 @@ export default function CouponForm({
                 {/*    color={"bg-green-500"}*/}
                 {/*    className={"mt-4"}*/}
                 {/*/>*/}
-                <div className="mt-4 flex items-center gap-3">
-                    <Switch aria-label="Um cupom por pessoa" checked={form.one_coupon_per_user}
-                        onClick={() => setForm({ ...form, one_coupon_per_user: !form.one_coupon_per_user })} />
-                    <Tooltip text={<>Rastreado através do dispositivo do usuário</>} position="right">
-                        <span className="text-sm panel-type-sm">Um cupom por pessoa <PanelIcon icon={LucideInfo} className="text-xs panel-type-xs text-gray-500 panel-text-secondary" /></span>
-                    </Tooltip>
-                </div>
+                <SettingsToggle className="mt-4" label="Um cupom por pessoa" checked={form.one_coupon_per_user}
+                    onChange={(checked) => setForm({ ...form, one_coupon_per_user: checked })}
+                    after={<Tooltip text={<>Rastreado através do dispositivo do usuário</>} position="right" showOnClick parentClassName="!flex items-center">
+                        <button type="button" aria-label="Como o limite por pessoa é rastreado?" className="flex shrink-0 cursor-help items-center text-gray-500 panel-text-secondary">
+                            <PanelIcon icon={LucideInfo} className="text-xs panel-type-xs" />
+                        </button>
+                    </Tooltip>}
+                />
             </div>
 
             <div>
@@ -293,12 +294,9 @@ export default function CouponForm({
                                     locked={form.unlimited_quantity}
                                     disabled={form.unlimited_quantity}
                                 />
-                                <label className="flex min-h-11 cursor-pointer items-center gap-2">
-                                    <Switch aria-label="Quantidade ilimitada" checked={form.unlimited_quantity}
-                                        onClick={() => setForm({ ...form, unlimited_quantity: !form.unlimited_quantity,
-                                            quantity: !form.unlimited_quantity ? null : form.quantity })} />
-                                    <span className="text-sm panel-type-sm">Ilimitado</span>
-                                </label>
+                                <SettingsToggle className="min-h-11 !items-center" label="Ilimitado" ariaLabel="Quantidade ilimitada" checked={form.unlimited_quantity}
+                                    onChange={(checked) => setForm({ ...form, unlimited_quantity: checked,
+                                        quantity: checked ? null : form.quantity })} />
                             </div>
                             <div>
                                 <p className="text-xs panel-type-xs font-medium text-gray-700 mb-2">
@@ -306,14 +304,11 @@ export default function CouponForm({
                                 </p>
                                 <div className="mt-4 flex flex-wrap gap-4">
                                     {["retirada", "delivery", "autoatendimento"].map((origin) => (
-                                        <label key={origin} className="flex min-h-11 cursor-pointer items-center gap-2">
-                                            <Switch aria-label={origin.charAt(0).toUpperCase() + origin.slice(1)}
-                                                checked={form.origins.includes(origin)}
-                                                onClick={() => setForm({ ...form, origins: form.origins.includes(origin)
-                                                    ? form.origins.filter((o: string) => o !== origin)
-                                                    : [...form.origins, origin] })} />
-                                            <span className="text-sm panel-type-sm">{origin.charAt(0).toUpperCase() + origin.slice(1)}</span>
-                                        </label>
+                                        <SettingsToggle key={origin} className="min-h-11 !items-center" label={origin.charAt(0).toUpperCase() + origin.slice(1)}
+                                            checked={form.origins.includes(origin)}
+                                            onChange={(checked) => setForm({ ...form, origins: checked
+                                                ? [...form.origins, origin]
+                                                : form.origins.filter((o: string) => o !== origin) })} />
                                     ))}
                                 </div>
                             </div>

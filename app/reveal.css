@@ -33,21 +33,42 @@
     opacity: 1;
 }
 
-#logos + div > div:last-child > button {
-    white-space: nowrap;
+/* Landing comparison: retain the original category and column separation.
+   These rules do not change the shared DataTable component. */
+#recursos .landing-resource-table thead {
+    background-color: var(--panel-soft);
 }
 
-/* Let the original header render untouched; only body cells influence column proportions. */
-body:has(#logos) #recursos tbody td:nth-child(1) {
-    width: 30%;
+#recursos .landing-resource-table thead th {
+    text-align: left;
+    border-bottom: 1px solid var(--panel-border);
 }
 
-body:has(#logos) #recursos tbody td:nth-child(2) {
-    width: 33%;
+#recursos .landing-resource-table tr > :not(:last-child) {
+    border-right: 1px solid var(--panel-border);
 }
 
-body:has(#logos) #recursos tbody td:nth-child(3) {
-    width: 37%;
+#recursos .landing-resource-table tbody tr > :is(th, td) {
+    border-bottom: 0;
+    padding: 0.875rem 1rem;
+    overflow-wrap: break-word;
+}
+
+#recursos .landing-resource-table tbody th {
+    font-weight: 400;
+}
+
+#recursos .landing-resource-table tbody tr:nth-child(even) {
+    background-color: var(--panel-background);
+}
+
+#recursos .landing-resource-table tbody tr:has([data-resource-section]) {
+    background-color: var(--panel-soft);
+}
+
+#recursos .landing-resource-table tbody tr:has([data-resource-section]) > :is(th, td) {
+    border-top: 1px solid var(--panel-border);
+    border-bottom: 1px solid var(--panel-border);
 }
 
 @media (min-width: 768px) {
@@ -69,8 +90,7 @@ body:has(#logos) #recursos tbody td:nth-child(3) {
         font-size: clamp(3rem, 3.5vw, 3.5rem) !important;
     }
 
-    body:has(#logos) section:first-of-type h2,
-    body:has(#logos) section:first-of-type > div:first-child > div[class*="text-gray-500"] {
+    body:has(#logos) section:first-of-type h2 {
         font-size: 1.125rem !important;
         line-height: 1.6 !important;
     }
@@ -79,35 +99,8 @@ body:has(#logos) #recursos tbody td:nth-child(3) {
         font-size: 1.125rem !important;
     }
 
-    body:has(#logos) section:has(#logos) > h2,
-    body:has(#logos) #recursos > h2:first-of-type,
-    body:has(#logos) section:has(+ #recursos) h2 {
+    body:has(#logos) #recursos > h2:first-of-type {
         font-size: clamp(2.25rem, 2.6vw, 2.5rem) !important;
-    }
-
-    /* Give the feature copy and its CTAs room to breathe. */
-    #logos + div > div:last-child {
-        gap: 2.75rem !important;
-    }
-
-    #logos + div > div:last-child h3 {
-        margin-bottom: 0.625rem !important;
-        font-size: 1.25rem !important;
-    }
-
-    #logos + div > div:last-child p,
-    #logos + div > div:last-child > div > div {
-        font-size: 1rem !important;
-        line-height: 1.65 !important;
-    }
-
-    #logos + div > div:last-child > button {
-        padding: 0.75rem 1.5rem !important;
-        font-size: 1.125rem !important;
-    }
-
-    #logos + div > div:last-child > button + button {
-        margin-top: 0 !important;
     }
 
     body:has(#logos) header nav > a,
@@ -126,21 +119,4 @@ body:has(#logos) #recursos tbody td:nth-child(3) {
         line-height: 1.45;
     }
 
-    body:has(#logos) #recursos tbody td {
-        padding: 0.875rem 1rem !important;
-        overflow-wrap: break-word;
-    }
-
-    body:has(#logos) #recursos + section h2 {
-        font-size: clamp(3rem, 3.5vw, 3.5rem) !important;
-    }
-
-    body:has(#logos) #recursos + section p {
-        font-size: 1.125rem !important;
-        line-height: 1.7 !important;
-    }
-
-    body:has(#logos) #recursos + section button {
-        font-size: 1.125rem !important;
-    }
 }

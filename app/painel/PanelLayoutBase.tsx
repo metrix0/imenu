@@ -21,7 +21,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { capturePanelDashboardViewed, capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, releasePanelHours, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
-import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, DoorClosed as LucideDoorClosed, Power as LucidePower, CircleHelp as LucideCircleHelp, CirclePause as LucideCirclePause } from "lucide-react";
+import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, MessageCircle as LucideMessageCircle, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, DoorClosed as LucideDoorClosed, Power as LucidePower, CircleHelp as LucideCircleHelp, CirclePause as LucideCirclePause } from "lucide-react";
 
 export const PanelStoreOpenContext = createContext<{ restaurantId: string; isOpen: boolean } | null>(null);
 
@@ -448,7 +448,8 @@ export default function PainelLayout({
             href: `${base}/repasses`,
         },
         { type: "divider" },
-        { label: "Clientes", icon: LucideUsers, href: `${base}/clientes`, isNew: true },
+        { label: "Conversas", icon: LucideMessageCircle, href: `${base}/conversas`, isNew: true },
+        { label: "Clientes", icon: LucideUsers, href: `${base}/clientes` },
         {
             label: "Analytics",
             icon: LucideChartNoAxesCombined,
@@ -647,7 +648,7 @@ export default function PainelLayout({
                     </button>
                 }
                 overlay={
-                    <SupportButton ref={supportButtonRef} showFloating={!pathname?.startsWith("/painel/ia-vendas")}
+                    <SupportButton ref={supportButtonRef} showFloating={!pathname?.startsWith("/painel/ia-vendas") && pathname !== "/painel/conversas"}
                         floatingClassName={pathname?.startsWith("/painel/assistente-ia") ? "hidden md:flex" : ""} />
                 }
             >

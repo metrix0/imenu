@@ -539,7 +539,7 @@ export async function PATCH(
             courierError = await dispatchCourier(id).catch(() => "Pedido aceito. Não foi possível confirmar a solicitação do entregador. Confira em Integrações Delivery.");
         }
 
-        if (!updateResult.isImported && !updateResult.isTableOrder && updateResult.statusChanged) {
+        if (!updateResult.isImported && !updateResult.isTableOrder && updateResult.statusChanged && (status !== "preparing" || updateResult.accepted)) {
             await notifyOrderStatusUpdate(id, status).catch((error) => {
                 console.error(
                     "[ORDERS] Falha ao enviar atualização de status:",

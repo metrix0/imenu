@@ -1,104 +1,66 @@
-// components/Footer.tsx
+"use client";
 
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faChevronDown } from "@fortawesome/free-solid-svg-icons";
+import { useEffect, useId, useState } from "react";
+import { CollapsibleChevron } from "@/components/ui/CollapsibleSection";
+import { useAnchoredPopover } from "@/components/ui/useAnchoredPopover";
 import { useRestaurantDirectory } from "@/components/common/RestaurantDirectoryProvider";
 
-
-export default function Footer() {
-
-    const router = useRouter();
+export default function Footer({ compactDesktop = false }: { compactDesktop?: boolean } = {}) {
+    const desktopClasses = (base: string, enlarged: string) => compactDesktop ? base : `${base} ${enlarged}`;
+    const linkClass = desktopClasses("w-fit cursor-pointer text-left text-sm font-normal leading-5 text-[color:var(--panel-muted)] transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand", "2xl:text-xl 2xl:leading-7");
+    const headingClass = desktopClasses("font-semibold text-[color:var(--panel-text)]", "2xl:text-xl");
+    const containerClass = desktopClasses("mx-4 px-6 md:mx-24", "2xl:mx-32");
     const restaurantCities = useRestaurantDirectory();
     const [cityMenuOpen, setCityMenuOpen] = useState(false);
-    const cityMenuRef = useRef<HTMLDivElement>(null);
+    const cityMenuId = useId();
+    const { mounted, trigger, popup, style, className, onTransitionEnd } = useAnchoredPopover(cityMenuOpen, setCityMenuOpen, 768, 360);
 
     useEffect(() => {
         if (!cityMenuOpen) return;
-
-        const handlePointerDown = (event: PointerEvent) => {
-            if (
-                cityMenuRef.current &&
-                !cityMenuRef.current.contains(event.target as Node)
-            ) {
-                setCityMenuOpen(false);
-            }
-        };
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key === "Escape") {
                 setCityMenuOpen(false);
+                trigger.current?.focus();
             }
         };
-
-        document.addEventListener("pointerdown", handlePointerDown);
         document.addEventListener("keydown", handleKeyDown);
-
-        return () => {
-            document.removeEventListener("pointerdown", handlePointerDown);
-            document.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [cityMenuOpen]);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    }, [cityMenuOpen, trigger]);
 
     return (
-        <footer className="w-full border-t border-gray-200 mt-20 pt-12 pb-6 bg-white 2xl:pb-10">
-            <div className="mx-24 2xl:mx-32 px-6 grid grid-cols-1 sm:grid-cols-3 gap-10 2xl:gap-20">
-
-                {/* Coluna 1 */}
-                <div className="flex flex-col gap-2 2xl:gap-4">
-                    <h3 className="font-semibold text-gray-800 2xl:text-xl">iMenu</h3>
-                    <Link href="/" className="text-gray-600 text-sm 2xl:text-xl hover:text-gray-800 cursor-pointer w-fit">Página Inicial</Link>
-
+        <footer className={desktopClasses("w-full border-t border-[var(--panel-border)] mt-20 pt-12 pb-6 bg-white", "2xl:pb-10")}>
+            <div className={desktopClasses(containerClass + " grid grid-cols-1 gap-8 sm:grid-cols-3 md:gap-10", "2xl:gap-20")}>
+                <div className={desktopClasses("flex min-w-0 flex-col gap-2", "2xl:gap-4")}>
+                    <h3 className={headingClass}>iMenu</h3>
+                    <Link href="/" className={linkClass}>Página Inicial</Link>
                     {restaurantCities.length > 0 && (
-                        <div ref={cityMenuRef} className="relative w-fit">
+                        <div className="relative w-fit max-w-full">
                             <button
+                                ref={trigger}
                                 type="button"
                                 aria-expanded={cityMenuOpen}
-                                aria-controls="restaurant-city-menu"
-                                onClick={() =>
-                                    setCityMenuOpen((current) => !current)
-                                }
-                                className="flex w-fit cursor-pointer items-center gap-1.5 text-sm font-medium text-brand transition-colors hover:text-brand/80 2xl:text-xl"
+                                aria-controls={cityMenuId}
+                                onClick={() => setCityMenuOpen(current => !current)}
+                                className={linkClass + " inline-flex items-center gap-1.5"}
                             >
                                 <span>Cardápios por cidade</span>
-                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand/10 2xl:h-7 2xl:w-7">
-                                    <FontAwesomeIcon
-                                        icon={faChevronDown}
-                                        className={`h-2.5 w-2.5 transition-transform duration-300 ${
-                                            cityMenuOpen ? "rotate-180" : ""
-                                        }`}
-                                    />
-                                </span>
+                                <CollapsibleChevron expanded={cityMenuOpen} size="sm" />
                             </button>
-
                             <div
-                                id="restaurant-city-menu"
-                                className={`absolute -left-24 bottom-full z-50 mb-3 w-[calc(100vw-3rem)] origin-bottom-left rounded-xl border border-gray-200 bg-white p-4 shadow-xl transition-all duration-300 ease-out md:left-0 md:w-[min(70vw,48rem)] 2xl:p-6 ${
-                                    cityMenuOpen
-                                        ? "visible translate-y-0 scale-100 opacity-100"
-                                        : "invisible pointer-events-none translate-y-2 scale-[0.98] opacity-0"
-                                }`}
+                                id={cityMenuId}
+                                ref={popup}
+                                style={style}
+                                aria-hidden={!cityMenuOpen}
+                                inert={!cityMenuOpen}
+                                onTransitionEnd={onTransitionEnd}
+                                className={className + " z-[70] overflow-y-auto rounded-[10px] border border-[var(--panel-border)] bg-white p-4 shadow-lg " + (mounted ? "" : "hidden")}
                             >
-                                <nav
-                                    aria-label="Cardápios por cidade"
-                                    className="grid max-h-72 grid-cols-1 gap-x-8 gap-y-3 overflow-y-auto pr-2 text-sm sm:grid-cols-2 lg:grid-cols-3 2xl:text-xl"
-                                >
-                                    {restaurantCities.map((city) => (
-                                        <Link
-                                            key={city.slug}
-                                            href={
-                                                "/restaurantes/" + city.slug
-                                            }
-                                            className="w-fit text-gray-600 hover:text-gray-800 hover:underline"
-                                        >
-                                            {city.name}
-                                            {city.state
-                                                ? ", " + city.state
-                                                : ""}
-                                            <span className="ml-1 text-gray-400">
-                                                ({city.menuCount})
-                                            </span>
+                                <nav aria-label="Cardápios por cidade" className="grid max-h-72 grid-cols-1 gap-x-8 gap-y-3 overflow-y-auto pr-2 sm:grid-cols-2 lg:grid-cols-3">
+                                    {restaurantCities.map(city => (
+                                        <Link key={city.slug} href={"/restaurantes/" + city.slug} className={linkClass} onClick={() => setCityMenuOpen(false)}>
+                                            {city.name}{city.state ? ", " + city.state : ""}
+                                            <span className="ml-1">({city.menuCount})</span>
                                         </Link>
                                     ))}
                                 </nav>
@@ -106,49 +68,31 @@ export default function Footer() {
                         </div>
                     )}
                 </div>
-
-                {/* Coluna 2 */}
-                <div className="flex flex-col gap-2 2xl:gap-4">
-                    <h3 className="font-semibold text-gray-800 2xl:text-xl">Descubra</h3>
-                    <Link href="/cardapio-digital" className="text-blue-500 underline text-sm 2xl:text-xl hover:text-blue-700 cursor-pointer w-fit">Top 5 Cardápios Digitais Grátis</Link>
-                    <Link href="/blog" className="w-fit text-sm font-semibold text-brand transition-colors hover:text-brand/80 2xl:text-xl">Blog</Link>
-                    <Link href="/blog/programa-de-afiliados-imenu" className="w-fit text-sm font-semibold text-brand transition-colors hover:text-brand/80 2xl:text-xl">Torne-se um afiliado</Link>
-                    <Link href="/ferramentas" className="w-fit text-sm font-semibold text-brand transition-colors hover:text-brand/80 2xl:text-xl">Ferramentas grátis</Link>
+                <div className={desktopClasses("flex min-w-0 flex-col gap-2", "2xl:gap-4")}>
+                    <h3 className={headingClass}>Descubra</h3>
+                    <Link href="/cardapio-digital" className={linkClass}>Top 5 Cardápios Digitais Grátis</Link>
+                    <Link href="/blog" className={linkClass}>Blog</Link>
+                    <Link href="/blog/programa-de-afiliados-imenu" className={linkClass}>Torne-se um afiliado</Link>
+                    <Link href="/ferramentas" className={linkClass}>Ferramentas grátis</Link>
                 </div>
-
-                {/* Coluna 3 */}
-                <div className="flex flex-col gap-2 2xl:gap-4">
-                    <h3 className="font-semibold text-gray-800 2xl:text-xl">Contato</h3>
-                    <div className="flex items-center gap-4 text-gray-600">
-                        <a className="text-gray-600 text-sm 2xl:text-xl hover:text-gray-800 cursor-pointer w-fit">suporte@imenu.com.br</a>
-
-                    </div>
-                    <a className="text-gray-600 text-sm 2xl:text-xl hover:text-gray-800 cursor-pointer w-fit" href="https://wa.me/5519997235394">Fale Conosco</a>
+                <div className={desktopClasses("flex min-w-0 flex-col gap-2", "2xl:gap-4")}>
+                    <h3 className={headingClass}>Contato</h3>
+                    <a href="mailto:suporte@imenu.com.br" className={linkClass + " break-all"}>suporte@imenu.com.br</a>
+                    <a href="https://wa.me/5519997235394" className={linkClass}>Fale Conosco</a>
                 </div>
-
             </div>
-
-
-            <hr className="my-16 md:my-10 2xl:my-16 border-gray-200" />
-
-            <div className="mx-4 md:mx-24 px-6 flex flex-col sm:flex-row justify-between items-start sm:items-center text-sm 2xl:text-xl text-gray-500 gap-4">
-
-                <div className="flex items-center gap-5 2xl:gap-10">
-                    <span className="h-12 w-12 2xl:h-24 2xl:w-24 flex items-center">
-                        <img src={"logos/LogoMark_Brand.png"} alt={"iMenu Logo"} width={48} height={48} className={"w-full"}></img>
+            <hr className="my-10 border-[var(--panel-border)]" />
+            <div className={desktopClasses(containerClass + " flex flex-col items-start justify-between gap-4 text-sm text-[color:var(--panel-muted)] sm:flex-row sm:items-center", "2xl:text-xl")}>
+                <div className={desktopClasses("flex items-center gap-5", "2xl:gap-10")}>
+                    <span className={desktopClasses("flex h-12 w-12 shrink-0 items-center", "2xl:h-24 2xl:w-24")}>
+                        <img src="/logos/LogoMark_Brand.png" alt="iMenu Logo" width={48} height={48} className="w-full" />
                     </span>
-                    <p className="max-w-md leading-relaxed font-light">
-                        © 2025 iMenu — Todos os direitos reservados.
-                        <br />
-                        {/*CNPJ 00.000.000/0000-00 — Endereço Placeholder, 123 — Cidade, UF — CEP 00000-000*/}
-                    </p>
+                    <p className="max-w-md leading-relaxed font-normal">© 2025 iMenu — Todos os direitos reservados.</p>
                 </div>
-
-                <div className="flex gap-4 2xl:gap-8 text-sm 2xl:text-xl flex-wrap w-full md:w-auto justify-center md:justify-end">
-                    <a className="hover:text-gray-800 cursor-pointer" onClick={() => router.replace("/restaurante/dados/termos")}>Termos e Condições</a>
-                    <a className="hover:text-gray-800 cursor-pointer" onClick={() => router.replace("/restaurante/dados/privacidade")}>Privacidade</a>
+                <div className={desktopClasses("flex flex-wrap gap-4", "2xl:gap-8")}>
+                    <Link href="/restaurante/dados/termos" replace className={linkClass}>Termos e Condições</Link>
+                    <Link href="/restaurante/dados/privacidade" replace className={linkClass}>Privacidade</Link>
                 </div>
-
             </div>
         </footer>
     );

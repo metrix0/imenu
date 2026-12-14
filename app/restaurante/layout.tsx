@@ -19,7 +19,7 @@ export default function RestauranteLayout({
     return (
         <>
             <div className="restaurant-responsive min-h-screen w-full min-w-0 max-w-full overflow-x-hidden">
-                <div className="fixed z-[9999]">
+                <div className="fixed z-40">
                     <SupportButton
                         ref={supportBtnRef}
                         bottomClassName="bottom-24"

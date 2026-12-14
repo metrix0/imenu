@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import type { Category, PizzaSettings } from "@/lib/types/types";
 import { DEFAULT_PIZZA_SETTINGS, MAX_PIZZA_FLAVORS, parsePizzaSettings } from "@/lib/pizza/pricing";
 import { supabase } from "@/lib/database/supabaseClient";
-import Switch from "@/components/ui/Switch";
+import SettingsToggle from "@/components/ui/SettingsToggle";
 import SaveStatus from "@/components/ui/SaveStatus";
 import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown";
@@ -105,12 +105,11 @@ export default function PizzaSettingsSection({ restaurantId }: { restaurantId: s
                     }))}
                     className="cursor-pointer disabled:cursor-not-allowed"
                 />
-                <div className="flex items-center justify-between gap-4 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-4">
-                    <div>
-                        <p id="pizza-same-category-title" className="font-medium">Combinar apenas pizzas da mesma categoria</p>
-                        <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">Apenas pizzas da mesma categoria podem ser combinadas. Na lista de itens, só aparecerão pizzas da mesma categoria.</p>
-                    </div>
-                    <Switch aria-labelledby="pizza-same-category-title" checked={settings.same_category_only} disabled={status === "saving"} className="shrink-0 cursor-pointer disabled:cursor-not-allowed" onClick={() => void save({ ...settings, same_category_only: !settings.same_category_only })} />
+                <div className="rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-4">
+                    <SettingsToggle label="Combinar apenas pizzas da mesma categoria"
+                        description="Apenas pizzas da mesma categoria podem ser combinadas. Na lista de itens, só aparecerão pizzas da mesma categoria."
+                        checked={settings.same_category_only} disabled={status === "saving"}
+                        onChange={(checked) => void save({ ...settings, same_category_only: checked })} />
                 </div>
                 <div>
                     <p className="font-medium">Categorias que podem combinar sabores</p>

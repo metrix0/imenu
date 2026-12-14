@@ -6,9 +6,13 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
-import Modal from "@/components/ui/Modal";
+import Modal, { useModalExitSnapshot } from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
+import OrderWhatsAppBadge from "./OrderWhatsAppBadge";
+import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
+import { OrderWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
+import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import ListLoader from "@/components/ui/ListLoader";
 import PromotionSummary from "@/components/costumer/PromotionSummary";
 import type { AppliedPromotion } from "@/lib/promotions/automatic";
@@ -65,6 +69,15 @@ type OrderDetail = Omit<Order, "status"> & {
 };
 
 export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdate, onEditOrder, onDeleteOrder, onCourierError, showStatusActions = false, fiscalSection, mobilePrintAction, staffToken, staffPanel }: OrderDetailsModalProps) {
+    const restaurantId = useCreationStore(state => state.restaurantId);
+    const conversationPlus = useRestaurantPlus(restaurantId);
+    const [profileSelection, setProfileSelection] = useState<{ name: string | null; phone: string | null } | null>(null);
+    const retainedProfile = useModalExitSnapshot(Boolean(isOpen && profileSelection), isOpen ? profileSelection : null);
+    const [conversationOpenFor, setConversationOpenFor] = useState<string | null>(null);
+    const orderId = order?.id;
+    const conversationOpen = Boolean(isOpen && restaurantId && orderId && conversationOpenFor === orderId);
+    const retainedConversationId = useModalExitSnapshot(conversationOpen, conversationOpen ? orderId : null);
+    const canOpenConversation = Boolean(!staffToken && restaurantId && orderId && conversationPlus === true);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState(false);
     const [details, setDetails] = useState<OrderDetail | null>(null);
@@ -167,6 +180,13 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
 
         return () => window.clearTimeout(closeTimer);
     }, [isOpen, order, staffToken, staffPanel]);
+
+    useEffect(() => {
+        if (!isOpen) {
+            setConversationOpenFor(null);
+            setProfileSelection(null);
+        }
+    }, [isOpen]);
 
     const fetchDetails = async () => {
         if (!order) return;
@@ -307,12 +327,12 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
 
     return (
         <>
-            <Modal height={760} open={isOpen} onClose={onClose} bodyClassName="flex flex-col !overflow-hidden">
+            <Modal height={760} open={isOpen && !retainedConversationId && !retainedProfile} onClose={onClose} bodyClassName="flex flex-col !overflow-hidden">
                 <div className="w-full max-w-2xl min-h-0 bg-white rounded-lg panel-radius-card flex flex-col">
                     {/* Header */}
                     <div className="shrink-0 p-4 sm:p-5 border-b border-gray-100 panel-border-standard flex justify-between items-start gap-3">
-                        <div>
-                            <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3 mb-1">
+                        <div className="max-md:min-w-0 max-md:flex-1">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3 mb-1 max-md:pr-11 max-md:gap-y-1 max-md:mb-2">
                                 <h2 className="text-xl panel-type-xl 2xl:text-2xl font-bold panel-weight-medium text-gray-900 panel-text-primary pr-0!">
                                     Pedido #{order?.display_id}
                                 </h2>
@@ -323,6 +343,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                     </OrderBadge>
                                 ) : method === "ifood" ? <OrderBadge kind="ifood" /> : payment && <OrderBadge kind="payment">{(isReadyOnSite ? null : cardLabel) || paymentLabels[payment] || payment}</OrderBadge>)}
                                 {isReadyOnSite && !isTableOrder && cardLabel && <OrderBadge kind="payment">{cardLabel}</OrderBadge>}
+                                {(details?.whatsapp_chat_id || order?.whatsapp_chat_id) && <OrderWhatsAppBadge sourceBadge onClick={canOpenConversation ? () => setConversationOpenFor(orderId!) : undefined} />}
                             </div>
                             <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary flex items-center gap-1 2xl:text-base">
                                 <PanelIcon icon={LucideClock} /> Realizado em {order && fmtDate(order.created_at)}
@@ -343,15 +364,29 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                 {/* Cliente */}
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div className="min-w-0 space-y-2">
-                                        <h4 className="flex items-start gap-2 text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">
-                                            <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
-                                            <span className="min-w-0 break-words">{details.customer_name}</span>
-                                        </h4>
-                                        {details.customer_phone && (
-                                            <p className="flex items-center gap-2 text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
-                                                <PanelIcon icon={LucidePhone} className="w-4 shrink-0 text-gray-400" />
-                                                {details.customer_phone}
-                                            </p>
+                                        <div className="text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">
+                                            {!staffToken && restaurantId ? (
+                                                <button type="button" aria-label={`Abrir perfil de ${details.customer_name || "Cliente"}`}
+                                                    className="flex min-w-0 cursor-pointer items-start gap-2 bg-transparent text-left text-inherit font-[inherit] hover:brightness-75 focus-visible:outline-2 focus-visible:outline-brand"
+                                                    onClick={() => setProfileSelection({ name: details.customer_name || null, phone: details.customer_phone })}>
+                                                    <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
+                                                    <span className="min-w-0 break-words">{details.customer_name || "Cliente"}</span>
+                                                </button>
+                                            ) : (
+                                                <span className="flex items-start gap-2">
+                                                    <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
+                                                    <span className="min-w-0 break-words">{details.customer_name || "Cliente"}</span>
+                                                </span>
+                                            )}
+                                        </div>
+                                        {(details.customer_phone || details.whatsapp_chat_id) && (
+                                            <div className="flex flex-wrap items-center gap-2 text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
+                                                {details.customer_phone && <span className="flex items-center gap-2">
+                                                    <PanelIcon icon={LucidePhone} className="w-4 shrink-0 text-gray-400" />
+                                                    {details.customer_phone}
+                                                </span>}
+                                                {details.whatsapp_chat_id && canOpenConversation && <OrderWhatsAppBadge sourceBadge label="Ver conversa" onClick={() => setConversationOpenFor(orderId!)} />}
+                                            </div>
                                         )}
                                     </div>
                                     <div className="min-w-0 space-y-2">
@@ -487,6 +522,14 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                     </div>
                 </div>
             </Modal>
+            {retainedConversationId && restaurantId && (
+                <OrderWhatsAppConversationModal key={retainedConversationId} restaurantId={restaurantId} orderId={retainedConversationId}
+                    open={conversationOpen} onClose={() => { setConversationOpenFor(null); onClose(); }} />
+            )}
+            {retainedProfile && restaurantId && !staffToken && (
+                <CustomerDetailsModal key={retainedProfile.phone || orderId} restaurantId={restaurantId} selected={retainedProfile}
+                    open={Boolean(isOpen && profileSelection)} onClose={() => { setProfileSelection(null); onClose(); }} />
+            )}
 
             <ConfirmModal
                 open={showStatusActions && showRefundConfirmation}

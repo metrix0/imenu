@@ -76,7 +76,7 @@ test.each([{ chat_count: 10, restaurant_count: 10 }, { chat_count: 0, restaurant
     expect(await getWhatsAppAiReply(input)).toBeNull();
     expect(create).not.toHaveBeenCalled();
 });
-test.each(["menu_link", "order_status", "delivery", "payment", "handoff"])("returns the existing %s action without a second model call", async (flow) => {
+test.each(["order_status", "handoff"])("returns the existing %s action without a second model call", async (flow) => {
     create.mockResolvedValue(call(flow));
     expect(await getWhatsAppAiReply(input)).toEqual({ flow });
     expect(create).toHaveBeenCalledTimes(1);
@@ -85,7 +85,7 @@ test("retrieves only scoped, available menu data and limits its size", async () 
     create.mockResolvedValueOnce(call("search_menu", { query: "pizza" })).mockResolvedValueOnce({ output_text: "Temos pizza a partir de R$ 30.", output: [] });
     (query as jest.Mock).mockImplementation(async (sql: string, params: unknown[]) => {
         if (!sql.includes("FROM items")) return { rows: [counts] };
-        expect(params).toEqual(["restaurant", "pizza", false]);
+        expect(params).toEqual(["restaurant", "%pizza%", false, ["pizza"]]);
         expect(sql).toMatch(/i.restaurant_id=\$1 AND i.is_available/);
         expect(sql).toMatch(/stock_quantity/);
         return { rows: [{ name: "Oculto", availability_schedule: [] }, ...Array.from({ length: 30 }, () => ({ name: "Pizza", price_cents: 3000, availability_schedule: null }))] };
@@ -98,21 +98,22 @@ test("retrieves only scoped, available menu data and limits its size", async () 
 });
 test("bounds history, input, output and search rounds", async () => {
     (getWahaRecentTextHistory as jest.Mock).mockResolvedValue([
-        { fromMe: false, body: "old", timestamp: Date.now() / 1000 - 3600 },
-        { fromMe: true, body: "x".repeat(5000), timestamp: Date.now() / 1000 },
+        { id: "old-message", fromMe: false, body: "old", timestamp: Date.now() / 1000 - 3600 },
+        { id: "recent-message", fromMe: true, body: "x".repeat(5000), timestamp: Date.now() / 1000 },
     ]);
     await getWhatsAppAiReply({ ...input, body: "q".repeat(5000) });
     const request = create.mock.calls[0][0];
-    expect(request.input).toHaveLength(2);
-    expect(request.input[0].content).toHaveLength(800);
-    expect(request.input[1].content).toHaveLength(2000);
+    expect(request.input).toHaveLength(3);
+    expect(request.input[0].content).toContain("Histórico anterior");
+    expect(request.input[1].content).toContain("x".repeat(800));
+    expect(request.input[2].content).toHaveLength(2000);
     expect(request).toMatchObject({ max_output_tokens: 400, store: false, parallel_tool_calls: false });
     expect(create.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
     expect(OpenAI).toHaveBeenCalledWith(expect.objectContaining({ maxRetries: 0 }));
     create.mockReset().mockResolvedValue(call("search_menu", { query: "pizza" }));
     await getWhatsAppAiReply(input);
-    expect(create).toHaveBeenCalledTimes(3);
-    expect(create.mock.calls[2][0].tool_choice).toBe("none");
+    expect(create).toHaveBeenCalledTimes(4);
+    expect(create.mock.calls[3][0].tool_choice).toBe("none");
 });
 test("falls back on provider failure or an invalid tool", async () => {
     create.mockRejectedValueOnce(new Error("unavailable"));
@@ -170,16 +171,16 @@ test("a legitimate customer question still gets an answer during high activity",
     expect(await getWhatsAppAiReply(input)).toEqual({ text: "Temos pizza!" });
 });
 
-test("ordinary activity keeps six history messages and does not trigger loop review", async () => {
+test("ordinary activity keeps the shared history window and does not trigger loop review", async () => {
     (getWahaRecentTextHistory as jest.Mock).mockResolvedValue(exchangedMessages(8));
     await getWhatsAppAiReply(input);
     expect(create.mock.calls[0][0].instructions).not.toContain("Verificação de possível loop");
-    expect(create.mock.calls[0][0].input).toHaveLength(7);
+    expect(create.mock.calls[0][0].input).toHaveLength(9);
 });
 
-test("does not forward an unexpected internal NO_REPLY token outside loop review", async () => {
+test("allows silent out-of-scope classification even outside loop review", async () => {
     create.mockResolvedValue({ output_text: "NO_REPLY", output: [] });
-    expect(await getWhatsAppAiReply(input)).toBeNull();
+    expect(await getWhatsAppAiReply(input)).toEqual({ skipReply: true });
 });
 
 test("reviews a recent two-minute burst but not an old burst or one-way traffic", async () => {
@@ -189,4 +190,32 @@ test("reviews a recent two-minute burst but not an old burst or one-way traffic"
     expect(shouldReviewWhatsAppLoop(exchangedMessages(10, now / 1000 - 960), now)).toBe(false);
     expect(shouldReviewWhatsAppLoop(exchangedMessages(9, now / 1000).map(m => ({ ...m, fromMe: false })), now)).toBe(false);
     expect(shouldReviewWhatsAppLoop(exchangedMessages(9, now / 1000).map((m, i) => ({ ...m, timestamp: now / 1000 - (9 - i) * 20 })), now)).toBe(false);
+});
+
+test.each(["menu_link", "delivery", "payment"])("uses %s as contextual knowledge rather than a forced reply", async flow => {
+    create.mockResolvedValueOnce(call(flow)).mockResolvedValueOnce({ output_text: "Resposta contextual", output: [] });
+    expect(await getWhatsAppAiReply(input)).toEqual({ text: "Resposta contextual" });
+    expect(create).toHaveBeenCalledTimes(2);
+});
+test("deduplicates a repeated entire model response", async () => {
+    create.mockResolvedValue({ output_text: "Hoje abrimos às 10h.Hoje abrimos às 10h.", output: [] });
+    expect(await getWhatsAppAiReply(input)).toEqual({ text: "Hoje abrimos às 10h." });
+});
+test("does not execute tools or emit a stale answer", async () => {
+    const isLatest = jest.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValue(false);
+    create.mockResolvedValue(call("search_menu", { query: "pizza" }));
+    expect(await getWhatsAppAiReply({ ...input, isLatest })).toEqual({ skipReply: true });
+    expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("FROM items"))).toBe(false);
+});
+
+test("prefers persisted sender roles and merges WAHA without duplicate messages", async () => {
+    const timestamp = Date.now() / 1000 - 20;
+    (query as jest.Mock).mockImplementation(async (sql: string) => sql.includes("FROM whatsapp_messages")
+        ? { rows: [{ provider_message_id: "persisted", id: "1", actor: "human", body: "Já falei com o fornecedor", timestamp, has_media: false }] }
+        : { rows: [counts] });
+    (getWahaRecentTextHistory as jest.Mock).mockResolvedValue([{ id: "persisted", fromMe: true, timestamp, body: "Já falei com o fornecedor" }]);
+    await getWhatsAppAiReply(input);
+    const request = create.mock.calls[0][0];
+    expect(request.input).toHaveLength(2);
+    expect(request.input[0].content).toContain("[Mensagem anterior do atendente humano]");
 });

@@ -1,7 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Modal, { acquireModalScrollLock, useModalExitSnapshot } from "./Modal";
 import ModalCloseButton from "./ModalCloseButton";
 import { usePanelAppearance } from "./PanelAppearance";
+
+const desktopQuery = "(min-width: 768px)";
+function subscribeDesktop(callback: () => void) {
+    const query = window.matchMedia(desktopQuery);
+    query.addEventListener("change", callback);
+    return () => query.removeEventListener("change", callback);
+}
+const getDesktopSnapshot = () => window.matchMedia(desktopQuery).matches;
+const getServerDesktopSnapshot = () => false;
 
 type DraggableModalProps =  React.HTMLAttributes<HTMLDivElement> & {
     height?: number;
@@ -41,7 +50,7 @@ export default function DraggableModal({
 
     const [translateY, setTranslateY] = useState(1000);
     const [animating, setAnimating] = useState(false);
-    const [isDesktop, setIsDesktop] = useState(false);
+    const isDesktop = useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, getServerDesktopSnapshot);
 
     useEffect(() => {
         pointerDrag.current = null;
@@ -165,13 +174,6 @@ export default function DraggableModal({
         setTranslateY(1000);
         setTimeout(onClose, 250);
     };
-
-    useEffect(() => {
-        const check = () => setIsDesktop(window.innerWidth >= 768);
-        check();
-        window.addEventListener("resize", check);
-        return () => window.removeEventListener("resize", check);
-    }, []);
 
     useEffect(() => {
         if (!scrollOpen || isDesktop) return;

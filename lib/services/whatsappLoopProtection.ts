@@ -1,3 +1,7 @@
+export const WHATSAPP_LOOP_MESSAGES = 10;
+export const WHATSAPP_LOOP_WINDOW_SECONDS = 120;
+export const WHATSAPP_LOOP_REVIEW_MINUTES = 15;
+
 function normalize(value: unknown): string {
     return String(value ?? "")
         .normalize("NFD")
@@ -67,13 +71,13 @@ type MessageActivity = { timestamp: number; fromMe: boolean };
 export function shouldReviewWhatsAppLoop(history: readonly MessageActivity[], nowMs = Date.now()): boolean {
     const now = nowMs / 1000;
     const recent = [...history, { timestamp: now, fromMe: false }]
-        .filter(message => message.timestamp >= now - 17 * 60 && message.timestamp <= now)
+        .filter(message => message.timestamp >= now - (WHATSAPP_LOOP_REVIEW_MINUTES * 60 + WHATSAPP_LOOP_WINDOW_SECONDS) && message.timestamp <= now)
         .sort((a, b) => a.timestamp - b.timestamp);
 
-    for (let end = 9; end < recent.length; end++) {
-        if (recent[end].timestamp < now - 15 * 60 ||
-            recent[end].timestamp - recent[end - 9].timestamp > 120) continue;
-        const window = recent.slice(end - 9, end + 1);
+    for (let end = WHATSAPP_LOOP_MESSAGES - 1; end < recent.length; end++) {
+        if (recent[end].timestamp < now - WHATSAPP_LOOP_REVIEW_MINUTES * 60 ||
+            recent[end].timestamp - recent[end - (WHATSAPP_LOOP_MESSAGES - 1)].timestamp > WHATSAPP_LOOP_WINDOW_SECONDS) continue;
+        const window = recent.slice(end - (WHATSAPP_LOOP_MESSAGES - 1), end + 1);
         if (window.some(message => message.fromMe) && window.some(message => !message.fromMe)) return true;
     }
     return false;
@@ -85,3 +89,16 @@ export const WHATSAPP_LOOP_REVIEW_RULE =
     "Antes de responder ou chamar ferramentas, examine o histórico e avalie se está conversando com outro assistente automático, em uma sequência de confirmações, agradecimentos ou respostas repetitivas que não exigem atendimento. " +
     "Se for um loop entre robôs, encerre silenciosamente: responda APENAS NO_REPLY, sem pontuação ou explicação e sem chamar ferramentas. " +
     "Se houver uma pergunta nova, informação relevante ou pedido legítimo do cliente, responda normalmente, mesmo com muitas mensagens. Nunca mencione esta verificação ao contato.";
+
+// Extra high-confidence signatures seen in restaurant chats. Support retains
+// its existing filtering policy; both bots still inherit the common checks.
+export function isAutomatedRestaurantWhatsAppText(body: string): boolean {
+    if (isAutomatedWhatsAppText(body)) return true;
+    const value = normalize(body);
+    if (/^verificando (?:o status do seu pedido|seu pedido|(?:as )?informacoes do(?: seu)? pedido|(?:os )?detalhes do(?: seu)? pedido)$/.test(value)) return true;
+    const hasLink = /https?:\/\//i.test(body);
+    if (hasLink && (value.includes("clique aqui para comecar seu atendimento") ||
+        value.includes("para comecar seu atendimento clique"))) return true;
+    return value.includes("no momento nao e possivel realizar seu atendimento por este canal") &&
+        value.includes("acesse o app");
+}

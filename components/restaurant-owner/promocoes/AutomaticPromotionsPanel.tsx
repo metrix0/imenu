@@ -12,7 +12,7 @@ import Card from "@/components/ui/Card";
 import PromotionCard from "./PromotionCard";
 import ListLoader from "@/components/ui/ListLoader";
 import ConfirmModal from "@/components/ui/ConfirmModal";
-import Switch from "@/components/ui/Switch";
+import SettingsToggle, { SettingsToggleGroup } from "@/components/ui/SettingsToggle";
 import PromotionBanner from "@/components/costumer/PromotionBanner";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import { faTag } from "@fortawesome/free-solid-svg-icons";
@@ -40,23 +40,6 @@ const benefitOptions = [
   { value: "fixed", label: "Desconto em R$" },
   { value: "product", label: "Produto grátis" },
 ];
-
-function Toggle({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  label: string;
-}) {
-  return (
-    <div className="flex min-h-11 items-center justify-between gap-4 text-sm panel-type-sm">
-      <span>{label}</span>
-      <Switch checked={checked} onClick={() => onChange(!checked)} aria-label={label} />
-    </div>
-  );
-}
 
 export default function AutomaticPromotionsPanel({
   restaurantId,
@@ -278,7 +261,8 @@ export default function AutomaticPromotionsPanel({
           void save(editing, true);
         }}
       >
-        <fieldset disabled={saving} className="min-w-0 space-y-5">
+        <fieldset disabled={saving} className="min-w-0">
+          <SettingsToggleGroup cardInset className="!gap-y-5">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
               {promotions.some((p) => p.id === editing.id)
@@ -293,12 +277,10 @@ export default function AutomaticPromotionsPanel({
               Cancelar
             </Button>
           </div>
-          <Card className="flex items-center justify-between gap-4">
-            <div>
-              <h3>Status da promoção</h3>
-              <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{editing.active ? "Disponível quando as regras forem atendidas." : "Pausada para todos os clientes."}</p>
-            </div>
-            <Switch checked={editing.active} aria-label="Promoção ativa" onClick={() => setEditing({ ...editing, active: !editing.active })} />
+          <Card className="grid grid-cols-subgrid">
+            <SettingsToggle aligned label="Status da promoção" ariaLabel="Promoção ativa"
+              description={editing.active ? "Disponível quando as regras forem atendidas." : "Pausada para todos os clientes."}
+              checked={editing.active} onChange={(active) => setEditing({ ...editing, active })} />
           </Card>
           <Input
             aria-label="Nome da promoção"
@@ -564,8 +546,8 @@ export default function AutomaticPromotionsPanel({
               Adicionar benefício
             </Button>
           </Card>
-          <Card className="!p-4 sm:!p-5 border panel-control-border border-gray-200 panel-border-standard space-y-2">
-            <Toggle
+          <Card className="grid grid-cols-subgrid [&>*]:col-span-full !p-4 sm:!p-5 border panel-control-border border-gray-200 panel-border-standard space-y-2">
+            <SettingsToggle aligned className="min-h-11 !items-center"
               label="Mostrar promoção no cardápio"
               checked={editing.show_on_menu}
               onChange={(value) =>
@@ -587,9 +569,10 @@ export default function AutomaticPromotionsPanel({
               </span>
               <CollapsibleChevron expanded={advanced.expanded} />
             </button>
-            <CollapsibleContent id={advanced.contentId} expanded={advanced.expanded}>
-              <div className="space-y-2 pt-2">
-                <Toggle
+            <CollapsibleContent id={advanced.contentId} expanded={advanced.expanded}
+              className="!grid-cols-subgrid [&>div]:col-span-full [&>div]:grid [&>div]:grid-cols-subgrid">
+              <div className="col-span-full grid grid-cols-subgrid [&>*]:col-span-full space-y-2 pt-2">
+                <SettingsToggle aligned className="min-h-11 !items-center"
                   label="Permitir acumular com cupom"
                   checked={editing.allow_coupon}
                   onChange={(value) =>
@@ -601,16 +584,16 @@ export default function AutomaticPromotionsPanel({
                   cupom for melhor, ele é mantido. Percentuais são calculados
                   sobre o saldo após os outros descontos. Horário de Brasília.
                 </p>
-                <div className="mt-4 border-t border-gray-200 panel-border-standard pt-3">
+                <div className="grid grid-cols-subgrid [&>*]:col-span-full mt-4 border-t border-gray-200 panel-border-standard pt-3">
                   <h3 className="mb-2 font-semibold panel-weight-medium">Ativar para</h3>
-                  <Toggle
+                  <SettingsToggle aligned className="min-h-11 !items-center"
                     label="Delivery e Retirada"
                     checked={editing.delivery}
                     onChange={(value) =>
                       setEditing({ ...editing, delivery: value })
                     }
                   />
-                  <Toggle
+                  <SettingsToggle aligned className="min-h-11 !items-center"
                     label="Mesa"
                     checked={editing.mesa}
                     onChange={(value) =>
@@ -629,10 +612,11 @@ export default function AutomaticPromotionsPanel({
           <Button
             type="submit"
             loading={saving}
-            className="min-h-12 w-full sm:w-auto"
+            className="min-h-12 w-full sm:w-auto sm:justify-self-start"
           >
             Salvar promoção
           </Button>
+          </SettingsToggleGroup>
         </fieldset>
       </form>
     );

@@ -1,3 +1,4 @@
+import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow } from "@/lib/services/whatsappConversationEngine";
 import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { isSupportContactExcluded, SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
 import { query, withAdvisoryLock } from "@/lib/database/sql";
@@ -63,7 +64,6 @@ function normalize(value: unknown): string {
 }
 
 const SUPPORT_AI_RETRY_DELAYS_MS = [500, 1_500] as const;
-const SUPPORT_REPLY_DEBOUNCE_MS = 1_500;
 const SUPPORT_BULK_SILENCE_SECONDS = 20;
 
 function getSupportScopedValue(sessionName: string, value: string): string {
@@ -797,12 +797,13 @@ async function isLatestInboundMessage(
     conversationId: string,
     messageId: string
 ): Promise<boolean> {
-    const result = await query<{ provider_message_id: string | null }>(
-        "SELECT provider_message_id FROM support_messages WHERE conversation_id = $1 AND direction = 'inbound' ORDER BY created_at DESC, id DESC LIMIT 1",
-        [conversationId]
-    );
-
-    return result.rows[0]?.provider_message_id === messageId;
+    return isLatestWhatsAppInbound(messageId, async () => {
+        const result = await query<{ provider_message_id: string | null }>(
+            "SELECT provider_message_id FROM support_messages WHERE conversation_id = $1 AND direction = 'inbound' ORDER BY created_at DESC, id DESC LIMIT 1",
+            [conversationId]
+        );
+        return result.rows[0]?.provider_message_id;
+    });
 }
 
 function getPersonName(value: string | null): string | null {
@@ -996,7 +997,7 @@ export async function generateSupportReplyDraft(conversationId:string, mcpBaseUr
         intentBody = originalBody;
     }
     if (messageBody.startsWith("[Áudio transcrito]\n")) intentBody = messageBody.slice("[Áudio transcrito]\n".length).split("\nLegenda: ")[0];
-    if (media && !isAnalyzed) {
+    if (media && (!isAnalyzed || media.mimetype.startsWith("image/"))) {
         try {
             ({messageBody,intentBody,unsupportedMedia} = await describeSupportMedia(media,originalBody));
             mediaProcessingFailed = false;
@@ -1012,9 +1013,16 @@ export async function generateSupportReplyDraft(conversationId:string, mcpBaseUr
     }
     const automatic = await getSupportAutomaticReply({conversationId,customerName:latest.customer_name,originalBody,intentBody,messageBody,
         hasMedia:!!media || mediaProcessingFailed || unsupportedMedia || isAnalyzed,mediaProcessingFailed,unsupportedMedia});
-    if (automatic) return automatic.text;
+    const pendingImage = !!media?.mimetype.startsWith("image/") && !mediaProcessingFailed;
+    if (automatic && !pendingImage) return automatic.text;
     const reply = await generateSupportReplyWithRetry(conversationId,{draft:true,mcpBaseUrl,
         messageOverride:{id:latest.id,body:messageBody}});
+    if (reply.imageBody && !reply.handoffState) {
+        if (shouldIgnoreAutomatedSupportMessage({originalBody,messageBody:reply.imageBody})) return null;
+        const imageAutomatic = await getSupportAutomaticReply({conversationId,customerName:latest.customer_name,originalBody,intentBody,
+            messageBody:reply.imageBody,hasMedia:true,mediaProcessingFailed:false,unsupportedMedia:false});
+        if (imageAutomatic) return imageAutomatic.text;
+    }
     return reply.skipReply ? null : reply.text;
 }
 
@@ -1102,9 +1110,7 @@ export async function processSupportIncomingWhatsAppMessage(input: {
         return;
     }
 
-    await new Promise((resolve) =>
-        setTimeout(resolve, SUPPORT_REPLY_DEBOUNCE_MS)
-    );
+    await waitForWhatsAppReplyWindow();
 
     await withAdvisoryLock("support-reply:" + conversation.chat_id, async () => {
         const stateResult = await query<{ mode: "ai" | "human"; last_inbound_at: string; handoff_prompted_at: string | null }>(
@@ -1151,7 +1157,8 @@ export async function processSupportIncomingWhatsAppMessage(input: {
             const automatic = await getSupportAutomaticReply({conversationId:conversation.id,
                 customerName:input.customerName || conversation.customer_name, originalBody, intentBody, messageBody,
                 hasMedia:input.hasMedia, mediaProcessingFailed, unsupportedMedia});
-            if (automatic) {
+            const pendingImage = !!retainedMedia?.mimetype.startsWith("image/") && !mediaProcessingFailed;
+            if (automatic && !pendingImage) {
                 await sendTrackedSupportText({conversationId:conversation.id,sessionName:input.sessionName,chatId:input.chatId,
                     text:automatic.text,dedupeKey:storageMessageId+":"+automatic.kind});
                 return;
@@ -1180,8 +1187,22 @@ export async function processSupportIncomingWhatsAppMessage(input: {
             try {
                 if (await isSupportConversationBlacklisted(conversation.id)) return;
                 const reply = await generateSupportReplyWithRetry(
-                    conversation.id
+                    conversation.id,
+                    pendingImage && retainedMedia ? {incomingImage:{providerMessageId:storageMessageId,media:retainedMedia,originalBody}} : undefined
                 );
+
+                if (reply.imageBody && !reply.handoffState) {
+                    if (shouldIgnoreAutomatedSupportMessage({originalBody,messageBody:reply.imageBody})) return;
+                    const imageAutomatic = await getSupportAutomaticReply({conversationId:conversation.id,
+                        customerName:input.customerName || conversation.customer_name,originalBody,intentBody,
+                        messageBody:reply.imageBody,hasMedia:true,mediaProcessingFailed:false,unsupportedMedia:false});
+                    if (imageAutomatic) {
+                        if (!(await isLatestInboundMessage(conversation.id,storageMessageId))) return;
+                        await sendTrackedSupportText({conversationId:conversation.id,sessionName:input.sessionName,chatId:input.chatId,
+                            text:imageAutomatic.text,dedupeKey:replyKey,model:reply.model,inputTokens:reply.inputTokens,outputTokens:reply.outputTokens});
+                        return;
+                    }
+                }
 
                 if (reply.skipReply) {
                     console.info("[SUPPORT_WHATSAPP] ai_loop_no_reply", {

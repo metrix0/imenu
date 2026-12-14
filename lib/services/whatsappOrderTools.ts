@@ -1,3 +1,4 @@
+import { structuredAddress } from "./checkoutCustomer";
 import { randomInt, randomUUID } from "node:crypto";
 import type { Tool } from "openai/resources/responses/responses";
 import { POST as createOrder } from "@/app/api/orders/route";
@@ -9,7 +10,7 @@ import { parsePizzaSettings, isPizzaItem, PizzaPricingError } from "@/lib/pizza/
 import { PromotionPricingError } from "@/lib/promotions/orderPricing";
 import { isUuid } from "@/lib/promotions/automatic";
 import {
-    bindWhatsAppOrder, readWhatsAppOrderDraft, saveWhatsAppOrderDraft, WhatsAppOrderError,
+    bindWhatsAppOrder, readWhatsAppOrderDraft, saveWhatsAppOrderDraft, WhatsAppOrderError, WHATSAPP_DRAFT_TTL,
     type DraftAddress, type DraftLine, type WhatsAppOrderChat, type WhatsAppOrderDraft,
 } from "./whatsappOrderDraft";
 import {
@@ -43,6 +44,12 @@ export const WHATSAPP_ORDER_TOOLS = [
         },
         observation: { type: "string" },
     }),
+    tool("order_set_pending_items", "Guarda os produtos solicitados ainda não registrados e as escolhas pendentes. Retire um item desta lista apenas após registro confirmado ou desistência explícita.", {
+        pending: { type: "array", maxItems: 12, items: { type: "object", properties: {
+            request: { type: "string" }, missing: { type: "string" },
+        }, required: ["request", "missing"], additionalProperties: false } },
+    }),
+    tool("order_previous_address", "Consulta o endereço anterior do próprio cliente no banco deste restaurante. Ofereça o endereço para confirmação antes de usar; só consulte durante um pedido para entrega."),
     tool("order_remove_item", "Remove uma linha da sacola solicitada pelo cliente.", { line_id: { type: "string" } }),
     tool("order_discard_cart", "Descarta toda a sacola quando o cliente pedir explicitamente."),
     tool("order_checkout_options", "Mostra formas de pagamento e opções de entrega ou retirada habilitadas."),
@@ -63,7 +70,9 @@ type ToolResult = { output: unknown } | { reply: string };
 const ORDER_INSTRUCTIONS = [
     "Você pode montar a sacola e guiar o cliente até a confirmação neste chat. Para ver o cardápio visual, use menu_link.",
     "Se o cliente quer pedir e ainda não citou produtos, pergunte o que deseja. Para pedir, encontre IDs com search_menu e descubra complementos com order_options. Pergunte por produto, quantidade, sabores e complementos obrigatórios se houver dúvida. Nunca escolha substituições ou adicionais por conta própria.",
+    "Use order_set_pending_items para guardar todos os produtos ainda não registrados e suas escolhas pendentes. Não avance para fechamento enquanto houver escolha de produto pendente. Nunca afirme que adicionou ou anotou na sacola sem sucesso de order_set_item. A sacola atual é a fonte de verdade; evite duplicar itens já registrados.",
     "Registre nome, entrega ou retirada, endereço se for entrega, agora ou agendado e a forma de pagamento escolhida. Consulte order_checkout_options para listar só modalidades disponíveis. Use o CEP informado pelo cliente para preencher o endereço.",
+    "Quando o cliente escolher entrega, consulte order_previous_address se ainda não houver endereço. Ofereça usar o endereço anterior e peça confirmação; só registre com order_set_details após o cliente confirmar. Não reutilize automaticamente. Se faltar informação, peça somente os campos necessários. Se o cliente não conseguir fornecer dados ou se frustrar com repetição, ofereça atendente.",
     "As ferramentas validam preços, estoque, complementos, mínimo, endereço, taxa, horário e pagamento. Quando a sacola estiver completa, chame order_review. Somente o código de confirmação do resumo, enviado pelo próprio cliente, autoriza o envio. Nunca afirme que criou um pedido sem resultado do sistema.",
     "Mesmo que a pessoa diga sim, aceitar ou confirmar, não presuma que o pedido foi enviado. Mostre um resumo oficial se ainda não foi enviado. Se já foi enviado, peça que a pessoa responda exatamente com o comando do resumo.",
     "Em caso de dúvida sobre Pix, chame order_receipt para o último pedido deste chat ou order_status para o acompanhamento. Nunca confirme pagamento com base em foto ou texto do cliente.",
@@ -76,7 +85,7 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
     const activeDraft = () => state.draft?.receipt ? null : state.draft;
     async function update(draft: Omit<WhatsAppOrderDraft, "revision" | "expiresAt"> | null) {
         const saved = demo
-            ? draft && { ...draft, revision: randomUUID(), expiresAt: Date.now() + 30 * 60_000 }
+            ? draft && { ...draft, revision: randomUUID(), expiresAt: Date.now() + WHATSAPP_DRAFT_TTL }
             : await saveWhatsAppOrderDraft(context, state.revision, draft);
         if (demo) demo.draft = saved;
         state = { revision: saved?.revision ?? null, draft: saved };
@@ -102,6 +111,7 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
     }
 
     async function review(draft: WhatsAppOrderDraft, current?: Awaited<ReturnType<typeof currentQuote>>) {
+        if (draft.pendingItems?.length) throw new WhatsAppOrderError("Ainda há produtos ou escolhas pendentes na sacola. Confirme esses itens antes de finalizar.");
         const { quote } = current ?? await currentQuote(draft);
         const code = String(randomInt(100000, 1000000));
         await update({ ...draft, quote: { code, hash: quote.hash } });
@@ -207,8 +217,32 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                     };
                     const [store, products] = await Promise.all([restaurant(), catalog(item_ids)]);
                     const priced = priceWhatsAppLine(line, products, store.pizza_settings, draft?.schedule ? new Date(draft.schedule) : new Date());
+                    // Retain readable cart context across turns; pricing always uses current catalog IDs.
+                    line.displayName = priced.name;
+                    line.optionNames = (priced.selectedSubitems ?? []).map(option => option.subitemName);
                     await update({ ...draft, items: line_id ? items.map(item => item.id === line_id ? line : item) : [...items, line], quote: undefined });
                     return { output: { draft: draftForModel(), line: priced } };
+                }
+                case "order_set_pending_items": {
+                    if (!Array.isArray(args.pending) || args.pending.length > MAX_LINES) throw new WhatsAppOrderError("Confira os produtos pendentes.");
+                    const pendingItems = args.pending.map(item => ({
+                        request: cleanText(item?.request, 240), missing: cleanText(item?.missing, 240),
+                    })).filter(item => item.request);
+                    await update({ ...draft, items: draft?.items ?? [], pendingItems, quote: undefined });
+                    return { output: { draft: draftForModel() } };
+                }
+                case "order_previous_address": {
+                    if (demo || !context.phone || draft?.destination !== "entrega") return { output: { address: null } };
+                    const { rows: [previous] } = await query<{ address: unknown; last_delivery: string | null }>(
+                        `SELECT (SELECT address FROM customers WHERE restaurant_id=$1 AND phone=$2
+                                    AND address IS NOT NULL AND address <> '{}'::jsonb ORDER BY updated_at DESC NULLS LAST LIMIT 1) AS address,
+                                 (SELECT customer_address FROM orders WHERE restaurant_id=$1 AND public.crm_phone(customer_phone)=$2
+                                    AND is_delivery='entrega' AND status='done' AND NULLIF(BTRIM(customer_address),'') IS NOT NULL
+                                    ORDER BY created_at DESC LIMIT 1) AS last_delivery`,
+                        [context.restaurantId, context.phone],
+                    );
+                    return { output: { address: structuredAddress(previous?.address), last_delivery: previous?.last_delivery ?? null,
+                        instruction: "Confirme com o cliente antes de registrar; nunca presuma que ainda é o endereço atual." } };
                 }
                 case "order_remove_item": {
                     if (!draft?.items.some(item => item.id === args.line_id)) throw new WhatsAppOrderError("Esse produto não está na sacola.");

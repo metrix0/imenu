@@ -1072,7 +1072,8 @@ export async function POST(request: Request) {
                                     coupon_discount_cents,
                                     table_id,
                                     table_name_snapshot,
-                                    applied_promotion
+                                    applied_promotion,
+                                    whatsapp_chat_id
                                 )
                                 VALUES (
                                     $1,
@@ -1093,7 +1094,8 @@ export async function POST(request: Request) {
                                     $16,
                                     $17,
                                     $18,
-                                    $19::jsonb
+                                    $19::jsonb,
+                                    $20
                                 )
                                 RETURNING id
                             `,
@@ -1129,6 +1131,7 @@ export async function POST(request: Request) {
                                 validatedTable?.id ?? null,
                                 validatedTable?.name ?? null,
                                 appliedPromotion ? JSON.stringify(appliedPromotion) : null,
+                                whatsapp?.chatId ?? null,
                             ]
                         );
 

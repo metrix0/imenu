@@ -1,5 +1,7 @@
 "use client";
 
+import OrderWhatsAppBadge from "./OrderWhatsAppBadge";
+
 import type { PhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faChair, faEye, faPenToSquare, faTrash, faStore, faBagShopping, faPersonBiking } from "@fortawesome/free-solid-svg-icons";
@@ -16,6 +18,7 @@ export type Order = {
     payment_method: PhysicalPaymentMethod | "cartao" | "pix" | "ifood" | null;
     id: string;
     display_id: number;
+    whatsapp_chat_id?: string | null;
     created_at: string;
     customer_name: string;
     customer_address?: string | null;
@@ -29,6 +32,7 @@ interface OrdersTableProps {
     orders: Order[];
     isLoading: boolean;
     onViewOrder?: (order: Order) => void;
+    onViewConversation?: (orderId: string) => void;
     onEditOrder?: (order: Order) => void;
     showFiscalActions?: (order: Order) => boolean;
     reserveFiscalSpace?: boolean;
@@ -40,7 +44,7 @@ interface OrdersTableProps {
     onDeleteOrder?: (order: Order) => void;
 }
 
-export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrder, onDeleteOrder, showFiscalActions, reserveFiscalSpace, fiscalIds, fiscalPlus, restaurantId, onPaid, onViewFiscal }: OrdersTableProps) {
+export default function OrdersTable({ orders, isLoading, onViewOrder, onViewConversation, onEditOrder, onDeleteOrder, showFiscalActions, reserveFiscalSpace, fiscalIds, fiscalPlus, restaurantId, onPaid, onViewFiscal }: OrdersTableProps) {
 
     const fmtMoney = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     const fmtDate = (dateStr: string) => new Date(dateStr).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -130,6 +134,7 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
                                             <span className="font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                                 #{order.display_id || order.id.slice(0, 4)}
                                             </span>
+                                            {order.whatsapp_chat_id && onViewConversation && <OrderWhatsAppBadge onClick={() => onViewConversation(order.id)} />}
                                             {statusBadge(order)}
                                         </div>
                                         <div className="mt-1 flex min-w-0 items-center gap-2">
@@ -164,7 +169,10 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
             <div className="hidden md:block">
                 <DataTable rows={orders} rowKey={order => order.id} loading={isLoading} onRowClick={onViewOrder}
                     emptyMessage="Nenhum pedido encontrado com estes filtros." columns={[
-                        { key: "number", label: "Pedido", render: order => <span className="font-semibold panel-weight-medium">#{order.display_id || order.id.slice(0, 4)}</span> },
+                        { key: "number", label: "Pedido", render: order => <span className="inline-flex items-center gap-1.5 font-semibold panel-weight-medium">
+                            #{order.display_id || order.id.slice(0, 4)}
+                            {order.whatsapp_chat_id && onViewConversation && <OrderWhatsAppBadge onClick={() => onViewConversation(order.id)} />}
+                        </span> },
                         { key: "customer", label: "Cliente", render: order => <div className="max-w-xs"><div className="font-medium">{order.customer_name}</div>{order.customer_address && <div className="mt-1 truncate text-xs panel-type-xs text-gray-500 panel-text-secondary" title={order.customer_address}>{order.customer_address}</div>}</div> },
                         { key: "type", label: "Tipo", render: order => <span className="inline-flex items-center gap-1 whitespace-nowrap text-gray-500 panel-text-secondary">{order.is_delivery === "balcao" ? <><PanelIcon icon={iconVariants(LucideStore, faStore)} />Balcão</> : order.is_delivery === "retirada" ? <><PanelIcon icon={iconVariants(LucideShoppingBag, faBagShopping)} />Retirada</> : order.is_delivery === "mesa" ? <><PanelIcon icon={iconVariants(LucideArmchair, faChair)} />{order.table_name_snapshot || "Mesa"}</> : order.is_delivery === "entrega" ? <><PanelIcon icon={iconVariants(LucideBike, faPersonBiking)} />Entrega</> : "—"}</span> },
                         { key: "date", label: "Data", render: order => <span className="whitespace-nowrap text-gray-500 panel-text-secondary">{fmtDate(order.created_at)}</span> },

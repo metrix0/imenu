@@ -2,8 +2,10 @@ import { EventEmitter } from "node:events";
 import * as https from "node:https";
 import { query, withTransaction } from "@/lib/database/sql";
 import { getMercadoPagoPixPayment } from "@/lib/payments/mercadoPagoPix";
+import { alarmUnnotifiedPayoutFailures, notifyPayoutProblem } from "@/lib/services/payoutNotifications";
 import { PAYOUT_RETRY_CONFIRMATION_REQUIRED } from "@/lib/services/payoutAutomation";
 import { createPayoutPlan, getPayoutDashboardOverview, isAsaasTransferSafeToRetry, markPayoutPaidManually, reconcileProcessingPayouts, retryFailedPayout, sendPayouts, withPayoutReservation } from "./payouts";
+jest.mock("@/lib/services/payoutNotifications", () => ({ notifyPayoutProblem: jest.fn(), alarmUnnotifiedPayoutFailures: jest.fn(), notifyUpcomingPayoutPixProblem: jest.fn() }));
 jest.mock("node:https", () => ({ request: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
 jest.mock("@/lib/payments/mercadoPagoPix", () => ({ getMercadoPagoPixPayment: jest.fn() }));
@@ -152,7 +154,7 @@ it("reconciles automation runs without looking for old failures to re-alert", as
         await reconcileProcessingPayouts();
 
         expect(query).toHaveBeenCalledTimes(2);
-        expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining("WHERE status = 'processing'"));
+        expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining("WHERE p.status = 'processing'"));
         expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("UPDATE public.payout_automation_runs"));
     } finally {
         if (originalKey === undefined) delete process.env.ASAAS_API_KEY;
@@ -458,5 +460,219 @@ describe("atomic payout reservation", () => {
             if (originalKey === undefined) delete process.env.ASAAS_API_KEY;
             else process.env.ASAAS_API_KEY = originalKey;
         }
+    });
+});
+
+
+describe("single automatic retry of a confirmed Asaas payout failure", () => {
+    const initialReference = "imenu-payout-payout-id-initial";
+    const retryReference = "imenu-payout-payout-id-automatic-retry";
+    const originalKey = process.env.ASAAS_API_KEY;
+    type Transfer = { id: string; status: string; externalReference: string; failReason?: string };
+    let attempt: string;
+    let state: string;
+    let transferId: string | null;
+    let history: Transfer[];
+    let directStatus: string;
+    let retryStatus: string;
+    let postCount: number;
+    let events: string[];
+    let listingComplete: boolean;
+    let retryHttpStatus: number;
+    let initialHttpStatus: number;
+    let initialPostCount: number;
+    let old: Transfer;
+    const payout = {
+        id: "payout-id", restaurant_id: "r", restaurant_name: "R", amount_cents: 9900,
+        created_at: "2026-12-14T13:00:00Z", gross_cents: 10000, payzu_fee_cents: 60,
+        order_count: 2, pix_address_key: "pix@example.com", payment_info: "pix@example.com",
+        payment_info_type: "EMAIL", has_later_payout: false,
+    };
+    const row = {
+        restaurant_id: "r", restaurant_name: "R", payment_info: "pix@example.com", payment_info_type: "EMAIL",
+        gross_cents: 10000, pix_order_count: 2, payments: [
+            { id: "first", payment_ref: "123", total_cents: 5000 },
+            { id: "second", payment_ref: "456", total_cents: 5000 },
+        ],
+    };
+
+    beforeEach(() => {
+        process.env.ASAAS_API_KEY = "test-key";
+        attempt = "initial"; state = "processing"; transferId = "old-transfer";
+        old = { id: "old-transfer", status: "FAILED", externalReference: initialReference, failReason: "Falha ao processar a transferência." };
+        history = [old]; directStatus = "FAILED"; retryStatus = "DONE"; retryHttpStatus = 200;
+        postCount = 0; initialPostCount = 0; initialHttpStatus = 200; events = []; listingComplete = true;
+        (notifyPayoutProblem as jest.Mock).mockImplementation(async () => { events.push("notice"); });
+        (alarmUnnotifiedPayoutFailures as jest.Mock).mockImplementation(async () => { events.push("alarm-check"); });
+        (query as jest.Mock).mockImplementation(async (sql: string, params: unknown[] = []) => {
+            if (sql.includes("FROM public.payouts p LEFT JOIN")) {
+                return { rows: state === "processing" ? [{ ...payout, asaas_attempt: attempt, asaas_transfer_id: transferId }] : [] };
+            }
+            if (sql.includes("SELECT p.created_at, p.gross_cents")) {
+                return { rows: state === "processing" && attempt === "initial" ? [payout] : [] };
+            }
+            if (sql.includes("jsonb_agg")) return { rows: [row] };
+            if (sql.includes("SET asaas_attempt = 'automatic-retry'")) {
+                if (state !== "processing" || attempt !== "initial" || transferId !== params[1]) return { rows: [] };
+                attempt = "automatic-retry"; transferId = null; events.push("claim");
+                return { rows: [{ id: payout.id }] };
+            }
+            if (sql.includes("SET status = $4")) {
+                if (state !== "processing" || attempt !== params[2]) return { rows: [] };
+                state = String(params[3]); transferId = params[1] as string | null;
+                return { rows: [{ id: payout.id }] };
+            }
+            if (sql.includes("SET status = 'paid'") && state === "processing" && attempt === params[2]) {
+                state = "paid"; transferId = String(params[1]);
+            }
+            if (sql.includes("SET asaas_transfer_id = $2") && state === "processing" && attempt === params[2]) {
+                transferId = String(params[1]);
+            }
+            return { rows: [] };
+        });
+        (https.request as jest.Mock).mockImplementation((url: URL, options: { method: string }, callback) => {
+            const request = new EventEmitter() as EventEmitter & { write: jest.Mock; end: () => void };
+            request.write = jest.fn();
+            request.end = () => {
+                let statusCode = 200;
+                let data: unknown;
+                if (options.method === "POST") {
+                    const body = JSON.parse(request.write.mock.calls[0][0]);
+                    expect(body.value).toBe(99);
+                    expect(body.pixAddressKey).toBe("pix@example.com");
+                    if (body.externalReference === initialReference) {
+                        initialPostCount++; events.push("initial");
+                        statusCode = initialHttpStatus;
+                        if (statusCode === 200) { history.push(old); data = old; }
+                    } else {
+                        expect(body.externalReference).toBe(retryReference);
+                        postCount++; events.push("retry");
+                        statusCode = retryHttpStatus;
+                        if (statusCode === 200) {
+                            const transfer = { id: "retry-transfer", status: retryStatus, externalReference: retryReference, failReason: "Falha no processamento." };
+                            history.push(transfer); data = transfer;
+                        }
+                    }
+                    if (statusCode !== 200) data = { errors: [{ description: "Ocorreu um erro desconhecido. Por favor, tente novamente." }] };
+                } else if (url.pathname.endsWith("/finance/balance")) data = { balance: 1000 };
+                else if (url.pathname.endsWith("/transfers/old-transfer")) data = { ...old, status: directStatus };
+                else if (url.pathname.endsWith("/transfers")) data = { data: history, hasMore: !listingComplete };
+                else throw new Error("Unexpected request " + url.pathname);
+                const response = Object.assign(new EventEmitter(), { statusCode });
+                callback(response);
+                response.emit("data", JSON.stringify(data));
+                response.emit("end");
+            };
+            return request;
+        });
+    });
+
+    afterAll(() => {
+        if (originalKey === undefined) delete process.env.ASAAS_API_KEY;
+        else process.env.ASAAS_API_KEY = originalKey;
+    });
+
+    function prepareNewPayout() {
+        state = "unreserved"; transferId = null; history = [];
+        (withTransaction as jest.Mock).mockImplementation(async cb => cb({ query: async (sql: string) => {
+            if (sql.includes("FOR UPDATE")) return { rows: [{ id: "r" }] };
+            if (sql.includes("jsonb_agg")) return { rows: [row] };
+            if (sql.includes("INSERT INTO public.payouts")) {
+                expect(sql).toContain("'initial'");
+                state = "processing"; attempt = "initial";
+                return { rows: [{ id: payout.id }] };
+            }
+            throw Error("Unexpected reservation query");
+        } }));
+    }
+
+    it("immediately retries a confirmed initial failure without sending a notice", async () => {
+        prepareNewPayout();
+        const result = await sendPayouts({ cutoffAt: new Date(payout.created_at), discountPercent: 1, adjustToOnePercent: true });
+        expect(result.paidCount).toBe(1);
+        expect(initialPostCount).toBe(1);
+        expect(postCount).toBe(1);
+        expect(events).toEqual(["initial", "claim", "retry"]);
+    });
+
+    it("holds an unknown initial HTTP failure until a terminal transfer is found", async () => {
+        prepareNewPayout();
+        initialHttpStatus = 500;
+        const result = await sendPayouts({ cutoffAt: new Date(payout.created_at), discountPercent: 1, adjustToOnePercent: true });
+        await reconcileProcessingPayouts();
+        expect(result.processingCount).toBe(1);
+        expect(initialPostCount).toBe(1);
+        expect(postCount).toBe(0);
+        expect(events).toEqual(["initial"]);
+        history.push(old);
+        await reconcileProcessingPayouts();
+        expect(state).toBe("paid");
+        expect(postCount).toBe(1);
+        expect(events).toEqual(["initial", "claim", "retry"]);
+    });
+
+    it("retries once and does not send a failure notice when the retry succeeds", async () => {
+        await reconcileProcessingPayouts();
+        await reconcileProcessingPayouts();
+        expect(state).toBe("paid");
+        expect(postCount).toBe(1);
+        expect(events).toEqual(["claim", "retry"]);
+        expect(notifyPayoutProblem).not.toHaveBeenCalled();
+    });
+
+    it("sends the existing notice and checks the alarm only after the second definitive failure", async () => {
+        retryStatus = "FAILED";
+        await reconcileProcessingPayouts();
+        await reconcileProcessingPayouts();
+        expect(state).toBe("cancelled");
+        expect(postCount).toBe(1);
+        expect(events).toEqual(["claim", "retry", "notice", "alarm-check"]);
+        expect(notifyPayoutProblem).toHaveBeenCalledWith("r", "failed");
+        expect(alarmUnnotifiedPayoutFailures).toHaveBeenCalledWith([payout.id]);
+    });
+
+    it("does not retry PIX-key/type failures", async () => {
+        old.failReason = "Chave PIX inválida.";
+        await reconcileProcessingPayouts();
+        expect(postCount).toBe(0);
+        expect(state).toBe("cancelled");
+        expect(events).toEqual(["notice", "alarm-check"]);
+    });
+
+    it.each(["DONE", "PENDING", "BANK_PROCESSING"])("does not retry when direct confirmation is %s", async status => {
+        directStatus = status;
+        await reconcileProcessingPayouts();
+        expect(postCount).toBe(0);
+        expect(state).toBe("processing");
+        expect(events).toEqual([]);
+    });
+
+    it("does not retry when the transfer history is incomplete", async () => {
+        listingComplete = false;
+        await reconcileProcessingPayouts();
+        expect(postCount).toBe(0);
+        expect(state).toBe("processing");
+        expect(events).toEqual([]);
+    });
+
+    it("claims only one retry even when reconciliation runs concurrently", async () => {
+        await Promise.all([reconcileProcessingPayouts(), reconcileProcessingPayouts()]);
+        expect(postCount).toBe(1);
+        expect(state).toBe("paid");
+        expect(events).toEqual(["claim", "retry"]);
+    });
+
+    it("never mistakes the initial failure for an inconclusive retry", async () => {
+        retryHttpStatus = 500;
+        await reconcileProcessingPayouts();
+        await reconcileProcessingPayouts();
+        expect(postCount).toBe(1);
+        expect(state).toBe("processing");
+        expect(events).toEqual(["claim", "retry"]);
+        history.push({ id: "retry-transfer", status: "FAILED", externalReference: retryReference });
+        await reconcileProcessingPayouts();
+        expect(state).toBe("cancelled");
+        expect(postCount).toBe(1);
+        expect(events).toEqual(["claim", "retry", "notice", "alarm-check"]);
     });
 });

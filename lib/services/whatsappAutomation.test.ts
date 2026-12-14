@@ -1,3 +1,4 @@
+import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query, withAdvisoryLock, withTransaction } from "@/lib/database/sql";
 import { getWhatsAppAiReply } from "@/lib/services/whatsappAi";
 import { getCrmReply } from "@/lib/services/crmAutomations";
@@ -6,6 +7,8 @@ import { DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, getWhatsAppBotSettings } from "@/li
 import { sendOwnerPush } from "@/lib/push/server";
 import { isRecentWahaMessage, processIncomingWhatsAppMessage, simulateWhatsAppBotMessage, type WhatsAppDemoState } from "./whatsappAutomation";
 
+jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
+jest.mock("@/lib/services/whatsappConversationEngine", () => ({ ...jest.requireActual("@/lib/services/whatsappConversationEngine"), waitForWhatsAppReplyWindow: jest.fn().mockResolvedValue(undefined) }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withAdvisoryLock: jest.fn(), withTransaction: jest.fn() }));
 jest.mock("@/lib/services/whatsappAi", () => ({ getWhatsAppAiReply: jest.fn() }));
 jest.mock("@/lib/services/crmAutomations", () => ({ getCrmReply: jest.fn() }));
@@ -20,10 +23,11 @@ jest.mock("@/lib/services/whatsappMessageTemplates", () => {
         buildRestaurantTemplateVariables: jest.fn().mockReturnValue({ NOME_DO_RESTAURANTE: "Loja", LINK_DO_CARDAPIO: "https://example.com/loja" }) };
 });
 const input = { restaurantId: "restaurant", sessionName: "session", chatId: "chat", messageId: "message", body: "Qual sabor você recomenda?", hasMedia: false };
-let welcome: boolean, mode: string, aiEnabled: boolean;
+let welcome: boolean, mode: string, aiEnabled: boolean, latest: string;
 beforeEach(() => {
     jest.clearAllMocks();
-    welcome = false; mode = "bot"; aiEnabled = true;
+    welcome = false; mode = "bot"; aiEnabled = true; latest = "message";
+    (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(true);
     (getWhatsAppBotSettings as jest.Mock).mockImplementation(async () => ({
         templates: DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, aiEnabled,
     }));
@@ -38,24 +42,21 @@ beforeEach(() => {
     (stopWahaTyping as jest.Mock).mockResolvedValue(undefined);
     (query as jest.Mock).mockImplementation(async (sql: string) => {
         const conversation = { mode, human_until: null, last_inbound_at: new Date().toISOString(), customer_name: "Ana" };
+        if (sql.startsWith("SELECT provider_message_id FROM whatsapp_messages")) return { rows: [{ provider_message_id: latest }] };
         if (sql.includes("SELECT mode")) return { rows: welcome ? [] : [conversation], rowCount: 1 };
         if (sql.includes("INSERT INTO whatsapp_conversations")) return { rows: [conversation], rowCount: 1 };
         return { rows: [], rowCount: 1 };
     });
 });
-test.each(["menu", "cardapio", "onde esta meu pedido", "entrega", "pagamento", "atendente"])("keeps deterministic '%s' ahead of AI", async (body) => {
+test.each(["menu", "cardapio", "onde esta meu pedido", "entrega", "pagamento", "atendente"])("lets AI interpret '%s' before keyword routing", async (body) => {
     await processIncomingWhatsAppMessage({ ...input, body });
-    expect(getWhatsAppAiReply).not.toHaveBeenCalled();
+    expect(getWhatsAppAiReply).toHaveBeenCalledTimes(1);
 });
-test("keeps welcome, media, CRM and human/storm suppression ahead of AI", async () => {
-    welcome = true;
-    await processIncomingWhatsAppMessage({ ...input, body: "Oi" });
-    welcome = false;
-    await processIncomingWhatsAppMessage({ ...input, body: "", hasMedia: true });
+test("keeps CRM and human/storm suppression ahead of AI", async () => {
     for (mode of ["human", "storm"]) await processIncomingWhatsAppMessage(input);
     mode = "bot";
     (getCrmReply as jest.Mock).mockResolvedValue({ text: "Oferta", rows: [] });
-    await processIncomingWhatsAppMessage(input);
+    await processIncomingWhatsAppMessage({ ...input, body: "Quero a promoção" });
     expect(getWhatsAppAiReply).not.toHaveBeenCalled();
 });
 test("replaces only the unrecognized-message reply and keeps typing", async () => {
@@ -75,12 +76,17 @@ test.each(["menu_link", "order_status", "delivery", "payment", "handoff"])("exec
     else expect(text).toContain(DEFAULT_WHATSAPP_MESSAGE_TEMPLATES[flow as "menu_link" | "delivery" | "payment" | "handoff"].split("{{")[0]);
     if (flow === "handoff") expect(sendOwnerPush).toHaveBeenCalled();
 });
-test.each([false, true])("retains the original fallback when the AI is enabled=%s and there is no AI reply", async (enabled) => {
+test.each([false, true])("only non-AI chats retain deterministic fallback (AI=%s)", async (enabled) => {
     aiEnabled = enabled;
     await processIncomingWhatsAppMessage(input);
     expect(getWhatsAppAiReply).toHaveBeenCalledTimes(enabled ? 1 : 0);
-    expect(sendWahaText).toHaveBeenCalledWith("session", "chat", "Não entendi essa mensagem.");
-    expect(sendWahaList).toHaveBeenCalled();
+    if (enabled) {
+        expect(sendWahaText).not.toHaveBeenCalled();
+        expect(sendWahaList).not.toHaveBeenCalled();
+    } else {
+        expect(sendWahaText).toHaveBeenCalledWith("session", "chat", "Não entendi essa mensagem.");
+        expect(sendWahaList).toHaveBeenCalled();
+    }
 });
 test.each([
     [true, "Quero dois hambúrgueres", "welcome"],
@@ -102,7 +108,7 @@ test.each([
     welcome = newChat;
     (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ text: "Qual tamanho?" });
     await processIncomingWhatsAppMessage({ ...input, body });
-    expect(getWhatsAppAiReply).toHaveBeenCalledWith(expect.objectContaining({ body, orderingOnly: true }));
+    expect(getWhatsAppAiReply).toHaveBeenCalledWith(expect.objectContaining({ body }));
     expect(sendWahaText).toHaveBeenCalledWith("session", "chat", "Qual tamanho?");
 });
 test("does not answer if the owner takes over during inference", async () => {
@@ -122,7 +128,8 @@ test("ignores historical WAHA messages delivered after reconnection", () => {
     expect(isRecentWahaMessage(undefined, now)).toBe(false);
 });
 
-test("serializes concurrent messages from the same WhatsApp chat", async () => {
+test("serializes concurrent messages from the same non-AI WhatsApp chat", async () => {
+    aiEnabled = false;
     const tails = new Map<string, Promise<unknown>>();
     (withAdvisoryLock as jest.Mock).mockImplementation((key: string, fn: () => Promise<unknown>) => {
         const previous = tails.get(key) ?? Promise.resolve();
@@ -148,6 +155,7 @@ test("serializes concurrent messages from the same WhatsApp chat", async () => {
 });
 
 test("does not start WhatsApp automation while paused", async () => {
+    aiEnabled = false;
     (query as jest.Mock).mockResolvedValueOnce({ rows: [{ id: "restaurant" }], rowCount: 1 });
     await processIncomingWhatsAppMessage(input);
     expect(resolveWahaChatPhone).not.toHaveBeenCalled();
@@ -194,6 +202,7 @@ test("test chat uses shared templates and AI without WAHA, CRM or owner notifica
     const ai = await simulateWhatsAppBotMessage("restaurant", "Vocês vendem pizza?", true, state);
     expect(ai.messages[0].text).toBe("Temos pizza!");
     expect(getWhatsAppAiReply).toHaveBeenCalledWith(expect.objectContaining({ demo: expect.objectContaining({ history: expect.any(Array) }) }));
+    (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ flow: "handoff" });
     expect((await simulateWhatsAppBotMessage("restaurant", "atendente", true, state)).handedOff).toBe(true);
     expect((await simulateWhatsAppBotMessage("restaurant", "Oi", true, state)).messages).toEqual([]);
     expect(sendWahaText).not.toHaveBeenCalled();
@@ -202,4 +211,42 @@ test("test chat uses shared templates and AI without WAHA, CRM or owner notifica
     expect(sendOwnerPush).not.toHaveBeenCalled();
     expect(getCrmReply).not.toHaveBeenCalled();
     expect(query).not.toHaveBeenCalled();
+});
+
+test("coalesces two inbound messages and never answers the older one", async () => {
+    latest = "second";
+    (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ text: "Resposta única" });
+    await Promise.all([
+        processIncomingWhatsAppMessage({ ...input, messageId: "first", body: "Quero pizza" }),
+        processIncomingWhatsAppMessage({ ...input, messageId: "second", body: "De calabresa" }),
+    ]);
+    expect(getWhatsAppAiReply).toHaveBeenCalledTimes(1);
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
+});
+test("drops a response when another message arrives during inference", async () => {
+    (getWhatsAppAiReply as jest.Mock).mockImplementation(async () => {
+        latest = "newer";
+        return { text: "Resposta antiga" };
+    });
+    await processIncomingWhatsAppMessage(input);
+    expect(sendWahaText).not.toHaveBeenCalled();
+});
+
+test("recent marketing does not intercept a real AI customer question", async () => {
+    (getCrmReply as jest.Mock).mockResolvedValue({ text: "Oferta", rows: [] });
+    (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ text: "Temos pizza!" });
+    await processIncomingWhatsAppMessage(input);
+    expect(getCrmReply).not.toHaveBeenCalled();
+    expect(sendWahaText).toHaveBeenCalledWith("session", "chat", "Temos pizza!");
+});
+test.each([
+    "Verificando os detalhes do seu pedido...",
+    "Verificando detalhes do seu pedido...",
+    "Verificando o status do seu pedido...",
+    "Olá! Clique aqui para começar seu atendimento. https://example.com",
+    "Desculpe, não entendi. Para começar seu atendimento, clique: https://example.com",
+])("ignores automated loop input before generating: %s", async body => {
+    await processIncomingWhatsAppMessage({ ...input, body });
+    expect(getWhatsAppAiReply).not.toHaveBeenCalled();
+    expect(sendWahaText).not.toHaveBeenCalled();
 });

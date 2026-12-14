@@ -30,7 +30,7 @@ const content = {
         title: "Conheça melhor seus clientes",
         description: "Acompanhe o histórico de compras, identifique clientes frequentes e descubra seus hábitos de consumo e produtos favoritos.",
         href: "/painel/clientes",
-        action: "Abrir Clientes",
+        action: "Abrir Conversas",
     },
     marketing: {
         icon: LucideMegaphone,

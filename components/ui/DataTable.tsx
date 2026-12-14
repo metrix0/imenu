@@ -14,15 +14,16 @@ export function DataTableEmptyState({ message }: { message: ReactNode }) {
     </div>;
 }
 
-export type TableColumn<T> = { key: string; label: string; header?: ReactNode; render: (row: T) => ReactNode; className?: string; sortable?: boolean };
+export type TableColumn<T> = { key: string; label: string; header?: ReactNode; render: (row: T) => ReactNode; className?: string; sortable?: boolean; rowHeader?: boolean };
 
-export default function DataTable<T>({ columns, rows, rowKey, onRowClick, loading, emptyMessage = "Nenhum resultado encontrado.", sortKey, sortDirection = "desc", onSort }: {
+export default function DataTable<T>({ columns, rows, rowKey, rowVariant, onRowClick, loading, emptyMessage = "Nenhum resultado encontrado.", sortKey, sortDirection = "desc", onSort }: {
     columns: TableColumn<T>[]; rows: T[]; rowKey: (row: T) => string;
+    rowVariant?: (row: T) => "default" | "section";
     onRowClick?: (row: T) => void; loading?: boolean; emptyMessage?: ReactNode;
     sortKey?: string; sortDirection?: "asc" | "desc"; onSort?: (key: string) => void;
 }) {
     return <div data-ui="table" className="overflow-x-auto rounded-[10px] border panel-control-border border-[#e2e5e9] bg-white">
-        <table className="w-full text-left text-[13px] tabular-nums [&_tbody_tr:last-child_td]:border-b-0"><thead className="bg-[#f7f8fa] text-[#626973]"><tr>{columns.map(column => (
+        <table className="w-full text-left text-[13px] tabular-nums [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr:last-child_th]:border-b-0"><thead className="bg-[#f7f8fa] text-[#626973]"><tr>{columns.map(column => (
             <th key={column.key}
                 aria-sort={column.sortable && onSort && sortKey === column.key ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
                 className={`px-4 py-3.5 font-medium normal-case tracking-normal ${column.className ?? ""}`}>
@@ -44,9 +45,12 @@ export default function DataTable<T>({ columns, rows, rowKey, onRowClick, loadin
                         <DataTableEmptyState message={emptyMessage} />
                     </td>
                 </tr>
-                : rows.map(row => <tr key={rowKey(row)} tabIndex={onRowClick ? 0 : undefined} className={`transition-colors hover:bg-[#f7f8fa] ${onRowClick ? "cursor-pointer" : ""}`}
+                : rows.map(row => <tr key={rowKey(row)} tabIndex={onRowClick ? 0 : undefined} className={`transition-colors hover:bg-[#f7f8fa] ${rowVariant?.(row) === "section" ? "bg-[var(--panel-background)] font-medium" : ""} ${onRowClick ? "cursor-pointer" : ""}`}
                     onClick={() => onRowClick?.(row)} onKeyDown={event => { if (event.target === event.currentTarget && onRowClick && ["Enter", " "].includes(event.key)) { event.preventDefault(); onRowClick(row); } }}>
-                    {columns.map(column => <td key={column.key} data-label={column.label} className={`border-b border-[#e2e5e9] px-4 py-3.5 ${column.className ?? ""}`}>{column.render(row)}</td>)}
+                    {columns.map(column => {
+                        const Cell = column.rowHeader ? "th" : "td";
+                        return <Cell key={column.key} scope={column.rowHeader ? "row" : undefined} data-label={column.label} className={`border-b border-[#e2e5e9] px-4 py-3.5 ${column.rowHeader ? "text-left font-[inherit]" : ""} ${column.className ?? ""}`}>{column.render(row)}</Cell>;
+                    })}
                 </tr>)}</tbody>
         </table>
     </div>;

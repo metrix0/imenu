@@ -10,6 +10,7 @@ export type BadgeVariant =
     | "neutral"
     | "success"
     | "warning"
+    | "recommended"
     | "notRecommended"
     | "info"
     | "danger"
@@ -33,7 +34,8 @@ const variants: Record<BadgeVariant, string> = {
     neutral: "bg-gray-50 panel-bg-canvas !text-gray-600 ring-gray-200",
     success: "bg-green-50 !text-green-700 ring-green-200",
     warning: "bg-yellow-50 !text-yellow-700 ring-yellow-200",
-    notRecommended: "bg-yellow-50 !text-yellow-700 ring-yellow-200",
+    recommended: "bg-[#fff1ea] !text-[#c43700] ring-[#c43700]/25",
+    notRecommended: "bg-[#fff4d6] !text-[#946200] ring-[#946200]/25",
     info: "bg-blue-50 !text-blue-700 ring-blue-200",
     danger: "bg-red-50 !text-red-700 ring-red-200",
     orange: "bg-orange-50 !text-orange-800 ring-orange-200",
@@ -43,8 +45,8 @@ const variants: Record<BadgeVariant, string> = {
 
 const modes: Record<BadgeMode, string> = {
     default:
-        "inline-flex shrink-0 items-center gap-1 align-middle rounded-full px-2 py-1 !text-[11px] leading-none font-semibold panel-weight-medium",
-    pill: "inline-flex shrink-0 items-center justify-center gap-1 align-middle rounded-full min-h-[13px] px-1.5 py-0.5 !text-[9px] leading-none font-semibold panel-weight-medium tracking-wide",
+        "inline-flex shrink-0 items-center gap-1 align-middle rounded-full px-2 py-1 !text-[11px] leading-none font-medium panel-weight-medium",
+    pill: "inline-flex shrink-0 items-center justify-center gap-1 align-middle rounded-full min-h-[13px] px-1.5 py-0.5 !text-[9px] leading-none font-medium panel-weight-medium tracking-wide",
 };
 
 export default function Badge({

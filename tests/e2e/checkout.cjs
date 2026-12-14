@@ -643,8 +643,8 @@ async function landingPlanSpacing(browser) {
         for(const width of [1280,390]) {
             await page.setViewport({width,height:900});
             await page.goto(BASE+"/#planos",{waitUntil:"networkidle2"});
-            await page.waitForSelector("#planos article button");
-            const rects=await page.$$eval("#planos article",cards=>cards.map(card=>{
+            await page.waitForSelector('#planos [role="article"] button');
+            const rects=await page.$$eval('#planos [role="article"]',cards=>cards.map(card=>{
                 const button=card.querySelector("button");
                 const price=button?.previousElementSibling;
                 if(!button || !price) throw new Error("Expected a plan CTA immediately after its price");

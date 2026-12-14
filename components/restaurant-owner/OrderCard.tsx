@@ -1,5 +1,7 @@
 "use client";
 
+import OrderWhatsAppBadge from "@/components/restaurant-owner/pedidos/OrderWhatsAppBadge";
+
 import { staffAuthorization } from "@/lib/auth/staffAccessClient";
 import { supabase } from "@/lib/database/supabaseClient";
 import { cardAtDeliveryLabel, isCardAtDeliveryMethod, isPhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
@@ -64,6 +66,7 @@ export interface OrderData {
     status: OrderStatus;
     customer_name: string;
     customer_phone?: string;
+    whatsapp_chat_id?: string | null;
     customer_address?: string | null;
     delivery_cents: number;
     total_cents: number;
@@ -78,6 +81,8 @@ interface OrderCardProps {
     mobilePrintAction?: React.ReactNode;
     order: OrderData;
     onStatusChange: () => void; 
+    onViewConversation?: (orderId: string) => void;
+    onViewProfile?: (order: OrderData) => void;
     onViewOrder?: (order: OrderData) => void; // NOVA PROP
     deliveryOnly?: boolean;
     staffToken?: string;
@@ -129,7 +134,7 @@ function TimeInfo({ text, time, scheduled }: { text: string; time: string; sched
     );
 }
 
-export default function OrderCard({ order, onStatusChange, onViewOrder, deliveryOnly = false, staffToken, staffPlus, staffScheduling, onCourierError, mobilePrintAction }: OrderCardProps) {
+export default function OrderCard({ order, onStatusChange, onViewOrder, onViewConversation, onViewProfile, deliveryOnly = false, staffToken, staffPlus, staffScheduling, onCourierError, mobilePrintAction }: OrderCardProps) {
     const [loading, setLoading] = useState(false);
     const [currentTime, setCurrentTime] = useState(() => Date.now());
     const [allowFutureOrderScheduling, setAllowFutureOrderScheduling] = useState(false);
@@ -428,13 +433,16 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                     <OrderBadge status={cardStatus} readyOnSite={isReadyOnSite} />
                 </div>
                 <div className="panel-order-meta flex items-center gap-2">
-                    {!isTableOrder && (
-                        cashChangeObservation ? (
-                            <CashChangeInfo text={withCashChangeAmount(cashChangeObservation, order.total_cents)}>
-                                {paymentBadge}
-                            </CashChangeInfo>
-                        ) : paymentBadge
-                    )}
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        {!isTableOrder && (
+                            cashChangeObservation ? (
+                                <CashChangeInfo text={withCashChangeAmount(cashChangeObservation, order.total_cents)}>
+                                    {paymentBadge}
+                                </CashChangeInfo>
+                            ) : paymentBadge
+                        )}
+                        {order.whatsapp_chat_id && <OrderWhatsAppBadge sourceBadge onClick={onViewConversation ? () => onViewConversation(order.id) : undefined} />}
+                    </div>
                     {isScheduled ? (
                         <TimeInfo
                             text={scheduledTooltip}
@@ -451,10 +459,19 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                 </div>
 
                 <div className="panel-order-customer mt-2 flex w-full min-w-0 items-center gap-3 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary min-[1800px]:text-base">
-                    <span className="flex min-w-0 flex-1 items-center gap-1.5" title={order.customer_name}>
-                        <PanelIcon icon={iconVariants(LucideUser, faUser)} className="shrink-0 text-gray-400" />
-                        <span className="min-w-0 truncate">{order.customer_name}</span>
-                    </span>
+                    {onViewProfile && !staffToken ? (
+                        <button type="button" aria-label={`Abrir perfil de ${order.customer_name || "Cliente"}`}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent text-left text-inherit font-[inherit] hover:brightness-75 focus-visible:outline-2 focus-visible:outline-brand"
+                            onClick={() => onViewProfile(order)}>
+                            <PanelIcon icon={iconVariants(LucideUser, faUser)} className="shrink-0 text-gray-400" />
+                            <span className="min-w-0 truncate">{order.customer_name || "Cliente"}</span>
+                        </button>
+                    ) : (
+                        <span className="flex min-w-0 flex-1 items-center gap-1.5" title={order.customer_name}>
+                            <PanelIcon icon={iconVariants(LucideUser, faUser)} className="shrink-0 text-gray-400" />
+                            <span className="min-w-0 truncate">{order.customer_name}</span>
+                        </span>
+                    )}
                     {isTableOrder ? (
                         <span
                             className="flex shrink-0 items-center gap-1.5"

@@ -3,14 +3,7 @@
     --panel-brand: #f14400;
     --panel-action: #d93d00;
     --panel-action-hover: #c43700;
-    --panel-background: #f7f8fa;
-    --panel-surface: #fff;
-    --panel-card-canvas: #f5f5f5;
     --panel-card-inset: #f5f5f5;
-    --panel-soft: #f1f3f5;
-    --panel-border: #e2e5e9;
-    --panel-text: #1d1d1d;
-    --panel-muted: #626973;
     --panel-tint: #fff1ea;
     --panel-accent-text: #c43700;
     --panel-radius: 10px;
@@ -61,6 +54,18 @@
     padding-inline: 0;
     padding-top: 0;
     max-width: 100%;
+}
+
+.panel-essencial .panel-mobile-content[data-panel-path="/painel/conversas"] {
+    height: calc(100dvh - var(--panel-mobile-header-height, 0px));
+    min-height: 0;
+    padding: 0;
+    background: var(--panel-surface);
+}
+.panel-essencial .panel-mobile-content[data-panel-path="/painel/conversas"] > div {
+    height: 100%;
+    max-width: none;
+    margin-inline: 0;
 }
 
 .panel-essencial .panel-mobile-content[data-panel-path^="/painel/vendas-ia"] {

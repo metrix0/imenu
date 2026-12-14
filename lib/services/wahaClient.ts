@@ -696,6 +696,21 @@ export async function sendWahaText(
     );
 }
 
+export async function sendWahaAttachment(
+    sessionName: string, chatId: string, media: WahaDownloadedMedia, caption: string,
+): Promise<unknown> {
+    await assertWahaRecipientAllowed(sessionName, chatId);
+    return sendWahaMessage(sessionName, "/api/sendFile", {
+        method: "POST",
+        body: JSON.stringify({
+            session: sessionName,
+            chatId,
+            caption,
+            file: { mimetype: media.mimetype, filename: media.filename, data: media.data.toString("base64") },
+        }),
+    });
+}
+
 async function sendWahaListRequest(
     sessionName: string,
     chatId: string,

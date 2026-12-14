@@ -76,6 +76,10 @@ beforeEach(() => {
     (fetchAddressByCEP as jest.Mock).mockResolvedValue({ street: "Rua Um", neighborhood: "Centro", city: "Limeira", state: "SP" });
     (fetchCoordinates as jest.Mock).mockResolvedValue({ latitude: -22.56, longitude: -47.41 });
     (query as jest.Mock).mockImplementation(async (sql: string, args: any[]) => {
+        if (sql.includes("SELECT (SELECT address FROM customers")) {
+            expect(args).toEqual([context.restaurantId, context.phone]);
+            return { rows: [{ address: { rua: "Rua Um", numero: "123", cep: "13480000", bairro: "Centro", cidade: "Limeira", estado: "SP" }, last_delivery: "Rua Um, 123" }] };
+        }
         if (sql.includes("chat_count")) return { rows: [{ chat_count: 0, restaurant_count: 0 }] };
         if (sql.includes("SELECT c.order_draft")) {
             return { rows: mode === "bot" ? [{ order_draft: draft, enabled }] : [], rowCount: 1 };
@@ -281,4 +285,27 @@ it("confirma a sacola de teste sem gravar pedido, alterar estoque ou cobrar Pix"
     expect(writes).toEqual([]);
     expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
     expect((query as jest.Mock).mock.calls.some(([sql]) => /UPDATE whatsapp_conversations|INSERT INTO orders/.test(sql))).toBe(false);
+});
+
+it("persiste escolhas pendentes e impede o resumo até resolver as escolhas", async () => {
+    let checkout = await loadWhatsAppOrderTools(context);
+    await checkout.execute("order_set_item", add);
+    await checkout.execute("order_set_pending_items", { pending: [{ request: "Sorvete", missing: "sabores" }] });
+    await checkout.execute("order_set_details", { name: "Cliente", payment: "pix", destination: "retirada", schedule: "agora" });
+    checkout = await loadWhatsAppOrderTools(context);
+    expect(checkout.draftForModel()).toMatchObject({ pendingItems: [{ request: "Sorvete", missing: "sabores" }], items: [{ displayName: "Hambúrguer", optionNames: ["Grande"] }] });
+    expect(await checkout.execute("order_review", {})).toMatchObject({ output: { error: expect.stringContaining("pendentes") } });
+    await checkout.execute("order_set_pending_items", { pending: [] });
+    expect(await checkout.execute("order_review", {})).toMatchObject({ reply: expect.stringContaining("CONFIRMAR") });
+});
+it("consulta endereço anterior apenas para entrega, sem preencher automaticamente", async () => {
+    const checkout = await loadWhatsAppOrderTools(context);
+    expect(await checkout.execute("order_previous_address", {})).toEqual({ output: { address: null } });
+    await checkout.execute("order_set_details", { destination: "entrega" });
+    const previous = await checkout.execute("order_previous_address", {});
+    expect(previous).toMatchObject({ output: { address: { rua: "Rua Um", numero: "123" } } });
+    expect(checkout.draftForModel()).not.toHaveProperty("address");
+    const demo = await loadWhatsAppOrderTools(context, { draft: null });
+    await demo.execute("order_set_details", { destination: "entrega" });
+    expect(await demo.execute("order_previous_address", {})).toEqual({ output: { address: null } });
 });
