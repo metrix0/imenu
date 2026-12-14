@@ -100,7 +100,7 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
                             </div>
                         </SettingsToggleGroup>
                         <div className="mt-5 pt-4">
-                            <SettingsToggle label="Proteção de envios"
+                            <SettingsToggle label="Proteção de envios" className="pr-11"
                                 description="Envia notificações automáticas apenas a clientes que enviaram uma mensagem nos últimos 30 dias, reduzindo o risco de restrições no WhatsApp."
                                 checked={!withoutRecentInteraction}
                                 disabled={restrictionSave.status === "saving" || !plus || !enabled}
