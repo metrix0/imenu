@@ -84,7 +84,7 @@ export default function AllowedPaymentMethods({
                             icon={<PanelIcon icon={option.icon} />}
                             titleBadge={
                                 option.recommended ? (
-                                    <Badge variant="recommended" icon={BadgeStarIcon} infoText="Pagamentos são confirmados automaticamente e 34% dos usuários preferem pagar com Pix." infoLabel="Mais informações sobre a recomendação">Recomendado</Badge>
+                                    <Badge variant="recommended" infoText="Pagamentos são confirmados automaticamente e 34% dos usuários preferem pagar com Pix." infoLabel="Mais informações sobre a recomendação">Recomendado<PanelIcon icon={BadgeStarIcon} className="shrink-0" aria-hidden="true" /></Badge>
                                 ) : undefined
                             }
                         />
