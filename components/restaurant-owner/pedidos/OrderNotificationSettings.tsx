@@ -113,7 +113,7 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
                                 restrictionSave.schedule(value);
                             }}
                         />
-                        <Badge variant="notRecommended" uppercase infoText="O envio de muitas mensagens pode fazer o WhatsApp restringir sua conta por 24 horas." infoLabel="Por que não é recomendado?">Não recomendado</Badge>
+                        <Badge variant="notRecommended" infoText="O envio de muitas mensagens pode fazer o WhatsApp restringir sua conta por 24 horas." infoLabel="Por que não é recomendado?">Não recomendado</Badge>
                     </div>
                     {children}
                 </>}
