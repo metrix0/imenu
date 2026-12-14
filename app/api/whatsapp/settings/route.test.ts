@@ -48,3 +48,26 @@ it.each([true, false])("saves AI=%s without replacing independent settings", asy
     expect(parameters).toEqual(["restaurant", JSON.stringify({ ai_enabled: enabled })]);
 });
 
+
+it.each([true, false])("saves the notification restriction override=%s without replacing independent settings", async (enabled) => {
+    jest.clearAllMocks();
+    (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(true);
+    (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 1 });
+    const response = await PATCH(new NextRequest("http://localhost/api/whatsapp/settings?restaurantId=restaurant", {
+        method: "PATCH", body: JSON.stringify({ orderNotificationsWithoutRecentInteraction: enabled }),
+    }));
+    expect(response.status).toBe(200);
+    const [sql, parameters] = (query as jest.Mock).mock.calls[0];
+    expect(sql).toMatch(/COALESCE\(whatsapp_bot_settings.automations.*\|\|/s);
+    expect(parameters).toEqual(["restaurant", JSON.stringify({ order_notifications_without_recent_interaction: enabled })]);
+});
+
+it("requires Plus before removing the notification restriction", async () => {
+    jest.clearAllMocks();
+    (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(false);
+    const response = await PATCH(new NextRequest("http://localhost/api/whatsapp/settings?restaurantId=restaurant", {
+        method: "PATCH", body: JSON.stringify({ orderNotificationsWithoutRecentInteraction: true }),
+    }));
+    expect(response.status).toBe(402);
+    expect(query).not.toHaveBeenCalled();
+});

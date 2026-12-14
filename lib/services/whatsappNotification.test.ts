@@ -94,3 +94,24 @@ test("suppresses order notifications while the restaurant is paused", async () =
     expect(await sendOrderNotification(id,"ready")).toEqual({ skipped: true });
     expect(sendWahaOrderOptions).not.toHaveBeenCalled();
 });
+
+test.each(["entrega", "balcao"])("sends automatic %s notification without recent interaction only when opted in", async (delivery) => {
+    recent = false;
+    order.is_delivery = delivery;
+    order.without_recent_interaction = false;
+    expect(await sendOrderNotification(id, "ready")).toEqual({ skipped: true });
+    order.without_recent_interaction = true;
+    expect(await sendOrderNotification(id, "ready")).toMatchObject({ sent: true });
+    expect(sendWahaOrderOptions).toHaveBeenCalledTimes(1);
+    expect((sendWahaOrderOptions as jest.Mock).mock.calls[0][1]).toBe("5519999999999@c.us");
+    expect(await sendOrderNotification(id, "ready")).toMatchObject({ duplicate: true });
+});
+
+test("the restriction override does not enable automatic notifications or bypass manual confirmation", async () => {
+    recent = false;
+    order.without_recent_interaction = true;
+    order.enabled = false;
+    expect(await sendOrderNotification(id, "ready")).toEqual({ skipped: true });
+    expect(await sendOrderNotification(id, "arrival")).toEqual({ confirmationRequired: true });
+    expect(sendWahaOrderOptions).not.toHaveBeenCalled();
+});

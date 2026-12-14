@@ -20,10 +20,11 @@ export async function getOrderNotificationContext(id: string) {
         id: string; restaurant_id: string; display_id: number | null; customer_phone: string | null;
         customer_name: string | null; is_delivery: string; status: string; total_cents: number;
         session_name: string | null; connection_status: string | null; desired_state: string | null;
-        enabled: boolean; paused_at: string | null;
+        enabled: boolean; without_recent_interaction: boolean; paused_at: string | null;
     }>(`SELECT o.id,o.restaurant_id,o.display_id,o.customer_phone,o.customer_name,o.is_delivery,o.status,o.total_cents,
         c.session_name,c.status connection_status,c.desired_state,r.paused_at,
-        COALESCE(s.automations->>'order_notifications_enabled','false')='true' enabled
+        COALESCE(s.automations->>'order_notifications_enabled','false')='true' enabled,
+        COALESCE(s.automations->>'order_notifications_without_recent_interaction','false')='true' without_recent_interaction
         FROM orders o JOIN restaurants r ON r.id=o.restaurant_id LEFT JOIN whatsapp_connections c ON c.restaurant_id=o.restaurant_id
         LEFT JOIN whatsapp_bot_settings s ON s.restaurant_id=o.restaurant_id
         WHERE o.id=$1`, [id]);
@@ -70,7 +71,7 @@ export async function sendOrderNotification(id: string, kind: "ready" | "arrival
     if (order.paused_at) return { skipped: true };
     if (!order.plus) throw new OrderNotificationError("Recurso exclusivo do iMenu Plus.", 402);
     if (!order.connected || !order.chatId) throw new OrderNotificationError("Conecte o WhatsApp e confira o telefone do cliente.");
-    if (kind === "ready" && (!order.enabled || !order.recent)) return { skipped: true };
+    if (kind === "ready" && (!order.enabled || (!order.recent && order.without_recent_interaction !== true))) return { skipped: true };
     if (kind === "arrival" && !order.recent && !confirmed) return { confirmationRequired: true };
     if (order.status !== "delivering" || order.is_delivery === "mesa" ||
         (kind === "arrival" && order.is_delivery !== "entrega")) throw new OrderNotificationError("Este pedido não está disponível para notificação.");

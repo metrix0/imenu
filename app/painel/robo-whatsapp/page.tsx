@@ -241,7 +241,7 @@ export default function RoboWhatsAppPage() {
     const [messagesChanged, setMessagesChanged] = useState(false);
     const [notificationTemplateChanged, setNotificationTemplateChanged] = useState(false);
     const editorRefs = useRef<Record<string, TemplateEditorHandle | null>>({});
-    const [notificationSettings,setNotificationSettings]=useState<{enabled:boolean;aiEnabled:boolean}|null>(null);
+    const [notificationSettings,setNotificationSettings]=useState<{enabled:boolean;aiEnabled:boolean;withoutRecentInteraction:boolean}|null>(null);
     const [loading, setLoading] = useState(true);
     const [whatsAppAction, setWhatsAppAction] = useState<
         "connect" | "reconnect" | "refresh_qr" | "disconnect" | null
@@ -362,7 +362,7 @@ export default function RoboWhatsAppPage() {
 
             if (settingsResponse.ok) {
                 if (typeof settingsData.plus === "boolean") useCreationStore.getState().rememberPlus(resolvedRestaurantId, settingsData.plus, checkedAt);
-                setNotificationSettings({enabled:settingsData.orderNotificationsEnabled===true,aiEnabled:settingsData.aiEnabled===true});
+                setNotificationSettings({enabled:settingsData.orderNotificationsEnabled===true,aiEnabled:settingsData.aiEnabled===true,withoutRecentInteraction:settingsData.orderNotificationsWithoutRecentInteraction===true});
                 setTemplates(settingsData.templates);
                 setVariables(settingsData.variables || []);
                 setHandoffs(settingsData.conversations || []);
@@ -954,6 +954,7 @@ export default function RoboWhatsAppPage() {
                         restaurantId={restaurantId}
                         plus={plus}
                         initialEnabled={notificationSettings.enabled}
+                        initialWithoutRecentInteraction={notificationSettings.withoutRecentInteraction}
                         templateSaveStatus={notificationTemplateChanged ? saveStatus : "idle"}
                     >
                         {templates && TEMPLATE_FIELDS.filter((field) => field.key === "status_notification").map((field) =>
