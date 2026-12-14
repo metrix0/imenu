@@ -1,7 +1,7 @@
 "use client";
 
 import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
-import { PageHeader } from "@/components/ui/SaveStatus";
+import { PageHeader, PageSaveStatusProvider } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
 
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -33,6 +33,10 @@ const TABS = [
 ];
 
 export default function MenuManagerPage() {
+    return <PageSaveStatusProvider><MenuManagerContent /></PageSaveStatusProvider>;
+}
+
+function MenuManagerContent() {
     const { restaurantId, restaurantSlug, setRestaurantId, setRestaurantSlug } = useCreationStore();
 
     const [activeTab, setActiveTab] = useState("Cardápio");

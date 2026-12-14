@@ -6,21 +6,17 @@ import ScrollLoading from "@/components/ui/ScrollLoading";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
-import Badge from "@/components/ui/Badge";
-import { faLock as faBadgeLock, faCheck as faBadgeCheck } from "@fortawesome/free-solid-svg-icons";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
-import { PanelIcon, iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import ListLoader from "@/components/ui/ListLoader";
-import Switch from "@/components/ui/Switch";
-import Card from "@/components/ui/Card";
+import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import SaveStatus from "@/components/ui/SaveStatus";
-import Tooltip from "@/components/ui/Tooltip";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
-import { Trash2 as LucideTrash2, Plus as LucidePlus, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
+import { Trash2 as LucideTrash2, Plus as LucidePlus } from "lucide-react";
 
 type Props = {
     restaurantId: string;
@@ -187,35 +183,17 @@ export default function UpsellTab({ restaurantId, items }: Props) {
 
     return (
         <div className="space-y-6">
-            <Card className="border panel-control-border border-gray-200 panel-border-standard">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-xl panel-type-xl font-medium text-gray-900 panel-text-primary">Upsell Automático</h2>
-                            {plusActive !== null && (
-                                <Badge variant={plusActive ? "success" : "orange"} icon={plusActive ? badgeIconVariants(BadgeCheckIcon, faBadgeCheck) : badgeIconVariants(BadgeLockIcon, faBadgeLock)}>{plusActive ? "Plano ativo" : "Incluso no iMenu Plus"}</Badge>
-                            )}
-                        </div>
-                        <p id="automatic-upsell-description" className="mt-2 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                            Analisa periodicamente os itens e categorias mais comprados juntos para sugerir produtos relacionados ao carrinho.
-                            Sem histórico suficiente, mantém as sugestões manuais abaixo.
-                        </p>
-                        {automaticError && <p className="mt-2 text-xs panel-type-xs text-red-600" role="alert">{automaticError}</p>}
-                    </div>
-                    <div className="flex shrink-0 items-start gap-3">
-                        <SaveStatus status={automaticError ? "error" : automaticSaving ? "saving" : "saved"} />
-                        <Tooltip text={plusActive === false ? "Disponível com iMenu Plus. Assine o plano para desbloquear o Upsell Automático." : ""} parentClassName="!block">
-                            <Switch
-                                checked={plusActive === true && automaticEnabled}
-                                aria-label="Upsell Automático"
-                                aria-describedby="automatic-upsell-description"
-                                disabled={automaticLoading || automaticSaving || plusActive === null}
-                                onClick={toggleAutomatic}
-                            />
-                        </Tooltip>
-                    </div>
-                </div>
-            </Card>
+            <ConfigurationCard
+                title="Upsell Automático"
+                plus={plusActive ?? undefined}
+                description="Analisa periodicamente os itens e categorias mais comprados juntos para sugerir produtos relacionados ao carrinho. Sem histórico suficiente, mantém as sugestões manuais abaixo."
+                checked={plusActive === true && automaticEnabled}
+                disabled={automaticLoading || automaticSaving || plusActive === null}
+                onChange={toggleAutomatic}
+                toggleTooltip={plusActive === false ? "Disponível com iMenu Plus. Assine o plano para desbloquear o Upsell Automático." : undefined}
+                footer={automaticError && <p className="mt-2 text-xs panel-type-xs text-red-600" role="alert">{automaticError}</p>}
+            />
+            <SaveStatus status={automaticError ? "error" : automaticSaving ? "saving" : "saved"} />
             <div>
                 <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">
                     Upsells {selected.length}/5
