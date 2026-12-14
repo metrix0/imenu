@@ -18,6 +18,7 @@ import OrderCard, {
     OrderData,
 } from "@/components/restaurant-owner/OrderCard"; // Ajustado imports
 import ShareMenuModal from "@/components/restaurant-owner/ShareMenuModal";
+import { OrderWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
 import MobilePrintButton, { useMobilePrintSettings } from "@/components/restaurant-owner/pedidos/MobilePrintButton";
 import CreatePanelOrderModal from "@/components/restaurant-owner/CreatePanelOrderModal";
@@ -82,6 +83,7 @@ export default function PainelPedidosAtivosPage() {
     // Novo: Estado para detalhes do pedido
     const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+    const [conversationOrderId, setConversationOrderId] = useState<string | null>(null);
     const { soundEnabled, enableSound } = useOrderSound();
     const orderModalRef = useRef<PanelOrderModalHandle>(null);
 
@@ -406,6 +408,7 @@ export default function PainelPedidosAtivosPage() {
                             order={order}
                             onStatusChange={() => fetchOrders(restaurantId)}
                             onViewOrder={handleViewOrder}
+                            onViewConversation={setConversationOrderId}
                             mobilePrintAction={mobilePrint?.enabled && <MobilePrintButton iconOnly restaurantId={restaurantId} orderId={order.id} settings={mobilePrint} />}
                             onCourierError={showCourierError}
                         />
@@ -436,6 +439,11 @@ export default function PainelPedidosAtivosPage() {
                         orderModalRef.current?.open({ id: order.id });
                     }}
                 />
+            )}
+
+            {conversationOrderId && restaurantId && (
+                <OrderWhatsAppConversationModal key={conversationOrderId} restaurantId={restaurantId}
+                    orderId={conversationOrderId} onClose={() => setConversationOrderId(null)} />
             )}
 
             <PanelOrderModal

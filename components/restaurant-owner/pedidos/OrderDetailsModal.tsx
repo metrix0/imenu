@@ -9,6 +9,10 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 import Modal from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
+import { WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
+import { OrderWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
+import { crmRequest } from "@/lib/api/crm";
+import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import ListLoader from "@/components/ui/ListLoader";
 import PromotionSummary from "@/components/costumer/PromotionSummary";
 import type { AppliedPromotion } from "@/lib/promotions/automatic";
@@ -65,6 +69,11 @@ type OrderDetail = Omit<Order, "status"> & {
 };
 
 export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdate, onEditOrder, onDeleteOrder, onCourierError, showStatusActions = false, fiscalSection, mobilePrintAction, staffToken, staffPanel }: OrderDetailsModalProps) {
+    const restaurantId = useCreationStore(state => state.restaurantId);
+    const [conversationAvailableFor, setConversationAvailableFor] = useState<string | null>(null);
+    const [conversationOpenFor, setConversationOpenFor] = useState<string | null>(null);
+    const orderId = order?.id;
+    const conversationOpen = Boolean(isOpen && restaurantId && orderId && conversationOpenFor === orderId);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState(false);
     const [details, setDetails] = useState<OrderDetail | null>(null);
@@ -167,6 +176,22 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
 
         return () => window.clearTimeout(closeTimer);
     }, [isOpen, order, staffToken, staffPanel]);
+
+    useEffect(() => {
+        if (!isOpen || !restaurantId || !orderId || staffToken) return;
+        const controller = new AbortController();
+        void crmRequest(`/api/whatsapp/inbox?orderId=${encodeURIComponent(orderId)}&lookup=1`, restaurantId,
+            { signal: controller.signal })
+            .then(result => {
+                if (!controller.signal.aborted) setConversationAvailableFor(result.available ? orderId : null);
+            })
+            .catch(() => {});
+        return () => controller.abort();
+    }, [isOpen, restaurantId, orderId, staffToken]);
+
+    useEffect(() => {
+        if (!isOpen) setConversationOpenFor(null);
+    }, [isOpen]);
 
     const fetchDetails = async () => {
         if (!order) return;
@@ -307,7 +332,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
 
     return (
         <>
-            <Modal height={760} open={isOpen} onClose={onClose} bodyClassName="flex flex-col !overflow-hidden">
+            <Modal height={760} open={isOpen && !conversationOpen} onClose={onClose} bodyClassName="flex flex-col !overflow-hidden">
                 <div className="w-full max-w-2xl min-h-0 bg-white rounded-lg panel-radius-card flex flex-col">
                     {/* Header */}
                     <div className="shrink-0 p-4 sm:p-5 border-b border-gray-100 panel-border-standard flex justify-between items-start gap-3">
@@ -352,6 +377,10 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                                 <PanelIcon icon={LucidePhone} className="w-4 shrink-0 text-gray-400" />
                                                 {details.customer_phone}
                                             </p>
+                                        )}
+                                        {!staffToken && orderId && (details.whatsapp_chat_id || conversationAvailableFor === orderId) && (
+                                            <Button type="button" variant="secondary" leftIcon={<WhatsAppButtonIcon />}
+                                                onClick={() => setConversationOpenFor(orderId)}>Conversa</Button>
                                         )}
                                     </div>
                                     <div className="min-w-0 space-y-2">
@@ -487,6 +516,10 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                     </div>
                 </div>
             </Modal>
+            {conversationOpen && restaurantId && orderId && (
+                <OrderWhatsAppConversationModal key={orderId} restaurantId={restaurantId} orderId={orderId}
+                    onClose={() => setConversationOpenFor(null)} />
+            )}
 
             <ConfirmModal
                 open={showStatusActions && showRefundConfirmation}

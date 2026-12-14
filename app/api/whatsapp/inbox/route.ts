@@ -1,0 +1,124 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
+import { isUuid } from "@/lib/promotions/automatic";
+import {
+    findWhatsAppInboxChatForOrder,
+    getWhatsAppInboxConnection,
+    getWhatsAppInboxMedia,
+    getWhatsAppInboxThread,
+    isWhatsAppInboxChatId,
+    listWhatsAppInbox,
+    markWhatsAppInboxRead,
+    sendWhatsAppInboxMessage,
+    setWhatsAppInboxHuman,
+    WhatsAppInboxError,
+} from "@/lib/services/whatsappInbox";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+async function authorize(request: NextRequest) {
+    const restaurantId = request.nextUrl.searchParams.get("restaurantId") || "";
+    if (!isUuid(restaurantId)) throw new WhatsAppInboxError("Loja inválida.");
+    await requireRestaurantOwner(request, restaurantId);
+    return restaurantId;
+}
+
+function failure(error: unknown) {
+    if (error instanceof WhatsAppInboxError || error instanceof RestaurantOwnerAuthError) {
+        return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error("[WHATSAPP_INBOX]", error);
+    return NextResponse.json({ error: "Não foi possível acessar as conversas." }, { status: 500 });
+}
+
+function messageId(value: unknown): value is string {
+    return typeof value === "string" && /^[1-9]\d{0,17}$/.test(value);
+}
+
+export async function GET(request: NextRequest) {
+    try {
+        const restaurantId = await authorize(request);
+        const params = request.nextUrl.searchParams;
+        const mediaId = params.get("media");
+        if (mediaId) {
+            if (!messageId(mediaId)) throw new WhatsAppInboxError("Anexo inválido.");
+            const media = await getWhatsAppInboxMedia(restaurantId, mediaId);
+            if (!media) throw new WhatsAppInboxError("O anexo não está disponível.", 404);
+            const filename = media.filename.replace(/[\r\n]/g, "").toWellFormed();
+            return new Response(new Uint8Array(media.data), {
+                headers: {
+                    "Content-Type": "application/octet-stream",
+                    "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(filename).replace(/['()*]/g, char => "%" + char.charCodeAt(0).toString(16)),
+                    "X-Content-Type-Options": "nosniff",
+                    "Cache-Control": "private, no-store",
+                },
+            });
+        }
+
+        const orderId = params.get("orderId");
+        let chatId = params.get("chatId");
+        if (orderId) {
+            if (!isUuid(orderId)) throw new WhatsAppInboxError("Pedido inválido.");
+            chatId = await findWhatsAppInboxChatForOrder(restaurantId, orderId);
+            if (params.get("lookup") === "1") return NextResponse.json({ available: Boolean(chatId) });
+            if (!chatId) throw new WhatsAppInboxError("Conversa não encontrada.", 404);
+        }
+
+        const before = params.get("before");
+        if (chatId && (!isWhatsAppInboxChatId(chatId) || (before && !messageId(before)))) {
+            throw new WhatsAppInboxError("Conversa inválida.");
+        }
+        const data = chatId
+            ? getWhatsAppInboxThread({ restaurantId, chatId }, before)
+            : listWhatsAppInbox(restaurantId, params.get("search") || "", params.get("unread") === "1",
+                Math.max(0, Math.min(10000, Math.floor(Number(params.get("offset")) || 0))));
+        const [connection, inbox] = await Promise.all([getWhatsAppInboxConnection(restaurantId), data]);
+        return NextResponse.json({ connected: Boolean(connection?.connected), ...inbox }, {
+            headers: { "Cache-Control": "private, no-store" },
+        });
+    } catch (error) {
+        return failure(error);
+    }
+}
+
+export async function POST(request: NextRequest) {
+    try {
+        const restaurantId = await authorize(request);
+        const multipart = request.headers.get("content-type")?.startsWith("multipart/form-data");
+        if (multipart && Number(request.headers.get("content-length")) > 9 * 1024 * 1024) {
+            throw new WhatsAppInboxError("O anexo deve ter até 8 MB.", 413);
+        }
+        const form = multipart ? await request.formData() : null;
+        const input = form ? Object.fromEntries(form) : await request.json().catch(() => ({}));
+        const { chatId, action } = input || {};
+        if (typeof chatId !== "string" || !isWhatsAppInboxChatId(chatId)) {
+            throw new WhatsAppInboxError("Conversa inválida.");
+        }
+        const chat = { restaurantId, chatId };
+
+        if (action === "read" && messageId(input.through)) {
+            await markWhatsAppInboxRead(chat, input.through);
+        } else if (action === "takeover" || action === "resume") {
+            if (!(await getWhatsAppInboxConnection(restaurantId))?.connected) {
+                throw new WhatsAppInboxError("O WhatsApp está desconectado.", 409);
+            }
+            await setWhatsAppInboxHuman(chat, action === "takeover");
+        } else if (action === "send" && typeof input.requestId === "string" && isUuid(input.requestId)) {
+            const body = typeof input.body === "string" ? input.body.trim() : "";
+            const file = form?.get("file");
+            const attachment = file instanceof File && file.size > 0 ? file : undefined;
+            if (!body && !attachment) throw new WhatsAppInboxError("Escreva uma mensagem ou selecione um anexo.");
+            if (body.length > (attachment ? 1024 : 4096)) throw new WhatsAppInboxError("A mensagem é longa demais.");
+            if (attachment && attachment.size > 8 * 1024 * 1024) {
+                throw new WhatsAppInboxError("O anexo deve ter até 8 MB.", 413);
+            }
+            await sendWhatsAppInboxMessage(chat, input.requestId, body, attachment);
+        } else {
+            throw new WhatsAppInboxError("Ação inválida.");
+        }
+        return NextResponse.json({ ok: true });
+    } catch (error) {
+        return failure(error);
+    }
+}

@@ -1,6 +1,6 @@
 import { reportOfficialWahaFailure, reportWahaClientOutdated, resolveOfficialWahaFailure } from "@/lib/services/wahaAlerts";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { query } from "@/lib/database/sql";
@@ -26,6 +26,8 @@ import {
 } from "@/lib/services/supportWhatsApp";
 
 import { pairingStartedAtForStatus, withWhatsAppPairingLock } from "@/lib/services/whatsappPairingCleanup";
+
+import { enrichWhatsAppInboxMessage, recordWhatsAppInboxMessage } from "@/lib/services/whatsappInbox";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -110,7 +112,7 @@ function normalizeDirectChatId(candidate: unknown): string | null {
 
 function getCustomerChatId(payload: Record<string, any>): string | null {
     const candidate = payload.fromMe
-        ? payload.to || payload.from
+        ? payload.to || payload.chatId || payload._data?.Info?.Chat || payload._data?.key?.remoteJid || payload.from
         : payload.from ||
           payload.chatId ||
           payload._data?.Info?.Chat ||
@@ -656,12 +658,36 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ ok: true, ignored: "unsupported_chat" });
         }
 
-        if (eventName === "message.any") {
-            if (payload.fromMe !== true || payload.source === "api") {
+        async function captureMessage(actor: "customer" | "human" | "automation", messageId: string, body: string) {
+            const input = {
+                restaurantId: connection!.restaurant_id,
+                sessionName,
+                chatId: chatId!,
+                providerId: messageId,
+                actor,
+                customerName: actor === "customer" ? extractCustomerName(payload) : null,
+                body: typeof payload.body === "string" && payload.body.trim() ? payload.body.trim() : body,
+                hasMedia: payload.hasMedia === true,
+                mediaName: typeof payload.media?.filename === "string" ? payload.media.filename : null,
+            };
+            try {
+                const saved = await recordWhatsAppInboxMessage(input);
+                if (saved && (saved.resolvePhone || input.hasMedia)) {
+                    after(() => enrichWhatsAppInboxMessage(input, saved));
+                }
+            } catch (error) {
+                // Keep the robot's existing processing available independently of the inbox.
+                console.error("[WHATSAPP_INBOX] Failed to record message", { restaurantId: input.restaurantId, error });
+            }
+        }
+
+        if (eventName === "message.any" && payload.fromMe === true) {
+            const messageId = getStableMessageId(event, rawBody);
+            if (payload.source === "api") {
+                if (isRecentWahaMessage(sentAt)) await captureMessage("automation", messageId, extractIncomingBody(payload));
                 return NextResponse.json({ ok: true });
             }
 
-            const messageId = getStableMessageId(event, rawBody);
             const duplicate = await claimMessage(`owner:${sessionName}:${messageId}`);
             if (duplicate) return duplicate;
 
@@ -669,29 +695,30 @@ export async function POST(request: NextRequest) {
                 restaurantId: connection.restaurant_id,
                 chatId,
             });
+            await captureMessage("human", messageId, extractIncomingBody(payload));
             await completeClaim();
             return NextResponse.json({ ok: true });
         }
 
         if (eventName === "message" && payload.fromMe !== true) {
             const selectedRowId = extractSelectedRowId(payload);
-            const incomingBody =
-                selectedRowId === "menu"
-                    ? "menu_link"
-                    : selectedRowId || extractIncomingBody(payload);
+            const messageBody = extractIncomingBody(payload);
+            const incomingBody = selectedRowId === "menu" ? "menu_link" : selectedRowId || messageBody;
+            const messageId = getStableMessageId(event, rawBody);
             if (isGeneratedOrderMessage(incomingBody)) {
+                await captureMessage("customer", messageId, messageBody);
                 await query(`INSERT INTO whatsapp_conversations (restaurant_id,chat_id,mode,last_inbound_at,updated_at)
                     VALUES ($1,$2,'bot',NOW(),NOW()) ON CONFLICT (restaurant_id,chat_id)
                     DO UPDATE SET last_inbound_at=NOW(),updated_at=NOW()`, [connection.restaurant_id,chatId]);
                 return NextResponse.json({ ok: true, ignored: "order_message" });
             }
 
-            const messageId = getStableMessageId(event, rawBody);
             const duplicate = await claimMessage(`inbound:${sessionName}:${messageId}`, {
                 prefix: messageId + ":", restaurantId: connection.restaurant_id, chatId,
             });
             if (duplicate) return duplicate;
 
+            await captureMessage("customer", messageId, messageBody || selectedRowId);
             await processIncomingWhatsAppMessage({
                 restaurantId: connection.restaurant_id,
                 sessionName,

@@ -6,6 +6,7 @@ import { crmRequest } from "@/lib/api/crm";
 import { CUSTOMER_SEGMENTS, purchaseHabitLabel, visiblePurchaseHabits } from "@/lib/services/crmRules";
 import type { CustomerRow } from "@/lib/services/crm";
 import DataTable from "@/components/ui/DataTable";
+import WhatsAppInbox from "@/components/restaurant-owner/clientes/WhatsAppInbox";
 import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
 import Input from "@/components/ui/Input";
 import Dropdown from "@/components/ui/Dropdown";
@@ -22,7 +23,7 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 
 const date = (value: string | null) =>
   value ? new Date(value).toLocaleDateString("pt-BR") : "—";
-export default function ClientesPage() {
+export default function ConversasPage() {
   const id = useCreationStore((s) => s.restaurantId);
   const [rows, setRows] = useState<CustomerRow[]>([]),
     [loading, setLoading] = useState(true),
@@ -104,7 +105,9 @@ export default function ClientesPage() {
   };
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 pb-20 pt-8 sm:px-6">
-      <PageHeader title="Clientes" description="Conheça quem compra de você e acompanhe cada relacionamento." />
+      <PageHeader title="Conversas" description="Acompanhe as mensagens do WhatsApp da sua loja." />
+      {id && <WhatsAppInbox key={id} restaurantId={id} />}
+      <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Clientes</h2>
       <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(180px,1fr)] sm:gap-4">
         <div className="min-w-0">
           <Input

@@ -1,5 +1,7 @@
 "use client";
 
+import OrderWhatsAppBadge from "@/components/restaurant-owner/pedidos/OrderWhatsAppBadge";
+
 import { staffAuthorization } from "@/lib/auth/staffAccessClient";
 import { supabase } from "@/lib/database/supabaseClient";
 import { cardAtDeliveryLabel, isCardAtDeliveryMethod, isPhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
@@ -64,6 +66,7 @@ export interface OrderData {
     status: OrderStatus;
     customer_name: string;
     customer_phone?: string;
+    whatsapp_chat_id?: string | null;
     customer_address?: string | null;
     delivery_cents: number;
     total_cents: number;
@@ -78,6 +81,7 @@ interface OrderCardProps {
     mobilePrintAction?: React.ReactNode;
     order: OrderData;
     onStatusChange: () => void; 
+    onViewConversation?: (orderId: string) => void;
     onViewOrder?: (order: OrderData) => void; // NOVA PROP
     deliveryOnly?: boolean;
     staffToken?: string;
@@ -129,7 +133,7 @@ function TimeInfo({ text, time, scheduled }: { text: string; time: string; sched
     );
 }
 
-export default function OrderCard({ order, onStatusChange, onViewOrder, deliveryOnly = false, staffToken, staffPlus, staffScheduling, onCourierError, mobilePrintAction }: OrderCardProps) {
+export default function OrderCard({ order, onStatusChange, onViewOrder, onViewConversation, deliveryOnly = false, staffToken, staffPlus, staffScheduling, onCourierError, mobilePrintAction }: OrderCardProps) {
     const [loading, setLoading] = useState(false);
     const [currentTime, setCurrentTime] = useState(() => Date.now());
     const [allowFutureOrderScheduling, setAllowFutureOrderScheduling] = useState(false);
@@ -426,6 +430,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, delivery
                         #{order.display_id || order.id.slice(0, 4)}
                     </span>
                     <OrderBadge status={cardStatus} readyOnSite={isReadyOnSite} />
+                    {order.whatsapp_chat_id && onViewConversation && <OrderWhatsAppBadge onClick={() => onViewConversation(order.id)} />}
                 </div>
                 <div className="panel-order-meta flex items-center gap-2">
                     {!isTableOrder && (

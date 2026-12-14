@@ -307,7 +307,10 @@ async function handoffConversation(
             ON CONFLICT (restaurant_id, chat_id)
             DO UPDATE SET
                 mode = 'human',
-                human_until = NOW() + ($3 * INTERVAL '1 minute'),
+                human_until = CASE
+                    WHEN whatsapp_conversations.mode = 'human' AND whatsapp_conversations.human_until IS NULL THEN NULL
+                    ELSE NOW() + ($3 * INTERVAL '1 minute')
+                END,
                 last_owner_message_at = CASE
                     WHEN $4 THEN NOW()
                     ELSE whatsapp_conversations.last_owner_message_at

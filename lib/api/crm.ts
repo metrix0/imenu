@@ -15,7 +15,7 @@ export async function crmRequest(
       cache: "no-store",
       headers: {
         ...init.headers,
-        "Content-Type": "application/json",
+        ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         Authorization: `Bearer ${session.access_token}`,
       },
     },

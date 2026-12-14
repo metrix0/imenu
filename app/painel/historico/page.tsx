@@ -11,6 +11,7 @@ import { orderSearchFilter } from "@/lib/utils/orderSearch";
 import type { DateRange } from "@/lib/utils/dateRange";
 import OrdersFilter from "@/components/restaurant-owner/pedidos/OrdersFilter";
 import OrdersTable, { Order } from "@/components/restaurant-owner/pedidos/OrdersTable";
+import { OrderWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
 import MobilePrintButton, { useMobilePrintSettings } from "@/components/restaurant-owner/pedidos/MobilePrintButton";
 import CreatePanelOrderModal from "@/components/restaurant-owner/CreatePanelOrderModal";
@@ -187,6 +188,7 @@ export default function HistoricoPage() {
     // Modal
     const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+    const [conversationOrderId, setConversationOrderId] = useState<string | null>(null);
     const [editingOrder, setEditingOrder] = useState<{ id: string } | null>(null);
     const [orderToEditWithFiscal, setOrderToEditWithFiscal] = useState<Order | null>(null);
     const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
@@ -231,7 +233,7 @@ export default function HistoricoPage() {
         try {
             let query = supabase
                 .from("orders")
-                .select("id, display_id, created_at, customer_name, customer_address, status, payment_method, is_delivery, table_name_snapshot, total_cents", { count: 'exact' })
+                .select("id, display_id, created_at, customer_name, customer_address, status, payment_method, is_delivery, table_name_snapshot, total_cents, whatsapp_chat_id", { count: 'exact' })
                 .eq("restaurant_id", restId)
                 .neq("status", "pending_online_payment")
                 .order("created_at", { ascending: false })
@@ -339,6 +341,7 @@ export default function HistoricoPage() {
                 orders={orders}
                 isLoading={isLoading || (orders.length > 0 && !fiscal.ready)}
                 reserveFiscalSpace={fiscal.archive || (fiscal.plus === true && fiscal.enabled && orders.some(order => isFiscalChannelEnabled(fiscal.channels, order.is_delivery)))}
+                onViewConversation={setConversationOrderId}
                 onViewOrder={handleViewOrder}
                 onEditOrder={handleEditOrder}
                 onViewFiscal={order => handleViewOrder(order, true)}
@@ -381,6 +384,11 @@ export default function HistoricoPage() {
             />
 
             {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+
+            {restaurantId && conversationOrderId && (
+                <OrderWhatsAppConversationModal key={conversationOrderId} restaurantId={restaurantId}
+                    orderId={conversationOrderId} onClose={() => setConversationOrderId(null)} />
+            )}
 
             <OrderDetailsModal
                 isOpen={isDetailsOpen}
