@@ -17,12 +17,13 @@ function request(authorized = true) {
         headers: { authorization: authorized ? "Bearer test-secret" : "Bearer invalid" },
     });
 }
-function setRun(status: string, failed_count = 0, error_message: string | null = null, has_unpaid_payouts = false) {
-    (query as jest.Mock).mockResolvedValue({ rows: [{ status, failed_count, error_message, has_unpaid_payouts }] });
+function setRun(status: string, failed_count = 0, error_message: string | null = null, has_pending_payouts = false, failed_payout_ids: string[] = []) {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ status, failed_count, error_message, has_pending_payouts, failed_payout_ids }] });
 }
 
 beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+    (getPayoutCutoffAt as jest.Mock).mockImplementation((date: Date) => new Date(date.getTime() - 90 * 60_000));
     jest.useFakeTimers().setSystemTime(new Date("2026-12-11T15:05:00Z"));
     process.env.CRON_SECRET = "test-secret";
     (query as jest.Mock).mockResolvedValue({ rows: [] });
@@ -61,14 +62,14 @@ test.each(["failed", "partial", "blocked", "running"])("alarms on an incomplete 
 
 test.each(["failed", "partial", "blocked", "running"])("does not alarm on an incomplete %s run when nothing remains due", async status => {
     setRun(status);
-    await GET(request());
+    expect((await GET(request())).status).toBe(200);
     expect(sendNtfyNotification).not.toHaveBeenCalled();
 });
 
-test("alarms on reserved unpaid payout records even when no unreserved orders remain", async () => {
+test("alarms on reserved pending payout records even when no unreserved orders remain", async () => {
     setRun("failed", 1, null, true);
-    await GET(request());
-    expect(query).toHaveBeenCalledWith(expect.stringContaining("p.status IN ('failed', 'cancelled', 'pending')"), ["2026-12-11"]);
+    expect((await GET(request())).status).toBe(200);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("p.status = 'pending'"), ["2026-12-11"]);
     expect(hasDuePayouts).not.toHaveBeenCalled();
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ trigger: "alarm" }));
 });
@@ -81,26 +82,53 @@ test.each(["completed", "processing"])("does not alarm on a normal %s run", asyn
 
 test("does not alarm on a normal no-sales run", async () => {
     setRun("blocked", 0, "Nenhum restaurante com valor e chave PIX válidos para pagar.");
-    await GET(request());
+    expect((await GET(request())).status).toBe(200);
     expect(sendNtfyNotification).not.toHaveBeenCalled();
 });
 
-test("alarms if a processing run also has a confirmed failure", async () => {
-    setRun("processing", 1, null, true);
-    await GET(request());
-    expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ trigger: "alarm" }));
+test.each(["failed", "partial", "processing"])("alarms on a %s run with an unnotified reserved failure", async status => {
+    setRun(status, 1, null, false, ["p1"]);
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [
+        { id: "p1", automation_run_id: "run1", restaurant_name: "Test", amount_cents: 100, failure_reason: "Falha", notice_status: null },
+    ] });
+    expect((await GET(request())).status).toBe(200);
+    expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining("p.status IN ('failed', 'cancelled')"), ["2026-12-11"]);
+    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("notice.status IS DISTINCT FROM 'sent'"), expect.arrayContaining([["p1"]]));
+    expect(sendNtfyNotification).toHaveBeenCalledTimes(1);
+    expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
+        trigger: "alarm", incidentKey: "payout:unnotified:run1",
+    }));
+});
+
+test.each(["failed", "partial", "processing"])("does not alarm on a %s run whose only failed payout was already notified", async status => {
+    setRun(status, 1, null, false, ["p1"]);
+    // The notice-aware SQL excludes failures with a matching sent notice.
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [] });
+    expect((await GET(request())).status).toBe(200);
+    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("notice.status IS DISTINCT FROM 'sent'"), expect.arrayContaining([["p1"]]));
+    expect(sendNtfyNotification).not.toHaveBeenCalled();
+});
+
+test("still alarms on a partial run with pending payouts even if its failed payout was notified", async () => {
+    setRun("partial", 1, null, true, ["p1"]);
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [] });
+    expect((await GET(request())).status).toBe(200);
+    expect(sendNtfyNotification).toHaveBeenCalledTimes(1);
+    expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
+        trigger: "alarm", incidentKey: "payout:daily-reconciliation:2026-12-11",
+    }));
 });
 
 test("alarms if a processing run has a recorded execution error", async () => {
     setRun("processing", 0, "Erro de validação");
     (hasDuePayouts as jest.Mock).mockResolvedValue(true);
-    await GET(request());
+    expect((await GET(request())).status).toBe(200);
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({ trigger: "alarm" }));
 });
 
 test("does not alarm on processing with a historical failure when nothing remains due", async () => {
     setRun("processing", 1, "Erro anterior");
-    await GET(request());
+    expect((await GET(request())).status).toBe(200);
     expect(sendNtfyNotification).not.toHaveBeenCalled();
 });
 
