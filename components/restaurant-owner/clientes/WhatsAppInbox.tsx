@@ -396,7 +396,7 @@ function InboxMessageMedia({ restaurantId, message, preview, onReady }: {
             ) : (
                 <div aria-label="Carregando mídia" className="w-56 max-w-full"><ListLoader lines={1} /></div>
             ))}
-            {(!inline || Boolean(src)) && <button type="button" disabled={expired || downloading || preview} onClick={() => {
+            {!inline && <button type="button" disabled={expired || downloading || preview} onClick={() => {
                 setError("");
                 setDownloading(true);
                 void downloadAttachment(restaurantId, message)
