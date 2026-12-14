@@ -522,11 +522,13 @@ export function WhatsAppConnectionModal({ open, onClose, restaurantId, onConnect
 
     const connected = connection?.desired_state === "connected" && connection.status === "WORKING";
     useEffect(() => { if (open && connected) onConnected(); }, [open, connected, onConnected]);
+    const initialConnection = !connection || connection.desired_state === "disconnected";
 
     return (
         <>
-            <Modal open={open} onClose={onClose} height={760} showCloseButton className="!max-w-3xl">
-                <div className="space-y-5 p-5 sm:p-6">
+            <Modal open={open} onClose={onClose} height={760} showCloseButton
+                className={initialConnection ? "!max-w-lg" : "!max-w-3xl"}>
+                <div className={initialConnection ? "min-h-[240px] space-y-6 p-6 sm:p-8" : "space-y-5 p-5 sm:p-6"}>
                     <h2 className="pr-10 text-xl font-semibold panel-weight-medium">Conectar WhatsApp</h2>
                     {message && <p role={message.type === "error" ? "alert" : "status"} className={`text-sm ${message.type === "error" ? "text-red-700" : "text-green-700"}`}>{message.text}</p>}
                     {loading ? <PageLoader label="Carregando conexão do WhatsApp" /> : loadFailed ? (
