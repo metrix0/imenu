@@ -31,7 +31,7 @@ import type {
     WhatsAppTemplateKey,
 } from "@/lib/services/whatsappMessageTemplates";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
-import { Bot as LucideBot, Plus as LucidePlus } from "lucide-react";
+import { Bot as LucideBot, Plus as LucidePlus, Crown as LucideCrown } from "lucide-react";
 import { WhatsAppConnectionPanel, useWhatsAppConnectionUpdates, formatPhone, type RestaurantInfo, type WhatsAppConnection } from "@/components/restaurant-owner/WhatsAppConnectionPanel";
 
 type HandoffConversation = {
@@ -559,7 +559,7 @@ export default function RoboWhatsAppPage() {
                             <div className="min-w-0 flex-1">
                                 <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Personalizar mensagens</h2>
                                 <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                    Se você possui a opção Robô WhatsApp com IA ativada{" "}<Badge variant="orange" mode="pill" uppercase={false}>iMenu Plus</Badge>, não se preocupe em definir as mensagens automáticas. O robô será capaz de criá-las com IA.
+                                    Se você possui a opção Robô WhatsApp com IA ativada{" "}<Badge variant="orange" icon={LucideCrown}>iMenu Plus</Badge>, não se preocupe em definir as mensagens automáticas. O robô será capaz de criá-las com IA.
                                 </p>
                             </div>
                             {messagesChanged && <SaveStatus status={saveStatus} className="ml-auto" />}

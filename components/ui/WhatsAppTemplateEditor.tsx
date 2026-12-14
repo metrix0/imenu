@@ -39,7 +39,7 @@ function createVariableBadge(variable: TemplateVariable): HTMLSpanElement {
     badge.dataset.variableToken = variable.token;
     badge.dataset.variablePreview = variable.examples?.length ? `${variable.token}\n${variable.examples.join("\n")}` : variable.token;
     badge.className =
-        `group relative mx-0.5 inline-block max-w-full cursor-default align-middle whitespace-pre-wrap [overflow-wrap:anywhere] border panel-control-border px-1.5 py-0.5 text-xs panel-type-xs leading-5 ${variable.value.includes("\n") ? "rounded-md panel-control-radius" : "rounded-sm"} ${getVariableTone(variable)}`;
+        `group relative mx-0.5 inline-block max-w-full cursor-default align-middle whitespace-pre-wrap [overflow-wrap:anywhere] border panel-control-border px-1.5 py-0.5 text-xs panel-type-xs leading-5 rounded-lg ${getVariableTone(variable)}`;
     badge.style.fontWeight = "inherit";
     badge.textContent = variable.value || "\u00A0";
 
@@ -341,9 +341,7 @@ export function VariablePicker({
                                     key={variable.key}
                                     type="button"
                                     onClick={() => onSelect(variable)}
-                                    className={`cursor-pointer border panel-control-border px-3 py-1.5 text-left text-xs panel-type-xs transition-colors ${
-                                        variable.examples?.length || variable.value.includes("\n") ? "rounded-md panel-control-radius" : "rounded-full"
-                                    } ${
+                                    className={`cursor-pointer rounded-lg border panel-control-border px-3 py-1.5 text-left text-xs panel-type-xs transition-colors ${
                                         getVariableTone(variable)
                                     } ${
                                         isWhatsAppVariable(variable) ? "hover:bg-green-100" : "hover:bg-brand/10"
