@@ -52,7 +52,7 @@ export async function getOrderNotificationContext(id: string, kind?: Notificatio
     }
     const { rows: [conversation] } = await query<{ chat_id: string }>(
         `SELECT chat_id FROM whatsapp_conversations WHERE restaurant_id=$1 AND chat_id=ANY($2::text[])
-          AND last_inbound_at >= NOW()-INTERVAL '7 days' ORDER BY last_inbound_at DESC LIMIT 1`,
+          AND last_inbound_at >= NOW()-INTERVAL '30 days' ORDER BY last_inbound_at DESC LIMIT 1`,
         [order.restaurant_id, chats]);
     const { rows: [existing] } = await query<{ status: string }>(
         "SELECT status FROM whatsapp_outbound_messages WHERE dedupe_key=$1", [notificationKey(id, "arrival")]);

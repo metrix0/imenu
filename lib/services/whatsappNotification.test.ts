@@ -51,10 +51,17 @@ test.each(["no interaction","toggle disabled"])("skips automatic send: %s",async
     expect(await sendOrderNotification(id,"ready")).toEqual({skipped:true});
     expect(sendWahaOrderOptions).not.toHaveBeenCalled();
 });
-test("requires confirmation for manual notification outside seven days",async()=>{
+test("requires confirmation for manual notification outside thirty days",async()=>{
     recent=false;expect(await sendOrderNotification(id,"arrival")).toEqual({confirmationRequired:true});
     expect(sendWahaOrderOptions).not.toHaveBeenCalled();
     expect(await sendOrderNotification(id,"arrival",true)).toMatchObject({sent:true});
+});
+test.each(["ready", "accepted", "arrival"] as const)("uses a thirty-day interaction window for %s notifications",async(kind)=>{
+    order.accepted_enabled=true;
+    if(kind==="accepted")order.status="preparing";
+    await sendOrderNotification(id,kind);
+    const conversationQuery=(query as jest.Mock).mock.calls.find(([sql])=>sql.includes("FROM whatsapp_conversations"));
+    expect(conversationQuery?.[0]).toContain("last_inbound_at >= NOW()-INTERVAL '30 days'");
 });
 test("automatically sends manual notification with recent interaction",async()=>{
     expect(await sendOrderNotification(id,"arrival")).toMatchObject({sent:true});
