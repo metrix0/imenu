@@ -389,25 +389,25 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                             <div className="space-y-8 panel-section-spacing">
                                 {/* Cliente */}
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <Card className="flex min-w-0 self-start items-center gap-2 !p-3">
-                                        <div className="min-w-0 flex-1 space-y-1">
-                                            <h4 className="break-words text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">{details.customer_name || "Cliente"}</h4>
-                                            {details.customer_phone && <p className="break-words text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">{details.customer_phone}</p>}
-                                        </div>
-                                        <div className="flex shrink-0 items-center">
-                                            <Tooltip text={conversationDisabledReason || "Ver conversa"} showOnClick tooltipClassName="!z-[100]">
-                                                <Button type="button" variant="secondary" iconOnly aria-label="Ver conversa" disabled={Boolean(conversationDisabledReason)}
-                                                    className="!border-transparent !bg-transparent !text-[#626973] hover:!bg-transparent hover:!text-[#1d1d1d]"
-                                                    leftIcon={<PanelIcon icon={MessageCircle} />} onClick={() => orderId && setConversationOpenFor(orderId)} />
-                                            </Tooltip>
-                                            {!staffToken && restaurantId ? (
-                                                <CustomerProfileButton name={details.customer_name || "Cliente"} onClick={() => setProfileSelection({ name: details.customer_name || null, phone: details.customer_phone })} />
-                                            ) : (
-                                                <Tooltip text="Disponível apenas para o responsável pela loja." showOnClick tooltipClassName="!z-[100]">
-                                                    <Button type="button" variant="secondary" iconOnly disabled aria-label="Ver perfil do cliente"
-                                                        className="!border-transparent !bg-transparent !text-[#626973]" leftIcon={<PanelIcon icon={UserRound} />} />
+                                    <Card className="min-w-0 self-start !p-3">
+                                        <h4 className="break-words text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">{details.customer_name || "Cliente"}</h4>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p className="min-w-0 flex-1 break-words text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">{details.customer_phone}</p>
+                                            <div className="flex shrink-0 items-center">
+                                                <Tooltip text={conversationDisabledReason || "Ver conversa"} showOnClick={Boolean(conversationDisabledReason)} parentClassName="!inline-flex shrink-0" tooltipClassName="!z-[100]">
+                                                    <Button type="button" variant="secondary" iconOnly aria-label="Ver conversa" disabled={Boolean(conversationDisabledReason)}
+                                                        className="!border-transparent !bg-transparent !text-[#626973] hover:!bg-transparent hover:!text-[#1d1d1d]"
+                                                        leftIcon={<PanelIcon icon={MessageCircle} />} onClick={() => orderId && setConversationOpenFor(orderId)} />
                                                 </Tooltip>
-                                            )}
+                                                {!staffToken && restaurantId ? (
+                                                    <CustomerProfileButton name={details.customer_name || "Cliente"} onClick={() => setProfileSelection({ name: details.customer_name || null, phone: details.customer_phone })} />
+                                                ) : (
+                                                    <Tooltip text="Disponível apenas para o responsável pela loja." showOnClick tooltipClassName="!z-[100]">
+                                                        <Button type="button" variant="secondary" iconOnly disabled aria-label="Ver perfil do cliente"
+                                                            className="!border-transparent !bg-transparent !text-[#626973]" leftIcon={<PanelIcon icon={UserRound} />} />
+                                                    </Tooltip>
+                                                )}
+                                            </div>
                                         </div>
                                     </Card>
                                     <div className="min-w-0 space-y-2">
@@ -549,7 +549,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
             )}
             {retainedProfile && restaurantId && !staffToken && (
                 <CustomerDetailsModal key={retainedProfile.phone || orderId} restaurantId={restaurantId} selected={retainedProfile}
-                    open={Boolean(isOpen && profileSelection)} onClose={() => setProfileSelection(null)} />
+                    open={Boolean(isOpen && profileSelection)} onClose={() => { setProfileSelection(null); onClose(); }} />
             )}
 
             <ConfirmModal

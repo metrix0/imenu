@@ -8,6 +8,7 @@ import Pagination from "@/components/ui/Pagination";
 import HybridModal from "@/components/ui/HybridModal";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
+import Tooltip from "@/components/ui/Tooltip";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
@@ -48,19 +49,20 @@ const statuses: Record<string, string> = {
 
 export function CustomerProfileButton({ name, onClick }: { name: string; onClick: () => void }) {
   return (
-    <Button
-      type="button"
-      variant="secondary"
-      iconOnly
-      aria-label={`Abrir perfil de ${name}`}
-      title="Ver perfil do cliente"
-      className="!border-transparent !bg-transparent !text-[#626973] hover:!bg-transparent hover:!text-[#1d1d1d]"
-      leftIcon={<PanelIcon icon={UserRound} iconSize={18} />}
-      onClick={event => { event.stopPropagation(); onClick(); }}
-      onKeyDown={event => {
-        if (event.key === "Enter" || event.key === " ") event.stopPropagation();
-      }}
-    />
+    <Tooltip text="Ver perfil do cliente" parentClassName="!inline-flex shrink-0" tooltipClassName="!z-[100]">
+      <Button
+        type="button"
+        variant="secondary"
+        iconOnly
+        aria-label={`Abrir perfil de ${name}`}
+        className="!border-transparent !bg-transparent !text-[#626973] hover:!bg-transparent hover:!text-[#1d1d1d]"
+        leftIcon={<PanelIcon icon={UserRound} iconSize={18} />}
+        onClick={event => { event.stopPropagation(); onClick(); }}
+        onKeyDown={event => {
+          if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+        }}
+      />
+    </Tooltip>
   );
 }
 
