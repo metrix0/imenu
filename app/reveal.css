@@ -33,17 +33,42 @@
     opacity: 1;
 }
 
-/* Let the original header render untouched; only body cells influence column proportions. */
-body:has(#logos) #recursos tbody td:nth-child(1) {
-    width: 30%;
+/* Landing comparison: retain the original category and column separation.
+   These rules do not change the shared DataTable component. */
+#recursos .landing-resource-table thead {
+    background-color: var(--panel-soft);
 }
 
-body:has(#logos) #recursos tbody td:nth-child(2) {
-    width: 33%;
+#recursos .landing-resource-table thead th {
+    text-align: left;
+    border-bottom: 1px solid var(--panel-border);
 }
 
-body:has(#logos) #recursos tbody td:nth-child(3) {
-    width: 37%;
+#recursos .landing-resource-table tr > :not(:last-child) {
+    border-right: 1px solid var(--panel-border);
+}
+
+#recursos .landing-resource-table tbody tr > :is(th, td) {
+    border-bottom: 0;
+    padding: 0.875rem 1rem;
+    overflow-wrap: break-word;
+}
+
+#recursos .landing-resource-table tbody th {
+    font-weight: 400;
+}
+
+#recursos .landing-resource-table tbody tr:nth-child(even) {
+    background-color: var(--panel-background);
+}
+
+#recursos .landing-resource-table tbody tr:has([data-resource-section]) {
+    background-color: var(--panel-soft);
+}
+
+#recursos .landing-resource-table tbody tr:has([data-resource-section]) > :is(th, td) {
+    border-top: 1px solid var(--panel-border);
+    border-bottom: 1px solid var(--panel-border);
 }
 
 @media (min-width: 768px) {
@@ -94,8 +119,4 @@ body:has(#logos) #recursos tbody td:nth-child(3) {
         line-height: 1.45;
     }
 
-    body:has(#logos) #recursos tbody td {
-        padding: 0.875rem 1rem !important;
-        overflow-wrap: break-word;
-    }
 }

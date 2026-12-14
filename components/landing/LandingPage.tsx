@@ -810,7 +810,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     </Card>
                 </div>
 
-                <div className="mx-auto hidden w-[80%] min-w-0 md:block [&_tbody>tr:nth-child(even)]:bg-gray-50">
+                <div className="landing-resource-table mx-auto hidden w-[80%] min-w-0 md:block">
                     <DataTable
                         rows={RESOURCE_SECTIONS.flatMap((section) => [
                             { key: section.title, title: section.title, imenu: section.imenu, competitor: section.competitor, section: true },
@@ -823,20 +823,20 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                 key: "feature",
                                 label: "Recursos",
                                 rowHeader: true,
-                                className: "w-[42%]",
-                                render: (row) => <span className={row.section ? "font-medium" : "block pl-3"}>{row.title}</span>,
+                                className: "w-[30%]",
+                                render: (row) => <span data-resource-section={row.section || undefined} className={row.section ? "font-semibold" : "block pl-4 font-normal"}>{row.title}</span>,
                             },
                             {
                                 key: "imenu",
                                 label: "iMenu",
-                                header: <img src="/logos/CombinationMarkLogo_Black.png" alt="iMenu" className="mx-auto w-18 opacity-70" />,
+                                header: <img src="/logos/CombinationMarkLogo_Black.png" alt="iMenu" className="w-18 opacity-70 min-[1400px]:w-20 2xl:w-24" />,
                                 className: "w-[33%] text-center",
                                 render: (row) => <ResourceImenuValue value={row.imenu} />,
                             },
                             {
                                 key: "competitor",
                                 label: "Concorrentes",
-                                className: "w-[25%] text-center",
+                                className: "w-[37%] text-center",
                                 render: (row) => <ResourceCompetitorValue value={row.competitor} />,
                             },
                         ]}
@@ -851,7 +851,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
             >
                 <div className="mx-auto max-w-6xl min-[1400px]:max-w-7xl">
                     <div className="mb-10 text-center md:mb-12">
-                        <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand min-[1400px]:text-sm">
+                        <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">
                             PLANOS
                         </p>
                         <h2 id="planos-heading" className="mt-3 text-4xl font-bold text-brand">
