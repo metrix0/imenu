@@ -260,7 +260,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                             }}>Remover</button>
                         </div>
                     )}
-                    <div className={`relative flex items-end gap-1 rounded-[16px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-surface)] p-2 ${!connected ? "opacity-50" : ""}`}>
+                    <div className={`relative flex items-end gap-1 rounded-[16px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-surface)] p-2 max-[360px]:gap-0.5 max-[360px]:p-1.5 ${!connected ? "opacity-50" : ""}`}>
                         {emojiOpen && connected && (
                             <div role="group" aria-label="Emojis" className="absolute bottom-full right-0 z-10 mb-2 grid grid-cols-8 gap-1 rounded-lg border border-[#e2e5e9] bg-white panel-border-standard p-2 shadow-sm">
                                 {emojiOptions.map(emoji => (
@@ -291,8 +291,8 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                             setError("");
                             setAttachment(file);
                         }} />
-                        <Textarea ref={textarea} rows={1} placeholder={connected ? "Mensagem" : "WhatsApp desconectado"} aria-label="Mensagem"
-                            className="max-h-40 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto !border-0 !bg-transparent px-2 py-2.5 text-sm panel-type-sm leading-5 !outline-none"
+                        <Textarea ref={textarea} rows={1} placeholder={connected ? "Mensagem" : "Desconectado"} aria-label="Mensagem"
+                            className="max-h-40 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto !border-0 !bg-transparent px-2 py-2.5 text-sm panel-type-sm leading-5 !outline-none max-[360px]:px-1"
                             value={body} maxLength={limit} disabled={disabled}
                             onChange={event => changeText(event.target.value)}
                             onKeyDown={event => {
@@ -526,7 +526,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
 
     return (
         <section aria-label="Histórico da conversa" className="flex h-full min-w-0 flex-col">
-            <header className={`flex shrink-0 items-center gap-2 border-b sm:gap-2.5 border-[#e2e5e9] bg-white panel-border-standard px-3 sm:px-4 ${modal ? "h-[68px] !pr-14" : "h-[72px]"}`}>
+            <header className={`flex shrink-0 items-center gap-2 border-b sm:gap-2.5 border-[#e2e5e9] bg-white panel-border-standard px-3 sm:px-4 max-[360px]:gap-1 max-[360px]:px-2 ${modal ? "h-[68px] !pr-14" : "h-[72px]"}`}>
                 {onBack && <Button variant="secondary" iconOnly aria-label="Voltar às conversas" className="lg:hidden"
                     leftIcon={<PanelIcon icon={ArrowLeft} />} onClick={onBack} />}
                 <span className="hidden shrink-0 sm:inline-flex"><InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} /></span>
@@ -534,7 +534,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     <h2 className="truncate !pr-0 !text-sm !leading-5 font-semibold text-gray-900 panel-text-primary sm:!text-base">{contactName(contact)}</h2>
                     <p className="flex min-w-0 items-center gap-1.5 text-xs text-gray-600 panel-text-secondary"><PanelIcon icon={WhatsApp} iconSize={14} className="shrink-0 text-green-600" /><span className="truncate">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</span></p>
                 </div>
-                <Badge variant={contact.human ? "success" : "neutral"} icon={contact.human ? UserRound : Bot}>{contact.human ? "Humano" : "Robô"}</Badge>
+                <Badge variant={contact.human ? "success" : "neutral"} icon={contact.human ? UserRound : Bot} className="max-[360px]:[&>.panel-icon]:hidden">{contact.human ? "Humano" : "Robô"}</Badge>
                 <CustomerProfileButton name={contactName(contact)} onClick={() => onOpenProfile(contact)} />
             </header>
             {!modal && !result.connected && onConnect && <div className="shrink-0 px-3 pt-3 lg:hidden"><DisconnectedBanner onConnect={onConnect} /></div>}
