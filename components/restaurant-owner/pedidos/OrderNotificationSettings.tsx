@@ -6,7 +6,7 @@ import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import Badge from "@/components/ui/Badge";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import { Star as BadgeStarIcon } from "lucide-react";
-import Switch from "@/components/ui/Switch";
+import SettingsToggle, { SettingsToggleGroup } from "@/components/ui/SettingsToggle";
 
 
 import { useState, type ReactNode } from "react";
@@ -78,51 +78,34 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
             >
                 {!ai && children && <>
                     <div className="space-y-3">
-                        <div className="flex items-center gap-2">
-                            <Switch
-                                aria-label="Saiu para entrega ou pronto para retirada"
+                        <SettingsToggleGroup>
+                            <SettingsToggle aligned label="Saiu para entrega ou pronto para retirada"
                                 checked={readyEnabled}
                                 disabled={readySave.status === "saving" || !plus || !enabled}
-                                onClick={() => {
-                                    const value = !readyEnabled;
+                                onChange={(value) => {
                                     setReadyEnabled(value);
                                     readySave.schedule(value);
                                 }}
+                                after={<Badge variant="recommended">Recomendado<PanelIcon icon={BadgeStarIcon} className="shrink-0" aria-hidden="true" /></Badge>}
                             />
-                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                                <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Saiu para entrega ou pronto para retirada</span>
-                                <Badge variant="recommended">Recomendado<PanelIcon icon={BadgeStarIcon} className="shrink-0" aria-hidden="true" /></Badge>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <Switch
-                                aria-label="Pedido aceito (em preparo)"
+                            <SettingsToggle aligned label="Pedido aceito (em preparo)"
                                 checked={acceptedEnabled}
                                 disabled={acceptedSave.status === "saving" || !plus || !enabled}
-                                onClick={() => {
-                                    const value = !acceptedEnabled;
+                                onChange={(value) => {
                                     setAcceptedEnabled(value);
                                     acceptedSave.schedule(value);
                                 }}
                             />
-                            <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Pedido aceito (em preparo)</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <Switch
-                                aria-label="Avisos sem restrição de 7 dias"
+                            <SettingsToggle aligned label="Avisos sem restrição de 7 dias"
                                 checked={withoutRecentInteraction}
                                 disabled={restrictionSave.status === "saving" || !plus || !enabled}
-                                onClick={() => {
-                                    const value = !withoutRecentInteraction;
+                                onChange={(value) => {
                                     setWithoutRecentInteraction(value);
                                     restrictionSave.schedule(value);
                                 }}
+                                after={<Badge variant="notRecommended" infoText="O envio de muitas mensagens pode fazer o WhatsApp restringir sua conta por 24 horas." infoLabel="Por que não é recomendado?">Não recomendado</Badge>}
                             />
-                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                                <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Avisos sem restrição de 7 dias</span>
-                                <Badge variant="notRecommended" infoText="O envio de muitas mensagens pode fazer o WhatsApp restringir sua conta por 24 horas." infoLabel="Por que não é recomendado?">Não recomendado</Badge>
-                            </div>
-                        </div>
+                        </SettingsToggleGroup>
                         <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Avisar quando o pedido chegar</span>
                             <Button type="button" variant="secondary" onClick={() => router.push("/painel/motoboy-garcom")}>Painel Motoboy</Button>

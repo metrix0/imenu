@@ -6,7 +6,7 @@ import { faChevronDown, faClock, faPlus } from "@fortawesome/free-solid-svg-icon
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import Button from "@/components/ui/Button";
 import Dropdown, { type DropdownOption } from "@/components/ui/Dropdown";
-import Switch from "@/components/ui/Switch";
+import SettingsToggle from "@/components/ui/SettingsToggle";
 import {
     CATEGORY_WEEKDAYS,
     categoryScheduleLabel,
@@ -219,13 +219,10 @@ export default function AvailabilityScheduleEditor({
                                                             ))}
                                                         </div>
                                                     </div>
-                                                    <div className="flex items-center justify-between gap-3">
-                                                        <span id={`${panelId}-time-toggle-${index}`} className="text-xs panel-type-xs text-gray-700">Limitar por horário</span>
-                                                        <Switch checked={rule.start !== null} aria-labelledby={`${panelId}-time-toggle-${index}`}
-                                                            onClick={() => updateRule(index, rule.start !== null
-                                                                ? { start: null, end: null }
-                                                                : { start: "11:00", end: "14:00" })} />
-                                                    </div>
+                                                    <SettingsToggle label="Limitar por horário" checked={rule.start !== null}
+                                                        onChange={(checked) => updateRule(index, checked
+                                                            ? { start: "11:00", end: "14:00" }
+                                                            : { start: null, end: null })} />
                                                     <div
                                                         aria-hidden={rule.start === null}
                                                         inert={rule.start === null}

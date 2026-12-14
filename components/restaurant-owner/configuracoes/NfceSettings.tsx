@@ -14,7 +14,7 @@ import Dropdown from "@/components/ui/Dropdown";
 import Input from "@/components/ui/Input";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import SaveStatus from "@/components/ui/SaveStatus";
-import Switch from "@/components/ui/Switch";
+import SettingsToggle from "@/components/ui/SettingsToggle";
 import Tooltip from "@/components/ui/Tooltip";
 import CollapsibleSection, { useCollapsible } from "@/components/ui/CollapsibleSection";
 import { nfceRequest } from "@/components/restaurant-owner/pedidos/NfceHistory";
@@ -198,15 +198,12 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                     {!locked && !environment && <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">A emissão fiscal não está disponível neste ambiente.</p>}
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-4 py-4">
                         {orderChannels.map(([channel, label]) => (
-                            <div key={channel} className="flex items-center gap-2">
-                                <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">{label}</span>
-                                <Switch aria-label={label} checked={value.channels[channel]} disabled={locked || !environment}
-                                    onClick={() => {
-                                        const checked = !value.channels[channel];
-                                        if (channel === "delivery" && checked) setConfirmDelivery(true);
-                                        else change({ ...value, channels: { ...value.channels, [channel]: checked } });
-                                    }} />
-                                {channel === "delivery" && (
+                            <SettingsToggle key={channel} label={label} checked={value.channels[channel]} disabled={locked || !environment}
+                                onChange={(checked) => {
+                                    if (channel === "delivery" && checked) setConfirmDelivery(true);
+                                    else change({ ...value, channels: { ...value.channels, [channel]: checked } });
+                                }}
+                                after={channel === "delivery" ? (
                                     <Tooltip
                                         text="A NFC-e de entrega exige identificar o destinatário. Pedir CPF no checkout pode fazer clientes desistirem do pedido."
                                         size="medium"
@@ -220,8 +217,8 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
                                             </Badge>
                                         </button>
                                     </Tooltip>
-                                )}
-                            </div>
+                                ) : undefined}
+                            />
                         ))}
                     </div>
                     <fieldset disabled={locked || !environment} className="min-w-0 space-y-5 disabled:opacity-50">
