@@ -30,7 +30,7 @@ function isWhatsAppVariable(variable: TemplateVariable): boolean {
 function getVariableTone(variable: TemplateVariable): string {
     return isWhatsAppVariable(variable)
         ? "border-green-200 bg-green-50 text-green-700"
-        : "border-red-200 bg-red-50 text-red-700";
+        : "border-brand/20 bg-brand/5 text-[color:var(--panel-accent-text,#c43700)]";
 }
 
 function createVariableBadge(variable: TemplateVariable): HTMLSpanElement {
@@ -346,7 +346,7 @@ export function VariablePicker({
                                     } ${
                                         getVariableTone(variable)
                                     } ${
-                                        isWhatsAppVariable(variable) ? "hover:bg-green-100" : "hover:bg-red-100"
+                                        isWhatsAppVariable(variable) ? "hover:bg-green-100" : "hover:bg-brand/10"
                                     }`}
                                     title={variable.token}
                                 >

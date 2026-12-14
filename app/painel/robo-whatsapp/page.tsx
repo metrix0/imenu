@@ -556,7 +556,12 @@ export default function RoboWhatsAppPage() {
                 {templates && (
                     <Card className="!p-0">
                         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-7">
-                            <h2 className="min-w-0 text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Personalizar mensagens</h2>
+                            <div className="min-w-0 flex-1">
+                                <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Personalizar mensagens</h2>
+                                <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                                    Se você possui a opção Robô WhatsApp com IA ativada{" "}<Badge variant="orange" mode="pill" uppercase={false}>iMenu Plus</Badge>, não se preocupe em definir as mensagens automáticas. O robô será capaz de criá-las com IA.
+                                </p>
+                            </div>
                             {messagesChanged && <SaveStatus status={saveStatus} className="ml-auto" />}
                         </div>
                         {saveError ? <p role="alert" className="px-5 pb-4 text-sm panel-type-sm text-red-600 sm:px-7">{saveError}</p> : null}
