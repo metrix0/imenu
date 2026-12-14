@@ -507,7 +507,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     <div className="mt-5 hidden flex-wrap items-center gap-x-2.5 gap-y-1 text-base leading-normal font-normal text-[color:var(--panel-muted)] md:flex md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-[1.6]">
                         {["Grátis", "Sem cartão", "Sem limites de Pedidos", "Sem taxas"].map((benefit) => (
                             <span key={benefit} className="inline-flex items-center gap-[0.25em]">
-                                <PanelIcon icon={Check} className="h-[0.65em] w-[0.65em] shrink-0 text-green" />
+                                <PanelIcon icon={Check} iconSize={16} className="shrink-0 text-green" />
                                 {benefit}
                             </span>
                         ))}
@@ -541,7 +541,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         <div className="mt-3 flex flex-nowrap items-center justify-center gap-2 text-[13px] leading-4 font-normal whitespace-nowrap text-[color:var(--panel-muted)] md:hidden">
                             {["Sem cartão", "Sem limites de Pedidos", "Sem taxas"].map((benefit) => (
                                 <span key={benefit} className="inline-flex items-center gap-[0.25em]">
-                                    <PanelIcon icon={Check} className="h-[0.65em] w-[0.65em] shrink-0 text-green" />
+                                    <PanelIcon icon={Check} iconSize={12} className="shrink-0 text-green" />
                                     {benefit}
                                 </span>
                             ))}
@@ -662,20 +662,20 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                 </div>
                             </div>
 
-                            <div className="z-40 mt-4 ml-0 flex w-full flex-col justify-center gap-8 text-center md:mt-0 md:ml-3 md:w-[43%] md:text-left min-[1400px]:gap-5">
+                            <div className="z-40 mt-4 ml-0 flex w-full flex-col justify-center gap-8 text-center md:mt-0 md:ml-3 md:w-[43%] md:text-left">
                                 <div>
-                                    <h3 className="mb-1 text-lg font-bold min-[1400px]:text-base">
+                                    <h3 className="mb-1 text-lg font-bold">
                                         Venda sem taxas
                                     </h3>
-                                    <p className="text-[color:var(--panel-muted)] min-[1400px]:text-sm min-[1400px]:leading-5">
+                                    <p className="text-[color:var(--panel-muted)]">
                                         Receba 100% do valor que você vendeu.
                                     </p>
                                 </div>
                                 <div>
-                                    <h3 className="mb-1 text-lg font-bold min-[1400px]:text-base">
+                                    <h3 className="mb-1 text-lg font-bold">
                                         Criado em 5 minutos
                                     </h3>
-                                    <div className="z-50 text-[color:var(--panel-muted)] min-[1400px]:text-sm min-[1400px]:leading-5">
+                                    <div className="z-50 text-[color:var(--panel-muted)]">
                                         A{" "}
                                         <Tooltip
                                             text="Nossa IA lê fotos, PDFs e links de cardápios e gera seu cardápio em segundos!"
@@ -688,7 +688,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                         reconhece a foto do seu cardápio.
                                     </div>
                                 </div>
-                                <div className="flex flex-col gap-8 min-[1400px]:gap-3">
+                                <div className="flex flex-col gap-8 min-[1400px]:gap-5">
                                     <Button
                                         id="testar-robo"
                                         variant="secondary"
@@ -697,14 +697,14 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                                 "https://www.imenuapp.com.br/pizzaria-la-grucia"
                                             )
                                         }
-                                        className="whitespace-nowrap"
+                                        className="whitespace-nowrap min-[1400px]:!min-h-11 min-[1400px]:!text-sm"
                                         leftIcon={<PanelIcon icon={Hamburger} iconSize={16} />}
                                     >
                                         Ver Exemplo
                                     </Button>
                                     <Button
                                         onClick={() => router.push("/restaurante/registrar")}
-                                        className="mb-3 whitespace-nowrap"
+                                        className="mb-3 whitespace-nowrap min-[1400px]:!min-h-11 min-[1400px]:!text-sm"
                                     >
                                         {LANDING_EXPERIMENT.variants[heroVariant]}
                                     </Button>
