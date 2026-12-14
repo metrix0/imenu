@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
+import { ArrowLeft, Mail, MessageCircle, Paperclip, Search, Send, Smile, WifiOff } from "lucide-react";
 
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -14,7 +14,7 @@ import ListLoader from "@/components/ui/ListLoader";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Textarea from "@/components/ui/Textarea";
 import WarningBox from "@/components/ui/WarningBox";
-import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
+import CustomerDetailsModal, { CustomerProfileButton } from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
 import { crmRequest } from "@/lib/api/crm";
 import { supabase } from "@/lib/database/supabaseClient";
 import { formatPhone } from "@/lib/dev/dashboardFormat";
@@ -80,35 +80,42 @@ function useInboxRefresh(restaurantId: string) {
     return { revision, refresh };
 }
 
-function DisconnectedBanner() {
+function DisconnectedBanner({ overlay = true }: { overlay?: boolean }) {
     return (
-        <WarningBox icon={WifiOff}>
-            WhatsApp desconectado.{" "}
-            <Link href="/painel/robo-whatsapp" className="font-semibold underline underline-offset-2">
-                Conectar WhatsApp
-            </Link>
+        <WarningBox
+            role="status"
+            icon={WifiOff}
+            className={`!gap-2 !px-2.5 !py-1.5 [&_.panel-icon]:!size-4 ${overlay ? "absolute right-3 top-0 z-10 max-w-[calc(100%-1.5rem)] -translate-y-1/2" : "w-fit"}`}
+        >
+            <span className="flex flex-wrap items-center gap-x-2">
+                <span>WhatsApp desconectado</span>
+                <Link href="/painel/robo-whatsapp" aria-label="Conectar WhatsApp" className="cursor-pointer font-semibold underline underline-offset-2">
+                    Conectar
+                </Link>
+            </span>
         </WarningBox>
     );
 }
 
 function InboxEmpty({ list = false, filtered = false }: { list?: boolean; filtered?: boolean }) {
     return (
-        <div className="flex h-full min-h-40 items-center justify-center px-5 text-center">
-            <div className="space-y-2">
-                <PanelIcon icon={MessageCircle} iconSize={22} className="mx-auto text-gray-400 panel-text-secondary" />
-                <p className="text-sm font-medium text-gray-900 panel-text-primary">
-                    {list ? (filtered ? "Nenhuma conversa encontrada" : "Nenhuma conversa ainda") : "Selecione uma conversa"}
-                </p>
-            </div>
+        <div className="grid h-full min-h-32 place-content-center gap-2.5 px-4 text-center">
+            <span className="mx-auto grid size-10 place-items-center rounded-lg border border-[#e2e5e9] bg-white panel-border-standard text-[#626973]">
+                <PanelIcon icon={MessageCircle} iconSize={20} aria-hidden="true" />
+            </span>
+            <p className="text-sm font-medium panel-text-primary">
+                {list ? (filtered ? "Nenhuma conversa encontrada" : "Nenhuma conversa ainda") : "Selecione uma conversa"}
+            </p>
         </div>
     );
 }
 
-function ThreadComposer({ restaurantId, contact, connected, onChange }: {
+function ThreadComposer({ restaurantId, contact, connected, onChange, showConnectionLink }: {
     restaurantId: string;
     contact: WhatsAppInboxContact;
     connected: boolean;
     onChange: () => void;
+    showConnectionLink?: boolean;
 }) {
     const [body, setBody] = useState("");
     const [attachment, setAttachment] = useState<File | null>(null);
@@ -165,7 +172,11 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
         <div className="shrink-0 space-y-2 border-t border-[#e2e5e9] bg-white panel-border-standard px-3 py-3 sm:px-4">
             {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
             {!connected ? (
-                <p className="px-1 py-2 text-sm text-gray-600 panel-text-secondary">Conecte o WhatsApp para enviar mensagens.</p>
+                <div className="flex min-h-10 items-center">
+                    {showConnectionLink ? <DisconnectedBanner overlay={false} /> : (
+                        <p className="px-1 text-sm text-gray-600 panel-text-secondary">Conecte o WhatsApp para enviar mensagens.</p>
+                    )}
+                </div>
             ) : !contact.human ? (
                 <Button type="button" variant="secondary" className="w-full" loading={busy} onClick={() => void submit("takeover")}>
                     O robô está conversando. Clique para assumir
@@ -176,7 +187,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                         <div className="flex items-center gap-2 rounded-lg border border-[#e2e5e9] panel-border-standard px-3 py-2 text-sm">
                             <PanelIcon icon={Paperclip} />
                             <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
-                            <button type="button" className="shrink-0 text-xs font-semibold underline" disabled={busy} onClick={() => {
+                            <button type="button" className="shrink-0 cursor-pointer text-xs font-semibold underline disabled:cursor-not-allowed" disabled={busy} onClick={() => {
                                 requestId.current = null;
                                 setAttachment(null);
                             }}>Remover</button>
@@ -186,7 +197,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                         {emojiOpen && (
                             <div role="group" aria-label="Emojis" className="absolute bottom-full left-0 z-10 mb-2 grid grid-cols-8 gap-1 rounded-lg border border-[#e2e5e9] bg-white panel-border-standard p-2 shadow-sm">
                                 {emojiOptions.map(emoji => (
-                                    <button key={emoji} type="button" className="h-8 w-8 rounded-md hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-brand"
+                                    <button key={emoji} type="button" className="h-8 w-8 cursor-pointer rounded-md hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-brand"
                                         onClick={() => {
                                             const position = textarea.current?.selectionStart ?? body.length;
                                             const end = textarea.current?.selectionEnd ?? position;
@@ -217,8 +228,8 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                             leftIcon={<PanelIcon icon={Paperclip} />} disabled={busy} onClick={() => fileInput.current?.click()} />
                         <Button type="button" variant="secondary" iconOnly aria-label="Emojis" title="Emojis"
                             aria-expanded={emojiOpen} leftIcon={<PanelIcon icon={Smile} />} disabled={busy} onClick={() => setEmojiOpen(!emojiOpen)} />
-                        <Textarea ref={textarea} rows={1} placeholder="Escreva uma mensagem" aria-label="Mensagem"
-                            className="min-h-10 min-w-0 flex-1 resize-none rounded-lg border border-[#e2e5e9] panel-border-standard px-3 py-2 text-base leading-5 sm:text-sm"
+                        <Textarea ref={textarea} rows={1} placeholder="Mensagem" aria-label="Mensagem"
+                            className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-[#e2e5e9] panel-border-standard px-3 py-2.5 text-base leading-5 sm:min-h-10 sm:py-2 sm:text-sm"
                             value={body} maxLength={limit} disabled={busy}
                             onChange={event => changeText(event.target.value)}
                             onKeyDown={event => {
@@ -231,7 +242,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                             leftIcon={<PanelIcon icon={Send} />} disabled={(!body.trim() && !attachment) || body.length > limit} />
                     </div>
                     {body.length > limit && <p className="text-xs text-red-700" role="alert">Reduza a legenda para até {limit} caracteres.</p>}
-                    <button type="button" disabled={busy} className="text-xs font-medium text-gray-600 underline underline-offset-2 panel-text-secondary"
+                    <button type="button" disabled={busy} className="cursor-pointer text-xs font-medium text-gray-600 underline underline-offset-2 panel-text-secondary disabled:cursor-not-allowed"
                         onClick={() => void submit("resume")}>Devolver ao robô</button>
                 </form>
             )}
@@ -359,19 +370,17 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, moda
 
     return (
         <section aria-label="Histórico da conversa" className="flex h-full min-w-0 flex-col">
-            <header className={`flex shrink-0 items-center gap-3 border-b border-[#e2e5e9] bg-white panel-border-standard px-3 py-3 sm:px-4 ${modal ? "!pr-14" : ""}`}>
+            <header className={`flex shrink-0 items-center gap-2 border-b sm:gap-2.5 border-[#e2e5e9] bg-white panel-border-standard px-3 sm:px-4 ${modal ? "h-[68px] !pr-14" : "h-[76px] pb-3 pt-5"}`}>
                 {onBack && <Button variant="secondary" iconOnly aria-label="Voltar às conversas" className="lg:hidden"
                     leftIcon={<PanelIcon icon={ArrowLeft} />} onClick={onBack} />}
                 <InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} />
                 <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">{contactName(contact)}</h2>
+                    <h2 className="truncate !pr-0 !text-sm !leading-5 font-semibold text-gray-900 panel-text-primary sm:!text-base">{contactName(contact)}</h2>
                     <p className="truncate text-xs text-gray-600 panel-text-secondary">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</p>
                 </div>
                 <Badge variant={contact.human ? "success" : "neutral"}>{contact.human ? "Humano" : "Robô"}</Badge>
-                {modal && contact.phone && <Button type="button" variant="secondary" iconOnly aria-label="Abrir perfil do cliente" title="Abrir perfil do cliente"
-                    leftIcon={<PanelIcon icon={UserRound} />} onClick={() => setProfile(true)} />}
+                <CustomerProfileButton name={contactName(contact)} onClick={() => setProfile(true)} />
             </header>
-            {modal && !result.connected && <div className="p-3"><DisconnectedBanner /></div>}
             {error && <p role="alert" className="px-4 py-2 text-sm text-red-700">{error}</p>}
             {downloadError && <p role="alert" className="px-4 py-2 text-sm text-red-700">{downloadError}</p>}
             <div ref={scroller} onScroll={() => {
@@ -381,7 +390,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, moda
                 {hasOlder && <div className="pb-2 text-center">
                     <Button variant="secondary" loading={loadingOlder} onClick={() => void loadOlder()}>Carregar mensagens anteriores</Button>
                 </div>}
-                {history.length === 0 && <p className="pt-6 text-center text-sm text-gray-600 panel-text-secondary">Ainda não há mensagens registradas nesta conversa.</p>}
+                {history.length === 0 && <p className="grid h-full min-h-24 place-items-center text-center text-sm text-gray-600 panel-text-secondary">Nenhuma mensagem registrada nesta conversa.</p>}
                 {history.map((message, index) => {
                     const incoming = message.actor === "customer";
                     const day = dateLabel(message.created_at);
@@ -399,7 +408,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, moda
                                         setDownloading(message.id);
                                         void downloadAttachment(restaurantId, message)
                                             .catch(caught => setDownloadError(caught.message)).finally(() => setDownloading(null));
-                                    }} className="mt-1 flex max-w-full items-center gap-1.5 text-sm font-medium underline underline-offset-2">
+                                    }} className="mt-1 flex max-w-full cursor-pointer items-center gap-1.5 text-sm font-medium underline underline-offset-2 disabled:cursor-not-allowed">
                                         <PanelIcon icon={Paperclip} />
                                         <span className="min-w-0 truncate">{downloading === message.id ? "Baixando…" : message.media_name || "Baixar anexo"}</span>
                                     </button>}
@@ -414,8 +423,9 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, moda
                     );
                 })}
             </div>
-            <ThreadComposer key={contact.chat_id} restaurantId={restaurantId} contact={contact} connected={result.connected} onChange={onChange} />
-            {profile && contact.phone && <CustomerDetailsModal selected={{ phone: contact.phone, name: contact.name }}
+            <ThreadComposer key={contact.chat_id} restaurantId={restaurantId} contact={contact} connected={result.connected}
+                onChange={onChange} showConnectionLink={modal} />
+            {profile && <CustomerDetailsModal selected={{ phone: contact.phone, name: contact.name }}
                 restaurantId={restaurantId} open onClose={() => setProfile(false)} />}
         </section>
     );
@@ -426,7 +436,8 @@ export function OrderWhatsAppConversationModal({ restaurantId, orderId, onClose 
 }) {
     const { revision, refresh } = useInboxRefresh(restaurantId);
     return (
-        <HybridModal open onClose={onClose} height={0.85} handle={false} dragRegionHeight={12} xPadding={false} contentClassName="h-full !p-0 overflow-hidden">
+        <HybridModal open onClose={onClose} height={0.85} handle={false} dragRegionHeight={12} xPadding={false}
+            className="max-md:[&>[data-ui=modal-close]]:!top-3.5" contentClassName="h-full !p-0 overflow-hidden">
             <div className="h-full min-h-0">
                 <InboxThread key={orderId} restaurantId={restaurantId} selection={{ orderId }} revision={revision} onChange={refresh} modal />
             </div>
@@ -437,6 +448,7 @@ export function OrderWhatsAppConversationModal({ restaurantId, orderId, onClose 
 export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }) {
     const { revision, refresh } = useInboxRefresh(restaurantId);
     const [list, setList] = useState<ListResult | null>(null);
+    const [connected, setConnected] = useState<boolean | null>(null);
     const [search, setSearch] = useState("");
     const [term, setTerm] = useState("");
     const [unread, setUnread] = useState(false);
@@ -464,6 +476,7 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
             .then((result: ListResult) => {
                 if (controller.signal.aborted) return;
                 setError("");
+                setConnected(result.connected);
                 setList(result);
             })
             .catch(caught => { if (!controller.signal.aborted) setError(caught.message); });
@@ -471,18 +484,31 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
     }, [restaurantId, term, unread, revision, page]);
 
     return (
-        <section aria-label="Conversas do WhatsApp" className="space-y-3">
-            {list?.connected === false && <DisconnectedBanner />}
-            <Card className={`!p-0 overflow-hidden lg:grid lg:h-[min(70dvh,680px)] lg:min-h-[440px] lg:grid-cols-[minmax(270px,32%)_minmax(0,1fr)] ${selected ? "h-[70dvh] min-h-[440px]" : ""}`}>
+        <section aria-label="Conversas do WhatsApp" className="relative">
+            {connected === false && <DisconnectedBanner />}
+            <Card className={`!p-0 overflow-hidden lg:grid lg:h-[clamp(420px,57dvh,540px)] lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] ${selected ? "h-[min(70dvh,calc(100dvh-16rem))] min-h-[300px]" : ""}`}>
                 <aside aria-label="Lista de conversas" className={`h-full min-h-0 flex-col border-[#e2e5e9] panel-border-standard lg:flex lg:border-r ${selected ? "hidden" : "flex"}`}>
-                    <div className="shrink-0 space-y-2 border-b border-[#e2e5e9] panel-border-standard p-3">
-                        <Input value={search} onChange={event => setSearch(event.target.value)} aria-label="Buscar conversa por nome ou telefone"
-                            placeholder="Nome ou telefone" icon={<PanelIcon icon={Search} />} />
-                        <button type="button" aria-pressed={unread}
-                            className={`rounded-md border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${unread
-                                ? "border-[#f6d9cb] bg-[#fff1ea] text-[#a6310a]"
-                                : "border-[#e2e5e9] panel-border-standard text-gray-600 panel-text-secondary hover:bg-gray-50"}`}
-                            onClick={() => { setUnread(value => !value); setPage(0); }}>Não lidas</button>
+                    <div className="flex shrink-0 items-center gap-2 border-b border-[#e2e5e9] panel-border-standard px-3 pb-3 pt-5">
+                        <div className="min-w-0 flex-1">
+                            <Input value={search} onChange={event => setSearch(event.target.value)} aria-label="Buscar conversa por nome ou telefone"
+                                placeholder="Nome ou telefone" icon={<PanelIcon icon={Search} />} />
+                        </div>
+                        <Button
+                            type="button"
+                            size="field"
+                            variant="secondary"
+                            title="Não lidas"
+                            aria-label="Não lidas"
+                            aria-pressed={unread}
+                            className={`size-11 shrink-0 !px-0 !py-0 ${unread ? "!border-[#d93d00] !bg-[#d93d00] !text-white hover:!bg-[#c43700]" : ""}`}
+                            leftIcon={
+                                <span className="relative inline-flex" aria-hidden="true">
+                                    <PanelIcon icon={Mail} iconSize={18} />
+                                    <span className={`absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-current ring-2 ${unread ? "ring-[#d93d00]" : "ring-white"}`} />
+                                </span>
+                            }
+                            onClick={() => { setUnread(value => !value); setPage(0); }}
+                        />
                     </div>
                     <div className="min-h-0 max-h-[52dvh] flex-1 overflow-y-auto lg:max-h-none">
                         {error && <p className="p-4 text-sm text-red-700" role="alert">{error}</p>}
@@ -490,29 +516,29 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                         {list && !list.conversations.length && <InboxEmpty list filtered={Boolean(term || unread)} />}
                         {list?.conversations.map(contact => (
                             <div key={contact.chat_id}
-                                className={`flex min-w-0 items-center border-b border-[#e2e5e9] panel-border-standard ${selected === contact.chat_id ? "bg-[#fff1ea]" : "hover:bg-gray-50"}`}>
+                                className={`relative flex min-w-0 items-center border-b border-[#e2e5e9] pr-2 panel-border-standard ${selected === contact.chat_id
+                                    ? "bg-[#fff1ea] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[#d93d00]"
+                                    : "hover:bg-[#f7f8fa]"}`}>
                                 <button type="button" aria-current={selected === contact.chat_id ? "true" : undefined}
                                     aria-label={`${contactName(contact)}${contact.unread ? ", conversa não lida" : ""}`}
-                                    className="flex min-w-0 flex-1 items-center gap-2.5 py-3 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+                                    className="flex min-h-16 min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-2.5 pl-3 pr-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
                                     onClick={() => setSelected(contact.chat_id)}>
                                     <InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} />
-                                    <span className="min-w-0 flex-1">
-                                        <span className="flex items-center justify-between gap-1">
-                                            <span className={`truncate text-sm text-gray-900 panel-text-primary ${contact.unread ? "font-bold" : "font-medium"}`}>{contactName(contact)}</span>
-                                            <time className="shrink-0 text-[11px] text-gray-600 panel-text-secondary">
+                                    <span className="min-w-0 flex-1 space-y-0.5">
+                                        <span className="flex items-baseline justify-between gap-2">
+                                            <span className={`truncate text-sm leading-5 panel-text-primary ${contact.unread ? "font-bold" : "font-medium"}`}>{contactName(contact)}</span>
+                                            <time dateTime={contact.last_at} className="shrink-0 text-[11px] leading-4 tabular-nums panel-text-secondary">
                                                 {new Date(contact.last_at).toDateString() === new Date().toDateString()
                                                     ? formatTime.format(new Date(contact.last_at)) : formatDate.format(new Date(contact.last_at))}
                                             </time>
                                         </span>
                                         <span className="flex items-center gap-1.5">
-                                            {contact.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-brand" />}
-                                            <span className="truncate text-xs text-gray-600 panel-text-secondary">{previewText(contact)}</span>
+                                            {contact.unread && <span className="size-1.5 shrink-0 rounded-full bg-brand" />}
+                                            <span className="truncate text-xs leading-4 panel-text-secondary">{previewText(contact)}</span>
                                         </span>
                                     </span>
                                 </button>
-                                {contact.phone && <button type="button" title="Abrir perfil do cliente" aria-label={`Abrir perfil de ${contactName(contact)}`}
-                                    className="mx-1.5 rounded-md p-1.5 text-gray-600 panel-text-secondary hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-brand"
-                                    onClick={() => setProfile(contact)}><PanelIcon icon={UserRound} /></button>}
+                                <CustomerProfileButton name={contactName(contact)} onClick={() => setProfile(contact)} />
                             </div>
                         ))}
                         {list && (page > 0 || list.hasMore) && (
@@ -523,12 +549,12 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                         )}
                     </div>
                 </aside>
-                <div className={`h-full min-h-0 min-w-0 lg:block ${selected ? "block" : "hidden"}`}>
+                <div className={`h-full min-h-0 min-w-0 bg-[#f7f8fa] lg:block ${selected ? "block" : "hidden"}`}>
                     {selected ? <InboxThread key={selected} restaurantId={restaurantId} selection={{ chatId: selected }}
                         revision={revision} onChange={refresh} onBack={() => setSelected(null)} /> : <InboxEmpty />}
                 </div>
             </Card>
-            {profile?.phone && <CustomerDetailsModal selected={{ phone: profile.phone, name: profile.name }}
+            {profile && <CustomerDetailsModal key={profile.chat_id} selected={{ phone: profile.phone, name: profile.name }}
                 restaurantId={restaurantId} open onClose={() => setProfile(null)} />}
         </section>
     );

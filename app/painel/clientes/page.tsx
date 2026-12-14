@@ -7,7 +7,7 @@ import { CUSTOMER_SEGMENTS, purchaseHabitLabel, visiblePurchaseHabits } from "@/
 import type { CustomerRow } from "@/lib/services/crm";
 import DataTable from "@/components/ui/DataTable";
 import WhatsAppInbox from "@/components/restaurant-owner/clientes/WhatsAppInbox";
-import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
+import CustomerDetailsModal, { CustomerProfileButton } from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
 import Input from "@/components/ui/Input";
 import Dropdown from "@/components/ui/Dropdown";
 import Pagination from "@/components/ui/Pagination";
@@ -69,6 +69,11 @@ export default function ConversasPage() {
       controller.abort();
     };
   }, [id, search, segment, sortKey, sortDirection, page, refreshKey]);
+  const openProfile = (customer: CustomerRow) => {
+    setSelected(customer);
+    setDetailsRevision(current => current + 1);
+    setDetailsOpen(true);
+  };
   const handleSort = (key: string) => {
     if (key === sortKey) {
       setSortDirection((current) => current === "asc" ? "desc" : "asc");
@@ -147,11 +152,7 @@ export default function ConversasPage() {
         onSort={handleSort}
         rows={rows}
         rowKey={(r) => r.phone}
-        onRowClick={(customer) => {
-          setSelected(customer);
-          setDetailsRevision((current) => current + 1);
-          setDetailsOpen(true);
-        }}
+        onRowClick={openProfile}
         emptyMessage={
           search || segment
             ? "Nenhum cliente encontrado com estes filtros."
@@ -160,18 +161,19 @@ export default function ConversasPage() {
         columns={[
           {
             key: "name",
-            className: "w-[17%]",
+            className: "w-[22%]",
             sortable: true,
             label: "Cliente",
             render: (r) => (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <InitialsAvatar name={r.name} colorKey={r.phone} />
-                <div className="min-w-0 max-w-[160px]">
+                <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-gray-900 panel-text-primary" title={r.name || "Sem nome"}>
                     {r.name || "Sem nome"}
                   </p>
-                  <p className="mt-1 whitespace-nowrap text-gray-500 panel-text-secondary">{formatPhone(r.phone)}</p>
+                  <p className="mt-1 truncate !text-xs text-gray-500 panel-text-secondary">{formatPhone(r.phone)}</p>
                 </div>
+                <CustomerProfileButton name={r.name || formatPhone(r.phone)} onClick={() => openProfile(r)} />
               </div>
             ),
           },
@@ -213,14 +215,14 @@ export default function ConversasPage() {
           },
           {
             key: "last",
-            className: "w-[12%] px-1.5!",
+            className: "w-[11%] px-1.5!",
             sortable: true,
             label: "Última compra",
             render: (r) => date(r.last_purchase),
           },
           {
             key: "habits",
-            className: "w-[15%]",
+            className: "w-[13%]",
             label: "Hábitos de consumo",
             render: (r) => {
               const summary = visiblePurchaseHabits(r.habits).map(purchaseHabitLabel).join(" · ");
@@ -231,7 +233,7 @@ export default function ConversasPage() {
           },
           {
             key: "favorite",
-            className: "w-[15%]",
+            className: "w-[13%]",
             label: "Favorito",
             render: (r) => r.favorite_product ? (
               <span title={r.favorite_product} className="block w-full truncate">

@@ -13,10 +13,10 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { formatPrice } from "@/lib/utils/formatPrice";
 import { formatPhone } from "@/lib/dev/dashboardFormat";
-import { Trash2 as LucideTrash2 } from "lucide-react";
+import { Trash2 as LucideTrash2, UserRound } from "lucide-react";
 
 type CustomerMetrics = Pick<CustomerRow, "order_count" | "spending_cents" | "average_ticket_cents">;
-type CustomerSelection = Pick<CustomerRow, "phone" | "name"> & Partial<CustomerMetrics>;
+type CustomerSelection = Pick<CustomerRow, "name"> & { phone: string | null } & Partial<CustomerMetrics>;
 
 type Details = {
   customer: Pick<CustomerRow, "phone" | "name" | "address" | "opted_out_at"> | null;
@@ -46,6 +46,24 @@ const statuses: Record<string, string> = {
   done: "Concluído",
 };
 
+export function CustomerProfileButton({ name, onClick }: { name: string; onClick: () => void }) {
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      iconOnly
+      aria-label={`Abrir perfil de ${name}`}
+      title="Ver perfil do cliente"
+      className="!border-transparent !bg-transparent !text-[#626973] hover:!bg-[#f1f3f5] hover:!text-[#1d1d1d]"
+      leftIcon={<PanelIcon icon={UserRound} iconSize={18} />}
+      onClick={event => { event.stopPropagation(); onClick(); }}
+      onKeyDown={event => {
+        if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+      }}
+    />
+  );
+}
+
 export default function CustomerDetailsModal({ restaurantId, selected, open, onClose, onDelete }: {
   restaurantId: string;
   open: boolean;
@@ -65,13 +83,8 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
       : null
   );
   useEffect(() => {
-    if (!open) return;
+    if (!open || !phone) return;
     setDetailsError("");
-    if (!phone) {
-      setDetailsError("Número de WhatsApp inválido.");
-      setDetailsLoading(false);
-      return;
-    }
     const controller = new AbortController();
     setDetailsLoading(true);
     void crmRequest(
@@ -89,18 +102,21 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
       <HybridModal
         open={open}
         onClose={onClose}
-        height={0.85}
+        height={phone ? 0.85 : 0.28}
+        className={phone ? undefined : "sm:!max-w-md"}
         contentClassName="overflow-y-auto"
       >
         <div className="space-y-5 px-5 py-6">
           <div className="flex items-center gap-3">
-            <InitialsAvatar name={(details?.customer?.name || selected.name)} colorKey={selected.phone} size="lg" />
+            <InitialsAvatar name={details?.customer?.name || selected.name || "Cliente"} colorKey={selected.phone} size="lg" />
             <div className="min-w-0">
               <h2 className="text-xl panel-type-xl font-bold panel-weight-medium">{(details?.customer?.name || selected.name) || "Cliente"}</h2>
-              <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{formatPhone(selected.phone || null)}</p>
+              <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
+                {phone ? formatPhone(phone) : "Telefone não identificado"}
+              </p>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          {phone && <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {[
               { label: "Pedidos", value: metrics ? String(metrics.order_count) : "—" },
               { label: "Total gasto", value: metrics ? formatPrice(metrics.spending_cents) : "—" },
@@ -111,8 +127,10 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
                 <p className="mt-2 break-words text-lg sm:text-xl font-semibold tabular-nums tracking-tight text-gray-900 panel-text-primary">{value}</p>
               </Card>
             ))}
-          </div>
-          {detailsError ? (
+          </div>}
+          {!phone ? (
+            <p className="text-sm text-gray-600 panel-text-secondary">O histórico de compras aparece quando o telefone do contato é identificado.</p>
+          ) : detailsError ? (
             <p role="alert" className="text-sm panel-type-sm text-red-600">
               {detailsError}
             </p>
@@ -225,7 +243,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
               </div>
             </>
           )}
-          {onDelete && (
+          {phone && onDelete && (
             <div className="flex justify-end">
               <Button
                 variant="secondary"
