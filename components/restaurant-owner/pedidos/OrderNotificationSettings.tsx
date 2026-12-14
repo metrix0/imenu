@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import Button from "@/components/ui/Button";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import Badge from "@/components/ui/Badge";
 import { Star as BadgeStarIcon } from "lucide-react";
@@ -15,8 +16,9 @@ import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { supabase } from "@/lib/database/supabaseClient";
 
 export default function OrderNotificationSettings({ restaurantId, plus, initialEnabled, initialWithoutRecentInteraction = false, initialReadyEnabled = true, initialAcceptedEnabled = false, children, templateSaveStatus = "idle", feature = "orderNotifications" }: { restaurantId: string; plus: boolean; initialEnabled: boolean; initialWithoutRecentInteraction?: boolean; initialReadyEnabled?: boolean; initialAcceptedEnabled?: boolean; children?: ReactNode; templateSaveStatus?: SaveState; feature?: "orderNotifications" | "ai" }) {
+    const router = useRouter();
     const ai = feature === "ai";
-    const title = ai ? IA_PLUS_WHATSAPP_ORDERING.title : "Atualizar cliente sobre pedido automaticamente";
+    const title = ai ? IA_PLUS_WHATSAPP_ORDERING.title : "Avisos automáticos de pedidos";
     const [enabled, setEnabled] = useState(initialEnabled);
     const [withoutRecentInteraction, setWithoutRecentInteraction] = useState(initialWithoutRecentInteraction);
     const [readyEnabled, setReadyEnabled] = useState(initialReadyEnabled);
@@ -59,11 +61,7 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
             <ConfigurationCard
                 title={title}
                 plus={plus}
-                description={ai ? IA_PLUS_WHATSAPP_ORDERING.description : <>
-                    Avise o cliente pelo WhatsApp quando o pedido for aceito, sair para entrega ou estiver pronto para retirada.{" "}
-                    Quer avisar o cliente quando o pedido chegar à sua porta?{" "}
-                    <Link href="/painel/motoboy-garcom" className="text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">Conheça o Painel Motoboy.</Link>
-                </>}
+                description={ai ? IA_PLUS_WHATSAPP_ORDERING.description : "Escolha quando avisar seus clientes pelo WhatsApp."}
                 checked={plus && enabled}
                 disabled={save.status === "saving"}
                 onChange={toggle}
@@ -78,42 +76,56 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
                 </>}
             >
                 {!ai && children && <>
-                    <ConfigurationCard
-                        embedded
-                        compact
-                        title="Avisar quando o pedido sair para entrega ou estiver pronto para retirada"
-                        titleBadge={<Badge variant="brand" icon={BadgeStarIcon}>Recomendado</Badge>}
-                        checked={readyEnabled}
-                        disabled={readySave.status === "saving" || !plus || !enabled}
-                        onChange={(value) => {
-                            setReadyEnabled(value);
-                            readySave.schedule(value);
-                        }}
-                    />
-                    <ConfigurationCard
-                        embedded
-                        compact
-                        title="Avisar quando o pedido for aceito (em preparo)"
-                        checked={acceptedEnabled}
-                        disabled={acceptedSave.status === "saving" || !plus || !enabled}
-                        onChange={(value) => {
-                            setAcceptedEnabled(value);
-                            acceptedSave.schedule(value);
-                        }}
-                    />
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Enviar avisos sem restrição de 7 dias</span>
-                        <Switch
-                            aria-label="Enviar avisos sem restrição de 7 dias"
-                            checked={withoutRecentInteraction}
-                            disabled={restrictionSave.status === "saving" || !plus || !enabled}
-                            onClick={() => {
-                                const value = !withoutRecentInteraction;
-                                setWithoutRecentInteraction(value);
-                                restrictionSave.schedule(value);
-                            }}
-                        />
-                        <Badge variant="notRecommended" infoText="O envio de muitas mensagens pode fazer o WhatsApp restringir sua conta por 24 horas." infoLabel="Por que não é recomendado?">Não recomendado</Badge>
+                    <div className="space-y-3">
+                        <div className="flex items-center gap-2">
+                            <Switch
+                                aria-label="Saiu para entrega ou pronto para retirada"
+                                checked={readyEnabled}
+                                disabled={readySave.status === "saving" || !plus || !enabled}
+                                onClick={() => {
+                                    const value = !readyEnabled;
+                                    setReadyEnabled(value);
+                                    readySave.schedule(value);
+                                }}
+                            />
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Saiu para entrega ou pronto para retirada</span>
+                                <Badge variant="brand" icon={BadgeStarIcon}>Recomendado</Badge>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Switch
+                                aria-label="Pedido aceito (em preparo)"
+                                checked={acceptedEnabled}
+                                disabled={acceptedSave.status === "saving" || !plus || !enabled}
+                                onClick={() => {
+                                    const value = !acceptedEnabled;
+                                    setAcceptedEnabled(value);
+                                    acceptedSave.schedule(value);
+                                }}
+                            />
+                            <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Pedido aceito (em preparo)</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Switch
+                                aria-label="Avisos sem restrição de 7 dias"
+                                checked={withoutRecentInteraction}
+                                disabled={restrictionSave.status === "saving" || !plus || !enabled}
+                                onClick={() => {
+                                    const value = !withoutRecentInteraction;
+                                    setWithoutRecentInteraction(value);
+                                    restrictionSave.schedule(value);
+                                }}
+                            />
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Avisos sem restrição de 7 dias</span>
+                                <Badge variant="notRecommended" infoText="O envio de muitas mensagens pode fazer o WhatsApp restringir sua conta por 24 horas." infoLabel="Por que não é recomendado?">Não recomendado</Badge>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Avisar quando o pedido chegar</span>
+                            <Button type="button" variant="secondary" onClick={() => router.push("/painel/motoboy-garcom")}>Painel Motoboy</Button>
+                        </div>
                     </div>
                     {children}
                 </>}
