@@ -5,9 +5,17 @@ import Button from "@/components/ui/Button";
 import { faFileInvoice } from "@fortawesome/free-solid-svg-icons";
 import Card from "@/components/ui/Card";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { Rocket as LucideRocket, Users as LucideUsers, Megaphone as LucideMegaphone, ArrowRight as LucideArrowRight } from "lucide-react";
+import { Rocket as LucideRocket, Users as LucideUsers, Megaphone as LucideMegaphone, MessagesSquare as LucideMessagesSquare, ArrowRight as LucideArrowRight } from "lucide-react";
 
 const content = {
+    conversas: {
+        icon: LucideMessagesSquare,
+        label: "iMenu Plus",
+        title: "Centralize o atendimento com o iMenu Plus",
+        description: "Envie e receba mensagens e anexos pelo WhatsApp, acompanhe o histórico dos seus clientes e alterne entre o robô e o atendimento humano.",
+        href: "/painel/planos",
+        action: "Conhecer o iMenu Plus",
+    },
     nfce: {
         icon: faFileInvoice,
         label: "iMenu Plus",

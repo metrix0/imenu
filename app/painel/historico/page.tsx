@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/SaveStatus";
 import { LEGACY_CARD_METHOD, isCardAtDeliveryMethod } from "@/lib/payments/deliveryMethods";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
-import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore"; // Store Global
+import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore"; // Store Global
 import Pagination from "@/components/ui/Pagination";
 import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
 import { orderSearchFilter } from "@/lib/utils/orderSearch";
@@ -150,6 +150,7 @@ const PAGE_SIZE = 10;
 
 export default function HistoricoPage() {
     const { restaurantId, setRestaurantId } = useCreationStore();
+    const conversationPlus = useRestaurantPlus(restaurantId);
     const mobilePrint = useMobilePrintSettings(restaurantId);
     const [isLoading, setIsLoading] = useState(true);
     const [orders, setOrders] = useState<Order[]>([]);
@@ -341,7 +342,7 @@ export default function HistoricoPage() {
                 orders={orders}
                 isLoading={isLoading || (orders.length > 0 && !fiscal.ready)}
                 reserveFiscalSpace={fiscal.archive || (fiscal.plus === true && fiscal.enabled && orders.some(order => isFiscalChannelEnabled(fiscal.channels, order.is_delivery)))}
-                onViewConversation={setConversationOrderId}
+                onViewConversation={conversationPlus === true ? setConversationOrderId : undefined}
                 onViewOrder={handleViewOrder}
                 onEditOrder={handleEditOrder}
                 onViewFiscal={order => handleViewOrder(order, true)}
@@ -385,7 +386,7 @@ export default function HistoricoPage() {
 
             {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-            {restaurantId && conversationOrderId && (
+            {restaurantId && conversationPlus === true && conversationOrderId && (
                 <OrderWhatsAppConversationModal key={conversationOrderId} restaurantId={restaurantId}
                     orderId={conversationOrderId} onClose={() => setConversationOrderId(null)} />
             )}

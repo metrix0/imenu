@@ -27,6 +27,7 @@ export const IA_PLUS_BONUSES = [
   { id: "dark_menu", title: "Cardápio Tema Escuro", description: "Personalize seu cardápio com uma aparência escura.", icon: Moon },
   { id: "menu_media", title: "Múltiplas fotos e vídeo no cardápio", description: "Mostre cada produto com até três mídias no total, com múltiplas fotos e até um vídeo.", icon: Film },
   { id: "automatic_upsell", title: "Upsells automáticos", description: "Sugira automaticamente produtos que combinam com o pedido para aumentar o ticket médio.", icon: ShoppingCart },
+  { id: "conversas", title: "Conversas com clientes", description: "Centralize o atendimento pelo WhatsApp, troque mensagens e anexos, consulte o histórico e alterne entre robô e atendimento humano.", icon: MessageCircle },
   { id: "order_notifications", title: "Atualizações de pedidos pelo WhatsApp", description: "Notifique clientes pelo WhatsApp quando o pedido estiver pronto ou sair para entrega.", icon: MessageCircle },
   { id: "menu_pdf", title: "Download Cardápio em PDF", description: "Baixe seu cardápio em PDF para imprimir ou compartilhar.", icon: FileDown },
   { id: "orders_export", title: "Planilha de pedidos", description: "Exporte seus pedidos para uma planilha customizável.", icon: FileSpreadsheet },

@@ -1,4 +1,5 @@
 import { query, withTransaction } from "@/lib/database/sql";
+import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { normalizeCustomerPhone } from "@/lib/services/crmRules";
 import {
     getWahaMessageMedia,
@@ -139,6 +140,7 @@ export async function recordWhatsAppInboxMessage(event: InboxEvent) {
     if (!isWhatsAppInboxChatId(event.chatId) || (!event.body && !event.hasMedia)) return null;
     const phone = event.chatId.endsWith("@c.us") ? normalizeCustomerPhone(event.chatId.split("@")[0]) : null;
     return withTransaction(async (client) => {
+        if (!(await hasIMenuPlusAccess(event.restaurantId, client))) return null;
         const { rows: [conversation] } = await client.query<{ inbox_phone: string | null }>(
             `INSERT INTO whatsapp_conversations (restaurant_id, chat_id, mode, inbox_phone, customer_name)
              VALUES ($1, $2, 'bot', $3, $4)

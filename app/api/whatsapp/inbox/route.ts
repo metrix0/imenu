@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
+import { hasIMenuPlusAccess } from "@/lib/addons/access";
+import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { isUuid } from "@/lib/promotions/automatic";
 import {
     findWhatsAppInboxChatForOrder,
@@ -21,6 +23,7 @@ async function authorize(request: NextRequest) {
     const restaurantId = request.nextUrl.searchParams.get("restaurantId") || "";
     if (!isUuid(restaurantId)) throw new WhatsAppInboxError("Loja inválida.");
     await requireRestaurantOwner(request, restaurantId);
+    if (!(await hasIMenuPlusAccess(restaurantId))) throw new WhatsAppInboxError(IA_PLUS_FEATURE_MESSAGE, 403);
     return restaurantId;
 }
 
