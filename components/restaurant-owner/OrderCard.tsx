@@ -430,7 +430,6 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, onViewCo
                         #{order.display_id || order.id.slice(0, 4)}
                     </span>
                     <OrderBadge status={cardStatus} readyOnSite={isReadyOnSite} />
-                    {order.whatsapp_chat_id && onViewConversation && <OrderWhatsAppBadge onClick={() => onViewConversation(order.id)} />}
                 </div>
                 <div className="panel-order-meta flex items-center gap-2">
                     {!isTableOrder && (
@@ -468,6 +467,8 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, onViewCo
                             <PanelIcon icon={iconVariants(LucideArmchair, faChair)} className="shrink-0 text-gray-400" />
                             <span>{order.table_name_snapshot || "Mesa"}</span>
                         </span>
+                    ) : order.whatsapp_chat_id && onViewConversation ? (
+                        <OrderWhatsAppBadge onClick={() => onViewConversation(order.id)}>{order.customer_phone ? formatPhone(order.customer_phone) : "Conversa"}</OrderWhatsAppBadge>
                     ) : order.customer_phone ? (
                         <span className="flex shrink-0 items-center gap-1.5" title={formatPhone(order.customer_phone)}>
                             <PanelIcon icon={iconVariants(LucidePhone, faPhone)} className="shrink-0 text-gray-400" />

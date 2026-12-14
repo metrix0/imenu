@@ -252,7 +252,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                     )}
                     <div className={`relative flex items-end gap-1 rounded-[16px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-surface)] p-2 ${!connected ? "opacity-50" : ""}`}>
                         {emojiOpen && connected && (
-                            <div role="group" aria-label="Emojis" className="absolute bottom-full left-0 z-10 mb-2 grid grid-cols-8 gap-1 rounded-lg border border-[#e2e5e9] bg-white panel-border-standard p-2 shadow-sm">
+                            <div role="group" aria-label="Emojis" className="absolute bottom-full right-0 z-10 mb-2 grid grid-cols-8 gap-1 rounded-lg border border-[#e2e5e9] bg-white panel-border-standard p-2 shadow-sm">
                                 {emojiOptions.map(emoji => (
                                     <button key={emoji} type="button" className="h-8 w-8 cursor-pointer rounded-md hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-brand"
                                         onClick={() => {
@@ -281,12 +281,6 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                             setError("");
                             setAttachment(file);
                         }} />
-                        <button type="button" aria-label="Anexar arquivo" title="Anexar arquivo"
-                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
-                            disabled={disabled} onClick={() => fileInput.current?.click()}><PanelIcon icon={Paperclip} iconSize={19} /></button>
-                        <button type="button" aria-label="Emojis" title="Emojis"
-                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
-                            aria-expanded={emojiOpen && connected} disabled={disabled} onClick={() => setEmojiOpen(!emojiOpen)}><PanelIcon icon={Smile} iconSize={19} /></button>
                         <Textarea ref={textarea} rows={1} placeholder={connected ? "Mensagem" : "WhatsApp desconectado"} aria-label="Mensagem"
                             className="max-h-40 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto !border-0 !bg-transparent px-2 py-2.5 text-sm panel-type-sm leading-5 !outline-none"
                             value={body} maxLength={limit} disabled={disabled}
@@ -297,6 +291,12 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                                     if (body.length <= limit) void submit("send");
                                 }
                             }} />
+                        <button type="button" aria-label="Anexar arquivo" title="Anexar arquivo"
+                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
+                            disabled={disabled} onClick={() => fileInput.current?.click()}><PanelIcon icon={Paperclip} iconSize={19} /></button>
+                        <button type="button" aria-label="Emojis" title="Emojis"
+                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
+                            aria-expanded={emojiOpen && connected} disabled={disabled} onClick={() => setEmojiOpen(!emojiOpen)}><PanelIcon icon={Smile} iconSize={19} /></button>
                         <Button type="submit" iconOnly aria-label="Enviar mensagem" title="Enviar mensagem" loading={busy}
                             leftIcon={<PanelIcon icon={Send} />} disabled={disabled || (!body.trim() && !attachment) || body.length > limit} />
                     </div>
