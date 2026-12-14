@@ -46,13 +46,18 @@ export async function GET(request: NextRequest) {
         const mediaId = params.get("media");
         if (mediaId) {
             if (!messageId(mediaId)) throw new WhatsAppInboxError("Anexo inválido.");
-            const media = await getWhatsAppInboxMedia(restaurantId, mediaId);
+            const preview = params.get("preview") === "1";
+            const media = await getWhatsAppInboxMedia(restaurantId, mediaId, preview);
             if (!media) throw new WhatsAppInboxError("O anexo não está disponível.", 404);
+            const mime = media.mimetype.split(";")[0].trim().toLowerCase();
+            if (preview && !/^(image\/(jpeg|png|gif|webp|avif|bmp)|audio\/(ogg|mpeg|mp4|wav|x-wav|webm|aac|flac|amr))$/.test(mime)) {
+                throw new WhatsAppInboxError("Prévia indisponível para este anexo.", 415);
+            }
             const filename = media.filename.replace(/[\r\n]/g, "").toWellFormed();
             return new Response(new Uint8Array(media.data), {
                 headers: {
-                    "Content-Type": "application/octet-stream",
-                    "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(filename).replace(/['()*]/g, char => "%" + char.charCodeAt(0).toString(16)),
+                    "Content-Type": preview ? mime : "application/octet-stream",
+                    "Content-Disposition": (preview ? "inline" : "attachment") + "; filename*=UTF-8''" + encodeURIComponent(filename).replace(/['()*]/g, char => "%" + char.charCodeAt(0).toString(16)),
                     "X-Content-Type-Options": "nosniff",
                     "Cache-Control": "private, no-store",
                 },

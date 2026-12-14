@@ -23,6 +23,7 @@ export type WhatsAppInboxMessage = {
     body: string;
     has_media: boolean;
     media_name: string | null;
+    media_type?: string | null;
     send_status: "sent" | "unconfirmed";
     created_at: string;
 };
@@ -121,7 +122,7 @@ export async function getWhatsAppInboxThread({ restaurantId, chatId }: Chat, bef
             `${contactsSql} WHERE c.restaurant_id = $1 AND c.chat_id = $2`, [restaurantId, chatId],
         ),
         query<WhatsAppInboxMessage>(
-            `SELECT id::text, actor, body, has_media, media_name, send_status, created_at
+            `SELECT id::text, actor, body, has_media, media_name, media_type, send_status, created_at
              FROM whatsapp_messages m WHERE restaurant_id = $1 AND chat_id = $2
                AND ($3::bigint IS NULL OR m.id < $3) AND send_status <> 'pending'
                AND m.created_at > NOW() - INTERVAL '60 days'
@@ -193,7 +194,7 @@ export async function enrichWhatsAppInboxMessage(event: InboxEvent, saved: { id:
     }
 }
 
-export async function getWhatsAppInboxMedia(restaurantId: string, id: string) {
+export async function getWhatsAppInboxMedia(restaurantId: string, id: string, cachedOnly = false) {
     const { rows: [message] } = await query<{
         session_name: string; chat_id: string; provider_message_id: string | null;
         media_data: Buffer | null; media_type: string | null; media_name: string | null; current_session: string | null;
@@ -212,7 +213,7 @@ export async function getWhatsAppInboxMedia(restaurantId: string, id: string) {
     if (message.media_data) return {
         data: message.media_data, mimetype: message.media_type || "application/octet-stream", filename: message.media_name || "anexo",
     };
-    if (!message.provider_message_id || message.session_name !== message.current_session) return null;
+    if (cachedOnly || !message.provider_message_id || message.session_name !== message.current_session) return null;
     const media = await getWahaMessageMedia(message.session_name, message.chat_id, message.provider_message_id).catch(() => null);
     if (message.expires_at.getTime() <= Date.now()) throw new WhatsAppInboxError("Anexo expirado.", 410);
     if (media) await cacheWhatsAppInboxMedia(restaurantId, id, media);

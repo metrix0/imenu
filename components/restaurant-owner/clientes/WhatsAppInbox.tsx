@@ -325,6 +325,91 @@ async function downloadAttachment(restaurantId: string, message: WhatsAppInboxMe
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Like support conversations, media is loaded through an authenticated request and
+// displayed using short-lived object URLs. Automatic previews never contact WAHA.
+function InboxMessageMedia({ restaurantId, message, preview, onReady }: {
+    restaurantId: string;
+    message: WhatsAppInboxMessage;
+    preview?: boolean;
+    onReady: () => void;
+}) {
+    const mime = (message.media_type || "").split(";")[0].trim().toLowerCase();
+    const image = /^image\/(jpeg|png|gif|webp|avif|bmp)$/.test(mime);
+    const audio = /^audio\/(ogg|mpeg|mp4|wav|x-wav|webm|aac|flac|amr)$/.test(mime);
+    const expiresAt = new Date(message.created_at).getTime() + 3 * 24 * 60 * 60 * 1000;
+    const [expired, setExpired] = useState(() => expiresAt <= Date.now());
+    const [src, setSrc] = useState<string | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [downloading, setDownloading] = useState(false);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        const remaining = expiresAt - Date.now();
+        if (remaining <= 0) { setExpired(true); return; }
+        const timer = setTimeout(() => setExpired(true), remaining);
+        return () => clearTimeout(timer);
+    }, [expiresAt]);
+
+    useEffect(() => {
+        if (preview || expired || (!image && !audio)) return;
+        const controller = new AbortController();
+        let objectUrl: string | undefined;
+        setSrc(null);
+        setFailed(false);
+        void (async () => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) throw new Error("Sessão indisponível.");
+            const params = new URLSearchParams({ restaurantId, media: message.id, preview: "1" });
+            const response = await fetch(`${ENDPOINT}?${params}`, {
+                headers: { Authorization: `Bearer ${session.access_token}` },
+                signal: controller.signal,
+                cache: "no-store",
+            });
+            if (response.status === 410) { if (!controller.signal.aborted) setExpired(true); return; }
+            if (!response.ok) throw new Error("Mídia indisponível.");
+            const blob = await response.blob();
+            if (controller.signal.aborted || Date.now() >= expiresAt) return;
+            if (blob.type !== mime) throw new Error("Formato de mídia indisponível.");
+            objectUrl = URL.createObjectURL(blob);
+            setSrc(objectUrl);
+        })().catch(() => { if (!controller.signal.aborted) setFailed(true); });
+        return () => {
+            controller.abort();
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+        };
+    }, [restaurantId, message.id, mime, image, audio, preview, expired, expiresAt]);
+
+    const name = message.media_name || (image ? "Imagem" : audio ? "Áudio" : "Anexo");
+    const inline = !preview && !expired && !failed && (image || audio);
+    return (
+        <div className="mt-1 min-w-0 space-y-1">
+            {inline && (src ? image ? (
+                <a href={src} target="_blank" rel="noreferrer" className="block w-fit max-w-full" aria-label={`Abrir imagem: ${name}`}>
+                    {/* The URL comes from the authenticated inbox media endpoint. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt={name} onLoad={onReady} onError={() => setFailed(true)}
+                        className="max-h-64 max-w-full rounded-lg object-contain" />
+                </a>
+            ) : (
+                <audio controls preload="metadata" src={src} aria-label={name}
+                    onLoadedMetadata={onReady} onError={() => setFailed(true)} className="h-12 w-64 max-w-full" />
+            ) : (
+                <div aria-label="Carregando mídia" className="w-56 max-w-full"><ListLoader lines={1} /></div>
+            ))}
+            {(!inline || Boolean(src)) && <button type="button" disabled={expired || downloading || preview} onClick={() => {
+                setError("");
+                setDownloading(true);
+                void downloadAttachment(restaurantId, message)
+                    .catch(caught => setError(caught.message)).finally(() => setDownloading(false));
+            }} className="flex max-w-full cursor-pointer items-center gap-1.5 text-xs font-medium underline underline-offset-2 disabled:cursor-not-allowed">
+                <PanelIcon icon={Paperclip} iconSize={14} />
+                <span className="min-w-0 truncate">{expired ? "Anexo expirado" : downloading ? "Baixando…" : name}</span>
+            </button>}
+            {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+        </div>
+    );
+}
+
 function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOpenProfile, modal, preview }: {
     restaurantId: string;
     selection: { chatId: string } | { orderId: string };
@@ -340,8 +425,6 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     const [olderRemaining, setOlderRemaining] = useState<boolean | null>(null);
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [error, setError] = useState("");
-    const [downloadError, setDownloadError] = useState("");
-    const [downloading, setDownloading] = useState<string | null>(null);
     const scroller = useRef<HTMLDivElement>(null);
     const prependHeight = useRef<number | null>(null);
     const followBottom = useRef(true);
@@ -445,7 +528,6 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
             </header>
             {!modal && !result.connected && <div className="shrink-0 px-3 pt-3 lg:hidden"><DisconnectedBanner /></div>}
             {error && <p role="alert" className="px-4 py-2 text-sm text-red-700">{error}</p>}
-            {downloadError && <p role="alert" className="px-4 py-2 text-sm text-red-700">{downloadError}</p>}
             <div ref={scroller} onScroll={() => {
                 const el = scroller.current;
                 if (el) followBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
@@ -456,7 +538,6 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                 {history.length === 0 && <p className="grid h-full min-h-24 place-items-center text-center text-sm text-gray-600 panel-text-secondary">Nenhuma mensagem registrada nesta conversa.</p>}
                 {history.map((message, index) => {
                     const incoming = message.actor === "customer";
-                    const attachmentExpired = message.has_media && new Date(message.created_at).getTime() <= Date.now() - 3 * 24 * 60 * 60 * 1000;
                     const day = dateLabel(message.created_at);
                     const previous = history[index - 1];
                     return (
@@ -467,16 +548,8 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                                     ? "bg-[var(--panel-background)]"
                                     : "bg-[#e9e9e9]"}`}>
                                     {message.body && <p className="whitespace-pre-wrap break-words text-sm text-gray-900 panel-text-primary">{message.body}</p>}
-                                    {message.has_media && <button type="button" disabled={attachmentExpired || downloading !== null} onClick={() => {
-                                        if (preview) return;
-                                        setDownloadError("");
-                                        setDownloading(message.id);
-                                        void downloadAttachment(restaurantId, message)
-                                            .catch(caught => setDownloadError(caught.message)).finally(() => setDownloading(null));
-                                    }} className="mt-1 flex max-w-full cursor-pointer items-center gap-1.5 text-sm font-medium underline underline-offset-2 disabled:cursor-not-allowed">
-                                        <PanelIcon icon={Paperclip} />
-                                        <span className="min-w-0 truncate">{attachmentExpired ? "Anexo expirado" : downloading === message.id ? "Baixando…" : message.media_name || "Baixar anexo"}</span>
-                                    </button>}
+                                    {message.has_media && <InboxMessageMedia restaurantId={restaurantId} message={message} preview={Boolean(preview)}
+                                        onReady={() => { if (followBottom.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; }} />}
                                     <p className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] text-gray-600 panel-text-secondary">
                                         {!incoming && <><PanelIcon icon={message.actor === "human" ? UserRound : Bot} iconSize={12} />{message.actor === "human" ? "Atendente" : "Robô"} ·</>}
                                         <time dateTime={message.created_at}>{formatTime.format(new Date(message.created_at))}</time>
@@ -608,9 +681,9 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                             </time>
                                         </span>
                                         <span className="flex min-w-0 items-center gap-1.5 pr-9">
-                                            {contact.unread && <span className="size-2 shrink-0 rounded-full bg-brand" />}
                                             {contact.has_media && !contact.last_message && <PanelIcon icon={Paperclip} iconSize={13} className="shrink-0 panel-text-secondary" />}
-                                            <span className="truncate text-xs leading-4 panel-text-secondary">{previewText(contact)}</span>
+                                            <span className="min-w-0 flex-1 truncate text-xs leading-4 panel-text-secondary">{previewText(contact)}</span>
+                                            {contact.unread && <span className="ml-auto size-2 shrink-0 rounded-full bg-brand" aria-hidden="true" />}
                                         </span>
                                     </span>
                                 </button>
