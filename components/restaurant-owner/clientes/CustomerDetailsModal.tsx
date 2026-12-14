@@ -54,7 +54,7 @@ export function CustomerProfileButton({ name, onClick }: { name: string; onClick
       iconOnly
       aria-label={`Abrir perfil de ${name}`}
       title="Ver perfil do cliente"
-      className="!border-transparent !bg-transparent !text-[#626973] hover:!bg-[#f1f3f5] hover:!text-[#1d1d1d]"
+      className="!border-transparent !bg-transparent !text-[#626973] hover:!bg-transparent hover:!text-[#1d1d1d]"
       leftIcon={<PanelIcon icon={UserRound} iconSize={18} />}
       onClick={event => { event.stopPropagation(); onClick(); }}
       onKeyDown={event => {
