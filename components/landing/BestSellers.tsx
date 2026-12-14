@@ -59,56 +59,56 @@ export default function BestSellers() {
     if (restaurants.length === 0) return null;
 
     return (
-        <section className="px-6 py-16 sm:px-8 md:px-20 min-[1400px]:px-24 min-[1400px]:py-20 2xl:px-32 2xl:py-24">
+        <section className="px-6 py-16 sm:px-8 md:px-20 min-[1400px]:px-24 2xl:px-32">
             <div className="mx-auto max-w-6xl min-[1400px]:max-w-7xl">
                 <div className="mb-8 text-center min-[1400px]:mb-10">
-                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand min-[1400px]:text-sm 2xl:text-base">
+                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">
                         RESTAURANTES
                     </p>
-                    <h2 className="mt-2 text-3xl font-bold text-[color:var(--panel-text)] md:text-4xl min-[1400px]:text-[2.75rem] 2xl:text-5xl">
+                    <h2 className="mt-2 text-3xl font-bold text-[color:var(--panel-text)] md:text-4xl min-[1400px]:text-[2.5rem]">
                         Mais Vendas na Semana
                     </h2>
                 </div>
 
                 {stats && (
                     <Card className="mb-8 grid grid-cols-1 overflow-hidden !p-0 sm:grid-cols-3 sm:divide-x sm:divide-[var(--panel-border)] min-[1400px]:mb-10">
-                        <div className="flex items-center gap-4 px-5 py-5 min-[1400px]:px-6 min-[1400px]:py-6 2xl:px-7">
-                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/10 text-base text-brand min-[1400px]:h-12 min-[1400px]:w-12 min-[1400px]:text-lg 2xl:text-lg">
+                        <div className="flex items-center gap-4 px-5 py-5">
+                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/10 text-base text-brand">
                                 <PanelIcon icon={Store} />
                             </span>
                             <div className="min-w-0 text-left">
-                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)] min-[1400px]:text-[1.75rem] 2xl:text-[2rem]">
+                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)]">
                                     +{numberFormatter.format(stats.total_restaurants)}
                                 </p>
-                                <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)] min-[1400px]:text-[0.95rem] 2xl:text-base">
+                                <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)]">
                                     restaurantes
                                 </p>
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-4 border-t border-[var(--panel-border)] px-5 py-5 sm:border-t-0 min-[1400px]:px-6 min-[1400px]:py-6 2xl:px-7">
-                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/10 text-base text-brand min-[1400px]:h-12 min-[1400px]:w-12 min-[1400px]:text-lg 2xl:text-lg">
+                        <div className="flex items-center gap-4 border-t border-[var(--panel-border)] px-5 py-5 sm:border-t-0">
+                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/10 text-base text-brand">
                                 <PanelIcon icon={DollarSign} />
                             </span>
                             <div className="min-w-0 text-left">
-                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)] min-[1400px]:text-[1.75rem] 2xl:text-[2rem]">
+                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)]">
                                     +{currencyFormatter.format(stats.total_gmv_cents / 100)}
                                 </p>
-                                <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)] min-[1400px]:text-[0.95rem] 2xl:text-base">
+                                <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)]">
                                     movimentados
                                 </p>
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-4 border-t border-[var(--panel-border)] px-5 py-5 sm:border-t-0 min-[1400px]:px-6 min-[1400px]:py-6 2xl:px-7">
-                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/10 text-base text-brand min-[1400px]:h-12 min-[1400px]:w-12 min-[1400px]:text-lg 2xl:text-lg">
+                        <div className="flex items-center gap-4 border-t border-[var(--panel-border)] px-5 py-5 sm:border-t-0">
+                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/10 text-base text-brand">
                                 <PanelIcon icon={Ticket} />
                             </span>
                             <div className="min-w-0 text-left">
-                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)] min-[1400px]:text-[1.75rem] 2xl:text-[2rem]">
+                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)]">
                                     +{numberFormatter.format(stats.total_orders)}
                                 </p>
-                                <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)] min-[1400px]:text-[0.95rem] 2xl:text-base">
+                                <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)]">
                                     pedidos
                                 </p>
                             </div>
@@ -121,13 +121,13 @@ export default function BestSellers() {
                         <Card
                             key={restaurant.id}
                             role="article"
-                            className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-4 md:flex md:flex-col md:text-center min-[1400px]:p-6 2xl:p-7"
+                            className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-4 md:flex md:flex-col md:text-center"
                         >
-                            <span className="text-xl font-bold tracking-tight text-brand min-[1400px]:text-[1.375rem] 2xl:text-2xl">
+                            <span className="text-xl font-bold tracking-tight text-brand">
                                 {index + 1}º
                             </span>
 
-                            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[10px] border border-[var(--panel-border)] bg-white min-[1400px]:h-18 min-[1400px]:w-18 2xl:h-20 2xl:w-20">
+                            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[10px] border border-[var(--panel-border)] bg-white">
                                 {restaurant.logo_url ? (
                                     <img
                                         src={restaurant.logo_url}
@@ -143,7 +143,7 @@ export default function BestSellers() {
                             </div>
 
                             <div className="min-w-0 md:flex-none">
-                                <h3 className="truncate text-lg font-bold tracking-tight text-[color:var(--panel-text)] min-[1400px]:text-[1.125rem] 2xl:text-xl">
+                                <h3 className="truncate text-lg font-bold tracking-tight text-[color:var(--panel-text)]">
                                     {restaurant.name}
                                 </h3>
                             </div>

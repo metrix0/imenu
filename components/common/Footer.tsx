@@ -8,7 +8,8 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 import { useRestaurantDirectory } from "@/components/common/RestaurantDirectoryProvider";
 
 
-export default function Footer() {
+export default function Footer({ compactDesktop = false }: { compactDesktop?: boolean } = {}) {
+    const desktopClasses = (base: string, enlarged: string) => compactDesktop ? base : `${base} ${enlarged}`;
 
     const router = useRouter();
     const restaurantCities = useRestaurantDirectory();
@@ -42,13 +43,13 @@ export default function Footer() {
     }, [cityMenuOpen]);
 
     return (
-        <footer className="w-full border-t border-[var(--panel-border)] mt-20 pt-12 pb-6 bg-white 2xl:pb-10">
-            <div className="mx-24 2xl:mx-32 px-6 grid grid-cols-1 sm:grid-cols-3 gap-10 2xl:gap-20">
+        <footer className={desktopClasses("w-full border-t border-[var(--panel-border)] mt-20 pt-12 pb-6 bg-white", "2xl:pb-10")}>
+            <div className={desktopClasses("mx-24 px-6 grid grid-cols-1 sm:grid-cols-3 gap-10", "2xl:mx-32 2xl:gap-20")}>
 
                 {/* Coluna 1 */}
-                <div className="flex flex-col gap-2 2xl:gap-4">
-                    <h3 className="font-semibold text-[color:var(--panel-text)] 2xl:text-xl">iMenu</h3>
-                    <Link href="/" className="text-[color:var(--panel-muted)] text-sm 2xl:text-xl hover:text-[color:var(--panel-text)] cursor-pointer w-fit">Página Inicial</Link>
+                <div className={desktopClasses("flex flex-col gap-2", "2xl:gap-4")}>
+                    <h3 className={desktopClasses("font-semibold text-[color:var(--panel-text)]", "2xl:text-xl")}>iMenu</h3>
+                    <Link href="/" className={desktopClasses("text-[color:var(--panel-muted)] text-sm hover:text-[color:var(--panel-text)] cursor-pointer w-fit", "2xl:text-xl")}>Página Inicial</Link>
 
                     {restaurantCities.length > 0 && (
                         <div ref={cityMenuRef} className="relative w-fit">
@@ -59,10 +60,10 @@ export default function Footer() {
                                 onClick={() =>
                                     setCityMenuOpen((current) => !current)
                                 }
-                                className="flex w-fit cursor-pointer items-center gap-1.5 text-sm font-medium text-brand transition-colors hover:text-brand/80 2xl:text-xl"
+                                className={desktopClasses("flex w-fit cursor-pointer items-center gap-1.5 text-sm font-medium text-brand transition-colors hover:text-brand/80", "2xl:text-xl")}
                             >
                                 <span>Cardápios por cidade</span>
-                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand/10 2xl:h-7 2xl:w-7">
+                                <span className={desktopClasses("flex h-5 w-5 items-center justify-center rounded-full bg-brand/10", "2xl:h-7 2xl:w-7")}>
                                     <PanelIcon
                                         icon={ChevronDown}
                                         className={`h-2.5 w-2.5 transition-transform duration-300 ${
@@ -74,7 +75,7 @@ export default function Footer() {
 
                             <div
                                 id="restaurant-city-menu"
-                                className={`absolute -left-24 bottom-full z-50 mb-3 w-[calc(100vw-3rem)] origin-bottom-left rounded-xl border border-[var(--panel-border)] bg-white p-4 shadow-xl transition-all duration-300 ease-out md:left-0 md:w-[min(70vw,48rem)] 2xl:p-6 ${
+                                className={`absolute -left-24 bottom-full z-50 mb-3 w-[calc(100vw-3rem)] origin-bottom-left rounded-xl border border-[var(--panel-border)] bg-white p-4 shadow-xl transition-all duration-300 ease-out md:left-0 md:w-[min(70vw,48rem)] ${compactDesktop ? "" : "2xl:p-6"} ${
                                     cityMenuOpen
                                         ? "visible translate-y-0 scale-100 opacity-100"
                                         : "invisible pointer-events-none translate-y-2 scale-[0.98] opacity-0"
@@ -82,7 +83,7 @@ export default function Footer() {
                             >
                                 <nav
                                     aria-label="Cardápios por cidade"
-                                    className="grid max-h-72 grid-cols-1 gap-x-8 gap-y-3 overflow-y-auto pr-2 text-sm sm:grid-cols-2 lg:grid-cols-3 2xl:text-xl"
+                                    className={desktopClasses("grid max-h-72 grid-cols-1 gap-x-8 gap-y-3 overflow-y-auto pr-2 text-sm sm:grid-cols-2 lg:grid-cols-3", "2xl:text-xl")}
                                 >
                                     {restaurantCities.map((city) => (
                                         <Link
@@ -108,33 +109,33 @@ export default function Footer() {
                 </div>
 
                 {/* Coluna 2 */}
-                <div className="flex flex-col gap-2 2xl:gap-4">
-                    <h3 className="font-semibold text-[color:var(--panel-text)] 2xl:text-xl">Descubra</h3>
-                    <Link href="/cardapio-digital" className="text-blue-500 underline text-sm 2xl:text-xl hover:text-blue-700 cursor-pointer w-fit">Top 5 Cardápios Digitais Grátis</Link>
-                    <Link href="/blog" className="w-fit text-sm font-semibold text-brand transition-colors hover:text-brand/80 2xl:text-xl">Blog</Link>
-                    <Link href="/blog/programa-de-afiliados-imenu" className="w-fit text-sm font-semibold text-brand transition-colors hover:text-brand/80 2xl:text-xl">Torne-se um afiliado</Link>
-                    <Link href="/ferramentas" className="w-fit text-sm font-semibold text-brand transition-colors hover:text-brand/80 2xl:text-xl">Ferramentas grátis</Link>
+                <div className={desktopClasses("flex flex-col gap-2", "2xl:gap-4")}>
+                    <h3 className={desktopClasses("font-semibold text-[color:var(--panel-text)]", "2xl:text-xl")}>Descubra</h3>
+                    <Link href="/cardapio-digital" className={desktopClasses("text-blue-500 underline text-sm hover:text-blue-700 cursor-pointer w-fit", "2xl:text-xl")}>Top 5 Cardápios Digitais Grátis</Link>
+                    <Link href="/blog" className={desktopClasses("w-fit text-sm font-semibold text-brand transition-colors hover:text-brand/80", "2xl:text-xl")}>Blog</Link>
+                    <Link href="/blog/programa-de-afiliados-imenu" className={desktopClasses("w-fit text-sm font-semibold text-brand transition-colors hover:text-brand/80", "2xl:text-xl")}>Torne-se um afiliado</Link>
+                    <Link href="/ferramentas" className={desktopClasses("w-fit text-sm font-semibold text-brand transition-colors hover:text-brand/80", "2xl:text-xl")}>Ferramentas grátis</Link>
                 </div>
 
                 {/* Coluna 3 */}
-                <div className="flex flex-col gap-2 2xl:gap-4">
-                    <h3 className="font-semibold text-[color:var(--panel-text)] 2xl:text-xl">Contato</h3>
+                <div className={desktopClasses("flex flex-col gap-2", "2xl:gap-4")}>
+                    <h3 className={desktopClasses("font-semibold text-[color:var(--panel-text)]", "2xl:text-xl")}>Contato</h3>
                     <div className="flex items-center gap-4 text-[color:var(--panel-muted)]">
-                        <a className="text-[color:var(--panel-muted)] text-sm 2xl:text-xl hover:text-[color:var(--panel-text)] cursor-pointer w-fit">suporte@imenu.com.br</a>
+                        <a className={desktopClasses("text-[color:var(--panel-muted)] text-sm hover:text-[color:var(--panel-text)] cursor-pointer w-fit", "2xl:text-xl")}>suporte@imenu.com.br</a>
 
                     </div>
-                    <a className="text-[color:var(--panel-muted)] text-sm 2xl:text-xl hover:text-[color:var(--panel-text)] cursor-pointer w-fit" href="https://wa.me/5519997235394">Fale Conosco</a>
+                    <a className={desktopClasses("text-[color:var(--panel-muted)] text-sm hover:text-[color:var(--panel-text)] cursor-pointer w-fit", "2xl:text-xl")} href="https://wa.me/5519997235394">Fale Conosco</a>
                 </div>
 
             </div>
 
 
-            <hr className="my-16 md:my-10 2xl:my-16 border-[var(--panel-border)]" />
+            <hr className={desktopClasses("my-16 md:my-10 border-[var(--panel-border)]", "2xl:my-16")} />
 
-            <div className="mx-4 md:mx-24 px-6 flex flex-col sm:flex-row justify-between items-start sm:items-center text-sm 2xl:text-xl text-[color:var(--panel-muted)] gap-4">
+            <div className={desktopClasses("mx-4 md:mx-24 px-6 flex flex-col sm:flex-row justify-between items-start sm:items-center text-sm text-[color:var(--panel-muted)] gap-4", "2xl:text-xl")}>
 
-                <div className="flex items-center gap-5 2xl:gap-10">
-                    <span className="h-12 w-12 2xl:h-24 2xl:w-24 flex items-center">
+                <div className={desktopClasses("flex items-center gap-5", "2xl:gap-10")}>
+                    <span className={desktopClasses("h-12 w-12 flex items-center", "2xl:h-24 2xl:w-24")}>
                         <img src={"logos/LogoMark_Brand.png"} alt={"iMenu Logo"} width={48} height={48} className={"w-full"}></img>
                     </span>
                     <p className="max-w-md leading-relaxed font-light">
@@ -144,7 +145,7 @@ export default function Footer() {
                     </p>
                 </div>
 
-                <div className="flex gap-4 2xl:gap-8 text-sm 2xl:text-xl flex-wrap w-full md:w-auto justify-center md:justify-end">
+                <div className={desktopClasses("flex gap-4 text-sm flex-wrap w-full md:w-auto justify-center md:justify-end", "2xl:gap-8 2xl:text-xl")}>
                     <a className="hover:text-[color:var(--panel-text)] cursor-pointer" onClick={() => router.replace("/restaurante/dados/termos")}>Termos e Condições</a>
                     <a className="hover:text-[color:var(--panel-text)] cursor-pointer" onClick={() => router.replace("/restaurante/dados/privacidade")}>Privacidade</a>
                 </div>

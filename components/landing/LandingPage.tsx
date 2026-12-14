@@ -662,20 +662,20 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                 </div>
                             </div>
 
-                            <div className="z-40 mt-4 ml-0 flex w-full flex-col justify-center gap-8 text-center md:mt-0 md:ml-3 md:w-[43%] md:text-left min-[1400px]:gap-10 2xl:gap-12">
+                            <div className="z-40 mt-4 ml-0 flex w-full flex-col justify-center gap-8 text-center md:mt-0 md:ml-3 md:w-[43%] md:text-left min-[1400px]:gap-8">
                                 <div>
-                                    <h3 className="mb-1 text-lg font-bold min-[1400px]:text-xl 2xl:text-[1.5rem]">
+                                    <h3 className="mb-1 text-lg font-bold min-[1400px]:text-xl">
                                         Venda sem taxas
                                     </h3>
-                                    <p className="text-[color:var(--panel-muted)] min-[1400px]:text-lg 2xl:text-xl">
+                                    <p className="text-[color:var(--panel-muted)]">
                                         Receba 100% do valor que você vendeu.
                                     </p>
                                 </div>
                                 <div>
-                                    <h3 className="mb-1 text-lg font-bold min-[1400px]:text-xl 2xl:text-[1.5rem]">
+                                    <h3 className="mb-1 text-lg font-bold min-[1400px]:text-xl">
                                         Criado em 5 minutos
                                     </h3>
-                                    <div className="z-50 text-[color:var(--panel-muted)] min-[1400px]:text-lg 2xl:text-xl">
+                                    <div className="z-50 text-[color:var(--panel-muted)]">
                                         A{" "}
                                         <Tooltip
                                             text="Nossa IA lê fotos, PDFs e links de cardápios e gera seu cardápio em segundos!"
@@ -947,7 +947,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
 
             <section className="relative mx-6 mt-20 md:mx-24 min-[1400px]:mx-28 min-[1400px]:mt-24 2xl:mx-38">
                 <div aria-hidden="true" className="absolute inset-x-10 -bottom-5 h-16 rounded-full bg-brand/30 blur-2xl" />
-                <div className="relative isolate overflow-hidden rounded-[2rem] border border-orange-300/60 bg-gradient-to-br from-[#ff7424] via-brand to-dark-brand px-6 py-14 text-center text-white shadow-[0_34px_90px_-34px_rgba(201,63,11,0.9)] md:px-12 md:py-18 min-[1400px]:px-16 min-[1400px]:py-20 2xl:py-24">
+                <div className="relative isolate overflow-hidden rounded-[2rem] border border-orange-300/60 bg-gradient-to-br from-[#ff7424] via-brand to-dark-brand px-6 py-14 text-center text-white shadow-[0_34px_90px_-34px_rgba(201,63,11,0.9)] md:px-12 md:py-18 min-[1400px]:px-16">
                     <div aria-hidden="true" className="absolute -left-24 -top-32 h-80 w-80 rounded-full bg-white/20 blur-3xl" />
                     <div aria-hidden="true" className="absolute -bottom-36 -right-20 h-96 w-96 rounded-full bg-orange-200/25 blur-3xl" />
                     <div aria-hidden="true" className="absolute left-1/2 top-1/2 h-[32rem] w-[32rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/10" />
@@ -955,29 +955,29 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     <div aria-hidden="true" className="absolute inset-x-16 top-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent" />
 
                     <div className="relative mx-auto max-w-4xl">
-                        <span className="inline-flex items-center gap-2.5 rounded-full border border-white/25 bg-white/15 py-1.5 pl-1.5 pr-4 text-sm font-medium shadow-lg shadow-orange-950/10 backdrop-blur-md min-[1400px]:text-base 2xl:text-lg">
-                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-brand shadow-sm min-[1400px]:h-8 min-[1400px]:w-8 2xl:h-9 2xl:w-9">
-                                <PanelIcon icon={WandSparkles} className="h-3.5 w-3.5 min-[1400px]:h-4 min-[1400px]:w-4 2xl:h-4 2xl:w-4" />
+                        <span className="inline-flex items-center gap-2.5 rounded-full border border-white/25 bg-white/15 py-1.5 pl-1.5 pr-4 text-sm font-medium shadow-lg shadow-orange-950/10 backdrop-blur-md">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-brand shadow-sm">
+                                <PanelIcon icon={WandSparkles} className="h-3.5 w-3.5" />
                             </span>
                             100% gratuito
                         </span>
-                        <h2 className="mx-auto mt-6 max-w-4xl text-3xl font-bold leading-tight tracking-tight md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]">
+                        <h2 className="mx-auto mt-6 max-w-4xl text-3xl font-bold leading-tight tracking-tight md:text-5xl">
                             Seu cardápio pronto em 5 minutos{" "}
                             <span className="relative inline-block whitespace-nowrap">
                                 <span className="relative z-10">com IA.</span>
-                                <span aria-hidden="true" className="absolute inset-x-0 bottom-1 h-3 -rotate-1 rounded-full bg-orange-200/35 2xl:bottom-2 2xl:h-4" />
+                                <span aria-hidden="true" className="absolute inset-x-0 bottom-1 h-3 -rotate-1 rounded-full bg-orange-200/35" />
                             </span>
                         </h2>
-                        <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-white/85 md:text-lg min-[1400px]:max-w-3xl min-[1400px]:text-xl min-[1400px]:leading-8 2xl:text-2xl 2xl:leading-9">
+                        <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-white/85 md:text-lg min-[1400px]:max-w-3xl">
                             Crie uma experiência profissional, receba pedidos e gerencie
                             tudo em um só lugar — sem mensalidade e sem pegadinhas.
                         </p>
 
-                        <div className="mx-auto mt-8 grid max-w-3xl gap-3 text-sm font-medium text-white/95 sm:grid-cols-3 min-[1400px]:max-w-4xl min-[1400px]:gap-4 min-[1400px]:text-base 2xl:text-xl">
+                        <div className="mx-auto mt-8 grid max-w-3xl gap-3 text-sm font-medium text-white/95 sm:grid-cols-3 min-[1400px]:max-w-4xl min-[1400px]:gap-4">
                             {["Pedidos ilimitados", "Cardápio Digital Completo", "Grátis para sempre"].map((benefit) => (
-                                <span key={benefit} className="inline-flex items-center justify-center gap-2.5 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 shadow-lg shadow-orange-950/10 backdrop-blur-sm min-[1400px]:px-5 min-[1400px]:py-3.5">
-                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-brand min-[1400px]:h-6 min-[1400px]:w-6 2xl:h-7 2xl:w-7">
-                                        <PanelIcon icon={Check} className="h-2.5 w-2.5 min-[1400px]:h-3 min-[1400px]:w-3 2xl:h-3.5 2xl:w-3.5" />
+                                <span key={benefit} className="inline-flex items-center justify-center gap-2.5 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 shadow-lg shadow-orange-950/10 backdrop-blur-sm">
+                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-brand">
+                                        <PanelIcon icon={Check} className="h-2.5 w-2.5" />
                                     </span>
                                     {benefit}
                                 </span>
@@ -986,11 +986,11 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
 
                         <Button
                             onClick={() => router.push("/restaurante/registrar")}
-                            className="group mt-9 gap-3 !rounded-2xl !bg-white !px-6 !py-3 !text-base !font-medium !text-brand !transition-all !duration-300 shadow-2xl shadow-orange-950/20 hover:!-translate-y-1 hover:!bg-orange-50 hover:!shadow-[0_24px_50px_-18px_rgba(92,28,5,0.65)] min-[1400px]:!px-8 min-[1400px]:!py-3.5 min-[1400px]:!text-lg 2xl:!px-9 2xl:!py-4 2xl:!text-2xl"
+                            className="group mt-9 gap-3 !rounded-2xl !bg-white !px-6 !py-3 !text-base !font-medium !text-brand !transition-all !duration-300 shadow-2xl shadow-orange-950/20 hover:!-translate-y-1 hover:!bg-orange-50 hover:!shadow-[0_24px_50px_-18px_rgba(92,28,5,0.65)] min-[1400px]:!px-8 min-[1400px]:!py-3.5 min-[1400px]:!text-lg"
                         >
                             Criar meu cardápio grátis
-                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-white transition-transform group-hover:translate-x-0.5 min-[1400px]:h-9 min-[1400px]:w-9 2xl:h-10 2xl:w-10">
-                                <PanelIcon icon={ArrowRight} className="h-3.5 w-3.5 min-[1400px]:h-4 min-[1400px]:w-4 2xl:h-4 2xl:w-4" />
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-white transition-transform group-hover:translate-x-0.5 min-[1400px]:h-9 min-[1400px]:w-9">
+                                <PanelIcon icon={ArrowRight} className="h-3.5 w-3.5" />
                             </span>
                         </Button>
                     </div>
@@ -1004,7 +1004,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                 </div>
             </Modal>
 
-            <Footer />
+            <Footer compactDesktop />
             <SupportButton
                 ref={supportBtnRef}
                 floatingClassName="!z-[60]"
