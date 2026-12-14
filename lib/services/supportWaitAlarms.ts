@@ -46,7 +46,7 @@ const OVERDUE_WAITS_SQL = `
     CROSS JOIN LATERAL (
         SELECT 'support-wait:' || p.id || ':' || EXTRACT(EPOCH FROM p.waiting_since) AS delivery_key
     ) alarm
-    WHERE NOW() > p.waiting_since + INTERVAL '8 hours' + business.distance
+    WHERE NOW() > p.waiting_since + INTERVAL '3 hours' + business.distance
       AND NOT EXISTS (
           SELECT 1 FROM public.dev_alerts a WHERE a.fingerprint = alarm.delivery_key AND a.phone_notified
       )
