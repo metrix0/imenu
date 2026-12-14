@@ -65,7 +65,7 @@ export default function BestSellers() {
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">
                         RESTAURANTES
                     </p>
-                    <h2 className="mt-2 text-3xl font-bold text-[color:var(--panel-text)] md:text-4xl min-[1400px]:text-[2.5rem]">
+                    <h2 className="mt-2 text-3xl font-bold text-[color:var(--panel-text)] md:text-4xl">
                         Mais Vendas na Semana
                     </h2>
                 </div>
