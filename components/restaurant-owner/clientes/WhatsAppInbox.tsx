@@ -1,8 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Mail, MessageCircle, Paperclip, Search, Send, Smile, WifiOff } from "lucide-react";
+import { ArrowLeft, Bot, Mail, MessageCircle, Paperclip, Search, Send, Smile, WifiOff } from "lucide-react";
 
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -11,6 +10,7 @@ import HybridModal from "@/components/ui/HybridModal";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import Input from "@/components/ui/Input";
 import ListLoader from "@/components/ui/ListLoader";
+import PageBadge from "@/components/ui/PageBadge";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Textarea from "@/components/ui/Textarea";
 import WarningBox from "@/components/ui/WarningBox";
@@ -81,17 +81,14 @@ function useInboxRefresh(restaurantId: string) {
 }
 
 function DisconnectedBanner() {
-    const router = useRouter();
-
     return (
         <WarningBox role="status" icon={WifiOff}
-            className="!py-2.5 [&>div]:min-w-0 [&>div]:flex-1 [&>span:first-child]:!inline-flex [&>span:first-child]:!shrink-0 [&>span:first-child]:!self-center [&_.panel-icon]:!size-[18px]">
-            <div className="flex items-center justify-between gap-3">
-                <span>WhatsApp desconectado</span>
-                <Button type="button" variant="secondary" aria-label="Conectar WhatsApp" className="shrink-0"
-                    onClick={() => router.push("/painel/robo-whatsapp")}>
-                    Conectar
-                </Button>
+            className="!py-2.5 [&>div]:min-w-0 [&>span:first-child]:!inline-flex [&>span:first-child]:!shrink-0 [&>span:first-child]:!self-center [&>span:first-child>.panel-icon]:!size-[18px]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <p className="leading-5">O WhatsApp da sua loja está desconectado. Conecte seu número para receber e responder mensagens por aqui.</p>
+                <PageBadge href="/painel/robo-whatsapp" icon={Bot} className="whitespace-nowrap">
+                    Conectar WhatsApp
+                </PageBadge>
             </div>
         </WarningBox>
     );
