@@ -96,10 +96,10 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
                             />
                             <div className="col-span-full grid min-w-0 grid-cols-subgrid items-center">
                                 <span className="col-start-1 min-w-0 pr-4 text-sm panel-type-sm font-normal text-gray-900 panel-text-primary">Avisar quando o pedido chegar</span>
-                                <PageBadge href="/painel/motoboy-garcom" icon={MotorRacingHelmet} className="col-start-2 justify-self-start whitespace-nowrap">Painel Motoboy</PageBadge>
+                                <PageBadge href="/painel/motoboy-garcom" icon={MotorRacingHelmet} variant="subtle" className="col-start-2 justify-self-start whitespace-nowrap">Painel Motoboy</PageBadge>
                             </div>
                         </SettingsToggleGroup>
-                        <div className="mt-5 border-t border-gray-200 panel-border-standard pt-4">
+                        <div className="mt-5 pt-4">
                             <SettingsToggle label="Proteção de envios"
                                 description="Envia notificações automáticas apenas a clientes que enviaram uma mensagem nos últimos 7 dias, reduzindo o risco de restrições no WhatsApp."
                                 checked={!withoutRecentInteraction}
