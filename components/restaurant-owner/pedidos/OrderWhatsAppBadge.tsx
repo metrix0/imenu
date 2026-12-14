@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
 
 export default function OrderWhatsAppBadge({ onClick, children }: { onClick: () => void; children?: ReactNode }) {
     return (
@@ -13,7 +13,7 @@ export default function OrderWhatsAppBadge({ onClick, children }: { onClick: () 
             onClick={event => { event.stopPropagation(); onClick(); }}
             onKeyDown={event => event.stopPropagation()}
         >
-            <WhatsAppButtonIcon className="shrink-0 !text-green-600" />
+            <PanelIcon icon={WhatsApp} className="shrink-0 !text-green-600" />
             {children && <span>{children}</span>}
         </button>
     );

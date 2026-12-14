@@ -375,16 +375,18 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                             <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
                                             <span className="min-w-0 break-words">{details.customer_name}</span>
                                         </h4>
-                                        {details.customer_phone && (
-                                            <p className="flex items-center gap-2 text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
-                                                <PanelIcon icon={LucidePhone} className="w-4 shrink-0 text-gray-400" />
-                                                {details.customer_phone}
-                                            </p>
-                                        )}
-                                        {!staffToken && orderId && (details.whatsapp_chat_id || conversationAvailableFor === orderId) && (
-                                            <Button type="button" variant="secondary" className="!min-h-8 px-2.5 py-1 !text-green-600"
-                                                leftIcon={<WhatsAppButtonIcon className="!text-green-600" />} onClick={() => setConversationOpenFor(orderId)}>Ver conversa</Button>
-                                        )}
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {details.customer_phone && (
+                                                <p className="flex items-center gap-2 text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
+                                                    <PanelIcon icon={LucidePhone} className="w-4 shrink-0 text-gray-400" />
+                                                    {details.customer_phone}
+                                                </p>
+                                            )}
+                                            {!staffToken && orderId && (details.whatsapp_chat_id || conversationAvailableFor === orderId) && (
+                                                <Button type="button" variant="secondary" className="!min-h-8 px-2.5 py-1 !text-green-600"
+                                                    leftIcon={<WhatsAppButtonIcon className="!text-green-600" />} onClick={() => setConversationOpenFor(orderId)}>Ver conversa</Button>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="min-w-0 space-y-2">
                                         {isReadyOnSite ? (
