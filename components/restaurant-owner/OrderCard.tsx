@@ -460,14 +460,12 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, onViewCo
 
                 <div className="panel-order-customer mt-2 flex w-full min-w-0 items-center gap-3 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary min-[1800px]:text-base">
                     {onViewProfile && !staffToken ? (
-                        <Tooltip text="Ver perfil do cliente" parentClassName="!flex min-w-0 flex-1" portal>
-                            <button type="button" aria-label={`Abrir perfil de ${order.customer_name || "Cliente"}`}
-                                className="flex w-full min-w-0 cursor-pointer items-center gap-1.5 bg-transparent text-left text-inherit font-[inherit] hover:opacity-80 focus-visible:outline-2 focus-visible:outline-brand"
-                                onClick={() => onViewProfile(order)}>
-                                <PanelIcon icon={iconVariants(LucideUser, faUser)} className="shrink-0 text-gray-400" />
-                                <span className="min-w-0 truncate">{order.customer_name || "Cliente"}</span>
-                            </button>
-                        </Tooltip>
+                        <button type="button" aria-label={`Abrir perfil de ${order.customer_name || "Cliente"}`}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent text-left text-inherit font-[inherit] hover:brightness-75 focus-visible:outline-2 focus-visible:outline-brand"
+                            onClick={() => onViewProfile(order)}>
+                            <PanelIcon icon={iconVariants(LucideUser, faUser)} className="shrink-0 text-gray-400" />
+                            <span className="min-w-0 truncate">{order.customer_name || "Cliente"}</span>
+                        </button>
                     ) : (
                         <span className="flex min-w-0 flex-1 items-center gap-1.5" title={order.customer_name}>
                             <PanelIcon icon={iconVariants(LucideUser, faUser)} className="shrink-0 text-gray-400" />

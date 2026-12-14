@@ -4,7 +4,7 @@ import Badge from "@/components/ui/Badge";
 import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
 
 export default function OrderWhatsAppBadge({ onClick, sourceBadge = false, label = "WhatsApp" }: { onClick?: () => void; sourceBadge?: boolean; label?: string }) {
-    if (!onClick) return sourceBadge ? <Badge variant="success">{label}</Badge> : null;
+    if (!onClick) return sourceBadge ? <Badge variant={label === "Ver conversa" ? "neutral" : "success"}>{label}</Badge> : null;
     return (
         <button
             type="button"
@@ -14,7 +14,7 @@ export default function OrderWhatsAppBadge({ onClick, sourceBadge = false, label
             onClick={event => { event.stopPropagation(); onClick(); }}
             onKeyDown={event => event.stopPropagation()}
         >
-            {sourceBadge ? <Badge variant="success" className="cursor-pointer">{label}</Badge> : <PanelIcon icon={WhatsApp} iconSize={16} className="shrink-0 !text-green-600" />}
+            {sourceBadge ? <Badge variant={label === "Ver conversa" ? "neutral" : "success"} className="cursor-pointer">{label}</Badge> : <PanelIcon icon={WhatsApp} iconSize={16} className="shrink-0 !text-green-600" />}
         </button>
     );
 }

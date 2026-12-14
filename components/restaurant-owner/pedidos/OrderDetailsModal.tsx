@@ -10,7 +10,6 @@ import Modal, { useModalExitSnapshot } from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Button from "@/components/ui/Button";
 import OrderWhatsAppBadge from "./OrderWhatsAppBadge";
-import Tooltip from "@/components/ui/Tooltip";
 import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
 import { OrderWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
@@ -367,14 +366,12 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                     <div className="min-w-0 space-y-2">
                                         <div className="text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">
                                             {!staffToken && restaurantId ? (
-                                                <Tooltip text="Ver perfil do cliente" parentClassName="!block min-w-0" tooltipClassName="!z-[100]">
-                                                    <button type="button" aria-label={`Abrir perfil de ${details.customer_name || "Cliente"}`}
-                                                        className="flex min-w-0 cursor-pointer items-start gap-2 bg-transparent text-left text-inherit font-[inherit] hover:opacity-80 focus-visible:outline-2 focus-visible:outline-brand"
-                                                        onClick={() => setProfileSelection({ name: details.customer_name || null, phone: details.customer_phone })}>
-                                                        <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
-                                                        <span className="min-w-0 break-words">{details.customer_name || "Cliente"}</span>
-                                                    </button>
-                                                </Tooltip>
+                                                <button type="button" aria-label={`Abrir perfil de ${details.customer_name || "Cliente"}`}
+                                                    className="flex min-w-0 cursor-pointer items-start gap-2 bg-transparent text-left text-inherit font-[inherit] hover:brightness-75 focus-visible:outline-2 focus-visible:outline-brand"
+                                                    onClick={() => setProfileSelection({ name: details.customer_name || null, phone: details.customer_phone })}>
+                                                    <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
+                                                    <span className="min-w-0 break-words">{details.customer_name || "Cliente"}</span>
+                                                </button>
                                             ) : (
                                                 <span className="flex items-start gap-2">
                                                     <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
