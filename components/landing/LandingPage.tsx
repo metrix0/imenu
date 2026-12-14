@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ArrowRight, Check, ChevronDown, Clock, Crown, ExternalLink, FileText, Image as ImageIcon, Info, Link2, ScanLine, ShoppingBag, Sparkles, WandSparkles, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Clock, Crown, ExternalLink, FileText, Hamburger, Image as ImageIcon, Info, Link2, ScanLine, ShoppingBag, Sparkles, WandSparkles, X } from "lucide-react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Card from "@/components/ui/Card";
 import DataTable from "@/components/ui/DataTable";
@@ -698,7 +698,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                             )
                                         }
                                         className="whitespace-nowrap"
-                                        leftIcon={<PanelIcon icon={FileText} iconSize={16} />}
+                                        leftIcon={<PanelIcon icon={Hamburger} iconSize={16} />}
                                     >
                                         Ver Exemplo
                                     </Button>
