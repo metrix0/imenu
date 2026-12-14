@@ -32,6 +32,16 @@ const BLOCKED_TABLES = new Set([
     "support_contact_exclusions",
 ]);
 
+// Explicit ownership paths for tables without a direct restaurant_id.
+const INDIRECT_RESTAURANT_SCOPES = new Map<string, string>([
+    ["item_subcategories", `EXISTS (SELECT 1 FROM public.items AS scope_item WHERE scope_item.id = "item_subcategories"."item_id" AND scope_item.restaurant_id = $1)`],
+    ["subitems", `EXISTS (SELECT 1 FROM public.item_subcategories AS scope_group JOIN public.items AS scope_item ON scope_item.id = scope_group.item_id WHERE scope_group.id = "subitems"."item_subcategory_id" AND scope_item.restaurant_id = $1)`],
+    ["item_media", `EXISTS (SELECT 1 FROM public.items AS scope_item WHERE scope_item.id = "item_media"."item_id" AND scope_item.restaurant_id = $1)`],
+    ["order_items", `EXISTS (SELECT 1 FROM public.orders AS scope_order WHERE scope_order.id = "order_items"."order_id" AND scope_order.restaurant_id = $1)`],
+    ["order_item_subitems", `EXISTS (SELECT 1 FROM public.order_items AS scope_order_item JOIN public.orders AS scope_order ON scope_order.id = scope_order_item.order_id WHERE scope_order_item.id = "order_item_subitems"."order_item_id" AND scope_order.restaurant_id = $1)`],
+    ["restaurant_addon_payments", `EXISTS (SELECT 1 FROM public.restaurant_addons AS scope_addon WHERE scope_addon.id = "restaurant_addon_payments"."addon_id" AND scope_addon.restaurant_id = $1)`],
+]);
+
 const SENSITIVE_COLUMN_PATTERNS = [
     /password/i,
     /secret/i,
@@ -117,7 +127,7 @@ export const SUPPORT_MCP_TOOLS: SupportMcpToolDefinition[] = [
     {
         name: "list_restaurant_data_sources",
         description:
-            "List restaurant-scoped database tables that are safe for support diagnostics. New restaurant-scoped tables are discovered automatically.",
+            "List restaurant-scoped database tables that are safe for support diagnostics, including related complement groups, options, item media, order items, ordered complements and add-on payments. New directly restaurant-scoped tables are discovered automatically.",
         inputSchema: {
             type: "object",
             properties: {},
@@ -138,7 +148,7 @@ export const SUPPORT_MCP_TOOLS: SupportMcpToolDefinition[] = [
     {
         name: "query_restaurant_data",
         description:
-            "Read rows from one safe restaurant-scoped data source. Every query is automatically locked to the restaurant selected for this conversation.",
+            "Read rows from one safe restaurant-scoped data source. Every query is automatically locked to the restaurant selected for this conversation. For item_subcategories, subitems, item_media, order_items, order_item_subitems and restaurant_addon_payments, the conversation WhatsApp must also match a phone registered to that restaurant. Use item_id, item_subcategory_id, order_id, order_item_id or addon_id to filter the related records. A public restaurant name or slug alone does not authorize access to these records.",
         inputSchema: {
             type: "object",
             properties: {
@@ -627,7 +637,8 @@ function isSensitiveColumn(column: string): boolean {
 
 async function listDataSources(): Promise<string[]> {
     const result = await query<{ table_name: string }>(
-        "SELECT DISTINCT c.table_name FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name WHERE c.table_schema = 'public' AND c.column_name = 'restaurant_id' AND t.table_type = 'BASE TABLE' ORDER BY c.table_name"
+        "SELECT DISTINCT c.table_name FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name WHERE c.table_schema = 'public' AND (c.column_name = 'restaurant_id' OR c.table_name = ANY($1::text[])) AND t.table_type = 'BASE TABLE' ORDER BY c.table_name",
+        [[...INDIRECT_RESTAURANT_SCOPES.keys()]]
     );
 
     const sources = result.rows
@@ -700,11 +711,31 @@ async function queryRestaurantData(
     }
 
     const params: unknown[] = [conversation.restaurant_id];
+    const indirectScope = INDIRECT_RESTAURANT_SCOPES.get(table);
     const where: string[] = [
-        table === "restaurants"
+        indirectScope ?? (table === "restaurants"
             ? quoteIdentifier("id") + " = $1"
-            : quoteIdentifier("restaurant_id") + " = $1",
+            : quoteIdentifier("restaurant_id") + " = $1"),
     ];
+
+    if (indirectScope) {
+        // Selection by an alternate name/slug is not proof of account ownership.
+        // Check the actual conversation phone and scope the data in the same SQL query.
+        const candidates = phoneCandidates(conversation.phone);
+        if (!candidates.length) {
+            return { error: "The conversation WhatsApp must match a registered restaurant phone to read these related records." };
+        }
+        params.push(candidates);
+        where.push(`EXISTS (
+            SELECT 1 FROM public.restaurants AS scope_restaurant
+            LEFT JOIN auth.users AS scope_owner ON scope_owner.id = scope_restaurant.user_id
+            WHERE scope_restaurant.id = $1 AND (
+                regexp_replace(COALESCE(scope_restaurant.phone, ''), '[^0-9]', '', 'g') = ANY($2::text[])
+                OR regexp_replace(COALESCE(scope_restaurant.store_whatsapp, ''), '[^0-9]', '', 'g') = ANY($2::text[])
+                OR regexp_replace(COALESCE(scope_owner.raw_user_meta_data->>'phone', ''), '[^0-9]', '', 'g') = ANY($2::text[])
+            )
+        )`);
+    }
 
     const filters = Array.isArray(args.filters)
         ? (args.filters as QueryFilter[])
@@ -768,7 +799,7 @@ async function queryRestaurantData(
     const sql =
         "SELECT " +
         selectedColumns.map(quoteIdentifier).join(", ") +
-        " FROM " +
+        " FROM public." +
         quoteIdentifier(table) +
         " WHERE " +
         where.join(" AND ") +
