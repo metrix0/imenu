@@ -9,6 +9,8 @@ export type DraftLine = {
     quantity: number;
     options: { id: string; quantity: number }[];
     observation: string;
+    displayName?: string;
+    optionNames?: string[];
 };
 
 export type DraftAddress = {
@@ -26,6 +28,7 @@ export type WhatsAppOrderDraft = {
     revision: string;
     expiresAt: number;
     items: DraftLine[];
+    pendingItems?: { request: string; missing: string }[];
     name?: string;
     destination?: "entrega" | "retirada";
     address?: DraftAddress;
@@ -36,7 +39,7 @@ export type WhatsAppOrderDraft = {
 };
 
 export type WhatsAppOrderChat = { restaurantId: string; chatId: string };
-const DRAFT_TTL = 30 * 60_000;
+export const WHATSAPP_DRAFT_TTL = 2 * 60 * 60_000;
 
 export class WhatsAppOrderError extends Error {}
 
@@ -57,7 +60,7 @@ export async function saveWhatsAppOrderDraft(
     revision: string | null,
     draft: Omit<WhatsAppOrderDraft, "revision" | "expiresAt"> | null,
 ) {
-    const next = draft && { ...draft, revision: randomUUID(), expiresAt: Date.now() + DRAFT_TTL };
+    const next = draft && { ...draft, revision: randomUUID(), expiresAt: Date.now() + WHATSAPP_DRAFT_TTL };
     const { rowCount } = await query(
         `UPDATE whatsapp_conversations SET order_draft=$4::jsonb
          WHERE restaurant_id=$1 AND chat_id=$2 AND mode='bot'
@@ -107,7 +110,7 @@ export async function finishWhatsAppOrder(client: OrderDb, checkout: ConfirmedOr
         "UPDATE whatsapp_conversations SET order_draft=$3::jsonb WHERE restaurant_id=$1 AND chat_id=$2",
         [restaurantId, chatId, JSON.stringify({
             revision: randomUUID(),
-            expiresAt: Date.now() + DRAFT_TTL,
+            expiresAt: Date.now() + WHATSAPP_DRAFT_TTL,
             items: [],
             receipt: { code: draft.quote.code, orderId },
         } satisfies WhatsAppOrderDraft)],

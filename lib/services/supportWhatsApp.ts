@@ -1,3 +1,4 @@
+import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow } from "@/lib/services/whatsappConversationEngine";
 import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { isSupportContactExcluded, SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
 import { query, withAdvisoryLock } from "@/lib/database/sql";
@@ -63,7 +64,6 @@ function normalize(value: unknown): string {
 }
 
 const SUPPORT_AI_RETRY_DELAYS_MS = [500, 1_500] as const;
-const SUPPORT_REPLY_DEBOUNCE_MS = 1_500;
 const SUPPORT_BULK_SILENCE_SECONDS = 20;
 
 function getSupportScopedValue(sessionName: string, value: string): string {
@@ -797,12 +797,13 @@ async function isLatestInboundMessage(
     conversationId: string,
     messageId: string
 ): Promise<boolean> {
-    const result = await query<{ provider_message_id: string | null }>(
-        "SELECT provider_message_id FROM support_messages WHERE conversation_id = $1 AND direction = 'inbound' ORDER BY created_at DESC, id DESC LIMIT 1",
-        [conversationId]
-    );
-
-    return result.rows[0]?.provider_message_id === messageId;
+    return isLatestWhatsAppInbound(messageId, async () => {
+        const result = await query<{ provider_message_id: string | null }>(
+            "SELECT provider_message_id FROM support_messages WHERE conversation_id = $1 AND direction = 'inbound' ORDER BY created_at DESC, id DESC LIMIT 1",
+            [conversationId]
+        );
+        return result.rows[0]?.provider_message_id;
+    });
 }
 
 function getPersonName(value: string | null): string | null {
@@ -1102,9 +1103,7 @@ export async function processSupportIncomingWhatsAppMessage(input: {
         return;
     }
 
-    await new Promise((resolve) =>
-        setTimeout(resolve, SUPPORT_REPLY_DEBOUNCE_MS)
-    );
+    await waitForWhatsAppReplyWindow();
 
     await withAdvisoryLock("support-reply:" + conversation.chat_id, async () => {
         const stateResult = await query<{ mode: "ai" | "human"; last_inbound_at: string; handoff_prompted_at: string | null }>(

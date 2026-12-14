@@ -1,3 +1,4 @@
+import { normalizeSupportText, knowledgeSearchTerms, knowledgeSearchSql } from "@/lib/services/whatsappKnowledgeSearch";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { query } from "@/lib/database/sql";
@@ -220,73 +221,14 @@ export const SUPPORT_MCP_TOOLS: SupportMcpToolDefinition[] = [
     },
 ];
 
-function normalizeSupportText(value: unknown): string {
-    return String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-}
-
-const KNOWLEDGE_STOP_WORDS = new Set([
-    "como",
-    "qual",
-    "quais",
-    "para",
-    "com",
-    "uma",
-    "uns",
-    "das",
-    "dos",
-    "que",
-    "meu",
-    "minha",
-    "imenu",
-    "funciona",
-    "nao",
-    "sim",
-    "tem",
-    "ter",
-    "isso",
-    "essa",
-    "esse",
-    "aqui",
-    "onde",
-    "vejo",
-    "ver",
-    "dizem",
-    "precisa",
-    "saber",
-    "pois",
-    "porque",
-    "por",
-    "favor",
-    "sem",
-    "voce",
-    "voces",
-    "razao",
-    "foram",
-    "referentes",
-    "questionar",
-    "mas",
-]);
-
 export async function searchSupportKnowledge(search: string, limit = 8) {
     const trimmedSearch = search.trim().slice(0, 500);
     if (!trimmedSearch) return [];
 
     // Preserve all meaningful terms, including names at the end of the question.
-    const terms = [
-        ...new Set(
-            (trimmedSearch.match(/[\p{L}\p{N}]+/gu) || []).filter(
-                (term) =>
-                    term.length >= 3 &&
-                    !KNOWLEDGE_STOP_WORDS.has(normalizeSupportText(term))
-            )
-        ),
-    ];
+    const terms = knowledgeSearchTerms(trimmedSearch);
+    const ranked = knowledgeSearchSql("k.title", "k.content", "$3", "$1");
+    const literal = knowledgeSearchSql("k.title", "k.content", "$2", "$1");
     const safeLimit = Math.min(8, Math.max(1, limit));
     const normalizedQuestion = normalizeSupportText(trimmedSearch);
     const asksAboutPlus = /\b(plus|bonus|beneficios)\b/.test(normalizedQuestion) ||
@@ -312,15 +254,12 @@ export async function searchSupportKnowledge(search: string, limit = 8) {
                   )
                   SELECT k.id, k.title, k.content,
                          ts_rank_cd(document.doc, sq.words, 32) AS relevance,
-                          (SELECT COUNT(*) FROM unnest($3::text[]) AS term
-                           WHERE document.doc @@ plainto_tsquery('portuguese', term)) AS matched_terms,
-                          (SELECT COUNT(*) FROM unnest($3::text[]) AS term
-                           WHERE to_tsvector('portuguese', COALESCE(k.title, '')) @@ plainto_tsquery('portuguese', term)) AS title_matches
+                          ${ranked.matchedTerms} AS matched_terms,
+                          ${ranked.titleMatches} AS title_matches
                   FROM support_knowledge k
                   CROSS JOIN search_query sq
                   CROSS JOIN LATERAL (
-                      SELECT setweight(to_tsvector('portuguese', COALESCE(k.title, '')), 'A') ||
-                             setweight(to_tsvector('portuguese', COALESCE(k.content, '')), 'D') AS doc
+                      SELECT ${ranked.document} AS doc
                   ) document
                   WHERE k.enabled = true AND document.doc @@ sq.words
                   ORDER BY matched_terms DESC, title_matches DESC, relevance DESC, k.updated_at DESC
@@ -347,24 +286,12 @@ export async function searchSupportKnowledge(search: string, limit = 8) {
             SELECT k.id, k.title, k.content
             FROM support_knowledge k
             WHERE k.enabled = true AND (
-                k.title ILIKE $1 OR k.content ILIKE $1
-                OR EXISTS (
-                    SELECT 1 FROM unnest($2::text[]) AS term
-                    WHERE k.title ILIKE '%' || term || '%'
-                       OR k.content ILIKE '%' || term || '%'
-                )
+                ${literal.literalWhere}
             )
             ORDER BY
                 (k.title ILIKE $1) DESC,
                 (k.content ILIKE $1) DESC,
-                (
-                    SELECT COALESCE(SUM(
-                        CASE WHEN k.title ILIKE '%' || term || '%' THEN 3
-                             WHEN k.content ILIKE '%' || term || '%' THEN 1
-                             ELSE 0 END
-                    ), 0)
-                    FROM unnest($2::text[]) AS term
-                ) DESC,
+                ${literal.literalRank} DESC,
                 k.updated_at DESC
             LIMIT $3
         `,

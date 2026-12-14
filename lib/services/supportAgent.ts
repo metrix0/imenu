@@ -1,3 +1,5 @@
+import { WHATSAPP_HISTORY_LIMIT } from "@/lib/services/whatsappConversationEngine";
+import { WHATSAPP_LOOP_MESSAGES, WHATSAPP_LOOP_WINDOW_SECONDS, WHATSAPP_LOOP_REVIEW_MINUTES } from "@/lib/services/whatsappLoopProtection";
 import { retrieveSupportKnowledge, formatSupportKnowledge } from "@/lib/services/supportKnowledgeContext";
 import { openAiFeatureKey, type OpenAIFeature } from "@/lib/api/openAiFeatureKeys";
 import OpenAI, { toFile } from "openai";
@@ -635,7 +637,7 @@ async function generateSupportReplyCore(
 
     const [history, conversationResult, incidentResult, loopReviewResult] = await Promise.all([
         query<SupportMessage>(
-            "SELECT id, direction, body, CASE WHEN direction = 'inbound' THEN 'customer' WHEN model IS NOT NULL OR dedupe_key IS NOT NULL THEN 'automated' WHEN provider_message_id IS NULL THEN 'human' ELSE 'unknown' END AS sender FROM (SELECT id, direction, body, model, dedupe_key, provider_message_id, created_at FROM support_messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 30) recent ORDER BY created_at ASC",
+            `SELECT id, direction, body, CASE WHEN direction = 'inbound' THEN 'customer' WHEN model IS NOT NULL OR dedupe_key IS NOT NULL THEN 'automated' WHEN provider_message_id IS NULL THEN 'human' ELSE 'unknown' END AS sender FROM (SELECT id, direction, body, model, dedupe_key, provider_message_id, created_at FROM support_messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT ${WHATSAPP_HISTORY_LIMIT}) recent ORDER BY created_at ASC`,
             [conversationId]
         ),
         query<SupportConversation>(
@@ -650,22 +652,22 @@ async function generateSupportReplyCore(
             `SELECT EXISTS (
                 SELECT 1 FROM (
                     SELECT created_at,
-                           LAG(created_at, 9) OVER (ORDER BY created_at, id) AS first_message_at,
+                           LAG(created_at, ${WHATSAPP_LOOP_MESSAGES - 1}) OVER (ORDER BY created_at, id) AS first_message_at,
                            COUNT(*) FILTER (WHERE direction = 'inbound')
-                               OVER (ORDER BY created_at, id ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS inbound_count,
+                               OVER (ORDER BY created_at, id ROWS BETWEEN ${WHATSAPP_LOOP_MESSAGES - 1} PRECEDING AND CURRENT ROW) AS inbound_count,
                            COUNT(*) FILTER (WHERE direction = 'outbound')
-                               OVER (ORDER BY created_at, id ROWS BETWEEN 9 PRECEDING AND CURRENT ROW) AS outbound_count
+                               OVER (ORDER BY created_at, id ROWS BETWEEN ${WHATSAPP_LOOP_MESSAGES - 1} PRECEDING AND CURRENT ROW) AS outbound_count
                     FROM support_messages
                     WHERE conversation_id = $1
-                      AND created_at >= NOW() - INTERVAL '17 minutes'
+                      AND created_at >= NOW() - INTERVAL '${WHATSAPP_LOOP_REVIEW_MINUTES + WHATSAPP_LOOP_WINDOW_SECONDS / 60} minutes'
                       AND (
                           (direction = 'inbound' AND send_status = 'received') OR
                           (direction = 'outbound' AND send_status = 'sent')
                       )
                 ) activity
                 WHERE first_message_at IS NOT NULL
-                  AND created_at - first_message_at <= INTERVAL '2 minutes'
-                  AND created_at >= NOW() - INTERVAL '15 minutes'
+                  AND created_at - first_message_at <= INTERVAL '${WHATSAPP_LOOP_WINDOW_SECONDS / 60} minutes'
+                  AND created_at >= NOW() - INTERVAL '${WHATSAPP_LOOP_REVIEW_MINUTES} minutes'
                   AND inbound_count > 0
                   AND outbound_count > 0
             ) AS should_review_loop`,
