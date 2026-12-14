@@ -12,7 +12,7 @@ import {
   type AutomationSettings,
   type AutomationKind,
 } from "@/lib/services/crmRules";
-import Card from "@/components/ui/Card";
+import PlusFeaturePaywall from "@/components/restaurant-owner/ia-vendas/PlusFeaturePaywall";
 import Input from "@/components/ui/Input";
 import DataTable from "@/components/ui/DataTable";
 import Pagination from "@/components/ui/Pagination";
@@ -21,16 +21,14 @@ import Dropdown from "@/components/ui/Dropdown";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { PageLoader } from "@/components/ui/Loader";
-import Button from "@/components/ui/Button";
-import Image from "next/image";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { usePlusExposure } from "@/lib/analytics/plusExposure";
-import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
+import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 import WarningBox from "@/components/ui/WarningBox";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
-import { ArrowRight, CalendarClock, ShoppingCart, UserRoundCheck, TriangleAlert as LucideTriangleAlert, Bot as LucideBot, Plus as LucidePlus, Star as BadgeStarIcon } from "lucide-react";
+import { TriangleAlert as LucideTriangleAlert, Bot as LucideBot, Plus as LucidePlus, Star as BadgeStarIcon } from "lucide-react";
 import { TemplateEditor, VariablePicker, type TemplateEditorHandle, type TemplateVariable } from "@/components/ui/WhatsAppTemplateEditor";
 
 const descriptions: Record<AutomationKind, (days: number) => string> = {
@@ -182,12 +180,8 @@ export default function MarketingPage() {
           {error || saveError}
         </p>
       ) : null}
-      <div className="relative">
-      <div
-        inert={!plus}
-        aria-hidden={!plus}
-        className={`space-y-6 ${!plus ? "pointer-events-none select-none opacity-30 saturate-50" : ""}`}
-      >
+      <PlusFeaturePaywall feature="marketing" locked={!plus} showOffer={plus === false && Boolean(settings)}
+        onUpgrade={() => setPlusOpen(true)} contentClassName="space-y-6">
       {settings ? (
         <>
           {!connected ? (
@@ -371,70 +365,7 @@ export default function MarketingPage() {
           </ConfigurationCard>
         </>
       ) : null}
-      </div>
-      {plus === false && settings ? (
-        <div className="absolute inset-x-0 top-10 z-10 flex justify-center px-3 sm:top-20">
-          <Card className="w-full max-w-2xl overflow-hidden border panel-control-border !border-[#f3d7c7] !p-0 text-left shadow-xl">
-            <div className="border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-7">
-              <div className="relative h-8 w-36 max-w-full">
-                <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="144px" className="object-contain object-left" />
-              </div>
-              <h2 className="mt-4 text-2xl panel-type-2xl font-bold panel-weight-medium leading-tight text-gray-900 panel-text-primary">
-                Venda mais para quem já conhece seu restaurante
-              </h2>
-              <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">
-                Transforme carrinhos abandonados e clientes inativos em oportunidades de venda. O iMenu envia as mensagens automaticamente pelo WhatsApp.
-              </p>
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-baseline gap-1.5"><strong className="text-3xl font-bold tracking-tight text-gray-900">{IA_PLUS_PRICE_LABEL}</strong><span className="text-xs text-gray-600">/mês</span></div>
-                <Button type="button" className="w-full sm:w-auto" onClick={() => setPlusOpen(true)} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Quero iMenu Plus</Button>
-              </div>
-            </div>
-            <div className="p-5 sm:p-6">
-              <div className="grid gap-2.5">
-                <div className="flex items-start gap-3 rounded-[10px] border border-[#e2e5e9] p-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/10 text-[#c43700]">
-                    <PanelIcon icon={ShoppingCart} iconSize={20} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Recupere vendas perdidas</h3>
-                    <p className="mt-1 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
-                      Incentive a conclusão de pedidos abandonados, com a imagem do produto quando disponível.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 rounded-[10px] border border-[#e2e5e9] p-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/10 text-[#c43700]">
-                    <PanelIcon icon={UserRoundCheck} iconSize={20} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Traga clientes de volta</h3>
-                    <p className="mt-1 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
-                      Reative quem está há dias sem comprar, com cupons ou promoções opcionais.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 rounded-[10px] border border-[#e2e5e9] p-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg panel-radius-card bg-brand/10 text-[#c43700]">
-                    <PanelIcon icon={CalendarClock} iconSize={20} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h3 className="text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary">Incentive compras recorrentes</h3>
-                    <p className="mt-1 text-sm panel-type-sm leading-5 text-gray-600 panel-text-secondary">
-                      Aproveite os hábitos de compra para lembrar seus clientes no momento certo.
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div className="mt-3 rounded-lg panel-radius-card bg-[#f7f8fa] px-4 py-3">
-                <p className="text-sm panel-type-sm leading-5 text-gray-700">
-                  <strong>Menos trabalho, mais oportunidades:</strong> personalize mensagens e ofertas e acompanhe os envios.
-                </p>
-              </div>
-            </div>
-          </Card>     </div>
-      ) : null}
-      </div>
+      </PlusFeaturePaywall>
       {id ? <IaPlusSalesModal open={plusOpen} onClose={() => setPlusOpen(false)} restaurantId={id} contextFeature="marketing" contextMessage="Recupere carrinhos e incentive novas compras automaticamente pelo WhatsApp com o iMenu Plus." onPaid={() => window.location.reload()} /> : null}
     </div>
   );

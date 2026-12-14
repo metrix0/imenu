@@ -37,6 +37,33 @@ type ThreadResult = {
 };
 type ListResult = { connected: boolean; conversations: WhatsAppInboxContact[]; hasMore: boolean };
 
+// The locked view uses illustrative data only; never load a free account's history.
+function createInboxPreview(): { list: ListResult; thread: ThreadResult } {
+    const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    const examples = [
+        { name: "Mariana Costa", text: "Muito obrigada!", human: true, unread: false },
+        { name: "Pedro Santos", text: "Qual é o valor da entrega?", human: false, unread: true },
+        { name: "Ana Oliveira", text: "Meu pedido já saiu?", human: false, unread: true },
+        { name: "Lucas Silva", text: "Quero fazer um pedido", human: false, unread: false },
+        { name: "Camila Souza", text: "Perfeito, vou retirar na loja.", human: true, unread: false },
+        { name: "Rafael Lima", text: "Vocês estão abertos hoje?", human: false, unread: false },
+        { name: "Beatriz Alves", text: "Pedido confirmado!", human: false, unread: false },
+    ];
+    const conversations: WhatsAppInboxContact[] = examples.map((item, index) => ({
+        chat_id: `preview-${index}`, name: item.name, phone: null, human: item.human,
+        unread: item.unread, last_at: at(index * 19 + 2), last_message: item.text, has_media: false,
+    }));
+    const messages: WhatsAppInboxMessage[] = [
+        { id: "1", actor: "customer", body: "Oi! Gostaria de fazer um pedido para retirar.", has_media: false, media_name: null, send_status: "sent", created_at: at(12) },
+        { id: "2", actor: "automation", body: "Olá, Mariana! 😊 Você pode consultar nosso cardápio e fazer seu pedido por aqui.", has_media: false, media_name: null, send_status: "sent", created_at: at(11) },
+        { id: "3", actor: "customer", body: "Pode me confirmar se ficou tudo certo?", has_media: false, media_name: null, send_status: "sent", created_at: at(6) },
+        { id: "4", actor: "human", body: "Tudo certo! Seu pedido estará pronto em 20 minutos.", has_media: false, media_name: null, send_status: "sent", created_at: at(4) },
+        { id: "5", actor: "customer", body: "Muito obrigada!", has_media: false, media_name: null, send_status: "sent", created_at: at(2) },
+    ];
+    return { list: { connected: true, conversations, hasMore: false },
+        thread: { connected: true, conversation: conversations[0], messages, hasOlder: false } };
+}
+
 function useInboxRefresh(restaurantId: string) {
     const [revision, setRevision] = useState(0);
     const refresh = useCallback(() => setRevision(current => current + 1), []);
@@ -163,7 +190,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
     const textarea = useRef<HTMLTextAreaElement>(null);
 
     async function submit(action: "send" | "takeover" | "resume") {
-        if (sending.current || !connected || (action === "send" && (!contact.human || (!body.trim() && !attachment)))) return;
+        if (!restaurantId || sending.current || !connected || (action === "send" && (!contact.human || (!body.trim() && !attachment)))) return;
         sending.current = true;
         setBusy(true);
         setError("");
@@ -298,7 +325,7 @@ async function downloadAttachment(restaurantId: string, message: WhatsAppInboxMe
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOpenProfile, modal }: {
+function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOpenProfile, modal, preview }: {
     restaurantId: string;
     selection: { chatId: string } | { orderId: string };
     revision: number;
@@ -306,8 +333,9 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     onBack?: () => void;
     onOpenProfile: (contact: WhatsAppInboxContact) => void;
     modal?: boolean;
+    preview?: ThreadResult;
 }) {
-    const [result, setResult] = useState<ThreadResult | null>(null);
+    const [result, setResult] = useState<ThreadResult | null>(preview ?? null);
     const [older, setOlder] = useState<WhatsAppInboxMessage[]>([]);
     const [olderRemaining, setOlderRemaining] = useState<boolean | null>(null);
     const [loadingOlder, setLoadingOlder] = useState(false);
@@ -328,6 +356,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     }, [chatId, orderId]);
 
     useEffect(() => {
+        if (preview) return;
         const controller = new AbortController();
         void crmRequest(path(), restaurantId, { signal: controller.signal })
             .then((value: ThreadResult) => {
@@ -343,18 +372,18 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
             })
             .catch(caught => { if (!controller.signal.aborted) setError(caught.message); });
         return () => controller.abort();
-    }, [path, restaurantId, revision]);
+    }, [path, restaurantId, revision, preview]);
 
     const contact = result?.conversation;
     const newest = result?.messages.at(-1)?.id;
     useEffect(() => {
-        if (!newest || !contact?.unread || readThrough.current === newest || document.visibilityState !== "visible") return;
+        if (preview || !newest || !contact?.unread || readThrough.current === newest || document.visibilityState !== "visible") return;
         readThrough.current = newest;
         void crmRequest(ENDPOINT, restaurantId, {
             method: "POST",
             body: JSON.stringify({ action: "read", chatId: contact.chat_id, through: newest }),
         }).then(onChange).catch(() => { readThrough.current = null; });
-    }, [newest, contact?.chat_id, contact?.unread, restaurantId, revision, onChange]);
+    }, [newest, contact?.chat_id, contact?.unread, restaurantId, revision, onChange, preview]);
 
     const thread = result?.messages;
     useLayoutEffect(() => {
@@ -377,7 +406,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     };
 
     async function loadOlder() {
-        if (!first || loadingOlder) return;
+        if (preview || !first || loadingOlder) return;
         setLoadingOlder(true);
         try {
             const previous: ThreadResult = await crmRequest(path(first), restaurantId);
@@ -439,6 +468,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                                     : "bg-[#e9e9e9]"}`}>
                                     {message.body && <p className="whitespace-pre-wrap break-words text-sm text-gray-900 panel-text-primary">{message.body}</p>}
                                     {message.has_media && <button type="button" disabled={attachmentExpired || downloading !== null} onClick={() => {
+                                        if (preview) return;
                                         setDownloadError("");
                                         setDownloading(message.id);
                                         void downloadAttachment(restaurantId, message)
@@ -485,25 +515,28 @@ export function OrderWhatsAppConversationModal({ restaurantId, orderId, onClose 
     );
 }
 
-export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }) {
-    const { revision, refresh } = useInboxRefresh(restaurantId);
-    const [list, setList] = useState<ListResult | null>(null);
-    const [connected, setConnected] = useState<boolean | null>(null);
+export default function WhatsAppInbox({ restaurantId, preview = false }: { restaurantId: string; preview?: boolean }) {
+    const [sample] = useState(() => preview ? createInboxPreview() : null);
+    const { revision, refresh } = useInboxRefresh(preview ? "" : restaurantId);
+    const [list, setList] = useState<ListResult | null>(sample?.list ?? null);
+    const [connected, setConnected] = useState<boolean | null>(sample ? true : null);
     const [search, setSearch] = useState("");
     const [term, setTerm] = useState("");
     const [unread, setUnread] = useState(false);
-    const [selected, setSelected] = useState<string | null>(null);
+    const [selected, setSelected] = useState<string | null>(sample?.thread.conversation?.chat_id ?? null);
     const profile = useInboxCustomerProfile(restaurantId);
     const [error, setError] = useState("");
     const [page, setPage] = useState(0);
     const filter = useRef("");
 
     useEffect(() => {
+        if (preview) return;
         const timer = setTimeout(() => { setTerm(search); setPage(0); }, 250);
         return () => clearTimeout(timer);
-    }, [search]);
+    }, [search, preview]);
 
     useEffect(() => {
+        if (preview) return;
         const controller = new AbortController();
         const params = new URLSearchParams({ search: term, unread: unread ? "1" : "0", offset: String(page * CONVERSATIONS_PER_PAGE) });
         const filterKey = `${term}:${unread}:${page}`;
@@ -521,12 +554,12 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
             })
             .catch(caught => { if (!controller.signal.aborted) setError(caught.message); });
         return () => controller.abort();
-    }, [restaurantId, term, unread, revision, page]);
+    }, [restaurantId, term, unread, revision, page, preview]);
 
     return (
         <section aria-label="Conversas do WhatsApp" className="h-full min-h-0">
             <div className="h-full min-h-0 overflow-hidden bg-white lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-                <aside aria-label="Lista de conversas" className={`h-full min-h-0 flex-col border-[#e2e5e9] panel-border-standard lg:flex lg:border-r ${selected ? "hidden" : "flex"}`}>
+                <aside aria-label="Lista de conversas" className={`h-full min-h-0 flex-col border-[#e2e5e9] panel-border-standard lg:flex lg:border-r ${selected && !preview ? "hidden" : "flex"}`}>
                     <div className="flex h-[72px] shrink-0 items-center gap-2 border-b border-[#e2e5e9] bg-white panel-border-standard px-3">
                         <div className="min-w-0 flex-1">
                             <Input value={search} onChange={event => setSearch(event.target.value)} aria-label="Buscar conversa por nome ou telefone"
@@ -582,7 +615,7 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                                     </span>
                                 </button>
                                 <div className="absolute bottom-0 right-1">
-                                    <CustomerProfileButton name={contactName(contact)} onClick={() => profile.showProfile(contact)} />
+                                    <CustomerProfileButton name={contactName(contact)} onClick={() => { if (!preview) profile.showProfile(contact); }} />
                                 </div>
                             </div>
                         ))}
@@ -596,9 +629,9 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                     {connected === false && <div className="shrink-0 px-3 pb-3"><DisconnectedBanner /></div>}
                     <InboxConnectors connected={connected} />
                 </aside>
-                <div className={`h-full min-h-0 min-w-0 bg-[var(--panel-surface)] lg:block ${selected ? "block" : "hidden"}`}>
+                <div className={`h-full min-h-0 min-w-0 bg-[var(--panel-surface)] lg:block ${selected && !preview ? "block" : "hidden"}`}>
                     {selected ? <InboxThread key={selected} restaurantId={restaurantId} selection={{ chatId: selected }}
-                        revision={revision} onChange={refresh} onBack={() => setSelected(null)} onOpenProfile={profile.showProfile} /> : <InboxEmpty />}
+                        revision={revision} onChange={refresh} onBack={() => setSelected(null)} onOpenProfile={profile.showProfile} preview={sample?.thread} /> : <InboxEmpty />}
                 </div>
             </div>
             {profile.dialog}
