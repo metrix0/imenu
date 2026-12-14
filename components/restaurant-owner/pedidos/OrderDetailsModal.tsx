@@ -332,7 +332,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                     {/* Header */}
                     <div className="shrink-0 p-4 sm:p-5 border-b border-gray-100 panel-border-standard flex justify-between items-start gap-3">
                         <div className="max-md:min-w-0 max-md:flex-1">
-                            <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3 mb-1 max-md:pr-11">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3 mb-1 max-md:pr-11 max-md:gap-y-1 max-md:mb-2">
                                 <h2 className="text-xl panel-type-xl 2xl:text-2xl font-bold panel-weight-medium text-gray-900 panel-text-primary pr-0!">
                                     Pedido #{order?.display_id}
                                 </h2>
