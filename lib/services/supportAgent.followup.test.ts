@@ -1,7 +1,7 @@
 import OpenAI, { toFile } from "openai";
 import { query } from "@/lib/database/sql";
 import { searchSupportKnowledge } from "./supportMcp";
-import { transcribeSupportAudio, analyzeSupportImage, classifySupportFollowup, generateSupportFollowup, generateSupportReply, SUPPORT_FOLLOWUP_OFFER } from "./supportAgent";
+import { transcribeSupportAudio, describeSupportMedia, classifySupportFollowup, generateSupportFollowup, generateSupportReply, SUPPORT_FOLLOWUP_OFFER } from "./supportAgent";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/services/supportMcp", () => ({
@@ -84,21 +84,64 @@ test("support chat caches its fixed rules and still receives current knowledge a
     expect(request.input[1]).toEqual({ role: "user", content: "Como configuro a impressora?" });
 });
 
-test.each([
-    ["gpt-6-luna", { mode: "explicit" }],
-    ["gpt-5.6-luna", { mode: "explicit" }],
-    ["gpt-4o-mini", undefined],
-])("support image requests avoid writes for one-off images on %s", async (model, cacheOptions) => {
-    process.env.OPENAI_SUPPORT_MODEL = model;
-    create.mockResolvedValue({ status: "completed", output_text: "Imagem analisada." });
-
-    await expect(analyzeSupportImage(Buffer.from("image"), "image/png", "Minha legenda"))
-        .resolves.toBe("Imagem analisada.");
-
+test("a screenshot and its caption reach the support model directly, with the Chrome installation context", async () => {
+    const image = { data: Buffer.from("screenshot"), mimetype: "image/jpeg", filename: "fixture.jpeg" };
+    const caption = "Onde devo apertar.\nAí é o final da página";
+    const prepared = await describeSupportMedia(image, caption);
+    expect(create).not.toHaveBeenCalled();
+    const conversation = { mode: "ai", handoff_prompted_at: null };
+    const message = { id: "image-id", provider_message_id: "provider-image", direction: "inbound", body: prepared.messageBody };
+    (query as jest.Mock)
+        .mockResolvedValueOnce({ rows: [
+            { direction: "outbound", sender: "human", body: "Deslize o menu do Chrome até encontrar Adicionar à tela inicial." },
+            message,
+        ] })
+        .mockResolvedValueOnce({ rows: [conversation] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ should_review_loop: false }] })
+        .mockResolvedValueOnce({ rows: [conversation] })
+        .mockResolvedValueOnce({ rowCount: 1 });
+    (searchSupportKnowledge as jest.Mock).mockResolvedValue([]);
+    create.mockResolvedValue({ status: "completed", output_text: JSON.stringify({
+        reply: "Toque em Instalar e criar atalho.",
+        imageSummaries: ["Menu do Chrome aberto, opção Instalar e criar atalho visível."],
+    }) });
+    const reply = await generateSupportReply("conversation-1", {
+        incomingImage: { providerMessageId: "provider-image", media: image, originalBody: caption },
+    });
+    expect(create).toHaveBeenCalledTimes(1);
     const request = create.mock.calls[0][0];
-    expect(request.prompt_cache_options).toEqual(cacheOptions);
-    expect(request.input[0].content.map((part: { type: string }) => part.type)).toEqual(["input_text", "input_image"]);
-    expect(request.input[0].content.some((part: object) => "prompt_cache_breakpoint" in part)).toBe(false);
+    expect(request.input[1].content).toContain("Deslize o menu do Chrome");
+    expect(request.input[2].content).toEqual([
+        { type: "input_text", text: "Imagem 1\nLegenda: " + caption },
+        { type: "input_image", image_url: "data:image/jpeg;base64," + image.data.toString("base64"), detail: "high" },
+    ]);
+    expect(reply.text).toBe("Toque em Instalar e criar atalho.");
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("UPDATE support_messages SET body"), [
+        "image-id", "conversation-1",
+        "[Imagem]\nLegenda: " + caption + "\nAnálise: Menu do Chrome aberto, opção Instalar e criar atalho visível.",
+        prepared.messageBody,
+    ]);
+});
+
+test("a later text reply receives the stored image summary, not the image again", async () => {
+    const conversation = { mode: "ai", handoff_prompted_at: null };
+    const summary = "[Imagem]\nMenu do Chrome: Instalar e criar atalho.";
+    (query as jest.Mock)
+        .mockResolvedValueOnce({ rows: [
+            { id: "image-id", direction: "inbound", body: summary },
+            { id: "next-id", direction: "inbound", body: "E agora?" },
+        ] })
+        .mockResolvedValueOnce({ rows: [conversation] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ should_review_loop: false }] })
+        .mockResolvedValueOnce({ rows: [conversation] });
+    (searchSupportKnowledge as jest.Mock).mockResolvedValue([]);
+    create.mockResolvedValue({ status: "completed", output_text: "Confirme a instalação." });
+    await expect(generateSupportReply("conversation-1")).resolves.toMatchObject({ text: "Confirme a instalação." });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].input[1]).toEqual({ role: "user", content: summary });
+    expect(query).not.toHaveBeenCalledWith(expect.stringContaining("UPDATE support_messages SET body"), expect.anything());
 });
 
 function mockMenuReply(outputText: string, toolOutput?: unknown) {
