@@ -72,7 +72,7 @@ export default function Badge({
         >
             {icon && <PanelIcon icon={icon} className="shrink-0" aria-hidden="true" />}
             {mode === "pill" && shouldUppercase ? (
-                <span style={{top: 1}} className="relative ![font-size:inherit]">{children}</span>
+                <span className="![font-size:inherit]">{children}</span>
             ) : children}
             {infoText && (
                 <Tooltip text={infoText} size="medium" showOnClick parentClassName="inline-flex shrink-0 items-center leading-none">
