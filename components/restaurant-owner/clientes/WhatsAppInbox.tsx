@@ -291,7 +291,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                             setError("");
                             setAttachment(file);
                         }} />
-                        <Textarea ref={textarea} rows={1} placeholder={connected ? "Mensagem" : "Desconectado"} aria-label="Mensagem"
+                        <Textarea ref={textarea} rows={1} placeholder={connected ? "Mensagem" : "WhatsApp desconectado"} aria-label="Mensagem"
                             className="max-h-40 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto !border-0 !bg-transparent px-2 py-2.5 text-sm panel-type-sm leading-5 !outline-none max-[360px]:px-1"
                             value={body} maxLength={limit} disabled={disabled}
                             onChange={event => changeText(event.target.value)}
