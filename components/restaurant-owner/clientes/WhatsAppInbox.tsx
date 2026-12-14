@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Bot, Mail, MessageCircle, Paperclip, Search, Send, Smile, WifiOff } from "lucide-react";
+import { ArrowLeft, Bot, Check, CircleAlert, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
 
+import { faInstagram, faFacebookMessenger } from "@fortawesome/free-brands-svg-icons";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
@@ -11,7 +12,9 @@ import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import Input from "@/components/ui/Input";
 import ListLoader from "@/components/ui/ListLoader";
 import PageBadge from "@/components/ui/PageBadge";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
+import ConfigurationCard from "@/components/ui/ConfigurationCard";
+import PanelSection from "@/components/ui/PanelSection";
 import Textarea from "@/components/ui/Textarea";
 import WarningBox from "@/components/ui/WarningBox";
 import CustomerDetailsModal, { CustomerProfileButton } from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
@@ -94,6 +97,36 @@ function DisconnectedBanner() {
     );
 }
 
+function InboxConnectors({ connected }: { connected: boolean | null }) {
+    return (
+        <PanelSection id="canais" label="Canais de atendimento">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Card className="flex flex-col gap-3 !p-4">
+                    <ConfigurationCard embedded title="WhatsApp" iconAlign="title"
+                        icon={<PanelIcon icon={WhatsApp} iconSize={22} className="text-green-600" />}
+                        titleBadge={connected !== null ? <Badge variant={connected ? "success" : "neutral"}>{connected ? "Conectado" : "Desconectado"}</Badge> : undefined}
+                        description="Receba e responda mensagens." />
+                    <div className="mt-auto pl-8">
+                        <PageBadge href="/painel/robo-whatsapp" icon={Bot}>{connected ? "Configurar WhatsApp" : "Conectar WhatsApp"}</PageBadge>
+                    </div>
+                </Card>
+                <Card className="!p-4">
+                    <ConfigurationCard embedded title="Instagram" iconAlign="title"
+                        icon={<PanelIcon icon={faInstagram} style={{ fontSize: 20 }} className="text-pink-600" />}
+                        titleBadge={<Badge variant="neutral">Em breve</Badge>}
+                        description="Receba mensagens do Instagram Direct." />
+                </Card>
+                <Card className="!p-4">
+                    <ConfigurationCard embedded title="Messenger" iconAlign="title"
+                        icon={<PanelIcon icon={faFacebookMessenger} style={{ fontSize: 20 }} className="text-blue-600" />}
+                        titleBadge={<Badge variant="neutral">Em breve</Badge>}
+                        description="Receba mensagens do Facebook." />
+                </Card>
+            </div>
+        </PanelSection>
+    );
+}
+
 function useInboxCustomerProfile(restaurantId: string) {
     const [contact, setContact] = useState<WhatsAppInboxContact | null>(null);
     const [open, setOpen] = useState(false);
@@ -115,7 +148,7 @@ function InboxEmpty({ list = false, filtered = false }: { list?: boolean; filter
     return (
         <div className="grid h-full min-h-32 place-content-center gap-2.5 px-4 text-center">
             <span className="mx-auto grid size-10 place-items-center rounded-lg border border-[#e2e5e9] bg-white panel-border-standard text-[#626973]">
-                <PanelIcon icon={MessageCircle} iconSize={20} aria-hidden="true" />
+                <PanelIcon icon={list ? WhatsApp : MessageCircle} iconSize={20} aria-hidden="true" />
             </span>
             <p className="text-sm font-medium panel-text-primary">
                 {list ? (filtered ? "Nenhuma conversa encontrada" : "Nenhuma conversa ainda") : "Selecione uma conversa"}
@@ -189,7 +222,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                     <p className="px-1 text-sm text-gray-600 panel-text-secondary">Conecte o WhatsApp para enviar mensagens.</p>
                 </div>
             ) : !contact.human ? (
-                <Button type="button" variant="secondary" className="w-full" loading={busy} onClick={() => void submit("takeover")}>
+                <Button type="button" variant="secondary" className="w-full" leftIcon={<PanelIcon icon={UserRound} />} loading={busy} onClick={() => void submit("takeover")}>
                     O robô está conversando. Clique para assumir
                 </Button>
             ) : (
@@ -253,8 +286,8 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                             leftIcon={<PanelIcon icon={Send} />} disabled={(!body.trim() && !attachment) || body.length > limit} />
                     </div>
                     {body.length > limit && <p className="text-xs text-red-700" role="alert">Reduza a legenda para até {limit} caracteres.</p>}
-                    <button type="button" disabled={busy} className="cursor-pointer text-xs font-medium text-gray-600 underline underline-offset-2 panel-text-secondary disabled:cursor-not-allowed"
-                        onClick={() => void submit("resume")}>Devolver ao robô</button>
+                    <button type="button" disabled={busy} className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-gray-600 underline underline-offset-2 panel-text-secondary disabled:cursor-not-allowed"
+                        onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={14} />Devolver ao robô</button>
                 </form>
             )}
         </div>
@@ -381,15 +414,15 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
 
     return (
         <section aria-label="Histórico da conversa" className="flex h-full min-w-0 flex-col">
-            <header className={`flex shrink-0 items-center gap-2 border-b sm:gap-2.5 border-[#e2e5e9] bg-white panel-border-standard px-3 sm:px-4 ${modal ? "h-[68px] !pr-14" : "h-[76px] pb-3 pt-5"}`}>
+            <header className={`flex shrink-0 items-center gap-2 border-b sm:gap-2.5 border-[#e2e5e9] bg-white panel-border-standard px-3 sm:px-4 ${modal ? "h-[68px] !pr-14" : "h-[72px]"}`}>
                 {onBack && <Button variant="secondary" iconOnly aria-label="Voltar às conversas" className="lg:hidden"
                     leftIcon={<PanelIcon icon={ArrowLeft} />} onClick={onBack} />}
-                <InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} />
+                <span className="hidden shrink-0 sm:inline-flex"><InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} /></span>
                 <div className="min-w-0 flex-1">
                     <h2 className="truncate !pr-0 !text-sm !leading-5 font-semibold text-gray-900 panel-text-primary sm:!text-base">{contactName(contact)}</h2>
-                    <p className="truncate text-xs text-gray-600 panel-text-secondary">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</p>
+                    <p className="flex min-w-0 items-center gap-1.5 text-xs text-gray-600 panel-text-secondary"><PanelIcon icon={WhatsApp} iconSize={14} className="shrink-0 text-green-600" /><span className="truncate">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</span></p>
                 </div>
-                <Badge variant={contact.human ? "success" : "neutral"}>{contact.human ? "Humano" : "Robô"}</Badge>
+                <Badge variant={contact.human ? "success" : "neutral"} icon={contact.human ? UserRound : Bot}>{contact.human ? "Humano" : "Robô"}</Badge>
                 <CustomerProfileButton name={contactName(contact)} onClick={() => onOpenProfile(contact)} />
             </header>
             {error && <p role="alert" className="px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -408,7 +441,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     const previous = history[index - 1];
                     return (
                         <div key={message.id}>
-                            {(!previous || day !== dateLabel(previous.created_at)) && <p className="my-3 text-center text-xs text-gray-600 panel-text-secondary">{day}</p>}
+                            {(!previous || day !== dateLabel(previous.created_at)) && <div className="my-3 flex justify-center"><Badge variant="neutral">{day}</Badge></div>}
                             <div className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
                                 <div className={`max-w-[88%] rounded-lg border px-3 py-2 sm:max-w-[78%] ${incoming
                                     ? "border-[#e2e5e9] bg-white panel-border-standard"
@@ -423,10 +456,12 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                                         <PanelIcon icon={Paperclip} />
                                         <span className="min-w-0 truncate">{downloading === message.id ? "Baixando…" : message.media_name || "Baixar anexo"}</span>
                                     </button>}
-                                    <p className="mt-1 text-right text-[11px] text-gray-600 panel-text-secondary">
-                                        {!incoming && (message.actor === "human" ? "Atendente · " : "Robô · ")}
-                                        {formatTime.format(new Date(message.created_at))}
-                                        {message.send_status === "unconfirmed" && " · Envio não confirmado"}
+                                    <p className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] text-gray-600 panel-text-secondary">
+                                        {!incoming && <><PanelIcon icon={message.actor === "human" ? UserRound : Bot} iconSize={12} />{message.actor === "human" ? "Atendente" : "Robô"} ·</>}
+                                        <time dateTime={message.created_at}>{formatTime.format(new Date(message.created_at))}</time>
+                                        {!incoming && (message.send_status === "unconfirmed"
+                                            ? <span className="inline-flex items-center gap-1" title="Envio não confirmado"><PanelIcon icon={CircleAlert} iconSize={13} />Envio não confirmado</span>
+                                            : <PanelIcon icon={Check} iconSize={13} title="Enviado" />)}
                                     </p>
                                 </div>
                             </div>
@@ -500,12 +535,12 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
     return (
         <section aria-label="Conversas do WhatsApp" className="space-y-3">
             {connected === false && <DisconnectedBanner />}
-            <Card className={`!p-0 overflow-hidden lg:grid lg:h-[clamp(456px,62dvh,592px)] lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] ${selected ? "h-[min(70dvh,calc(100dvh-16rem))] min-h-[300px]" : ""}`}>
+            <Card className={`!p-0 overflow-hidden lg:grid lg:h-[clamp(480px,65dvh,620px)] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] ${selected ? "h-[min(70dvh,calc(100dvh-16rem))] min-h-[300px]" : ""}`}>
                 <aside aria-label="Lista de conversas" className={`h-full min-h-0 flex-col border-[#e2e5e9] panel-border-standard lg:flex lg:border-r ${selected ? "hidden" : "flex"}`}>
-                    <div className="flex shrink-0 items-center gap-2 border-b border-[#e2e5e9] panel-border-standard p-3">
+                    <div className="flex h-[72px] shrink-0 items-center gap-2 border-b border-[#e2e5e9] bg-white panel-border-standard px-3">
                         <div className="min-w-0 flex-1">
                             <Input value={search} onChange={event => setSearch(event.target.value)} aria-label="Buscar conversa por nome ou telefone"
-                                placeholder="Nome ou telefone" icon={<PanelIcon icon={Search} />} />
+                                placeholder="Buscar conversa" icon={<PanelIcon icon={Search} />} />
                         </div>
                         <Button
                             type="button"
@@ -535,10 +570,13 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                                     : "hover:bg-[#f7f8fa]"}`}>
                                 <button type="button" aria-current={selected === contact.chat_id ? "true" : undefined}
                                     aria-label={`${contactName(contact)}${contact.unread ? ", conversa não lida" : ""}`}
-                                    className="flex min-h-[74px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-3 pl-3 pr-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+                                    className="flex min-h-[76px] min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-3 pr-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
                                     onClick={() => setSelected(contact.chat_id)}>
-                                    <InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} />
-                                    <span className="min-w-0 flex-1 self-start space-y-1">
+                                    <span className="relative shrink-0">
+                                        <InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} size="lg" />
+                                        <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-[#168447] text-white ring-2 ring-white"><PanelIcon icon={WhatsApp} iconSize={13} /></span>
+                                    </span>
+                                    <span className="min-w-0 flex-1 self-center space-y-1">
                                         <span className="flex min-w-0 items-center justify-between gap-2">
                                             <span className={`min-w-0 truncate text-sm leading-5 panel-text-primary ${contact.unread ? "font-bold" : "font-medium"}`}>{contactName(contact)}</span>
                                             <time dateTime={contact.last_at} className="shrink-0 whitespace-nowrap text-[11px] leading-4 tabular-nums panel-text-secondary">
@@ -547,7 +585,8 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                                             </time>
                                         </span>
                                         <span className="flex min-w-0 items-center gap-1.5 pr-9">
-                                            {contact.unread && <span className="size-1.5 shrink-0 rounded-full bg-brand" />}
+                                            {contact.unread && <span className="size-2 shrink-0 rounded-full bg-brand" />}
+                                            {contact.has_media && !contact.last_message && <PanelIcon icon={Paperclip} iconSize={13} className="shrink-0 panel-text-secondary" />}
                                             <span className="truncate text-xs leading-4 panel-text-secondary">{previewText(contact)}</span>
                                         </span>
                                     </span>
@@ -570,6 +609,7 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                         revision={revision} onChange={refresh} onBack={() => setSelected(null)} onOpenProfile={profile.showProfile} /> : <InboxEmpty />}
                 </div>
             </Card>
+            <div className="pt-3"><InboxConnectors connected={connected} /></div>
             {profile.dialog}
         </section>
     );
