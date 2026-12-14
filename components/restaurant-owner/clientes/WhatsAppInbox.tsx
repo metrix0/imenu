@@ -6,15 +6,12 @@ import { ArrowLeft, Bot, Check, CircleAlert, Mail, MessageCircle, Paperclip, Sea
 import { faInstagram, faFacebookMessenger } from "@fortawesome/free-brands-svg-icons";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
-import Card from "@/components/ui/Card";
 import HybridModal from "@/components/ui/HybridModal";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import Input from "@/components/ui/Input";
 import ListLoader from "@/components/ui/ListLoader";
 import PageBadge from "@/components/ui/PageBadge";
 import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
-import ConfigurationCard from "@/components/ui/ConfigurationCard";
-import PanelSection from "@/components/ui/PanelSection";
 import Textarea from "@/components/ui/Textarea";
 import WarningBox from "@/components/ui/WarningBox";
 import CustomerDetailsModal, { CustomerProfileButton } from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
@@ -99,31 +96,23 @@ function DisconnectedBanner() {
 
 function InboxConnectors({ connected }: { connected: boolean | null }) {
     return (
-        <PanelSection id="canais" label="Canais de atendimento">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Card className="flex flex-col gap-3 !p-4">
-                    <ConfigurationCard embedded title="WhatsApp" iconAlign="title"
-                        icon={<PanelIcon icon={WhatsApp} iconSize={22} className="text-green-600" />}
-                        titleBadge={connected !== null ? <Badge variant={connected ? "success" : "neutral"}>{connected ? "Conectado" : "Desconectado"}</Badge> : undefined}
-                        description="Receba e responda mensagens." />
-                    <div className="mt-auto pl-8">
-                        <PageBadge href="/painel/robo-whatsapp" icon={Bot}>{connected ? "Configurar WhatsApp" : "Conectar WhatsApp"}</PageBadge>
-                    </div>
-                </Card>
-                <Card className="!p-4">
-                    <ConfigurationCard embedded title="Instagram" iconAlign="title"
-                        icon={<PanelIcon icon={faInstagram} style={{ fontSize: 20 }} className="text-pink-600" />}
-                        titleBadge={<Badge variant="neutral">Em breve</Badge>}
-                        description="Receba mensagens do Instagram Direct." />
-                </Card>
-                <Card className="!p-4">
-                    <ConfigurationCard embedded title="Messenger" iconAlign="title"
-                        icon={<PanelIcon icon={faFacebookMessenger} style={{ fontSize: 20 }} className="text-blue-600" />}
-                        titleBadge={<Badge variant="neutral">Em breve</Badge>}
-                        description="Receba mensagens do Facebook." />
-                </Card>
+        <div aria-label="Status dos canais" className="shrink-0 space-y-2 border-t border-[#e2e5e9] panel-border-standard px-4 py-3 text-xs panel-type-xs">
+            <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 font-medium panel-text-primary"><PanelIcon icon={WhatsApp} iconSize={16} className="text-green-600" />WhatsApp</span>
+                <span className="inline-flex items-center gap-1.5 panel-text-secondary">
+                    <span className={`size-1.5 rounded-full ${connected === true ? "bg-green-600" : connected === false ? "bg-amber-500" : "bg-gray-400"}`} aria-hidden="true" />
+                    {connected === true ? "Conectado" : connected === false ? "Desconectado" : "Verificando"}
+                </span>
             </div>
-        </PanelSection>
+            <div className="flex items-center justify-between gap-2 panel-text-secondary">
+                <span className="inline-flex items-center gap-2"><PanelIcon icon={faInstagram} className="text-[15px]" />Instagram</span>
+                <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 panel-text-secondary">
+                <span className="inline-flex items-center gap-2"><PanelIcon icon={faFacebookMessenger} className="text-[15px]" />Messenger</span>
+                <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
+            </div>
+        </div>
     );
 }
 
@@ -147,8 +136,8 @@ function useInboxCustomerProfile(restaurantId: string) {
 function InboxEmpty({ list = false, filtered = false }: { list?: boolean; filtered?: boolean }) {
     return (
         <div className="grid h-full min-h-32 place-content-center gap-2.5 px-4 text-center">
-            <span className="mx-auto grid size-10 place-items-center rounded-lg border border-[#e2e5e9] bg-white panel-border-standard text-[#626973]">
-                <PanelIcon icon={list ? WhatsApp : MessageCircle} iconSize={20} aria-hidden="true" />
+            <span className="mx-auto grid size-10 place-items-center text-[#626973]">
+                <PanelIcon icon={list ? WhatsApp : MessageCircle} iconSize={24} className={list ? "text-green-600" : ""} aria-hidden="true" />
             </span>
             <p className="text-sm font-medium panel-text-primary">
                 {list ? (filtered ? "Nenhuma conversa encontrada" : "Nenhuma conversa ainda") : "Selecione uma conversa"}
@@ -425,6 +414,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                 <Badge variant={contact.human ? "success" : "neutral"} icon={contact.human ? UserRound : Bot}>{contact.human ? "Humano" : "Robô"}</Badge>
                 <CustomerProfileButton name={contactName(contact)} onClick={() => onOpenProfile(contact)} />
             </header>
+            {!modal && !result.connected && <div className="shrink-0 px-3 pt-3 lg:hidden"><DisconnectedBanner /></div>}
             {error && <p role="alert" className="px-4 py-2 text-sm text-red-700">{error}</p>}
             {downloadError && <p role="alert" className="px-4 py-2 text-sm text-red-700">{downloadError}</p>}
             <div ref={scroller} onScroll={() => {
@@ -533,9 +523,8 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
     }, [restaurantId, term, unread, revision, page]);
 
     return (
-        <section aria-label="Conversas do WhatsApp" className="space-y-3">
-            {connected === false && <DisconnectedBanner />}
-            <Card className={`!p-0 overflow-hidden lg:grid lg:h-[clamp(480px,65dvh,620px)] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] ${selected ? "h-[min(70dvh,calc(100dvh-16rem))] min-h-[300px]" : ""}`}>
+        <section aria-label="Conversas do WhatsApp" className="h-full min-h-0">
+            <div className="h-full min-h-0 overflow-hidden bg-white lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
                 <aside aria-label="Lista de conversas" className={`h-full min-h-0 flex-col border-[#e2e5e9] panel-border-standard lg:flex lg:border-r ${selected ? "hidden" : "flex"}`}>
                     <div className="flex h-[72px] shrink-0 items-center gap-2 border-b border-[#e2e5e9] bg-white panel-border-standard px-3">
                         <div className="min-w-0 flex-1">
@@ -559,7 +548,7 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                             onClick={() => { setUnread(value => !value); setPage(0); }}
                         />
                     </div>
-                    <div className="min-h-0 max-h-[52dvh] flex-1 overflow-y-auto lg:max-h-none">
+                    <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
                         {error && <p className="p-4 text-sm text-red-700" role="alert">{error}</p>}
                         {!error && !list && <div className="p-4"><ListLoader lines={4} /></div>}
                         {list && !list.conversations.length && <InboxEmpty list filtered={Boolean(term || unread)} />}
@@ -574,7 +563,7 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                                     onClick={() => setSelected(contact.chat_id)}>
                                     <span className="relative shrink-0">
                                         <InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} size="lg" />
-                                        <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-[#168447] text-white ring-2 ring-white"><PanelIcon icon={WhatsApp} iconSize={13} /></span>
+                                        <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-white text-green-600"><PanelIcon icon={WhatsApp} iconSize={15} /></span>
                                     </span>
                                     <span className="min-w-0 flex-1 self-center space-y-1">
                                         <span className="flex min-w-0 items-center justify-between gap-2">
@@ -603,13 +592,14 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                             </div>
                         )}
                     </div>
+                    {connected === false && <div className="shrink-0 px-3 pb-3"><DisconnectedBanner /></div>}
+                    <InboxConnectors connected={connected} />
                 </aside>
                 <div className={`h-full min-h-0 min-w-0 bg-[#f7f8fa] lg:block ${selected ? "block" : "hidden"}`}>
                     {selected ? <InboxThread key={selected} restaurantId={restaurantId} selection={{ chatId: selected }}
                         revision={revision} onChange={refresh} onBack={() => setSelected(null)} onOpenProfile={profile.showProfile} /> : <InboxEmpty />}
                 </div>
-            </Card>
-            <div className="pt-3"><InboxConnectors connected={connected} /></div>
+            </div>
             {profile.dialog}
         </section>
     );
