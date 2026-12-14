@@ -3,6 +3,7 @@
 import Link from "next/link";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import Badge from "@/components/ui/Badge";
+import Switch from "@/components/ui/Switch";
 
 
 import { useState, type ReactNode } from "react";
@@ -79,18 +80,20 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
                 </>}
             >
                 {!ai && children && <>
-                    <ConfigurationCard
-                        embedded
-                        compact
-                        title="Enviar avisos sem restrição de 7 dias"
-                        titleBadge={<Badge variant="notRecommended" uppercase infoText="O envio de muitas mensagens pode fazer o WhatsApp restringir sua conta por 24 horas." infoLabel="Por que não é recomendado?">Não recomendado</Badge>}
-                        checked={withoutRecentInteraction}
-                        disabled={restrictionSave.status === "saving" || !plus || !enabled}
-                        onChange={(value) => {
-                            setWithoutRecentInteraction(value);
-                            restrictionSave.schedule(value);
-                        }}
-                    />
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Enviar avisos sem restrição de 7 dias</span>
+                        <Switch
+                            aria-label="Enviar avisos sem restrição de 7 dias"
+                            checked={withoutRecentInteraction}
+                            disabled={restrictionSave.status === "saving" || !plus || !enabled}
+                            onClick={() => {
+                                const value = !withoutRecentInteraction;
+                                setWithoutRecentInteraction(value);
+                                restrictionSave.schedule(value);
+                            }}
+                        />
+                        <Badge variant="notRecommended" uppercase infoText="O envio de muitas mensagens pode fazer o WhatsApp restringir sua conta por 24 horas." infoLabel="Por que não é recomendado?">Não recomendado</Badge>
+                    </div>
                     {children}
                 </>}
             </ConfigurationCard>
