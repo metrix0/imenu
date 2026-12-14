@@ -504,7 +504,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             </u>
                         </Tooltip>.
                     </h2>
-                    <div className="mt-5 hidden flex-wrap items-center gap-x-2.5 gap-y-1 text-base leading-normal font-normal text-[color:var(--panel-muted)] md:flex md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
+                    <div className="mt-5 hidden flex-wrap items-center gap-x-2.5 gap-y-1 text-base leading-normal font-normal text-[color:var(--panel-muted)] md:flex md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-[1.6]">
                         {["Grátis", "Sem cartão", "Sem limites de Pedidos", "Sem taxas"].map((benefit) => (
                             <span key={benefit} className="inline-flex items-center gap-[0.25em]">
                                 <PanelIcon icon={Check} className="h-[0.65em] w-[0.65em] shrink-0 text-green" />
@@ -808,7 +808,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     </Card>
                 </div>
 
-                <div className="mx-auto hidden w-[80%] min-w-0 md:block">
+                <div className="mx-auto hidden w-[80%] min-w-0 md:block [&_tbody>tr:nth-child(even)]:bg-gray-50">
                     <DataTable
                         rows={RESOURCE_SECTIONS.flatMap((section) => [
                             { key: section.title, title: section.title, imenu: section.imenu, competitor: section.competitor, section: true },

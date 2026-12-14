@@ -69,8 +69,7 @@ body:has(#logos) #recursos tbody td:nth-child(3) {
         font-size: clamp(3rem, 3.5vw, 3.5rem) !important;
     }
 
-    body:has(#logos) section:first-of-type h2,
-    body:has(#logos) section:first-of-type > div:first-child > div[class*="text-gray-500"] {
+    body:has(#logos) section:first-of-type h2 {
         font-size: 1.125rem !important;
         line-height: 1.6 !important;
     }

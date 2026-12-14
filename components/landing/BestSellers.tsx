@@ -71,7 +71,7 @@ export default function BestSellers() {
                 </div>
 
                 {stats && (
-                    <Card className="mb-8 grid grid-cols-1 overflow-hidden !p-0 sm:grid-cols-3 sm:divide-x sm:divide-[var(--panel-border)] min-[1400px]:mb-10">
+                    <Card className="mb-8 grid grid-cols-1 overflow-hidden !bg-[var(--panel-background)] !p-0 sm:grid-cols-3 sm:divide-x sm:divide-[var(--panel-border)] min-[1400px]:mb-10">
                         <div className="flex items-center gap-4 px-5 py-5">
                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/10 text-base text-brand">
                                 <PanelIcon icon={Store} />
