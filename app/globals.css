@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+/* Shared neutral palette for the panel and public iMenu surfaces. */
+:root {
+    --panel-background: #f7f8fa;
+    --panel-surface: #fff;
+    --panel-card-canvas: #f5f5f5;
+    --panel-soft: #f1f3f5;
+    --panel-border: #e2e5e9;
+    --panel-text: #1d1d1d;
+    --panel-muted: #626973;
+}
+
 @theme {
     --color-brand: #f14400;
     --color-dark-brand: #c93f0b;

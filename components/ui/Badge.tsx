@@ -43,8 +43,8 @@ const variants: Record<BadgeVariant, string> = {
 
 const modes: Record<BadgeMode, string> = {
     default:
-        "inline-flex shrink-0 items-center gap-1 align-middle rounded-full px-2 py-1 !text-[11px] leading-none font-semibold panel-weight-medium",
-    pill: "inline-flex shrink-0 items-center justify-center gap-1 align-middle rounded-full min-h-[13px] px-1.5 py-0.5 !text-[9px] leading-none font-semibold panel-weight-medium tracking-wide",
+        "inline-flex shrink-0 items-center gap-1 align-middle rounded-full px-2 py-1 !text-[11px] leading-none font-medium panel-weight-medium",
+    pill: "inline-flex shrink-0 items-center justify-center gap-1 align-middle rounded-full min-h-[13px] px-1.5 py-0.5 !text-[9px] leading-none font-medium panel-weight-medium tracking-wide",
 };
 
 export default function Badge({

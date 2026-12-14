@@ -1,16 +1,12 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ArrowRight, Check, ChevronDown, Crown, ExternalLink, FileText, Image as ImageIcon, Info, Link2, ScanLine, ShoppingBag, Sparkles } from "lucide-react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-    faArrowRight,
-    faBurger,
-    faWandMagicSparkles,
-} from "@fortawesome/free-solid-svg-icons";
-import { icons } from "@/lib/utils/fontawesome";
+import { ArrowRight, Check, ChevronDown, Clock, Crown, ExternalLink, FileText, Image as ImageIcon, Info, Link2, Sandwich, ScanLine, ShoppingBag, Sparkles, WandSparkles, X } from "lucide-react";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import Card from "@/components/ui/Card";
+import DataTable from "@/components/ui/DataTable";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import PanelShortcutPrompt from "@/components/ui/PanelShortcutPrompt";
@@ -150,14 +146,14 @@ function LandingAiIllustration({ feature }: { feature: string }) {
             {feature === "scan" ? (
                 <div className="flex w-full max-w-64 items-center justify-center gap-3">
                     <div className="grid shrink-0 grid-cols-1 gap-1.5">
-                        <span className={tile}><ImageIcon size={18} /></span>
-                        <span className={tile}><FileText size={18} /></span>
-                        <span className={tile}><Link2 size={18} /></span>
+                        <span className={tile}><PanelIcon icon={ImageIcon} iconSize={18} /></span>
+                        <span className={tile}><PanelIcon icon={FileText} iconSize={18} /></span>
+                        <span className={tile}><PanelIcon icon={Link2} iconSize={18} /></span>
                     </div>
-                    <ArrowRight size={21} className="shrink-0 text-brand" />
+                    <PanelIcon icon={ArrowRight} iconSize={21} className="shrink-0 text-brand" />
                     <div className={panel + " w-36 min-w-0"}>
-                        <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-gray-800"><Check size={13} className="text-green" /> Cardápio</div>
-                        {[0, 1, 2].map(i => <div key={i} className="mb-1.5 flex items-center gap-1.5 last:mb-0"><span className="size-5 shrink-0 rounded bg-[#ffe2d2]" /><span className="h-1.5 flex-1 rounded-full bg-gray-200" /><span className="h-1.5 w-4 rounded-full bg-brand/40" /></div>)}
+                        <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[color:var(--panel-text)]"><PanelIcon icon={Check} iconSize={13} className="text-green" /> Cardápio</div>
+                        {[0, 1, 2].map(i => <div key={i} className="mb-1.5 flex items-center gap-1.5 last:mb-0"><span className="size-5 shrink-0 rounded bg-[#ffe2d2]" /><span className="h-1.5 flex-1 rounded-full bg-[var(--panel-border)]" /><span className="h-1.5 w-4 rounded-full bg-brand/40" /></div>)}
                     </div>
                 </div>
             ) : feature === "assistant" ? (
@@ -165,21 +161,21 @@ function LandingAiIllustration({ feature }: { feature: string }) {
                     <div className="ml-5 rounded-xl rounded-br-sm bg-brand px-3 py-2 text-xs leading-4 font-medium text-white">Melhore a descrição da pizza</div>
                     <div className={panel + " mr-4 flex items-center gap-2"}>
                         <Image src="/images/menu-examples/pizza-de-exemplo.webp" alt="" width={48} height={48} className="size-12 shrink-0 rounded-lg object-cover" />
-                        <div className="min-w-0"><div className="mb-1 flex items-center gap-1 text-xs font-bold text-brand"><Sparkles size={13} /> Sugestão IA</div><p className="text-[11px] leading-4 text-gray-700">Massa crocante e queijo derretido...</p></div>
+                        <div className="min-w-0"><div className="mb-1 flex items-center gap-1 text-xs font-bold text-brand"><PanelIcon icon={Sparkles} iconSize={13} /> Sugestão IA</div><p className="text-[11px] leading-4 text-[color:var(--panel-text)]">Massa crocante e queijo derretido...</p></div>
                     </div>
                 </div>
             ) : feature === "sales" ? (
                 <div className={panel + " w-full max-w-52"}>
-                    <div className="mb-2 flex items-center gap-2 text-xs font-bold text-gray-800"><span className="text-brand"><Sparkles size={15} /></span> Oportunidades de venda</div>
+                    <div className="mb-2 flex items-center gap-2 text-xs font-bold text-[color:var(--panel-text)]"><span className="text-brand"><PanelIcon icon={Sparkles} iconSize={15} /></span> Oportunidades de venda</div>
                     <div className="space-y-2">
-                        {["Melhorar fotos", "Criar combos", "Revisar preços"].map((label, i) => <div key={label} className="flex items-center gap-2 rounded-md bg-[#fff6f0] px-2 py-1.5"><span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-bold text-brand">{i + 1}</span><span className="text-xs font-medium text-gray-700">{label}</span></div>)}
+                        {["Melhorar fotos", "Criar combos", "Revisar preços"].map((label, i) => <div key={label} className="flex items-center gap-2 rounded-md bg-[#fff6f0] px-2 py-1.5"><span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-bold text-brand">{i + 1}</span><span className="text-xs font-medium text-[color:var(--panel-text)]">{label}</span></div>)}
                     </div>
                 </div>
             ) : (
                 <div className="w-full max-w-60 space-y-2">
-                    <div className="mr-5 rounded-xl rounded-bl-sm bg-white px-3 py-2 text-xs text-gray-800 shadow-sm">Quero uma pizza de calabresa!</div>
+                    <div className="mr-5 rounded-xl rounded-bl-sm bg-white px-3 py-2 text-xs text-[color:var(--panel-text)] shadow-sm">Quero uma pizza de calabresa!</div>
                     <div className="ml-6 rounded-xl rounded-br-sm bg-[#dcfce7] px-3 py-2 text-xs leading-4 text-[#166534]">Claro! Qual tamanho você prefere?</div>
-                    <div className={panel + " mx-auto flex w-fit items-center gap-2 !px-3 !py-2 text-xs font-semibold text-gray-700"}><ShoppingBag size={16} className="text-green" /> Pedido pelo WhatsApp <Check size={13} className="text-green" /></div>
+                    <div className={panel + " mx-auto flex w-fit items-center gap-2 !px-3 !py-2 text-xs font-semibold text-[color:var(--panel-text)]"}><PanelIcon icon={ShoppingBag} iconSize={16} className="text-green" /> Pedido pelo WhatsApp <PanelIcon icon={Check} iconSize={13} className="text-green" /></div>
                 </div>
             )}
         </div>
@@ -214,8 +210,7 @@ function ResourceAvailabilityLabel({ kind, label }: { kind: "free" | "limited" |
     const free = kind === "free";
 
     return (
-        <Badge variant={free ? "success" : "danger"} className="gap-1.5 !whitespace-normal text-center !font-normal">
-            <FontAwesomeIcon icon={free ? icons.faCheck : icons.faXmark} className="shrink-0" aria-hidden="true" />
+        <Badge variant={free ? "success" : "danger"} icon={free ? Check : X} className="max-w-full whitespace-normal text-center">
             {label ?? (free ? "Grátis" : kind === "taxed" ? "Pago ou taxado" : "Pago ou limitado")}
         </Badge>
     );
@@ -231,10 +226,9 @@ function ResourceImenuValue({ value }: { value?: string }) {
         return (
             <Tooltip text="Sem taxa por transação. O Pix Online tem taxa de 0,99% por pedido." showOnClick>
                 <button type="button" aria-label="Detalhes da taxa do Pix Online" className="cursor-help">
-                    <Badge variant="success" className="gap-1.5 !font-normal">
-                        <FontAwesomeIcon icon={icons.faCheck} aria-hidden="true" />
+                    <Badge variant="success" icon={Check}>
                         Grátis
-                        <Info size={13} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                        <PanelIcon icon={Info} iconSize={13} className="shrink-0" aria-hidden="true" />
                     </Badge>
                 </button>
             </Tooltip>
@@ -248,10 +242,9 @@ function ResourceImenuValue({ value }: { value?: string }) {
     if (value === "plusLink" || value === "iMenu Plus") {
         return (
             <a href="#planos" className="inline-flex rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" aria-label="Conhecer o iMenu Plus">
-                <Badge variant="brand" className="gap-1.5 !font-normal">
-                    <Crown size={12} strokeWidth={1.8} aria-hidden="true" />
+                <Badge variant="brand" icon={Crown}>
                     iMenu Plus
-                    <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
+                    <PanelIcon icon={ExternalLink} iconSize={12} aria-hidden="true" />
                 </Badge>
             </a>
         );
@@ -260,7 +253,7 @@ function ResourceImenuValue({ value }: { value?: string }) {
         return (
             <Tooltip text="Funcionalidade em desenvolvimento." color="bg-orange" showOnClick>
                 <span role="img" aria-label="Em desenvolvimento" className="inline-flex cursor-help items-center justify-center">
-                    <FontAwesomeIcon icon={icons.faClock} className="text-orange" aria-hidden="true" />
+                    <PanelIcon icon={Clock} className="text-orange" aria-hidden="true" />
                 </span>
             </Tooltip>
         );
@@ -411,7 +404,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
     return (
         <div className="isolate w-full max-w-screen overflow-x-clip">
             <SignupConfirmationHandler />
-            <header className="flex w-full flex-col items-center justify-between gap-4 border-gray-200 bg-white px-8 py-7 md:flex-row md:gap-0 md:py-5 min-[1400px]:px-12 min-[1400px]:py-6 2xl:px-16 2xl:py-8">
+            <header className="flex w-full flex-col items-center justify-between gap-4 border-[var(--panel-border)] bg-white px-8 py-7 md:flex-row md:gap-0 md:py-5 min-[1400px]:px-12 min-[1400px]:py-6 2xl:px-16 2xl:py-8">
                 <div className="flex items-center gap-2 text-xl font-bold text-brand">
                     <Image
                         src="/logos/CombinationMarkLogo_Brand.png"
@@ -426,24 +419,24 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                 <nav className="z-30 flex items-center gap-8 text-[13px] font-medium md:z-auto min-[1400px]:gap-10 2xl:gap-11">
                     <a
                         href="#"
-                        className="hidden !text-[13px] !font-medium text-[#51565e] transition-colors hover:text-[#1d1d1d] md:block"
+                        className="hidden !text-[13px] !font-medium text-[color:var(--panel-muted)] transition-colors hover:text-[#1d1d1d] md:block"
                     >
                         Home
                     </a>
                     <a
                         href="#recursos"
-                        className="hidden !text-[13px] !font-medium text-[#51565e] transition-colors hover:text-[#1d1d1d] md:block"
+                        className="hidden !text-[13px] !font-medium text-[color:var(--panel-muted)] transition-colors hover:text-[#1d1d1d] md:block"
                     >
                         Recursos
                     </a>
                     <a
                         href="#planos"
-                        className="hidden !text-[13px] !font-medium text-[#51565e] transition-colors hover:text-[#1d1d1d] md:block"
+                        className="hidden !text-[13px] !font-medium text-[color:var(--panel-muted)] transition-colors hover:text-[#1d1d1d] md:block"
                     >
                         Planos
                     </a>
 
-                    <div className="hidden h-6 w-px bg-gray-300 md:block min-[1400px]:h-7 2xl:h-8" />
+                    <div className="hidden h-6 w-px bg-[var(--panel-border)] md:block min-[1400px]:h-7 2xl:h-8" />
 
                     <div className="hidden items-center gap-2 md:flex">
                         <div className="relative z-50">
@@ -498,7 +491,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         <span className="text-brand">100% Gratuito</span>
                     </h1>
                     )}
-                    <h2 className="mt-4 leading-normal text-gray-500 md:mt-0 md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
+                    <h2 className="mt-4 leading-normal text-[color:var(--panel-muted)] md:mt-0 md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
                         Cardápio digital para Restaurantes e Delivery. Pronto em 3
                         minutos com{" "}
                         <Tooltip
@@ -511,10 +504,10 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             </u>
                         </Tooltip>.
                     </h2>
-                    <div className="mt-5 hidden flex-wrap items-center gap-x-2.5 gap-y-1 text-base leading-normal font-normal text-gray-500 md:flex md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
+                    <div className="mt-5 hidden flex-wrap items-center gap-x-2.5 gap-y-1 text-base leading-normal font-normal text-[color:var(--panel-muted)] md:flex md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
                         {["Grátis", "Sem cartão", "Sem limites de Pedidos", "Sem taxas"].map((benefit) => (
                             <span key={benefit} className="inline-flex items-center gap-[0.25em]">
-                                <FontAwesomeIcon icon={icons.faCheck} className="h-[0.65em] w-[0.65em] shrink-0 text-green" />
+                                <PanelIcon icon={Check} className="h-[0.65em] w-[0.65em] shrink-0 text-green" />
                                 {benefit}
                             </span>
                         ))}
@@ -545,15 +538,15 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                 />
                             </div>
                         </div>
-                        <div className="mt-3 flex flex-nowrap items-center justify-center gap-2 text-[13px] leading-4 font-normal whitespace-nowrap text-gray-500 md:hidden">
+                        <div className="mt-3 flex flex-nowrap items-center justify-center gap-2 text-[13px] leading-4 font-normal whitespace-nowrap text-[color:var(--panel-muted)] md:hidden">
                             {["Sem cartão", "Sem limites de Pedidos", "Sem taxas"].map((benefit) => (
                                 <span key={benefit} className="inline-flex items-center gap-[0.25em]">
-                                    <FontAwesomeIcon icon={icons.faCheck} className="h-[0.65em] w-[0.65em] shrink-0 text-green" />
+                                    <PanelIcon icon={Check} className="h-[0.65em] w-[0.65em] shrink-0 text-green" />
                                     {benefit}
                                 </span>
                             ))}
                         </div>
-                        <p className="mt-2 hidden text-left text-xs leading-4 text-gray-500 md:block">
+                        <p className="mt-2 hidden text-left text-xs leading-4 text-[color:var(--panel-muted)] md:block">
                             <strong className="font-bold">Não é</strong> teste grátis. O iMenu é grátis para sempre.
                         </p>
                     </div>
@@ -574,7 +567,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
             </section>
 
             {heroVariant === "B" && (
-                <section aria-labelledby="landing-ai-heading" className="bg-[#f7f8fa] px-6 py-14 md:px-20 md:py-16 min-[1400px]:px-24 2xl:px-32">
+                <section aria-labelledby="landing-ai-heading" className="bg-[var(--panel-background)] px-6 py-14 md:px-20 md:py-16 min-[1400px]:px-24 2xl:px-32">
                     <div className="mx-auto max-w-6xl min-[1400px]:max-w-7xl">
                         <h2 id="landing-ai-heading" className="mb-8 text-center text-3xl font-bold text-brand md:mb-10 md:text-4xl min-[1400px]:text-[2.75rem] 2xl:text-[3.2rem]">
                             O poder da IA <span className="text-text">no seu restaurante</span>
@@ -583,14 +576,14 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             {LANDING_AI_FEATURES.map(feature => {
                                 const Icon = feature.icon;
                                 return (
-                                    <article key={feature.id} className="grid min-w-0 gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-[0_8px_24px_-16px_rgba(0,0,0,0.18)] sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-center">
+                                    <Card key={feature.id} role="article" className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-center">
                                         <LandingAiIllustration feature={feature.id} />
                                         <div className="min-w-0 px-1 pb-1 xl:px-0">
-                                            <Icon size={24} strokeWidth={1.8} aria-hidden="true" className="mb-3 text-brand" />
-                                            <h3 className="text-lg leading-tight font-bold text-gray-900 min-[1400px]:text-xl">{feature.title}</h3>
-                                            <p className="mt-2 text-sm leading-6 text-gray-500">{feature.description}</p>
+                                            <PanelIcon icon={Icon} iconSize={24} aria-hidden="true" className="mb-3 text-brand" />
+                                            <h3 className="text-lg leading-tight font-bold text-[color:var(--panel-text)] min-[1400px]:text-xl">{feature.title}</h3>
+                                            <p className="mt-2 text-sm leading-6 text-[color:var(--panel-muted)]">{feature.description}</p>
                                         </div>
-                                    </article>
+                                    </Card>
                                 );
                             })}
                         </div>
@@ -627,7 +620,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                             : "opacity-60"
                                     }`}
                                 >
-                                    <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-gray-200 duration-200 hover:scale-110 min-[1400px]:h-16 min-[1400px]:w-16 2xl:h-20 2xl:w-20">
+                                    <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-[var(--panel-border)] duration-200 hover:scale-110 min-[1400px]:h-16 min-[1400px]:w-16 2xl:h-20 2xl:w-20">
                                         <Image
                                             src={logo.src}
                                             alt={logo.name}
@@ -674,7 +667,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                     <h3 className="mb-1 text-lg font-bold min-[1400px]:text-xl 2xl:text-[1.5rem]">
                                         Venda sem taxas
                                     </h3>
-                                    <p className="text-gray-500 min-[1400px]:text-lg 2xl:text-xl">
+                                    <p className="text-[color:var(--panel-muted)] min-[1400px]:text-lg 2xl:text-xl">
                                         Receba 100% do valor que você vendeu.
                                     </p>
                                 </div>
@@ -682,7 +675,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                     <h3 className="mb-1 text-lg font-bold min-[1400px]:text-xl 2xl:text-[1.5rem]">
                                         Criado em 5 minutos
                                     </h3>
-                                    <div className="z-50 text-gray-500 min-[1400px]:text-lg 2xl:text-xl">
+                                    <div className="z-50 text-[color:var(--panel-muted)] min-[1400px]:text-lg 2xl:text-xl">
                                         A{" "}
                                         <Tooltip
                                             text="Nossa IA lê fotos, PDFs e links de cardápios e gera seu cardápio em segundos!"
@@ -705,7 +698,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                     }
                                     className="gap-2"
                                 >
-                                    <FontAwesomeIcon icon={faBurger} />
+                                    <PanelIcon icon={Sandwich} />
                                     Ver Exemplo
                                 </Button>
                                 <Button
@@ -743,18 +736,18 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     <br />
                     <span className="text-text">e lucre mais</span>
                 </h2>
-                <h2 className="reveal fade-left delay-200 mb-12 text-center text-gray-500 md:mb-18 md:text-left min-[1400px]:mb-20 min-[1400px]:text-lg 2xl:mb-24 2xl:text-xl">
+                <h2 className="reveal fade-left delay-200 mb-12 text-center text-[color:var(--panel-muted)] md:mb-18 md:text-left min-[1400px]:mb-20 min-[1400px]:text-lg 2xl:mb-24 2xl:text-xl">
                     Compare os benefícios entre o iMenu e outros cardápios digitais:
                 </h2>
 
                 <div className="mx-auto max-w-md md:hidden">
-                    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                        <h3 className="text-lg font-semibold text-gray-900">Tudo isso grátis no iMenu</h3>
+                    <Card>
+                        <h3 className="text-lg font-semibold text-[color:var(--panel-text)]">Tudo isso grátis no iMenu</h3>
                         <ul className="mt-4 space-y-3">
                             {FREE_PLAN_FEATURES.slice(0, 6).map((feature) => (
-                                <li key={feature} className="flex items-start gap-3 text-sm leading-5 text-gray-700">
+                                <li key={feature} className="flex items-start gap-3 text-sm leading-5 text-[color:var(--panel-text)]">
                                     <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600">
-                                        <FontAwesomeIcon icon={icons.faCheck} aria-hidden="true" className="text-[10px]" />
+                                        <PanelIcon icon={Check} aria-hidden="true" className="text-[10px]" />
                                     </span>
                                     <span>{feature}</span>
                                 </li>
@@ -765,42 +758,43 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             onClick={() => router.push("/restaurante/registrar")}
                         >
                             Criar meu cardápio grátis
-                            <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
+                            <PanelIcon icon={ArrowRight} aria-hidden="true" />
                         </Button>
-                    </div>
+                    </Card>
 
-                    <details className="group mt-3 overflow-hidden rounded-xl border border-gray-200 bg-white">
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+                    <Card className="mt-3 overflow-hidden !p-0">
+                    <details className="group">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-[color:var(--panel-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
                             Ver comparação completa
-                            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-gray-500 transition-transform group-open:rotate-180" />
+                            <PanelIcon icon={ChevronDown} iconSize={18} aria-hidden="true" className="shrink-0 text-[color:var(--panel-muted)] transition-transform group-open:rotate-180" />
                         </summary>
-                        <div className="space-y-5 border-t border-gray-100 px-4 py-5">
+                        <div className="space-y-5 border-t border-[var(--panel-border)] px-4 py-5">
                             {RESOURCE_SECTIONS.map((section) => (
                                 <section key={section.title}>
-                                    <h4 className="text-sm font-semibold text-gray-900">{section.title}</h4>
+                                    <h4 className="text-sm font-semibold text-[color:var(--panel-text)]">{section.title}</h4>
                                     {(section.imenu || section.competitor) && (
-                                        <div className="mt-2 grid grid-cols-2 gap-3 rounded-lg bg-gray-50 p-3">
+                                        <div className="mt-2 grid grid-cols-2 gap-3 rounded-lg bg-[var(--panel-background)] p-3">
                                             <div className="min-w-0">
-                                                <p className="mb-1 text-xs text-gray-500">iMenu</p>
+                                                <p className="mb-1 text-xs text-[color:var(--panel-muted)]">iMenu</p>
                                                 <ResourceImenuValue value={section.imenu} />
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="mb-1 text-xs text-gray-500">Concorrentes</p>
+                                                <p className="mb-1 text-xs text-[color:var(--panel-muted)]">Concorrentes</p>
                                                 <ResourceCompetitorValue value={section.competitor} />
                                             </div>
                                         </div>
                                     )}
-                                    <ul className="mt-2 divide-y divide-gray-100">
+                                    <ul className="mt-2 divide-y divide-[var(--panel-border)]">
                                         {section.rows.map(([feature, imenu, competitor]) => (
                                             <li key={feature} className="py-3">
-                                                <p className="text-sm font-medium leading-5 text-gray-800">{feature}</p>
+                                                <p className="text-sm font-medium leading-5 text-[color:var(--panel-text)]">{feature}</p>
                                                 <div className="mt-2 grid grid-cols-2 gap-3">
                                                     <div className="min-w-0">
-                                                        <p className="mb-1 text-xs text-gray-500">iMenu</p>
+                                                        <p className="mb-1 text-xs text-[color:var(--panel-muted)]">iMenu</p>
                                                         <ResourceImenuValue value={imenu} />
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <p className="mb-1 text-xs text-gray-500">Concorrentes</p>
+                                                        <p className="mb-1 text-xs text-[color:var(--panel-muted)]">Concorrentes</p>
                                                         <ResourceCompetitorValue value={competitor} />
                                                     </div>
                                                 </div>
@@ -811,61 +805,47 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             ))}
                         </div>
                     </details>
+                    </Card>
                 </div>
 
-                <div className="hidden overflow-x-auto md:block">
-                    <table className="m-auto w-auto min-w-[620px] border-collapse overflow-hidden rounded-sm md:w-[80%] min-[1400px]:text-lg 2xl:rounded-lg 2xl:text-[1.4rem]">
-                        <thead className="border-b border-gray-200 text-left">
-                            <tr className="bg-gray-100">
-                                <th className="border-r border-gray-200 p-4 font-medium min-[1400px]:p-5 2xl:p-6">
-                                    Recursos
-                                </th>
-                                <th className="border-r border-gray-200 p-4 font-medium min-[1400px]:p-5 2xl:p-6">
-                                    <img
-                                        src="/logos/CombinationMarkLogo_Black.png"
-                                        alt="iMenu"
-                                        className="w-18 opacity-70 min-[1400px]:w-20 2xl:w-24"
-                                    />
-                                </th>
-                                <th className="p-4 font-medium min-[1400px]:p-5 2xl:p-6">Concorrentes</th>
-                            </tr>
-                        </thead>
-                        <tbody className="[&>tr>td]:p-4 min-[1400px]:[&>tr>td]:p-5 [&>tr>td]:2xl:p-6 [&>tr:nth-child(even)]:bg-gray-50">
-                            {RESOURCE_SECTIONS.map((section) => (
-                                <Fragment key={section.title}>
-                                    <tr className="border-y border-gray-200 !bg-gray-100">
-                                        <th scope="row" className="border-r border-gray-200 px-4 py-3 text-left font-semibold text-gray-900 min-[1400px]:px-5 2xl:px-6">
-                                            {section.title}
-                                        </th>
-                                        <td className="border-r border-gray-200 text-center">
-                                            <ResourceImenuValue value={section.imenu} />
-                                        </td>
-                                        <td className="text-center">
-                                            <ResourceCompetitorValue value={section.competitor} />
-                                        </td>
-                                    </tr>
-                                    {section.rows.map(([feature, imenu, competitor]) => (
-                                        <tr key={feature}>
-                                            <td className="border-r border-gray-200"><span className="block pl-4 sm:pl-6">{feature}</span></td>
-                                            <td className="border-r border-gray-200 text-center">
-                                                <ResourceImenuValue value={imenu} />
-                                            </td>
-                                            <td className="text-center">
-                                                <ResourceCompetitorValue value={competitor} />
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </Fragment>
-                            ))}
-                        </tbody>
-                    </table>
+                <div className="mx-auto hidden w-[80%] min-w-0 md:block">
+                    <DataTable
+                        rows={RESOURCE_SECTIONS.flatMap((section) => [
+                            { key: section.title, title: section.title, imenu: section.imenu, competitor: section.competitor, section: true },
+                            ...section.rows.map(([title, imenu, competitor]) => ({ key: section.title + ":" + title, title, imenu, competitor, section: false })),
+                        ])}
+                        rowKey={(row) => row.key}
+                        rowVariant={(row) => row.section ? "section" : "default"}
+                        columns={[
+                            {
+                                key: "feature",
+                                label: "Recursos",
+                                rowHeader: true,
+                                className: "w-[42%]",
+                                render: (row) => <span className={row.section ? "font-medium" : "block pl-3"}>{row.title}</span>,
+                            },
+                            {
+                                key: "imenu",
+                                label: "iMenu",
+                                header: <img src="/logos/CombinationMarkLogo_Black.png" alt="iMenu" className="mx-auto w-18 opacity-70" />,
+                                className: "w-[33%] text-center",
+                                render: (row) => <ResourceImenuValue value={row.imenu} />,
+                            },
+                            {
+                                key: "competitor",
+                                label: "Concorrentes",
+                                className: "w-[25%] text-center",
+                                render: (row) => <ResourceCompetitorValue value={row.competitor} />,
+                            },
+                        ]}
+                    />
                 </div>
             </section>
 
             <section
                 id="planos"
                 aria-labelledby="planos-heading"
-                className="scroll-mt-8 bg-[#f7f8fa] px-4 pt-24 pb-16 md:px-20 md:pt-16 md:pb-16 min-[1400px]:px-24 2xl:px-32"
+                className="scroll-mt-8 bg-[var(--panel-background)] px-4 pt-24 pb-16 md:px-20 md:pt-16 md:pb-16 min-[1400px]:px-24 2xl:px-32"
             >
                 <div className="mx-auto max-w-6xl min-[1400px]:max-w-7xl">
                     <div className="mb-10 text-center md:mb-12">
@@ -875,84 +855,84 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         <h2 id="planos-heading" className="mt-3 text-4xl font-bold text-brand min-[1400px]:text-[2.75rem] 2xl:text-[3.2rem]">
                             Comece grátis. <span className="text-text">Cresça com o Plus.</span>
                         </h2>
-                        <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-gray-500 md:text-lg">
+                        <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-[color:var(--panel-muted)] md:text-lg">
                             Compare o que está incluído em cada plano e escolha o ideal para seu restaurante.
                         </p>
                     </div>
 
                     <div className="grid items-stretch gap-5 lg:grid-cols-2 lg:gap-x-5 lg:gap-y-0 min-[1400px]:gap-x-7">
-                        <article className="flex min-w-0 flex-col overflow-hidden rounded-xl lg:row-span-2 lg:grid lg:grid-rows-subgrid border border-gray-200 bg-white">
-                            <div className="flex flex-col border-b border-gray-100 bg-white p-5 sm:p-6">
+                        <Card role="article" className="flex min-w-0 flex-col overflow-hidden !p-0 lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+                            <div className="flex flex-col border-b border-[var(--panel-border)] bg-white p-5 sm:p-6">
                             <div className="flex items-center">
                                 <h3 className="relative h-8 w-32">
                                     <Image src="/logos/CombinationMarkLogo_Brand.png" alt="iMenu" fill sizes="128px" className="object-contain object-left" />
                                 </h3>
                             </div>
-                            <p className="mt-3 !text-lg font-semibold !leading-6 text-gray-900 sm:!text-xl">
+                            <p className="mt-3 !text-lg font-semibold !leading-6 text-[color:var(--panel-text)] sm:!text-xl">
                                 Seu cardápio digital, pedidos e gestão em um só lugar.
                             </p>
-                            <p className="mt-2 !text-sm !leading-5 text-gray-600">Grátis para sempre, sem limites e sem taxas</p>
+                            <p className="mt-2 !text-sm !leading-5 text-[color:var(--panel-muted)]">Grátis para sempre, sem limites e sem taxas</p>
                             <div className="mt-auto flex flex-wrap items-baseline gap-2 pt-4">
-                                <strong className="!text-[28px] font-bold !leading-9 tracking-tight text-gray-900">Grátis</strong>
+                                <strong className="!text-[28px] font-bold !leading-9 tracking-tight text-[color:var(--panel-text)]">Grátis</strong>
                             </div>
-                            <Button variant="secondary" className="mt-3 w-full !min-h-10 !text-sm" onClick={() => router.push("/restaurante/registrar")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Criar meu cardápio grátis</Button>
+                            <Button variant="secondary" className="mt-3 w-full !min-h-10 !text-sm" onClick={() => router.push("/restaurante/registrar")} rightIcon={<PanelIcon icon={ArrowRight} iconSize={16} aria-hidden="true" />}>Criar meu cardápio grátis</Button>
                             </div>
                             <div className="p-5 sm:p-6">
-                                <p className="mb-4 text-sm font-semibold text-gray-900">Incluído no iMenu</p>
+                                <p className="mb-4 text-sm font-semibold text-[color:var(--panel-text)]">Incluído no iMenu</p>
                                 <ul className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                     {FREE_PLAN_FEATURES.map((title) => (
-                                        <li key={title} className="flex items-start gap-2 text-sm leading-5 text-gray-700">
-                                            <FontAwesomeIcon icon={icons.faCheck} aria-hidden="true" className="mt-1 shrink-0 text-brand" />
+                                        <li key={title} className="flex items-start gap-2 text-sm leading-5 text-[color:var(--panel-text)]">
+                                            <PanelIcon icon={Check} aria-hidden="true" className="mt-1 shrink-0 text-brand" />
                                             <span>{title}</span>
                                         </li>
                                     ))}
                                 </ul>
                             </div>
-                        </article>
+                        </Card>
 
-                        <article className="flex min-w-0 flex-col overflow-hidden rounded-xl lg:row-span-2 lg:grid lg:grid-rows-subgrid border border-[#f3c9b3] bg-white">
-                            <div className="flex flex-col border-b border-[#f3d7c7] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-6">
+                        <Card role="article" className="flex min-w-0 flex-col overflow-hidden !p-0 lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+                            <div className="flex flex-col border-b border-[var(--panel-border)] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-6">
                             <div className="flex items-center">
                                 <h3 className="relative h-8 w-32">
                                     <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="128px" className="object-contain object-left" />
                                 </h3>
                             </div>
-                            <p className="mt-3 !text-lg font-semibold !leading-6 text-gray-900 sm:!text-xl">
+                            <p className="mt-3 !text-lg font-semibold !leading-6 text-[color:var(--panel-text)] sm:!text-xl">
                                 Restaurantes iMenu Plus vendem <strong className="font-bold text-[#c43700]"><span className="whitespace-nowrap">3 vezes</span> mais</strong>.
                             </p>
-                            <p className="mt-2 !text-sm !leading-5 text-gray-600">Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações e inteligência artificial.</p>
+                            <p className="mt-2 !text-sm !leading-5 text-[color:var(--panel-muted)]">Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações e inteligência artificial.</p>
                             <div className="mt-auto flex items-baseline gap-2 pt-4">
-                                <strong className="!text-[28px] font-bold !leading-9 tracking-tight text-gray-900">{IA_PLUS_PRICE_LABEL}</strong>
-                                <span className="text-xs text-gray-500">/mês</span>
+                                <strong className="!text-[28px] font-bold !leading-9 tracking-tight text-[color:var(--panel-text)]">{IA_PLUS_PRICE_LABEL}</strong>
+                                <span className="text-xs text-[color:var(--panel-muted)]">/mês</span>
                             </div>
-                            <Button className="mt-3 w-full !min-h-10 !text-sm" onClick={() => router.push("/painel/planos?plus=1")} rightIcon={<ArrowRight size={16} aria-hidden="true" />}>Quero iMenu Plus</Button>
+                            <Button className="mt-3 w-full !min-h-10 !text-sm" onClick={() => router.push("/painel/planos?plus=1")} rightIcon={<PanelIcon icon={ArrowRight} iconSize={16} aria-hidden="true" />}>Quero iMenu Plus</Button>
                             </div>
                             <div className="p-5 sm:p-6">
-                                <p className="mb-4 text-sm font-semibold text-gray-900">
+                                <p className="mb-4 text-sm font-semibold text-[color:var(--panel-text)]">
                                     Tudo do iMenu, mais:
                                 </p>
                                 <ul className="grid gap-2.5">
                                     {IA_PLUS_BENEFITS.map((benefit) => {
                                         const Icon = benefit.icon;
                                         return (
-                                            <li key={benefit.title} className="flex min-w-0 items-start gap-3 border-b border-gray-100 pb-3 last:border-b-0 last:pb-0">
-                                                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]"><Icon size={18} strokeWidth={1.8} aria-hidden="true" /></span>
+                                            <li key={benefit.title} className="flex min-w-0 items-start gap-3 border-b border-[var(--panel-border)] pb-3 last:border-b-0 last:pb-0">
+                                                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]"><PanelIcon icon={Icon} iconSize={18} aria-hidden="true" /></span>
                                                 <div>
-                                                    <strong className="text-sm font-semibold text-gray-900">{benefit.title}</strong>
-                                                    <p className="mt-0.5 !text-xs !leading-5 text-gray-500">{benefit.description}</p>
+                                                    <strong className="text-sm font-semibold text-[color:var(--panel-text)]">{benefit.title}</strong>
+                                                    <p className="mt-0.5 !text-xs !leading-5 text-[color:var(--panel-muted)]">{benefit.description}</p>
                                                 </div>
                                             </li>
                                         );
                                     })}
                                 </ul>
-                                <div className="mt-5 rounded-[10px] bg-[#f7f8fa] p-4">
-                                    <p className="mb-3 text-sm font-semibold text-gray-900">+{IA_PLUS_BONUSES.length} Bônus no Plus</p>
+                                <div className="mt-5 rounded-[10px] bg-[var(--panel-background)] p-4">
+                                    <p className="mb-3 text-sm font-semibold text-[color:var(--panel-text)]">+{IA_PLUS_BONUSES.length} Bônus no Plus</p>
                                     <ul className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
                                         {IA_PLUS_BONUSES.map((bonus) => {
                                             const Icon = bonus.icon;
                                             return (
-                                                <li key={bonus.title} className="flex items-start gap-2.5 text-xs leading-5 text-gray-700">
-                                                    <Icon size={17} strokeWidth={1.8} aria-hidden="true" className="mt-0.5 shrink-0 text-brand" />
+                                                <li key={bonus.title} className="flex items-start gap-2.5 text-xs leading-5 text-[color:var(--panel-text)]">
+                                                    <PanelIcon icon={Icon} iconSize={17} aria-hidden="true" className="mt-0.5 shrink-0 text-brand" />
                                                     <span>{bonus.title}</span>
                                                 </li>
                                             );
@@ -960,7 +940,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                     </ul>
                                 </div>
                             </div>
-                        </article>
+                        </Card>
                     </div>
                 </div>
             </section>
@@ -977,7 +957,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     <div className="relative mx-auto max-w-4xl">
                         <span className="inline-flex items-center gap-2.5 rounded-full border border-white/25 bg-white/15 py-1.5 pl-1.5 pr-4 text-sm font-medium shadow-lg shadow-orange-950/10 backdrop-blur-md min-[1400px]:text-base 2xl:text-lg">
                             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-brand shadow-sm min-[1400px]:h-8 min-[1400px]:w-8 2xl:h-9 2xl:w-9">
-                                <FontAwesomeIcon icon={faWandMagicSparkles} className="h-3.5 w-3.5 min-[1400px]:h-4 min-[1400px]:w-4 2xl:h-4 2xl:w-4" />
+                                <PanelIcon icon={WandSparkles} className="h-3.5 w-3.5 min-[1400px]:h-4 min-[1400px]:w-4 2xl:h-4 2xl:w-4" />
                             </span>
                             100% gratuito
                         </span>
@@ -997,7 +977,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             {["Pedidos ilimitados", "Cardápio Digital Completo", "Grátis para sempre"].map((benefit) => (
                                 <span key={benefit} className="inline-flex items-center justify-center gap-2.5 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 shadow-lg shadow-orange-950/10 backdrop-blur-sm min-[1400px]:px-5 min-[1400px]:py-3.5">
                                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-brand min-[1400px]:h-6 min-[1400px]:w-6 2xl:h-7 2xl:w-7">
-                                        <FontAwesomeIcon icon={icons.faCheck} className="h-2.5 w-2.5 min-[1400px]:h-3 min-[1400px]:w-3 2xl:h-3.5 2xl:w-3.5" />
+                                        <PanelIcon icon={Check} className="h-2.5 w-2.5 min-[1400px]:h-3 min-[1400px]:w-3 2xl:h-3.5 2xl:w-3.5" />
                                     </span>
                                     {benefit}
                                 </span>
@@ -1010,7 +990,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         >
                             Criar meu cardápio grátis
                             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-white transition-transform group-hover:translate-x-0.5 min-[1400px]:h-9 min-[1400px]:w-9 2xl:h-10 2xl:w-10">
-                                <FontAwesomeIcon icon={faArrowRight} className="h-3.5 w-3.5 min-[1400px]:h-4 min-[1400px]:w-4 2xl:h-4 2xl:w-4" />
+                                <PanelIcon icon={ArrowRight} className="h-3.5 w-3.5 min-[1400px]:h-4 min-[1400px]:w-4 2xl:h-4 2xl:w-4" />
                             </span>
                         </Button>
                     </div>

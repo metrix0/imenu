@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { DollarSign, Store, Ticket } from "lucide-react";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
-import { icons } from "@/lib/utils/fontawesome";
 
 interface BestSeller {
     id: string;
@@ -64,68 +65,69 @@ export default function BestSellers() {
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand min-[1400px]:text-sm 2xl:text-base">
                         RESTAURANTES
                     </p>
-                    <h2 className="mt-2 text-3xl font-bold text-gray-900 md:text-4xl min-[1400px]:text-[2.75rem] 2xl:text-5xl">
+                    <h2 className="mt-2 text-3xl font-bold text-[color:var(--panel-text)] md:text-4xl min-[1400px]:text-[2.75rem] 2xl:text-5xl">
                         Mais Vendas na Semana
                     </h2>
                 </div>
 
                 {stats && (
-                    <div className="mb-8 grid grid-cols-1 overflow-hidden rounded-2xl border border-gray-200 bg-gray-50 sm:grid-cols-3 sm:divide-x sm:divide-gray-200 min-[1400px]:mb-10">
+                    <Card className="mb-8 grid grid-cols-1 overflow-hidden !p-0 sm:grid-cols-3 sm:divide-x sm:divide-[var(--panel-border)] min-[1400px]:mb-10">
                         <div className="flex items-center gap-4 px-5 py-5 min-[1400px]:px-6 min-[1400px]:py-6 2xl:px-7">
                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/10 text-base text-brand min-[1400px]:h-12 min-[1400px]:w-12 min-[1400px]:text-lg 2xl:text-lg">
-                                <FontAwesomeIcon icon={icons.faStore} />
+                                <PanelIcon icon={Store} />
                             </span>
                             <div className="min-w-0 text-left">
-                                <p className="text-2xl font-bold tracking-tight text-gray-900 min-[1400px]:text-[1.75rem] 2xl:text-[2rem]">
+                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)] min-[1400px]:text-[1.75rem] 2xl:text-[2rem]">
                                     +{numberFormatter.format(stats.total_restaurants)}
                                 </p>
-                                <p className="mt-0.5 text-sm font-medium text-gray-500 min-[1400px]:text-[0.95rem] 2xl:text-base">
+                                <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)] min-[1400px]:text-[0.95rem] 2xl:text-base">
                                     restaurantes
                                 </p>
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-4 border-t border-gray-200 px-5 py-5 sm:border-t-0 min-[1400px]:px-6 min-[1400px]:py-6 2xl:px-7">
+                        <div className="flex items-center gap-4 border-t border-[var(--panel-border)] px-5 py-5 sm:border-t-0 min-[1400px]:px-6 min-[1400px]:py-6 2xl:px-7">
                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/10 text-base text-brand min-[1400px]:h-12 min-[1400px]:w-12 min-[1400px]:text-lg 2xl:text-lg">
-                                <FontAwesomeIcon icon={icons.faDollarSign} />
+                                <PanelIcon icon={DollarSign} />
                             </span>
                             <div className="min-w-0 text-left">
-                                <p className="text-2xl font-bold tracking-tight text-gray-900 min-[1400px]:text-[1.75rem] 2xl:text-[2rem]">
+                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)] min-[1400px]:text-[1.75rem] 2xl:text-[2rem]">
                                     +{currencyFormatter.format(stats.total_gmv_cents / 100)}
                                 </p>
-                                <p className="mt-0.5 text-sm font-medium text-gray-500 min-[1400px]:text-[0.95rem] 2xl:text-base">
+                                <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)] min-[1400px]:text-[0.95rem] 2xl:text-base">
                                     movimentados
                                 </p>
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-4 border-t border-gray-200 px-5 py-5 sm:border-t-0 min-[1400px]:px-6 min-[1400px]:py-6 2xl:px-7">
+                        <div className="flex items-center gap-4 border-t border-[var(--panel-border)] px-5 py-5 sm:border-t-0 min-[1400px]:px-6 min-[1400px]:py-6 2xl:px-7">
                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/10 text-base text-brand min-[1400px]:h-12 min-[1400px]:w-12 min-[1400px]:text-lg 2xl:text-lg">
-                                <FontAwesomeIcon icon={icons.faTicket} />
+                                <PanelIcon icon={Ticket} />
                             </span>
                             <div className="min-w-0 text-left">
-                                <p className="text-2xl font-bold tracking-tight text-gray-900 min-[1400px]:text-[1.75rem] 2xl:text-[2rem]">
+                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)] min-[1400px]:text-[1.75rem] 2xl:text-[2rem]">
                                     +{numberFormatter.format(stats.total_orders)}
                                 </p>
-                                <p className="mt-0.5 text-sm font-medium text-gray-500 min-[1400px]:text-[0.95rem] 2xl:text-base">
+                                <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)] min-[1400px]:text-[0.95rem] 2xl:text-base">
                                     pedidos
                                 </p>
                             </div>
                         </div>
-                    </div>
+                    </Card>
                 )}
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3 min-[1400px]:gap-5 2xl:gap-6">
                     {restaurants.map((restaurant, index) => (
-                        <article
+                        <Card
                             key={restaurant.id}
-                            className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-4 rounded-3xl border border-gray-100 bg-white p-5 shadow-[0_8px_24px_-16px_rgba(0,0,0,0.25)] md:flex md:flex-col md:text-center min-[1400px]:p-6 2xl:p-7"
+                            role="article"
+                            className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-4 md:flex md:flex-col md:text-center min-[1400px]:p-6 2xl:p-7"
                         >
                             <span className="text-xl font-bold tracking-tight text-brand min-[1400px]:text-[1.375rem] 2xl:text-2xl">
                                 {index + 1}º
                             </span>
 
-                            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-gray-200 bg-white min-[1400px]:h-18 min-[1400px]:w-18 2xl:h-20 2xl:w-20">
+                            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[10px] border border-[var(--panel-border)] bg-white min-[1400px]:h-18 min-[1400px]:w-18 2xl:h-20 2xl:w-20">
                                 {restaurant.logo_url ? (
                                     <img
                                         src={restaurant.logo_url}
@@ -141,7 +143,7 @@ export default function BestSellers() {
                             </div>
 
                             <div className="min-w-0 md:flex-none">
-                                <h3 className="truncate text-lg font-bold tracking-tight text-gray-900 min-[1400px]:text-[1.125rem] 2xl:text-xl">
+                                <h3 className="truncate text-lg font-bold tracking-tight text-[color:var(--panel-text)] min-[1400px]:text-[1.125rem] 2xl:text-xl">
                                     {restaurant.name}
                                 </h3>
                             </div>
@@ -153,7 +155,7 @@ export default function BestSellers() {
                             >
                                 Ver cardápio
                             </Button>
-                        </article>
+                        </Card>
                     ))}
                 </div>
             </div>
