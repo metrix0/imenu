@@ -80,21 +80,41 @@ function useInboxRefresh(restaurantId: string) {
     return { revision, refresh };
 }
 
-function DisconnectedBanner({ overlay = true }: { overlay?: boolean }) {
+function DisconnectedBanner({ variant = "panel" }: { variant?: "panel" | "mobileList" | "composer" }) {
+    const placement = {
+        panel: "absolute inset-x-0 top-0 z-10 h-10 !rounded-none !border-x-0 !border-t-0 sm:!px-4 [&>div]:min-w-0 [&>div]:flex-1",
+        mobileList: "absolute right-3 top-0 z-10 max-w-[calc(100%-1.5rem)] -translate-y-1/2 lg:hidden",
+        composer: "w-fit",
+    }[variant];
+
     return (
-        <WarningBox
-            role="status"
-            icon={WifiOff}
-            className={`!gap-2 !px-2.5 !py-1.5 [&_.panel-icon]:!size-4 ${overlay ? "absolute right-3 top-0 z-10 max-w-[calc(100%-1.5rem)] -translate-y-1/2" : "w-fit"}`}
-        >
-            <span className="flex flex-wrap items-center gap-x-2">
+        <WarningBox role="status" icon={WifiOff}
+            className={`!gap-2 !px-2.5 !py-1.5 [&_.panel-icon]:!size-4 ${placement}`}>
+            <span className={`flex items-center gap-x-2 ${variant === "panel" ? "justify-between" : "flex-wrap"}`}>
                 <span>WhatsApp desconectado</span>
-                <Link href="/painel/robo-whatsapp" aria-label="Conectar WhatsApp" className="cursor-pointer font-semibold underline underline-offset-2">
+                <Link href="/painel/robo-whatsapp" aria-label="Conectar WhatsApp" className="shrink-0 cursor-pointer font-semibold underline underline-offset-2">
                     Conectar
                 </Link>
             </span>
         </WarningBox>
     );
+}
+
+function useInboxCustomerProfile(restaurantId: string) {
+    const [contact, setContact] = useState<WhatsAppInboxContact | null>(null);
+    const [open, setOpen] = useState(false);
+
+    function showProfile(next: WhatsAppInboxContact) {
+        setContact(next);
+        setOpen(true);
+    }
+
+    return {
+        open,
+        showProfile,
+        dialog: contact && <CustomerDetailsModal key={contact.chat_id} selected={{ phone: contact.phone, name: contact.name }}
+            restaurantId={restaurantId} open={open} onClose={() => setOpen(false)} />,
+    };
 }
 
 function InboxEmpty({ list = false, filtered = false }: { list?: boolean; filtered?: boolean }) {
@@ -173,7 +193,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, showConnec
             {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
             {!connected ? (
                 <div className="flex min-h-10 items-center">
-                    {showConnectionLink ? <DisconnectedBanner overlay={false} /> : (
+                    {showConnectionLink ? <DisconnectedBanner variant="composer" /> : (
                         <p className="px-1 text-sm text-gray-600 panel-text-secondary">Conecte o WhatsApp para enviar mensagens.</p>
                     )}
                 </div>
@@ -265,12 +285,13 @@ async function downloadAttachment(restaurantId: string, message: WhatsAppInboxMe
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function InboxThread({ restaurantId, selection, revision, onChange, onBack, modal }: {
+function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOpenProfile, modal }: {
     restaurantId: string;
     selection: { chatId: string } | { orderId: string };
     revision: number;
     onChange: () => void;
     onBack?: () => void;
+    onOpenProfile: (contact: WhatsAppInboxContact) => void;
     modal?: boolean;
 }) {
     const [result, setResult] = useState<ThreadResult | null>(null);
@@ -278,7 +299,6 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, moda
     const [olderRemaining, setOlderRemaining] = useState<boolean | null>(null);
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [error, setError] = useState("");
-    const [profile, setProfile] = useState(false);
     const [downloadError, setDownloadError] = useState("");
     const [downloading, setDownloading] = useState<string | null>(null);
     const scroller = useRef<HTMLDivElement>(null);
@@ -368,6 +388,8 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, moda
         </div>
     );
 
+    const showBanner = !modal && !result.connected;
+
     return (
         <section aria-label="Histórico da conversa" className="flex h-full min-w-0 flex-col">
             <header className={`flex shrink-0 items-center gap-2 border-b sm:gap-2.5 border-[#e2e5e9] bg-white panel-border-standard px-3 sm:px-4 ${modal ? "h-[68px] !pr-14" : "h-[76px] pb-3 pt-5"}`}>
@@ -379,54 +401,55 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, moda
                     <p className="truncate text-xs text-gray-600 panel-text-secondary">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</p>
                 </div>
                 <Badge variant={contact.human ? "success" : "neutral"}>{contact.human ? "Humano" : "Robô"}</Badge>
-                <CustomerProfileButton name={contactName(contact)} onClick={() => setProfile(true)} />
+                <CustomerProfileButton name={contactName(contact)} onClick={() => onOpenProfile(contact)} />
             </header>
             {error && <p role="alert" className="px-4 py-2 text-sm text-red-700">{error}</p>}
             {downloadError && <p role="alert" className="px-4 py-2 text-sm text-red-700">{downloadError}</p>}
-            <div ref={scroller} onScroll={() => {
-                const el = scroller.current;
-                if (el) followBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
-            }} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-[#f7f8fa] panel-bg-canvas px-4 py-4 sm:px-6">
-                {hasOlder && <div className="pb-2 text-center">
-                    <Button variant="secondary" loading={loadingOlder} onClick={() => void loadOlder()}>Carregar mensagens anteriores</Button>
-                </div>}
-                {history.length === 0 && <p className="grid h-full min-h-24 place-items-center text-center text-sm text-gray-600 panel-text-secondary">Nenhuma mensagem registrada nesta conversa.</p>}
-                {history.map((message, index) => {
-                    const incoming = message.actor === "customer";
-                    const day = dateLabel(message.created_at);
-                    const previous = history[index - 1];
-                    return (
-                        <div key={message.id}>
-                            {(!previous || day !== dateLabel(previous.created_at)) && <p className="my-3 text-center text-xs text-gray-600 panel-text-secondary">{day}</p>}
-                            <div className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
-                                <div className={`max-w-[88%] rounded-lg border px-3 py-2 sm:max-w-[78%] ${incoming
-                                    ? "border-[#e2e5e9] bg-white panel-border-standard"
-                                    : "border-[#f6d9cb] bg-[#fff1ea] panel-border-standard"}`}>
-                                    {message.body && <p className="whitespace-pre-wrap break-words text-sm text-gray-900 panel-text-primary">{message.body}</p>}
-                                    {message.has_media && <button type="button" disabled={downloading !== null} onClick={() => {
-                                        setDownloadError("");
-                                        setDownloading(message.id);
-                                        void downloadAttachment(restaurantId, message)
-                                            .catch(caught => setDownloadError(caught.message)).finally(() => setDownloading(null));
-                                    }} className="mt-1 flex max-w-full cursor-pointer items-center gap-1.5 text-sm font-medium underline underline-offset-2 disabled:cursor-not-allowed">
-                                        <PanelIcon icon={Paperclip} />
-                                        <span className="min-w-0 truncate">{downloading === message.id ? "Baixando…" : message.media_name || "Baixar anexo"}</span>
-                                    </button>}
-                                    <p className="mt-1 text-right text-[11px] text-gray-600 panel-text-secondary">
-                                        {!incoming && (message.actor === "human" ? "Atendente · " : "Robô · ")}
-                                        {formatTime.format(new Date(message.created_at))}
-                                        {message.send_status === "unconfirmed" && " · Envio não confirmado"}
-                                    </p>
+            <div className={`relative flex min-h-0 flex-1 flex-col ${showBanner ? "pt-10" : ""}`}>
+                {showBanner && <DisconnectedBanner />}
+                <div ref={scroller} onScroll={() => {
+                    const el = scroller.current;
+                    if (el) followBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+                }} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-[#f7f8fa] panel-bg-canvas px-4 py-4 sm:px-6">
+                    {hasOlder && <div className="pb-2 text-center">
+                        <Button variant="secondary" loading={loadingOlder} onClick={() => void loadOlder()}>Carregar mensagens anteriores</Button>
+                    </div>}
+                    {history.length === 0 && <p className="grid h-full min-h-24 place-items-center text-center text-sm text-gray-600 panel-text-secondary">Nenhuma mensagem registrada nesta conversa.</p>}
+                    {history.map((message, index) => {
+                        const incoming = message.actor === "customer";
+                        const day = dateLabel(message.created_at);
+                        const previous = history[index - 1];
+                        return (
+                            <div key={message.id}>
+                                {(!previous || day !== dateLabel(previous.created_at)) && <p className="my-3 text-center text-xs text-gray-600 panel-text-secondary">{day}</p>}
+                                <div className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
+                                    <div className={`max-w-[88%] rounded-lg border px-3 py-2 sm:max-w-[78%] ${incoming
+                                        ? "border-[#e2e5e9] bg-white panel-border-standard"
+                                        : "border-[#f6d9cb] bg-[#fff1ea] panel-border-standard"}`}>
+                                        {message.body && <p className="whitespace-pre-wrap break-words text-sm text-gray-900 panel-text-primary">{message.body}</p>}
+                                        {message.has_media && <button type="button" disabled={downloading !== null} onClick={() => {
+                                            setDownloadError("");
+                                            setDownloading(message.id);
+                                            void downloadAttachment(restaurantId, message)
+                                                .catch(caught => setDownloadError(caught.message)).finally(() => setDownloading(null));
+                                        }} className="mt-1 flex max-w-full cursor-pointer items-center gap-1.5 text-sm font-medium underline underline-offset-2 disabled:cursor-not-allowed">
+                                            <PanelIcon icon={Paperclip} />
+                                            <span className="min-w-0 truncate">{downloading === message.id ? "Baixando…" : message.media_name || "Baixar anexo"}</span>
+                                        </button>}
+                                        <p className="mt-1 text-right text-[11px] text-gray-600 panel-text-secondary">
+                                            {!incoming && (message.actor === "human" ? "Atendente · " : "Robô · ")}
+                                            {formatTime.format(new Date(message.created_at))}
+                                            {message.send_status === "unconfirmed" && " · Envio não confirmado"}
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    );
-                })}
+                        );
+                    })}
+                </div>
             </div>
             <ThreadComposer key={contact.chat_id} restaurantId={restaurantId} contact={contact} connected={result.connected}
                 onChange={onChange} showConnectionLink={modal} />
-            {profile && <CustomerDetailsModal selected={{ phone: contact.phone, name: contact.name }}
-                restaurantId={restaurantId} open onClose={() => setProfile(false)} />}
         </section>
     );
 }
@@ -435,13 +458,18 @@ export function OrderWhatsAppConversationModal({ restaurantId, orderId, onClose 
     restaurantId: string; orderId: string; onClose: () => void;
 }) {
     const { revision, refresh } = useInboxRefresh(restaurantId);
+    const profile = useInboxCustomerProfile(restaurantId);
     return (
-        <HybridModal open onClose={onClose} height={0.85} handle={false} dragRegionHeight={12} xPadding={false}
-            className="max-md:[&>[data-ui=modal-close]]:!top-3.5" contentClassName="h-full !p-0 overflow-hidden">
-            <div className="h-full min-h-0">
-                <InboxThread key={orderId} restaurantId={restaurantId} selection={{ orderId }} revision={revision} onChange={refresh} modal />
-            </div>
-        </HybridModal>
+        <>
+            <HybridModal open onClose={() => { if (!profile.open) onClose(); }} height={0.85} handle={false} dragRegionHeight={12} xPadding={false}
+                className="max-md:[&>[data-ui=modal-close]]:!top-3.5" contentClassName="h-full !p-0 overflow-hidden">
+                <div className="h-full min-h-0">
+                    <InboxThread key={orderId} restaurantId={restaurantId} selection={{ orderId }} revision={revision}
+                        onChange={refresh} onOpenProfile={profile.showProfile} modal />
+                </div>
+            </HybridModal>
+            {profile.dialog}
+        </>
     );
 }
 
@@ -453,7 +481,7 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
     const [term, setTerm] = useState("");
     const [unread, setUnread] = useState(false);
     const [selected, setSelected] = useState<string | null>(null);
-    const [profile, setProfile] = useState<WhatsAppInboxContact | null>(null);
+    const profile = useInboxCustomerProfile(restaurantId);
     const [error, setError] = useState("");
     const [page, setPage] = useState(0);
     const filter = useRef("");
@@ -485,8 +513,8 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
 
     return (
         <section aria-label="Conversas do WhatsApp" className="relative">
-            {connected === false && <DisconnectedBanner />}
-            <Card className={`!p-0 overflow-hidden lg:grid lg:h-[clamp(420px,57dvh,540px)] lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] ${selected ? "h-[min(70dvh,calc(100dvh-16rem))] min-h-[300px]" : ""}`}>
+            {!selected && connected === false && <DisconnectedBanner variant="mobileList" />}
+            <Card className={`!p-0 overflow-hidden lg:grid lg:h-[clamp(456px,62dvh,592px)] lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] ${selected ? "h-[min(70dvh,calc(100dvh-16rem))] min-h-[300px]" : ""}`}>
                 <aside aria-label="Lista de conversas" className={`h-full min-h-0 flex-col border-[#e2e5e9] panel-border-standard lg:flex lg:border-r ${selected ? "hidden" : "flex"}`}>
                     <div className="flex shrink-0 items-center gap-2 border-b border-[#e2e5e9] panel-border-standard px-3 pb-3 pt-5">
                         <div className="min-w-0 flex-1">
@@ -525,20 +553,20 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                                     onClick={() => setSelected(contact.chat_id)}>
                                     <InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} />
                                     <span className="min-w-0 flex-1 space-y-0.5">
-                                        <span className="flex items-baseline justify-between gap-2">
-                                            <span className={`truncate text-sm leading-5 panel-text-primary ${contact.unread ? "font-bold" : "font-medium"}`}>{contactName(contact)}</span>
-                                            <time dateTime={contact.last_at} className="shrink-0 text-[11px] leading-4 tabular-nums panel-text-secondary">
-                                                {new Date(contact.last_at).toDateString() === new Date().toDateString()
-                                                    ? formatTime.format(new Date(contact.last_at)) : formatDate.format(new Date(contact.last_at))}
-                                            </time>
-                                        </span>
+                                        <span className={`block truncate text-sm leading-5 panel-text-primary ${contact.unread ? "font-bold" : "font-medium"}`}>{contactName(contact)}</span>
                                         <span className="flex items-center gap-1.5">
                                             {contact.unread && <span className="size-1.5 shrink-0 rounded-full bg-brand" />}
                                             <span className="truncate text-xs leading-4 panel-text-secondary">{previewText(contact)}</span>
                                         </span>
                                     </span>
                                 </button>
-                                <CustomerProfileButton name={contactName(contact)} onClick={() => setProfile(contact)} />
+                                <div className="flex w-16 shrink-0 flex-col items-center py-0.5">
+                                    <CustomerProfileButton name={contactName(contact)} onClick={() => profile.showProfile(contact)} />
+                                    <time dateTime={contact.last_at} className="whitespace-nowrap text-[11px] leading-4 tabular-nums panel-text-secondary">
+                                        {new Date(contact.last_at).toDateString() === new Date().toDateString()
+                                            ? formatTime.format(new Date(contact.last_at)) : formatDate.format(new Date(contact.last_at))}
+                                    </time>
+                                </div>
                             </div>
                         ))}
                         {list && (page > 0 || list.hasMore) && (
@@ -549,13 +577,17 @@ export default function WhatsAppInbox({ restaurantId }: { restaurantId: string }
                         )}
                     </div>
                 </aside>
-                <div className={`h-full min-h-0 min-w-0 bg-[#f7f8fa] lg:block ${selected ? "block" : "hidden"}`}>
+                <div className={`relative h-full min-h-0 min-w-0 bg-[#f7f8fa] lg:block ${selected ? "block" : "hidden"}`}>
                     {selected ? <InboxThread key={selected} restaurantId={restaurantId} selection={{ chatId: selected }}
-                        revision={revision} onChange={refresh} onBack={() => setSelected(null)} /> : <InboxEmpty />}
+                        revision={revision} onChange={refresh} onBack={() => setSelected(null)} onOpenProfile={profile.showProfile} /> : (
+                        <>
+                            {connected === false && <DisconnectedBanner />}
+                            <InboxEmpty />
+                        </>
+                    )}
                 </div>
             </Card>
-            {profile && <CustomerDetailsModal key={profile.chat_id} selected={{ phone: profile.phone, name: profile.name }}
-                restaurantId={restaurantId} open onClose={() => setProfile(null)} />}
+            {profile.dialog}
         </section>
     );
 }
