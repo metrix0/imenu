@@ -10,7 +10,7 @@ import HybridModal from "@/components/ui/HybridModal";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import Input from "@/components/ui/Input";
 import ListLoader from "@/components/ui/ListLoader";
-import PageBadge from "@/components/ui/PageBadge";
+import { WhatsAppConnectionModal } from "@/components/restaurant-owner/WhatsAppConnectionPanel";
 import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
 import Textarea from "@/components/ui/Textarea";
 import WarningBox from "@/components/ui/WarningBox";
@@ -84,6 +84,9 @@ function useInboxRefresh(restaurantId: string) {
             .on("postgres_changes", {
                 event: "*", schema: "public", table: "whatsapp_messages", filter: `restaurant_id=eq.${restaurantId}`,
             }, signal)
+            .on("postgres_changes", {
+                event: "*", schema: "public", table: "whatsapp_connections", filter: `restaurant_id=eq.${restaurantId}`,
+            }, signal)
             .subscribe(status => {
                 connected = status === "SUBSCRIBED";
                 if (connected) signal();
@@ -107,29 +110,35 @@ function useInboxRefresh(restaurantId: string) {
     return { revision, refresh };
 }
 
-function DisconnectedBanner() {
+function DisconnectedBanner({ onConnect }: { onConnect: () => void }) {
     return (
         <WarningBox role="status" icon={WifiOff}
             className="!py-2.5 [&>div]:min-w-0 [&>span:first-child]:!inline-flex [&>span:first-child]:!shrink-0 [&>span:first-child]:!self-center [&>span:first-child>.panel-icon]:!size-[18px]">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <p className="leading-5">O WhatsApp da sua loja está desconectado. Conecte seu número para receber e responder mensagens por aqui.</p>
-                <PageBadge href="/painel/robo-whatsapp" icon={Bot} className="whitespace-nowrap">
+                <Button type="button" variant="warning" className="whitespace-nowrap" onClick={onConnect}>
                     Conectar WhatsApp
-                </PageBadge>
+                </Button>
             </div>
         </WarningBox>
     );
 }
 
-function InboxConnectors({ connected }: { connected: boolean | null }) {
+function InboxConnectors({ connected, onConnect }: { connected: boolean | null; onConnect: () => void }) {
     return (
         <div aria-label="Status dos canais" className="shrink-0 space-y-2 border-t border-[#e2e5e9] panel-border-standard px-4 py-3 text-xs panel-type-xs">
             <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 font-medium panel-text-primary"><PanelIcon icon={WhatsApp} iconSize={16} className="text-green-600" />WhatsApp</span>
-                <span className="inline-flex items-center gap-1.5 panel-text-secondary">
-                    <span className={`size-1.5 rounded-full ${connected === true ? "bg-green-600" : connected === false ? "bg-amber-500" : "bg-gray-400"}`} aria-hidden="true" />
-                    {connected === true ? "Conectado" : connected === false ? "Desconectado" : "Verificando"}
-                </span>
+                {connected === false ? (
+                    <button type="button" onClick={onConnect} aria-label="Conectar WhatsApp dos canais" className="inline-flex cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                        <Badge variant="brand" className="transition-colors hover:bg-[#fff1ea]">Conectar</Badge>
+                    </button>
+                ) : (
+                    <span className="inline-flex items-center gap-1.5 panel-text-secondary">
+                        <span className={`size-1.5 rounded-full ${connected ? "bg-green-600" : "bg-gray-400"}`} aria-hidden="true" />
+                        {connected ? "Conectado" : "Verificando"}
+                    </span>
+                )}
             </div>
             <div className="flex items-center justify-between gap-2 panel-text-secondary">
                 <span className="inline-flex items-center gap-2"><PanelIcon icon={faInstagram} className="text-[15px]" />Instagram</span>
@@ -410,12 +419,13 @@ function InboxMessageMedia({ restaurantId, message, preview, onReady }: {
     );
 }
 
-function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOpenProfile, modal, preview }: {
+function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOpenProfile, onConnect, modal, preview }: {
     restaurantId: string;
     selection: { chatId: string } | { orderId: string };
     revision: number;
     onChange: () => void;
     onBack?: () => void;
+    onConnect?: () => void;
     onOpenProfile: (contact: WhatsAppInboxContact) => void;
     modal?: boolean;
     preview?: ThreadResult;
@@ -526,7 +536,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                 <Badge variant={contact.human ? "success" : "neutral"} icon={contact.human ? UserRound : Bot}>{contact.human ? "Humano" : "Robô"}</Badge>
                 <CustomerProfileButton name={contactName(contact)} onClick={() => onOpenProfile(contact)} />
             </header>
-            {!modal && !result.connected && <div className="shrink-0 px-3 pt-3 lg:hidden"><DisconnectedBanner /></div>}
+            {!modal && !result.connected && onConnect && <div className="shrink-0 px-3 pt-3 lg:hidden"><DisconnectedBanner onConnect={onConnect} /></div>}
             {error && <p role="alert" className="px-4 py-2 text-sm text-red-700">{error}</p>}
             <div ref={scroller} onScroll={() => {
                 const el = scroller.current;
@@ -593,6 +603,8 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
     const { revision, refresh } = useInboxRefresh(preview ? "" : restaurantId);
     const [list, setList] = useState<ListResult | null>(sample?.list ?? null);
     const [connected, setConnected] = useState<boolean | null>(sample ? true : null);
+    const [connectionOpen, setConnectionOpen] = useState(false);
+    const openConnection = () => { if (!preview) setConnectionOpen(true); };
     const [search, setSearch] = useState("");
     const [term, setTerm] = useState("");
     const [unread, setUnread] = useState(false);
@@ -699,15 +711,17 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                             </div>
                         )}
                     </div>
-                    {connected === false && <div className="shrink-0 px-3 pb-3"><DisconnectedBanner /></div>}
-                    <InboxConnectors connected={connected} />
+                    {connected === false && <div className="shrink-0 px-3 pb-3"><DisconnectedBanner onConnect={openConnection} /></div>}
+                    <InboxConnectors connected={connected} onConnect={openConnection} />
                 </aside>
                 <div className={`h-full min-h-0 min-w-0 bg-[var(--panel-surface)] lg:block ${selected && !preview ? "block" : "hidden"}`}>
                     {selected ? <InboxThread key={selected} restaurantId={restaurantId} selection={{ chatId: selected }}
-                        revision={revision} onChange={refresh} onBack={() => setSelected(null)} onOpenProfile={profile.showProfile} preview={sample?.thread} /> : <InboxEmpty />}
+                        revision={revision} onChange={refresh} onBack={() => setSelected(null)} onOpenProfile={profile.showProfile} onConnect={openConnection} preview={sample?.thread} /> : <InboxEmpty />}
                 </div>
             </div>
             {profile.dialog}
+            {!preview && <WhatsAppConnectionModal restaurantId={restaurantId} open={connectionOpen}
+                onClose={() => { setConnectionOpen(false); refresh(); }} onConnected={refresh} />}
         </section>
     );
 }
