@@ -688,7 +688,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                         reconhece a foto do seu cardápio.
                                     </div>
                                 </div>
-                                <div className="flex flex-col gap-8 min-[1400px]:gap-10 2xl:gap-11">
+                                <div className="flex flex-col gap-8 min-[1400px]:gap-5">
                                     <Button
                                         id="testar-robo"
                                         variant="secondary"
@@ -697,14 +697,14 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                                 "https://www.imenuapp.com.br/pizzaria-la-grucia"
                                             )
                                         }
-                                        className="whitespace-nowrap min-[1400px]:!min-h-[46px] min-[1400px]:!text-lg min-[1400px]:!px-3 min-[1400px]:!py-3"
-                                        leftIcon={<PanelIcon icon={Hamburger} iconSize={16} className="min-[1400px]:size-5" />}
+                                        className="whitespace-nowrap min-[1400px]:!min-h-11 min-[1400px]:!text-sm"
+                                        leftIcon={<PanelIcon icon={Hamburger} iconSize={16} />}
                                     >
                                         Ver Exemplo
                                     </Button>
                                     <Button
                                         onClick={() => router.push("/restaurante/registrar")}
-                                        className="mb-3 whitespace-nowrap min-[1400px]:!min-h-[46px] min-[1400px]:!text-lg min-[1400px]:!px-3 min-[1400px]:!py-3"
+                                        className="mb-3 whitespace-nowrap min-[1400px]:!min-h-11 min-[1400px]:!text-sm"
                                     >
                                         {LANDING_EXPERIMENT.variants[heroVariant]}
                                     </Button>
