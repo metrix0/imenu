@@ -128,17 +128,18 @@ function InboxConnectors({ connected, onConnect }: { connected: boolean | null; 
     return (
         <div aria-label="Status dos canais" className="shrink-0 space-y-2 border-t border-[#e2e5e9] panel-border-standard px-4 py-3 text-xs panel-type-xs">
             <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 font-medium panel-text-primary"><PanelIcon icon={WhatsApp} iconSize={16} className="text-green-600" />WhatsApp</span>
-                {connected === false ? (
-                    <button type="button" onClick={onConnect} aria-label="Conectar WhatsApp dos canais" className="inline-flex cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                        <Badge variant="brand" className="transition-colors hover:bg-[#fff1ea]">Conectar</Badge>
-                    </button>
-                ) : (
-                    <span className="inline-flex items-center gap-1.5 panel-text-secondary">
-                        <span className={`size-1.5 rounded-full ${connected ? "bg-green-600" : "bg-gray-400"}`} aria-hidden="true" />
-                        {connected ? "Conectado" : "Verificando"}
-                    </span>
-                )}
+                <div className="flex min-w-0 items-center gap-2">
+                    <span className="inline-flex shrink-0 items-center gap-2 font-medium panel-text-primary"><PanelIcon icon={WhatsApp} iconSize={16} className="text-green-600" />WhatsApp</span>
+                    {connected === false && (
+                        <button type="button" onClick={onConnect} aria-label="Conectar WhatsApp dos canais" className="inline-flex cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                            <Badge variant="warning" className="transition-opacity hover:opacity-80">Conectar</Badge>
+                        </button>
+                    )}
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1.5 panel-text-secondary">
+                    <span className={`size-1.5 rounded-full ${connected === true ? "bg-green-600" : connected === false ? "bg-amber-500" : "bg-gray-400"}`} aria-hidden="true" />
+                    {connected === true ? "Conectado" : connected === false ? "Desconectado" : "Verificando"}
+                </span>
             </div>
             <div className="flex items-center justify-between gap-2 panel-text-secondary">
                 <span className="inline-flex items-center gap-2"><PanelIcon icon={faInstagram} className="text-[15px]" />Instagram</span>
