@@ -1,10 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import Button from "@/components/ui/Button";
+import PageBadge from "@/components/ui/PageBadge";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import Badge from "@/components/ui/Badge";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { MotorRacingHelmet, PanelIcon } from "@/components/ui/PanelIcon";
 import { Star as BadgeStarIcon } from "lucide-react";
 import SettingsToggle, { SettingsToggleGroup } from "@/components/ui/SettingsToggle";
 
@@ -17,9 +16,8 @@ import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { supabase } from "@/lib/database/supabaseClient";
 
 export default function OrderNotificationSettings({ restaurantId, plus, initialEnabled, initialWithoutRecentInteraction = false, initialReadyEnabled = true, initialAcceptedEnabled = false, children, templateSaveStatus = "idle", feature = "orderNotifications" }: { restaurantId: string; plus: boolean; initialEnabled: boolean; initialWithoutRecentInteraction?: boolean; initialReadyEnabled?: boolean; initialAcceptedEnabled?: boolean; children?: ReactNode; templateSaveStatus?: SaveState; feature?: "orderNotifications" | "ai" }) {
-    const router = useRouter();
     const ai = feature === "ai";
-    const title = ai ? IA_PLUS_WHATSAPP_ORDERING.title : "Avisos automáticos de pedidos";
+    const title = ai ? IA_PLUS_WHATSAPP_ORDERING.title : "Notificar cliente sobre pedidos no WhatsApp";
     const [enabled, setEnabled] = useState(initialEnabled);
     const [withoutRecentInteraction, setWithoutRecentInteraction] = useState(initialWithoutRecentInteraction);
     const [readyEnabled, setReadyEnabled] = useState(initialReadyEnabled);
@@ -62,7 +60,7 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
             <ConfigurationCard
                 title={title}
                 plus={plus}
-                description={ai ? IA_PLUS_WHATSAPP_ORDERING.description : "Escolha quando avisar seus clientes pelo WhatsApp."}
+                description={ai ? IA_PLUS_WHATSAPP_ORDERING.description : "Customize as notificações automáticas para quando o pedido sair para entrega, estiver pronto para retirada, aceito (em preparo) e quando o pedido tiver chegado."}
                 checked={plus && enabled}
                 disabled={save.status === "saving"}
                 onChange={toggle}
@@ -96,19 +94,22 @@ export default function OrderNotificationSettings({ restaurantId, plus, initialE
                                     acceptedSave.schedule(value);
                                 }}
                             />
-                            <SettingsToggle aligned label="Avisos sem restrição de 7 dias"
-                                checked={withoutRecentInteraction}
+                            <div className="col-span-full grid min-w-0 grid-cols-subgrid items-center">
+                                <span className="col-start-1 min-w-0 pr-4 text-sm panel-type-sm font-normal text-gray-900 panel-text-primary">Avisar quando o pedido chegar</span>
+                                <PageBadge href="/painel/motoboy-garcom" icon={MotorRacingHelmet} className="col-start-2 justify-self-start whitespace-nowrap">Painel Motoboy</PageBadge>
+                            </div>
+                        </SettingsToggleGroup>
+                        <div className="mt-5 border-t border-gray-200 panel-border-standard pt-4">
+                            <SettingsToggle label="Proteção de envios"
+                                description="Envia notificações automáticas apenas a clientes que enviaram uma mensagem nos últimos 7 dias, reduzindo o risco de restrições no WhatsApp."
+                                checked={!withoutRecentInteraction}
                                 disabled={restrictionSave.status === "saving" || !plus || !enabled}
                                 onChange={(value) => {
-                                    setWithoutRecentInteraction(value);
-                                    restrictionSave.schedule(value);
+                                    setWithoutRecentInteraction(!value);
+                                    restrictionSave.schedule(!value);
                                 }}
-                                after={<Badge variant="notRecommended" mode="pill" uppercase={false} infoText="O envio de muitas mensagens pode fazer o WhatsApp restringir sua conta por 24 horas." infoLabel="Por que não é recomendado?">Não recomendado</Badge>}
+                                after={<Badge variant="recommended" mode="pill" uppercase={false}>Recomendado<PanelIcon icon={BadgeStarIcon} className="shrink-0" aria-hidden="true" /></Badge>}
                             />
-                        </SettingsToggleGroup>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">Avisar quando o pedido chegar</span>
-                            <Button type="button" variant="secondary" onClick={() => router.push("/painel/motoboy-garcom")}>Painel Motoboy</Button>
                         </div>
                     </div>
                     {children}
