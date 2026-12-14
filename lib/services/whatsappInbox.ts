@@ -65,11 +65,13 @@ const contactsSql = `
     LEFT JOIN LATERAL (
         SELECT body, has_media, created_at FROM whatsapp_messages
         WHERE restaurant_id = c.restaurant_id AND chat_id = c.chat_id AND send_status <> 'pending'
+          AND created_at > NOW() - INTERVAL '60 days'
         ORDER BY id DESC LIMIT 1
     ) last ON true
     LEFT JOIN LATERAL (
         SELECT id FROM whatsapp_messages
         WHERE restaurant_id = c.restaurant_id AND chat_id = c.chat_id AND actor = 'customer'
+          AND created_at > NOW() - INTERVAL '60 days'
         ORDER BY id DESC LIMIT 1
     ) inbound ON true
 `;
@@ -121,6 +123,7 @@ export async function getWhatsAppInboxThread({ restaurantId, chatId }: Chat, bef
             `SELECT id::text, actor, body, has_media, media_name, send_status, created_at
              FROM whatsapp_messages m WHERE restaurant_id = $1 AND chat_id = $2
                AND ($3::bigint IS NULL OR m.id < $3) AND send_status <> 'pending'
+               AND m.created_at > NOW() - INTERVAL '60 days'
              ORDER BY m.id DESC LIMIT ${WHATSAPP_INBOX_PAGE_SIZE + 1}`,
             [restaurantId, chatId, before],
         ),
@@ -160,7 +163,7 @@ export async function recordWhatsAppInboxMessage(event: InboxEvent) {
 
 async function cacheWhatsAppInboxMedia(restaurantId: string, id: string, media: WahaDownloadedMedia) {
     await query(
-        "UPDATE whatsapp_messages SET media_data = $3, media_type = $4, media_name = $5 WHERE restaurant_id = $1 AND id = $2 AND media_data IS NULL",
+        "UPDATE whatsapp_messages SET media_data = $3, media_type = $4, media_name = $5 WHERE restaurant_id = $1 AND id = $2 AND media_data IS NULL AND created_at > NOW() - INTERVAL '3 days'",
         [restaurantId, id, media.data, media.mimetype, media.filename.slice(0, 255)],
     );
 }
@@ -192,19 +195,24 @@ export async function getWhatsAppInboxMedia(restaurantId: string, id: string) {
     const { rows: [message] } = await query<{
         session_name: string; chat_id: string; provider_message_id: string | null;
         media_data: Buffer | null; media_type: string | null; media_name: string | null; current_session: string | null;
+        expires_at: Date; expired: boolean;
     }>(
-        `SELECT m.session_name, m.chat_id, m.provider_message_id, m.media_data, m.media_type, m.media_name,
-                c.session_name AS current_session
+        `SELECT m.session_name, m.chat_id, m.provider_message_id,
+                CASE WHEN m.created_at > NOW() - INTERVAL '3 days' THEN m.media_data END AS media_data,
+                m.media_type, m.media_name, m.created_at + INTERVAL '3 days' AS expires_at,
+                m.created_at <= NOW() - INTERVAL '3 days' AS expired, c.session_name AS current_session
          FROM whatsapp_messages m LEFT JOIN whatsapp_connections c ON c.restaurant_id = m.restaurant_id
          WHERE m.restaurant_id = $1 AND m.id = $2 AND m.has_media AND m.send_status <> 'pending'`,
         [restaurantId, id],
     );
     if (!message) return null;
+    if (message.expired || message.expires_at.getTime() <= Date.now()) throw new WhatsAppInboxError("Anexo expirado.", 410);
     if (message.media_data) return {
         data: message.media_data, mimetype: message.media_type || "application/octet-stream", filename: message.media_name || "anexo",
     };
     if (!message.provider_message_id || message.session_name !== message.current_session) return null;
     const media = await getWahaMessageMedia(message.session_name, message.chat_id, message.provider_message_id).catch(() => null);
+    if (message.expires_at.getTime() <= Date.now()) throw new WhatsAppInboxError("Anexo expirado.", 410);
     if (media) await cacheWhatsAppInboxMedia(restaurantId, id, media);
     return media;
 }

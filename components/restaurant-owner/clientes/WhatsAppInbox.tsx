@@ -288,6 +288,7 @@ async function downloadAttachment(restaurantId: string, message: WhatsAppInboxMe
     if (!session) throw new Error("Sua sessão expirou. Entre novamente.");
     const params = new URLSearchParams({ restaurantId, media: message.id });
     const result = await fetch(`${ENDPOINT}?${params}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+    if (result.status === 410) throw new Error("Anexo expirado.");
     if (!result.ok) throw new Error("O anexo não está disponível.");
     const url = URL.createObjectURL(await result.blob());
     const link = document.createElement("a");
@@ -370,7 +371,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
 
     const first = older[0]?.id || thread?.[0]?.id;
     const hasOlder = olderRemaining ?? result?.hasOlder;
-    const history = [...older, ...(thread || [])];
+    const history = [...older, ...(thread || [])].filter(message => new Date(message.created_at).getTime() > Date.now() - 60 * 24 * 60 * 60 * 1000);
     const dateLabel = (timestamp: string) => {
         const date = new Date(timestamp);
         return date.toDateString() === new Date().toDateString() ? "Hoje" : formatDay.format(date);
@@ -427,6 +428,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                 {history.length === 0 && <p className="grid h-full min-h-24 place-items-center text-center text-sm text-gray-600 panel-text-secondary">Nenhuma mensagem registrada nesta conversa.</p>}
                 {history.map((message, index) => {
                     const incoming = message.actor === "customer";
+                    const attachmentExpired = message.has_media && new Date(message.created_at).getTime() <= Date.now() - 3 * 24 * 60 * 60 * 1000;
                     const day = dateLabel(message.created_at);
                     const previous = history[index - 1];
                     return (
@@ -437,14 +439,14 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                                     ? "border-[#e2e5e9] bg-white panel-border-standard"
                                     : "border-[#f6d9cb] bg-[#fff1ea] panel-border-standard"}`}>
                                     {message.body && <p className="whitespace-pre-wrap break-words text-sm text-gray-900 panel-text-primary">{message.body}</p>}
-                                    {message.has_media && <button type="button" disabled={downloading !== null} onClick={() => {
+                                    {message.has_media && <button type="button" disabled={attachmentExpired || downloading !== null} onClick={() => {
                                         setDownloadError("");
                                         setDownloading(message.id);
                                         void downloadAttachment(restaurantId, message)
                                             .catch(caught => setDownloadError(caught.message)).finally(() => setDownloading(null));
                                     }} className="mt-1 flex max-w-full cursor-pointer items-center gap-1.5 text-sm font-medium underline underline-offset-2 disabled:cursor-not-allowed">
                                         <PanelIcon icon={Paperclip} />
-                                        <span className="min-w-0 truncate">{downloading === message.id ? "Baixando…" : message.media_name || "Baixar anexo"}</span>
+                                        <span className="min-w-0 truncate">{attachmentExpired ? "Anexo expirado" : downloading === message.id ? "Baixando…" : message.media_name || "Baixar anexo"}</span>
                                     </button>}
                                     <p className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] text-gray-600 panel-text-secondary">
                                         {!incoming && <><PanelIcon icon={message.actor === "human" ? UserRound : Bot} iconSize={12} />{message.actor === "human" ? "Atendente" : "Robô"} ·</>}
