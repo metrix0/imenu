@@ -931,7 +931,7 @@ export default function ManageComplementGroupModal({
                 }}
                 onConfirm={() => void confirmPauseLastOption()}
                 title="Pausar última opção"
-                description="Este complemento é obrigatório. Se todas as opções forem pausadas, os clientes não conseguirão adicionar os produtos ao pedido."
+                description="Ao pausar a última opção, o grupo ficará oculto no cardápio até que uma opção seja reativada."
                 confirmLabel="Pausar mesmo assim"
                 isLoading={isSaving}
                 variant="danger"

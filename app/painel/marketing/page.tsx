@@ -32,11 +32,12 @@ import { TriangleAlert as LucideTriangleAlert, Bot as LucideBot, Plus as LucideP
 import { TemplateEditor, VariablePicker, type TemplateEditorHandle, type TemplateVariable } from "@/components/ui/WhatsAppTemplateEditor";
 
 const descriptions: Record<AutomationKind, (days: number) => string> = {
-  cart: () => "Clientes com produtos no carrinho sem movimentação há pelo menos 30 minutos recebem uma mensagem no WhatsApp, com a imagem do item de maior preço quando disponível.",
+  loyalty: (days) => `Clientes com pelo menos metade dos pedidos da meta ou uma recompensa disponível recebem um lembrete até ${days} dias antes da validade expirar.`,
+  cart: () => "Clientes com produtos no carrinho sem movimentação há pelo menos 30 minutos recebem uma mensagem no WhatsApp, com a imagem do item mais importante do seu carrinho abandonado.",
   reactivation: (days) => `Clientes que não fazem pedidos há pelo menos ${days} dias recebem uma mensagem no WhatsApp.`,
   habit: () => "Clientes com padrões de horário, produto ou dia da semana em pelo menos duas datas dos últimos 90 dias recebem uma mensagem 2 horas antes do horário previsto.",
 };
-const cardOrder: AutomationKind[] = ["habit", "reactivation", "cart"];
+const cardOrder: AutomationKind[] = ["habit", "reactivation", "cart", "loyalty"];
 
 type HistoryRow = {
   id: string;
@@ -80,7 +81,7 @@ export default function MarketingPage() {
     });
   });
   const marketingExposureRef = usePlusExposure("marketing_page", settings !== null);
-  const editorRefs = useRef<Record<AutomationKind, TemplateEditorHandle | null>>({ cart: null, reactivation: null, habit: null });
+  const editorRefs = useRef<Record<AutomationKind, TemplateEditorHandle | null>>({ cart: null, reactivation: null, habit: null, loyalty: null });
   const [openVariables, setOpenVariables] = useState<AutomationKind | null>(null);
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [historyPage, setHistoryPage] = useState(0);
@@ -250,10 +251,16 @@ export default function MarketingPage() {
           <div className="space-y-5">
             {cardOrder.map((kind) => {
               const rule = settings[kind];
+              const variables: TemplateVariable[] = kind === "loyalty" ? [...automationVariables, {
+                key: "FIDELIDADE", label: "Validade da fidelidade", token: "{{fidelidade}}",
+                value: "Sua recompensa expira em 3 dias!",
+                examples: ["Faltam 2 pedidos para sua recompensa. Seus selos expiram em 3 dias!", "Sua recompensa expira em 3 dias!"],
+              }] : automationVariables;
               return (
                 <ConfigurationCard
                   key={kind}
-                  className="space-y-5"
+                  contentClassName="space-y-5"
+                  collapse={{ defaultOpen: false }}
                   title={AUTOMATION_LABELS[kind]}
                   description={descriptions[kind](rule.days)}
                   ariaLabel={`Ativar ${AUTOMATION_LABELS[kind]}`}
@@ -266,7 +273,7 @@ export default function MarketingPage() {
                       <TemplateEditor
                         ref={(editor) => { editorRefs.current[kind] = editor; }}
                         value={rule.message}
-                        variables={automationVariables}
+                        variables={variables}
                         ariaLabel={`Mensagem: ${AUTOMATION_LABELS[kind]}`}
                         onChange={(message) => update(kind, { message: message.slice(0, 1500) })}
                       />
@@ -288,7 +295,7 @@ export default function MarketingPage() {
                         </button>
                       </div>
                       <VariablePicker
-                        variables={automationVariables}
+                        variables={variables}
                         open={openVariables === kind}
                         onSelect={(variable) => {
                           editorRefs.current[kind]?.insertVariable(variable);
@@ -301,7 +308,7 @@ export default function MarketingPage() {
                         <span className="text-xs panel-type-xs font-medium leading-[18px] text-[#1d1d1d]">
                           Promoção ou cupom (opcional)
                         </span>
-                        {kind !== "cart" ? <Badge variant="recommended">Recomendado<PanelIcon icon={BadgeStarIcon} className="shrink-0" aria-hidden="true" /></Badge> : null}
+                        {kind !== "cart" && kind !== "loyalty" ? <Badge variant="recommended">Recomendado<PanelIcon icon={BadgeStarIcon} className="shrink-0" aria-hidden="true" /></Badge> : null}
                       </div>
                       <Dropdown
                         aria-label="Promoção ou cupom (opcional)"
@@ -317,10 +324,12 @@ export default function MarketingPage() {
                       />
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-gray-100 panel-border-standard pt-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                    <span>Intervalo por cliente: {rule.cooldownDays} dias</span>
-                    {kind === "reactivation" ? <span>Dias sem fazer pedidos: {rule.days}</span> : null}
-                  </div>
+                  {kind !== "loyalty" && (
+                    <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                      <span>Intervalo por cliente: {rule.cooldownDays} dias</span>
+                      {kind === "reactivation" ? <span>Dias sem fazer pedidos: {rule.days}</span> : null}
+                    </div>
+                  )}
                 </ConfigurationCard>
               );
             })}
@@ -335,7 +344,7 @@ export default function MarketingPage() {
             className="space-y-4"
             title="Limite diário de mensagens"
             titleBadge={<Badge variant="notRecommended">Não recomendado</Badge>}
-            description="As três automações compartilham este limite diário por restaurante. Aumentar o limite pode elevar o risco de restrições ou bloqueio do número pelo WhatsApp."
+            description="As automações compartilham este limite diário por restaurante. Aumentar o limite pode elevar o risco de restrições ou bloqueio do número pelo WhatsApp."
           >
             <div className="max-w-xs">
               <Input

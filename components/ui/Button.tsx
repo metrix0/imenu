@@ -51,7 +51,7 @@ export default function Button({
         const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
             primary: hasContextualPrimaryBackground
                 ? "text-white focus:ring-0 focus:ring-offset-0"
-                : "bg-[var(--im-menu-action,#f14400)] hover:bg-[var(--im-menu-action-hover,#f14400e6)] text-white focus:ring-[var(--im-menu-link,#f14400)]",
+                : "bg-[var(--im-menu-action,#f14400)] hover:bg-[var(--im-menu-action-hover,#f14400e6)] text-[color:var(--im-menu-action-text,#fff)] imenu-menu-action-fill focus:ring-[var(--im-menu-link,#f14400)]",
             secondary:
                 "bg-[var(--im-menu-soft,#f3f4f6)] hover:bg-[var(--im-menu-raised,#e5e7eb)] text-[var(--im-menu-text-soft,#1f2937)] focus:ring-[var(--im-menu-border,#d1d5db)]",
             warning: warningVariant,
@@ -110,7 +110,7 @@ export default function Button({
     const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
         primary: hasContextualPrimaryBackground
             ? "text-white focus-visible:outline-none"
-            : "!border-[var(--im-menu-action,#d93d00)] bg-[var(--im-menu-action,#d93d00)] text-white hover:!border-[var(--im-menu-action-hover,#c43700)] hover:bg-[var(--im-menu-action-hover,#c43700)] focus-visible:outline-2 focus-visible:outline-[var(--im-menu-link,#d93d00)] focus-visible:outline-offset-[3px]",
+            : "!border-[color:var(--im-menu-action-border,var(--im-menu-action,#d93d00))] bg-[var(--im-menu-action,#d93d00)] text-[color:var(--im-menu-action-text,#fff)] imenu-menu-action-fill hover:!border-[color:var(--im-menu-action-border,var(--im-menu-action-hover,#c43700))] hover:bg-[var(--im-menu-action-hover,#c43700)] focus-visible:outline-2 focus-visible:outline-[var(--im-menu-link,#d93d00)] focus-visible:outline-offset-[3px]",
         secondary: [
             hasContextualSecondaryBackground
                 ? ""

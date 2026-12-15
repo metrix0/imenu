@@ -84,14 +84,14 @@ test("support chat caches its fixed rules and still receives current knowledge a
     expect(request.input[1]).toEqual({ role: "user", content: "Como configuro a impressora?" });
 });
 
-test("a screenshot and its caption reach the support model directly, with the Chrome installation context", async () => {
+test.each([false, true])("a screenshot and its caption reach the support model directly (retry empty reply: %s)", async (retryEmpty) => {
     const image = { data: Buffer.from("screenshot"), mimetype: "image/jpeg", filename: "fixture.jpeg" };
     const caption = "Onde devo apertar.\nAí é o final da página";
     const prepared = await describeSupportMedia(image, caption);
     expect(create).not.toHaveBeenCalled();
     const conversation = { mode: "ai", handoff_prompted_at: null };
     const message = { id: "image-id", provider_message_id: "provider-image", direction: "inbound", body: prepared.messageBody };
-    (query as jest.Mock)
+    const db = (query as jest.Mock)
         .mockResolvedValueOnce({ rows: [
             { direction: "outbound", sender: "human", body: "Deslize o menu do Chrome até encontrar Adicionar à tela inicial." },
             message,
@@ -99,23 +99,32 @@ test("a screenshot and its caption reach the support model directly, with the Ch
         .mockResolvedValueOnce({ rows: [conversation] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [{ should_review_loop: false }] })
-        .mockResolvedValueOnce({ rows: [conversation] })
-        .mockResolvedValueOnce({ rowCount: 1 });
+        .mockResolvedValueOnce({ rows: [conversation] });
+    if (retryEmpty) db.mockResolvedValueOnce({ rows: [conversation] });
+    db.mockResolvedValueOnce({ rowCount: 1 });
     (searchSupportKnowledge as jest.Mock).mockResolvedValue([]);
-    create.mockResolvedValue({ status: "completed", output_text: JSON.stringify({
+    if (retryEmpty) create.mockResolvedValueOnce({ status: "completed", output_text: JSON.stringify({
+        reply: " ", imageSummaries: ["Resumo inicial."],
+    }), usage: { input_tokens: 10, output_tokens: 5 } });
+    create.mockResolvedValue({ status: "completed", usage: { input_tokens: 20, output_tokens: 10 }, output_text: JSON.stringify({
         reply: "Toque em Instalar e criar atalho.",
         imageSummaries: ["Menu do Chrome aberto, opção Instalar e criar atalho visível."],
     }) });
     const reply = await generateSupportReply("conversation-1", {
         incomingImage: { providerMessageId: "provider-image", media: image, originalBody: caption },
     });
-    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(retryEmpty ? 2 : 1);
     const request = create.mock.calls[0][0];
     expect(request.input[1].content).toContain("Deslize o menu do Chrome");
     expect(request.input[2].content).toEqual([
         { type: "input_text", text: "Imagem 1\nLegenda: " + caption },
         { type: "input_image", image_url: "data:image/jpeg;base64," + image.data.toString("base64"), detail: "high" },
     ]);
+    if (retryEmpty) {
+        expect(create.mock.calls[1][0].input.slice(0, request.input.length)).toEqual(request.input);
+        expect(reply.inputTokens).toBe(30);
+        expect(reply.outputTokens).toBe(15);
+    }
     expect(reply.text).toBe("Toque em Instalar e criar atalho.");
     expect(query).toHaveBeenCalledWith(expect.stringContaining("UPDATE support_messages SET body"), [
         "image-id", "conversation-1",

@@ -224,6 +224,7 @@ export async function propose(
     )
       throw new SalesError("Revise as propostas antes de continuar.");
     const ops: Operation[] = [];
+    const createdRefs = new Map<string, { entity: string; id: string }>();
     for (const raw of draft.operations) {
       const d = object(raw),
         defs = fields(d.entity);
@@ -252,10 +253,26 @@ export async function propose(
       }
       if (d.kind !== "create" && !old)
         throw new SalesError("Registro não encontrado.", 404);
+      if (d.create_ref !== undefined) {
+        if (d.kind !== "create" || !["items", "item_subcategories"].includes(d.entity) ||
+            typeof d.create_ref !== "string" || !/^[a-zA-Z0-9_-]{1,48}$/.test(d.create_ref) ||
+            createdRefs.has(d.create_ref))
+          throw new SalesError("Referência de criação inválida ou repetida.");
+      }
+      let inputValues = d.values;
+      if (d.parent_ref !== undefined) {
+        const parentField = d.entity === "item_subcategories" ? "item_id"
+          : d.entity === "subitems" ? "item_subcategory_id" : null;
+        const parent = typeof d.parent_ref === "string" ? createdRefs.get(d.parent_ref) : undefined;
+        if (d.kind !== "create" || !parentField || !parent ||
+            parent.entity !== PARENTS[d.entity][parentField] || Object.hasOwn(object(d.values), parentField))
+          throw new SalesError("Referência de criação do pai inválida.");
+        inputValues = { ...object(d.values), [parentField]: parent.id };
+      }
       const values =
         d.kind === "delete"
           ? {}
-          : validate(d.entity, d.values, d.kind === "create");
+          : validate(d.entity, inputValues, d.kind === "create");
       if (d.kind === "delete") await deletable(c, d.entity, id);
       else {
         await requireMenuAppearanceAccess(c, restaurant, d.entity, values);
@@ -276,6 +293,7 @@ export async function propose(
           old?.name || old?.code || values.name || values.code || d.entity,
         ).slice(0, 180),
       });
+      if (d.create_ref !== undefined) createdRefs.set(d.create_ref, { entity: d.entity, id });
       void defs;
     }
     return (

@@ -543,7 +543,7 @@ async function crmPanels(browser) {
     let saved=null,saveCount=0;
     let plusResponse={},plusRequests=0,analysisRequests=0,usageRequests=0;
     const paidPeriodEnd=new Date(Date.now()+30*24*60*60*1000).toISOString();
-    const settings={dailyTotalLimit:10,...Object.fromEntries(["cart","reactivation","habit"].map(kind=>[kind,{enabled:false,message:"Oi, {{nome}}! Vamos pedir na {{restaurante}}?",days:30,dailyLimit:kind==="cart"?7:2,cooldownDays:kind==="reactivation"?120:7,offer:""}]))};
+    const settings={dailyTotalLimit:15,...Object.fromEntries(["cart","reactivation","habit","loyalty"].map(kind=>[kind,{enabled:false,message:"Oi, {{nome}}! Vamos pedir na {{restaurante}}?",days:kind==="loyalty"?3:kind==="reactivation"?30:1,cooldownDays:kind==="loyalty"?1:kind==="reactivation"?120:7,offer:""}]))};
     await page.setRequestInterception(true);
     page.on("request",request=>{
         const url=new URL(request.url());
@@ -584,15 +584,28 @@ async function crmPanels(browser) {
         await page.locator('tbody tr').click();
         await page.waitForFunction(()=>document.body.textContent.includes("Hambúrguer favorito"));
         await screenshot(page,"cliente-historico");
-        await page.goto(BASE+"/painel/automacoes",{waitUntil:"networkidle2"});
-        await page.waitForSelector("[role=\"textbox\"][aria-label=\"Mensagem: Recuperação de carrinho\"]");
-        assert.equal(saveCount,0,"Loading settings must not save");
-        const savedResponse=page.waitForResponse(response=>response.url().includes("/api/automations") && response.request().method()==="PUT");
-        await page.locator("[role=\"textbox\"][aria-label=\"Mensagem: Recuperação de carrinho\"]").fill("Oi, {{nome}}! Seu pedido favorito está esperando.");
-        await savedResponse;
+        plusResponse={active:true,periodEndsAt:paidPeriodEnd};
+        await page.goto(BASE+"/painel/marketing",{waitUntil:"networkidle2"});
+        const cartEditor='[role="textbox"][aria-label="Mensagem: Recuperação de carrinho"]';
+        await page.locator('button[aria-label="Expandir Recuperação de carrinho"]').click();
+        await page.waitForFunction(selector=>{
+            const editor=document.querySelector(selector);
+            return editor && !editor.closest("[inert]");
+        },{},cartEditor);
+        assert.equal(saveCount,0,"Loading and expanding settings must not save");
+        await Promise.all([
+            page.waitForResponse(response=>response.url().includes("/api/automations") && response.request().method()==="PUT"),
+            (async()=>{
+                await page.locator(cartEditor).click();
+                await page.keyboard.down("Control");
+                try {await page.keyboard.press("a");} finally {await page.keyboard.up("Control");}
+                await page.keyboard.sendCharacter("Oi, {{nome}}! Seu pedido favorito está esperando.");
+            })(),
+        ]);
         await page.waitForFunction(()=>document.querySelector('[data-ui="save-status"]')?.textContent.includes("Tudo salvo"));
         assert.equal(saved.cart.message,"Oi, {{nome}}! Seu pedido favorito está esperando.");
         assert.equal(saved.cart.enabled,false,"Editing a message must not enable sending");
+        assert.deepEqual(saved.loyalty,settings.loyalty,"Editing cart recovery must preserve loyalty settings");
         await screenshot(page,"automacoes-desktop");
         await page.setViewport({width:390,height:844});
         await screenshot(page,"automacoes-mobile");

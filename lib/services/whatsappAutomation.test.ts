@@ -3,7 +3,7 @@ import { query, withAdvisoryLock, withTransaction } from "@/lib/database/sql";
 import { getWhatsAppAiReply } from "@/lib/services/whatsappAi";
 import { getCrmReply } from "@/lib/services/crmAutomations";
 import { sendWahaText, sendWahaList, startWahaTyping, stopWahaTyping, resolveWahaChatPhone } from "@/lib/services/wahaClient";
-import { DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, getWhatsAppBotSettings } from "@/lib/services/whatsappMessageTemplates";
+import { buildDeliveryDetails, DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, getRestaurantTemplateData, getWhatsAppBotSettings } from "@/lib/services/whatsappMessageTemplates";
 import { sendOwnerPush } from "@/lib/push/server";
 import { isRecentWahaMessage, processIncomingWhatsAppMessage, simulateWhatsAppBotMessage, type WhatsAppDemoState } from "./whatsappAutomation";
 
@@ -249,4 +249,29 @@ test.each([
     await processIncomingWhatsAppMessage({ ...input, body });
     expect(getWhatsAppAiReply).not.toHaveBeenCalled();
     expect(sendWahaText).not.toHaveBeenCalled();
+});
+
+test("provides every configured neighborhood to AI while keeping automatic delivery details concise", async () => {
+    const restaurant = {
+        id: "restaurant", name: "Loja", url_slug: "loja", min_order_cents: 1500,
+        delivery_fee_mode: "neighborhood" as const,
+        delivery_fee_json: [{ radius_km: 3, fee_cents: 800, time_minutes: 40 }],
+        delivery_neighborhood_fee_json: Array.from({ length: 40 }, (_, i) => ({
+            neighborhood: "Bairro " + (i + 1), city: "Moeda", state: "MG", fee_cents: 2000, time_minutes: 40,
+        })),
+        allowed_payment_methods: ["pix"], pickup_enabled: true, availability_json: null,
+        is_closed: null, manual_open_until: null, preorder_only: false,
+    };
+    const concise = buildDeliveryDetails(restaurant);
+    expect(concise).toContain("Bairro 8,");
+    expect(concise).not.toContain("Bairro 9,");
+    expect(concise).toContain("Consulte os demais bairros");
+    (getRestaurantTemplateData as jest.Mock).mockResolvedValueOnce(restaurant);
+    (getWhatsAppAiReply as jest.Mock).mockResolvedValueOnce({ text: "Entregamos no Bairro 40." });
+    const state: WhatsAppDemoState = { history: [], order: { draft: null }, handedOff: false };
+    await simulateWhatsAppBotMessage("restaurant", "Entregam no Bairro 40?", true, state);
+    const delivery = (getWhatsAppAiReply as jest.Mock).mock.calls[0][0].variables.INFORMACOES_DE_ENTREGA;
+    for (let i = 1; i <= 40; i++) expect(delivery).toContain("Bairro " + i + ",");
+    expect(delivery).not.toContain("3 km");
+    expect(delivery).not.toContain("Consulte os demais bairros");
 });

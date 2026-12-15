@@ -79,7 +79,7 @@ export async function GET(
         const subcategoriesWithItems: Subcategory[] = intermediateSubcategories.map((sc) => ({
             ...sc,
             subitems: subitems.filter((si) => si.item_subcategory_id === sc.id),
-        }));
+        })).filter((sc) => sc.subitems.length > 0);
 
         // --- 3. CRIAÇÃO CORRETA DO OBJETO 'Item' ---
         // Agora 'itemRaw' tem 'position' e 'category' foi normalizado

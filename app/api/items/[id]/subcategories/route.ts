@@ -113,6 +113,7 @@ export async function GET(
             (a, b) => getPosition(a.position) - getPosition(b.position),
           ),
       }))
+      .filter((subcategory) => subcategory.subitems.length > 0)
       .sort((a, b) => getPosition(a.position) - getPosition(b.position));
 
     return NextResponse.json(orderedData, {

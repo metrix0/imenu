@@ -18,6 +18,9 @@ describe("public menu required complement starting price", () => {
     test("nonzero base keeps legacy behavior", () => expect(calculate(group({ price_cents: 1000 }))[0]).toEqual({ id: "product", variable: true }));
     test("no mandatory group", () => expect(calculate(group({ min_select: 0 }))).toEqual([]));
     test("insufficient available options", () => expect(calculate(group({ min_select: 2, prices: [100] }))[0]).toEqual({ id: "product", variable: false }));
-    test("empty required group does not advertise partial price", () => expect(calculate(group(), group({ prices: [] }))[0].minimumCents).toBeUndefined());
+    test("empty required groups do not contribute to starting prices", () => {
+        expect(calculate(group(), group({ prices: [] }))[0].minimumCents).toBe(1600);
+        expect(calculate(group({ prices: [] }))).toEqual([]);
+    });
     test("independent products", () => expect(calculate(group(), group({ id: "other", prices: [900] }))).toEqual([{ id: "product", minimumCents: 1600, variable: true }, { id: "other", minimumCents: 900, variable: false }]));
 });

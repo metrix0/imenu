@@ -1,3 +1,5 @@
+import { hasNewHandoffConfirmation } from "@/lib/services/whatsappHandoff";
+import { whatsappToolArguments } from "@/lib/services/whatsappConversationEngine";
 import { normalizeSupportText, knowledgeSearchTerms, knowledgeSearchSql } from "@/lib/services/whatsappKnowledgeSearch";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
@@ -907,10 +909,7 @@ export async function executeSupportMcpTool(
     rawArgs: unknown,
     draftId?: string
 ): Promise<unknown> {
-    const args =
-        rawArgs && typeof rawArgs === "object"
-            ? (rawArgs as Record<string, unknown>)
-            : {};
+    const args = whatsappToolArguments(rawArgs, false, true) ?? {};
     const conversation = await getConversation(conversationId);
     if (conversation.blacklisted) return { error: "Contato bloqueado para atendimento automático." };
     if (draftId) {
@@ -1075,9 +1074,7 @@ export async function executeSupportMcpTool(
         ).getTime();
 
         if (
-            !Number.isFinite(latestInboundAt) ||
-            !Number.isFinite(promptedAt) ||
-            latestInboundAt <= promptedAt
+            !hasNewHandoffConfirmation(latestInboundAt, promptedAt)
         ) {
             return {
                 state: "awaiting_confirmation",

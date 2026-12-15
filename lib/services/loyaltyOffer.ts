@@ -1,12 +1,15 @@
 import { query } from "@/lib/database/sql";
+import { loyaltyPendingExists } from "@/lib/services/loyaltyCycles";
 import { isMenuExampleImage } from "@/lib/menu/itemImages";
 import type { LoyaltyOffer, LoyaltyRewardSelection } from "@/lib/types/types";
 
 export async function loadLoyaltyOffer(restaurantId: string): Promise<LoyaltyOffer | null> {
     const { rows } = await query(
-        `SELECT active, goal_count, min_order_value_cents, reward_item_id, reward_subitem_ids,
-                to_jsonb(program)->'additional_rewards' AS additional_rewards
-         FROM loyalty_programs program WHERE restaurant_id = $1 LIMIT 1`,
+        `SELECT active, closing, goal_count, min_order_value_cents, reward_item_id, reward_subitem_ids,
+                to_jsonb(program)->'additional_rewards' AS additional_rewards,
+                completion_expiry_days, reward_expiry_days
+         FROM loyalty_programs program WHERE restaurant_id = $1
+           AND (NOT closing OR ${loyaltyPendingExists('program.restaurant_id')}) LIMIT 1`,
         [restaurantId]
     );
     const program = rows[0];
@@ -41,9 +44,12 @@ export async function loadLoyaltyOffer(restaurantId: string): Promise<LoyaltyOff
     });
     return {
         active: true,
+        closing: program.closing === true,
         goal_count: program.goal_count,
         min_order_value_cents: Number(program.min_order_value_cents) || 0,
         rewards,
+        completion_expiry_days: program.completion_expiry_days ?? null,
+        reward_expiry_days: program.reward_expiry_days ?? null,
         reward_unavailable: rewards.length !== selections.length ||
             items.rows.some(item => item.is_available === false),
     };

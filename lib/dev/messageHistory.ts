@@ -40,7 +40,7 @@ export const MESSAGE_ROWS_SQL = `
            r.name, NULLIF(o.context->>'message', ''), o.status, o.last_error, o.restaurant_id
     FROM whatsapp_outbound_messages o
     LEFT JOIN restaurants r ON r.id = o.restaurant_id
-    WHERE o.automation_type IN ('cart', 'reactivation', 'habit')
+    WHERE o.automation_type IN ('cart', 'reactivation', 'habit', 'loyalty')
 `;
 const MESSAGES = `WITH messages AS (${MESSAGE_ROWS_SQL})`;
 

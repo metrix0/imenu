@@ -35,7 +35,8 @@ export const useCart = create<CartState>()(
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { CartItem, type LoyaltyOffer } from "@/lib/types/types";
+import { CartItem, type LoyaltyOffer, type LoyaltyBalance } from "@/lib/types/types";
+import { useHistoryStore } from "./historyStore";
 
 export function getCartStorageKey(): string {
     if (typeof window === "undefined") return "cart-storage";
@@ -144,12 +145,25 @@ export const useCartStore = create<CartState>()(
 export async function redeemLoyaltyRewards(restaurantId: string, current: number, signal: AbortSignal) {
     if (useCartStore.getState().items.some(item => item.is_reward)) return "already_added";
 
-    const response = await fetch(`/api/loyalty/status?restaurant_id=${encodeURIComponent(restaurantId)}`, {
+    const history = useHistoryStore.getState();
+    const phone = history.restaurantId === restaurantId ? history.customer_phone : null;
+    const response = await fetch(phone ? "/api/loyalty/status" : `/api/loyalty/status?restaurant_id=${encodeURIComponent(restaurantId)}`, {
         cache: "no-store",
         signal,
+        ...(phone ? { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ restaurant_id: restaurantId, phone }) } : {}),
     });
     if (!response.ok) throw new Error("Não foi possível consultar a recompensa.");
-    const offer: LoyaltyOffer | null = await response.json();
+    const data = await response.json();
+    const offer: LoyaltyOffer | null = phone ? data.program : data;
+    if (phone && !signal.aborted) {
+        const balance: LoyaltyBalance | null = data.balance;
+        current = balance?.current_count ?? 0;
+        const latest = useHistoryStore.getState();
+        if (latest.restaurantId === restaurantId && latest.customer_phone === phone) {
+            useHistoryStore.setState({ loyaltyBalance: balance, program: offer });
+        }
+    }
     if (signal.aborted) return "aborted";
     if (!offer?.rewards.length || offer.reward_unavailable) return "unavailable";
     if (current < offer.goal_count) return "insufficient";

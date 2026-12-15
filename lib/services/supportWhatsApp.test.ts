@@ -89,6 +89,7 @@ test("only expires human handoffs after the first human reply", async () => {
     await releaseExpiredSupportHandoffs("5511999999999@c.us");
 
     const [sql, params] = (query as jest.Mock).mock.calls[0];
+    expect(sql).toContain("AND (ai_paused_until IS NULL OR ai_paused_until <= NOW())");
     expect(sql).toContain("AND last_human_reply_at IS NOT NULL");
     expect(sql).toContain("human_started_at <= NOW() - INTERVAL '12 hours'");
     expect(sql).toContain("last_human_reply_at <= NOW() - INTERVAL '30 minutes'");
@@ -173,16 +174,31 @@ describe("approved draft delivery",()=>{
   expect(query).toHaveBeenCalledWith(expect.stringContaining("send_status = 'sent'"),["message"]);
   if(status)expect(query).toHaveBeenCalledWith(expect.stringContaining("SET body=$2"),["message",input.text]);
  });
+ test.each([
+  ["support:human:id", null, true],
+  ["support:draft:id", null, true],
+  ["inbound:ai", "gpt-test", false],
+  ["inbound:greeting", null, false],
+ ])("records human activity only for human sends (%s)",async(dedupeKey,model,expected)=>{
+  mockDelivery(null);
+  await expect(sendTrackedSupportText({...input,dedupeKey,model})).resolves.toBe(true);
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("last_human_reply_at = CASE WHEN mode = 'human' AND $2::boolean THEN NOW() ELSE last_human_reply_at END"),[input.conversationId,expected]);
+  const activityWrite=(query as jest.Mock).mock.calls.find(([sql])=>String(sql).includes("last_human_reply_at = CASE"));
+  expect(activityWrite?.[0]).not.toContain("ai_paused_until");
+  expect(activityWrite?.[0]).not.toContain("human_started_at");
+ });
  test("a delivered approval is not resent after retry",async()=>{
   mockDelivery("sent");
   await expect(sendTrackedSupportText(input)).resolves.toBe(true);
   expect(sendWahaText).not.toHaveBeenCalled();
+  expect(query).not.toHaveBeenCalledWith(expect.stringContaining("last_human_reply_at = CASE"),expect.anything());
  });
  test("provider failure is tracked and propagated to the review action",async()=>{
   mockDelivery(null);
   (sendWahaText as jest.Mock).mockRejectedValue(new Error("offline"));
   await expect(sendTrackedSupportText(input)).rejects.toThrow("offline");
   expect(query).toHaveBeenCalledWith(expect.stringContaining("send_status = 'failed'"),["message","offline"]);
+  expect(query).not.toHaveBeenCalledWith(expect.stringContaining("last_human_reply_at = CASE"),expect.anything());
  });
 });
 
@@ -286,7 +302,11 @@ describe("short confirmation while human handoff is pending", () => {
     });
 });
 
-test("preserves PostgreSQL microseconds when classifying a sent AI reply", async () => {
+test.each([
+    ["reported delivery fee mismatch","Ja configurei a minha entrega é grátis, e no site aparece grátis porem quando o cliente pergunta no WhatsApp diz que a taxa é 5,00"],
+    ["generic pricing","O iMenu é grátis?"],
+    ["ordinary support","Preciso de ajuda com meu cardápio"],
+])("routes %s to AI and preserves PostgreSQL microseconds when classifying its reply", async (_case, body) => {
     const inboundAt = "2026-11-10 17:45:01.576728+00";
     const conversation = {
         id: "conversation-followup", chat_id: "5511999999999@c.us",
@@ -336,11 +356,14 @@ test("preserves PostgreSQL microseconds when classifying a sent AI reply", async
     const { processSupportIncomingWhatsAppMessage } = await import("./supportWhatsApp");
     await processSupportIncomingWhatsAppMessage({
         sessionName: "imenu-support", chatId: conversation.chat_id,
-        body: "Preciso de ajuda com meu cardápio", hasMedia: false,
+        body, hasMedia: false,
         messageId, customerName: null, botEnabled: true,
     });
 
+    expect(generateSupportReply).toHaveBeenCalledTimes(1);
+    expect(generateSupportReply).toHaveBeenCalledWith(conversation.id);
     expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect(sendWahaText).toHaveBeenCalledWith("imenu-support", conversation.chat_id, "Qual parte do cardápio precisa de ajuda?");
     expect(classifySupportFollowup).toHaveBeenCalledWith(conversation.id);
     const stateRead = (query as jest.Mock).mock.calls.find(([sql]) =>
         String(sql).startsWith("SELECT mode, last_inbound_at"));

@@ -364,3 +364,33 @@ test("silent VPS recovery uses the diagnostic trigger without phone delivery", a
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"), expect.arrayContaining(["vps-monitor", "none"]));
     expect(global.fetch).not.toHaveBeenCalled();
 });
+
+
+test.each([
+    ["waha", "A sessão está indisponível", true],
+    ["waha_webhooks", "Webhook indisponível", true],
+    ["waha-webhook-delivery", "Webhook indisponível", true],
+    ["vps-monitor", "TRIGGER ALARM\nhost:container:imenu-kinghost-waha (1)", true],
+    ["vps-monitor", "TRIGGER ALARM\noperation:wa_webhooks_failed (4)", true],
+    ["vps-monitor", "TRIGGER ALARM\nhost:container:supabase-db (1)", false],
+    ["vps-monitor", "TRIGGER ALARM\nhost:container:imenu-kinghost-waha (1)\nhost:container:supabase-db (1)", false],
+    ["waha-update", "Atualização falhou", false],
+])("WAHA maintenance only suppresses its own alarms (%s)", async (source, message, suppressed) => {
+    jest.spyOn(fs, "readFileSync").mockImplementation((path, options) =>
+        path === ".next/cache/waha-maintenance-started" ? String(Math.floor(Date.now()/1000) - 10) :
+        path === ".imenu-deployment-environment" ? "production\n" : readFileSync(path, options));
+    const result = await recordDevAlert({source, title:"ALARM TRIGGER · Failed", message, trigger:"alarm", severity:"critical"});
+    expect(result.maintenanceSuppressed === true).toBe(suppressed);
+    expect(global.fetch).toHaveBeenCalledTimes(suppressed ? 0 : 1);
+    if (suppressed) expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("'none'"),
+        expect.arrayContaining([source, expect.stringContaining("Manutenção WAHA"), message, expect.stringMatching(/^waha-maintenance:/)]));
+});
+
+test("expired maintenance cannot prevent a WAHA alarm", async () => {
+    jest.spyOn(fs, "readFileSync").mockImplementation((path, options) =>
+        path === ".next/cache/waha-maintenance-started" ? String(Math.floor(Date.now()/1000) - 3600) :
+        path === ".imenu-deployment-environment" ? "production\n" : readFileSync(path, options));
+    await recordDevAlert({source:"waha", title:"Failed", message:"safe", trigger:"alarm", severity:"critical", incidentKey:"waha:api"});
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"), expect.arrayContaining(["waha:api","alarm"]));
+});

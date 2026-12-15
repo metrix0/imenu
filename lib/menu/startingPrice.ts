@@ -15,7 +15,7 @@ export type MenuStartingPrice = { id: string; minimumCents?: number; variable: b
 export function calculateMenuStartingPrices(groups: MandatoryPriceGroup[]): MenuStartingPrice[] {
     const byItem = new Map<string, MandatoryPriceGroup[]>();
     for (const group of groups) {
-        if (group.min_select <= 0) continue;
+        if (group.min_select <= 0 || !group.prices.length) continue;
         const existing = byItem.get(group.id) ?? [];
         existing.push(group);
         byItem.set(group.id, existing);

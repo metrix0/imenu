@@ -199,10 +199,14 @@ export type LoyaltyProgram = {
     restaurant_id: string;
     goal_count: number;
     active: boolean;
+    closing?: boolean;
+    has_pending?: boolean;
     min_order_value_cents: number;
     reward_item_id: string | null;
     reward_subitem_ids: string[];
     additional_rewards?: LoyaltyRewardSelection[];
+    completion_expiry_days?: number | null;
+    reward_expiry_days?: number | null;
     created_at?: string;
     updated_at?: string;
 };
@@ -221,10 +225,13 @@ export type LoyaltyReward = {
 
 export type LoyaltyOffer = {
     active: boolean;
+    closing?: boolean;
     goal_count: number;
     min_order_value_cents: number;
     rewards: LoyaltyReward[];
     reward_unavailable: boolean;
+    completion_expiry_days?: number | null;
+    reward_expiry_days?: number | null;
 };
 
 export type LoyaltyBalance = {
@@ -234,5 +241,6 @@ export type LoyaltyBalance = {
     current_count: number;
     total_lifetime_count: number;
     last_order_at: string | null;
+    expires_at?: string | null;
 };
 

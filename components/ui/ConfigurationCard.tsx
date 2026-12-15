@@ -21,7 +21,9 @@ type Props = {
     titleBadge?: ReactNode;
     plus?: boolean;
     configured?: boolean;
+    configurationStatusLabel?: string;
     checked?: boolean;
+    toggleState?: "mixed";
     onChange?: (checked: boolean) => void;
     disabled?: boolean;
     ariaLabel?: string;
@@ -37,7 +39,7 @@ type Props = {
 
 // Shared configuration header, using the Modo Vitrine typography for features.
 export default function ConfigurationCard({
-    title, titleSize = "default", mobileTitle, description, icon, iconAlign = "start", contentClassName = "", titleBadge, plus, configured, checked, onChange,
+    title, titleSize = "default", mobileTitle, description, icon, iconAlign = "start", contentClassName = "", titleBadge, plus, configured, configurationStatusLabel, checked, toggleState, onChange,
     disabled, ariaLabel, toggleTooltip, collapse, children, inlineContent, footer, className = "", embedded = false, compact = false,
 }: Props) {
     const id = useId();
@@ -60,7 +62,7 @@ export default function ConfigurationCard({
         </span>
     </>;
     const toggle = checked !== undefined && onChange ? (
-        <Switch checked={collapse && checked && configured === false ? "mixed" : checked} disabled={disabled} aria-label={ariaLabel ?? title}
+        <Switch checked={toggleState ?? (collapse && checked && configured === false ? "mixed" : checked)} disabled={disabled} aria-label={ariaLabel ?? title}
             aria-describedby={description ? descriptionId : undefined}
             onClick={() => {
                 onChange(!checked);
@@ -82,7 +84,7 @@ export default function ConfigurationCard({
                         <span className={showConfigurationStatus ? "" : "invisible"} aria-hidden={!showConfigurationStatus}>
                             <span className="grid justify-items-start">
                                 <Badge aria-hidden="true" variant="warning" className="invisible col-start-1 row-start-1">Não configurado</Badge>
-                                <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Ativo" : "Não configurado"}</Badge>
+                                <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configurationStatusLabel ?? (configured ? "Ativo" : "Não configurado")}</Badge>
                             </span>
                         </span>
                     </div>}
@@ -105,9 +107,9 @@ export default function ConfigurationCard({
                             {reserveConfigurationStatus ? (
                                 <span className="grid justify-items-end">
                                     <Badge aria-hidden="true" variant="warning" className="invisible col-start-1 row-start-1 sm:hidden">Não configurado</Badge>
-                                    <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configured ? "Ativo" : "Não configurado"}</Badge>
+                                    <Badge variant={configured ? "success" : "warning"} className="col-start-1 row-start-1">{configurationStatusLabel ?? (configured ? "Ativo" : "Não configurado")}</Badge>
                                 </span>
-                            ) : <Badge variant={configured ? "success" : "warning"}>{configured ? "Ativo" : "Não configurado"}</Badge>}
+                            ) : <Badge variant={configured ? "success" : "warning"}>{configurationStatusLabel ?? (configured ? "Ativo" : "Não configurado")}</Badge>}
                         </span>
                     )}
                 </div>

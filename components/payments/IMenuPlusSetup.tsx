@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
     ArrowLeft, ArrowRight, CalendarClock, PackageCheck, TriangleAlert,
-    ShoppingCart, TrendingUp, UserRoundCheck,
+    Star, ShoppingCart, TrendingUp, UserRoundCheck,
 } from "lucide-react";
 
 import { SupportWhatsappBadge } from "@/components/common/SupportButton";
@@ -39,6 +39,7 @@ const SETTINGS = [
     { key: "habit", title: AUTOMATION_LABELS.habit, description: "Lembre o cliente de pedir no horário em que ele costuma comprar.", icon: CalendarClock, step: 1 },
     { key: "reactivation", title: AUTOMATION_LABELS.reactivation, description: "Convide clientes que estão há um tempo sem pedir a voltar.", icon: UserRoundCheck, step: 1 },
     { key: "cart", title: AUTOMATION_LABELS.cart, description: "Incentive clientes a finalizar pedidos deixados no carrinho.", icon: ShoppingCart, step: 1 },
+    { key: "loyalty", title: AUTOMATION_LABELS.loyalty, description: "Avise clientes antes de selos ou recompensas expirarem.", icon: Star, step: 1 },
     { key: "aiEnabled", title: IA_PLUS_WHATSAPP_ORDERING.title, description: IA_PLUS_WHATSAPP_ORDERING.description, icon: IA_PLUS_WHATSAPP_ORDERING.icon, step: 2 },
     { key: "orderNotificationsEnabled", title: "Atualizações de pedidos", description: "Avise quando o pedido estiver pronto ou sair para entrega.", icon: PackageCheck, step: 2 },
     { key: "upsell", title: "Upsell Automático", description: "Sugira itens complementares no carrinho.", icon: TrendingUp, step: 3 },
@@ -93,13 +94,14 @@ async function loadSetup(id: string): Promise<Setup> {
             bannerUrl: restaurant.data.banner_url ? supabase.storage.from("menu-banners").getPublicUrl(restaurant.data.banner_url).data.publicUrl : null,
         },
         marketingReview: unconfigured.length ? {
-            choices: { habit: suggested("habit"), reactivation: suggested("reactivation"), cart: suggested("cart") },
+            choices: { habit: suggested("habit"), reactivation: suggested("reactivation"), cart: suggested("cart"), loyalty: suggested("loyalty") },
             unconfigured,
         } : null,
         values: {
             habit: marketing.settings.habit.enabled,
             reactivation: marketing.settings.reactivation.enabled,
             cart: marketing.settings.cart.enabled,
+            loyalty: marketing.settings.loyalty.enabled,
             aiEnabled: whatsapp.aiEnabled,
             orderNotificationsEnabled: whatsapp.orderNotificationsEnabled,
             upsell: upsell.data?.enabled === true,

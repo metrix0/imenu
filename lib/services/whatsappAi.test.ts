@@ -1,24 +1,27 @@
 import OpenAI from "openai";
 import { query } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
-import { getWahaRecentTextHistory, startWahaTyping } from "@/lib/services/wahaClient";
+import { getWahaRecentTextHistory, startWahaTyping, getWahaMessageMedia } from "@/lib/services/wahaClient";
 import { getWhatsAppAiReply } from "./whatsappAi";
 
 jest.mock("openai", () => ({ __esModule: true, default: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
-jest.mock("@/lib/services/wahaClient", () => ({ getWahaRecentTextHistory: jest.fn(), startWahaTyping: jest.fn() }));
+jest.mock("@/lib/services/wahaClient", () => ({ getWahaRecentTextHistory: jest.fn(), startWahaTyping: jest.fn(), getWahaMessageMedia: jest.fn() }));
 const input = {
     restaurantId: "restaurant", sessionName: "session", chatId: "chat", messageId: "message",
     body: "Vocês têm pizza?", variables: { NOME_DO_RESTAURANTE: "Loja" },
     restaurantHours: { availability_json: null, is_closed: null, manual_open_until: null, preorder_only: false },
 };
 const create = jest.fn();
+const requestInstructions = (request: any): string => request.instructions ?? request.input[0].content.map((part: { text: string }) => part.text).join("");
+const requestHistory = (request: any) => request.input.filter((message: { role?: string }) => message.role !== "developer");
 let counts: { chat_count: number; restaurant_count: number };
 const call = (name: string, args = {}) => ({ output_text: "", output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: "call" }] });
 beforeEach(() => {
     jest.clearAllMocks();
     process.env.OPENAI_API_KEY = "test-key";
+    process.env.OPENAI_WHATSAPP_BOT_MODEL = "gpt-6-luna";
     counts = { chat_count: 0, restaurant_count: 0 };
     (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(true);
     (OpenAI as unknown as jest.Mock).mockImplementation(() => ({ responses: { create } }));
@@ -38,7 +41,7 @@ test("sends explicit closed-day status and next opening to the AI in local time"
             availability_json: { 2: [], 3: [{ open: "14:00", close: "20:00" }] },
         },
     });
-    const instructions: string = create.mock.calls[0][0].instructions;
+    const instructions: string = requestInstructions(create.mock.calls[0][0]);
     const status = JSON.parse(instructions.split("Status de funcionamento calculado: ")[1]);
     expect(status).toMatchObject({
         dia: "terça-feira", hora_local: "14:56", aberto_agora: false, atende_hoje: false,
@@ -46,6 +49,41 @@ test("sends explicit closed-day status and next opening to the AI in local time"
         proxima_abertura: { dia: "quarta-feira", data: "2026-11-18", hora: "14:00" },
     });
     expect(create).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+    { time: "2026-12-15T00:26:40Z", future: false, expected: null },
+    { time: "2026-12-15T00:26:40Z", future: true, expected: { data: "2026-12-15", hora: "14:00" } },
+    { time: "2026-12-15T14:09:00Z", future: false, expected: { data: "2026-12-15", hora: "14:00" } },
+])("provides real scheduling availability before collecting a closed-store order: %j", async ({ time, future, expected }) => {
+    jest.useFakeTimers().setSystemTime(new Date(time));
+    await getWhatsAppAiReply({
+        ...input, body: "Olá, desejo fazer meu pedido",
+        restaurantHours: { ...input.restaurantHours, allow_future_order_scheduling: future,
+            availability_json: { 1: [{ open: "14:00", close: "17:30" }], 2: [{ open: "14:00", close: "17:30" }] } },
+    });
+    const instructions: string = requestInstructions(create.mock.calls[0][0]);
+    expect(instructions).toContain("antes de pedir ou registrar qualquer dado do pedido");
+    expect(instructions).toContain("informe com naturalidade que a loja está fechada");
+    expect(instructions).toContain("sem coletar dados, mencionar agendamento");
+    expect(instructions).toContain("Não chame ferramentas nem encaminhe ao atendente só por estar fechada");
+    expect(instructions).toContain("só prossiga após o cliente aceitar expressamente");
+    expect(JSON.parse(instructions.split("Status de funcionamento calculado: ")[1])).toMatchObject({
+        aberto_agora: false, agendamento_em_outros_dias: future, proximo_horario_agendavel: expected,
+    });
+});
+
+test("uses preorder availability and minimum advance instead of ordinary opening hours", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-15T17:00:00Z"));
+    await getWhatsAppAiReply({ ...input, restaurantHours: {
+        ...input.restaurantHours, preorder_only: true, preorder_min_days: 2,
+        availability_json: { 2: [{ open: "14:00", close: "17:30" }] },
+        preorder_availability_json: { 3: [{ open: "10:00", close: "11:00" }], 4: [{ open: "12:00", close: "13:00" }] },
+    } });
+    const instructions: string = requestInstructions(create.mock.calls[0][0]);
+    expect(JSON.parse(instructions.split("Status de funcionamento calculado: ")[1])).toMatchObject({
+        somente_encomendas: true, agendamento_em_outros_dias: true, proximo_horario_agendavel: { data: "2026-12-17", hora: "12:00" },
+    });
 });
 
 test.each([
@@ -60,7 +98,7 @@ test.each([
             availability_json: open ? { 2: [] } : { 2: [{ open: "14:00", close: "20:00" }] },
         },
     });
-    const instructions: string = create.mock.calls[0][0].instructions;
+    const instructions: string = requestInstructions(create.mock.calls[0][0]);
     const status = JSON.parse(instructions.split("Status de funcionamento calculado: ")[1]);
     expect(status).toMatchObject({ aberto_agora: open, atende_hoje: open, fechamento_manual_agora: !open });
 });
@@ -76,9 +114,29 @@ test.each([{ chat_count: 10, restaurant_count: 10 }, { chat_count: 0, restaurant
     expect(await getWhatsAppAiReply(input)).toBeNull();
     expect(create).not.toHaveBeenCalled();
 });
-test.each(["order_status", "handoff"])("returns the existing %s action without a second model call", async (flow) => {
-    create.mockResolvedValue(call(flow));
-    expect(await getWhatsAppAiReply(input)).toEqual({ flow });
+test("returns the existing order_status action without a second model call", async () => {
+    create.mockResolvedValue(call("order_status"));
+    expect(await getWhatsAppAiReply(input)).toEqual({ flow: "order_status" });
+    expect(create).toHaveBeenCalledTimes(1);
+});
+
+test("transfers a direct human request immediately", async () => {
+    create.mockResolvedValue(call("handoff", { consent: "explicit_request" }));
+    expect(await getWhatsAppAiReply({ ...input, body: "Quero falar com atendente" })).toEqual({ flow: "handoff" });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(requestInstructions(create.mock.calls[0][0])).toContain("Gostaria de falar com um atendente?");
+});
+
+test("transfers after accepting the most recent bot offer", async () => {
+    (getWahaRecentTextHistory as jest.Mock).mockResolvedValue([{ id: "offer", fromMe: true, body: "Gostaria de falar com um atendente?", timestamp: Date.now() / 1000 - 5 }]);
+    create.mockResolvedValue(call("handoff", { consent: "accepted_offer" }));
+    expect(await getWhatsAppAiReply({ ...input, body: "Sim" })).toEqual({ flow: "handoff" });
+    expect(create).toHaveBeenCalledTimes(1);
+});
+
+test.each([{}, { consent: "accepted_offer" }])("does not transfer without a declared direct request or prior offer: %j", async args => {
+    create.mockResolvedValue(call("handoff", args));
+    expect(await getWhatsAppAiReply({ ...input, body: "Não consegui resolver" })).toEqual({ text: "Gostaria de falar com um atendente?" });
     expect(create).toHaveBeenCalledTimes(1);
 });
 test("retrieves only scoped, available menu data and limits its size", async () => {
@@ -103,10 +161,10 @@ test("bounds history, input, output and search rounds", async () => {
     ]);
     await getWhatsAppAiReply({ ...input, body: "q".repeat(5000) });
     const request = create.mock.calls[0][0];
-    expect(request.input).toHaveLength(3);
-    expect(request.input[0].content).toContain("Histórico anterior");
-    expect(request.input[1].content).toContain("x".repeat(800));
-    expect(request.input[2].content).toHaveLength(2000);
+    expect(requestHistory(request)).toHaveLength(3);
+    expect(requestHistory(request)[0].content).toContain("Histórico anterior");
+    expect(requestHistory(request)[1].content).toContain("x".repeat(800));
+    expect(requestHistory(request)[2].content).toHaveLength(2000);
     expect(request).toMatchObject({ max_output_tokens: 400, store: false, parallel_tool_calls: false });
     expect(create.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
     expect(OpenAI).toHaveBeenCalledWith(expect.objectContaining({ maxRetries: 0 }));
@@ -160,8 +218,8 @@ test("reviews 10 exchanged messages in two minutes and stops an automated loop s
     create.mockResolvedValue({ output_text: "NO_REPLY", output: [] });
     expect(await getWhatsAppAiReply(input)).toEqual({ skipReply: true });
     expect(getWahaRecentTextHistory).toHaveBeenCalledWith("session", "chat", "message", 30, 3000, true);
-    expect(create.mock.calls[0][0].instructions).toContain("10 mensagens trocadas em 2 minutos");
-    expect(create.mock.calls[0][0].input).toHaveLength(10);
+    expect(requestInstructions(create.mock.calls[0][0])).toContain("10 mensagens trocadas em 2 minutos");
+    expect(requestHistory(create.mock.calls[0][0])).toHaveLength(10);
     expect(create).toHaveBeenCalledTimes(1);
 });
 
@@ -174,8 +232,8 @@ test("a legitimate customer question still gets an answer during high activity",
 test("ordinary activity keeps the shared history window and does not trigger loop review", async () => {
     (getWahaRecentTextHistory as jest.Mock).mockResolvedValue(exchangedMessages(8));
     await getWhatsAppAiReply(input);
-    expect(create.mock.calls[0][0].instructions).not.toContain("Verificação de possível loop");
-    expect(create.mock.calls[0][0].input).toHaveLength(9);
+    expect(requestInstructions(create.mock.calls[0][0])).not.toContain("Verificação de possível loop");
+    expect(requestHistory(create.mock.calls[0][0])).toHaveLength(9);
 });
 
 test("allows silent out-of-scope classification even outside loop review", async () => {
@@ -216,6 +274,55 @@ test("prefers persisted sender roles and merges WAHA without duplicate messages"
     (getWahaRecentTextHistory as jest.Mock).mockResolvedValue([{ id: "persisted", fromMe: true, timestamp, body: "Já falei com o fornecedor" }]);
     await getWhatsAppAiReply(input);
     const request = create.mock.calls[0][0];
-    expect(request.input).toHaveLength(2);
-    expect(request.input[0].content).toContain("[Mensagem anterior do atendente humano]");
+    expect(requestHistory(request)).toHaveLength(2);
+    expect(requestHistory(request)[0].content).toContain("[Mensagem anterior do atendente humano]");
+});
+
+
+test("restaurant inherits the support conversational policy", async () => {
+    const { WHATSAPP_AI_RULES } = await import("./whatsappAiInstructions");
+    await getWhatsAppAiReply(input);
+    const instructions = requestInstructions(create.mock.calls[0][0]);
+    expect(instructions).toContain(WHATSAPP_AI_RULES.natural);
+    expect(instructions).toContain(WHATSAPP_AI_RULES.noJargon);
+    expect(instructions).toContain(WHATSAPP_AI_RULES.uncertainty);
+});
+
+
+test("restaurant uses the same explicit prompt cache as support", async () => {
+    await getWhatsAppAiReply(input);
+    const request = create.mock.calls[0][0];
+    expect(request.prompt_cache_options).toEqual({ mode: "explicit" });
+    expect(request.input[0].content[0].prompt_cache_breakpoint).toEqual({ mode: "explicit" });
+    expect(requestHistory(request)).toHaveLength(1);
+});
+test("recovers an incomplete model answer before executing any partial call", async () => {
+    create.mockResolvedValueOnce({ status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, output: call("search_menu", { query: "pizza" }).output })
+        .mockResolvedValueOnce({ status: "completed", output_text: "Temos pizza!", output: [] });
+    await expect(getWhatsAppAiReply(input)).resolves.toEqual({ text: "Temos pizza!" });
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[1][0].max_output_tokens).toBe(2200);
+    expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("FROM items"))).toBe(false);
+});
+
+
+test("directly sends a current image with its caption and saves a summary separately from the original message", async () => {
+    (getWahaMessageMedia as jest.Mock).mockResolvedValueOnce({ data: Buffer.from("image"), mimetype: "image/jpeg", filename: "image.jpg" });
+    create.mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify({ reply: "Esse é o item?", imageSummaries: ["Foto de um item."] }) });
+    await expect(getWhatsAppAiReply({ ...input, hasMedia: true, body: "Tem esse?" })).resolves.toEqual({ text: "Esse é o item?" });
+    const message = requestHistory(create.mock.calls[0][0]).at(-1);
+    expect(message.content[0].text).toContain("Tem esse?");
+    expect(message.content[1]).toMatchObject({ type: "input_image", image_url: "data:image/jpeg;base64,aW1hZ2U=" });
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("SET ai_context=$4"), ["restaurant", "chat", "message", "[Imagem]\nLegenda: Tem esse?\nAnálise: Foto de um item."]);
+});
+
+
+test("does not expose information tools whose answers are already in the official context", async () => {
+    await getWhatsAppAiReply({ ...input, variables: { ...input.variables, LINK_DO_CARDAPIO: "https://imenuapp.com.br/loja", INFORMACOES_DE_ENTREGA: "Grátis", FORMAS_DE_PAGAMENTO: "Pix" } });
+    const tools = create.mock.calls[0][0].tools.map((tool: { name: string }) => tool.name);
+    expect(tools).not.toContain("menu_link");
+    expect(tools).not.toContain("delivery");
+    expect(tools).not.toContain("payment");
+    expect(tools).toContain("handoff");
+    expect(tools).toContain("search_menu");
 });

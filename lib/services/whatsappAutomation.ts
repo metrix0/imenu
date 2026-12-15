@@ -1,3 +1,4 @@
+import { isHumanHandoffActive } from "@/lib/services/whatsappHandoff";
 import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow, WHATSAPP_HISTORY_LIMIT } from "@/lib/services/whatsappConversationEngine";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { isAutomatedWhatsAppText, isAutomatedRestaurantWhatsAppText } from "@/lib/services/whatsappLoopProtection";
@@ -6,6 +7,7 @@ import { getCrmReply } from "@/lib/services/crmAutomations";
 import { query, withAdvisoryLock, withTransaction } from "@/lib/database/sql";
 import { sendOwnerPush } from "@/lib/push/server";
 import {
+    buildDeliveryDetails,
     buildRestaurantTemplateVariables,
     DEFAULT_WHATSAPP_MESSAGE_TEMPLATES,
     getRestaurantTemplateData,
@@ -168,10 +170,7 @@ function getConversationTimestamp(value: string | null | undefined): number | nu
 }
 
 function isConversationWithOwner(conversation: ConversationRow | null): boolean {
-    if (!conversation || conversation.mode !== "human") return false;
-    if (!conversation.human_until) return true;
-    const humanUntil = new Date(conversation.human_until).getTime();
-    return Number.isFinite(humanUntil) && humanUntil > Date.now();
+    return isHumanHandoffActive(conversation);
 }
 
 function hasSessionExpired(conversation: ConversationRow | null): boolean {
@@ -464,7 +463,7 @@ async function claimOutboundMessage({
              WHERE dedupe_key NOT LIKE 'order:%'
                AND dedupe_key NOT LIKE 'support:%'
                AND created_at < NOW() - INTERVAL '48 hours'
-               AND (automation_type IS NULL OR automation_type NOT IN ('cart','habit','reactivation'))`
+               AND (automation_type IS NULL OR automation_type NOT IN ('cart','habit','reactivation','loyalty'))`
         ).catch((error) =>
             console.warn("[WHATSAPP_AUTOMATION] Outbound cleanup failed:", error)
         );
@@ -1043,8 +1042,9 @@ async function respondToBotMessage({
         if (replyGuard && !(await replyGuard())) return;
         const aiReply = await getAiReply({
             restaurantId, sessionName, chatId, messageId,
-            body: hasMedia && !normalize(body) ? "[Mídia enviada, conteúdo não analisado]" : body,
-            variables, restaurantHours: restaurant, phone, templates, isLatest: replyGuard,
+            body, hasMedia,
+            variables: { ...variables, INFORMACOES_DE_ENTREGA: buildDeliveryDetails(restaurant, Infinity) },
+            restaurantHours: restaurant, phone, templates, isLatest: replyGuard,
         });
         if (!aiReply || aiReply.skipReply) return;
         if (!(await canBotRespond(restaurantId, chatId))) return;

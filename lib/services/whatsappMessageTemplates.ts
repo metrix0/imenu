@@ -2,6 +2,7 @@ import { CARD_AT_DELIVERY_LABELS, normalizeAllowedPaymentMethods } from "@/lib/p
 import { query } from "@/lib/database/sql";
 import { parseNeighborhoodDeliveryRules, type DeliveryFeeMode } from "@/lib/delivery/neighborhood";
 import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
+import { getOrderScheduleOptions } from "@/lib/menu/orderAvailability";
 
 export const WHATSAPP_TEMPLATE_KEYS = [
     "welcome",
@@ -89,10 +90,14 @@ type RestaurantTemplateData = {
     is_closed: string | null;
     manual_open_until: string | null;
     preorder_only: boolean | null;
+    allow_future_order_scheduling?: boolean | null;
+    preorder_availability_json?: unknown;
+    preorder_min_days?: number | null;
 };
 
 export type RestaurantOpeningData = Pick<RestaurantTemplateData,
-    "availability_json" | "is_closed" | "manual_open_until" | "preorder_only">;
+    "availability_json" | "is_closed" | "manual_open_until" | "preorder_only" |
+    "allow_future_order_scheduling" | "preorder_availability_json" | "preorder_min_days">;
 
 type DeliveryRule = {
     radius_km: number;
@@ -150,7 +155,7 @@ function parseDeliveryRules(value: unknown): DeliveryRule[] {
         .sort((first, second) => first.radius_km - second.radius_km);
 }
 
-function buildDeliveryDetails(restaurant: RestaurantTemplateData): string {
+export function buildDeliveryDetails(restaurant: RestaurantTemplateData, limit = 8): string {
     const lines: string[] = [];
     const neighborhoodMode = restaurant.delivery_fee_mode === "neighborhood";
     const neighborhoods = neighborhoodMode
@@ -159,19 +164,19 @@ function buildDeliveryDetails(restaurant: RestaurantTemplateData): string {
     const rules = neighborhoodMode ? [] : parseDeliveryRules(restaurant.delivery_fee_json);
 
     if (neighborhoodMode) {
-        for (const rule of neighborhoods.slice(0, 8)) {
+        for (const rule of neighborhoods.slice(0, limit)) {
             const location = [rule.neighborhood, rule.city, rule.state].filter(Boolean).join(", ");
             lines.push(
                 `• ${location}: ${formatCurrency(rule.fee_cents)} · cerca de ${rule.time_minutes} min`
             );
         }
-        if (neighborhoods.length > 8) {
+        if (neighborhoods.length > limit) {
             lines.push("• Consulte os demais bairros atendidos no cardápio.");
         } else if (!neighborhoods.length) {
             lines.push("• Nenhum bairro de entrega cadastrado.");
         }
     } else if (rules.length) {
-        for (const rule of rules.slice(0, 8)) {
+        for (const rule of rules.slice(0, limit)) {
             const fee =
                 rule.fee_cents === null
                     ? "taxa calculada no pedido"
@@ -234,6 +239,21 @@ function formatOpeningHours(value: unknown): string {
         return slots.length ? [label + ": " + slots.map(({ open, close }) => open + "–" + close).join(" e ")] : [];
     });
     return days.length ? days.join("; ") : "Consulte os horários no cardápio.";
+}
+
+export function getWhatsAppNextScheduledOrder(restaurant: RestaurantOpeningData, opening: ReturnType<typeof buildWhatsAppOpeningContext>, now: Date) {
+    const preorder = restaurant.preorder_only === true;
+    const availability = (preorder ? restaurant.preorder_availability_json : restaurant.availability_json) as Parameters<typeof getOrderScheduleOptions>[0];
+    const firstDay = preorder ? Math.max(0, Math.ceil(Number(restaurant.preorder_min_days) || 0)) : 0;
+    const lastDay = preorder || restaurant.allow_future_order_scheduling ? 59 : 0;
+    for (let offset = firstDay; offset <= lastDay; offset++) {
+        const date = new Date(Date.parse(opening.data) + offset * 86_400_000).toISOString().slice(0, 10);
+        const next = getOrderScheduleOptions(availability, date, now, offset === 0 && opening.fechamento_manual_agora)
+            .filter(option => Date.parse(option.value) > now.getTime())
+            .sort((a, b) => a.value.localeCompare(b.value))[0];
+        if (next) return { data: date, hora: next.label };
+    }
+    return null;
 }
 
 export function buildWhatsAppOpeningContext(restaurant: RestaurantOpeningData, now = new Date()) {
@@ -395,7 +415,7 @@ export async function getRestaurantTemplateData(
                 availability_json,
                 to_char(is_closed, 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS is_closed,
                 to_char(manual_open_until AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS manual_open_until,
-                preorder_only
+                preorder_only, allow_future_order_scheduling, preorder_availability_json, preorder_min_days
             FROM restaurants
             WHERE id = $1
             LIMIT 1

@@ -1,3 +1,5 @@
+import { isHumanHandoffActive } from "@/lib/services/whatsappHandoff";
+import { retryWhatsAppAiOperation } from "@/lib/services/whatsappAiRuntime";
 import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow } from "@/lib/services/whatsappConversationEngine";
 import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { isSupportContactExcluded, SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
@@ -63,7 +65,6 @@ function normalize(value: unknown): string {
         .trim();
 }
 
-const SUPPORT_AI_RETRY_DELAYS_MS = [500, 1_500] as const;
 const SUPPORT_BULK_SILENCE_SECONDS = 20;
 
 function getSupportScopedValue(sessionName: string, value: string): string {
@@ -74,72 +75,14 @@ function getSupportScopedValue(sessionName: string, value: string): string {
 
 const KNOWN_INFRASTRUCTURE_QUOTA_MESSAGE =
     "Esse erro é uma indisponibilidade técnica do iMenu por limite do serviço. Não é problema da sua senha ou cadastro; o iMenu precisa restabelecê-lo.";
-const GENERIC_FREE_MESSAGE = "O cardápio digital do iMenu é totalmente gratuito, sem mensalidade, sem taxas por pedido e sem limite de pedidos.";
 const QR_CODE_MESA_MESSAGE =
     "O iMenu QR Code Mesa e o Painel Garçom são gratuitos e sem limites. Ative em https://imenuapp.com.br/painel/mesas";
 
-function isRetryableSupportAiError(error: unknown): boolean {
-    const value = error as {
-        status?: unknown;
-        code?: unknown;
-        name?: unknown;
-    };
-
-    const status =
-        typeof value?.status === "number" ? value.status : null;
-    if (
-        status === 408 ||
-        status === 424 ||
-        status === 429 ||
-        (status !== null && status >= 500)
-    ) {
-        return true;
-    }
-
-    const code =
-        typeof value?.code === "string" ? value.code.toUpperCase() : "";
-    if (
-        [
-            "ECONNRESET",
-            "ECONNREFUSED",
-            "ETIMEDOUT",
-            "EAI_AGAIN",
-            "ENOTFOUND",
-            "UND_ERR_CONNECT_TIMEOUT",
-            "UND_ERR_SOCKET",
-            "SUPPORT_AI_MAX_OUTPUT_TOKENS",
-        ].includes(code)
-    ) {
-        return true;
-    }
-
-    const name =
-        typeof value?.name === "string" ? value.name.toLowerCase() : "";
-    return (
-        name.includes("connectionerror") ||
-        name.includes("connectiontimeouterror") ||
-        name === "timeouterror" ||
-        name === "aborterror"
-    );
-}
-
 async function generateSupportReplyWithRetry(conversationId: string, options?: SupportReplyOptions) {
-    for (let attempt = 0; ; attempt += 1) {
-        try {
-            return await (options ? generateSupportReply(conversationId, options) : generateSupportReply(conversationId));
-        } catch (error) {
-            const delayMs = SUPPORT_AI_RETRY_DELAYS_MS[attempt];
-            if (delayMs === undefined || !isRetryableSupportAiError(error)) {
-                throw error;
-            }
-
-            console.warn(
-                `[SUPPORT_WHATSAPP] AI reply transient failure; retrying ${attempt + 1}/${SUPPORT_AI_RETRY_DELAYS_MS.length}:`,
-                error
-            );
-            await new Promise((resolve) => setTimeout(resolve, delayMs));
-        }
-    }
+    return retryWhatsAppAiOperation(
+        () => options ? generateSupportReply(conversationId, options) : generateSupportReply(conversationId),
+        (attempt, total, error) => console.warn(`[SUPPORT_WHATSAPP] AI reply transient failure; retrying ${attempt}/${total}:`, error)
+    );
 }
 
 export async function releaseExpiredSupportHandoffs(
@@ -631,82 +574,6 @@ function isQrCodeMesaQuestion(body: string): boolean {
     ].some((term) => value.includes(term));
 }
 
-function isGenericPricingQuestion(body: string): boolean {
-    const value = normalize(body);
-    if (
-        [
-            "pix",
-            "qr code",
-            "mesa",
-            "repasse",
-            "pagamento",
-            "venda",
-            "vendas",
-            "receber",
-            "recebi",
-            "retiveram",
-            "reteve",
-            "desconto",
-            "descontaram",
-            "valor total",
-        ].some((term) => value.includes(term))
-    ) {
-        return false;
-    }
-
-    if (
-        ["gratuito", "gratis", "tem plano", "planos", "mensalidade"].some(
-            (term) => value.includes(term)
-        )
-    ) {
-        return true;
-    }
-
-    const mentionsImenu =
-        value.includes("imenu") ||
-        value.includes("esse app") ||
-        value.includes("o app") ||
-        value.includes("aplicativo");
-
-    return (
-        mentionsImenu &&
-        [
-            "quanto custa",
-            "qual o preco",
-            "qual preco",
-            "tem custo",
-            "tem taxa",
-            "cobra taxa",
-            "custa quanto",
-            "e pago",
-            "precisa pagar",
-        ].some((term) => value.includes(term))
-    );
-}
-
-async function hasRecentSpecificPricingContext(
-    conversationId: string
-): Promise<boolean> {
-    const result = await query<{ body: string }>(
-        "SELECT body FROM support_messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT 8",
-        [conversationId]
-    );
-    const context = normalize(result.rows.map((row) => row.body).join(" "));
-
-    return [
-        "pix",
-        "repasse",
-        "pagamento online",
-        "taxa de processamento",
-        "mercado pago",
-        "retiveram",
-        "reteve",
-        "descontado",
-        "descontaram",
-        "valor total da venda",
-    ].some((term) => context.includes(term));
-}
-
 function isInitialHelpGreeting(body: string): boolean {
     return normalize(body) === "ola preciso de ajuda com o imenu";
 }
@@ -899,8 +766,11 @@ export async function sendTrackedSupportText(input: {
             [messageId]
         );
         await query(
-            "UPDATE support_conversations SET last_outbound_at = NOW(), updated_at = NOW() WHERE id = $1",
-            [input.conversationId]
+            `UPDATE support_conversations
+             SET last_outbound_at = NOW(), updated_at = NOW(),
+                 last_human_reply_at = CASE WHEN mode = 'human' AND $2::boolean THEN NOW() ELSE last_human_reply_at END
+             WHERE id = $1`,
+            [input.conversationId, !input.model && (input.dedupeKey.startsWith("support:human:") || input.dedupeKey.startsWith("support:draft:"))]
         );
         return true;
     } catch (error) {
@@ -967,9 +837,6 @@ async function getSupportAutomaticReply(input: {
     }
     if (isKnownInfrastructureQuotaError(input.messageBody)) return {kind:"known-infrastructure",text:KNOWN_INFRASTRUCTURE_QUOTA_MESSAGE};
     if (isQrCodeMesaQuestion(input.intentBody)) return {kind:"qr-code-mesa",text:QR_CODE_MESA_MESSAGE};
-    if (isGenericPricingQuestion(input.intentBody) && !(await hasRecentSpecificPricingContext(input.conversationId))) {
-        return {kind:"free-pricing",text:GENERIC_FREE_MESSAGE};
-    }
     if (input.hasMedia && !input.originalBody && (input.mediaProcessingFailed || input.unsupportedMedia)) {
         return {kind:"media",text:input.unsupportedMedia
             ? "Consigo analisar imagens e áudios, mas ainda não esse tipo de arquivo. Pode explicar por texto?"
@@ -1084,7 +951,7 @@ export async function processSupportIncomingWhatsAppMessage(input: {
         catch (error) { console.warn("[SUPPORT_WHATSAPP] media_retention_failed:",error); }
     }
 
-    if (excluded || conversation.mode === "human" || !input.botEnabled) return;
+    if (excluded || isHumanHandoffActive(conversation) || !input.botEnabled) return;
 
     if (
         shouldIgnoreAutomatedSupportMessage({
@@ -1117,7 +984,7 @@ export async function processSupportIncomingWhatsAppMessage(input: {
             "SELECT mode, last_inbound_at::text AS last_inbound_at, handoff_prompted_at FROM support_conversations WHERE id = $1 LIMIT 1",
             [conversation.id]
         );
-        if (stateResult.rows[0]?.mode === "human") return;
+        if (isHumanHandoffActive(stateResult.rows[0])) return;
 
         if (
             !(await isLatestInboundMessage(

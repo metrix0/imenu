@@ -29,6 +29,7 @@ import { notifyOrderReady } from "@/lib/push/server";
 import { autoAcceptNewOrder, runAutomaticAcceptanceEffects } from "@/lib/services/autoAcceptOrders";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { fiscalCpf } from "@/lib/nfce/cpf";
+import { loyaltyCycleJoin, loyaltyCount, redeemManagedLoyalty, restoreLoyaltyReward } from "@/lib/services/loyaltyCycles";
 
 export const dynamic = "force-dynamic";
 
@@ -120,7 +121,7 @@ async function cancelUnpaidOnlineOrder(
                     customer_phone,
                     status,
                     payment_ref,
-                    loyalty_points_used
+                    loyalty_points_used, loyalty_reward_cycle_id
                 FROM orders
                 WHERE id = $1
                 FOR UPDATE
@@ -180,66 +181,7 @@ async function cancelUnpaidOnlineOrder(
             (cleanPhone.length === 10 ||
                 cleanPhone.length === 11)
         ) {
-            const phoneCandidates = [
-                cleanPhone,
-                `55${cleanPhone}`,
-            ];
-
-            const balanceResult =
-                await client.query(
-                    `
-                        SELECT customer_phone
-                        FROM loyalty_balances
-                        WHERE restaurant_id = $1
-                          AND customer_phone =
-                              ANY($2::text[])
-                        ORDER BY
-                            CASE
-                                WHEN customer_phone = $3
-                                    THEN 0
-                                ELSE 1
-                            END
-                        LIMIT 1
-                        FOR UPDATE
-                    `,
-                    [
-                        order.restaurant_id,
-                        phoneCandidates,
-                        cleanPhone,
-                    ]
-                );
-
-            const storedPhone =
-                balanceResult.rows[0]
-                    ?.customer_phone ||
-                cleanPhone;
-
-            await client.query(
-                `
-                    INSERT INTO loyalty_balances (
-                        restaurant_id,
-                        customer_phone,
-                        current_count,
-                        total_lifetime_count,
-                        last_order_at
-                    )
-                    VALUES ($1, $2, $3, 0, NOW())
-                    ON CONFLICT (
-                        restaurant_id,
-                        customer_phone
-                    )
-                    DO UPDATE SET
-                        current_count =
-                            loyalty_balances.current_count +
-                            EXCLUDED.current_count,
-                        last_order_at = NOW()
-                `,
-                [
-                    order.restaurant_id,
-                    storedPhone,
-                    pointsUsed,
-                ]
-            );
+            await restoreLoyaltyReward(client, order, cleanPhone, pointsUsed);
         }
 
         await client.query(
@@ -249,6 +191,7 @@ async function cancelUnpaidOnlineOrder(
                     status =
                         'canceled'::public.order_status,
                     loyalty_points_used = 0,
+                    loyalty_reward_cycle_id = NULL,
                     updated_at = NOW()
                 WHERE id = $1
             `,
@@ -979,6 +922,7 @@ export async function POST(request: Request) {
                         );
                     }
 
+                    let rewardCycleId: string | null = null;
                     if (rewardItems.length > 0) {
                         const phoneCandidates = [
                             cleanPhone,
@@ -988,21 +932,23 @@ export async function POST(request: Request) {
                         const balanceResult =
                             await client.query(
                                 `
-                                    SELECT customer_phone
-                                    FROM loyalty_balances
-                                    WHERE restaurant_id = $1
-                                      AND customer_phone =
-                                          ANY($2::text[])
-                                      AND current_count >= $3
+                                    SELECT b.id, b.customer_phone, b.current_count, b.expiry_managed
+                                    FROM loyalty_balances b
+                                    ${loyaltyCycleJoin}
+                                    WHERE b.restaurant_id = $1
+                                      AND b.customer_phone = ANY($2::text[])
+                                      AND (${loyaltyCount}) >= $3
+                                      AND EXISTS (SELECT 1 FROM loyalty_programs p
+                                          WHERE p.restaurant_id=b.restaurant_id AND p.active=true FOR SHARE)
                                     ORDER BY
                                         CASE
-                                            WHEN customer_phone =
+                                            WHEN b.customer_phone =
                                                 $4
                                                 THEN 0
                                             ELSE 1
                                         END
                                     LIMIT 1
-                                    FOR UPDATE
+                                    FOR UPDATE OF b
                                 `,
                                 [
                                     restaurantId,
@@ -1022,6 +968,11 @@ export async function POST(request: Request) {
                             );
                         }
 
+                        const balance = balanceResult.rows[0];
+                        if (balance.expiry_managed) {
+                            rewardCycleId = await redeemManagedLoyalty(client, balance, pointsToDeduct);
+                            if (!rewardCycleId) throw new OrderRequestError("Saldo de fidelidade insuficiente ou expirado para este prêmio.");
+                        } else {
                         const deductionResult =
                             await client.query(
                                 `
@@ -1047,6 +998,7 @@ export async function POST(request: Request) {
                             throw new OrderRequestError(
                                 "Saldo de fidelidade insuficiente para este prêmio."
                             );
+                        }
                         }
                     }
 
@@ -1137,6 +1089,7 @@ export async function POST(request: Request) {
 
                     const orderId =
                         orderResult.rows[0].id;
+                    if (rewardCycleId) await client.query("UPDATE orders SET loyalty_reward_cycle_id=$2 WHERE id=$1", [orderId, rewardCycleId]);
 
                     const crmAddress = isPickup || isCounterOrder || isTableOrder ? null : structuredAddress(body.customer_address_details);
                     if (recipientCpf && fiscalEnvironment) {

@@ -1,4 +1,5 @@
-import { propose, execute, apply } from "../actions";
+import { propose, execute, apply, reviewOperation } from "../actions";
+import { supportsIndividualReview } from "../types";
 import { query, withTransaction } from "@/lib/database/sql";
 import { metrics } from "../data";
 import { IaPlusRequired } from "../access";
@@ -436,4 +437,67 @@ test("menu appearance is scoped, reviewed before mutation and reversible", async
   await expect(execute(restaurant, id, true)).resolves.toMatchObject({ status: "undone" });
   expect(calls.filter(({ sql }) => sql.startsWith("UPDATE public.restaurants")).map(({ params }) => params))
     .toEqual([[restaurant, restaurant, true, "#2563eb"], [restaurant, restaurant, false, null]]);
+});
+
+const linkedDraft = () => ({
+  title: "Criar combo completo", reason: "Produto e escolhas juntos",
+  operations: [
+    { entity: "items", kind: "create", create_ref: "combo", values: { category_id: id, name: "Combo", price_cents: 2000 } },
+    { entity: "item_subcategories", kind: "create", create_ref: "bebida", parent_ref: "combo", values: { name: "Bebida", min_select: 0, max_select: 1 } },
+    { entity: "subitems", kind: "create", parent_ref: "bebida", values: { name: "Suco", price_cents: 0 } },
+  ],
+});
+
+test("linked product, group and option are resolved, approved and undone in dependency order", async () => {
+  const originalQuery = c.query.getMockImplementation()!;
+  const rows = new Map<string, any>([[`categories:${id}`, { id, restaurant_id: restaurant }]]);
+  const writes: string[] = [];
+  await c.query.withImplementation(async (sql, params = []) => {
+    const read = sql.match(/^SELECT t\.\* FROM public\.(\w+) t WHERE/);
+    if (read) {
+      const record = rows.get(`${read[1]}:${params[1]}`);
+      return { rows: record ? [structuredClone(record)] : [], rowCount: record ? 1 : 0 };
+    }
+    const insert = sql.match(/^INSERT INTO public\.(items|item_subcategories|subitems) \(([^)]+)\)/);
+    if (insert) {
+      const record = Object.fromEntries(insert[2].split(",").map((field, index) => [field.replace(/"/g, ""), params[index]]));
+      rows.set(`${insert[1]}:${record.id}`, record);
+      writes.push("create:" + insert[1]);
+      return { rows: [record] };
+    }
+    const del = sql.match(/^DELETE FROM public\.(items|item_subcategories|subitems) /);
+    if (del) {
+      rows.delete(`${del[1]}:${params[1]}`);
+      writes.push("delete:" + del[1]);
+      return { rows: [], rowCount: 1 };
+    }
+    return originalQuery(sql, params);
+  }, async () => {
+    const proposal = await propose(restaurant, id, id, linkedDraft());
+    expect(writes).toEqual([]);
+    expect(proposal.operations[1].values.item_id).toBe(proposal.operations[0].id);
+    expect(proposal.operations[2].values.item_subcategory_id).toBe(proposal.operations[1].id);
+    expect(proposal.operations[1].values.min_select).toBe(0);
+    expect(supportsIndividualReview(proposal)).toBe(false);
+    action = { ...action, ...proposal, status: "pending" };
+    await expect(reviewOperation(restaurant, id, "apply", 1)).rejects.toThrow("Alteração inválida");
+    action.status = "applying";
+    action = await execute(restaurant, id, false);
+    expect(action.status).toBe("applied");
+    expect(writes).toEqual(["create:items", "create:item_subcategories", "create:subitems"]);
+    action = await execute(restaurant, id, true);
+    expect(action.status).toBe("undone");
+    expect(writes.slice(3)).toEqual(["delete:subitems", "delete:item_subcategories", "delete:items"]);
+    expect(rows.size).toBe(1);
+  });
+});
+
+test.each(["missing", "wrong_type", "duplicate", "conflicting_id"])("rejects unsafe linked creation: %s", async mode => {
+  const draft = linkedDraft();
+  if (mode === "missing") draft.operations[1].parent_ref = "unknown";
+  if (mode === "wrong_type") draft.operations[2].parent_ref = "combo";
+  if (mode === "duplicate") draft.operations[1].create_ref = "combo";
+  if (mode === "conflicting_id") Object.assign(draft.operations[1].values, { item_id: id });
+  await expect(propose(restaurant, id, id, draft)).rejects.toThrow(/Referência de criação/);
+  expect(calls.some(x => x.sql.includes("INSERT INTO public.ia_vendas_actions"))).toBe(false);
 });

@@ -3,6 +3,7 @@
 import { PageHeader } from "@/components/ui/SaveStatus";
 import { useModalExitSnapshot } from "@/components/ui/Modal";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useLoyaltyStore } from "@/lib/stores/restaurant-owner/loyaltyStore";
 import DataTable from "@/components/ui/DataTable";
 import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
@@ -19,6 +20,7 @@ import ListLoader from "@/components/ui/ListLoader";
 import RewardBadge from "@/components/common/RewardBadge";
 import Dropdown from "@/components/ui/Dropdown";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
@@ -53,6 +55,11 @@ type LoyaltyCustomer = {
 };
 
 const CUSTOMERS_PAGE_SIZE = 10;
+const EXPIRY_DAYS = [7, 15, 30, 60, 90, 120, 180, 365];
+function expiryOptions(current: number | null | undefined) {
+    const days = [...new Set([...EXPIRY_DAYS, ...(current ? [current] : [])])].sort((a, b) => a - b);
+    return [{ value: 0, label: "Sem prazo" }, ...days.map(value => ({ value, label: `${value} dias` }))];
+}
 
 function LoyaltyCustomers({ restaurantId, goal }: { restaurantId: string; goal: number }) {
     const [rows, setRows] = useState<LoyaltyCustomer[]>([]);
@@ -162,6 +169,9 @@ export default function FidelidadePage() {
     const [menuItems, setMenuItems] = useState<MenuItemOption[]>([]);
     const [itemsLoading, setItemsLoading] = useState(false);
     const [addingReward, setAddingReward] = useState(false);
+    const [closureOpen, setClosureOpen] = useState(false);
+    const [checkingClosure, setCheckingClosure] = useState(false);
+    const [closureError, setClosureError] = useState("");
 
     const [itemDetails, setItemDetails] = useState<Record<string, ItemDetails>>({});
     const itemIds = [program?.reward_item_id, ...(program?.additional_rewards ?? []).map(reward => reward.item_id)]
@@ -173,6 +183,9 @@ export default function FidelidadePage() {
         setLoadError(false);
         setIsInitialized(false);
         setAddingReward(false);
+        setClosureOpen(false);
+        setCheckingClosure(false);
+        setClosureError("");
         setMinOrderDisplay("");
         if (restaurantId) {
             void fetchProgram(restaurantId).then((loaded) => {
@@ -263,6 +276,31 @@ export default function FidelidadePage() {
         scheduleSave(next);
     };
 
+    const changeActivation = async (active: boolean) => {
+        if (!restaurantId || checkingClosure) return;
+        if (active) {
+            updateProgram({ active: true, closing: false, has_pending: false });
+            return;
+        }
+        setCheckingClosure(true);
+        setClosureError("");
+        try {
+            const { pending } = await crmRequest("/api/loyalty/customers?pending=1", restaurantId);
+            if (useCreationStore.getState().restaurantId !== restaurantId) return;
+            if (pending) setClosureOpen(true);
+            else updateProgram({ active: false, closing: false, has_pending: false });
+        } catch {
+            setClosureError("Não foi possível verificar os selos dos clientes. Tente novamente.");
+        } finally {
+            setCheckingClosure(false);
+        }
+    };
+
+    const finishClosure = (mode: "gradual" | "immediate" | "resume") => {
+        setClosureOpen(false);
+        updateProgram({ active: mode !== "immediate", closing: mode === "gradual", has_pending: mode === "gradual" });
+    };
+
     const handleMoneyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         let val = e.target.value;
         val = val.replace(/[^0-9,]/g, "");
@@ -298,13 +336,19 @@ export default function FidelidadePage() {
     if (loadError) return <p role="alert" className="p-10 text-center text-red-600">Não foi possível carregar o programa de fidelidade.</p>;
 
     const safeProgram = program || { 
-        active: false, 
+        active: false,
+        closing: false,
+        has_pending: false, 
         goal_count: 10, 
         min_order_value_cents: 0,
         reward_item_id: null,
-        reward_subitem_ids: []
+        reward_subitem_ids: [],
+        completion_expiry_days: null,
+        reward_expiry_days: null,
     };
 
+    const closing = safeProgram.active && safeProgram.closing === true && safeProgram.has_pending !== false;
+    const programActive = safeProgram.active && (!safeProgram.closing || closing);
     const configured = Boolean(safeProgram.reward_item_id) &&
         Number.isInteger(safeProgram.goal_count) && safeProgram.goal_count >= 1 && safeProgram.goal_count <= 100;
 
@@ -325,13 +369,33 @@ export default function FidelidadePage() {
             <ConfigurationCard
                 title="Ativar Programa de Fidelidade"
                 ariaLabel="Ativar programa de fidelidade"
-                checked={safeProgram.active}
-                configured={safeProgram.active ? configured : undefined}
-                onChange={(active) => updateProgram({ active })}
-                description="Cada pedido que atingir o valor mínimo contará como 1 selo para o cliente."
+                checked={programActive}
+                toggleState={closing ? "mixed" : undefined}
+                configured={programActive ? !closing && configured : undefined}
+                configurationStatusLabel={closing ? "Encerrando" : undefined}
+                disabled={checkingClosure}
+                onChange={changeActivation}
+                description={closing ? "Apenas clientes com selos válidos podem concluir seus ciclos e resgatar recompensas. Nenhum novo ciclo será iniciado." : "Cada pedido que atingir o valor mínimo contará como 1 selo. Ao desativar, você pode permitir que os clientes concluam seus ciclos atuais."}
             />
 
-            <fieldset disabled={!safeProgram.active} className="grid min-w-0 items-start gap-4 disabled:opacity-75 lg:grid-cols-3">
+            {closureError && <Toast key={closureError} type="error" message={closureError} />}
+            <ConfirmModal
+                open={closureOpen}
+                onClose={() => setClosureOpen(false)}
+                title={closing ? "Encerramento do programa" : "Desativar programa de fidelidade?"}
+                description={closing
+                    ? "O programa está sendo encerrado. Você pode reativá-lo ou desativá-lo imediatamente, interrompendo os ciclos restantes."
+                    : "Deseja permitir que os clientes com selos concluam seus ciclos antes de desativar o programa?"}
+                variant="primary"
+                inlineActions
+                plainCancel
+                confirmTone="neutral"
+                confirmLabel="Desativar agora"
+                onConfirm={() => finishClosure("immediate")}
+                extraAction={{ label: closing ? "Reativar" : "Desativar aos poucos", onClick: () => finishClosure(closing ? "resume" : "gradual"), tone: "primary" }}
+            />
+
+            <fieldset disabled={!programActive} className="grid min-w-0 items-start gap-4 disabled:opacity-75 lg:grid-cols-3">
                 <ConfigurationCard className="space-y-4" title="Regras de pontuação">
                     <Input
                         label="Meta de pedidos (selos)"
@@ -380,7 +444,7 @@ export default function FidelidadePage() {
                                             <div className="min-w-0 flex-1">
                                                 <Dropdown
                                                     label={index === 0 ? "Item de recompensa" : `Item de recompensa ${index + 1}`}
-                                                    disabled={!safeProgram.active}
+                                                    disabled={!programActive}
                                                     options={options}
                                                     value={reward.item_id}
                                                     onChange={event => replaceReward(index, { item_id: event.target.value, subitem_ids: [] })}
@@ -447,7 +511,7 @@ export default function FidelidadePage() {
                                     {addingReward && (
                                         <Dropdown
                                             label="Selecione o item de recompensa"
-                                            disabled={!safeProgram.active}
+                                            disabled={!programActive}
                                             options={rewardOptions()}
                                             value=""
                                             onChange={event => {
@@ -460,6 +524,26 @@ export default function FidelidadePage() {
                             )}
                         </>
                     )}
+                </ConfigurationCard>
+                <ConfigurationCard className="space-y-4 lg:col-span-3" title="Validade"
+                    description={<>Avise seus clientes antes de selos ou recompensas expirarem automaticamente pela aba <Link href="/painel/marketing"
+                        className="font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">Marketing</Link>.</>}>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <Dropdown label={`Prazo para completar ${safeProgram.goal_count === 1 ? "o 1 pedido" : `os ${safeProgram.goal_count} pedidos`}`} disabled={!programActive}
+                                options={expiryOptions(safeProgram.completion_expiry_days)}
+                                value={safeProgram.completion_expiry_days ?? 0}
+                                onChange={event => updateProgram({ completion_expiry_days: Number(event.target.value) || null })} />
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">A partir da primeira compra válida.</p>
+                        </div>
+                        <div>
+                            <Dropdown label="Prazo para resgatar a recompensa" disabled={!programActive}
+                                options={expiryOptions(safeProgram.reward_expiry_days)}
+                                value={safeProgram.reward_expiry_days ?? 0}
+                                onChange={event => updateProgram({ reward_expiry_days: Number(event.target.value) || null })} />
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">A partir de quando a meta de pedidos foi concluída.</p>
+                        </div>
+                    </div>
                 </ConfigurationCard>
             </fieldset>
             {restaurantId && <LoyaltyCustomers key={restaurantId} restaurantId={restaurantId} goal={safeProgram.goal_count} />}

@@ -84,11 +84,16 @@ export function shouldReviewWhatsAppLoop(history: readonly MessageActivity[], no
 }
 
 export const WHATSAPP_LOOP_NO_REPLY = "NO_REPLY";
-export const WHATSAPP_LOOP_REVIEW_RULE =
-    "Verificação de possível loop automatizado: esta conversa teve pelo menos 10 mensagens trocadas em 2 minutos recentemente. " +
-    "Antes de responder ou chamar ferramentas, examine o histórico e avalie se está conversando com outro assistente automático, em uma sequência de confirmações, agradecimentos ou respostas repetitivas que não exigem atendimento. " +
-    "Se for um loop entre robôs, encerre silenciosamente: responda APENAS NO_REPLY, sem pontuação ou explicação e sem chamar ferramentas. " +
-    "Se houver uma pergunta nova, informação relevante ou pedido legítimo do cliente, responda normalmente, mesmo com muitas mensagens. Nunca mencione esta verificação ao contato.";
+// A single loop policy with intentional role-specific wording.
+export function whatsappLoopReviewRule(role: "support" | "restaurant") {
+    const support = role === "support";
+    return (support ? "\n\n" : "") + "Verificação de possível loop automatizado: esta conversa teve pelo menos 10 mensagens trocadas em 2 minutos recentemente. " +
+        "Antes de responder" + (support ? ", examine o histórico e avalie se você está" : " ou chamar ferramentas, examine o histórico e avalie se está") + " conversando com outro assistente automático, em uma sequência de confirmações, agradecimentos ou respostas repetitivas que não exigem atendimento. " +
+        "Se for um loop entre robôs, encerre silenciosamente: responda APENAS NO_REPLY, sem pontuação ou explicação" + (support ? ". " : " e sem chamar ferramentas. ") +
+        "Se houver uma pergunta nova, informação relevante ou pedido legítimo de " + (support ? "suporte" : "atendimento") + ", responda normalmente, mesmo com muitas mensagens. Nunca mencione esta verificação ao contato.";
+}
+
+export const WHATSAPP_LOOP_REVIEW_RULE = whatsappLoopReviewRule("restaurant");
 
 // Extra high-confidence signatures seen in restaurant chats. Support retains
 // its existing filtering policy; both bots still inherit the common checks.

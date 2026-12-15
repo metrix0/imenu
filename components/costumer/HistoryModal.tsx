@@ -114,7 +114,7 @@ function LoyaltyStampRows({ goal, current }: { goal: number; current: number }) 
                                     key={position}
                                     className={`flex size-8 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-300 ${
                                         filled
-                                            ? "scale-110 border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)] text-white"
+                                            ? "scale-110 border-[color:var(--im-menu-action-border,var(--im-menu-action,#f14400))] bg-[var(--im-menu-action,#f14400)] text-[color:var(--im-menu-action-text,#fff)] imenu-menu-action-fill"
                                             : "border-[var(--im-menu-border,#e5e7eb)] text-[var(--im-menu-subtle,#e5e7eb)]"
                                     }`}
                                 >
@@ -240,10 +240,9 @@ export default function HistoryModal({
         1,
         Number(program?.goal_count) || 10
     );
-    const current = Math.max(
-        0,
-        Number(loadedRestaurantId === restaurantId ? loyaltyBalance?.current_count : 0) || 0
-    );
+    const expiryDate = loadedRestaurantId === restaurantId ? loyaltyBalance?.expires_at : null;
+    const current = Math.max(0, Number(loadedRestaurantId === restaurantId &&
+        (!expiryDate || Date.parse(expiryDate) > Date.now()) ? loyaltyBalance?.current_count : 0) || 0);
     const canRedeem =
         program?.active === true &&
         current >= goal &&
@@ -253,6 +252,11 @@ export default function HistoryModal({
         return (
             <div className="flex flex-col items-center">
                 <LoyaltyStampRows goal={goal} current={current} />
+                {current > 0 && expiryDate && (
+                    <p className="mt-2 text-sm font-medium text-[var(--im-menu-text,#1d1d1d)]">
+                        {current >= goal ? "Resgate até" : "Complete até"} {new Date(expiryDate).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}
+                    </p>
+                )}
 
                 {canRedeem ? (
                     <div className="w-full animate-fadeUp">
@@ -302,11 +306,11 @@ export default function HistoryModal({
         <ModalMobile
             open={open}
             onClose={onClose}
-            title={program ? "Peça e Ganhe com Fidelidade" : "Histórico"}
+            title={program ? program.closing ? "Fidelidade" : "Peça e Ganhe com Fidelidade" : "Histórico"}
             height={0.93}
             className="md:!h-[85dvh]"
         >
-            <div className="relative space-y-6 p-4">
+            <div className="relative space-y-6 p-4 md:p-6">
                 {toast && (
                     <div className="absolute left-0 right-0 top-0 z-50 flex justify-center">
                         <Toast
@@ -320,16 +324,18 @@ export default function HistoryModal({
                 )}
 
                 {program && (
-                    <h2 className="text-[22px]/7 font-semibold text-[var(--im-menu-text,#111827)]">Peça e Ganhe com Fidelidade</h2>
+                    <h2 className="text-[22px]/7 font-semibold text-[var(--im-menu-text,#111827)]">{program.closing ? "Fidelidade em encerramento" : "Peça e Ganhe com Fidelidade"}</h2>
                 )}
 
                 {program && (
                     <div className="space-y-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-4">
                         <h3 className="font-semibold">Como funciona</h3>
+                        {program.closing && <p className="text-sm">Novos ciclos não serão iniciados. Clientes com selos válidos podem concluir seu ciclo e resgatar a recompensa.</p>}
                         <p className="text-sm">
-                            Ganhe 1 selo por pedido concluído{program.min_order_value_cents > 0
+                            {program.closing ? "Clientes com selos válidos ganham 1 selo por pedido concluído" : "Ganhe 1 selo por pedido concluído"}{program.min_order_value_cents > 0
                                 ? ` a partir de ${formatPrice(program.min_order_value_cents)}` : ""}.
-                            {" "}Junte {goal} {goal === 1 ? "selo" : "selos"} e ganhe a recompensa completa.
+                            {" "}Junte {goal} {goal === 1 ? "selo" : "selos"}{program.completion_expiry_days ? ` em até ${program.completion_expiry_days} dias a partir do primeiro selo` : ""} e ganhe a recompensa completa.
+                            {program.reward_expiry_days ? ` Resgate em até ${program.reward_expiry_days} dias após conquistá-la.` : ""}
                         </p>
                         <ul className="space-y-2">
                             {program.rewards.map(reward => (
