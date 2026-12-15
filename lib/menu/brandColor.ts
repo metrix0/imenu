@@ -3,11 +3,13 @@ export const DEFAULT_MENU_BRAND_COLOR = "#f14400";
 export const MENU_BRAND_COLOR_PRESETS = [
     { color: DEFAULT_MENU_BRAND_COLOR, label: "Laranja (padrão)" },
     { color: "#c73333", label: "Vermelho" },
+    { color: "#957000", label: "Amarelo" },
     { color: "#15803d", label: "Verde" },
     { color: "#2563eb", label: "Azul" },
     { color: "#8549e8", label: "Roxo" },
     { color: "#c52e6b", label: "Rosa" },
-    { color: "#626b78", label: "Cinza escuro" },
+    { color: "#a05c40", label: "Marrom chocolate" },
+    { color: "#bf4e80", label: "Rosa claro" },
 ] as const;
 
 export function normalizeMenuBrandColor(value: unknown): string | null {
