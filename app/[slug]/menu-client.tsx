@@ -249,12 +249,11 @@ export default function MenuClientPage({
     useEffect(() => {
         if (readOnly || isTableOrder || !showLoyaltyLookup) return;
         const history = useHistoryStore.getState();
-        if (history.loading) return;
-        const lookupPhone = history.restaurantId === restaurant.id ? history.customer_phone : savedPhone;
-        const digits = lookupPhone.replace(/\D/g, "");
+        if (history.restaurantId === restaurant.id || history.loading) return;
+        const digits = savedPhone.replace(/\D/g, "");
         const phone = /^55\d{10,11}$/.test(digits) ? digits.slice(2) : digits;
         if (phone.length === 10 || phone.length === 11) {
-            history.setPhone(lookupPhone);
+            history.setPhone(savedPhone);
             void history.fetchHistory(restaurant.id);
         }
     }, [showLoyaltyLookup, savedPhone, restaurant.id, readOnly, isTableOrder]);
