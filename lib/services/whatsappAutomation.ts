@@ -6,6 +6,7 @@ import { getCrmReply } from "@/lib/services/crmAutomations";
 import { query, withAdvisoryLock, withTransaction } from "@/lib/database/sql";
 import { sendOwnerPush } from "@/lib/push/server";
 import {
+    buildDeliveryDetails,
     buildRestaurantTemplateVariables,
     DEFAULT_WHATSAPP_MESSAGE_TEMPLATES,
     getRestaurantTemplateData,
@@ -1044,7 +1045,8 @@ async function respondToBotMessage({
         const aiReply = await getAiReply({
             restaurantId, sessionName, chatId, messageId,
             body: hasMedia && !normalize(body) ? "[Mídia enviada, conteúdo não analisado]" : body,
-            variables, restaurantHours: restaurant, phone, templates, isLatest: replyGuard,
+            variables: { ...variables, INFORMACOES_DE_ENTREGA: buildDeliveryDetails(restaurant, Infinity) },
+            restaurantHours: restaurant, phone, templates, isLatest: replyGuard,
         });
         if (!aiReply || aiReply.skipReply) return;
         if (!(await canBotRespond(restaurantId, chatId))) return;

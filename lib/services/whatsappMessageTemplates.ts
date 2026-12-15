@@ -150,7 +150,7 @@ function parseDeliveryRules(value: unknown): DeliveryRule[] {
         .sort((first, second) => first.radius_km - second.radius_km);
 }
 
-function buildDeliveryDetails(restaurant: RestaurantTemplateData): string {
+export function buildDeliveryDetails(restaurant: RestaurantTemplateData, limit = 8): string {
     const lines: string[] = [];
     const neighborhoodMode = restaurant.delivery_fee_mode === "neighborhood";
     const neighborhoods = neighborhoodMode
@@ -159,19 +159,19 @@ function buildDeliveryDetails(restaurant: RestaurantTemplateData): string {
     const rules = neighborhoodMode ? [] : parseDeliveryRules(restaurant.delivery_fee_json);
 
     if (neighborhoodMode) {
-        for (const rule of neighborhoods.slice(0, 8)) {
+        for (const rule of neighborhoods.slice(0, limit)) {
             const location = [rule.neighborhood, rule.city, rule.state].filter(Boolean).join(", ");
             lines.push(
                 `• ${location}: ${formatCurrency(rule.fee_cents)} · cerca de ${rule.time_minutes} min`
             );
         }
-        if (neighborhoods.length > 8) {
+        if (neighborhoods.length > limit) {
             lines.push("• Consulte os demais bairros atendidos no cardápio.");
         } else if (!neighborhoods.length) {
             lines.push("• Nenhum bairro de entrega cadastrado.");
         }
     } else if (rules.length) {
-        for (const rule of rules.slice(0, 8)) {
+        for (const rule of rules.slice(0, limit)) {
             const fee =
                 rule.fee_cents === null
                     ? "taxa calculada no pedido"
