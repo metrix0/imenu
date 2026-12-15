@@ -953,7 +953,7 @@ export default function MenuClientPage({
                             >
                                 <div className="relative">
                                     <MenuCardMedia item={item} className="w-full aspect-square rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm" />
-                                    {loyaltyOffer?.rewards.some(reward => reward.id === item.id) && <RewardBadge className="absolute left-2 top-2" title="Disponível como prêmio no programa de fidelidade" />}
+                                    {loyaltyOffer && !loyaltyOffer.closing && loyaltyOffer.rewards.some(reward => reward.id === item.id) && <RewardBadge className="absolute left-2 top-2" title="Disponível como prêmio no programa de fidelidade" />}
                                 </div>
 
                                 <div className="mt-3 flex flex-col h-[55px] justify-start ">
@@ -1006,7 +1006,7 @@ export default function MenuClientPage({
 
                                 <div className="relative shrink-0">
                                     <MenuCardMedia item={item} className="w-[22vw] h-[22vw] md:w-[10vw] md:h-[10vw] rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm flex-shrink-0" />
-                                    {loyaltyOffer?.rewards.some(reward => reward.id === item.id) && <RewardBadge className="absolute left-1 top-1" title="Disponível como prêmio no programa de fidelidade" />}
+                                    {loyaltyOffer && !loyaltyOffer.closing && loyaltyOffer.rewards.some(reward => reward.id === item.id) && <RewardBadge className="absolute left-1 top-1" title="Disponível como prêmio no programa de fidelidade" />}
                                 </div>
                             </button>
                         ))}

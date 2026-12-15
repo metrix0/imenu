@@ -22,6 +22,7 @@ type Props = {
     plus?: boolean;
     configured?: boolean;
     checked?: boolean;
+    toggleState?: "mixed";
     onChange?: (checked: boolean) => void;
     disabled?: boolean;
     ariaLabel?: string;
@@ -37,7 +38,7 @@ type Props = {
 
 // Shared configuration header, using the Modo Vitrine typography for features.
 export default function ConfigurationCard({
-    title, titleSize = "default", mobileTitle, description, icon, iconAlign = "start", contentClassName = "", titleBadge, plus, configured, checked, onChange,
+    title, titleSize = "default", mobileTitle, description, icon, iconAlign = "start", contentClassName = "", titleBadge, plus, configured, checked, toggleState, onChange,
     disabled, ariaLabel, toggleTooltip, collapse, children, inlineContent, footer, className = "", embedded = false, compact = false,
 }: Props) {
     const id = useId();
@@ -60,7 +61,7 @@ export default function ConfigurationCard({
         </span>
     </>;
     const toggle = checked !== undefined && onChange ? (
-        <Switch checked={collapse && checked && configured === false ? "mixed" : checked} disabled={disabled} aria-label={ariaLabel ?? title}
+        <Switch checked={toggleState ?? (collapse && checked && configured === false ? "mixed" : checked)} disabled={disabled} aria-label={ariaLabel ?? title}
             aria-describedby={description ? descriptionId : undefined}
             onClick={() => {
                 onChange(!checked);

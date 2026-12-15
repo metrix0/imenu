@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database/sql";
+import { loyaltyPendingExists } from "@/lib/services/loyaltyCycles";
 
 function parseIdArray(value: unknown): string[] {
     if (!Array.isArray(value)) return [];
@@ -28,9 +29,10 @@ export async function GET(request: NextRequest) {
     try {
         const result = await query(
             `
-                SELECT id, restaurant_id, active, goal_count, min_order_value_cents, reward_item_id, reward_subitem_ids,
+                SELECT id, restaurant_id, active, closing, goal_count, min_order_value_cents, reward_item_id, reward_subitem_ids,
                        to_jsonb(loyalty_programs)->'additional_rewards' AS additional_rewards,
-                       completion_expiry_days, reward_expiry_days
+                       completion_expiry_days, reward_expiry_days,
+                       CASE WHEN active AND closing THEN ${loyaltyPendingExists('loyalty_programs.restaurant_id')} ELSE false END AS has_pending
                 FROM loyalty_programs
                 WHERE restaurant_id = $1
                 LIMIT 1
@@ -66,6 +68,7 @@ export async function POST(request: NextRequest) {
             body?.restaurant_id ?? ""
         ).trim();
         const active = body?.active === true;
+        const closing = active && body?.closing === true;
         const completionDays = body?.completion_expiry_days ?? null;
         const rewardDays = body?.reward_expiry_days ?? null;
         if ([completionDays, rewardDays].some(days => days !== null &&
@@ -183,6 +186,7 @@ export async function POST(request: NextRequest) {
                     additional_rewards,
                     completion_expiry_days,
                     reward_expiry_days,
+                    closing,
                     updated_at
                 )
                 VALUES (
@@ -193,13 +197,15 @@ export async function POST(request: NextRequest) {
                     $5,
                     $6::jsonb,
                     COALESCE($7::jsonb, '[]'::jsonb),
-                    $8, $9,
+                    $8, $9, $12,
                     NOW()
                 )
                 ON CONFLICT (restaurant_id)
                 DO UPDATE SET
                     goal_count = EXCLUDED.goal_count,
                     active = EXCLUDED.active,
+                    closing = CASE WHEN NOT EXCLUDED.active THEN false WHEN $13::boolean THEN EXCLUDED.closing
+                        WHEN loyalty_programs.active THEN loyalty_programs.closing ELSE false END,
                     min_order_value_cents = EXCLUDED.min_order_value_cents,
                     reward_item_id = EXCLUDED.reward_item_id,
                     reward_subitem_ids = EXCLUDED.reward_subitem_ids,
@@ -207,8 +213,9 @@ export async function POST(request: NextRequest) {
                     completion_expiry_days = CASE WHEN $10::boolean THEN EXCLUDED.completion_expiry_days ELSE loyalty_programs.completion_expiry_days END,
                     reward_expiry_days = CASE WHEN $11::boolean THEN EXCLUDED.reward_expiry_days ELSE loyalty_programs.reward_expiry_days END,
                     updated_at = NOW()
-                RETURNING id, restaurant_id, active, goal_count, min_order_value_cents,
-                          reward_item_id, reward_subitem_ids, additional_rewards, completion_expiry_days, reward_expiry_days
+                RETURNING id, restaurant_id, active, closing, goal_count, min_order_value_cents,
+                          reward_item_id, reward_subitem_ids, additional_rewards, completion_expiry_days, reward_expiry_days,
+                          CASE WHEN active AND closing THEN ${loyaltyPendingExists('loyalty_programs.restaurant_id')} ELSE false END AS has_pending
             `,
             [
                 restaurantId,
@@ -220,6 +227,7 @@ export async function POST(request: NextRequest) {
                 additionalRewards === null ? null : JSON.stringify(additionalRewards),
                 completionDays, rewardDays,
                 Object.hasOwn(body, "completion_expiry_days"), Object.hasOwn(body, "reward_expiry_days"),
+                closing, Object.hasOwn(body, "closing"),
             ]
         );
 

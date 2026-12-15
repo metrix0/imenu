@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
-import { loyaltyCycleJoin, loyaltyCount } from "@/lib/services/loyaltyCycles";
+import { loyaltyCycleJoin, loyaltyCount, loyaltyPendingExists } from "@/lib/services/loyaltyCycles";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +9,10 @@ export async function GET(request: NextRequest) {
     try {
         const restaurantId = request.nextUrl.searchParams.get("restaurantId") || "";
         await requireRestaurantOwner(request, restaurantId);
+        if (request.nextUrl.searchParams.get("pending") === "1") {
+            const { rows } = await query<{ pending: boolean }>(`SELECT ${loyaltyPendingExists('$1')} AS pending`, [restaurantId]);
+            return NextResponse.json({ pending: rows[0]?.pending === true }, { headers: { "Cache-Control": "no-store" } });
+        }
         const page = Math.max(1, Math.min(10000, Math.floor(Number(request.nextUrl.searchParams.get("page")) || 1)));
         const [customers, count] = await Promise.all([
             query(

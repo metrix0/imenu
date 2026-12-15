@@ -101,7 +101,7 @@ export async function POST(request: Request) {
         return NextResponse.json({
             balance: balanceResult.rows[0] || null,
             orders: ordersResult.rows,
-            program,
+            program: program?.closing && !(Number(balanceResult.rows[0]?.current_count) > 0) ? null : program,
         });
     } catch (error) {
         console.error(

@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 
-type Program = { goal_count: number; completion_expiry_days?: number | null; reward_expiry_days?: number | null };
+type Program = { goal_count: number; closing?: boolean; completion_expiry_days?: number | null; reward_expiry_days?: number | null };
 type Balance = { id: string; customer_phone: string; current_count: number | null; expiry_managed: boolean };
 type Order = { id: string; restaurant_id: string; loyalty_credit_cycle_id?: string | null; loyalty_reward_cycle_id?: string | null };
 type Cycle = { id: string; current_count: number; expires_at: Date | null };
@@ -16,6 +16,12 @@ export const loyaltyCycleJoin = `LEFT JOIN LATERAL (
     ORDER BY ${cycleOrder} LIMIT 1
 ) cycle ON b.expiry_managed`;
 export const loyaltyCount = "CASE WHEN b.expiry_managed THEN COALESCE(cycle.current_count, 0) ELSE COALESCE(b.current_count, 0) END";
+
+// Both the owner and public offer use the same unexpired balance as redemption.
+export function loyaltyPendingExists(restaurantIdSql: string) {
+    return `EXISTS (SELECT 1 FROM loyalty_balances b ${loyaltyCycleJoin}
+        WHERE b.restaurant_id=${restaurantIdSql} AND (${loyaltyCount})>0)`;
+}
 
 export async function lockLoyaltyBalance(client: PoolClient, restaurantId: string, phone: string): Promise<Balance | undefined> {
     const result = await client.query<Balance>(`
@@ -62,7 +68,10 @@ async function initializeCycles(client: PoolClient, balance: Balance, goal: numb
 
 export async function creditLoyaltyOrder(client: PoolClient, order: Order, phone: string, program: Program) {
     const goal = Math.max(1, Number(program.goal_count) || 10);
-    const balance = await ensureBalance(client, order.restaurant_id, phone);
+    const balance = program.closing
+        ? await lockLoyaltyBalance(client, order.restaurant_id, phone)
+        : await ensureBalance(client, order.restaurant_id, phone);
+    if (!balance || (program.closing && !balance.expiry_managed && !(Number(balance.current_count) > 0))) return;
     if (!balance.expiry_managed && !program.completion_expiry_days && !program.reward_expiry_days) {
         if ((Number(balance.current_count) || 0) >= goal) return;
         await client.query(`UPDATE loyalty_balances SET current_count=COALESCE(current_count,0)+1,
@@ -74,6 +83,7 @@ export async function creditLoyaltyOrder(client: PoolClient, order: Order, phone
     let cycle = await currentCycle(client, balance.id);
     if (cycle && cycle.current_count >= goal) return;
     if (!cycle) {
+        if (program.closing) return;
         cycle = (await client.query<Cycle>(`INSERT INTO loyalty_cycles (balance_id, stamp_count, progress_expires_at)
             VALUES ($1,0,now()+$2::int*interval '1 day') RETURNING id, 0 AS current_count, progress_expires_at AS expires_at`,
             [balance.id, program.completion_expiry_days ?? null])).rows[0];

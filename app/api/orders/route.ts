@@ -938,6 +938,8 @@ export async function POST(request: Request) {
                                     WHERE b.restaurant_id = $1
                                       AND b.customer_phone = ANY($2::text[])
                                       AND (${loyaltyCount}) >= $3
+                                      AND EXISTS (SELECT 1 FROM loyalty_programs p
+                                          WHERE p.restaurant_id=b.restaurant_id AND p.active=true FOR SHARE)
                                     ORDER BY
                                         CASE
                                             WHEN b.customer_phone =

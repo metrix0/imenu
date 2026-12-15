@@ -199,6 +199,8 @@ export type LoyaltyProgram = {
     restaurant_id: string;
     goal_count: number;
     active: boolean;
+    closing?: boolean;
+    has_pending?: boolean;
     min_order_value_cents: number;
     reward_item_id: string | null;
     reward_subitem_ids: string[];
@@ -223,6 +225,7 @@ export type LoyaltyReward = {
 
 export type LoyaltyOffer = {
     active: boolean;
+    closing?: boolean;
     goal_count: number;
     min_order_value_cents: number;
     rewards: LoyaltyReward[];

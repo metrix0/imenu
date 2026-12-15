@@ -306,7 +306,7 @@ export default function HistoryModal({
         <ModalMobile
             open={open}
             onClose={onClose}
-            title={program ? "Peça e Ganhe com Fidelidade" : "Histórico"}
+            title={program ? program.closing ? "Fidelidade" : "Peça e Ganhe com Fidelidade" : "Histórico"}
             height={0.93}
             className="md:!h-[85dvh]"
         >
@@ -324,14 +324,15 @@ export default function HistoryModal({
                 )}
 
                 {program && (
-                    <h2 className="text-[22px]/7 font-semibold text-[var(--im-menu-text,#111827)]">Peça e Ganhe com Fidelidade</h2>
+                    <h2 className="text-[22px]/7 font-semibold text-[var(--im-menu-text,#111827)]">{program.closing ? "Fidelidade em encerramento" : "Peça e Ganhe com Fidelidade"}</h2>
                 )}
 
                 {program && (
                     <div className="space-y-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-4">
                         <h3 className="font-semibold">Como funciona</h3>
+                        {program.closing && <p className="text-sm">Novos ciclos não serão iniciados. Clientes com selos válidos podem concluir seu ciclo e resgatar a recompensa.</p>}
                         <p className="text-sm">
-                            Ganhe 1 selo por pedido concluído{program.min_order_value_cents > 0
+                            {program.closing ? "Clientes com selos válidos ganham 1 selo por pedido concluído" : "Ganhe 1 selo por pedido concluído"}{program.min_order_value_cents > 0
                                 ? ` a partir de ${formatPrice(program.min_order_value_cents)}` : ""}.
                             {" "}Junte {goal} {goal === 1 ? "selo" : "selos"}{program.completion_expiry_days ? ` em até ${program.completion_expiry_days} dias a partir do primeiro selo` : ""} e ganhe a recompensa completa.
                             {program.reward_expiry_days ? ` Resgate em até ${program.reward_expiry_days} dias após conquistá-la.` : ""}

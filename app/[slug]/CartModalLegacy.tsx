@@ -756,7 +756,7 @@ export default function CartModal({
                     );})}
 
                     <PromotionSummary promotion={promotionResult?.promotion} />
-                    {!isTableOrder && items.length > 0 && loyaltyOffer && onOpenLoyalty && (
+                    {!isTableOrder && items.length > 0 && loyaltyOffer && (!loyaltyOffer.closing || (currentStamps ?? 0) > 0) && onOpenLoyalty && (
                         <button type="button" onClick={handleLoyaltyClick} disabled={checkingReward}
                             className="mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] p-3 text-left">
                             <span className="flex shrink-0 -space-x-2">

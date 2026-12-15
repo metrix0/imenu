@@ -273,13 +273,13 @@ export async function PATCH(
                     `
                             SELECT
                                 min_order_value_cents,
-                                goal_count, completion_expiry_days, reward_expiry_days
+                                goal_count, completion_expiry_days, reward_expiry_days, closing
                             FROM loyalty_programs
                             WHERE restaurant_id = $1
                               AND active = true
                               AND reward_item_id IS NOT NULL
                               AND goal_count > 0
-                            LIMIT 1
+                            LIMIT 1 FOR SHARE
                         `,
                     [order.restaurant_id]
                 );
