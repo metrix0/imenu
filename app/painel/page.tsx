@@ -370,7 +370,7 @@ export default function PainelPedidosAtivosPage() {
                                     ? "Notificações de pedidos ativas"
                                     : "Configurar notificações de pedidos"}
                         >
-                            <PanelIcon icon={pushEnabled ? LucideBell : LucideBellOff} iconSize={20} />
+                            <PanelIcon icon={pushEnabled ? LucideBell : LucideBellOff} iconSize={16} />
                         </button>
                     </div>
                 </>}
