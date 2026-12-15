@@ -61,6 +61,9 @@ test.each([
     });
     const instructions: string = create.mock.calls[0][0].instructions;
     expect(instructions).toContain("antes de pedir ou registrar qualquer dado do pedido");
+    expect(instructions).toContain("informe com naturalidade que a loja está fechada");
+    expect(instructions).toContain("sem coletar dados, mencionar agendamento");
+    expect(instructions).toContain("Não chame ferramentas nem encaminhe ao atendente só por estar fechada");
     expect(instructions).toContain("só prossiga após o cliente aceitar expressamente");
     expect(JSON.parse(instructions.split("Status de funcionamento calculado: ")[1])).toMatchObject({
         aberto_agora: false, agendamento_em_outros_dias: future, proximo_horario_agendavel: expected,
