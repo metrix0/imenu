@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Bot, Check, CircleAlert, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
+import { ArrowLeft, Bot, Check, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
 
 import { faInstagram, faFacebookMessenger } from "@fortawesome/free-brands-svg-icons";
 import Badge from "@/components/ui/Badge";
@@ -28,6 +28,8 @@ const formatDate = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "sh
 const formatDay = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" });
 const contactName = (contact: WhatsAppInboxContact) => contact.name || (contact.phone ? formatPhone(contact.phone) : "Cliente");
 const previewText = (contact: WhatsAppInboxContact) => contact.last_message || (contact.has_media ? "Anexo" : "Sem mensagens registradas");
+
+type LocalInboxMessage = Omit<WhatsAppInboxMessage, "send_status"> & { send_status: WhatsAppInboxMessage["send_status"] | "pending" };
 
 type ThreadResult = {
     connected: boolean;
@@ -183,7 +185,7 @@ function InboxEmpty({ list = false, filtered = false }: { list?: boolean; filter
     );
 }
 
-function ThreadComposer({ restaurantId, contact, connected, onChange, formId, busy, setBusy }: {
+function ThreadComposer({ restaurantId, contact, connected, onChange, formId, busy, setBusy, onOptimistic, onSendStatus }: {
     restaurantId: string;
     contact: WhatsAppInboxContact;
     connected: boolean;
@@ -191,13 +193,14 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
     formId: string;
     busy: boolean;
     setBusy: (busy: boolean) => void;
+    onOptimistic: (message: LocalInboxMessage) => void;
+    onSendStatus: (requestId: string, status: WhatsAppInboxMessage["send_status"]) => void;
 }) {
     const [body, setBody] = useState("");
     const [attachment, setAttachment] = useState<File | null>(null);
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [error, setError] = useState("");
     const sending = useRef(false);
-    const requestId = useRef<string | null>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const textarea = useRef<HTMLTextAreaElement>(null);
 
@@ -206,29 +209,33 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
         sending.current = true;
         setBusy(true);
         setError("");
+        let requestId: string | null = null;
         try {
             const payload = { action, chatId: contact.chat_id };
             let requestBody: BodyInit = JSON.stringify(payload);
             if (action === "send") {
-                requestId.current ??= crypto.randomUUID();
+                requestId = crypto.randomUUID();
+                const text = body.trim();
                 if (attachment) {
                     const form = new FormData();
-                    for (const [key, value] of Object.entries({ ...payload, body, requestId: requestId.current })) form.set(key, value);
+                    for (const [key, value] of Object.entries({ ...payload, body: text, requestId })) form.set(key, value);
                     form.set("file", attachment);
                     requestBody = form;
                 } else {
-                    requestBody = JSON.stringify({ ...payload, body, requestId: requestId.current });
+                    requestBody = JSON.stringify({ ...payload, body: text, requestId });
                 }
-            }
-            await crmRequest(ENDPOINT, restaurantId, { method: "POST", body: requestBody });
-            if (action === "send") {
+                onOptimistic({ id: requestId, request_id: requestId, actor: "human", body: text,
+                    has_media: Boolean(attachment), media_name: attachment?.name ?? null,
+                    media_type: attachment?.type ?? null, send_status: "pending", created_at: new Date().toISOString() });
                 setBody("");
                 setAttachment(null);
                 setEmojiOpen(false);
-                requestId.current = null;
             }
+            await crmRequest(ENDPOINT, restaurantId, { method: "POST", body: requestBody });
+            if (requestId) onSendStatus(requestId, "sent");
         } catch (caught) {
-            setError(caught instanceof Error ? caught.message : "Não foi possível concluir a ação.");
+            if (requestId) onSendStatus(requestId, "unconfirmed");
+            else setError(caught instanceof Error ? caught.message : "Não foi possível concluir a ação.");
         } finally {
             sending.current = false;
             setBusy(false);
@@ -237,7 +244,6 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
     }
 
     function changeText(text: string) {
-        requestId.current = null;
         setBody(text);
     }
 
@@ -263,7 +269,6 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
                             <PanelIcon icon={Paperclip} />
                             <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
                             <button type="button" className="shrink-0 cursor-pointer text-xs font-semibold underline disabled:cursor-not-allowed" disabled={disabled} onClick={() => {
-                                requestId.current = null;
                                 setAttachment(null);
                             }}>Remover</button>
                         </div>
@@ -295,7 +300,6 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
                                 setError("Escolha um arquivo de até 8 MB.");
                                 return;
                             }
-                            requestId.current = null;
                             setError("");
                             setAttachment(file);
                         }} />
@@ -318,7 +322,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
                         <button type="button" aria-label="Emojis" title="Emojis"
                             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                             aria-expanded={emojiOpen && connected} disabled={disabled} onClick={() => setEmojiOpen(!emojiOpen)}><PanelIcon icon={Smile} iconSize={19} /></button>
-                        <Button type="submit" iconOnly aria-label="Enviar mensagem" title="Enviar mensagem" loading={busy}
+                        <Button type="submit" iconOnly aria-label="Enviar mensagem" title="Enviar mensagem"
                             leftIcon={<PanelIcon icon={Send} />} disabled={disabled || (!body.trim() && !attachment) || body.length > limit} />
                     </div>
                     {body.length > limit && <p className="text-xs text-red-700" role="alert">Reduza a legenda para até {limit} caracteres.</p>}
@@ -444,6 +448,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     const [composerBusy, setComposerBusy] = useState(false);
     const [result, setResult] = useState<ThreadResult | null>(preview ?? null);
     const [older, setOlder] = useState<WhatsAppInboxMessage[]>([]);
+    const [localMessages, setLocalMessages] = useState<LocalInboxMessage[]>([]);
     const [olderRemaining, setOlderRemaining] = useState<boolean | null>(null);
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [error, setError] = useState("");
@@ -467,6 +472,8 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
             .then((value: ThreadResult) => {
                 if (!controller.signal.aborted) {
                     setError("");
+                    const persisted = new Set(value.messages.map(message => message.request_id).filter(Boolean));
+                    setLocalMessages(current => current.filter(message => !persisted.has(message.request_id)));
                     setResult(current => {
                         if (!current?.messages.length) return value;
                         const first = value.messages[0];
@@ -500,11 +507,15 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
         } else if (followBottom.current) {
             el.scrollTop = el.scrollHeight;
         }
-    }, [thread, older]);
+    }, [thread, older, localMessages]);
 
     const first = older[0]?.id || thread?.[0]?.id;
     const hasOlder = olderRemaining ?? result?.hasOlder;
-    const history = [...older, ...(thread || [])].filter(message => new Date(message.created_at).getTime() > Date.now() - 60 * 24 * 60 * 60 * 1000);
+    const stored = [...older, ...(thread || [])];
+    const persistedIds = new Set(stored.map(message => message.request_id).filter(Boolean));
+    const history: LocalInboxMessage[] = [...stored, ...localMessages.filter(message => !persistedIds.has(message.request_id))]
+        .filter(message => new Date(message.created_at).getTime() > Date.now() - 60 * 24 * 60 * 60 * 1000)
+        .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     const dateLabel = (timestamp: string) => {
         const date = new Date(timestamp);
         return date.toDateString() === new Date().toDateString() ? "Hoje" : formatDay.format(date);
@@ -572,25 +583,30 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                 {history.length === 0 && <p className="grid h-full min-h-24 place-items-center text-center text-sm text-gray-600 panel-text-secondary">Nenhuma mensagem registrada nesta conversa.</p>}
                 {history.map((message, index) => {
                     const incoming = message.actor === "customer";
+                    const unconfirmed = !incoming && message.send_status === "unconfirmed";
+                    const local = message.id === message.request_id;
                     const day = dateLabel(message.created_at);
                     const previous = history[index - 1];
                     return (
-                        <div key={message.id}>
+                        <div key={message.request_id || message.id}>
                             {(!previous || day !== dateLabel(previous.created_at)) && <div className="my-3 flex justify-center"><Badge variant="neutral">{day}</Badge></div>}
                             <div className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
                                 <div className={`max-w-[85%] rounded-[18px] px-4 py-2.5 md:max-w-[75%] ${incoming
                                     ? "bg-[var(--panel-background)]"
-                                    : "bg-[#e9e9e9]"}`}>
+                                    : unconfirmed ? "bg-[var(--panel-surface)] ring-1 ring-inset ring-[var(--panel-border)]" : "bg-[#e9e9e9]"}`}>
                                     {message.body && <p className="whitespace-pre-wrap break-words text-sm text-gray-900 panel-text-primary">{message.body}</p>}
-                                    {message.has_media && <InboxMessageMedia restaurantId={restaurantId} message={message} preview={Boolean(preview)}
-                                        onReady={() => { if (followBottom.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; }} />}
-                                    <p className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] text-gray-600 panel-text-secondary">
+                                    {message.has_media && (local || message.send_status === "pending"
+                                        ? <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-medium"><PanelIcon icon={Paperclip} iconSize={14} /><span className="truncate">{message.media_name || "Anexo"}</span></span>
+                                        : <InboxMessageMedia restaurantId={restaurantId} message={{ ...message, send_status: message.send_status }} preview={Boolean(preview)}
+                                            onReady={() => { if (followBottom.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; }} />)}
+                                    <div className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] text-gray-600 panel-text-secondary">
+                                        {unconfirmed && <Badge variant="danger" mode="pill" uppercase={false} title="O envio não foi confirmado pelo WhatsApp">Envio não confirmado</Badge>}
                                         {!incoming && <><PanelIcon icon={message.actor === "human" ? UserRound : Bot} iconSize={12} />{message.actor === "human" ? "Atendente" : "Robô"} ·</>}
                                         <time dateTime={message.created_at}>{formatTime.format(new Date(message.created_at))}</time>
-                                        {!incoming && (message.send_status === "unconfirmed"
-                                            ? <span className="inline-flex items-center gap-1" title="Envio não confirmado"><PanelIcon icon={CircleAlert} iconSize={13} />Envio não confirmado</span>
-                                            : <PanelIcon icon={Check} iconSize={13} title="Enviado" />)}
-                                    </p>
+                                        {!incoming && (message.send_status === "pending"
+                                            ? <span aria-label="Enviando mensagem">Enviando…</span>
+                                            : !unconfirmed && <PanelIcon icon={Check} iconSize={13} title="Enviado" />)}
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -598,7 +614,10 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                 })}
             </div>
             <ThreadComposer key={contact.chat_id} restaurantId={restaurantId}
-                contact={contact} connected={result.connected} onChange={onChange} formId={formId} busy={composerBusy} setBusy={setComposerBusy} />
+                contact={contact} connected={result.connected} onChange={onChange} formId={formId} busy={composerBusy} setBusy={setComposerBusy}
+                onOptimistic={message => { followBottom.current = true; setLocalMessages(current => [...current, message]); }}
+                onSendStatus={(requestId, status) => setLocalMessages(current => current.map(message =>
+                    message.request_id === requestId ? { ...message, send_status: status } : message))} />
         </section>
     );
 }

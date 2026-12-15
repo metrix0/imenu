@@ -25,6 +25,7 @@ export type WhatsAppInboxMessage = {
     media_name: string | null;
     media_type?: string | null;
     send_status: "sent" | "unconfirmed";
+    request_id?: string | null;
     created_at: string;
 };
 
@@ -122,7 +123,7 @@ export async function getWhatsAppInboxThread({ restaurantId, chatId }: Chat, bef
             `${contactsSql} WHERE c.restaurant_id = $1 AND c.chat_id = $2`, [restaurantId, chatId],
         ),
         query<WhatsAppInboxMessage>(
-            `SELECT id::text, actor, body, has_media, media_name, media_type, send_status, created_at
+            `SELECT id::text, actor, body, has_media, media_name, media_type, send_status, created_at, request_id
              FROM whatsapp_messages m WHERE restaurant_id = $1 AND chat_id = $2
                AND ($3::bigint IS NULL OR m.id < $3) AND send_status <> 'pending'
                AND m.created_at > NOW() - INTERVAL '60 days'
