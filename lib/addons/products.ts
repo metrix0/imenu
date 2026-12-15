@@ -5,7 +5,7 @@ export const ADDON_PRODUCTS = {
 export type AddonProduct = (typeof ADDON_PRODUCTS)[keyof typeof ADDON_PRODUCTS];
 export const IA_PLUS = ADDON_PRODUCTS.ia_plus;
 export const IA_PLUS_FEATURE_MESSAGE = "Essa é uma função do plano iMenu Plus";
-import { Bot, Eraser, FileDown, FileBadge, FileSpreadsheet, Film, Headset, Megaphone, MessageCircle, Moon, ShoppingCart, Sparkles, TrendingUp } from "lucide-react";
+import { Bot, Eraser, FileDown, FileBadge, FileSpreadsheet, Film, Headset, Megaphone, MessageCircle, Palette, ShoppingCart, Sparkles, TrendingUp } from "lucide-react";
 
 export const IA_PLUS_WHATSAPP_ORDERING = {
   id: "whatsapp_ai",
@@ -21,13 +21,13 @@ export const IA_PLUS_BENEFITS = [
   { id: "sales", title: "Vendas IA: Mais faturamento em 1 clique", milestoneLabel: "o Vendas IA", description: "IA que analisa suas vendas e compara com mais de 4.000 restaurantes, gerando modificações e aplicando com 1 clique.", icon: TrendingUp },
   { ...IA_PLUS_WHATSAPP_ORDERING, milestoneLabel: "o robô que finaliza pedidos no WhatsApp" },
   { id: "conversas", title: "Inbox Omnichannel", milestoneLabel: "a central de conversas", description: "Centralize o atendimento pelo WhatsApp, troque mensagens e anexos, consulte o histórico e alterne entre robô e atendimento humano.", icon: MessageCircle },
-  { id: "dark_menu", title: "Cardápio Tema Escuro e customização de cores", milestoneLabel: "a personalização do cardápio", description: "Personalize seu cardápio com tema escuro e cores de destaque da sua marca.", icon: Moon },
+  { id: "dark_menu", title: "Cardápio com Tema Escuro e Customização de Cores", milestoneLabel: "a personalização do cardápio", description: "Personalize seu cardápio com tema escuro e cores de destaque da sua marca.", icon: Palette },
 ] as const;
 export const IA_PLUS_BONUSES = [
   { id: "exclusive_support", title: "Atendimento exclusivo", description: "Solicite integrações e novas funcionalidades com atendimento exclusivo e entrega em até 3 dias úteis.", icon: Headset },
   { id: "menu_media", title: "Múltiplas fotos e vídeo no cardápio", description: "Mostre cada produto com até três mídias no total, com múltiplas fotos e até um vídeo.", icon: Film },
   { id: "automatic_upsell", title: "Upsells automáticos", description: "Sugira automaticamente produtos que combinam com o pedido para aumentar o ticket médio.", icon: ShoppingCart },
-  { id: "order_notifications", title: "Atualizações de pedidos pelo WhatsApp", description: "Notifique seus clientes pelo WhatsApp desde o aceite até a chegada ou retirada, com mensagens personalizáveis.", icon: MessageCircle },
+  { id: "order_notifications", title: "Atualizações de pedidos pelo WhatsApp", description: "Notificações automáticas desde o aceite até a chegada/retirada, com mensagens personalizáveis.", icon: MessageCircle },
   { id: "menu_pdf", title: "Download Cardápio em PDF", description: "Baixe seu cardápio em PDF para imprimir ou compartilhar.", icon: FileDown },
   { id: "orders_export", title: "Planilha de pedidos", description: "Exporte seus pedidos para uma planilha customizável.", icon: FileSpreadsheet },
   { id: "menu_watermark", title: "Desativar marca d’água no cardápio", description: "Remova a assinatura do iMenu no rodapé do cardápio.", icon: Eraser },
