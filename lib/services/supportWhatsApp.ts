@@ -74,7 +74,6 @@ function getSupportScopedValue(sessionName: string, value: string): string {
 
 const KNOWN_INFRASTRUCTURE_QUOTA_MESSAGE =
     "Esse erro é uma indisponibilidade técnica do iMenu por limite do serviço. Não é problema da sua senha ou cadastro; o iMenu precisa restabelecê-lo.";
-const GENERIC_FREE_MESSAGE = "O cardápio digital do iMenu é totalmente gratuito, sem mensalidade, sem taxas por pedido e sem limite de pedidos.";
 const QR_CODE_MESA_MESSAGE =
     "O iMenu QR Code Mesa e o Painel Garçom são gratuitos e sem limites. Ative em https://imenuapp.com.br/painel/mesas";
 
@@ -631,82 +630,6 @@ function isQrCodeMesaQuestion(body: string): boolean {
     ].some((term) => value.includes(term));
 }
 
-function isGenericPricingQuestion(body: string): boolean {
-    const value = normalize(body);
-    if (
-        [
-            "pix",
-            "qr code",
-            "mesa",
-            "repasse",
-            "pagamento",
-            "venda",
-            "vendas",
-            "receber",
-            "recebi",
-            "retiveram",
-            "reteve",
-            "desconto",
-            "descontaram",
-            "valor total",
-        ].some((term) => value.includes(term))
-    ) {
-        return false;
-    }
-
-    if (
-        ["gratuito", "gratis", "tem plano", "planos", "mensalidade"].some(
-            (term) => value.includes(term)
-        )
-    ) {
-        return true;
-    }
-
-    const mentionsImenu =
-        value.includes("imenu") ||
-        value.includes("esse app") ||
-        value.includes("o app") ||
-        value.includes("aplicativo");
-
-    return (
-        mentionsImenu &&
-        [
-            "quanto custa",
-            "qual o preco",
-            "qual preco",
-            "tem custo",
-            "tem taxa",
-            "cobra taxa",
-            "custa quanto",
-            "e pago",
-            "precisa pagar",
-        ].some((term) => value.includes(term))
-    );
-}
-
-async function hasRecentSpecificPricingContext(
-    conversationId: string
-): Promise<boolean> {
-    const result = await query<{ body: string }>(
-        "SELECT body FROM support_messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT 8",
-        [conversationId]
-    );
-    const context = normalize(result.rows.map((row) => row.body).join(" "));
-
-    return [
-        "pix",
-        "repasse",
-        "pagamento online",
-        "taxa de processamento",
-        "mercado pago",
-        "retiveram",
-        "reteve",
-        "descontado",
-        "descontaram",
-        "valor total da venda",
-    ].some((term) => context.includes(term));
-}
-
 function isInitialHelpGreeting(body: string): boolean {
     return normalize(body) === "ola preciso de ajuda com o imenu";
 }
@@ -970,9 +893,6 @@ async function getSupportAutomaticReply(input: {
     }
     if (isKnownInfrastructureQuotaError(input.messageBody)) return {kind:"known-infrastructure",text:KNOWN_INFRASTRUCTURE_QUOTA_MESSAGE};
     if (isQrCodeMesaQuestion(input.intentBody)) return {kind:"qr-code-mesa",text:QR_CODE_MESA_MESSAGE};
-    if (isGenericPricingQuestion(input.intentBody) && !(await hasRecentSpecificPricingContext(input.conversationId))) {
-        return {kind:"free-pricing",text:GENERIC_FREE_MESSAGE};
-    }
     if (input.hasMedia && !input.originalBody && (input.mediaProcessingFailed || input.unsupportedMedia)) {
         return {kind:"media",text:input.unsupportedMedia
             ? "Consigo analisar imagens e áudios, mas ainda não esse tipo de arquivo. Pode explicar por texto?"

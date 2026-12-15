@@ -302,7 +302,11 @@ describe("short confirmation while human handoff is pending", () => {
     });
 });
 
-test("preserves PostgreSQL microseconds when classifying a sent AI reply", async () => {
+test.each([
+    ["reported delivery fee mismatch","Ja configurei a minha entrega é grátis, e no site aparece grátis porem quando o cliente pergunta no WhatsApp diz que a taxa é 5,00"],
+    ["generic pricing","O iMenu é grátis?"],
+    ["ordinary support","Preciso de ajuda com meu cardápio"],
+])("routes %s to AI and preserves PostgreSQL microseconds when classifying its reply", async (_case, body) => {
     const inboundAt = "2026-11-10 17:45:01.576728+00";
     const conversation = {
         id: "conversation-followup", chat_id: "5511999999999@c.us",
@@ -352,11 +356,14 @@ test("preserves PostgreSQL microseconds when classifying a sent AI reply", async
     const { processSupportIncomingWhatsAppMessage } = await import("./supportWhatsApp");
     await processSupportIncomingWhatsAppMessage({
         sessionName: "imenu-support", chatId: conversation.chat_id,
-        body: "Preciso de ajuda com meu cardápio", hasMedia: false,
+        body, hasMedia: false,
         messageId, customerName: null, botEnabled: true,
     });
 
+    expect(generateSupportReply).toHaveBeenCalledTimes(1);
+    expect(generateSupportReply).toHaveBeenCalledWith(conversation.id);
     expect(sendWahaText).toHaveBeenCalledTimes(1);
+    expect(sendWahaText).toHaveBeenCalledWith("imenu-support", conversation.chat_id, "Qual parte do cardápio precisa de ajuda?");
     expect(classifySupportFollowup).toHaveBeenCalledWith(conversation.id);
     const stateRead = (query as jest.Mock).mock.calls.find(([sql]) =>
         String(sql).startsWith("SELECT mode, last_inbound_at"));
