@@ -10,7 +10,7 @@ import { Bot, Eraser, FileDown, FileBadge, FileSpreadsheet, Film, Headset, Megap
 export const IA_PLUS_WHATSAPP_ORDERING = {
   id: "whatsapp_ai",
   title: "Robô WhatsApp com IA",
-  description: "IA que finaliza pedidos pelo WhatsApp e responde dúvidas sobre o cardápio.",
+  description: "IA que finaliza pedidos pelo WhatsApp, responde sobre o cardápio e conversa com clientes.",
   icon: Bot,
 } as const;
 
