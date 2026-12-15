@@ -388,7 +388,6 @@ export default function FidelidadePage() {
                     : "Deseja permitir que os clientes com selos concluam seus ciclos antes de desativar o programa?"}
                 variant="primary"
                 inlineActions
-                plainCancel
                 confirmTone="neutral"
                 confirmLabel="Desativar agora"
                 onConfirm={() => finishClosure("immediate")}
