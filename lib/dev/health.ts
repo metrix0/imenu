@@ -197,16 +197,18 @@ export async function resolveDevIncident(incidentKey: string) {
 }
 
 
+// The legacy prefix identifies individual request attempts, including historical telemetry.
 export const AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX = "OpenAI: falha funcional:";
+export const AI_FINAL_FAILURE_OPERATION_PREFIX = "OpenAI: falha final:";
 
 // Record failures only; never persist prompts, response bodies or credentials.
-export async function recordAiRequestFailure(feature: string, detail: string, status: number | null): Promise<void> {
+export async function recordAiRequestFailure(feature: string, detail: string, status: number | null, terminal = false): Promise<void> {
     if (!isProductionAlertRuntime()) return;
     try {
         await recordDevAlert({
-            source: "openai", title: "Falha funcional de IA", message: detail,
+            source: "openai", title: terminal ? "Falha final de IA" : "Falha de tentativa de IA", message: detail,
             severity: "info", trigger: "none",
-            operation: AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX + feature, httpStatus: status,
+            operation: (terminal ? AI_FINAL_FAILURE_OPERATION_PREFIX : AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX) + feature, httpStatus: status,
         });
     } catch {
         console.error("[AI_FUNCTIONAL_HEALTH] Não foi possível registrar a falha.");

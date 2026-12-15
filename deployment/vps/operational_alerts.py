@@ -276,7 +276,22 @@ def notify(root, title, message, *, source="vps-monitor", operation=None, http_s
     with urllib.request.urlopen(request, timeout=12) as response:
         if response.status < 200 or response.status >= 300:
             raise RuntimeError("Central alert delivery failed")
-        return not json.load(response).get("maintenanceSuppressed", False)
+        try:
+            result = json.load(response)
+        except ValueError as error:
+            raise RuntimeError("Invalid central alert response") from error
+        if not isinstance(result, dict):
+            raise RuntimeError("Invalid central alert response")
+        if result.get("maintenanceSuppressed") is True:
+            return False
+        if result.get("success") is True:
+            return True
+        if result.get("skipped") is True:
+            # Acknowledge intentional skips without claiming a publication.
+            # Preserve existing incident deduplication and retry behavior.
+            print("IMENU_NTFY_SKIPPED")
+            return True
+        raise RuntimeError("Central alert delivery failed")
 
 
 def split_waha_alerts(items):

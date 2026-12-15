@@ -371,7 +371,7 @@ export default function ItemModal({
                             <p className="text-[13px] text-[var(--im-menu-muted,#4b5563)]">Em quantos sabores você quer dividir?</p>
                         </div>
                         <div className="flex flex-wrap gap-2 px-4 py-3" role="group" aria-label="Quantidade de sabores">
-                            {Array.from({ length: pizzaSettings.max_flavors }, (_, index) => index + 1).map(n => <button type="button" key={n} aria-pressed={flavorCount === n} onClick={() => { setFlavorCount(n); setPizzaError(""); }} className={`rounded-xl border px-4 py-3 text-sm ${flavorCount === n ? "border-[color:var(--im-menu-action-border,var(--im-menu-action,#f14400))] bg-[var(--im-menu-action,#f14400)] text-[color:var(--im-menu-action-text,#fff)] imenu-menu-action-fill" : "border-[var(--im-menu-border,#e5e7eb)]"}`}>{n} {n === 1 ? "sabor" : "sabores"}</button>)}
+                            {Array.from({ length: pizzaSettings.max_flavors }, (_, index) => index + 1).map(n => <button type="button" key={n} aria-pressed={flavorCount === n} onClick={() => { setFlavorCount(n); setPizzaError(""); }} className={`rounded-xl border px-4 py-3 text-sm ${flavorCount === n ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)] text-white" : "border-[var(--im-menu-border,#e5e7eb)]"}`}>{n} {n === 1 ? "sabor" : "sabores"}</button>)}
                         </div>
                         <div
                             aria-hidden={flavorCount <= 1}
@@ -540,7 +540,7 @@ export default function ItemModal({
                                                     <span
                                                         className={`cursor-pointer w-7 h-7 2xl:w-10 2xl:h-10 rounded-full border flex items-center justify-center ${
                                                             isSelected
-                                                                ? "border-[color:var(--im-menu-action-border,var(--im-menu-action,#f14400))] bg-[var(--im-menu-action,#f14400)] text-[color:var(--im-menu-action-text,#fff)] imenu-menu-action-fill"
+                                                                ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)] text-white"
                                                                 : "border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-soft,#f3f4f6)] text-[var(--im-menu-subtle,#9ca3af)]"
                                                         }`}
                                                     >
@@ -550,7 +550,7 @@ export default function ItemModal({
                                                     <span
                                                         className={`w-7 h-7 2xl:w-10 2xl:h-10 rounded-full border flex items-center justify-center 2xl:text-lg ${
                                                             isSelected
-                                                                ? "border-[color:var(--im-menu-action-border,var(--im-menu-action,#f14400))] bg-[var(--im-menu-action,#f14400)] text-[color:var(--im-menu-action-text,#fff)] imenu-menu-action-fill"
+                                                                ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)] text-white"
                                                                 : "border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-soft,#f3f4f6)] text-[var(--im-menu-subtle,#9ca3af)]"
                                                         }`}
                                                     >
@@ -709,7 +709,7 @@ export default function ItemModal({
                             !canOrder
                                 ? "bg-[var(--im-menu-raised,#e5e7eb)] text-[var(--im-menu-subtle,#9ca3af)]"
                                 : canAdd
-                                    ? "bg-[var(--im-menu-action,#f14400)] text-[color:var(--im-menu-action-text,#fff)] imenu-menu-action-fill"
+                                    ? "bg-[var(--im-menu-action,#f14400)] text-white"
                                     : "bg-[var(--im-menu-raised,#e5e7eb)] text-[var(--im-menu-subtle,#9ca3af)]"
                         }`}
                     >

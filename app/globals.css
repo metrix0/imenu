@@ -347,7 +347,8 @@ html:has(body[data-imenu-menu-theme="dark"]) {
     outline-offset: 2px;
 }
 
-/* Only adaptive menu palettes provide an inset contrast outline. */
-.imenu-menu-action-fill {
+/* Keep dark chocolate fills distinct from dark menu surfaces. */
+:where(.imenu-menu-theme-dark, body[data-imenu-menu-theme="dark"])
+:is([class~="bg-[var(--im-menu-action,#f14400)]"], [class~="bg-[var(--im-menu-action,#d93d00)]"]) {
     box-shadow: var(--im-menu-action-outline, revert-layer);
 }

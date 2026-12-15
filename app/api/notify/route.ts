@@ -59,7 +59,7 @@ async function notify(
                 `);
                 if (rowCount) {
                     if (checks.every(line => !line.trim() || line.trim() === "TRIGGER ALARM")) {
-                        return NextResponse.json({ success: true });
+                        return NextResponse.json({ success: false, skipped: true });
                     }
                     message = checks.join("\n");
                 }
@@ -78,10 +78,14 @@ async function notify(
     }
 
     try {
+        let phoneNotified = false;
         let maintenanceSuppressed = false;
         await sendNtfyNotification({
             source,
-            onResult: result => { maintenanceSuppressed = result.maintenanceSuppressed === true; },
+            onResult: result => {
+                phoneNotified = result.phoneNotified;
+                maintenanceSuppressed = result.maintenanceSuppressed === true;
+            },
             severity: typeof input.severity === "string" && ["info","warning","error","critical"].includes(input.severity) ? input.severity : undefined,
             title: title || "iMenu",
             trigger: source === "vps-monitor" && title === "iMenu: recovered" ? "none"
@@ -91,7 +95,9 @@ async function notify(
             incidentKey: typeof input.incidentKey === "string" && input.incidentKey.trim() ? input.incidentKey.trim().slice(0,200) : undefined,
             message,
         });
-        return NextResponse.json({ success: true, ...(maintenanceSuppressed ? { maintenanceSuppressed: true } : {}) });
+        return NextResponse.json(phoneNotified
+            ? { success: true }
+            : { success: false, skipped: true, ...(maintenanceSuppressed ? { maintenanceSuppressed: true } : {}) });
     } catch (error) {
         console.error("[NOTIFY] Falha ao enviar notificação ntfy", error);
         return NextResponse.json(

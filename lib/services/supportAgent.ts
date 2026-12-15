@@ -11,7 +11,7 @@ import type { WahaDownloadedMedia } from "@/lib/services/wahaClient";
 import { loadSupportMedia } from "@/lib/services/supportMedia";
 import type { ResponseOutputItem } from "openai/resources/responses/responses";
 import { whatsappAiPrompt, isAiOutputBudgetExhausted, whatsappAiContinuationMessage, logWhatsAppAiResponse, WHATSAPP_EMPTY_IMAGE_REPLY } from "@/lib/services/whatsappAiRuntime";
-import { openAiAlertFetch } from "@/lib/services/openAiAlerts";
+import { openAiAlertFetch, trackOpenAiOperation } from "@/lib/services/openAiAlerts";
 
 import { query } from "@/lib/database/sql";
 import { SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
@@ -275,7 +275,7 @@ function getSupportOpenAIClient(feature: OpenAIFeature = "support"): OpenAI {
 }
 
 export async function transcribeSupportAudio(data: Buffer, mimetype: string, filename: string): Promise<string> {
-    return transcribeWhatsAppAudio(data, mimetype, filename, () => getSupportOpenAIClient("supportAudio"));
+    return trackOpenAiOperation("supportAudio", () => transcribeWhatsAppAudio(data, mimetype, filename, () => getSupportOpenAIClient("supportAudio")));
 }
 
 export async function describeSupportMedia(media: WahaDownloadedMedia, originalBody: string) {
@@ -636,7 +636,7 @@ export async function classifySupportFollowup(conversationId: string): Promise<S
     if (!context.trim()) return "resolved";
     const client = getSupportOpenAIClient("supportFollowup");
     const model = process.env.OPENAI_SUPPORT_FOLLOWUP_MODEL?.trim() || "gpt-6-luna";
-    const response = await client.responses.create({
+    const response = await trackOpenAiOperation("supportFollowup", () => client.responses.create({
         model,
         ...(/^gpt-6-luna(?:-|$)/.test(model) ? { reasoning: { effort: "none" as const } } : {}),
         instructions: [
@@ -651,7 +651,7 @@ export async function classifySupportFollowup(conversationId: string): Promise<S
         input: context,
         max_output_tokens: 30,
         store: false,
-    }, { timeout: 12_000 });
+    }, { timeout: 12_000 }), result => result.status !== "completed");
     if (response.status !== "completed") return "resolved";
     const state = response.output_text?.trim().toLowerCase();
     return state === "awaiting_customer" || state === "awaiting_support" ? state : "resolved";
@@ -665,7 +665,7 @@ export async function generateSupportFollowup(conversationId: string): Promise<s
     if (!context.trim()) return "";
     const client = getSupportOpenAIClient("supportFollowup");
     const model = process.env.OPENAI_SUPPORT_FOLLOWUP_MODEL?.trim() || "gpt-6-luna";
-    const response = await client.responses.create({
+    const response = await trackOpenAiOperation("supportFollowup", () => client.responses.create({
         model,
         ...(/^gpt-6-luna(?:-|$)/.test(model) ? { reasoning: { effort: "none" as const } } : {}),
         instructions: [
@@ -680,7 +680,7 @@ export async function generateSupportFollowup(conversationId: string): Promise<s
         input: context,
         max_output_tokens: 150,
         store: false,
-    }, { timeout: 15_000 });
+    }, { timeout: 15_000 }), result => result.status !== "completed");
     if (response.status !== "completed") return "";
     const message = normalizeSupportMessageWhitespace(response.output_text || "").slice(0, 300);
     return message ? message + "\n\n" + SUPPORT_FOLLOWUP_OFFER : "";

@@ -114,7 +114,7 @@ function LoyaltyStampRows({ goal, current }: { goal: number; current: number }) 
                                     key={position}
                                     className={`flex size-8 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-300 ${
                                         filled
-                                            ? "scale-110 border-[color:var(--im-menu-action-border,var(--im-menu-action,#f14400))] bg-[var(--im-menu-action,#f14400)] text-[color:var(--im-menu-action-text,#fff)] imenu-menu-action-fill"
+                                            ? "scale-110 border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)] text-white"
                                             : "border-[var(--im-menu-border,#e5e7eb)] text-[var(--im-menu-subtle,#e5e7eb)]"
                                     }`}
                                 >

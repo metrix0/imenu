@@ -1,11 +1,13 @@
 import { isHumanHandoffActive } from "@/lib/services/whatsappHandoff";
 import { retryWhatsAppAiOperation } from "@/lib/services/whatsappAiRuntime";
+import { trackOpenAiOperation } from "@/lib/services/openAiAlerts";
 import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow } from "@/lib/services/whatsappConversationEngine";
 import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { isSupportContactExcluded, SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
 import { query, withAdvisoryLock } from "@/lib/database/sql";
 import { retainSupportMedia, loadSupportMedia } from "@/lib/services/supportMedia";
 import { recordDevAlert, resolveDevIncident } from "@/lib/dev/health";
+import { retryOfficialWahaConnection } from "@/lib/services/wahaAlerts";
 import {
     describeSupportMedia,
     generateSupportReply,
@@ -19,7 +21,6 @@ import {
     getWahaQrCode,
     getWahaRecentTextHistory,
     resolveWahaChatPhone,
-    restartWahaSession,
     sendWahaText,
     SUPPORT_WAHA_SESSION_NAME,
     startWahaTyping,
@@ -79,10 +80,10 @@ const QR_CODE_MESA_MESSAGE =
     "O iMenu QR Code Mesa e o Painel Garçom são gratuitos e sem limites. Ative em https://imenuapp.com.br/painel/mesas";
 
 async function generateSupportReplyWithRetry(conversationId: string, options?: SupportReplyOptions) {
-    return retryWhatsAppAiOperation(
+    return trackOpenAiOperation("support", () => retryWhatsAppAiOperation(
         () => options ? generateSupportReply(conversationId, options) : generateSupportReply(conversationId),
         (attempt, total, error) => console.warn(`[SUPPORT_WHATSAPP] AI reply transient failure; retrying ${attempt}/${total}:`, error)
-    );
+    ));
 }
 
 export async function releaseExpiredSupportHandoffs(
@@ -394,19 +395,7 @@ export async function handleSupportSessionStatus(input: {
             : 0;
 
         if (Date.now() - lastRestart > 60_000) {
-            await query(
-                "UPDATE support_whatsapp_connection SET status = 'STARTING', last_restart_at = NOW(), updated_at = NOW() WHERE id = $1",
-                [connection.id]
-            );
-
-            try {
-                await restartWahaSession(connection.session_name);
-            } catch (error) {
-                console.warn(
-                    "[SUPPORT_WHATSAPP] Automatic restart failed:",
-                    error
-                );
-            }
+            await retryOfficialWahaConnection(connection.session_name, status);
         }
     }
 }

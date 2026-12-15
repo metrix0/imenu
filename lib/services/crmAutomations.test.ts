@@ -69,6 +69,8 @@ test("a rejected database claim sends nothing", async () => {
   expect((query as jest.Mock).mock.calls[0][0]).toContain("plus.product_key='ia_plus'");
   const cartSql = (query as jest.Mock).mock.calls.find(([sql]) => String(sql).includes("FROM checkout_sessions s"))?.[0];
   expect(cartSql).toContain("c.opted_out_at IS NULL");
+  expect(cartSql).toContain("s.updated_at>=now()-interval '2 hours'");
+  expect(client.query.mock.calls[1][0]).toContain("s.updated_at>=now()-interval '2 hours'");
   expect(cartSql).not.toContain("marketing_consent");
   expect(client.query.mock.calls[1][0]).toContain("opted_out_at IS NOT NULL");
   expect(client.query.mock.calls[1][0]).not.toContain("marketing_consent");

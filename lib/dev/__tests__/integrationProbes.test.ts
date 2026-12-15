@@ -20,6 +20,7 @@ jest.mock("@/lib/dev/health", () => ({
     GEMINI_FALLBACK_THRESHOLD: 3,
     IMAGE_GENERATION_FAILURE_OPERATION: "Vendas IA: falha na geração de imagem",
     AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX: "OpenAI: falha funcional:",
+    AI_FINAL_FAILURE_OPERATION_PREFIX: "OpenAI: falha final:",
 }));
 
 const mockQuery = query as jest.Mock;

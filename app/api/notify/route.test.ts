@@ -11,6 +11,9 @@ beforeEach(() => {
     jest.clearAllMocks();
     process.env.CRON_SECRET = "test-secret";
     (query as jest.Mock).mockResolvedValue({ rowCount: 1 });
+    (sendNtfyNotification as jest.Mock).mockImplementation(async input => {
+        input.onResult({ phoneNotified: input.trigger !== "none", deliveryError: null });
+    });
 });
 
 afterAll(() => {
@@ -34,6 +37,7 @@ test("acknowledges the delayed daily payout alarm without sending another phone 
     const response = await notify("TRIGGER ALARM\ncron_failed:daily-payout (1)\noperation:payout_failed_today (1)");
 
     expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: false, skipped: true });
     expect(sendNtfyNotification).not.toHaveBeenCalled();
 });
 
@@ -84,6 +88,7 @@ test("VPS recovery is stored without a phone trigger", async () => {
         }),
     }));
     expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: false, skipped: true });
     expect(sendNtfyNotification).toHaveBeenCalledWith(expect.objectContaining({
         source: "vps-monitor", title: "iMenu: recovered", trigger: "none",
     }));
@@ -94,5 +99,28 @@ test("host monitor receives explicit suppression acknowledgement", async () => {
         input.onResult({ phoneNotified: false, deliveryError: null, maintenanceSuppressed: true });
     });
     const response = await notify("TRIGGER ALARM\nhost:container:imenu-kinghost-waha (1)");
-    expect(await response.json()).toEqual({ success: true, maintenanceSuppressed: true });
+    expect(await response.json()).toEqual({ success: false, skipped: true, maintenanceSuppressed: true });
+});
+
+
+test("reports success only when ntfy accepts publication", async () => {
+    const response = await notify("TRIGGER ALARM\nhost:container:imenu-kinghost-waha (1)");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true });
+});
+
+test("reports a deduplicated alarm as skipped, not published", async () => {
+    (sendNtfyNotification as jest.Mock).mockImplementationOnce(async input => {
+        input.onResult({ phoneNotified: false, deliveryError: null });
+    });
+    const response = await notify("TRIGGER ALARM\nhost:container:imenu-kinghost-waha (1)");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: false, skipped: true });
+});
+
+test("reports publication failure with HTTP 500", async () => {
+    (sendNtfyNotification as jest.Mock).mockRejectedValueOnce(new Error("ntfy HTTP 503"));
+    const response = await notify("TRIGGER ALARM\nhost:container:imenu-kinghost-waha (1)");
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "ntfy HTTP 503" });
 });

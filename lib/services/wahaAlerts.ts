@@ -78,3 +78,54 @@ export async function reportWahaClientOutdated() {
         httpStatus: 405,
     });
 }
+
+
+// A single persistent budget per official session, shared by the status webhook
+// and the health cron. Claim before the provider call, even if that call fails.
+const restartBudgetSource = (session: string) => "waha:restart-budget:" + session;
+
+export async function resetOfficialWahaRestartBudget(session: string, observedAt: Date) {
+    if (!OFFICIAL_WAHA_SESSIONS.some(name => name === session)) return;
+    const { query } = await import("@/lib/database/sql");
+    await query("DELETE FROM public.dev_integration_status WHERE source=$1 AND checked_at <= $2", [restartBudgetSource(session), observedAt]);
+}
+
+export async function retryOfficialWahaConnection(session: string, expected: "STARTING" | "FAILED" | "STOPPED") {
+    if (!OFFICIAL_WAHA_SESSIONS.some(name => name === session)) return;
+    const { query } = await import("@/lib/database/sql");
+    const { getWahaSession, restartWahaSession } = await import("@/lib/services/wahaClient");
+    try {
+        const observedAt = new Date();
+        const live = await getWahaSession(session, 5000);
+        if (live?.name !== session || live.status !== expected) return;
+        // Row lock + atomic upsert protect against overlapping cron/webhook calls.
+        // A WORKING event after the previous claim begins a new outage budget.
+        const { rows } = await query<{ id: string }>(
+            `WITH eligible AS (
+                SELECT id,last_connected_at FROM public.support_whatsapp_connection
+                WHERE session_name=$1 AND desired_state='connected'
+                  AND (last_connected_at IS NULL OR last_connected_at <= $3)
+                  AND (last_restart_at IS NULL OR last_restart_at <= NOW() -
+                       CASE WHEN $4='STARTING' THEN INTERVAL '3 minutes' ELSE INTERVAL '1 minute' END)
+                FOR UPDATE
+            ), claimed AS (
+                INSERT INTO public.dev_integration_status (source,ok,checked_at,check_kind,state,operation,detail)
+                SELECT $2,false,NOW(),'probe','degraded','Reconexão WAHA','1' FROM eligible
+                ON CONFLICT (source) DO UPDATE SET
+                    checked_at=NOW(),
+                    detail=CASE WHEN EXISTS (SELECT 1 FROM eligible WHERE last_connected_at > dev_integration_status.checked_at)
+                                THEN '1' ELSE '2' END
+                WHERE EXISTS (SELECT 1 FROM eligible WHERE last_connected_at > dev_integration_status.checked_at)
+                   OR (dev_integration_status.detail='1' AND dev_integration_status.checked_at <= NOW()-INTERVAL '3 minutes')
+                RETURNING source
+            )
+            UPDATE public.support_whatsapp_connection c
+            SET status='STARTING',last_restart_at=NOW(),updated_at=NOW()
+            FROM eligible,claimed WHERE c.id=eligible.id RETURNING c.id`,
+            [session, restartBudgetSource(session), observedAt, expected]
+        );
+        if (rows.length) await restartWahaSession(session);
+    } catch (error) {
+        console.warn("[WAHA_OFFICIAL_RECOVERY] Automatic restart failed:", error instanceof Error ? error.name : "unknown");
+    }
+}

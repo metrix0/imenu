@@ -1,4 +1,6 @@
-import { reportOfficialWahaFailure, resolveOfficialWahaFailure } from "./wahaAlerts";
+import { reportOfficialWahaFailure, resolveOfficialWahaFailure, retryOfficialWahaConnection, resetOfficialWahaRestartBudget } from "./wahaAlerts";
+import { getWahaSession, restartWahaSession } from "@/lib/services/wahaClient";
+jest.mock("@/lib/services/wahaClient", () => ({ getWahaSession: jest.fn(), restartWahaSession: jest.fn() }));
 import { recordDevAlert, resolveDevIncident, isProductionAlertRuntime } from "@/lib/dev/health";
 import { query } from "@/lib/database/sql";
 
@@ -66,4 +68,37 @@ test("preview does not persist streaks or alarm", async () => {
     await success();
     expect(query).not.toHaveBeenCalled();
     expect(recordDevAlert).not.toHaveBeenCalled();
+});
+
+
+test("official recovery claims a shared budget before restarting and stops when claim is denied", async () => {
+    (getWahaSession as jest.Mock).mockResolvedValue({name:"imenu-support",status:"STARTING"});
+    (query as jest.Mock).mockResolvedValueOnce({rows:[{id:"support"}]})
+        .mockResolvedValueOnce({rows:[{id:"support"}]}).mockResolvedValueOnce({rows:[]});
+    await retryOfficialWahaConnection("imenu-support", "STARTING");
+    await retryOfficialWahaConnection("imenu-support", "STARTING");
+    await retryOfficialWahaConnection("imenu-support", "STARTING");
+    expect(restartWahaSession).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("dev_integration_status.detail='1'"),
+        ["imenu-support","waha:restart-budget:imenu-support",expect.any(Date),"STARTING"]);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("INTERVAL '3 minutes'"), expect.any(Array));
+});
+
+test("official recovery does not restart after a live status change or when not eligible", async () => {
+    (getWahaSession as jest.Mock).mockResolvedValueOnce({name:"imenu-support",status:"WORKING"})
+        .mockResolvedValueOnce({name:"imenu-blast",status:"STARTING"});
+    (query as jest.Mock).mockResolvedValueOnce({rows:[]});
+    await retryOfficialWahaConnection("imenu-support", "STARTING");
+    await retryOfficialWahaConnection("imenu-blast", "STARTING");
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("desired_state='connected'"),
+        ["imenu-blast","waha:restart-budget:imenu-blast",expect.any(Date),"STARTING"]);
+    expect(restartWahaSession).not.toHaveBeenCalled();
+});
+
+test("confirmed recovery resets only the matching official budget", async () => {
+    const observedAt = new Date();
+    await resetOfficialWahaRestartBudget("imenu-blast", observedAt);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("checked_at <= $2"),
+        ["waha:restart-budget:imenu-blast",observedAt]);
 });

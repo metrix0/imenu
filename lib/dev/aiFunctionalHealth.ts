@@ -1,5 +1,5 @@
 import { query } from "@/lib/database/sql";
-import { AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX, IMAGE_GENERATION_FAILURE_OPERATION, type AiFunctionalFailure } from "@/lib/dev/health";
+import { AI_FINAL_FAILURE_OPERATION_PREFIX, IMAGE_GENERATION_FAILURE_OPERATION, type AiFunctionalFailure } from "@/lib/dev/health";
 
 const labels: Record<string, string> = {
     assistant: "Chat do assistente",
@@ -78,7 +78,8 @@ export async function readAiFunctionalFailures(): Promise<AiFunctionalFailure[]>
            count(*) FILTER (WHERE created_at >= now() - interval '1 hour')::int AS last_hour,
            count(*)::int AS last_day
     FROM public.menu_scan_events
-    WHERE created_at >= now() - interval '24 hours' AND nullif(trim(openai_error), '') IS NOT NULL
+    WHERE created_at >= now() - interval '24 hours' AND outcome IS DISTINCT FROM 'success'
+      AND nullif(trim(openai_error), '') IS NOT NULL
 )
 SELECT feature, max(last_hour)::int AS last_hour, max(last_day)::int AS last_day
 FROM (
@@ -89,9 +90,10 @@ FROM (
 GROUP BY feature
 HAVING max(last_day) > 0
 ORDER BY feature`,
-        [IMAGE_GENERATION_FAILURE_OPERATION, AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX]
+        [IMAGE_GENERATION_FAILURE_OPERATION, AI_FINAL_FAILURE_OPERATION_PREFIX]
     );
-    // Run/cycle records and request telemetry may describe the same error.
+    // Only terminal operation outcomes qualify; raw provider attempts remain diagnostic.
+    // Run/cycle records and final telemetry may describe the same error.
     // Use the greater count rather than their sum. Count only the final outcome
     // of each tool per run so successful retries do not create an outage.
     return result.rows.flatMap(row => {
