@@ -1,3 +1,4 @@
+import { retryWhatsAppAiOperation } from "@/lib/services/whatsappAiRuntime";
 import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow } from "@/lib/services/whatsappConversationEngine";
 import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { isSupportContactExcluded, SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
@@ -63,7 +64,6 @@ function normalize(value: unknown): string {
         .trim();
 }
 
-const SUPPORT_AI_RETRY_DELAYS_MS = [500, 1_500] as const;
 const SUPPORT_BULK_SILENCE_SECONDS = 20;
 
 function getSupportScopedValue(sessionName: string, value: string): string {
@@ -77,68 +77,11 @@ const KNOWN_INFRASTRUCTURE_QUOTA_MESSAGE =
 const QR_CODE_MESA_MESSAGE =
     "O iMenu QR Code Mesa e o Painel Garçom são gratuitos e sem limites. Ative em https://imenuapp.com.br/painel/mesas";
 
-function isRetryableSupportAiError(error: unknown): boolean {
-    const value = error as {
-        status?: unknown;
-        code?: unknown;
-        name?: unknown;
-    };
-
-    const status =
-        typeof value?.status === "number" ? value.status : null;
-    if (
-        status === 408 ||
-        status === 424 ||
-        status === 429 ||
-        (status !== null && status >= 500)
-    ) {
-        return true;
-    }
-
-    const code =
-        typeof value?.code === "string" ? value.code.toUpperCase() : "";
-    if (
-        [
-            "ECONNRESET",
-            "ECONNREFUSED",
-            "ETIMEDOUT",
-            "EAI_AGAIN",
-            "ENOTFOUND",
-            "UND_ERR_CONNECT_TIMEOUT",
-            "UND_ERR_SOCKET",
-            "SUPPORT_AI_MAX_OUTPUT_TOKENS",
-        ].includes(code)
-    ) {
-        return true;
-    }
-
-    const name =
-        typeof value?.name === "string" ? value.name.toLowerCase() : "";
-    return (
-        name.includes("connectionerror") ||
-        name.includes("connectiontimeouterror") ||
-        name === "timeouterror" ||
-        name === "aborterror"
-    );
-}
-
 async function generateSupportReplyWithRetry(conversationId: string, options?: SupportReplyOptions) {
-    for (let attempt = 0; ; attempt += 1) {
-        try {
-            return await (options ? generateSupportReply(conversationId, options) : generateSupportReply(conversationId));
-        } catch (error) {
-            const delayMs = SUPPORT_AI_RETRY_DELAYS_MS[attempt];
-            if (delayMs === undefined || !isRetryableSupportAiError(error)) {
-                throw error;
-            }
-
-            console.warn(
-                `[SUPPORT_WHATSAPP] AI reply transient failure; retrying ${attempt + 1}/${SUPPORT_AI_RETRY_DELAYS_MS.length}:`,
-                error
-            );
-            await new Promise((resolve) => setTimeout(resolve, delayMs));
-        }
-    }
+    return retryWhatsAppAiOperation(
+        () => options ? generateSupportReply(conversationId, options) : generateSupportReply(conversationId),
+        (attempt, total, error) => console.warn(`[SUPPORT_WHATSAPP] AI reply transient failure; retrying ${attempt}/${total}:`, error)
+    );
 }
 
 export async function releaseExpiredSupportHandoffs(

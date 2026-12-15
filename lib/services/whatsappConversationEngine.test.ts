@@ -31,3 +31,13 @@ test("restaurant loop signatures do not alter Support's existing policy", async 
     expect(isAutomatedWhatsAppText("Verificando detalhes do seu pedido...")).toBe(false);
     expect(isAutomatedRestaurantWhatsAppText("Quero verificar o status do meu pedido")).toBe(false);
 });
+
+
+test("shared tool argument guard rejects malformed restaurant arguments and preserves support's object semantics", async () => {
+    const { whatsappToolArguments } = await import("./whatsappConversationEngine");
+    expect(whatsappToolArguments('{"query":"pizza"}')).toEqual({ query: "pizza" });
+    expect(whatsappToolArguments("invalid")).toBeNull();
+    expect(whatsappToolArguments("[]")).toBeNull();
+    expect(whatsappToolArguments("{}", false, true)).toBeNull();
+    expect(whatsappToolArguments([], false, true)).toEqual([]);
+});

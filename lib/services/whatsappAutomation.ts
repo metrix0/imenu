@@ -1044,7 +1044,7 @@ async function respondToBotMessage({
         if (replyGuard && !(await replyGuard())) return;
         const aiReply = await getAiReply({
             restaurantId, sessionName, chatId, messageId,
-            body: hasMedia && !normalize(body) ? "[Mídia enviada, conteúdo não analisado]" : body,
+            body, hasMedia,
             variables: { ...variables, INFORMACOES_DE_ENTREGA: buildDeliveryDetails(restaurant, Infinity) },
             restaurantHours: restaurant, phone, templates, isLatest: replyGuard,
         });

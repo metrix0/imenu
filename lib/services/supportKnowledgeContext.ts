@@ -1,46 +1,7 @@
+import { buildAutomaticKnowledgeQuery, buildContextualKnowledgeQuery } from "@/lib/services/whatsappKnowledgeSearch";
 import { searchSupportKnowledge } from "@/lib/services/supportMcp";
 
 type KnowledgeMessage = { direction: "inbound" | "outbound"; body: string };
-
-function normalizeUiGuidanceText(value: string): string {
-    return value
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
-}
-
-function buildAutomaticKnowledgeQuery(history: readonly KnowledgeMessage[]): string {
-    return [...history]
-        .reverse()
-        .find((message) => message.direction === "inbound")
-        ?.body.trim().slice(0, 500) || "";
-}
-
-function buildContextualKnowledgeQuery(history: readonly KnowledgeMessage[]): string {
-    const inbound = history.filter((message) => message.direction === "inbound");
-    const latest = inbound.at(-1)?.body.trim() || "";
-    const normalized = normalizeUiGuidanceText(latest);
-    const isDeviceAnswer = /^(?:(?:estou|to) )?(?:(?:no|na|pelo|pela|usando(?: o| a)?) )?(?:celular|telefone|smartphone|iphone|android|pc|computador|notebook|desktop)[.!]?$/.test(normalized);
-    const isFollowUp =
-        isDeviceAnswer ||
-        (normalized.split(/\s+/).length <= 3 &&
-            /\b(como|onde|isso|essa|esse|depois|agora|e|sim|nao)\b/.test(normalized)) ||
-        (latest.length <= 180 &&
-            (/\b(isso|essa|esse|dessa|desse|assim|ai|la|ja|tambem|novamente|anterior|continua|mesmo|mas|porem|entao|ainda)\b/.test(normalized) ||
-                /^como (?:falei|disse)\b|^so que\b/.test(normalized)));
-    if (!isFollowUp) return "";
-
-    // Keep the latest message as the primary search. For follow-ups, recover
-    // the customer's preceding goal so short objections still find useful guidance.
-    const previous = inbound.slice(-4, -1)
-        .filter((message) =>
-            message.body.trim().length >= (isDeviceAnswer ? 3 : 15) &&
-            !/^\[midia enviada\]$/i.test(normalizeUiGuidanceText(message.body))
-        )
-        .map((message) => message.body.trim().slice(0, 180))
-        .join(" ");
-    return previous ? (previous + " " + latest.slice(0, 150)).trim().slice(0, 700) : "";
-}
 
 // Both assistants use the same latest-question and contextual follow-up retrieval.
 export async function retrieveSupportKnowledge(history: readonly KnowledgeMessage[]) {
