@@ -32,7 +32,7 @@ SELECT p.restaurant_id::text AS id, p.name, p.activated_at, ${extraColumns}
     COALESCE(w.bot, 0)::int AS whatsapp_ai,
     COALESCE(w.notifications, 0)::int AS order_notifications,
     COALESCE(wc.status = 'WORKING' AND wc.desired_state = 'connected' AND
-        (ws.automations->'cart'->>'enabled' = 'true' OR ws.automations->'habit'->>'enabled' = 'true' OR ws.automations->'reactivation'->>'enabled' = 'true'), false) AS marketing_ready,
+        (ws.automations->'cart'->>'enabled' = 'true' OR ws.automations->'habit'->>'enabled' = 'true' OR ws.automations->'reactivation'->>'enabled' = 'true' OR ws.automations->'loyalty'->>'enabled' = 'true'), false) AS marketing_ready,
     COALESCE(wc.status = 'WORKING' AND wc.desired_state = 'connected' AND ws.automations->>'ai_enabled' = 'true', false) AS bot_ready,
     COALESCE(wc.status = 'WORKING' AND wc.desired_state = 'connected' AND ws.automations->>'order_notifications_enabled' = 'true', false) AS notifications_ready,
     COALESCE(m.assistant, 0)::int AS assistant,
@@ -57,7 +57,7 @@ ${includeGmv ? `LEFT JOIN LATERAL (
       AND status IS DISTINCT FROM 'canceled' AND status IS DISTINCT FROM 'pending_online_payment'
 ) o ON TRUE` : ""}
 LEFT JOIN LATERAL (
-    SELECT COUNT(*) FILTER (WHERE automation_type IN ('cart','habit','reactivation')) AS marketing,
+    SELECT COUNT(*) FILTER (WHERE automation_type IN ('cart','habit','reactivation','loyalty')) AS marketing,
         COUNT(*) FILTER (WHERE dedupe_key LIKE '%:ai' AND COALESCE(sent_at, updated_at, created_at) >= p.bot_usage_start) AS bot,
         COUNT(*) FILTER (WHERE dedupe_key LIKE 'order:%:ready' OR dedupe_key LIKE 'order:%:arrival') AS notifications
     FROM public.whatsapp_outbound_messages WHERE restaurant_id = p.restaurant_id

@@ -315,7 +315,7 @@ const ACTION_SPECIAL_SCHEMAS: Record<string, Data> = {
         properties: {
           enabled: { type: "boolean" },
           message: { type: "string", minLength: 1, maxLength: 1500 },
-          days: { type: "integer", minimum: 1, maximum: 365, ...(kind === "reactivation" ? { enum: [DEFAULT_AUTOMATIONS.reactivation.days] } : {}) },
+          days: { type: "integer", minimum: 1, maximum: 365, ...(kind === "reactivation" || kind === "loyalty" ? { enum: [DEFAULT_AUTOMATIONS[kind].days] } : {}) },
           cooldownDays: { type: "integer", minimum: DEFAULT_AUTOMATIONS[kind].cooldownDays, maximum: 365 },
           offer: { type: "string", maxLength: 100 },
         },
@@ -593,7 +593,7 @@ export function validate(entity: string, input: unknown, create = false): Data {
         typeof rule.enabled !== "boolean" || typeof rule.message !== "string" ||
         !rule.message.trim() || rule.message.length > 1500 ||
         !Number.isInteger(rule.days) || rule.days < 1 || rule.days > 365 ||
-        (kind === "reactivation" && rule.days !== DEFAULT_AUTOMATIONS.reactivation.days) ||
+        ((kind === "reactivation" || kind === "loyalty") && rule.days !== DEFAULT_AUTOMATIONS[kind].days) ||
         !Number.isInteger(rule.cooldownDays) || rule.cooldownDays < DEFAULT_AUTOMATIONS[kind].cooldownDays ||
         rule.cooldownDays > 365 || typeof rule.offer !== "string" || rule.offer.length > 100)
         throw new SalesError("Configuração de automação de Marketing inválida.");

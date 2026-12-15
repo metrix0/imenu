@@ -3,6 +3,7 @@
 import { PageHeader } from "@/components/ui/SaveStatus";
 import { useModalExitSnapshot } from "@/components/ui/Modal";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useLoyaltyStore } from "@/lib/stores/restaurant-owner/loyaltyStore";
 import DataTable from "@/components/ui/DataTable";
 import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
@@ -468,7 +469,9 @@ export default function FidelidadePage() {
                         </>
                     )}
                 </ConfigurationCard>
-                <ConfigurationCard className="space-y-4 lg:col-span-3" title="Validade">
+                <ConfigurationCard className="space-y-4 lg:col-span-3" title="Validade"
+                    description={<>Envie lembretes automaticamente através da aba <Link href="/painel/marketing"
+                        className="font-medium text-brand panel-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">Marketing</Link>.</>}>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
                             <Dropdown label={`Prazo para completar ${safeProgram.goal_count === 1 ? "o 1 pedido" : `os ${safeProgram.goal_count} pedidos`}`} disabled={!safeProgram.active}

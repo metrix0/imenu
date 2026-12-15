@@ -465,7 +465,7 @@ async function claimOutboundMessage({
              WHERE dedupe_key NOT LIKE 'order:%'
                AND dedupe_key NOT LIKE 'support:%'
                AND created_at < NOW() - INTERVAL '48 hours'
-               AND (automation_type IS NULL OR automation_type NOT IN ('cart','habit','reactivation'))`
+               AND (automation_type IS NULL OR automation_type NOT IN ('cart','habit','reactivation','loyalty'))`
         ).catch((error) =>
             console.warn("[WHATSAPP_AUTOMATION] Outbound cleanup failed:", error)
         );

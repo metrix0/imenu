@@ -7,6 +7,7 @@ import {
   visiblePurchaseHabits,
   readAutomationSettings,
   automationDailyShares,
+  loyaltyReminderText,
   DEFAULT_AUTOMATION_DAILY_LIMIT,
   legacyCheckoutAddress,
 } from "./crmRules";
@@ -51,16 +52,28 @@ describe("CRM rules", () => {
       reactivation: { enabled: true },
       cart: { enabled: true },
     });
-    expect(automationDailyShares(settings)).toEqual({ cart: 6, reactivation: 4, habit: 8 });
+    expect(automationDailyShares(settings)).toEqual({ cart: 6, reactivation: 4, habit: 8, loyalty: 0 });
     settings.dailyTotalLimit = 9;
-    expect(automationDailyShares(settings)).toEqual({ cart: 3, reactivation: 2, habit: 4 });
+    expect(automationDailyShares(settings)).toEqual({ cart: 3, reactivation: 2, habit: 4, loyalty: 0 });
     settings.dailyTotalLimit = 10;
-    expect(automationDailyShares(settings)).toEqual({ cart: 3, reactivation: 2, habit: 5 });
+    expect(automationDailyShares(settings)).toEqual({ cart: 3, reactivation: 2, habit: 5, loyalty: 0 });
     settings.cart.enabled = false;
     settings.dailyTotalLimit = 12;
-    expect(automationDailyShares(settings)).toEqual({ cart: 0, reactivation: 4, habit: 8 });
+    expect(automationDailyShares(settings)).toEqual({ cart: 0, reactivation: 4, habit: 8, loyalty: 0 });
     settings.habit.enabled = false;
-    expect(automationDailyShares(settings)).toEqual({ cart: 0, reactivation: 12, habit: 0 });
+    expect(automationDailyShares(settings)).toEqual({ cart: 0, reactivation: 12, habit: 0, loyalty: 0 });
+  });
+  test("loyalty is opt-in and shares the existing daily cap", () => {
+    expect(readAutomationSettings(null).loyalty).toMatchObject({ enabled: false, days: 3 });
+    const enabled = readAutomationSettings({ dailyTotalLimit: 10, loyalty: { enabled: true, days: 90 }, cart: { enabled: true } });
+    expect(enabled.loyalty.days).toBe(3);
+    expect(automationDailyShares(enabled)).toEqual({ cart: 5, loyalty: 5, habit: 0, reactivation: 0 });
+  });
+  test("loyalty variable switches with the customer's state", () => {
+    const now = Date.parse("2026-12-15T12:00:00Z");
+    expect(loyaltyReminderText(8, 10, "2026-12-18T12:00:00Z", now)).toBe("Faltam 2 pedidos para sua recompensa. Seus selos expiram em 3 dias!");
+    expect(loyaltyReminderText(9, 10, "2026-12-15T13:00:00Z", now)).toBe("Falta 1 pedido para sua recompensa. Seus selos expiram em 1 hora!");
+    expect(loyaltyReminderText(10, 10, "2026-12-17T12:00:00Z", now)).toBe("Sua recompensa expira em 2 dias!");
   });
   const purchases = (...dates: string[]) => dates.map(created_at => ({ created_at }));
   test("two dates at similar times on different weekdays match time only", () => {

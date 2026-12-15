@@ -19,6 +19,8 @@ import {
   AUTOMATION_KINDS,
   readAutomationSettings,
   automationDailyShares,
+  loyaltyReminderText,
+  LOYALTY_REMINDER_DAYS,
   habitDue,
   PURCHASE_HABIT_KINDS,
   type HabitPurchase,
@@ -28,6 +30,7 @@ import {
   type AutomationRule,
 } from "./crmRules";
 import { PURCHASE_SQL, HABIT_PRODUCTS_SQL } from "./crm";
+import { loyaltyCycleJoin, loyaltyCount } from "./loyaltyCycles";
 
 export type Offer = {
   value: string;
@@ -148,7 +151,7 @@ export async function getCrmReply(
          SELECT $2::text AS phone
          UNION SELECT customer_phone FROM whatsapp_outbound_messages
          WHERE restaurant_id=$1 AND chat_id=$3 AND customer_phone IS NOT NULL
-           AND automation_type IN ('cart','reactivation','habit')
+           AND automation_type IN ('cart','reactivation','habit','loyalty')
        ) p
        ON CONFLICT (restaurant_id,phone) DO UPDATE SET opted_out_at=now(),updated_at=now()`,
       [restaurantId, phone, chatId],
@@ -159,7 +162,7 @@ export async function getCrmReply(
     };
   }
   const last = await query(
-    "SELECT context FROM whatsapp_outbound_messages WHERE restaurant_id=$1 AND (customer_phone=$2 OR chat_id=$3) AND automation_type IN ('cart','reactivation','habit') AND status='sent' AND created_at>now()-interval '7 days' ORDER BY created_at DESC LIMIT 1",
+    "SELECT context FROM whatsapp_outbound_messages WHERE restaurant_id=$1 AND (customer_phone=$2 OR chat_id=$3) AND automation_type IN ('cart','reactivation','habit','loyalty') AND status='sent' AND created_at>now()-interval '7 days' ORDER BY created_at DESC LIMIT 1",
     [restaurantId, phone, chatId],
   );
   if (!last.rows[0]) return null;
@@ -229,12 +232,43 @@ type Candidate = {
   last_purchase?: string;
   purchases?: HabitPurchase[];
   habit?: PurchaseHabit;
+  loyalty_count?: number;
+  loyalty_goal?: number;
+  loyalty_expires_at?: string;
 };
+// Match the effective cycle shown in the public loyalty balance.
+const LOYALTY_IDENTITY = `cycle.id::text || ':' || CASE WHEN (${loyaltyCount}) >= p.goal_count THEN 'reward' ELSE 'progress' END || ':' || EXTRACT(EPOCH FROM cycle.expires_at)::text`;
+const LOYALTY_AUDIENCE = `FROM loyalty_balances b
+  JOIN loyalty_programs p ON p.restaurant_id=b.restaurant_id
+  ${loyaltyCycleJoin}
+  LEFT JOIN customers c ON c.restaurant_id=b.restaurant_id AND c.phone=public.crm_phone(b.customer_phone)
+  WHERE b.restaurant_id=$1 AND p.active=true AND p.reward_item_id IS NOT NULL AND p.goal_count>0
+    AND public.crm_phone(b.customer_phone) ~ '^55[0-9]{10,11}$'
+    AND c.opted_out_at IS NULL AND cycle.expires_at>now()
+    AND cycle.expires_at<=now()+interval '${LOYALTY_REMINDER_DAYS} days'
+    AND (${loyaltyCount})>0 AND (${loyaltyCount})*2>=p.goal_count
+    AND NOT EXISTS(SELECT 1 FROM whatsapp_outbound_messages h
+      WHERE h.restaurant_id=b.restaurant_id AND h.automation_type='loyalty'
+        AND h.context->>'loyalty_identity'=(${LOYALTY_IDENTITY}))`;
 async function candidates(
   id: string,
   kind: AutomationKind,
   rule: AutomationRule,
 ): Promise<Candidate[]> {
+  if (kind === "loyalty") {
+    return (await query<Candidate>(`
+      SELECT * FROM (
+        SELECT DISTINCT ON (public.crm_phone(b.customer_phone)) public.crm_phone(b.customer_phone) phone,
+          c.name, (${LOYALTY_IDENTITY}) identity, (${loyaltyCount}) loyalty_count,
+          p.goal_count loyalty_goal, cycle.expires_at loyalty_expires_at
+        ${LOYALTY_AUDIENCE}
+        AND NOT EXISTS(SELECT 1 FROM whatsapp_outbound_messages h WHERE h.restaurant_id=b.restaurant_id
+          AND h.customer_phone=public.crm_phone(b.customer_phone)
+          AND h.automation_type IN ('cart','reactivation','habit','loyalty') AND h.status IN ('sent','sending','failed')
+          AND h.created_at>now()-interval '24 hours')
+        ORDER BY public.crm_phone(b.customer_phone), cycle.expires_at, cycle.id
+      ) due ORDER BY loyalty_expires_at, phone LIMIT 100`, [id])).rows;
+  }
   const eligible = `AND NOT EXISTS(SELECT 1 FROM whatsapp_outbound_messages h WHERE h.restaurant_id=$1 AND h.customer_phone=c.phone AND h.automation_type=$3 AND h.created_at>now()-($2::int*interval '1 day'))`;
   if (kind === "cart")
     return (
@@ -304,21 +338,27 @@ async function claim(
     const result = await client.query(
       `
          INSERT INTO whatsapp_outbound_messages(dedupe_key,restaurant_id,chat_id,message_type,status,automation_type,customer_phone,checkout_session_id,context)
-         SELECT $1,$2,$3,'text','sending',$4,$5,$6,jsonb_build_object('offer',$7::text,'message',$12::text)
-         WHERE (SELECT count(*) FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND automation_type IN ('cart','reactivation','habit') AND status IN ('sent','sending','failed') AND created_at>=date_trunc('day',now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')<$8
+         SELECT $1,$2,$3,'text','sending',$4,$5,$6,jsonb_build_object('offer',$7::text,'message',$12::text) || CASE WHEN $4='loyalty' THEN jsonb_build_object('loyalty_identity',$13::text) ELSE '{}'::jsonb END
+         WHERE (SELECT count(*) FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND automation_type IN ('cart','reactivation','habit','loyalty') AND status IN ('sent','sending','failed') AND created_at>=date_trunc('day',now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')<$8
           AND (SELECT count(*) FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND automation_type=$4 AND status IN ('sent','sending','failed') AND created_at>=date_trunc('day',now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')<$11
          AND NOT EXISTS(SELECT 1 FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND customer_phone=$5 AND automation_type=$4 AND status IN ('sent','sending','failed') AND created_at>now()-($9::int*interval '1 day'))
-         AND NOT EXISTS(SELECT 1 FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND customer_phone=$5 AND automation_type IN ('cart','habit','reactivation') AND status IN ('sent','sending','failed') AND created_at>now()-interval '24 hours')
+         AND NOT EXISTS(SELECT 1 FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND customer_phone=$5 AND automation_type IN ('cart','habit','reactivation','loyalty') AND status IN ('sent','sending','failed') AND created_at>now()-interval '24 hours')
          AND EXISTS(SELECT 1 FROM restaurants WHERE id=$2 AND paused_at IS NULL)
          AND EXISTS(SELECT 1 FROM restaurant_addons plus WHERE plus.restaurant_id=$2 AND plus.product_key='ia_plus' AND (plus.status='active' OR (plus.status IN ('canceled','past_due') AND plus.current_period_ends_at>now())))
          AND NOT EXISTS(SELECT 1 FROM whatsapp_conversations WHERE restaurant_id=$2 AND chat_id IN ($3, $5 || '@c.us') AND (mode='storm' OR (mode='human' AND (human_until IS NULL OR human_until>now()))))
-         AND NOT EXISTS(SELECT 1 FROM customers WHERE restaurant_id=$2 AND opted_out_at IS NOT NULL AND (phone=$5 OR phone IN (SELECT customer_phone FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND chat_id=$3 AND customer_phone IS NOT NULL AND automation_type IN ('cart','reactivation','habit'))))
+         AND NOT EXISTS(SELECT 1 FROM customers WHERE restaurant_id=$2 AND opted_out_at IS NOT NULL AND (phone=$5 OR phone IN (SELECT customer_phone FROM whatsapp_outbound_messages WHERE restaurant_id=$2 AND chat_id=$3 AND customer_phone IS NOT NULL AND automation_type IN ('cart','reactivation','habit','loyalty'))))
          AND ($4<>'cart' OR EXISTS(SELECT 1 FROM checkout_sessions s WHERE s.id=$6 AND s.restaurant_id=$2 AND s.phone=$5 AND s.completed_at IS NULL AND s.updated_at<now()-interval '30 minutes' AND s.expires_at>now() AND jsonb_array_length(s.items)>0
            AND NOT EXISTS(SELECT 1 FROM orders o WHERE o.restaurant_id=$2 AND public.crm_phone(o.customer_phone)=$5 AND o.created_at>=s.created_at AND o.status<>'canceled')
            AND NOT EXISTS(SELECT 1 FROM checkout_sessions newer WHERE newer.restaurant_id=$2 AND newer.phone=$5 AND newer.updated_at>s.updated_at AND newer.completed_at IS NULL)))
          AND ($4 NOT IN ('reactivation','habit') OR EXISTS(SELECT 1 FROM customers c WHERE c.restaurant_id=$2 AND c.phone=$5 AND c.opted_out_at IS NULL))
          AND ($4<>'reactivation' OR NOT EXISTS(SELECT 1 FROM orders o WHERE o.restaurant_id=$2 AND public.crm_phone(o.customer_phone)=$5 AND o.status NOT IN ('canceled','pending_online_payment') AND o.created_at>now()-($10::int*interval '1 day')))
          AND ($4<>'habit' OR NOT EXISTS(SELECT 1 FROM orders o WHERE o.restaurant_id=$2 AND public.crm_phone(o.customer_phone)=$5 AND o.status<>'canceled' AND o.created_at>now()-interval '24 hours'))
+         AND ($4<>'loyalty' OR (
+           EXISTS(SELECT 1 FROM whatsapp_bot_settings s WHERE s.restaurant_id=$2 AND s.automations->'loyalty'->>'enabled'='true')
+           AND EXISTS(SELECT 1 ${LOYALTY_AUDIENCE.replace("b.restaurant_id=$1", "b.restaurant_id=$2")}
+             AND public.crm_phone(b.customer_phone)=$5 AND (${LOYALTY_IDENTITY})=$13
+             AND (${loyaltyCount})=$14::int AND p.goal_count=$15::int)
+         ))
          ON CONFLICT DO NOTHING RETURNING dedupe_key`,
       [
         key,
@@ -333,6 +373,9 @@ async function claim(
         rule.days,
         kindLimit,
         message,
+        kind === "loyalty" ? c.identity : null,
+        c.loyalty_count ?? null,
+        c.loyalty_goal ?? null,
       ],
     );
     return result.rows[0]?.dedupe_key || null;
@@ -340,23 +383,23 @@ async function claim(
 }
 export async function processCustomerAutomations() {
   const restaurants = await query(
-    `SELECT s.restaurant_id,s.automations,r.name,r.url_slug,w.session_name FROM whatsapp_bot_settings s JOIN restaurants r ON r.id=s.restaurant_id JOIN whatsapp_connections w ON w.restaurant_id=s.restaurant_id WHERE r.paused_at IS NULL AND EXISTS(SELECT 1 FROM restaurant_addons plus WHERE plus.restaurant_id=s.restaurant_id AND plus.product_key='ia_plus' AND (plus.status='active' OR (plus.status IN ('canceled','past_due') AND plus.current_period_ends_at>now()))) AND w.status='WORKING' AND w.desired_state='connected' AND (s.automations->'cart'->>'enabled'='true' OR s.automations->'habit'->>'enabled'='true' OR s.automations->'reactivation'->>'enabled'='true') ORDER BY s.restaurant_id`,
+    `SELECT s.restaurant_id,s.automations,r.name,r.url_slug,w.session_name FROM whatsapp_bot_settings s JOIN restaurants r ON r.id=s.restaurant_id JOIN whatsapp_connections w ON w.restaurant_id=s.restaurant_id WHERE r.paused_at IS NULL AND EXISTS(SELECT 1 FROM restaurant_addons plus WHERE plus.restaurant_id=s.restaurant_id AND plus.product_key='ia_plus' AND (plus.status='active' OR (plus.status IN ('canceled','past_due') AND plus.current_period_ends_at>now()))) AND w.status='WORKING' AND w.desired_state='connected' AND (s.automations->'cart'->>'enabled'='true' OR s.automations->'habit'->>'enabled'='true' OR s.automations->'reactivation'->>'enabled'='true' OR s.automations->'loyalty'->>'enabled'='true') ORDER BY s.restaurant_id`,
   );
   let sent = 0, failed = 0;
   const started = Date.now();
-  const priorityOrder: AutomationKind[] = ["habit", "reactivation", "cart"];
+  const priorityOrder: AutomationKind[] = ["habit", "reactivation", "cart", "loyalty"];
   for (const r of restaurants.rows) {
     const settings = readAutomationSettings(r.automations);
     const shares = automationDailyShares(settings);
     const totals = await query<{ automation_type: AutomationKind; n: number }>(
       `SELECT automation_type,count(*)::int n FROM whatsapp_outbound_messages
-       WHERE restaurant_id=$1 AND automation_type IN ('cart','reactivation','habit')
+       WHERE restaurant_id=$1 AND automation_type IN ('cart','reactivation','habit','loyalty')
          AND status IN ('sent','sending','failed')
          AND created_at>=date_trunc('day',now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'
        GROUP BY automation_type`,
       [r.restaurant_id],
     );
-    const used: Record<AutomationKind, number> = { cart: 0, reactivation: 0, habit: 0 };
+    const used: Record<AutomationKind, number> = { cart: 0, reactivation: 0, habit: 0, loyalty: 0 };
     for (const row of totals.rows) {
       if (AUTOMATION_KINDS.includes(row.automation_type)) used[row.automation_type] = Number(row.n);
     }
@@ -366,7 +409,7 @@ export async function processCustomerAutomations() {
     // Process the proportional shares first; then let enabled modes use any
     // capacity left by modes without eligible customers.
     const pool = new Map<AutomationKind, Candidate[]>();
-    const cursor: Record<AutomationKind, number> = { cart: 0, reactivation: 0, habit: 0 };
+    const cursor: Record<AutomationKind, number> = { cart: 0, reactivation: 0, habit: 0, loyalty: 0 };
     for (const distributed of [true, false]) {
       for (const kind of priorityOrder) {
         const rule = settings[kind];
@@ -390,12 +433,15 @@ export async function processCustomerAutomations() {
         ) {
           if (Date.now() - started > 45000) return { sent, failed };
           const c = eligible[cursor[kind]++];
+          if (kind === "loyalty" && (!c.loyalty_expires_at || new Date(c.loyalty_expires_at).getTime() <= Date.now())) continue;
           // The shared AND kind limits are checked again in the same
           // advisory-locked transaction to prevent concurrent over-sending.
           const text =
             rule.message
               .replaceAll("{{nome}}", c.name || "Cliente")
-              .replaceAll("{{restaurante}}", r.name) +
+              .replaceAll("{{restaurante}}", r.name)
+              .replaceAll("{{fidelidade}}", kind === "loyalty" && c.loyalty_expires_at
+                ? loyaltyReminderText(c.loyalty_count!, c.loyalty_goal!, c.loyalty_expires_at) : "{{fidelidade}}") +
             (c.habit?.kind === "product" && c.habit.product ? "\n\nQue tal pedir " + c.habit.product + " novamente?" : "") +
             "\n\nPara não receber mais ofertas, responda SAIR.";
           // Resolve the stored Brazilian number through WAHA, which may return a

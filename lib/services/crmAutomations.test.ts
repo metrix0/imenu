@@ -59,7 +59,7 @@ test("a rejected database claim sends nothing", async () => {
   expect(sendWahaText).not.toHaveBeenCalled();
   expect(sendWahaList).not.toHaveBeenCalled();
   expect(client.query.mock.calls[0][0]).toContain("pg_advisory_xact_lock");
-  expect(client.query.mock.calls[1][0]).toContain("automation_type IN ('cart','reactivation','habit')");
+  expect(client.query.mock.calls[1][0]).toContain("automation_type IN ('cart','reactivation','habit','loyalty')");
   expect(client.query.mock.calls[1][0]).toContain("<$8");
   expect(client.query.mock.calls[1][0]).toContain("<$11");
   const totalsSql = (query as jest.Mock).mock.calls.find(([sql]) => String(sql).includes("GROUP BY automation_type"))?.[0];
@@ -193,6 +193,33 @@ test("unused shares flow to a busy enabled mode without exceeding the shared 10"
   } finally {
     jest.useRealTimers();
   }
+});
+test("loyalty uses one dynamic template and rechecks the exact unexpired cycle during claim", async () => {
+  const expiry = new Date(Date.now() + 2 * 86400000).toISOString();
+  const candidates = [
+    { phone: "5519999991234", name: "Ana", identity: "progress", loyalty_count: 8, loyalty_goal: 10, loyalty_expires_at: expiry },
+    { phone: "5519999991235", name: "Bia", identity: "reward", loyalty_count: 10, loyalty_goal: 10, loyalty_expires_at: expiry },
+  ];
+  (query as jest.Mock).mockImplementation(async (sql: string) => ({
+    rows: sql.includes("s.automations,r.name") ? [{ restaurant_id: id, name: "Test", session_name: "test", automations: { loyalty: { enabled: true } } }]
+      : sql.includes("FROM loyalty_balances b") ? candidates : [],
+  }));
+  const client = { query: jest.fn(async (sql: string, args?: unknown[]) => ({
+    rows: sql.includes("INSERT INTO whatsapp_outbound_messages") ? [{ dedupe_key: args?.[0] }] : [],
+  })) };
+  (withTransaction as jest.Mock).mockImplementation(fn => fn(client));
+  expect(await processCustomerAutomations()).toEqual({ sent: 2, failed: 0 });
+  expect(sendWahaText).toHaveBeenCalledWith("test", "5519999991234@c.us", expect.stringContaining("Faltam 2 pedidos"));
+  expect(sendWahaText).toHaveBeenCalledWith("test", "5519999991235@c.us", expect.stringContaining("Sua recompensa expira"));
+  const audience = (query as jest.Mock).mock.calls.find(([sql]) => sql.includes("FROM loyalty_balances b"))[0];
+  expect(audience).toContain("cycle.expires_at>now()");
+  expect(audience).toContain("interval '3 days'");
+  expect(audience).toContain("*2>=p.goal_count");
+  const claims = client.query.mock.calls.filter(([sql]) => sql.includes("INSERT INTO whatsapp_outbound_messages"));
+  expect(claims[0][0]).toContain("loyalty_identity");
+  expect(claims[0][0]).toContain("p.goal_count=$15::int");
+  expect(claims[0][1]?.slice(12)).toEqual(["progress", 8, 10]);
+  expect(claims[1][1]?.slice(12)).toEqual(["reward", 10, 10]);
 });
 test("SAIR persists opt-out without requiring campaign context", async () => {
   (query as jest.Mock).mockResolvedValue({ rows: [] });

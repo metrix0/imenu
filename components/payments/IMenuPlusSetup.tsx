@@ -63,13 +63,14 @@ const PLUS_FEATURES = [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES];
 type SettingKey = typeof SETTINGS[number]["key"];
 type Values = Record<SettingKey, boolean> & { darkMenu: boolean; brandColor: string };
 const SAVE_KEYS = [...SETTINGS.map(({ key }) => key), "darkMenu", "brandColor"] as const;
+type SetupAutomationKind = Exclude<AutomationKind, "loyalty">;
 type MarketingReview = {
-    choices: Pick<Values, AutomationKind>;
-    unconfigured: AutomationKind[];
+    choices: Pick<Values, SetupAutomationKind>;
+    unconfigured: SetupAutomationKind[];
 };
 type Setup = { values: Values; connected: boolean; marketingReview: MarketingReview | null; profile: StoreProfilePreview };
 
-function isMarketingSetting(key: SettingKey): key is AutomationKind {
+function isMarketingSetting(key: SettingKey): key is SetupAutomationKind {
     return AUTOMATION_KINDS.some((kind) => kind === key);
 }
 
@@ -83,8 +84,8 @@ async function loadSetup(id: string): Promise<Setup> {
     if (!marketing.plus || !whatsapp.plus) throw new Error("Os ajustes rápidos estão disponíveis com o iMenu Plus ativo.");
     if (upsell.error || restaurant.error) throw new Error("Não foi possível carregar as configurações do cardápio.");
 
-    const unconfigured = AUTOMATION_KINDS.filter((kind) => !marketing.configuredKinds.includes(kind));
-    const suggested = (kind: AutomationKind) => unconfigured.includes(kind) || marketing.settings[kind].enabled;
+    const unconfigured = AUTOMATION_KINDS.filter((kind): kind is SetupAutomationKind => kind !== "loyalty" && !marketing.configuredKinds.includes(kind));
+    const suggested = (kind: SetupAutomationKind) => unconfigured.includes(kind) || marketing.settings[kind].enabled;
     return {
         connected: marketing.connected,
         profile: {

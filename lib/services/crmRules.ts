@@ -1,4 +1,5 @@
-export type AutomationKind = "cart" | "reactivation" | "habit";
+export type AutomationKind = "cart" | "reactivation" | "habit" | "loyalty";
+export const LOYALTY_REMINDER_DAYS = 3;
 export type AutomationRule = {
   enabled: boolean;
   message: string;
@@ -13,14 +14,23 @@ export const AUTOMATION_PRIORITY: Record<AutomationKind, number> = {
   habit: 8,
   reactivation: 4,
   cart: 6,
+  loyalty: 6,
 };
 export const AUTOMATION_LABELS: Record<AutomationKind, string> = {
   cart: "Recuperação de carrinho",
   reactivation: "Reativação de clientes",
   habit: "Hábitos de compra",
+  loyalty: "Lembrete de fidelidade",
 };
 export const DEFAULT_AUTOMATIONS: AutomationSettings = {
   dailyTotalLimit: DEFAULT_AUTOMATION_DAILY_LIMIT,
+  loyalty: {
+    enabled: false,
+    message: "Oi, {{nome}}! {{fidelidade}} Que tal pedir hoje na {{restaurante}}? 😊",
+    days: LOYALTY_REMINDER_DAYS,
+    cooldownDays: 1,
+    offer: "",
+  },
   cart: {
     enabled: false,
     message:
@@ -46,13 +56,13 @@ export const DEFAULT_AUTOMATIONS: AutomationSettings = {
     offer: "",
   },
 };
-export const AUTOMATION_KINDS: AutomationKind[] = ["cart", "reactivation", "habit"];
+export const AUTOMATION_KINDS: AutomationKind[] = ["cart", "reactivation", "habit", "loyalty"];
 
 // Largest-remainder distribution. Shares are soft reservations: unused
 // capacity can be spent by any enabled automation after the first pass.
 export function automationDailyShares(settings: AutomationSettings): Record<AutomationKind, number> {
-  const shares: Record<AutomationKind, number> = { cart: 0, reactivation: 0, habit: 0 };
-  const order: AutomationKind[] = ["habit", "reactivation", "cart"];
+  const shares: Record<AutomationKind, number> = { cart: 0, reactivation: 0, habit: 0, loyalty: 0 };
+  const order: AutomationKind[] = ["habit", "reactivation", "cart", "loyalty"];
   const active = order.filter((kind) => settings[kind].enabled);
   const weightSum = active.reduce((sum, kind) => sum + AUTOMATION_PRIORITY[kind], 0);
   if (!weightSum) return shares;
@@ -95,7 +105,7 @@ export function readAutomationSettings(value: unknown): AutomationSettings {
             typeof rule.message === "string" && rule.message.trim()
               ? rule.message.trim().slice(0, 1500)
               : base.message,
-          days: kind === "reactivation"
+          days: kind === "reactivation" || kind === "loyalty"
             ? base.days
             : Math.max(1, Math.min(365, Math.floor(Number(rule.days) || base.days))),
           cooldownDays: Math.max(
@@ -111,6 +121,18 @@ export function readAutomationSettings(value: unknown): AutomationSettings {
     }),
     ),
   } as AutomationSettings;
+}
+export function loyaltyReminderText(count: number, goal: number, expiresAt: string | Date, now = Date.now()): string {
+  const remaining = new Date(expiresAt).getTime() - now;
+  const missing = Math.max(0, goal - count);
+  const hours = Math.max(1, Math.ceil(remaining / 3600000));
+  const days = Math.ceil(remaining / 86400000);
+  const time = remaining <= 86400000
+    ? `${hours} ${hours === 1 ? "hora" : "horas"}`
+    : `${days} dias`;
+  return missing === 0
+    ? `Sua recompensa expira em ${time}!`
+    : `${missing === 1 ? "Falta 1 pedido" : `Faltam ${missing} pedidos`} para sua recompensa. Seus selos expiram em ${time}!`;
 }
 export const CUSTOMER_SEGMENTS = [
   "Destaque",
