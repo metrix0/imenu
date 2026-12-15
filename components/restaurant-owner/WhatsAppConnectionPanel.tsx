@@ -526,7 +526,7 @@ export function WhatsAppConnectionModal({ open, onClose, restaurantId, onConnect
 
     return (
         <>
-            <Modal open={open} onClose={onClose} height={760} showCloseButton
+            <Modal open={open} onClose={onClose} height={connected ? 340 : 760} fixedHeight={connected} showCloseButton
                 className={initialConnection ? "!max-w-lg" : "!max-w-3xl"}>
                 <div className={initialConnection ? "min-h-[240px] space-y-6 p-6 sm:p-8" : "space-y-5 p-5 sm:p-6"}>
                     <h2 className="pr-10 text-xl font-semibold panel-weight-medium">Conectar WhatsApp</h2>

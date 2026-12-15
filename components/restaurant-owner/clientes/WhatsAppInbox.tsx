@@ -129,26 +129,25 @@ function DisconnectedBanner({ onConnect }: { onConnect: () => void }) {
 function InboxConnectors({ connected, onConnect }: { connected: boolean | null; onConnect: () => void }) {
     return (
         <div aria-label="Status dos canais" className="shrink-0 space-y-2 border-t border-[#e2e5e9] panel-border-standard px-4 py-3 text-xs panel-type-xs">
-            <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                    <span className="inline-flex shrink-0 items-center gap-2 font-medium panel-text-primary"><PanelIcon icon={WhatsApp} iconSize={16} className="text-green-600" />WhatsApp</span>
-                    {connected === false && (
-                        <button type="button" onClick={onConnect} aria-label="Conectar WhatsApp dos canais" className="inline-flex cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                            <Badge variant="warning" className="transition-opacity hover:opacity-80">Conectar</Badge>
-                        </button>
-                    )}
-                </div>
-                <span className="inline-flex shrink-0 items-center gap-1.5 panel-text-secondary">
+            <button type="button" onClick={onConnect} aria-label="Gerenciar conexão do WhatsApp"
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                <span className="flex min-w-0 items-center gap-2">
+                    <span className="inline-flex shrink-0 items-center gap-2 font-medium text-[var(--panel-text)]">
+                        <span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={WhatsApp} iconSize={16} className="text-green-600" /></span>WhatsApp
+                    </span>
+                    {connected === false && <Badge variant="warning">Conectar</Badge>}
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-[var(--panel-muted)]">
                     <span className={`size-1.5 rounded-full ${connected === true ? "bg-green-600" : connected === false ? "bg-amber-500" : "bg-gray-400"}`} aria-hidden="true" />
                     {connected === true ? "Conectado" : connected === false ? "Desconectado" : "Verificando"}
                 </span>
-            </div>
+            </button>
             <div className="flex items-center justify-between gap-2 panel-text-secondary">
-                <span className="inline-flex items-center gap-2"><PanelIcon icon={faInstagram} className="text-[15px]" />Instagram</span>
+                <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} className="text-[15px]" /></span>Instagram</span>
                 <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
             </div>
             <div className="flex items-center justify-between gap-2 panel-text-secondary">
-                <span className="inline-flex items-center gap-2"><PanelIcon icon={faFacebookMessenger} className="text-[15px]" />Messenger</span>
+                <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faFacebookMessenger} className="text-[15px]" /></span>Messenger</span>
                 <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
             </div>
         </div>
@@ -337,7 +336,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
                                 }
                             }} />
                         {connected && <button type="button" aria-label="Devolver ao robô" title="Devolver ao robô"
-                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
+                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--panel-muted)] transition-colors enabled:hover:bg-gray-100 enabled:hover:text-[var(--panel-text)] disabled:cursor-not-allowed disabled:opacity-40"
                             disabled={disabled || busy} onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={19} /></button>}
                         <button type="button" aria-label="Anexar arquivo" title="Anexar arquivo"
                             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
@@ -597,11 +596,11 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     <h2 className="truncate !pr-0 !text-sm !leading-5 font-semibold text-gray-900 panel-text-primary sm:!text-base">{contactName(contact)}</h2>
                     <p className="flex min-w-0 items-center gap-1.5 text-xs text-gray-600 panel-text-secondary"><PanelIcon icon={WhatsApp} iconSize={14} className="shrink-0 text-green-600" /><span className="truncate">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</span></p>
                 </div>
-                <div className={`hidden shrink-0 md:block ${contact.human && result.connected ? "" : "invisible"}`}>
+                <div className={`hidden shrink-0 items-center md:flex ${contact.human && result.connected ? "" : "invisible"}`}>
                     <button type="submit" form={formId} name="action" value="resume"
                         disabled={composerBusy || !contact.human || !result.connected}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-gray-600 panel-text-secondary transition-colors hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40">
-                        <PanelIcon icon={Bot} iconSize={14} />Devolver ao robô
+                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium leading-4 text-[var(--panel-muted)] transition-colors enabled:hover:text-[var(--panel-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40">
+                        <PanelIcon icon={Bot} iconSize={14} className="shrink-0" /><span>Devolver ao robô</span>
                     </button>
                 </div>
                 <span className="inline-grid shrink-0" aria-live="polite">
@@ -641,8 +640,8 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                                         : <InboxMessageMedia restaurantId={restaurantId} message={{ ...message, send_status: message.send_status }} preview={Boolean(preview)}
                                             onReady={() => { if (followBottom.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; }} />)}
                                     <div className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] text-gray-600 panel-text-secondary">
-                                        {unconfirmed && <Badge variant="danger" mode="pill" uppercase={false} title="O envio não foi confirmado pelo WhatsApp">Envio não confirmado</Badge>}
-                                        {!incoming && <span className="relative inline-flex shrink-0 items-center gap-1 pl-2">
+                                        {unconfirmed && <Badge variant="danger" mode="pill" uppercase={false} title="O envio não foi confirmado pelo WhatsApp"><span className="relative top-px">Envio não confirmado</span></Badge>}
+                                        {!incoming && <span className={`relative inline-flex shrink-0 items-center gap-1 ${unconfirmed ? "" : "pl-2"}`}>
                                             {message.send_status === "pending" && <span className="absolute -left-2 inline-flex items-center"><PanelIcon icon={Clock} iconSize={12} title="Enviando mensagem" /></span>}
                                             <PanelIcon icon={message.actor === "human" ? UserRound : Bot} iconSize={12} className="shrink-0" />
                                             <span>{message.actor === "human" ? "Atendente" : "Robô"} ·</span>
