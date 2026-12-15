@@ -857,6 +857,7 @@ export async function runChat(args: {
     let maxRounds = deep ? LIMITS.analysisRounds : 5;
     let retriedMissingProposal = false;
     let retryingMissingProposal = false;
+    let correctingProposalReply = false;
     const dataOutputs = new Map<string, { callId: string; output: string }>();
 
     while (!reply && round++ < maxRounds && Date.now() < deadline) {
@@ -904,7 +905,7 @@ export async function runChat(args: {
           input: [...input],
           tools: isChatConversation && finalRound ? [] : chatTools,
           tool_choice:
-            finalRound ? "none" : (deep || retryingMissingProposal) ? "required" : "auto",
+            finalRound ? "none" : (deep || (retryingMissingProposal && !correctingProposalReply)) ? "required" : "auto",
           parallel_tool_calls: true,
           max_output_tokens: deep
             ? finalRound
@@ -980,10 +981,27 @@ export async function runChat(args: {
           ).rows;
           report = makeReport(ctx, cards, actions, run, result);
           reply = report.summary;
-        } else
-          reply = ensureSalesAnalysisBridge(
-            await proposalReply(String(result.reply || ""), cards, restaurant, conversation), cards,
-          );
+        } else {
+          const validated = await proposalReply(String(result.reply || ""), cards, restaurant, conversation);
+          if (isChatConversation && validated === MISSING_PROPOSAL_CARD_REPLY &&
+              !retriedMissingProposal && !imageLimitNotice && Date.now() < deadline) {
+            const correction = {
+              role: "developer" as const,
+              content: "A resposta anterior afirmou ter uma proposta ou prévia pronta, mas a validação não encontrou um cartão válido nesta conversa. Corrija a resposta: reutilize apenas uma proposta válida desta conversa, ou use as ferramentas disponíveis para preparar a alteração solicitada, lendo os dados necessários. Não invente IDs, não repita propostas já criadas nem aplique mudanças sem aprovação. Se não for possível ou necessário criar uma proposta, responda diretamente sem afirmar que ela existe.",
+            };
+            const retryContext = estimateInputTokens([...input, correction]) + attachments.length * 5000;
+            if (retryContext * 2 + chatToolTokens <= LIMITS.runInput - inputTokens &&
+                maxOutput - outputTokens >= chatResponseTokens + 500) {
+              retriedMissingProposal = true;
+              retryingMissingProposal = true;
+              correctingProposalReply = true;
+              maxRounds = round + 3;
+              input.push(correction);
+              continue;
+            }
+          }
+          reply = ensureSalesAnalysisBridge(validated, cards);
+        }
         summary = String((reply.startsWith(MISSING_PROPOSAL_CARD_REPLY) ? conv.summary : result.summary) || "").slice(0, 6000);
         break;
       }

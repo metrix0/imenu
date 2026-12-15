@@ -1364,10 +1364,21 @@ test.each([
     usage: { input_tokens: 5_000, output_tokens: 100 },
   });
 
+  const sameChat = proposalChat === "conversation";
+  if (!sameChat) create.mockResolvedValueOnce({
+    status: "completed", output: [],
+    output_text: JSON.stringify({ reply, summary: "Proposta pronta" }),
+    usage: { input_tokens: 5_000, output_tokens: 100 },
+  });
   await runChat({ ...args, deep: false });
+  expect(create).toHaveBeenCalledTimes(sameChat ? 1 : 2);
+  if (!sameChat) expect(create.mock.calls[1][0]).toMatchObject({
+    tool_choice: "auto",
+    tools: expect.arrayContaining([expect.objectContaining({ name: "propose_action" })]),
+    input: expect.arrayContaining([expect.objectContaining({ role: "developer", content: expect.stringContaining("validação não encontrou um cartão válido") })]),
+  });
 
   const [, , finished, , client] = (finishRun as jest.Mock).mock.calls.at(-1);
-  const sameChat = proposalChat === "conversation";
   expect(finished.reply).toBe(sameChat
     ? reply
     : "Não consegui mostrar uma proposta nesta conversa. Diga quais alterações deseja e eu preparo uma proposta aqui.");
@@ -1376,6 +1387,69 @@ test.each([
     [finished.message_id, "owner", "conversation", finished.reply,
       sameChat ? JSON.stringify([{ type: "action", id: previousProposalId }]) : "[]"],
   );
+});
+
+test.each([
+  "Preparei a proposta.",
+  "Aqui está a proposta.\n[[action:invalid-id]]",
+])("recovers a missing proposal in the same turn (%s)", async (invalidReply) => {
+  mockAssistantHistory("");
+  const operation = { entity: "items", kind: "update", id: previousProposalId, values: { description: "Nova descrição" } };
+  (propose as jest.Mock).mockResolvedValueOnce({ id: previousProposalId, operations: [operation] });
+  const correctedReply = `Preparei a proposta.\n[[action:${previousProposalId}]]`;
+  create.mockResolvedValueOnce({
+    status: "completed", output: [],
+    output_text: JSON.stringify({ reply: invalidReply, summary: "Proposta pronta" }),
+    usage: { input_tokens: 5000, output_tokens: 100 },
+  }).mockResolvedValueOnce({
+    status: "completed", output: [{ type: "function_call", name: "read_data", call_id: "recovery-read", arguments: '{"entity":"items"}' }],
+    usage: { input_tokens: 5000, output_tokens: 100 },
+  }).mockResolvedValueOnce({
+    status: "completed", output: [{ type: "function_call", name: "propose_action", call_id: "recovery-propose", arguments: JSON.stringify({ title: "Editar descrição", operations: [operation] }) }],
+    usage: { input_tokens: 5000, output_tokens: 100 },
+  }).mockResolvedValueOnce({
+    status: "completed", output: [],
+    output_text: JSON.stringify({ reply: correctedReply, summary: "Descrição proposta" }),
+    usage: { input_tokens: 5000, output_tokens: 100 },
+  });
+  (readData as jest.Mock).mockResolvedValueOnce({ rows: [{ id: previousProposalId, name: "Lanche" }], has_more: false });
+  await runChat({ ...args, deep: false, text: "Altere a descrição do lanche." });
+  expect(create).toHaveBeenCalledTimes(4);
+  expect(create.mock.calls[1][0].tool_choice).toBe("auto");
+  expect(propose).toHaveBeenCalledTimes(1);
+  expect(applyProposal).not.toHaveBeenCalled();
+  const [, , finished, , client] = (finishRun as jest.Mock).mock.calls.at(-1);
+  expect(finished.reply).toBe(correctedReply);
+  expect(client.query).toHaveBeenCalledWith(
+    expect.stringContaining("INSERT INTO public.ia_vendas_messages"),
+    [finished.message_id, "owner", "conversation", correctedReply, JSON.stringify([{ type: "action", id: previousProposalId }])],
+  );
+  expect(recordTokens).toHaveBeenCalledWith("owner", "run", 5000, 100, expect.objectContaining({ round: 4 }));
+});
+
+test("missing proposal recovery can honestly correct the text without creating a proposal", async () => {
+  mockAssistantHistory("");
+  const corrected = "Você não precisa pagar para me consultar.";
+  for (const reply of ["Preparei a proposta.", corrected]) create.mockResolvedValueOnce({
+    status: "completed", output: [], output_text: JSON.stringify({ reply, summary: "" }),
+    usage: { input_tokens: 5000, output_tokens: 100 },
+  });
+  await runChat({ ...args, deep: false, text: "Vou ter que pagar pra te consultar?" });
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(propose).not.toHaveBeenCalled();
+  expect((finishRun as jest.Mock).mock.calls.at(-1)[2].reply).toBe(corrected);
+});
+
+test("missing proposal recovery respects the input budget", async () => {
+  mockAssistantHistory("");
+  create.mockResolvedValueOnce({
+    status: "completed", output: [],
+    output_text: JSON.stringify({ reply: "Preparei a proposta.", summary: "" }),
+    usage: { input_tokens: LIMITS.runInput - 1, output_tokens: 100 },
+  });
+  await runChat({ ...args, deep: false });
+  expect(create).toHaveBeenCalledTimes(1);
+  expect((finishRun as jest.Mock).mock.calls.at(-1)[2].reply).toContain("Não consegui mostrar uma proposta");
 });
 
 test("a pending proposal can be read and shown again outside the recent snapshot", async () => {
