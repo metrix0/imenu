@@ -1,5 +1,6 @@
 import { isHumanHandoffActive } from "@/lib/services/whatsappHandoff";
 import { retryWhatsAppAiOperation } from "@/lib/services/whatsappAiRuntime";
+import { trackOpenAiOperation } from "@/lib/services/openAiAlerts";
 import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow } from "@/lib/services/whatsappConversationEngine";
 import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { isSupportContactExcluded, SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
@@ -79,10 +80,10 @@ const QR_CODE_MESA_MESSAGE =
     "O iMenu QR Code Mesa e o Painel Garçom são gratuitos e sem limites. Ative em https://imenuapp.com.br/painel/mesas";
 
 async function generateSupportReplyWithRetry(conversationId: string, options?: SupportReplyOptions) {
-    return retryWhatsAppAiOperation(
+    return trackOpenAiOperation("support", () => retryWhatsAppAiOperation(
         () => options ? generateSupportReply(conversationId, options) : generateSupportReply(conversationId),
         (attempt, total, error) => console.warn(`[SUPPORT_WHATSAPP] AI reply transient failure; retrying ${attempt}/${total}:`, error)
-    );
+    ));
 }
 
 export async function releaseExpiredSupportHandoffs(

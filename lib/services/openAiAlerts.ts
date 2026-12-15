@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { sendNtfyNotification } from "./ntfy";
 import { recordAiRequestFailure } from "@/lib/dev/health";
 import type { OpenAIFeature } from "@/lib/api/openAiFeatureKeys";
@@ -66,12 +67,50 @@ export function describeOpenAiFailure(error: unknown, signal?: AbortSignal): str
     return parts.join(" · ");
 }
 
+type OperationTelemetry = {
+    feature: OpenAIFeature;
+    attempted: boolean;
+    lastFailure?: { detail: string; status: number | null };
+};
+const operationTelemetry = new AsyncLocalStorage<OperationTelemetry>();
+
+// Wrap the complete logical operation (including SDK and application retries).
+// Request attempts stay diagnostic; only an unsuccessful final outcome counts.
+export async function trackOpenAiOperation<T>(
+    feature: OpenAIFeature,
+    operation: () => Promise<T>,
+    failed: (result: T) => boolean = () => false,
+): Promise<T> {
+    const telemetry: OperationTelemetry = { feature, attempted: false };
+    const reportFinal = async () => {
+        if (!telemetry.attempted) return;
+        const failure = telemetry.lastFailure;
+        try {
+            await recordAiRequestFailure(feature, failure?.detail ?? "Operação de IA não concluída.", failure?.status ?? null, true);
+        } catch { /* Monitoring never changes the operation's result. */ }
+    };
+    return operationTelemetry.run(telemetry, async () => {
+        let result: T;
+        try { result = await operation(); }
+        catch (error) {
+            await reportFinal();
+            throw error;
+        }
+        if (failed(result)) await reportFinal();
+        return result;
+    });
+}
+
 export function openAiAlertFetch(source: string, feature?: OpenAIFeature | "analysis"): typeof fetch {
     return async (input, init) => {
         // Images already have a dedicated recorder around the complete generation.
         const monitor = feature && feature !== "images" ? feature : undefined;
+        const scope = operationTelemetry.getStore();
+        const telemetry = monitor && scope?.feature === monitor ? scope : undefined;
+        if (telemetry) telemetry.attempted = true;
         const report = async (detail: string, status: number | null) => {
             if (!monitor) return;
+            if (telemetry) telemetry.lastFailure = { detail, status };
             try { await recordAiRequestFailure(monitor, detail, status); } catch { /* Observability must not interrupt the request. */ }
         };
         let response: Response;
@@ -85,6 +124,7 @@ export function openAiAlertFetch(source: string, feature?: OpenAIFeature | "anal
         }
         if (!response.ok) await report(`HTTP ${response.status}`, response.status);
         else if (monitor) {
+            if (telemetry) telemetry.lastFailure = undefined;
             // Responses may fail even when the HTTP transport succeeds.
             const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
             if (/\/responses(?:\?|$)/.test(url) && response.headers.get("content-type")?.includes("application/json")) {

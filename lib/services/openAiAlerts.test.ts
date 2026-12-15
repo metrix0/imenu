@@ -1,4 +1,4 @@
-import { classifyOpenAiLimit, notifyOpenAiLimit, openAiAlertFetch, notifyOpenAiBatchLimit, describeOpenAiFailure } from "./openAiAlerts";
+import { classifyOpenAiLimit, notifyOpenAiLimit, openAiAlertFetch, notifyOpenAiBatchLimit, describeOpenAiFailure, trackOpenAiOperation } from "./openAiAlerts";
 import { sendNtfyNotification } from "./ntfy";
 import { recordAiRequestFailure } from "@/lib/dev/health";
 
@@ -108,4 +108,58 @@ test("distinguishes an expired deadline from a connection reset", () => {
     const signal = AbortSignal.abort(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
     expect(describeOpenAiFailure(new Error("aborted"), signal)).toContain("signal=TimeoutError");
     expect(describeOpenAiFailure(Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }))).toContain("ECONNRESET");
+});
+
+test("a recovered request attempt does not count as a final AI failure", async () => {
+    const original = global.fetch;
+    (recordAiRequestFailure as jest.Mock).mockClear();
+    global.fetch = jest.fn()
+        .mockResolvedValueOnce(new Response("{}", {status:503}))
+        .mockResolvedValueOnce(new Response("{}", {status:200}));
+    try {
+        const request = openAiAlertFetch("Robô WhatsApp", "whatsapp");
+        await trackOpenAiOperation("whatsapp", async () => {
+            await request("https://api.openai.com/v1/responses");
+            return request("https://api.openai.com/v1/responses");
+        }, response => !response.ok);
+        expect(recordAiRequestFailure).toHaveBeenCalledTimes(1);
+        expect(recordAiRequestFailure).toHaveBeenCalledWith("whatsapp","HTTP 503",503);
+    } finally { global.fetch = original; }
+});
+
+test("exhausted retries count as exactly one final failure, not each request", async () => {
+    const original = global.fetch;
+    (recordAiRequestFailure as jest.Mock).mockClear();
+    global.fetch = jest.fn().mockImplementation(async () => new Response("{}", {status:503}));
+    try {
+        const request = openAiAlertFetch("Suporte IA", "support");
+        const error = new Error("exhausted");
+        await expect(trackOpenAiOperation("support", async () => {
+            for (let i=0;i<3;i++) await request("https://api.openai.com/v1/responses");
+            throw error;
+        })).rejects.toBe(error);
+        expect(recordAiRequestFailure).toHaveBeenCalledTimes(4);
+        expect(recordAiRequestFailure).toHaveBeenLastCalledWith("support","HTTP 503",503,true);
+    } finally { global.fetch = original; }
+});
+
+test("final null response counts once; deliberate skips and operations without AI calls do not", async () => {
+    const original = global.fetch;
+    (recordAiRequestFailure as jest.Mock).mockClear();
+    global.fetch = jest.fn().mockImplementation(async () => new Response("{}", {status:200}));
+    try {
+        const request = openAiAlertFetch("Robô WhatsApp", "whatsapp");
+        await trackOpenAiOperation("whatsapp", async () => null, result => result === null);
+        await trackOpenAiOperation("whatsapp", async () => {
+            await request("https://api.openai.com/v1/responses");
+            return {skipReply:true};
+        }, result => result === null);
+        expect(recordAiRequestFailure).not.toHaveBeenCalled();
+        await trackOpenAiOperation("whatsapp", async () => {
+            await request("https://api.openai.com/v1/responses");
+            return null;
+        }, result => result === null);
+        expect(recordAiRequestFailure).toHaveBeenCalledTimes(1);
+        expect(recordAiRequestFailure).toHaveBeenCalledWith("whatsapp","Operação de IA não concluída.",null,true);
+    } finally { global.fetch = original; }
 });

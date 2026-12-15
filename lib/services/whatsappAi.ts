@@ -5,7 +5,7 @@ import { WHATSAPP_AI_GENERAL_RULES } from "@/lib/services/whatsappAiInstructions
 import { WHATSAPP_HISTORY_LIMIT, cleanRestaurantWhatsAppReply, whatsappToolArguments } from "@/lib/services/whatsappConversationEngine";
 import { knowledgeSearchTerms, knowledgeSearchSql, buildContextualKnowledgeQuery } from "@/lib/services/whatsappKnowledgeSearch";
 import { openAiFeatureKey } from "@/lib/api/openAiFeatureKeys";
-import { describeOpenAiFailure } from "@/lib/services/openAiAlerts";
+import { describeOpenAiFailure, trackOpenAiOperation } from "@/lib/services/openAiAlerts";
 import type { ResponseInput, Tool } from "openai/resources/responses/responses";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query } from "@/lib/database/sql";
@@ -113,7 +113,7 @@ async function restaurantHistory(restaurantId: string, sessionName: string, chat
     return [...merged.values()].sort((a, b) => a.timestamp - b.timestamp).slice(-WHATSAPP_HISTORY_LIMIT);
 }
 
-export async function getWhatsAppAiReply({
+async function getWhatsAppAiReplyCore({
     restaurantId, sessionName, chatId, messageId, body, hasMedia, variables, restaurantHours, phone, orderingOnly, demo, templates, isLatest,
 }: {
     restaurantId: string; sessionName: string; chatId: string; messageId: string;
@@ -373,4 +373,8 @@ export async function getWhatsAppAiReply({
         if (typingTimer) clearInterval(typingTimer);
         await typingUpdate;
     }
+}
+
+export async function getWhatsAppAiReply(input: Parameters<typeof getWhatsAppAiReplyCore>[0]): Promise<AiReply | null> {
+    return trackOpenAiOperation("whatsapp", () => getWhatsAppAiReplyCore(input), result => result === null);
 }
