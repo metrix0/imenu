@@ -21,10 +21,11 @@ interface ConfirmModalProps {
     confirmLabel?: string;
     confirmationText?: string;
     cancelLabel?: string;
+    plainCancel?: boolean;
     onCancel?: () => void;
     isLoading?: boolean;
     extraAction?: { label: string; onClick: () => void; tone?: "success" | "primary" };
-    confirmTone?: "success" | "danger";
+    confirmTone?: "success" | "danger" | "neutral";
     inlineActions?: boolean;
     variant?: "danger" | "primary" | "neutral";
 }
@@ -42,6 +43,7 @@ export default function ConfirmModal({
     confirmLabel = "Confirmar",
     confirmationText,
     cancelLabel = "Cancelar",
+    plainCancel = false,
     onCancel,
     isLoading = false,
     extraAction,
@@ -139,7 +141,7 @@ export default function ConfirmModal({
                         variant="secondary" 
                         onClick={onCancel ?? onClose} 
                         disabled={isLoading}
-                        className={actionButtonClass}
+                        className={`${actionButtonClass} ${plainCancel ? "!border-transparent bg-transparent text-gray-600 panel-text-secondary hover:!bg-[var(--im-menu-soft,#f1f3f5)]" : ""}`}
                     >
                         {cancelLabel}
                     </Button>

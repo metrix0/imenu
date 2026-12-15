@@ -385,13 +385,14 @@ export default function FidelidadePage() {
                 title={closing ? "Encerramento do programa" : "Desativar programa de fidelidade?"}
                 description={closing
                     ? "O programa está sendo encerrado. Você pode reativá-lo ou desativá-lo imediatamente, interrompendo os ciclos restantes."
-                    : "Há clientes com selos válidos ou recompensas disponíveis. Desative imediatamente ou encerre gradualmente, permitindo que concluam seus ciclos atuais."}
+                    : "Deseja permitir que os clientes com selos concluam seus ciclos antes de desativar o programa?"}
                 variant="primary"
                 inlineActions
-                confirmTone="danger"
-                confirmLabel="Desativar"
+                plainCancel
+                confirmTone="neutral"
+                confirmLabel="Desativar agora"
                 onConfirm={() => finishClosure("immediate")}
-                extraAction={{ label: closing ? "Reativar" : "Encerrar", onClick: () => finishClosure(closing ? "resume" : "gradual"), tone: "primary" }}
+                extraAction={{ label: closing ? "Reativar" : "Desativar aos poucos", onClick: () => finishClosure(closing ? "resume" : "gradual"), tone: "primary" }}
             />
 
             <fieldset disabled={!programActive} className="grid min-w-0 items-start gap-4 disabled:opacity-75 lg:grid-cols-3">
