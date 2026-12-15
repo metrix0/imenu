@@ -1,5 +1,6 @@
 import { CARD_AT_DELIVERY_LABELS, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
 import { query } from "@/lib/database/sql";
+import { parseNeighborhoodDeliveryRules, type DeliveryFeeMode } from "@/lib/delivery/neighborhood";
 import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
 
 export const WHATSAPP_TEMPLATE_KEYS = [
@@ -79,7 +80,9 @@ type RestaurantTemplateData = {
     name: string | null;
     url_slug: string | null;
     min_order_cents: number | null;
+    delivery_fee_mode: DeliveryFeeMode | null;
     delivery_fee_json: unknown;
+    delivery_neighborhood_fee_json: unknown;
     allowed_payment_methods: string[] | null;
     pickup_enabled: boolean | null;
     availability_json: unknown;
@@ -149,9 +152,25 @@ function parseDeliveryRules(value: unknown): DeliveryRule[] {
 
 function buildDeliveryDetails(restaurant: RestaurantTemplateData): string {
     const lines: string[] = [];
-    const rules = parseDeliveryRules(restaurant.delivery_fee_json);
+    const neighborhoodMode = restaurant.delivery_fee_mode === "neighborhood";
+    const neighborhoods = neighborhoodMode
+        ? parseNeighborhoodDeliveryRules(restaurant.delivery_neighborhood_fee_json)
+        : [];
+    const rules = neighborhoodMode ? [] : parseDeliveryRules(restaurant.delivery_fee_json);
 
-    if (rules.length) {
+    if (neighborhoodMode) {
+        for (const rule of neighborhoods.slice(0, 8)) {
+            const location = [rule.neighborhood, rule.city, rule.state].filter(Boolean).join(", ");
+            lines.push(
+                `• ${location}: ${formatCurrency(rule.fee_cents)} · cerca de ${rule.time_minutes} min`
+            );
+        }
+        if (neighborhoods.length > 8) {
+            lines.push("• Consulte os demais bairros atendidos no cardápio.");
+        } else if (!neighborhoods.length) {
+            lines.push("• Nenhum bairro de entrega cadastrado.");
+        }
+    } else if (rules.length) {
         for (const rule of rules.slice(0, 8)) {
             const fee =
                 rule.fee_cents === null
@@ -368,7 +387,9 @@ export async function getRestaurantTemplateData(
                 name,
                 url_slug,
                 min_order_cents,
+                delivery_fee_mode,
                 delivery_fee_json,
+                delivery_neighborhood_fee_json,
                 allowed_payment_methods,
                 pickup_enabled,
                 availability_json,
