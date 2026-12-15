@@ -584,12 +584,24 @@ async function crmPanels(browser) {
         await page.locator('tbody tr').click();
         await page.waitForFunction(()=>document.body.textContent.includes("Hambúrguer favorito"));
         await screenshot(page,"cliente-historico");
+        plusResponse={active:true,periodEndsAt:paidPeriodEnd};
         await page.goto(BASE+"/painel/marketing",{waitUntil:"networkidle2"});
-        await page.waitForSelector("[role=\"textbox\"][aria-label=\"Mensagem: Recuperação de carrinho\"]");
-        assert.equal(saveCount,0,"Loading settings must not save");
-        const savedResponse=page.waitForResponse(response=>response.url().includes("/api/automations") && response.request().method()==="PUT");
-        await page.locator("[role=\"textbox\"][aria-label=\"Mensagem: Recuperação de carrinho\"]").fill("Oi, {{nome}}! Seu pedido favorito está esperando.");
-        await savedResponse;
+        const cartEditor='[role="textbox"][aria-label="Mensagem: Recuperação de carrinho"]';
+        await page.locator('button[aria-label="Expandir Recuperação de carrinho"]').click();
+        await page.waitForFunction(selector=>{
+            const editor=document.querySelector(selector);
+            return editor && !editor.closest("[inert]");
+        },{},cartEditor);
+        assert.equal(saveCount,0,"Loading and expanding settings must not save");
+        await Promise.all([
+            page.waitForResponse(response=>response.url().includes("/api/automations") && response.request().method()==="PUT"),
+            (async()=>{
+                await page.locator(cartEditor).click();
+                await page.keyboard.down("Control");
+                try {await page.keyboard.press("a");} finally {await page.keyboard.up("Control");}
+                await page.keyboard.sendCharacter("Oi, {{nome}}! Seu pedido favorito está esperando.");
+            })(),
+        ]);
         await page.waitForFunction(()=>document.querySelector('[data-ui="save-status"]')?.textContent.includes("Tudo salvo"));
         assert.equal(saved.cart.message,"Oi, {{nome}}! Seu pedido favorito está esperando.");
         assert.equal(saved.cart.enabled,false,"Editing a message must not enable sending");
