@@ -546,10 +546,11 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     <p className="flex min-w-0 items-center gap-1.5 text-xs text-gray-600 panel-text-secondary"><PanelIcon icon={WhatsApp} iconSize={14} className="shrink-0 text-green-600" /><span className="truncate">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</span></p>
                 </div>
                 <div className={`hidden shrink-0 md:block ${contact.human && result.connected ? "" : "invisible"}`}>
-                    <Button type="submit" form={formId} name="action" value="resume" variant="secondary"
-                        disabled={composerBusy || !contact.human || !result.connected} leftIcon={<PanelIcon icon={Bot} />}>
-                        Devolver ao robô
-                    </Button>
+                    <button type="submit" form={formId} name="action" value="resume"
+                        disabled={composerBusy || !contact.human || !result.connected}
+                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-gray-600 panel-text-secondary transition-colors hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40">
+                        <PanelIcon icon={Bot} iconSize={14} />Devolver ao robô
+                    </button>
                 </div>
                 <span className="inline-grid shrink-0" aria-live="polite">
                     <Badge variant="success" icon={MessageCircle} aria-hidden={!contact.human}
