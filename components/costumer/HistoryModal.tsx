@@ -310,7 +310,7 @@ export default function HistoryModal({
             height={0.93}
             className="md:!h-[85dvh]"
         >
-            <div className="relative space-y-6 p-4">
+            <div className="relative space-y-6 p-4 md:p-6">
                 {toast && (
                     <div className="absolute left-0 right-0 top-0 z-50 flex justify-center">
                         <Toast
