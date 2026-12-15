@@ -208,6 +208,9 @@ function isGeneratedOrderMessage(body: string): boolean {
 }
 
 const MAX_EVENT_ATTEMPTS = 4;
+// Official WAHA sessions use two webhook retries after the first delivery.
+const SUPPORT_LID_WEBHOOK_ATTEMPTS = 3;
+class UnresolvedSupportLidError extends Error {}
 // Longer than the route's normal execution budget. Never reclaim a request
 // that is still running in this process, even if it exceeds this interval.
 const EVENT_LEASE_SECONDS = 90;
@@ -605,7 +608,7 @@ export async function POST(request: NextRequest) {
                 });
                 if (duplicate) return duplicate;
 
-                await processSupportIncomingWhatsAppMessage({
+                const result = await processSupportIncomingWhatsAppMessage({
                     sessionName,
                     chatId: supportChatId,
                     body: extractIncomingBody(payload),
@@ -614,6 +617,9 @@ export async function POST(request: NextRequest) {
                     customerName: extractCustomerName(payload),
                     botEnabled: supportConnection.bot_enabled,
                 });
+                if (result === "unresolved_lid") {
+                    throw new UnresolvedSupportLidError("Não foi possível identificar o telefone do remetente após as tentativas.");
+                }
                 await completeClaim();
                 await resolveOfficialWahaFailure(sessionName, "inbound");
             }
@@ -741,9 +747,12 @@ export async function POST(request: NextRequest) {
                 console.error("[WAHA_WEBHOOK] Failed to finish event:", finishError);
             }
         }
-        if (receivingSession) {
+        const unresolvedLid = error instanceof UnresolvedSupportLidError;
+        if (receivingSession && (!unresolvedLid || (claimedAttempt !== null && claimedAttempt >= SUPPORT_LID_WEBHOOK_ATTEMPTS))) {
             try {
-                await reportOfficialWahaFailure(receivingSession, "inbound", "O iMenu recebeu o webhook, mas falhou ao processar a mensagem.");
+                await reportOfficialWahaFailure(receivingSession, "inbound", unresolvedLid
+                    ? "O iMenu não conseguiu identificar o telefone do remetente após as tentativas de recebimento."
+                    : "O iMenu recebeu o webhook, mas falhou ao processar a mensagem.");
             } catch (alertError) {
                 console.error("[WAHA_WEBHOOK] Failed to report inbound failure:", alertError);
             }

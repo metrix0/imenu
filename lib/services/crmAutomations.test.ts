@@ -8,6 +8,7 @@ jest.mock("@/lib/services/wahaClient", () => ({
   sendWahaText: jest.fn(),
   sendWahaList: jest.fn(),
   sendWahaImage: jest.fn(),
+  isWahaHttpErrorStatus: (error: { status?: number }, status: number) => error?.status === status,
 }));
 jest.mock("@/lib/database/supabaseServerClient", () => ({
   createSupabaseServerClient: () => ({
@@ -115,9 +116,12 @@ test("a cart saved through the proxied checkout can reach the recovery sender", 
   expect(response.cookies.get("imenu_cart_" + id)?.value).toBe(saved!.session_id);
   expect(await processCustomerAutomations()).toEqual({ sent: 1, failed: 0 });
   expect(client.query.mock.calls[1][1]?.slice(1, 6)).toEqual([id, phone + "@c.us", "cart", phone, saved!.session_id]);
-  expect(sendWahaText).toHaveBeenCalledTimes(1);
-  expect(sendWahaText).toHaveBeenCalledWith("test", phone + "@c.us", expect.any(String));
+  expect(sendWahaText).not.toHaveBeenCalled();
   expect(sendWahaList).toHaveBeenCalledTimes(1);
+  expect(sendWahaList).toHaveBeenCalledWith("test", phone + "@c.us", [{ title: "Ver cardápio", rowId: "menu_link" }], {
+    button: "Ver cardápio", title: "Atendimento Test",
+    description: expect.stringContaining("Para não receber mais ofertas, responda SAIR."),
+  });
   expect(query).toHaveBeenCalledWith(expect.stringContaining("SET status='sent'"), [expect.any(String)]);
 });
 test("a full restaurant daily budget avoids candidate scanning", async () => {
@@ -184,7 +188,7 @@ test("unused shares flow to a busy enabled mode without exceeding the shared 10"
     (withTransaction as jest.Mock).mockImplementation((fn) => fn(client));
     const result = await processCustomerAutomations();
     expect(result).toEqual({ sent: 10, failed: 0 });
-    expect(sendWahaText).toHaveBeenCalledTimes(10);
+    expect(sendWahaText).not.toHaveBeenCalled();
     expect(sendWahaList).toHaveBeenCalledTimes(10);
     expect(client.query.mock.calls.filter((call) => String(call[0]).includes("INSERT INTO whatsapp_outbound_messages"))).toHaveLength(10);
     expect(client.query.mock.calls[1][0]).toContain("'message',$12::text");
@@ -211,8 +215,9 @@ test("loyalty uses one dynamic template and rechecks the exact unexpired cycle d
   })) };
   (withTransaction as jest.Mock).mockImplementation(fn => fn(client));
   expect(await processCustomerAutomations()).toEqual({ sent: 2, failed: 0 });
-  expect(sendWahaText).toHaveBeenCalledWith("test", "5519999991234@c.us", expect.stringContaining("Faltam 2 pedidos"));
-  expect(sendWahaText).toHaveBeenCalledWith("test", "5519999991235@c.us", expect.stringContaining("Sua recompensa expira"));
+  expect(sendWahaText).not.toHaveBeenCalled();
+  expect(sendWahaList).toHaveBeenCalledWith("test", "5519999991234@c.us", expect.any(Array), expect.objectContaining({ description: expect.stringContaining("Faltam 2 pedidos") }));
+  expect(sendWahaList).toHaveBeenCalledWith("test", "5519999991235@c.us", expect.any(Array), expect.objectContaining({ description: expect.stringContaining("Sua recompensa expira") }));
   const audience = (query as jest.Mock).mock.calls.find(([sql]) => sql.includes("FROM loyalty_balances b"))[0];
   expect(audience).toContain("cycle.expires_at>now()");
   expect(audience).toContain("interval '3 days'");
@@ -248,15 +253,27 @@ describe("CRM recipient resolution", () => {
     (withTransaction as jest.Mock).mockImplementation(fn => fn(client));
     return client;
   }
-  test("uses the canonical LID for the claim and both sends, retaining the original CRM phone", async () => {
+  test("uses the canonical LID for the claim and integrated send, retaining the original CRM phone", async () => {
     const client = setup();
     (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: true, chatId: lid });
     expect(await processCustomerAutomations()).toEqual({ sent: 1, failed: 0 });
     expect(checkWahaPhoneExists).toHaveBeenCalledWith("test", phone);
     expect(client.query.mock.calls[1][1]?.[2]).toBe(lid);
     expect(client.query.mock.calls[1][1]?.[4]).toBe(phone);
-    expect(sendWahaText).toHaveBeenCalledWith("test", lid, expect.any(String));
-    expect(sendWahaList).toHaveBeenCalledWith("test", lid, expect.any(Array), expect.any(Object));
+    expect(sendWahaText).not.toHaveBeenCalled();
+    expect(sendWahaList).toHaveBeenCalledWith("test", lid, expect.any(Array), expect.objectContaining({ description: expect.any(String) }));
+  });
+  test("falls back to a reply instruction only on an explicit list rejection", async () => {
+    setup();
+    (sendWahaList as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("unsupported"), { status: 422 }));
+    expect(await processCustomerAutomations()).toEqual({ sent: 1, failed: 0 });
+    expect(sendWahaText).toHaveBeenCalledWith("test", phone + "@c.us", expect.stringContaining('Responda "Ver o cardápio"'));
+  });
+  test("does not duplicate an ambiguously delivered list", async () => {
+    setup();
+    (sendWahaList as jest.Mock).mockRejectedValueOnce(new Error("timeout"));
+    expect(await processCustomerAutomations()).toEqual({ sent: 0, failed: 1 });
+    expect(sendWahaText).not.toHaveBeenCalled();
   });
   test("records a nonexistent number separately and sends nothing", async () => {
     setup();
@@ -280,4 +297,16 @@ describe("CRM recipient resolution", () => {
     await getCrmReply(id, "551999991234", "Olá", lid);
     expect(query).toHaveBeenCalledWith(expect.stringContaining("customer_phone=$2 OR chat_id=$3"), [id, "551999991234", lid]);
   });
+});
+
+test("the original crm_offer row resolves the stored promotion to its product link", async () => {
+  (query as jest.Mock).mockImplementation(async (sql: string) => ({
+    rows: sql.includes("SELECT context FROM whatsapp_outbound_messages")
+      ? [{ context: { offer: "promotion:promo" } }]
+      : sql.includes("SELECT url_slug") ? [{ url_slug: "loja" }]
+      : sql.includes("FROM promotions p") ? [{ id: "promo", name: "Oferta", type: "percent", value: 10, item_id: "item" }]
+      : [],
+  }));
+  const result = await getCrmReply(id, "5519999991234", "crm_offer");
+  expect(result?.text).toContain("https://test.invalid/loja?p=item");
 });

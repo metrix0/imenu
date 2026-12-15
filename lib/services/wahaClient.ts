@@ -729,7 +729,7 @@ async function sendWahaListRequest(
                 message: {
                     title: options?.title || "Atendimento iMenu",
                     description: options?.description || "Escolha uma opção para continuar:",
-                    footer: options?.footer || "Toque em uma opção abaixo",
+                    footer: options?.footer ?? "Toque em uma opção abaixo",
                     button: options?.button || "Ver opções",
                     sections: [
                         {

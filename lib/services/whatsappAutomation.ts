@@ -20,6 +20,7 @@ import {
 import {
     sendWahaList,
     sendWahaText,
+    isWahaHttpErrorStatus,
     findWahaSentTextSince,
     getWahaRecentTextHistory,
     resolveWahaChatPhone,
@@ -143,7 +144,7 @@ function normalize(value: unknown): string {
 }
 
 function isExplicitCrmRequest(body: string): boolean {
-    return ["sair", "parar", "cancelar ofertas", "stop", "crm offer", "quero a promocao", "receber promocao"].includes(normalize(body));
+    return ["sair", "parar", "cancelar ofertas", "stop", "crm offer", "crm_offer", "quero a promocao", "receber promocao"].includes(normalize(body));
 }
 
 function isExplicitMainMenuRequest(value: unknown): boolean {
@@ -602,12 +603,14 @@ async function sendTrackedMenu({
     sessionName,
     chatId,
     rows = MENU_ROWS,
+    description,
 }: {
     dedupeKey: string;
     restaurantId: string;
     sessionName: string;
     chatId: string;
     rows?: WahaListRow[];
+    description?: string;
 }): Promise<boolean> {
     const claimed = await claimOutboundMessage({
         dedupeKey,
@@ -615,10 +618,26 @@ async function sendTrackedMenu({
         chatId,
         messageType: "list",
     });
-    if (!claimed) return false;
+    const numberedOptions = rows.map((row, index) => `${index + 1}. ${row.title}`).join("\n");
+    const fallbackText = description ? `${description}\n\n${numberedOptions}` : numberedOptions;
+    // If the list circuit is open, preserve the greeting/fallback as text.
+    // The same dedupe key still enforces cooldown, rate limits and handoff.
+    if (!claimed) return description ? sendTrackedText({ dedupeKey, restaurantId, sessionName, chatId, text: fallbackText }) : false;
 
     try {
-        const response = await sendWahaList(sessionName, chatId, rows, rows.length === 1 ? {button:rows[0].title} : undefined);
+        let restaurantName: string | undefined;
+        try {
+            if (await hasIMenuPlusAccess(restaurantId)) {
+                restaurantName = (await getRestaurantTemplateData(restaurantId))?.name?.trim();
+            }
+        } catch (error) {
+            console.warn("[WHATSAPP_AUTOMATION] menu_title_lookup_failed", { restaurantId, error });
+        }
+        const response = await sendWahaList(sessionName, chatId, rows, {
+            button: rows.length === 1 ? rows[0].title : undefined,
+            title: restaurantName ? `Atendimento ${restaurantName}` : undefined,
+            ...(description ? { description, footer: "" } : {}),
+        });
         await finishOutboundSafely(dedupeKey, "sent", response);
         console.info("[WHATSAPP_AUTOMATION] outbound_sent", {
             restaurantId,
@@ -626,13 +645,10 @@ async function sendTrackedMenu({
         });
         return true;
     } catch (error) {
-        if (chatId.endsWith("@lid")) {
+        const explicitlyRejected = [400, 404, 405, 413, 415, 422, 501].some(status => isWahaHttpErrorStatus(error, status));
+        if (description ? explicitlyRejected : chatId.endsWith("@lid")) {
             try {
-                const response = await sendWahaText(
-                    sessionName,
-                    chatId,
-                    rows.map((row, index) => `${index + 1}. ${row.title}`).join("\n")
-                );
+                const response = await sendWahaText(sessionName, chatId, fallbackText);
                 await finishOutboundSafely(dedupeKey, "sent", response);
                 console.warn("[WHATSAPP_AUTOMATION] outbound_list_fallback_text", {
                     restaurantId,
@@ -913,6 +929,7 @@ async function processIncomingWhatsAppMessageUnlocked({
     }
     if (replyGuard && !(await replyGuard())) return;
     const phone = await resolveWahaChatPhone(sessionName, chatId);
+    if (phone === "5519997235394" || phone === "19997235394") return;
 
     // Marketing must not intercept normal AI conversations for seven days after an offer.
     const crmReply = !aiMode || isExplicitCrmRequest(body)
@@ -1094,39 +1111,23 @@ async function respondToBotMessage({
     }
 
     if (prepared.state === "welcome") {
-        const welcomeSent = await sendTrackedText({
+        await sendTrackedMenu({
             dedupeKey: `${messageId}:welcome`,
             restaurantId,
             sessionName,
             chatId,
-            text: renderWhatsAppTemplate(templates.welcome, variables),
+            description: renderWhatsAppTemplate(templates.welcome, variables) + "\n\nOu escolha uma opção abaixo:",
         });
-        if (welcomeSent && (await canBotRespond(restaurantId, chatId))) {
-            await sendTrackedMenu({
-                dedupeKey: `${messageId}:main_menu`,
-                restaurantId,
-                sessionName,
-                chatId,
-            });
-        }
         return;
     }
 
-    const fallbackSent = await sendTrackedText({
+    await sendTrackedMenu({
         dedupeKey: `${messageId}:fallback`,
         restaurantId,
         sessionName,
         chatId,
-        text: "Não entendi essa mensagem.",
+        description: "Não entendi essa mensagem.\n\nEscolha uma opção abaixo:",
     });
-    if (fallbackSent) {
-        await sendTrackedMenu({
-            dedupeKey: `${messageId}:main_menu`,
-            restaurantId,
-            sessionName,
-            chatId,
-        });
-    }
 }
 
 export type WhatsAppDemoMessage = { text: string; options?: WahaListRow[] };
@@ -1154,8 +1155,8 @@ export async function simulateWhatsAppBotMessage(restaurantId: string, body: str
             restaurantId, sessionName: "", chatId: "", body, hasMedia: false, messageId, prepared,
             phone: null, restaurant, templates, variables, aiEnabled, demoOrdering: true,
             sendTrackedText: async ({ text }) => { messages.push({ text }); return true; },
-            sendTrackedMenu: async ({ rows = MENU_ROWS }) => {
-                messages.push({ text: "Escolha uma opção para continuar:", options: rows }); return true;
+            sendTrackedMenu: async ({ rows = MENU_ROWS, description }) => {
+                messages.push({ text: description ?? "Escolha uma opção para continuar:", options: rows }); return true;
             },
             answerFlow: async ({ flow, templates: flowTemplates }) => {
                 messages.push({ text: renderBotFlowText(flow, flowTemplates, variables) });

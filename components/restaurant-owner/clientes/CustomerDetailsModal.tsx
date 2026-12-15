@@ -47,9 +47,9 @@ const statuses: Record<string, string> = {
   done: "Concluído",
 };
 
-export function CustomerProfileButton({ name, onClick }: { name: string; onClick: () => void }) {
+export function CustomerProfileButton({ name, onClick, showTooltip = true }: { name: string; onClick: () => void; showTooltip?: boolean }) {
   return (
-    <Tooltip text="Ver perfil do cliente" parentClassName="!inline-flex shrink-0" tooltipClassName="!z-[100]">
+    <Tooltip text="Ver perfil do cliente" disabled={!showTooltip} parentClassName="!inline-flex shrink-0" tooltipClassName="!z-[100]">
       <Button
         type="button"
         variant="secondary"

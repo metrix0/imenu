@@ -25,6 +25,7 @@ export type WhatsAppInboxMessage = {
     media_name: string | null;
     media_type?: string | null;
     send_status: "sent" | "unconfirmed";
+    request_id?: string | null;
     created_at: string;
 };
 
@@ -56,6 +57,17 @@ export function isWhatsAppInboxChatId(chatId: string) {
 
 const phoneSql = "COALESCE(c.inbox_phone, public.crm_phone(c.handoff_phone), CASE WHEN c.chat_id LIKE '%@c.us' THEN public.crm_phone(split_part(c.chat_id, '@', 1)) END)";
 const unreadSql = "COALESCE(inbound.id > COALESCE(c.inbox_read_through, 0), false)";
+// WAHA echoes API sends before the human send can reconcile its provider ID.
+// Temporarily defer newer automation echoes in that chat; never delete or guess their identity.
+const visibleInboxMessageSql = `m.send_status <> 'pending' AND NOT (
+        m.actor = 'automation' AND EXISTS (
+            SELECT 1 FROM whatsapp_messages pending
+            WHERE pending.restaurant_id = m.restaurant_id AND pending.chat_id = m.chat_id
+              AND pending.session_name = m.session_name AND pending.actor = 'human'
+              AND pending.send_status = 'pending' AND pending.id < m.id
+              AND pending.created_at > NOW() - INTERVAL '90 seconds'
+        )
+    )`;
 const contactsSql = `
     SELECT c.chat_id, COALESCE(customer.name, c.customer_name) AS name, ${phoneSql} AS phone,
         (c.mode = 'human' AND (c.human_until IS NULL OR c.human_until > NOW())) AS human,
@@ -65,8 +77,8 @@ const contactsSql = `
     FROM whatsapp_conversations c
     LEFT JOIN customers customer ON customer.restaurant_id = c.restaurant_id AND customer.phone = ${phoneSql}
     LEFT JOIN LATERAL (
-        SELECT body, has_media, created_at FROM whatsapp_messages
-        WHERE restaurant_id = c.restaurant_id AND chat_id = c.chat_id AND send_status <> 'pending'
+        SELECT body, has_media, created_at FROM whatsapp_messages m
+        WHERE m.restaurant_id = c.restaurant_id AND m.chat_id = c.chat_id AND ${visibleInboxMessageSql}
           AND created_at > NOW() - INTERVAL '60 days'
         ORDER BY id DESC LIMIT 1
     ) last ON true
@@ -122,9 +134,9 @@ export async function getWhatsAppInboxThread({ restaurantId, chatId }: Chat, bef
             `${contactsSql} WHERE c.restaurant_id = $1 AND c.chat_id = $2`, [restaurantId, chatId],
         ),
         query<WhatsAppInboxMessage>(
-            `SELECT id::text, actor, body, has_media, media_name, media_type, send_status, created_at
+            `SELECT id::text, actor, body, has_media, media_name, media_type, send_status, created_at, request_id
              FROM whatsapp_messages m WHERE restaurant_id = $1 AND chat_id = $2
-               AND ($3::bigint IS NULL OR m.id < $3) AND send_status <> 'pending'
+               AND ($3::bigint IS NULL OR m.id < $3) AND ${visibleInboxMessageSql}
                AND m.created_at > NOW() - INTERVAL '60 days'
              ORDER BY m.id DESC LIMIT ${WHATSAPP_INBOX_PAGE_SIZE + 1}`,
             [restaurantId, chatId, before],

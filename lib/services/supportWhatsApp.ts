@@ -890,10 +890,15 @@ export async function processSupportIncomingWhatsAppMessage(input: {
     messageId: string;
     customerName: string | null;
     botEnabled: boolean;
-}): Promise<void> {
-    const rules = await getSupportContactRules(input.sessionName, input.chatId);
+}): Promise<void | "unresolved_lid"> {
+    let rules = await getSupportContactRules(input.sessionName, input.chatId);
+    // A new WhatsApp LID can take a moment to become resolvable.
+    for (let retry = 0; rules.unresolvedLid && retry < 3; retry++) {
+        await new Promise<void>(resolve => setTimeout(resolve, 2_000));
+        rules = await getSupportContactRules(input.sessionName, input.chatId);
+    }
+    if (rules.unresolvedLid) return "unresolved_lid";
     const excluded = await isSupportContactExcluded({ chatId: input.chatId, phone: rules.phone });
-    if (rules.unresolvedLid) return;
     const conversation = await prepareConversation({
         sessionName: input.sessionName,
         chatId: input.chatId,

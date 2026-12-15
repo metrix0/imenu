@@ -3,6 +3,8 @@ import { NextRequest } from "next/server";
 import { POST } from "./route";
 import { query } from "@/lib/database/sql";
 import { processIncomingWhatsAppMessage } from "@/lib/services/whatsappAutomation";
+import { processSupportIncomingWhatsAppMessage } from "@/lib/services/supportWhatsApp";
+import { reportOfficialWahaFailure, resolveOfficialWahaFailure } from "@/lib/services/wahaAlerts";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/database/supabaseServerClient", () => ({
@@ -115,4 +117,31 @@ test("a completed business operation is not replayed due to failed finalization"
     expect((await POST(request())).status).toBe(200);
     expect(db.mock.calls[2][1][1]).toBe("processed");
     expect(processMessage).toHaveBeenCalledTimes(1);
+});
+
+test("unresolved support sender is retried without alarm if a later delivery succeeds", async () => {
+    const supportMessage = processSupportIncomingWhatsAppMessage as jest.Mock;
+    db.mockResolvedValueOnce(result([{ attempt_count: 1 }])).mockResolvedValueOnce(result())
+        .mockResolvedValueOnce(result([{ attempt_count: 2 }])).mockResolvedValueOnce(result());
+    supportMessage.mockResolvedValueOnce("unresolved_lid").mockResolvedValueOnce(undefined);
+    expect((await POST(request(undefined, "imenu-support"))).status).toBe(503);
+    expect(db.mock.calls[1][1][1]).toBe("failed");
+    expect(reportOfficialWahaFailure).not.toHaveBeenCalled();
+    expect((await POST(request(undefined, "imenu-support"))).status).toBe(200);
+    expect(db.mock.calls[3][1][1]).toBe("processed");
+    expect(reportOfficialWahaFailure).not.toHaveBeenCalled();
+    expect(resolveOfficialWahaFailure).toHaveBeenCalledWith("imenu-support", "inbound");
+});
+
+test("unresolved support sender triggers inbound alarm only on the final WAHA delivery", async () => {
+    const supportMessage = processSupportIncomingWhatsAppMessage as jest.Mock;
+    supportMessage.mockResolvedValue("unresolved_lid");
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        db.mockResolvedValueOnce(result([{ attempt_count: attempt }])).mockResolvedValueOnce(result());
+        expect((await POST(request(undefined, "imenu-support"))).status).toBe(503);
+        expect(db.mock.calls[(attempt - 1) * 2 + 1][1][1]).toBe("failed");
+        expect(reportOfficialWahaFailure).toHaveBeenCalledTimes(attempt === 3 ? 1 : 0);
+    }
+    expect(reportOfficialWahaFailure).toHaveBeenCalledWith("imenu-support", "inbound", expect.stringContaining("telefone"));
+    expect(resolveOfficialWahaFailure).not.toHaveBeenCalled();
 });

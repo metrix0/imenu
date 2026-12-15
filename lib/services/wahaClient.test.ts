@@ -146,3 +146,16 @@ test("loop activity can include non-text messages without changing default histo
   expect(await getWahaRecentTextHistory("session", "123@lid", "current", 30, 3000, true))
     .toEqual([expect.objectContaining({ id: "text", body: "Olá" }), expect.objectContaining({ id: "media", body: "" })]);
 });
+
+test("integrated menus can suppress the redundant footer without changing the default", async () => {
+  process.env.WAHA_API_URL = "http://waha.test";
+  process.env.WAHA_API_KEY = "test-only";
+  const { sendWahaList } = await import("./wahaClient");
+  const fetchMock = jest.fn().mockImplementation(async () => new Response('{"id":"test"}', { status: 200 }));
+  global.fetch = fetchMock;
+  const rows = [{ title: "Ver cardápio", rowId: "menu_link" }];
+  await sendWahaList("session", "5500000000123@c.us", rows, { description: "Olá!", footer: "" });
+  await sendWahaList("session", "5500000000123@c.us", rows);
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body).message).toMatchObject({ description: "Olá!", footer: "" });
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body).message.footer).toBe("Toque em uma opção abaixo");
+});
