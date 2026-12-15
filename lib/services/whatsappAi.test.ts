@@ -154,6 +154,43 @@ test("retrieves only scoped, available menu data and limits its size", async () 
     expect(data.items).toHaveLength(16);
     expect(data.items.every((item: any) => item.name === "Pizza")).toBe(true);
 });
+test("provides available category names for broad requests and keeps the restaurant voice", async () => {
+    const available = { availability_schedule: null, item_schedule: null };
+    (query as jest.Mock).mockImplementation(async (sql: string, params: unknown[]) => {
+        if (sql.includes("FROM categories c JOIN items i")) {
+            expect(params).toEqual(["restaurant", false]);
+            expect(sql).toContain("c.restaurant_id=$1 AND NOT c.is_paused AND i.is_available");
+            expect(sql).toContain("i.stock_quantity");
+            expect(sql).toContain("i.available_for_delivery");
+            return { rows: [
+                { name: "Acompanhamentos", ...available },
+                { name: "Acompanhamentos", ...available },
+                { name: "Bebidas", ...available },
+                { name: "Categoria indisponível", ...available, availability_schedule: [] },
+                { name: "Produto indisponível", ...available, item_schedule: [] },
+            ] };
+        }
+        if (sql.includes("FROM items")) {
+            expect(params).toEqual(["restaurant", "%Acompanhamentos%", false, ["Acompanhamentos"]]);
+            return { rows: [{ name: "Batata", price_cents: 1200, ...available }, { name: "Onion Rings", price_cents: 1500, ...available }] };
+        }
+        return { rows: [counts] };
+    });
+    create.mockResolvedValueOnce(call("search_menu", { query: "Acompanhamentos" }))
+        .mockResolvedValueOnce({ output_text: "Temos batata e onion rings. Qual você prefere?", output: [] });
+    await expect(getWhatsAppAiReply({ ...input, body: "Quero porções" }))
+        .resolves.toEqual({ text: "Temos batata e onion rings. Qual você prefere?" });
+    const instructions = requestInstructions(create.mock.calls[0][0]);
+    expect(instructions).toContain('Categorias disponíveis do cardápio para orientar buscas (confirme produtos com search_menu): ["Acompanhamentos","Bebidas"]');
+    expect(instructions).toContain("mesmo que já tenha encontrado um produto");
+    expect(instructions).toContain("Apresente várias opções pertinentes e confirmadas");
+    expect(instructions).toContain("Fale em nome do estabelecimento como um atendente");
+    expect(instructions).toContain("prefira 'Temos...'");
+    const sent = create.mock.calls[1][0].input.find((item: any) => item.type === "function_call_output");
+    expect(JSON.parse(sent.output).items.map((item: any) => item.name)).toEqual(["Batata", "Onion Rings"]);
+    expect(create).toHaveBeenCalledTimes(2);
+});
+
 test("bounds history, input, output and search rounds", async () => {
     (getWahaRecentTextHistory as jest.Mock).mockResolvedValue([
         { id: "old-message", fromMe: false, body: "old", timestamp: Date.now() / 1000 - 3600 },
