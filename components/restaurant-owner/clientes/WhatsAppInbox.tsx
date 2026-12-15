@@ -642,11 +642,12 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                                             onReady={() => { if (followBottom.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; }} />)}
                                     <div className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] text-gray-600 panel-text-secondary">
                                         {unconfirmed && <Badge variant="danger" mode="pill" uppercase={false} title="O envio não foi confirmado pelo WhatsApp">Envio não confirmado</Badge>}
-                                        {!incoming && <><PanelIcon icon={message.actor === "human" ? UserRound : Bot} iconSize={12} />{message.actor === "human" ? "Atendente" : "Robô"} ·</>}
-                                        <time className="tabular-nums" dateTime={message.created_at}>{formatTime.format(new Date(message.created_at))}</time>
-                                        {!incoming && <span className="inline-flex size-[13px] shrink-0 items-center justify-center">
-                                            {message.send_status === "pending" && <PanelIcon icon={Clock} iconSize={13} title="Enviando mensagem" />}
+                                        {!incoming && <span className="relative inline-flex shrink-0 items-center gap-1 pl-2">
+                                            {message.send_status === "pending" && <span className="absolute -left-2 inline-flex items-center"><PanelIcon icon={Clock} iconSize={12} title="Enviando mensagem" /></span>}
+                                            <PanelIcon icon={message.actor === "human" ? UserRound : Bot} iconSize={12} className="shrink-0" />
+                                            <span>{message.actor === "human" ? "Atendente" : "Robô"} ·</span>
                                         </span>}
+                                        <time className="tabular-nums" dateTime={message.created_at}>{formatTime.format(new Date(message.created_at))}</time>
                                     </div>
                                 </div>
                             </div>
