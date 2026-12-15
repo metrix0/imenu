@@ -47,6 +47,11 @@ const faq = [
             "Não. O Robô WhatsApp básico do iMenu é gratuito e cobre cardápio, status, entrega e pagamentos. Com iMenu Plus, a IA pode responder dúvidas e finalizar pedidos na própria conversa.",
     },
     {
+        question: "Como testar um robô de WhatsApp antes de conectar meu número?",
+        answer:
+            "Experimente a demonstração em /testar-robo com um cardápio de exemplo. Para simular com o seu próprio cardápio, abra Robô WhatsApp no painel e clique em Testar meu robô. Você pode ligar ou desligar a IA dentro da simulação, que não envia mensagens pelo WhatsApp nem cria pedidos reais.",
+    },
+    {
         question: "O robô pode informar onde está o pedido?",
         answer:
             "Sim, quando o sistema de pedidos e o WhatsApp estão integrados. No iMenu, o atendimento automático pode consultar um pedido recente vinculado ao mesmo número e responder o status atual.",
@@ -227,12 +232,12 @@ export default function RoboWhatsappParaRestaurantePage() {
                             description: "Deixe habilitados apenas os meios realmente aceitos para evitar resposta automática incorreta.",
                         },
                         {
-                            title: "Conecte o número",
-                            description: "Faça a conexão do WhatsApp e confirme que a sessão aparece como conectada no painel.",
+                            title: "Simule uma conversa",
+                            description: "No painel, abra Robô WhatsApp e clique em Testar meu robô. Use o botão Robô WhatsApp com IA para comparar as respostas com e sem IA na simulação.",
                         },
                         {
-                            title: "Teste com outro celular",
-                            description: "Simule primeira mensagem, menu, status de pedido, entrega, pagamento e transferência para atendente.",
+                            title: "Conecte e confira o número",
+                            description: "Conecte o WhatsApp e confirme no painel que a sessão está conectada. Antes de divulgar o número, confira as respostas em uma conversa real pelo WhatsApp.",
                         },
                         {
                             title: "Só então divulgue",
@@ -240,6 +245,11 @@ export default function RoboWhatsappParaRestaurantePage() {
                         },
                     ]}
                 />
+                <p>
+                    Quer experimentar antes de configurar? Abra a {" "}
+                    <Link href="/testar-robo" className="font-semibold text-brand underline">demonstração do robô</Link>
+                    {" "}e use um cardápio de exemplo para simular o atendimento.
+                </p>
                 <p>
                     Se você ainda recebe pedidos inteiros pelo chat, vale combinar a
                     automação com um cardápio que coleta as escolhas do cliente. Veja também
