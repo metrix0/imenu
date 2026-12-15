@@ -95,7 +95,7 @@ const RESOURCE_SECTIONS: readonly { title: string; imenu?: string; competitor?: 
             ["Gestor de pedidos (balcão)", "check", "limited"],
             ["Suporte humanizado", "support", "limited"],
             ["Painel Financeiro", "check", "limited"],
-            ["Notas Fiscais", "iMenu Plus", "limited"],
+            ["Notas Fiscais Ilimitadas", "iMenu Plus", "limited"],
             ["Fechamento de Caixa (entradas e retiradas)", "check", "limited"],
             ["QR Code na mesa", "Grátis", "limited"],
             ["Painel do Garçom", "Grátis", "limited"],
