@@ -86,10 +86,36 @@ sed -i "s|$old_image|$new_image|" "$next_compose"
 [[ "$(docker compose --project-directory "$root/waha" -p imenu-waha -f "$next_compose" config --images)" == "$new_image" ]]
 cmp -s compose.yml "$checkpoint/compose.yml"
 
+# The app sees the same marker through its existing .next/cache bind mount.
+maintenance_file="$root/ops/production-next-cache/waha-maintenance-started"
+marker_tmp=$(mktemp "$root/ops/production-next-cache/.waha-maintenance.XXXXXX")
+date +%s > "$marker_tmp"
+chmod 0644 "$marker_tmp"
+mv -fT -- "$marker_tmp" "$maintenance_file"
+
 switch_started=0
-rollback() {
+rollback_result="não verificado"
+finish_failed() {
   local code=$?
   trap - EXIT
+  rm -f -- "$maintenance_file" || true
+  # Use the local production app so external DNS does not block the update alarm.
+  python3 - "$root" "$current" "$target" "$rollback_result" "$backup_date$backup_time" <<'PY' || echo "WAHA_UPDATE_ALARM_FAILED" >&2
+import pathlib
+import sys
+root = pathlib.Path(sys.argv[1])
+sys.path.insert(0, str(root / "ops"))
+from operational_alerts import notify
+notify(root, "ALARM TRIGGER · Falha na atualização WAHA",
+       f"Atualização {sys.argv[2]} → {sys.argv[3]} falhou. Rollback: {sys.argv[4]}.",
+       source="waha-update", operation="Atualização WAHA",
+       incident_key=f"waha:update:{sys.argv[5]}", url="http://127.0.0.1:23000/api/notify")
+PY
+  exit "$code"
+}
+rollback() {
+  local code=$?
+  trap finish_failed EXIT
   echo "WAHA_UPDATE_FAILED old=$current target=$target; starting rollback" >&2
   if (( switch_started )); then
     "${compose[@]}" stop waha || exit 1
@@ -102,6 +128,7 @@ rollback() {
     mv -T -- "$next_compose" compose.yml || exit 1
   fi
   if "${compose[@]}" up -d --no-deps --pull never waha && wait_for_waha "$current"; then
+    rollback_result="concluído"
     echo "WAHA_ROLLBACK_OK $current" >&2
   else
     echo "WAHA_ROLLBACK_UNVERIFIED $checkpoint" >&2
@@ -120,5 +147,6 @@ mv -T -- "$next_compose" compose.yml
 "${compose[@]}" up -d --no-deps --pull never waha
 wait_for_waha "$target"
 trap - EXIT TERM INT
+rm -f -- "$maintenance_file"
 rm -rf -- "$checkpoint"
 echo "WAHA_UPDATE_OK $target"

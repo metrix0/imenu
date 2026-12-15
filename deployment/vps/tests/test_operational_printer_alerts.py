@@ -65,5 +65,33 @@ class PrinterAlertTests(unittest.TestCase):
                                     for call in notify.call_args_list))
 
 
+    def test_maintenance_never_acknowledges_suppressed_host_alarm(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            state_path = root / "ops" / module.STATE_NAME
+            state_path.parent.mkdir()
+            waha = "host:container:imenu-kinghost-waha"
+            other = "host:container:supabase-db"
+            state_path.write_text(json.dumps({"last_deep_at": 0, "entries": {
+                key: {"streak": 1, "notified": False, "value": 1} for key in (waha, other)
+            }}))
+            with patch.object(module, "aggregate_metrics", return_value={}), \
+                 patch.object(module, "check_waha_webhook_delivery", return_value={"worst_failures": 0}), \
+                 patch.object(module, "scheduled_jobs", return_value={}), \
+                 patch.object(module, "read_waha_logs", return_value=""), \
+                 patch.object(module, "notify", side_effect=lambda root, title, message, **kwargs: waha not in message) as notify:
+                module.inspect(root, [waha.removeprefix("host:"), other.removeprefix("host:")])
+                state = json.loads(state_path.read_text())
+                self.assertFalse(state["entries"][waha]["notified"])
+                self.assertTrue(state["entries"][other]["notified"])
+                self.assertEqual(notify.call_count, 2)
+                notify.side_effect = None
+                notify.return_value = True
+                notify.reset_mock()
+                module.inspect(root, [waha.removeprefix("host:"), other.removeprefix("host:")])
+                notify.assert_called_once_with(root, "TRIGGER ALARM · iMenu: critical alert", "TRIGGER ALARM\n" + waha + " (1)")
+                self.assertTrue(json.loads(state_path.read_text())["entries"][waha]["notified"])
+
+
 if __name__ == "__main__":
     unittest.main()

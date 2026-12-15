@@ -46,7 +46,27 @@ export function isProductionAlertRuntime(): boolean {
     }
 }
 
-export async function recordDevAlert(input: DevAlertInput) {
+// The host updater and production app share this existing persistent cache mount.
+const WAHA_MAINTENANCE_FILE = ".next/cache/waha-maintenance-started";
+const WAHA_MONITOR_LINE = /^(?:host:container:imenu-kinghost-waha|operation:wa_(?:webhooks_stuck|webhooks_failed|delivery_failures|outbound_failed))(?: \(\d+\))?$/;
+
+function wahaMaintenanceStart(input: DevAlertInput, source: string): number | null {
+    const monitorLines = input.message.split("\n").map(line => line.trim())
+        .filter(line => line && line !== "TRIGGER ALARM");
+    if (!["waha", "waha_webhooks", "waha-webhook-delivery"].includes(source) &&
+        !(source === "vps-monitor" && monitorLines.length > 0 && monitorLines.every(line => WAHA_MONITOR_LINE.test(line)))) return null;
+    try {
+        const start = Number(readFileSync(WAHA_MAINTENANCE_FILE, "utf8").trim());
+        const elapsed = Date.now() - start * 1000;
+        return Number.isSafeInteger(start) && start > 0 && elapsed >= 0 && elapsed < 3600000 ? start : null;
+    } catch {
+        return null;
+    }
+}
+
+export type DevAlertResult = { phoneNotified: boolean; deliveryError: string | null; maintenanceSuppressed?: boolean };
+
+export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResult> {
     const source = input.source.trim() || "unknown";
     const severity = input.severity || "error";
     if (!isProductionAlertRuntime()) {
@@ -59,6 +79,26 @@ export async function recordDevAlert(input: DevAlertInput) {
         input.notification || ["warning", "error"].includes(severity) ? "notification" : "none");
     const title = alarm && !/(?:ALARM TRIGGER|TRIGGER ALARM)/.test(input.title)
         ? `TRIGGER ALARM · ${input.title}` : input.title;
+    const maintenance = trigger === "alarm" || trigger === "notification" ? wahaMaintenanceStart(input, source) : null;
+    if (maintenance !== null) {
+        // Diagnostic-only fingerprint: never claim the real incident or prevent escalation after maintenance.
+        const scope = input.incidentKey || input.operation || input.title + ":" + input.message.replace(/ \(\d+\)$/gm, "");
+        const fingerprint = "waha-maintenance:" + createHash("sha256").update(source + ":" + maintenance + ":" + scope).digest("hex");
+        try {
+            await query(
+                `INSERT INTO public.dev_alerts
+                    (source,title,message,severity,fingerprint,phone_notified,alarm_triggered,trigger_type,operation,http_status,last_seen_at)
+                 VALUES ($1,$2,$3,'info',$4,false,false,'none',$5,$6,NOW())
+                 ON CONFLICT (fingerprint) DO UPDATE SET occurrences=dev_alerts.occurrences+1,
+                    last_seen_at=NOW(),message=excluded.message,http_status=excluded.http_status`,
+                [source, ("Manutenção WAHA · " + input.title.replace(/^(?:ALARM TRIGGER|TRIGGER ALARM)\s*[·-]?\s*/, "")).slice(0,200),
+                    input.message.slice(0,4000), fingerprint, input.operation?.slice(0,150) || null, input.httpStatus ?? null]
+            );
+        } catch (error) {
+            console.error("[WAHA_MAINTENANCE] Falha ao registrar diagnóstico", error instanceof Error ? error.name : "unknown");
+        }
+        return { phoneNotified: false, deliveryError: null, maintenanceSuppressed: true };
+    }
     // Only incident-producing failures are grouped. Explicit outbound events remain distinct.
     const incidentKey = input.incidentKey ||
         (!input.deliveryKey && !input.notification && ["warning", "error", "critical"].includes(severity)

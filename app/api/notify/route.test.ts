@@ -88,3 +88,11 @@ test("VPS recovery is stored without a phone trigger", async () => {
         source: "vps-monitor", title: "iMenu: recovered", trigger: "none",
     }));
 });
+
+test("host monitor receives explicit suppression acknowledgement", async () => {
+    (sendNtfyNotification as jest.Mock).mockImplementationOnce(async input => {
+        input.onResult({ phoneNotified: false, deliveryError: null, maintenanceSuppressed: true });
+    });
+    const response = await notify("TRIGGER ALARM\nhost:container:imenu-kinghost-waha (1)");
+    expect(await response.json()).toEqual({ success: true, maintenanceSuppressed: true });
+});

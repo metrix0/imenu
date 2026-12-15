@@ -252,7 +252,7 @@ def scheduled_jobs():
     return issues
 
 
-def notify(root, title, message, *, source="vps-monitor", operation=None, http_status=None, incident_key=None, trigger=None):
+def notify(root, title, message, *, source="vps-monitor", operation=None, http_status=None, incident_key=None, trigger=None, url="https://www.imenuapp.com.br/api/notify"):
     secret = None
     for line in (root / "secrets/app-production.env").read_text().splitlines():
         if line.startswith("CRON_SECRET="):
@@ -270,13 +270,22 @@ def notify(root, title, message, *, source="vps-monitor", operation=None, http_s
         payload["httpStatus"] = http_status
     if incident_key:
         payload["incidentKey"] = incident_key
-    request = urllib.request.Request("https://www.imenuapp.com.br/api/notify",
+    request = urllib.request.Request(url,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Authorization": "Bearer " + secret, "Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(request, timeout=12) as response:
         if response.status < 200 or response.status >= 300:
             raise RuntimeError("Central alert delivery failed")
+        return not json.load(response).get("maintenanceSuppressed", False)
 
+
+def split_waha_alerts(items):
+    """Never allow maintenance to mute another service in a grouped host alarm."""
+    waha = [key for key in items if key == "host:container:imenu-kinghost-waha"
+            or key in {"operation:wa_webhooks_stuck", "operation:wa_webhooks_failed",
+                       "operation:wa_delivery_failures", "operation:wa_outbound_failed"}]
+    other = [key for key in items if key not in waha]
+    return [group for group in (other, waha) if group]
 
 
 def inspect(root, host_alerts, dry_run=False):
@@ -340,10 +349,9 @@ def inspect(root, host_alerts, dry_run=False):
             sent = set(state.get("waha_alarms_seen", []))
             confirmed = set()
             for title, message, operation, code, key in current:
-                if key not in sent:
-                    notify(root, title, message, source="waha", operation=operation,
-                           http_status=code, incident_key=key)
-                confirmed.add(key)
+                if key in sent or notify(root, title, message, source="waha", operation=operation,
+                                         http_status=code, incident_key=key) is not False:
+                    confirmed.add(key)
                 state["waha_alarms_seen"] = sorted(sent | confirmed)
             state["waha_alarms_seen"] = sorted(confirmed)
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
@@ -366,28 +374,30 @@ def inspect(root, host_alerts, dry_run=False):
             delivery = state.get("webhook_delivery", {})
             code = delivery.get("http_status")
             try:
-                notify(root, f"iMenu: falha de entrega WAHA (HTTP {code or 'erro'})",
-                       f"{entries[webhook_key]['value']} entregas com falha para o mesmo destino.",
-                       source="waha-webhook-delivery", operation="Entrega de webhook",
-                       http_status=code)
-                entries[webhook_key]["notified"] = True
+                if notify(root, f"iMenu: falha de entrega WAHA (HTTP {code or 'erro'})",
+                          f"{entries[webhook_key]['value']} entregas com falha para o mesmo destino.",
+                          source="waha-webhook-delivery", operation="Entrega de webhook",
+                          http_status=code) is not False:
+                    entries[webhook_key]["notified"] = True
             except (OSError, RuntimeError) as error:
                 notification_error = type(error).__name__
                 print("IMENU_NTFY_FAILED", notification_error)
-        for title, items, acknowledged, critical in [
-            ("TRIGGER ALARM · iMenu: critical alert", critical_alarms, True, True),
-            ("iMenu: operational alert", normal_alarms, True, False),
-            ("iMenu: recovered", recovered, False, False),
-        ]:
+        groups = [(title, group, acknowledged, critical)
+                  for title, items, acknowledged, critical in [
+                      ("TRIGGER ALARM · iMenu: critical alert", critical_alarms, True, True),
+                      ("iMenu: operational alert", normal_alarms, True, False),
+                      ("iMenu: recovered", recovered, False, False),
+                  ] for group in (split_waha_alerts(items) if acknowledged else [items])]
+        for title, items, acknowledged, critical in groups:
             if not items:
                 continue
             lines = [key + ((" (" + str(entries[key]["value"]) + ")") if acknowledged else "")
                      for key in sorted(items)]
             message = "\n".join((["TRIGGER ALARM"] if critical else []) + lines)
             try:
-                notify(root, title, message)
-                for key in items:
-                    entries[key]["notified"] = acknowledged
+                if notify(root, title, message) is not False:
+                    for key in items:
+                        entries[key]["notified"] = acknowledged
             except (OSError, RuntimeError) as error:
                 notification_error = type(error).__name__
                 print("IMENU_NTFY_FAILED", notification_error)
