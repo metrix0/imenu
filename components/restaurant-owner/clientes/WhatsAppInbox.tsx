@@ -543,7 +543,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
 
     const first = older[0]?.id || thread?.[0]?.id;
     const hasOlder = olderRemaining ?? result?.hasOlder;
-    const stored = [...older, ...(thread || [])];
+    const stored: LocalInboxMessage[] = [...older, ...(thread || [])];
     const persistedIds = new Set(stored.map(message => message.request_id).filter(Boolean));
     // Use database sequence order for saved messages and stable anchors for local messages.
     // Browser and server timestamps can differ, and must not reorder queued sends.
