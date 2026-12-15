@@ -8,7 +8,7 @@ export type AutomationRule = {
   offer: string;
 };
 export type AutomationSettings = Record<AutomationKind, AutomationRule> & { dailyTotalLimit: number };
-export const DEFAULT_AUTOMATION_DAILY_LIMIT = 10;
+export const DEFAULT_AUTOMATION_DAILY_LIMIT = 15;
 export const MAX_AUTOMATION_DAILY_LIMIT = 1000;
 export const AUTOMATION_PRIORITY: Record<AutomationKind, number> = {
   habit: 8,

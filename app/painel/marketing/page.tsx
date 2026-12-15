@@ -33,7 +33,7 @@ import { TemplateEditor, VariablePicker, type TemplateEditorHandle, type Templat
 
 const descriptions: Record<AutomationKind, (days: number) => string> = {
   loyalty: (days) => `Clientes com pelo menos metade dos pedidos da meta ou uma recompensa disponível recebem um lembrete até ${days} dias antes da validade expirar.`,
-  cart: () => "Clientes com produtos no carrinho sem movimentação há pelo menos 30 minutos recebem uma mensagem no WhatsApp, com a imagem do item de maior preço quando disponível.",
+  cart: () => "Clientes com produtos no carrinho sem movimentação há pelo menos 30 minutos recebem uma mensagem no WhatsApp, com a imagem do item mais importante do seu carrinho abandonado.",
   reactivation: (days) => `Clientes que não fazem pedidos há pelo menos ${days} dias recebem uma mensagem no WhatsApp.`,
   habit: () => "Clientes com padrões de horário, produto ou dia da semana em pelo menos duas datas dos últimos 90 dias recebem uma mensagem 2 horas antes do horário previsto.",
 };

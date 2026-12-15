@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
     ArrowLeft, ArrowRight, CalendarClock, PackageCheck, TriangleAlert,
-    ShoppingCart, TrendingUp, UserRoundCheck,
+    Star, ShoppingCart, TrendingUp, UserRoundCheck,
 } from "lucide-react";
 
 import { SupportWhatsappBadge } from "@/components/common/SupportButton";
@@ -39,6 +39,7 @@ const SETTINGS = [
     { key: "habit", title: AUTOMATION_LABELS.habit, description: "Lembre o cliente de pedir no horário em que ele costuma comprar.", icon: CalendarClock, step: 1 },
     { key: "reactivation", title: AUTOMATION_LABELS.reactivation, description: "Convide clientes que estão há um tempo sem pedir a voltar.", icon: UserRoundCheck, step: 1 },
     { key: "cart", title: AUTOMATION_LABELS.cart, description: "Incentive clientes a finalizar pedidos deixados no carrinho.", icon: ShoppingCart, step: 1 },
+    { key: "loyalty", title: AUTOMATION_LABELS.loyalty, description: "Avise clientes antes de selos ou recompensas expirarem.", icon: Star, step: 1 },
     { key: "aiEnabled", title: IA_PLUS_WHATSAPP_ORDERING.title, description: IA_PLUS_WHATSAPP_ORDERING.description, icon: IA_PLUS_WHATSAPP_ORDERING.icon, step: 2 },
     { key: "orderNotificationsEnabled", title: "Atualizações de pedidos", description: "Avise quando o pedido estiver pronto ou sair para entrega.", icon: PackageCheck, step: 2 },
     { key: "upsell", title: "Upsell Automático", description: "Sugira itens complementares no carrinho.", icon: TrendingUp, step: 3 },
@@ -63,14 +64,13 @@ const PLUS_FEATURES = [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES];
 type SettingKey = typeof SETTINGS[number]["key"];
 type Values = Record<SettingKey, boolean> & { darkMenu: boolean; brandColor: string };
 const SAVE_KEYS = [...SETTINGS.map(({ key }) => key), "darkMenu", "brandColor"] as const;
-type SetupAutomationKind = Exclude<AutomationKind, "loyalty">;
 type MarketingReview = {
-    choices: Pick<Values, SetupAutomationKind>;
-    unconfigured: SetupAutomationKind[];
+    choices: Pick<Values, AutomationKind>;
+    unconfigured: AutomationKind[];
 };
 type Setup = { values: Values; connected: boolean; marketingReview: MarketingReview | null; profile: StoreProfilePreview };
 
-function isMarketingSetting(key: SettingKey): key is SetupAutomationKind {
+function isMarketingSetting(key: SettingKey): key is AutomationKind {
     return AUTOMATION_KINDS.some((kind) => kind === key);
 }
 
@@ -84,8 +84,8 @@ async function loadSetup(id: string): Promise<Setup> {
     if (!marketing.plus || !whatsapp.plus) throw new Error("Os ajustes rápidos estão disponíveis com o iMenu Plus ativo.");
     if (upsell.error || restaurant.error) throw new Error("Não foi possível carregar as configurações do cardápio.");
 
-    const unconfigured = AUTOMATION_KINDS.filter((kind): kind is SetupAutomationKind => kind !== "loyalty" && !marketing.configuredKinds.includes(kind));
-    const suggested = (kind: SetupAutomationKind) => unconfigured.includes(kind) || marketing.settings[kind].enabled;
+    const unconfigured = AUTOMATION_KINDS.filter((kind) => !marketing.configuredKinds.includes(kind));
+    const suggested = (kind: AutomationKind) => unconfigured.includes(kind) || marketing.settings[kind].enabled;
     return {
         connected: marketing.connected,
         profile: {
@@ -94,13 +94,14 @@ async function loadSetup(id: string): Promise<Setup> {
             bannerUrl: restaurant.data.banner_url ? supabase.storage.from("menu-banners").getPublicUrl(restaurant.data.banner_url).data.publicUrl : null,
         },
         marketingReview: unconfigured.length ? {
-            choices: { habit: suggested("habit"), reactivation: suggested("reactivation"), cart: suggested("cart") },
+            choices: { habit: suggested("habit"), reactivation: suggested("reactivation"), cart: suggested("cart"), loyalty: suggested("loyalty") },
             unconfigured,
         } : null,
         values: {
             habit: marketing.settings.habit.enabled,
             reactivation: marketing.settings.reactivation.enabled,
             cart: marketing.settings.cart.enabled,
+            loyalty: marketing.settings.loyalty.enabled,
             aiEnabled: whatsapp.aiEnabled,
             orderNotificationsEnabled: whatsapp.orderNotificationsEnabled,
             upsell: upsell.data?.enabled === true,

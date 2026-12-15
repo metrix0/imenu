@@ -30,7 +30,7 @@ describe("CRM rules", () => {
       "Frequente",
     );
   });
-  test("shared daily cap defaults to 10, ignores old per-type limits and protects cooldowns", () => {
+  test("shared daily cap defaults to 15, ignores old per-type limits and protects cooldowns", () => {
     const settings = readAutomationSettings({
       dailyTotalLimit: 18,
       habit: { enabled: true, dailyLimit: 999, cooldownDays: 1 },
@@ -41,7 +41,9 @@ describe("CRM rules", () => {
     expect(settings.reactivation).toMatchObject({ enabled: true, days: 30, cooldownDays: 120 });
     expect(settings.cart).toMatchObject({ enabled: true, cooldownDays: 7 });
     expect(settings.cart).not.toHaveProperty("dailyLimit");
-    expect(readAutomationSettings(null).dailyTotalLimit).toBe(DEFAULT_AUTOMATION_DAILY_LIMIT);
+    expect(DEFAULT_AUTOMATION_DAILY_LIMIT).toBe(15);
+    expect(readAutomationSettings(null).dailyTotalLimit).toBe(15);
+    expect(readAutomationSettings({ dailyTotalLimit: 10 }).dailyTotalLimit).toBe(10);
     expect(readAutomationSettings({ dailyTotalLimit: 9999 }).dailyTotalLimit).toBe(1000);
     expect(readAutomationSettings({ dailyTotalLimit: -4 }).dailyTotalLimit).toBe(1);
   });

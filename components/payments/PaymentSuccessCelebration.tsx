@@ -170,7 +170,7 @@ export default function PaymentSuccessCelebration({
     const [savingSetup, setSavingSetup] = useState(false);
     const [setupLayout, setSetupLayout] = useState<"default" | "marketing" | "personalize" | "explore">("default");
     const wideSetup = setupLayout === "personalize" || setupLayout === "explore";
-    const setupHeight = setupLayout === "personalize" ? 720 : setupLayout === "explore" ? 650 : setupLayout === "marketing" ? 640 : 560;
+    const setupHeight = setupLayout === "personalize" ? 720 : setupLayout === "explore" ? 650 : setupLayout === "marketing" ? 760 : 560;
     const savingSetupRef = useRef(false);
     const setupHandoffKey = renderSetup ? `payment-success:${successEventName}` : null;
     const changeSetupSaving = useCallback((saving: boolean) => {
