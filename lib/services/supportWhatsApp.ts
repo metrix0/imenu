@@ -899,8 +899,11 @@ export async function sendTrackedSupportText(input: {
             [messageId]
         );
         await query(
-            "UPDATE support_conversations SET last_outbound_at = NOW(), updated_at = NOW() WHERE id = $1",
-            [input.conversationId]
+            `UPDATE support_conversations
+             SET last_outbound_at = NOW(), updated_at = NOW(),
+                 last_human_reply_at = CASE WHEN mode = 'human' AND $2::boolean THEN NOW() ELSE last_human_reply_at END
+             WHERE id = $1`,
+            [input.conversationId, !input.model && (input.dedupeKey.startsWith("support:human:") || input.dedupeKey.startsWith("support:draft:"))]
         );
         return true;
     } catch (error) {
