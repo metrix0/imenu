@@ -3,14 +3,17 @@ export const DEFAULT_MENU_BRAND_COLOR = "#f14400";
 export const MENU_BRAND_COLOR_PRESETS = [
     { color: DEFAULT_MENU_BRAND_COLOR, label: "Laranja (padrão)" },
     { color: "#c73333", label: "Vermelho" },
-    { color: "#897600", label: "Amarelo" },
+    { color: "#eab308", label: "Amarelo" },
     { color: "#15803d", label: "Verde" },
     { color: "#2563eb", label: "Azul" },
     { color: "#8549e8", label: "Roxo" },
     { color: "#c52e6b", label: "Rosa" },
-    { color: "#8b614b", label: "Marrom chocolate" },
+    { color: "#783c15", label: "Marrom chocolate" },
     { color: "#bf4e80", label: "Rosa claro" },
 ] as const;
+
+// These presets preserve their fill with adaptive foreground and outline tokens.
+const adaptivePresets = new Set(["#eab308", "#783c15"]);
 
 export function normalizeMenuBrandColor(value: unknown): string | null {
     if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) return null;
@@ -42,11 +45,11 @@ export function contrastRatio(first: string, second: string) {
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-function readableColor(color: string, background: string, toward: string) {
-    if (contrastRatio(color, background) >= 4.5) return color;
+function readableColor(color: string, background: string, toward: string, minimum = 4.5) {
+    if (contrastRatio(color, background) >= minimum) return color;
     for (let step = 1; step <= 100; step++) {
         const candidate = mix(color, toward, step / 100);
-        if (contrastRatio(candidate, background) >= 4.5) return candidate;
+        if (contrastRatio(candidate, background) >= minimum) return candidate;
     }
     return toward;
 }
@@ -54,11 +57,12 @@ function readableColor(color: string, background: string, toward: string) {
 /**
  * Check the chosen brand color before saving. White text is used on action buttons;
  * the action must also stand out from the dark surface, regardless of the selected theme.
+ * Adaptive presets supply their own foreground and outline.
  * Keep the original iMenu preset exempt to preserve its existing appearance.
  */
 export function recommendMenuBrandColor(value: unknown): string | null {
     const color = normalizeMenuBrandColor(value);
-    if (!color) return null;
+    if (!color || adaptivePresets.has(color)) return null;
     const suitable = (candidate: string) => contrastRatio(candidate, "#ffffff") >= 4.5
         && contrastRatio(candidate, "#202020") >= 3;
     if (suitable(color)) return null;
@@ -75,14 +79,25 @@ export function recommendMenuBrandColor(value: unknown): string | null {
 export function getMenuBrandTokens(value: unknown, dark: boolean): Record<string, string> {
     const color = normalizeMenuBrandColor(value);
     if (!color) return {};
-    const action = readableColor(color, "#ffffff", "#000000");
+    const legacyAction = readableColor(color, "#ffffff", "#000000");
+    const adaptive = adaptivePresets.has(color);
+    const action = adaptive ? color : legacyAction;
+    const foreground = contrastRatio(action, "#ffffff") >= 4.5 ? "#ffffff" : "#111827";
     const hover = mix(action, "#000000", 0.12);
     const link = readableColor(color, dark ? "#363636" : "#e5e5e5", dark ? "#ffffff" : "#000000");
+    const surface = dark ? "#363636" : "#e5e5e5";
+    const needsOutline = adaptive && Math.min(contrastRatio(action, surface), contrastRatio(hover, surface)) < 3;
+    const border = needsOutline ? readableColor(action, surface, dark ? "#ffffff" : "#000000", 3.3) : action;
     return {
-        "--color-brand": action,
-        "--color-dark-brand": hover,
+        "--color-brand": legacyAction,
+        "--color-dark-brand": mix(legacyAction, "#000000", 0.12),
         "--im-menu-action": action,
         "--im-menu-action-hover": hover,
+        ...(adaptive ? {
+            "--im-menu-action-text": foreground,
+            "--im-menu-action-border": border,
+            "--im-menu-action-outline": needsOutline ? `inset 0 0 0 1px ${border}` : "none",
+        } : {}),
         "--im-menu-link": link,
         "--im-menu-link-hover": mix(link, dark ? "#ffffff" : "#000000", 0.12),
         "--im-menu-accent-soft": color + "1f",

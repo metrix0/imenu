@@ -1555,7 +1555,7 @@ export default function MenuClientPage({
                     </p>
 
                     <button
-                        className="bg-[var(--im-menu-action,#f14400)] cursor-pointer text-white w-full py-3 rounded-lg text-sm 2xl:text-lg mb-3"
+                        className="bg-[var(--im-menu-action,#f14400)] cursor-pointer text-[color:var(--im-menu-action-text,#fff)] imenu-menu-action-fill w-full py-3 rounded-lg text-sm 2xl:text-lg mb-3"
                         onClick={() => {
                             setRestaurantCartWarningVisible(false);
 

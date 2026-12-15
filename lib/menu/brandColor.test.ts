@@ -50,7 +50,30 @@ test("every returned recommendation passes both theme checks and is stable", () 
 test.each(MENU_BRAND_COLOR_PRESETS)("preset $label never triggers a warning in either theme", ({ color }) => {
     expect(recommendMenuBrandColor(color)).toBeNull();
     if (color !== DEFAULT_MENU_BRAND_COLOR) {
-        expect(contrastRatio(color, "#ffffff")).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(color, "#202020")).toBeGreaterThanOrEqual(3);
+        for (const dark of [false, true]) {
+            const tokens = getMenuBrandTokens(color, dark);
+            const action = tokens["--im-menu-action"];
+            const foreground = tokens["--im-menu-action-text"] ?? "#ffffff";
+            expect(contrastRatio(action, foreground)).toBeGreaterThanOrEqual(4.5);
+            if (tokens["--im-menu-action-text"]) {
+                expect(action).toBe(color);
+                expect(contrastRatio(tokens["--im-menu-action-hover"], foreground)).toBeGreaterThanOrEqual(4.5);
+                expect(contrastRatio(tokens["--im-menu-action-border"], dark ? "#363636" : "#e5e5e5")).toBeGreaterThanOrEqual(3);
+            } else {
+                expect(contrastRatio(color, "#202020")).toBeGreaterThanOrEqual(3);
+            }
+        }
+    }
+});
+
+test.each(["#eab308", "#783c15"])("preserves the adaptive preset %s in both themes", color => {
+    for (const dark of [false, true]) {
+        const tokens = getMenuBrandTokens(color, dark);
+        expect(tokens["--im-menu-action"]).toBe(color);
+        expect(tokens["--im-menu-action-text"]).toBe(color === "#eab308" ? "#111827" : "#ffffff");
+        const surface = dark ? "#363636" : "#e5e5e5";
+        if (contrastRatio(color, surface) < 3) {
+            expect(tokens["--im-menu-action-outline"]).toContain(tokens["--im-menu-action-border"]);
+        }
     }
 });

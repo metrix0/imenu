@@ -774,7 +774,7 @@ export default function CartModal({
                                 {!redeemingReward && !rewardEarned && currentStamps !== null && (
                                     <span className="flex items-center gap-2 text-xs">
                                         <progress aria-label="Progresso da fidelidade" value={currentStamps} max={loyaltyOffer.goal_count}
-                                            className="h-2 min-w-0 flex-1 appearance-none overflow-hidden rounded-full bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-bar]:bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-value]:bg-[var(--im-menu-action,#f14400)] [&::-moz-progress-bar]:bg-[var(--im-menu-action,#f14400)]" />
+                                            className="h-2 min-w-0 flex-1 appearance-none overflow-hidden rounded-full bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-bar]:bg-[var(--im-menu-border,#e5e7eb)] [&::-webkit-progress-value]:bg-[var(--im-menu-action-border,var(--im-menu-action,#f14400))] [&::-moz-progress-bar]:bg-[var(--im-menu-action-border,var(--im-menu-action,#f14400))]" />
                                         {currentStamps}/{loyaltyOffer.goal_count}
                                     </span>
                                 )}
@@ -926,7 +926,7 @@ export default function CartModal({
                         </div>
                     )}
                     {!deliveryDisabled && pickupAvailable && (hasRestaurantAddress || missingDeliveryOrigin) && (
-                        <label className={`mb-5 flex items-center gap-3 rounded-xl border p-4 transition-colors cursor-pointer ${isPickup ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-accent-soft,#f144000d)]" : "border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] hover:border-[var(--im-menu-border,#d1d5db)]"}`}>
+                        <label className={`mb-5 flex items-center gap-3 rounded-xl border p-4 transition-colors cursor-pointer ${isPickup ? "border-[color:var(--im-menu-action-border,var(--im-menu-action,#f14400))] bg-[var(--im-menu-accent-soft,#f144000d)]" : "border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] hover:border-[var(--im-menu-border,#d1d5db)]"}`}>
                             <input
                                 type="checkbox"
                                 checked={isPickup}
@@ -935,9 +935,9 @@ export default function CartModal({
                             />
                             <span
                                 aria-hidden="true"
-                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${isPickup ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)]" : "border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-surface,#fff)]"}`}
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${isPickup ? "border-[color:var(--im-menu-action-border,var(--im-menu-action,#f14400))] bg-[var(--im-menu-action,#f14400)] text-[color:var(--im-menu-action-text,#fff)] imenu-menu-action-fill" : "border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-surface,#fff)]"}`}
                             >
-                                {isPickup && <FontAwesomeIcon icon={icons.faCheck} className="text-[11px] text-white" />}
+                                {isPickup && <FontAwesomeIcon icon={icons.faCheck} className="text-[11px]" />}
                             </span>
                             <span className="flex min-w-0 flex-col">
                                 <span className="font-semibold text-md 2xl:text-lg">Retirar pedido no balcão</span>
@@ -1134,7 +1134,7 @@ export default function CartModal({
                                         type="button"
                                         className={`w-full border cursor-pointer p-3 rounded-xl duration-200 text-left flex items-center gap-3 ${
                                             pagamento === option.value
-                                                ? "border-[var(--im-menu-action,#f14400)]"
+                                                ? "border-[color:var(--im-menu-action-border,var(--im-menu-action,#f14400))]"
                                                 : "border-[var(--im-menu-border,#d1d5db)]"
                                         }`}
                                         onClick={() => setField("pagamento", option.value)}
