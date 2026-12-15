@@ -324,10 +324,12 @@ export default function MarketingPage() {
                       />
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                    {kind === "loyalty" ? <span>Um lembrete por prazo de validade</span> : <span>Intervalo por cliente: {rule.cooldownDays} dias</span>}
-                    {kind === "reactivation" ? <span>Dias sem fazer pedidos: {rule.days}</span> : null}
-                  </div>
+                  {kind !== "loyalty" && (
+                    <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                      <span>Intervalo por cliente: {rule.cooldownDays} dias</span>
+                      {kind === "reactivation" ? <span>Dias sem fazer pedidos: {rule.days}</span> : null}
+                    </div>
+                  )}
                 </ConfigurationCard>
               );
             })}
