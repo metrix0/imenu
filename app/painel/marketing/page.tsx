@@ -307,7 +307,7 @@ export default function MarketingPage() {
                         <span className="text-xs panel-type-xs font-medium leading-[18px] text-[#1d1d1d]">
                           Promoção ou cupom (opcional)
                         </span>
-                        {kind !== "cart" ? <Badge variant="recommended">Recomendado<PanelIcon icon={BadgeStarIcon} className="shrink-0" aria-hidden="true" /></Badge> : null}
+                        {kind !== "cart" && kind !== "loyalty" ? <Badge variant="recommended">Recomendado<PanelIcon icon={BadgeStarIcon} className="shrink-0" aria-hidden="true" /></Badge> : null}
                       </div>
                       <Dropdown
                         aria-label="Promoção ou cupom (opcional)"
