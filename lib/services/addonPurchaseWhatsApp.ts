@@ -24,7 +24,7 @@ const purchaseBenefitLabels: Record<string, string> = {
     assistant: "✨ Assistente IA para melhorar seu cardápio",
     whatsapp_ai: "🤖 Robô WhatsApp com IA para receber pedidos",
     nfce: "🧾 Emissão ilimitada de notas fiscais",
-    dark_menu: "🎨 Cardápio com Tema Escuro e Customização de Cores",
+    dark_menu: "🎨 Cardápio Tema Escuro e Customização de Cores",
     conversas: "💬 Inbox Omnichannel",
 };
 
