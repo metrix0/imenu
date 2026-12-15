@@ -497,7 +497,7 @@ async function publicServices(): Promise<ProbeResult[]> {
 
 export async function runIntegrationChecks(): Promise<ProbeResult[]> {
     // All checks are bounded; TomTom/ArcGIS use at most one geocode request each per 24h.
-    const tasks = [asaas(), mercadopago(), supabase(), waha(), openai(), gemini(), posthog(), ntfy(), tomtom(), arcgis(), publicServices(),
+    const tasks = [asaas(), mercadopago(), supabase(), waha(), openai(), process.env.MENU_SCAN_PROVIDER === "gemini" ? gemini() : Promise.resolve(null), posthog(), ntfy(), tomtom(), arcgis(), publicServices(),
         checkCnefe().then(({ state, operation, detail, status }) => ({ id: "ibge", state, operation, detail, status }))];
     const completed = await Promise.allSettled(tasks);
     const results: ProbeResult[] = [];
