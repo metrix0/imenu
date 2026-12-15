@@ -14,7 +14,7 @@ jest.mock("@/lib/services/whatsappAi", () => ({ getWhatsAppAiReply: jest.fn() })
 jest.mock("@/lib/services/crmAutomations", () => ({ getCrmReply: jest.fn() }));
 jest.mock("@/lib/services/whatsappNotification", () => ({ handleOrderNotificationReply: jest.fn().mockResolvedValue(false) }));
 jest.mock("@/lib/push/server", () => ({ sendOwnerPush: jest.fn() }));
-jest.mock("@/lib/services/wahaClient", () => ({ sendWahaText: jest.fn(), sendWahaList: jest.fn(), startWahaTyping: jest.fn(), stopWahaTyping: jest.fn(), resolveWahaChatPhone: jest.fn() }));
+jest.mock("@/lib/services/wahaClient", () => ({ sendWahaText: jest.fn(), sendWahaList: jest.fn(), isWahaHttpErrorStatus: (error: { status?: number }, status: number) => error?.status === status, startWahaTyping: jest.fn(), stopWahaTyping: jest.fn(), resolveWahaChatPhone: jest.fn() }));
 jest.mock("@/lib/services/whatsappMessageTemplates", () => {
     const actual = jest.requireActual("@/lib/services/whatsappMessageTemplates");
     return { ...actual, getRestaurantTemplateData: jest.fn().mockResolvedValue({ name: "Loja" }),
@@ -90,9 +90,17 @@ test.each([false, true])("only non-AI chats retain deterministic fallback (AI=%s
         expect(sendWahaText).not.toHaveBeenCalled();
         expect(sendWahaList).not.toHaveBeenCalled();
     } else {
-        expect(sendWahaText).toHaveBeenCalledWith("session", "chat", "Não entendi essa mensagem.");
-        expect(sendWahaList).toHaveBeenCalled();
+        expect(sendWahaText).not.toHaveBeenCalled();
+        expect(sendWahaList).toHaveBeenCalledTimes(1);
+        expect(sendWahaList).toHaveBeenCalledWith("session", "chat", expect.any(Array), expect.objectContaining({ description: "Não entendi essa mensagem.\n\nEscolha uma opção abaixo:", footer: "" }));
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("recent_fallback_count"), ["message:fallback", "restaurant", "chat", "list", false]);
     }
+});
+test("keeps the complete fallback message if WAHA explicitly rejects the list", async () => {
+    aiEnabled = false;
+    (sendWahaList as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("unsupported"), { status: 422 }));
+    await processIncomingWhatsAppMessage(input);
+    expect(sendWahaText).toHaveBeenCalledWith("session", "chat", expect.stringContaining("Não entendi essa mensagem.\n\nEscolha uma opção abaixo:\n\n1. Ver o cardápio"));
 });
 test.each([true, false])("brands interactive menus only for Plus (Plus=%s)", async (plus) => {
     aiEnabled = false;
@@ -112,8 +120,14 @@ test.each([
     await processIncomingWhatsAppMessage({ ...input, body });
     expect(getWhatsAppAiReply).not.toHaveBeenCalled();
     const text = template ? DEFAULT_WHATSAPP_MESSAGE_TEMPLATES[template].split("{{")[0] : "Não entendi essa mensagem.";
-    expect(sendWahaText).toHaveBeenCalledWith("session", "chat", expect.stringContaining(text));
-    if (template !== "menu_link") expect(sendWahaList).toHaveBeenCalled();
+    if (template === "menu_link") {
+        expect(sendWahaText).toHaveBeenCalledWith("session", "chat", expect.stringContaining(text));
+        expect(sendWahaList).not.toHaveBeenCalled();
+    } else {
+        expect(sendWahaText).not.toHaveBeenCalled();
+        expect(sendWahaList).toHaveBeenCalledTimes(1);
+        expect(sendWahaList).toHaveBeenCalledWith("session", "chat", expect.any(Array), expect.objectContaining({ description: expect.stringContaining(text), footer: "" }));
+    }
 });
 test.each([
     [true, "Quero dois hambúrgueres"],
@@ -208,7 +222,10 @@ test("an ordinary opening-hours question still reaches the AI", async () => {
 test("test chat uses shared templates and AI without WAHA, CRM or owner notifications", async () => {
     const state: WhatsAppDemoState = { history: [], order: { draft: null }, handedOff: false };
     const welcome = await simulateWhatsAppBotMessage("restaurant", "Oi", false, state);
-    expect(welcome.messages[1].options).toHaveLength(5);
+    expect(welcome.messages).toHaveLength(1);
+    expect(welcome.messages[0].options).toHaveLength(5);
+    expect(welcome.messages[0].text).toContain("https://example.com/loja");
+    expect(welcome.messages[0].text).toContain("Escolha uma opção abaixo:");
     const menu = await simulateWhatsAppBotMessage("restaurant", "cardapio", false, state);
     expect(menu.messages[0].text).toContain("https://example.com/loja");
     expect(getWhatsAppAiReply).not.toHaveBeenCalled();
