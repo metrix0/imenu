@@ -6,6 +6,7 @@ import { isSupportContactExcluded, SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "
 import { query, withAdvisoryLock } from "@/lib/database/sql";
 import { retainSupportMedia, loadSupportMedia } from "@/lib/services/supportMedia";
 import { recordDevAlert, resolveDevIncident } from "@/lib/dev/health";
+import { retryOfficialWahaConnection } from "@/lib/services/wahaAlerts";
 import {
     describeSupportMedia,
     generateSupportReply,
@@ -19,7 +20,6 @@ import {
     getWahaQrCode,
     getWahaRecentTextHistory,
     resolveWahaChatPhone,
-    restartWahaSession,
     sendWahaText,
     SUPPORT_WAHA_SESSION_NAME,
     startWahaTyping,
@@ -394,19 +394,7 @@ export async function handleSupportSessionStatus(input: {
             : 0;
 
         if (Date.now() - lastRestart > 60_000) {
-            await query(
-                "UPDATE support_whatsapp_connection SET status = 'STARTING', last_restart_at = NOW(), updated_at = NOW() WHERE id = $1",
-                [connection.id]
-            );
-
-            try {
-                await restartWahaSession(connection.session_name);
-            } catch (error) {
-                console.warn(
-                    "[SUPPORT_WHATSAPP] Automatic restart failed:",
-                    error
-                );
-            }
+            await retryOfficialWahaConnection(connection.session_name, status);
         }
     }
 }

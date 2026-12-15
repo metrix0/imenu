@@ -3,7 +3,7 @@ import { query } from "@/lib/database/sql";
 import { isProductionAlertRuntime, recordDevAlert, resolveDevIncident } from "@/lib/dev/health";
 import { checkWahaApi, getWahaSession } from "@/lib/services/wahaClient";
 import { processRestaurantWhatsappSessionDeletions } from "@/lib/services/whatsappSessionDeletion";
-import { OFFICIAL_WAHA_SESSIONS, reportOfficialWahaFailure, resolveOfficialWahaFailure } from "@/lib/services/wahaAlerts";
+import { OFFICIAL_WAHA_SESSIONS, reportOfficialWahaFailure, resolveOfficialWahaFailure, retryOfficialWahaConnection, resetOfficialWahaRestartBudget } from "@/lib/services/wahaAlerts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,12 +51,14 @@ async function checkConnection(sessionName: string, status: string, checkedAt: D
         );
         if (rows[0]?.expired && state === "failed") {
             await reportOfficialWahaFailure(sessionName, "connection", "A sessão está em STARTING há pelo menos 3 minutos.");
+            if (connection?.desired_state === "connected") await retryOfficialWahaConnection(sessionName, "STARTING");
         }
         return;
     }
 
     await query("DELETE FROM public.dev_integration_status WHERE source = $1", [source]);
     if (healthy) {
+        if (status === "WORKING") await resetOfficialWahaRestartBudget(sessionName, checkedAt);
         await resolveOfficialWahaFailure(sessionName, "connection");
     } else if (state === "failed") {
         await reportOfficialWahaFailure(sessionName, "connection", `A sessão está indisponível (WAHA: ${status}).`);
