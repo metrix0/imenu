@@ -345,7 +345,7 @@ export default function PainelPedidosAtivosPage() {
 
                     </Button>
 
-                    <div className="sm:hidden shrink-0">
+                    <div className="sm:hidden shrink-0 ml-1">
                         <button
                             type="button"
                             className={`flex h-11 w-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
@@ -353,7 +353,7 @@ export default function PainelPedidosAtivosPage() {
                                     ? "text-gray-500 panel-text-secondary"
                                     : pushEnabled
                                         ? "text-green-800 cursor-default"
-                                        : "text-warning cursor-pointer"
+                                        : "text-gray-500 panel-text-secondary cursor-pointer"
                             }`}
                             disabled={pushEnabled === null}
                             onClick={() => {
