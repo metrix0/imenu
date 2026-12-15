@@ -89,7 +89,7 @@ const RESOURCE_SECTIONS: readonly { title: string; imenu?: string; competitor?: 
         title: "Operação e CRM",
         rows: [
             ["CRM", "check", "limited"],
-            ["Inbox Omnichannel — Central de Conversas (WhatsApp, atendimento humano e IA; Instagram e Messenger em breve)", "iMenu Plus", "limited"],
+            ["Inbox Omnichannel: Central de Conversas com IA", "iMenu Plus", "limited"],
             ["Rastreio de hábitos de consumo com IA", "iMenu Plus", "limited"],
             ["Gestor de pedidos (balcão)", "check", "limited"],
             ["Suporte humanizado", "support", "limited"],
