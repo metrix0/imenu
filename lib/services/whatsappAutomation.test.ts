@@ -167,7 +167,7 @@ test("serializes concurrent messages from the same non-AI WhatsApp chat", async 
     });
     let active = 0;
     let maxActive = 0;
-    (sendWahaText as jest.Mock).mockImplementation(async () => {
+    (sendWahaList as jest.Mock).mockImplementation(async () => {
         active++;
         maxActive = Math.max(active, maxActive);
         await new Promise((resolve) => setTimeout(resolve, 10));
@@ -178,7 +178,7 @@ test("serializes concurrent messages from the same non-AI WhatsApp chat", async 
         processIncomingWhatsAppMessage({ ...input, messageId: "first" }),
         processIncomingWhatsAppMessage({ ...input, messageId: "second" }),
     ]);
-    expect(sendWahaText).toHaveBeenCalledTimes(2);
+    expect(sendWahaList).toHaveBeenCalledTimes(2);
     expect(maxActive).toBe(1);
 });
 
