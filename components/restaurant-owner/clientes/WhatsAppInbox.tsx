@@ -644,9 +644,9 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                                         {!incoming && <span className={`relative inline-flex shrink-0 items-center gap-1 ${unconfirmed ? "" : "pl-2"}`}>
                                             {message.send_status === "pending" && <span className="absolute -left-2 inline-flex items-center"><PanelIcon icon={Clock} iconSize={12} title="Enviando mensagem" /></span>}
                                             <PanelIcon icon={message.actor === "human" ? UserRound : Bot} iconSize={12} className="shrink-0" />
-                                            <span className="relative top-px">{message.actor === "human" ? "Atendente" : "Robô"} ·</span>
+                                            <span>{message.actor === "human" ? "Atendente" : "Robô"} ·</span>
                                         </span>}
-                                        <time className="relative top-px tabular-nums" dateTime={message.created_at}>{formatTime.format(new Date(message.created_at))}</time>
+                                        <time className="tabular-nums" dateTime={message.created_at}>{formatTime.format(new Date(message.created_at))}</time>
                                     </div>
                                 </div>
                             </div>

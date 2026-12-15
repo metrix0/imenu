@@ -1,6 +1,6 @@
 import { RESTAURANT_HANDOFF_TOOL_DESCRIPTION, RESTAURANT_HANDOFF_INSTRUCTIONS, RESTAURANT_HANDOFF_OFFER, restaurantHandoffAllowed } from "@/lib/services/whatsappHandoff";
 import { describeWhatsAppMedia, transcribeWhatsAppAudio, whatsappImageUrl, whatsappImageInput, whatsappImageInstructions, parseWhatsAppImageReply, formatSupportImageSummary } from "@/lib/services/whatsappAiMedia";
-import { whatsappAiPrompt, retryWhatsAppAiOperation, isAiOutputBudgetExhausted, whatsappAiContinuationMessage, logWhatsAppAiResponse, logRestaurantAiRetry, WHATSAPP_EMPTY_IMAGE_REPLY } from "@/lib/services/whatsappAiRuntime";
+import { whatsappAiPrompt, retryWhatsAppAiOperation, createWhatsAppAiDeadline, isAiOutputBudgetExhausted, whatsappAiContinuationMessage, logWhatsAppAiResponse, logRestaurantAiRetry, WHATSAPP_EMPTY_IMAGE_REPLY } from "@/lib/services/whatsappAiRuntime";
 import { WHATSAPP_AI_GENERAL_RULES } from "@/lib/services/whatsappAiInstructions";
 import { WHATSAPP_HISTORY_LIMIT, cleanRestaurantWhatsAppReply, whatsappToolArguments } from "@/lib/services/whatsappConversationEngine";
 import { knowledgeSearchTerms, knowledgeSearchSql, buildContextualKnowledgeQuery } from "@/lib/services/whatsappKnowledgeSearch";
@@ -142,7 +142,7 @@ async function getWhatsAppAiReplyCore({
 }): Promise<AiReply | null> {
     let typingTimer: ReturnType<typeof setInterval> | undefined;
     let typingUpdate = Promise.resolve();
-    let signal: AbortSignal | undefined;
+    let deadline: ReturnType<typeof createWhatsAppAiDeadline> | undefined;
     let aiStartedAt: number | undefined;
     let roundStartedAt: number | undefined;
     let activeRound: number | undefined;
@@ -253,7 +253,7 @@ async function getWhatsAppAiReplyCore({
         const { NUMERO_DO_PEDIDO: _number, STATUS_DO_PEDIDO: _status,
             LINK_DE_ACOMPANHAMENTO: _tracking, HORARIOS_DE_ABERTURA: _hours, ...restaurantFacts } = variables;
         aiStartedAt = performance.now();
-        signal = AbortSignal.timeout(25_000);
+        const aiDeadline = deadline = createWhatsAppAiDeadline(aiStartedAt);
         const now = new Date();
         const opening = buildWhatsAppOpeningContext(restaurantHours, now);
         const openingHours = {
@@ -315,7 +315,10 @@ async function getWhatsAppAiReplyCore({
                 tool_choice: round === maxRounds - 1 ? "none" as const : "auto" as const,
                 max_output_tokens: imageInputs.length ? 800 + 450 * imageInputs.length : 400, store: false,
             };
-            const send = (params: typeof request) => retryWhatsAppAiOperation(() => client.responses.create(params, { signal, timeout: 25_000 }), logRestaurantAiRetry, signal);
+            const send = (params: typeof request) => retryWhatsAppAiOperation(
+                () => client.responses.create(params, { signal: aiDeadline.signal, timeout: Math.max(1, aiDeadline.remaining()) }),
+                logRestaurantAiRetry, aiDeadline
+            );
             let response = await send(request);
             logWhatsAppAiResponse("restaurant", model, roundStartedAt, response);
             if (isAiOutputBudgetExhausted(response)) {
@@ -385,6 +388,7 @@ async function getWhatsAppAiReplyCore({
         return null;
     } catch (error) {
         const now = performance.now();
+        const signal = deadline?.signal;
         console.warn("[WHATSAPP_AI] fallback", {
             restaurantId, error: describeOpenAiFailure(error, signal),
             round: activeRound,

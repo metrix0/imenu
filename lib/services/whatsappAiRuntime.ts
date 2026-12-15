@@ -51,13 +51,39 @@ export function isRetryableWhatsAppAiError(error: unknown): boolean {
 
 
 
-export async function retryWhatsAppAiOperation<T>(operation: () => Promise<T>, onRetry: (attempt: number, total: number, error: unknown) => void, signal?: AbortSignal): Promise<T> {
+// Restaurant-only budget, shared across all model rounds and retries.
+export function createWhatsAppAiDeadline(startedAt = performance.now()) {
+    let budgetMs = 25_000;
+    const remaining = () => Math.max(0, Math.ceil(startedAt + budgetMs - performance.now()));
+    let signal = AbortSignal.timeout(remaining());
+    return {
+        get signal() {
+            // Also enforce the monotonic deadline if the timer has not fired yet.
+            if (!signal.aborted && remaining() === 0)
+                signal = AbortSignal.abort(new DOMException("AI deadline expired", "TimeoutError"));
+            return signal;
+        },
+        remaining,
+        extend() {
+            if (budgetMs >= 45_000) return;
+            budgetMs += 10_000;
+            signal = AbortSignal.timeout(remaining());
+        },
+    };
+}
+
+export async function retryWhatsAppAiOperation<T>(operation: () => Promise<T>, onRetry: (attempt: number, total: number, error: unknown) => void, deadline?: ReturnType<typeof createWhatsAppAiDeadline>): Promise<T> {
     for (let attempt = 0; ; attempt += 1) {
-        signal?.throwIfAborted();
-        try { return await operation(); }
-        catch (error) {
+        try {
+            deadline?.signal.throwIfAborted();
+            return await operation();
+        } catch (error) {
             const delay = AI_RETRY_DELAYS_MS[attempt];
-            if (delay === undefined || signal?.aborted || !isRetryableWhatsAppAiError(error)) throw error;
+            const expired = deadline?.signal.aborted === true;
+            const deadlineAbort = expired && (error as { name?: string } | null)?.name === "APIUserAbortError";
+            if (delay === undefined || (!deadlineAbort && !isRetryableWhatsAppAiError(error))) throw error;
+            deadline?.extend();
+            if (deadline && deadline.remaining() <= delay) throw error;
             onRetry(attempt + 1, AI_RETRY_DELAYS_MS.length, error);
             await new Promise(resolve => setTimeout(resolve, delay));
         }

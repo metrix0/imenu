@@ -345,35 +345,19 @@ export default function PainelPedidosAtivosPage() {
 
                     </Button>
 
-                    <div className="sm:hidden shrink-0">
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            iconOnly
-                            leftIcon={<PanelIcon icon={pushEnabled ? LucideBell : LucideBellOff} />}
-                            className={`!border-transparent disabled:opacity-100 ${
-                                pushEnabled === null
-                                    ? "bg-gray-100 panel-bg-soft text-gray-500 panel-text-secondary"
-                                    : pushEnabled
-                                        ? "bg-green/10 text-green-800 !cursor-default"
-                                        : "bg-warning-bg text-warning cursor-pointer"
-                            }`}
-                            disabled={pushEnabled === null}
-                            onClick={() => {
-                                if (pushEnabled === false) router.push("/painel/aplicativo");
-                            }}
-                            aria-label={pushEnabled === null
-                                ? "Verificando notificações de pedidos"
-                                : pushEnabled
-                                    ? "Notificações de pedidos ativas neste aparelho"
-                                    : "Notificações de pedidos desativadas. Configurar"}
-                            title={pushEnabled === null
-                                ? "Verificando notificações"
-                                : pushEnabled
-                                    ? "Notificações de pedidos ativas"
-                                    : "Configurar notificações de pedidos"}
-                        />
-                    </div>
+                    {pushEnabled === false && (
+                        <div className="sm:hidden shrink-0 ml-1">
+                            <button
+                                type="button"
+                                className="flex h-11 w-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand text-gray-500 panel-text-secondary cursor-pointer"
+                                onClick={() => router.push("/painel/aplicativo")}
+                                aria-label="Notificações de pedidos desativadas. Configurar"
+                                title="Configurar notificações de pedidos"
+                            >
+                                <PanelIcon icon={LucideBellOff} iconSize={16} />
+                            </button>
+                        </div>
+                    )}
                 </>}
             />
             {/* Grid de Pedidos */}
