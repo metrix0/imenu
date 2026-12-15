@@ -210,6 +210,50 @@ test("bounds history, input, output and search rounds", async () => {
     expect(create).toHaveBeenCalledTimes(4);
     expect(create.mock.calls[3][0].tool_choice).toBe("none");
 });
+test("extends a restaurant deadline only on retries, across tool rounds", async () => {
+    jest.useFakeTimers();
+    const timeouts: number[] = [];
+    const transient = Object.assign(new Error("unavailable"), { status: 503 });
+    create.mockImplementationOnce(async (_request, options) => {
+        timeouts.push(options.timeout);
+        await new Promise(resolve => setTimeout(resolve, 24_000));
+        throw transient;
+    }).mockImplementationOnce(async (_request, options) => {
+        timeouts.push(options.timeout);
+        await new Promise(resolve => setTimeout(resolve, 5_000));
+        return call("search_menu", { query: "pizza" });
+    }).mockImplementationOnce(async (_request, options) => {
+        timeouts.push(options.timeout);
+        await new Promise(resolve => setTimeout(resolve, options.timeout));
+        throw Object.assign(new Error("aborted"), { name: "APIUserAbortError" });
+    }).mockImplementationOnce(async (_request, options) => {
+        timeouts.push(options.timeout);
+        return { output_text: "Olá!", output: [] };
+    });
+    const reply = getWhatsAppAiReply(input);
+    await jest.advanceTimersByTimeAsync(45_000);
+    expect(await reply).toEqual({ text: "Olá!" });
+    expect(timeouts).toEqual([25_000, 10_500, 5_500, 9_500]);
+    expect(create.mock.calls[2][0]).toEqual(create.mock.calls[3][0]);
+    expect(create.mock.calls[2][1].signal).not.toBe(create.mock.calls[3][1].signal);
+    expect((query as jest.Mock).mock.calls.filter(([sql]) => sql.includes("catalog.content"))).toHaveLength(1);
+});
+
+test("retries deadline aborts up to an absolute 45-second model budget", async () => {
+    jest.useFakeTimers();
+    const timeouts: number[] = [];
+    create.mockImplementation(async (_request, options) => {
+        timeouts.push(options.timeout);
+        await new Promise(resolve => setTimeout(resolve, options.timeout));
+        throw Object.assign(new Error("aborted"), { name: "APIUserAbortError" });
+    });
+    const reply = getWhatsAppAiReply(input);
+    await jest.advanceTimersByTimeAsync(45_000);
+    expect(await reply).toBeNull();
+    expect(timeouts).toEqual([25_000, 9_500, 8_500]);
+    expect(create).toHaveBeenCalledTimes(3);
+});
+
 test("falls back on provider failure or an invalid tool", async () => {
     create.mockRejectedValueOnce(new Error("unavailable"));
     expect(await getWhatsAppAiReply(input)).toBeNull();
