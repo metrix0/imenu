@@ -59,6 +59,12 @@ test("keeps CRM and human/storm suppression ahead of AI", async () => {
     await processIncomingWhatsAppMessage({ ...input, body: "Quero a promoção" });
     expect(getWhatsAppAiReply).not.toHaveBeenCalled();
 });
+test("routes the exact marketing list row ID to CRM even with AI enabled", async () => {
+    (getCrmReply as jest.Mock).mockResolvedValue({ text: "Oferta", rows: [] });
+    await processIncomingWhatsAppMessage({ ...input, body: "crm_offer" });
+    expect(getCrmReply).toHaveBeenCalledWith("restaurant", "5511888888888", "crm_offer", "chat");
+    expect(getWhatsAppAiReply).not.toHaveBeenCalled();
+});
 test("replaces only the unrecognized-message reply and keeps typing", async () => {
     (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ text: "Temos opções no cardápio!" });
     await processIncomingWhatsAppMessage(input);

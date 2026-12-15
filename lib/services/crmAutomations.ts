@@ -8,6 +8,7 @@ import {
   sendWahaText,
   sendWahaList,
   sendWahaImage,
+  isWahaHttpErrorStatus,
   type WahaListRow,
 } from "./wahaClient";
 import {
@@ -476,29 +477,29 @@ export async function processCustomerAutomations() {
             if (kind === "cart" && c.image_path) {
               const imageUrl = getMenuItemImageUrl(createSupabaseServerClient(), c.image_path);
               if (imageUrl) {
-                await sendWahaImage(r.session_name, chat, new URL(imageUrl, getIMenuPublicUrl()).href, text);
-              } else {
-                await sendWahaText(r.session_name, chat, text);
+                await sendWahaImage(r.session_name, chat, new URL(imageUrl, getIMenuPublicUrl()).href, "");
               }
-            } else await sendWahaText(r.session_name, chat, text);
+            }
+            const action = {
+              title: rule.offer ? "Quero a promoção" : "Ver cardápio",
+              rowId: rule.offer ? "crm_offer" : "menu_link",
+            };
+            try {
+              await sendWahaList(r.session_name, chat, [action], {
+                button: action.title,
+                title: r.name?.trim() ? `Atendimento ${r.name.trim()}` : undefined,
+                description: text,
+              });
+            } catch (error) {
+              // Fall back only on explicit rejection, not an ambiguous timeout.
+              if (![400, 404, 405, 413, 415, 422, 501].some(status => isWahaHttpErrorStatus(error, status))) throw error;
+              const reply = rule.offer ? "Quero a promoção" : "Ver o cardápio";
+              await sendWahaText(r.session_name, chat, `${text}\n\nResponda "${reply}" para continuar.`);
+            }
             delivered = true;
             await query(
               "UPDATE whatsapp_outbound_messages SET status='sent',sent_at=now(),updated_at=now() WHERE dedupe_key=$1",
               [key],
-            );
-            await sendWahaList(
-              r.session_name,
-              chat,
-              [
-                {
-                  title: rule.offer ? "Quero a promoção" : "Ver cardápio",
-                  rowId: rule.offer ? "crm_offer" : "menu_link",
-                },
-              ],
-              {
-                button: rule.offer ? "Quero a promoção" : "Ver cardápio",
-                title: r.name?.trim() ? `Atendimento ${r.name.trim()}` : undefined,
-              },
             );
             sent++;
           } catch (error) {

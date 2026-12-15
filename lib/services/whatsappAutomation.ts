@@ -143,7 +143,7 @@ function normalize(value: unknown): string {
 }
 
 function isExplicitCrmRequest(body: string): boolean {
-    return ["sair", "parar", "cancelar ofertas", "stop", "crm offer", "quero a promocao", "receber promocao"].includes(normalize(body));
+    return ["sair", "parar", "cancelar ofertas", "stop", "crm offer", "crm_offer", "quero a promocao", "receber promocao"].includes(normalize(body));
 }
 
 function isExplicitMainMenuRequest(value: unknown): boolean {
