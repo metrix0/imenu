@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Sparkles,
   Info,
+  Palette,
 } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import ModalFlowStep from "@/components/ui/ModalFlowStep";
@@ -126,10 +127,10 @@ export function IaPlusSalesBenefits({ children }: { children?: ReactNode }) {
 }
 
 export default function IaPlusSalesModal({ open, onClose, restaurantId, checkout = false, active = false, onPaid, contextMessage, contextFeature, coupon, source = "settings" }: {
-  open: boolean; onClose: () => void; restaurantId: string; checkout?: boolean; active?: boolean; onPaid?: () => void | Promise<void>; contextMessage?: string; contextFeature?: (typeof IA_PLUS_BENEFITS)[number]["id"] | (typeof IA_PLUS_BONUSES)[number]["id"]; coupon?: string; source?: QrTableSource;
+  open: boolean; onClose: () => void; restaurantId: string; checkout?: boolean; active?: boolean; onPaid?: () => void | Promise<void>; contextMessage?: string; contextFeature?: (typeof IA_PLUS_BENEFITS)[number]["id"] | (typeof IA_PLUS_BONUSES)[number]["id"] | "menu_brand_color"; coupon?: string; source?: QrTableSource;
 }) {
   const promoPrice = getCouponPriceLabel(coupon);
-  const ContextIcon = [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES].find(feature => feature.id === contextFeature)?.icon ?? Info;
+  const ContextIcon = contextFeature === "menu_brand_color" ? Palette : [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES].find(feature => feature.id === contextFeature)?.icon ?? Info;
   const [step, setStep] = useState(checkout);
   const [navigated, setNavigated] = useState(false);
   const exposureRef = usePlusExposure("sales_modal", open && !step);
