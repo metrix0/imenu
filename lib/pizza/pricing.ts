@@ -35,10 +35,11 @@ const normalized = (name: string) => name.trim().normalize("NFD").replace(/[\u03
 // IDs belong to individual products. Match unique group/option names, never their
 // display positions: changing the order must not turn a large pizza into a small one.
 export function matchPizzaComplements(source: CartItem["selectedSubitems"], groups: Subcategory[], firstFlavor = false): CartItem["selectedSubitems"] {
+    const activeGroups = groups.filter(group => group.subitems.some(option => option.is_available));
     const seen = new Set<string>();
     const selections = source.map(selected => {
         if (!selected || typeof selected.subcategoryId !== "string" || typeof selected.subitemId !== "string" || typeof selected.subcategoryName !== "string" || typeof selected.subitemName !== "string") throw new PizzaPricingError("Complemento inválido.");
-        const matches = groups.filter(g => firstFlavor ? g.id === selected.subcategoryId : normalized(g.name) === normalized(selected.subcategoryName));
+        const matches = activeGroups.filter(g => firstFlavor ? g.id === selected.subcategoryId : normalized(g.name) === normalized(selected.subcategoryName));
         if (matches.length !== 1) throw new PizzaPricingError(`Este sabor não tem o grupo ${selected.subcategoryName} compatível.`);
         const group = matches[0];
         const options = group.subitems.filter(s => (firstFlavor ? s.id === selected.subitemId : normalized(s.name) === normalized(selected.subitemName)) && s.is_available);
@@ -49,7 +50,7 @@ export function matchPizzaComplements(source: CartItem["selectedSubitems"], grou
         seen.add(option.id);
         return { subcategoryId: group.id, subcategoryName: group.name, subitemId: option.id, subitemName: option.name, price_cents: Number(option.price_cents), quantity };
     });
-    for (const group of groups) {
+    for (const group of activeGroups) {
         const count = selections.filter(s => s.subcategoryId === group.id).reduce((sum, s) => sum + (s.quantity ?? 1), 0);
         if (count < group.min_select || (group.max_select > 0 && count > group.max_select)) throw new PizzaPricingError(`As opções escolhidas não atendem ao grupo ${group.name} deste sabor.`);
     }

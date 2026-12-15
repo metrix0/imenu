@@ -50,6 +50,7 @@ export async function loadWhatsAppOrderItems(client: OrderDb, restaurantId: stri
                     SELECT sc.*, COALESCE((SELECT jsonb_agg(s ORDER BY s.position,s.id)
                       FROM subitems s WHERE s.item_subcategory_id=sc.id AND s.is_available),'[]'::jsonb) AS subitems
                     FROM item_subcategories sc WHERE sc.item_id=i.id
+                      AND EXISTS (SELECT 1 FROM subitems s WHERE s.item_subcategory_id=sc.id AND s.is_available)
                 ) g), '[]'::jsonb) AS subcategories
          FROM items i JOIN categories c ON c.id=i.category_id AND c.restaurant_id=i.restaurant_id
          WHERE i.restaurant_id=$1 AND i.id=ANY($2::uuid[])`,

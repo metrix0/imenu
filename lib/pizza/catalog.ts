@@ -10,8 +10,9 @@ export async function loadPizzaCatalog(client: Pick<PoolClient, "query">, restau
              AND (p.ends_at >= NOW() OR p.ends_at IS NULL) ORDER BY p.starts_at DESC LIMIT 1) AS promotion,
             COALESCE((SELECT jsonb_agg(g ORDER BY g.position, g.id) FROM (
                 SELECT sc.*, COALESCE((SELECT jsonb_agg(s ORDER BY s.position, s.id)
-                    FROM subitems s WHERE s.item_subcategory_id = sc.id), '[]'::jsonb) AS subitems
+                    FROM subitems s WHERE s.item_subcategory_id = sc.id AND s.is_available), '[]'::jsonb) AS subitems
                 FROM item_subcategories sc WHERE sc.item_id = i.id
+                  AND EXISTS (SELECT 1 FROM subitems s WHERE s.item_subcategory_id = sc.id AND s.is_available)
             ) g), '[]'::jsonb) AS subcategories
         FROM items i JOIN categories c ON c.id = i.category_id AND c.restaurant_id = i.restaurant_id
         WHERE i.restaurant_id = $1 AND i.category_id = ANY($2::uuid[]) AND i.is_available = true AND NOT c.is_paused

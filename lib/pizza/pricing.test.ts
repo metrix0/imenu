@@ -101,3 +101,11 @@ it("does not qualify half a flavor as a whole product for automatic offers", () 
     expect(evaluateAutomaticPromotions([offer], input).promotion).toBeNull();
     expect(evaluateAutomaticPromotions([offer], { ...input, items: [{ ...line, qty: 2, total_cents: 11500 }], subtotal_cents: 11500 }).promotion?.id).toBe(offer.id);
 });
+
+it("ignores completely paused or empty required groups but rejects stale selections", () => {
+    const paused = { ...group("paused", 300), subitems: group("paused", 300).subitems.map(option => ({ ...option, is_available: false })) };
+    const empty = { ...group("empty", 300), subitems: [] };
+    expect(matchPizzaComplements([], [paused, empty], true)).toEqual([]);
+    expect(() => matchPizzaComplements([{ ...choice[0], subcategoryId: paused.id, subitemId: paused.subitems[0].id }], [paused], true)).toThrow();
+    expect(() => matchPizzaComplements([], first.subcategories, true)).toThrow("Tamanho");
+});

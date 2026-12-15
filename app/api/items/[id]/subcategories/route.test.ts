@@ -1,4 +1,5 @@
-import { PATCH } from "./route";
+import { GET, PATCH } from "./route";
+import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { getAuthenticatedUser, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { withTransaction } from "@/lib/database/sql";
 
@@ -7,6 +8,7 @@ jest.mock("@/lib/auth/restaurantOwner", () => ({
   getAuthenticatedUser: jest.fn(),
 }));
 jest.mock("@/lib/database/sql", () => ({ withTransaction: jest.fn() }));
+jest.mock("@/lib/database/supabaseServerClient", () => ({ createSupabaseServerClient: jest.fn() }));
 
 const itemId = "00000000-0000-4000-8000-000000000001";
 const first = "00000000-0000-4000-8000-000000000002";
@@ -53,4 +55,15 @@ it("rejects stale or foreign groups before updating any positions", async () => 
 it("rejects duplicate groups before opening a transaction", async () => {
   expect((await reorder([first, first])).status).toBe(400);
   expect(db.query).not.toHaveBeenCalled();
+});
+
+it("returns only groups with available options, including when an entire mandatory group is paused", async () => {
+  const paused = { id: first, name: "Molhos", min_select: 1, position: 0, subitems: [{ id: foreign, is_available: false }] };
+  const active = { id: second, name: "Tamanhos", min_select: 1, position: 1, subitems: [{ id: first, is_available: true }, { id: foreign, is_available: false }] };
+  jest.mocked(createSupabaseServerClient).mockReturnValue({
+    from: () => ({ select: () => ({ eq: async () => ({ data: [paused, active, { ...paused, id: foreign, subitems: [] }], error: null }) }) }),
+  } as unknown as ReturnType<typeof createSupabaseServerClient>);
+  const response = await GET(new Request("http://localhost/items"), { params: Promise.resolve({ id: itemId }) });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual([{ ...active, subitems: [active.subitems[0]] }]);
 });

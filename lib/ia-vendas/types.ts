@@ -37,7 +37,14 @@ export type Action = {
   baseline?: Data;
 };
 export function supportsIndividualReview(action: Action) {
-  return !action.image && !action.image_jobs?.length && Array.isArray(action.operations) && action.operations.length > 1;
+  if (action.image || action.image_jobs?.length || !Array.isArray(action.operations) || action.operations.length < 2) return false;
+  // A proposal with a newly created parent and its dependent options is one unit of review.
+  const createdItems = new Set(action.operations.filter(op => op.kind === "create" && op.entity === "items").map(op => op.id));
+  const createdGroups = new Set(action.operations.filter(op => op.kind === "create" && op.entity === "item_subcategories").map(op => op.id));
+  return !action.operations.some(op => op.kind === "create" && (
+    (op.entity === "item_subcategories" && createdItems.has(op.values.item_id)) ||
+    (op.entity === "subitems" && createdGroups.has(op.values.item_subcategory_id))
+  ));
 }
 export function hasNestedReviewBatches(actions: (Action | undefined)[]) {
   return actions.filter((action) => action && supportsIndividualReview(action)).length > 1;
