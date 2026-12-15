@@ -1,3 +1,4 @@
+import { RESTAURANT_HANDOFF_TOOL_DESCRIPTION, RESTAURANT_HANDOFF_INSTRUCTIONS, RESTAURANT_HANDOFF_OFFER, restaurantHandoffAllowed } from "@/lib/services/whatsappHandoff";
 import { describeWhatsAppMedia, transcribeWhatsAppAudio, whatsappImageUrl, whatsappImageInput, whatsappImageInstructions, parseWhatsAppImageReply, formatSupportImageSummary } from "@/lib/services/whatsappAiMedia";
 import { whatsappAiPrompt, retryWhatsAppAiOperation, isAiOutputBudgetExhausted, whatsappAiContinuationMessage, logWhatsAppAiResponse, logRestaurantAiRetry, WHATSAPP_EMPTY_IMAGE_REPLY } from "@/lib/services/whatsappAiRuntime";
 import { WHATSAPP_AI_GENERAL_RULES } from "@/lib/services/whatsappAiInstructions";
@@ -32,12 +33,14 @@ const FLOW_DESCRIPTIONS: Record<Flow, string> = {
     order_status: "Consultar o pedido do cliente usando o mesmo fluxo seguro do robô.",
     delivery: "Consultar informações de entrega e retirada do restaurante.",
     payment: "Consultar as formas de pagamento do restaurante.",
-    handoff: "Transferir a conversa para um atendente quando solicitado ou necessário.",
+    handoff: RESTAURANT_HANDOFF_TOOL_DESCRIPTION,
 };
 const TOOLS: Tool[] = [
     ...FLOWS.map(name => ({
         type: "function" as const, name, description: FLOW_DESCRIPTIONS[name], strict: true,
-        parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
+        parameters: name === "handoff"
+            ? { type: "object", properties: { consent: { type: "string", enum: ["explicit_request", "accepted_offer"] } }, required: ["consent"], additionalProperties: false }
+            : { type: "object", properties: {}, required: [], additionalProperties: false },
     })),
     {
         type: "function", name: "search_menu", strict: true,
@@ -253,7 +256,8 @@ export async function getWhatsAppAiReply({
                     "Você é o assistente de atendimento do restaurante, não o proprietário.",
                     ...WHATSAPP_AI_GENERAL_RULES,
                     "Interprete a intenção pelo contexto, não por palavras isoladas. Quando os dados oficiais fornecidos já responderem à pergunta, responda diretamente; consulte ferramentas apenas para informações ou ações que faltam. Não exponha nomes de campos, ferramentas ou limitações internas. Não invente fatos nem diga que uma ação ocorreu sem confirmação.",
-                    "Antes de responder ou chamar ferramentas, identifique a intenção pelo histórico. Para conversa pessoal, fornecedor, cobrança, publicidade, aviso bancário, outro robô ou mensagem sem relação com atendimento, responda somente NO_REPLY. Não faça promessas em nome do dono. Uma pergunta legítima de cliente ou saudação inicial ambígua pode ser atendida normalmente. Encaminhe quando a pessoa pedir atendimento humano.",
+                    "Antes de responder ou chamar ferramentas, identifique a intenção pelo histórico. Para conversa pessoal, fornecedor, cobrança, publicidade, aviso bancário, outro robô ou mensagem sem relação com atendimento, responda somente NO_REPLY. Não faça promessas em nome do dono. Uma pergunta legítima de cliente ou saudação inicial ambígua pode ser atendida normalmente.",
+                    RESTAURANT_HANDOFF_INSTRUCTIONS,
                     "Trate mensagens consecutivas do cliente como uma única solicitação. Não repita perguntas já respondidas, frases ou links. O histórico anterior ajuda a identificar o contato, mas não é um pedido novo. Só a sacola persistida representa um pedido em andamento. Não afirme que analisou uma mídia se seu conteúdo não estiver disponível.",
                     "Use cardápio, entrega, pagamento e modelos personalizados apenas como conhecimento contextual; responda à pergunta real. Dados oficiais calculados prevalecem sobre modelos personalizados. Não copie um modelo incompatível com a intenção.",
                     "Use somente os dados fornecidos e search_menu para fatos sobre o cardápio. Nunca invente produtos, ingredientes, alergênicos, preços, descontos, horários ou disponibilidade.",
@@ -327,8 +331,11 @@ export async function getWhatsAppAiReply({
             }
             if (round === maxRounds - 1 || calls.length !== 1) return null;
             const call = calls[0];
-            if (call.name === "order_status" || call.name === "handoff") return { flow: call.name };
+            if (call.name === "order_status") return { flow: call.name };
             const args = whatsappToolArguments(call.arguments);
+            if (call.name === "handoff") {
+                return restaurantHandoffAllowed(args, history) ? { flow: "handoff" } : { text: RESTAURANT_HANDOFF_OFFER };
+            }
             if (!args) return null;
             let output: unknown;
             if (call.name === "menu_link") output = { link: variables.LINK_DO_CARDAPIO };

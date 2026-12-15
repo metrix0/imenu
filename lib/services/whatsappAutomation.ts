@@ -1,3 +1,4 @@
+import { isHumanHandoffActive } from "@/lib/services/whatsappHandoff";
 import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow, WHATSAPP_HISTORY_LIMIT } from "@/lib/services/whatsappConversationEngine";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { isAutomatedWhatsAppText, isAutomatedRestaurantWhatsAppText } from "@/lib/services/whatsappLoopProtection";
@@ -169,10 +170,7 @@ function getConversationTimestamp(value: string | null | undefined): number | nu
 }
 
 function isConversationWithOwner(conversation: ConversationRow | null): boolean {
-    if (!conversation || conversation.mode !== "human") return false;
-    if (!conversation.human_until) return true;
-    const humanUntil = new Date(conversation.human_until).getTime();
-    return Number.isFinite(humanUntil) && humanUntil > Date.now();
+    return isHumanHandoffActive(conversation);
 }
 
 function hasSessionExpired(conversation: ConversationRow | null): boolean {

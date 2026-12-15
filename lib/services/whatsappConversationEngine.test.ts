@@ -41,3 +41,21 @@ test("shared tool argument guard rejects malformed restaurant arguments and pres
     expect(whatsappToolArguments("{}", false, true)).toBeNull();
     expect(whatsappToolArguments([], false, true)).toEqual([]);
 });
+
+
+test("shared handoff protection preserves support and restaurant expiry semantics", async () => {
+    const { isHumanHandoffActive, hasNewHandoffConfirmation, hasRecentRestaurantHandoffOffer } = await import("./whatsappHandoff");
+    const now = Date.parse("2026-12-15T12:00:00Z");
+    expect(isHumanHandoffActive({ mode: "human" }, now)).toBe(true);
+    expect(isHumanHandoffActive({ mode: "ai" }, now)).toBe(false);
+    expect(isHumanHandoffActive({ mode: "human", human_until: new Date(now + 1).toISOString() }, now)).toBe(true);
+    expect(isHumanHandoffActive({ mode: "human", human_until: new Date(now).toISOString() }, now)).toBe(false);
+    expect(isHumanHandoffActive({ mode: "human", human_until: "invalid" }, now)).toBe(false);
+    expect(hasNewHandoffConfirmation(now, now)).toBe(false);
+    expect(hasNewHandoffConfirmation(now, now - 1)).toBe(true);
+    expect(hasNewHandoffConfirmation(NaN, now)).toBe(false);
+    const offer = { fromMe: true, actor: "automation", timestamp: now / 1000 - 30, body: "Gostaria de falar com um atendente?" };
+    expect(hasRecentRestaurantHandoffOffer([offer], now)).toBe(true);
+    expect(hasRecentRestaurantHandoffOffer([offer, { ...offer, body: "Confirma o pedido?" }], now)).toBe(false);
+    expect(hasRecentRestaurantHandoffOffer([{ ...offer, actor: "human" }], now)).toBe(false);
+});

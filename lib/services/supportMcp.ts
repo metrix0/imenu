@@ -1,3 +1,4 @@
+import { hasNewHandoffConfirmation } from "@/lib/services/whatsappHandoff";
 import { whatsappToolArguments } from "@/lib/services/whatsappConversationEngine";
 import { normalizeSupportText, knowledgeSearchTerms, knowledgeSearchSql } from "@/lib/services/whatsappKnowledgeSearch";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -1073,9 +1074,7 @@ export async function executeSupportMcpTool(
         ).getTime();
 
         if (
-            !Number.isFinite(latestInboundAt) ||
-            !Number.isFinite(promptedAt) ||
-            latestInboundAt <= promptedAt
+            !hasNewHandoffConfirmation(latestInboundAt, promptedAt)
         ) {
             return {
                 state: "awaiting_confirmation",

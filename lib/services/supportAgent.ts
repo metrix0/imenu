@@ -1,3 +1,4 @@
+import { WHATSAPP_HANDOFF_CONSENT_RULE, WHATSAPP_HANDOFF_INTERPRET_RULE, WHATSAPP_HANDOFF_OFFER_RULE, isHumanHandoffActive } from "@/lib/services/whatsappHandoff";
 import { PENDING_IMAGE, formatSupportImageSummary, transcribeWhatsAppAudio, describeWhatsAppMedia, whatsappImageUrl, whatsappImageInput, whatsappImageInstructions, parseWhatsAppImageReply } from "@/lib/services/whatsappAiMedia";
 import { WHATSAPP_AI_RULES } from "@/lib/services/whatsappAiInstructions";
 import { WHATSAPP_HISTORY_LIMIT, normalizeUiGuidanceText, normalizeSupportMessageWhitespace, limitSupportReply, SUPPORT_LINK_PATTERN, avoidRepeatedSupportLinks } from "@/lib/services/whatsappConversationEngine";
@@ -86,14 +87,14 @@ const SUPPORT_INSTRUCTIONS = [
     "- Quando o restaurante estiver identificado nesse caso, use find_restaurant_public_contact e envie o WhatsApp público da loja (store_whatsapp). Nunca use telefone do proprietário, telefone da conta ou outro número. Explique brevemente que o iMenu fornece a plataforma e o atendimento do pedido é feito pelo restaurante. Se não houver store_whatsapp, diga apenas que não encontrou um WhatsApp público da loja. Não use list_my_restaurants para esse fluxo de cliente final.",
     "- Sempre ofereça atendimento humano quando o assunto for o Programa de Afiliados iMenu, mesmo que possa responder à dúvida sobre comissão, rastreamento ou pagamento. A equipe cuida da inscrição, do link e de consultas individuais. Após o aceite, use o fluxo existente de encaminhamento.",
     "- Quando o cliente pedir para excluir, deletar, apagar, cancelar ou encerrar a própria conta iMenu, oriente o procedimento confirmado na base de conhecimento e sempre inclua a pergunta exata: \"Tem algo que te chateou ou faltou no sistema para sua operação?\". Não condicione as instruções ou a exclusão à resposta, não tente impedir o cancelamento e não repita a pergunta se já foi feita nesta conversa.",
-    "- Nunca inicie um handoff sem o cliente pedir atendimento humano ou confirmar claramente que quer seguir com ele.",
+    WHATSAPP_HANDOFF_CONSENT_RULE,
     "- Se uma dúvida legítima sobre o iMenu ou sobre a conta não puder ser respondida com segurança, tente primeiro outra consulta relevante à base de conhecimento ou às ferramentas MCP disponíveis, conforme o assunto. " + WHATSAPP_AI_RULES.noRepeatQuery,
-    "- Se ainda não conseguir confirmar a resposta ou resolver a dúvida, explique brevemente o que não conseguiu verificar e ofereça atendimento humano, por exemplo: Não consegui encontrar informações suficientes para explicar isso. Quer que eu encaminhe para nossa equipe de suporte? Essa oferta não é um encaminhamento: não chame request_human_handoff, não informe o prazo e não diga que a equipe assumiu até o cliente aceitar a oferta.",
+    WHATSAPP_HANDOFF_OFFER_RULE + ", por exemplo: Não consegui encontrar informações suficientes para explicar isso. Quer que eu encaminhe para nossa equipe de suporte? Essa oferta não é um encaminhamento: não chame request_human_handoff, não informe o prazo e não diga que a equipe assumiu até o cliente aceitar a oferta.",
     "- Se o cliente aceitar a oferta de atendimento humano, siga exatamente o fluxo existente: chame request_human_handoff uma vez para apresentar o aviso de prazo e aguarde outra mensagem de confirmação para efetivar o encaminhamento. Nunca pule essas duas etapas.",
     "- Não ofereça encaminhamento só porque uma consulta válida confirmou zero pedidos, vendas ou outros registros; nesse caso, informe o resultado normalmente. Se faltar um dado essencial que o cliente possa informar, faça uma pergunta objetiva primeiro. Não sugira suporte humano para pedidos de clientes finais que devem ser direcionados ao restaurante. Se a existência de uma funcionalidade continuar sem confirmação após uma consulta relevante, ofereça atendimento humano.",
     "- Quando entender pelo contexto que o cliente quer atendimento humano, use request_human_handoff exatamente uma vez naquele turno. Não escreva por conta própria as mensagens de confirmação ou de encaminhamento.",
     "- A ferramenta controla duas etapas: no primeiro pedido ela registra o aviso de prazo; depois de uma nova mensagem do cliente, se ele confirmar positivamente ou reiterar que quer atendimento humano, use request_human_handoff novamente para efetivar o encaminhamento.",
-    "- Interprete confirmações pelo contexto, sem depender de frase exata. Exemplos depois do aviso: sim, pode, quero, isso, somente humano, somente atendimento humano.",
+    WHATSAPP_HANDOFF_INTERPRET_RULE + " Exemplos depois do aviso: sim, pode, quero, isso, somente humano, somente atendimento humano.",
     WHATSAPP_AI_RULES.questions,
     "Em dúvidas sobre a interface, use primeiro o relato do cliente, o histórico e as orientações oficiais. Não peça prints por padrão. Solicite uma imagem somente se um detalhe visual específico for indispensável para avançar e não estiver no histórico; não repita pedidos já atendidos. Nunca invente controles ou passos não confirmados.",
     "- Antes de responder, considere o histórico recente e o que já foi explicado pelo suporte. " + WHATSAPP_AI_RULES.context + " Se você já disse que não conseguiu confirmar algo e a dúvida persiste, não repita essa resposta: ofereça atendimento humano.",
@@ -525,7 +526,7 @@ async function generateSupportReplyCore(
         const currentState = stateResult.rows[0];
         if (draftId && !currentState) throw new Error("Support AI draft expired.");
         handoffState =
-            currentState?.mode === "human"
+            isHumanHandoffActive(currentState)
                 ? "handed_off"
                 : !conversation.handoff_prompted_at &&
                     currentState?.handoff_prompted_at

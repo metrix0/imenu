@@ -114,9 +114,29 @@ test.each([{ chat_count: 10, restaurant_count: 10 }, { chat_count: 0, restaurant
     expect(await getWhatsAppAiReply(input)).toBeNull();
     expect(create).not.toHaveBeenCalled();
 });
-test.each(["order_status", "handoff"])("returns the existing %s action without a second model call", async (flow) => {
-    create.mockResolvedValue(call(flow));
-    expect(await getWhatsAppAiReply(input)).toEqual({ flow });
+test("returns the existing order_status action without a second model call", async () => {
+    create.mockResolvedValue(call("order_status"));
+    expect(await getWhatsAppAiReply(input)).toEqual({ flow: "order_status" });
+    expect(create).toHaveBeenCalledTimes(1);
+});
+
+test("transfers a direct human request immediately", async () => {
+    create.mockResolvedValue(call("handoff", { consent: "explicit_request" }));
+    expect(await getWhatsAppAiReply({ ...input, body: "Quero falar com atendente" })).toEqual({ flow: "handoff" });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(requestInstructions(create.mock.calls[0][0])).toContain("Gostaria de falar com um atendente?");
+});
+
+test("transfers after accepting the most recent bot offer", async () => {
+    (getWahaRecentTextHistory as jest.Mock).mockResolvedValue([{ id: "offer", fromMe: true, body: "Gostaria de falar com um atendente?", timestamp: Date.now() / 1000 - 5 }]);
+    create.mockResolvedValue(call("handoff", { consent: "accepted_offer" }));
+    expect(await getWhatsAppAiReply({ ...input, body: "Sim" })).toEqual({ flow: "handoff" });
+    expect(create).toHaveBeenCalledTimes(1);
+});
+
+test.each([{}, { consent: "accepted_offer" }])("does not transfer without a declared direct request or prior offer: %j", async args => {
+    create.mockResolvedValue(call("handoff", args));
+    expect(await getWhatsAppAiReply({ ...input, body: "Não consegui resolver" })).toEqual({ text: "Gostaria de falar com um atendente?" });
     expect(create).toHaveBeenCalledTimes(1);
 });
 test("retrieves only scoped, available menu data and limits its size", async () => {

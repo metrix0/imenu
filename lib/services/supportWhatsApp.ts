@@ -1,3 +1,4 @@
+import { isHumanHandoffActive } from "@/lib/services/whatsappHandoff";
 import { retryWhatsAppAiOperation } from "@/lib/services/whatsappAiRuntime";
 import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow } from "@/lib/services/whatsappConversationEngine";
 import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
@@ -950,7 +951,7 @@ export async function processSupportIncomingWhatsAppMessage(input: {
         catch (error) { console.warn("[SUPPORT_WHATSAPP] media_retention_failed:",error); }
     }
 
-    if (excluded || conversation.mode === "human" || !input.botEnabled) return;
+    if (excluded || isHumanHandoffActive(conversation) || !input.botEnabled) return;
 
     if (
         shouldIgnoreAutomatedSupportMessage({
@@ -983,7 +984,7 @@ export async function processSupportIncomingWhatsAppMessage(input: {
             "SELECT mode, last_inbound_at::text AS last_inbound_at, handoff_prompted_at FROM support_conversations WHERE id = $1 LIMIT 1",
             [conversation.id]
         );
-        if (stateResult.rows[0]?.mode === "human") return;
+        if (isHumanHandoffActive(stateResult.rows[0])) return;
 
         if (
             !(await isLatestInboundMessage(
