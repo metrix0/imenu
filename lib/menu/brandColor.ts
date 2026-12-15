@@ -1,4 +1,5 @@
 export const DEFAULT_MENU_BRAND_COLOR = "#f14400";
+const DARK_CHOCOLATE = "#783c15";
 
 export const MENU_BRAND_COLOR_PRESETS = [
     { color: DEFAULT_MENU_BRAND_COLOR, label: "Laranja (padrão)" },
@@ -8,7 +9,7 @@ export const MENU_BRAND_COLOR_PRESETS = [
     { color: "#2563eb", label: "Azul" },
     { color: "#8549e8", label: "Roxo" },
     { color: "#c52e6b", label: "Rosa" },
-    { color: "#8b614b", label: "Marrom chocolate" },
+    { color: DARK_CHOCOLATE, label: "Marrom chocolate" },
     { color: "#bf4e80", label: "Rosa claro" },
 ] as const;
 
@@ -55,10 +56,11 @@ function readableColor(color: string, background: string, toward: string) {
  * Check the chosen brand color before saving. White text is used on action buttons;
  * the action must also stand out from the dark surface, regardless of the selected theme.
  * Keep the original iMenu preset exempt to preserve its existing appearance.
+ * Dark chocolate uses a contrasting outline in dark menus.
  */
 export function recommendMenuBrandColor(value: unknown): string | null {
     const color = normalizeMenuBrandColor(value);
-    if (!color) return null;
+    if (!color || color === DARK_CHOCOLATE) return null;
     const suitable = (candidate: string) => contrastRatio(candidate, "#ffffff") >= 4.5
         && contrastRatio(candidate, "#202020") >= 3;
     if (suitable(color)) return null;
@@ -83,6 +85,9 @@ export function getMenuBrandTokens(value: unknown, dark: boolean): Record<string
         "--color-dark-brand": hover,
         "--im-menu-action": action,
         "--im-menu-action-hover": hover,
+        ...(dark && color === DARK_CHOCOLATE ? {
+            "--im-menu-action-outline": `inset 0 0 0 1px ${link}`,
+        } : {}),
         "--im-menu-link": link,
         "--im-menu-link-hover": mix(link, dark ? "#ffffff" : "#000000", 0.12),
         "--im-menu-accent-soft": color + "1f",

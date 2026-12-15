@@ -51,6 +51,20 @@ test.each(MENU_BRAND_COLOR_PRESETS)("preset $label never triggers a warning in e
     expect(recommendMenuBrandColor(color)).toBeNull();
     if (color !== DEFAULT_MENU_BRAND_COLOR) {
         expect(contrastRatio(color, "#ffffff")).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(color, "#202020")).toBeGreaterThanOrEqual(3);
+        if (color !== "#783c15") expect(contrastRatio(color, "#202020")).toBeGreaterThanOrEqual(3);
+    }
+});
+
+test("dark chocolate preserves its exact fill and white text with a dark-theme outline", () => {
+    const color = "#783c15";
+    for (const dark of [false, true]) {
+        const tokens = getMenuBrandTokens(color, dark);
+        expect(tokens["--im-menu-action"]).toBe(color);
+        expect(contrastRatio(tokens["--im-menu-action"], "#ffffff")).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(tokens["--im-menu-action-hover"], "#ffffff")).toBeGreaterThanOrEqual(4.5);
+        if (dark) {
+            expect(tokens["--im-menu-action-outline"]).toContain(tokens["--im-menu-link"]);
+            expect(contrastRatio(tokens["--im-menu-link"], "#363636")).toBeGreaterThanOrEqual(3);
+        } else expect(tokens["--im-menu-action-outline"]).toBeUndefined();
     }
 });
