@@ -468,22 +468,21 @@ export default function FidelidadePage() {
                         </>
                     )}
                 </ConfigurationCard>
-                <ConfigurationCard className="space-y-4 lg:col-span-3" title="Validade"
-                    description="Prazos opcionais, sem alterar validades já definidas.">
+                <ConfigurationCard className="space-y-4 lg:col-span-3" title="Validade">
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <Dropdown label="Prazo para completar" disabled={!safeProgram.active}
+                            <Dropdown label={`Prazo para completar ${safeProgram.goal_count === 1 ? "o 1 pedido" : `os ${safeProgram.goal_count} pedidos`}`} disabled={!safeProgram.active}
                                 options={expiryOptions(safeProgram.completion_expiry_days)}
                                 value={safeProgram.completion_expiry_days ?? 0}
                                 onChange={event => updateProgram({ completion_expiry_days: Number(event.target.value) || null })} />
-                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">A partir do primeiro selo do ciclo.</p>
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">A partir da primeira compra válida.</p>
                         </div>
                         <div>
-                            <Dropdown label="Prazo para resgatar" disabled={!safeProgram.active}
+                            <Dropdown label="Prazo para resgatar a recompensa" disabled={!safeProgram.active}
                                 options={expiryOptions(safeProgram.reward_expiry_days)}
                                 value={safeProgram.reward_expiry_days ?? 0}
                                 onChange={event => updateProgram({ reward_expiry_days: Number(event.target.value) || null })} />
-                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">A partir da conquista da recompensa.</p>
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">A partir de quando a meta de pedidos foi concluída.</p>
                         </div>
                     </div>
                 </ConfigurationCard>
