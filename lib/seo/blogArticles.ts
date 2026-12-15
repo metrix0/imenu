@@ -17,6 +17,18 @@ export type BlogArticleDefinition = {
 
 export const BLOG_ARTICLES: BlogArticleDefinition[] = [
     {
+        slug: "centralizar-atendimento-whatsapp-restaurante",
+        title: "Como centralizar o atendimento pelo WhatsApp do seu restaurante",
+        shortTitle: "Centralizar atendimento pelo WhatsApp",
+        metaTitle: "Como Centralizar o Atendimento pelo WhatsApp do Restaurante | iMenu",
+        metaDescription: "Organize conversas, histórico e pedidos em uma caixa de entrada de WhatsApp para restaurantes. Veja como alternar entre robô e atendimento humano no iMenu.",
+        excerpt: "Organize o atendimento em uma inbox, consulte o histórico do cliente e assuma conversas do robô sem perder o contexto do pedido.",
+        category: "Gestão",
+        readingTime: "5 min de leitura",
+        publishedAt: "2026-12-15",
+        updatedAt: "2026-12-15",
+    },
+    {
         slug: "ticket-medio-delivery-vs-retirada",
         title: "Delivery ou retirada: qual tem o maior ticket médio?",
         shortTitle: "Ticket médio de delivery e retirada",
