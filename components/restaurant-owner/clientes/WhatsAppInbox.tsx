@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Bot, Check, CircleAlert, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
 
 import { faInstagram, faFacebookMessenger } from "@fortawesome/free-brands-svg-icons";
@@ -183,16 +183,18 @@ function InboxEmpty({ list = false, filtered = false }: { list?: boolean; filter
     );
 }
 
-function ThreadComposer({ restaurantId, contact, connected, onChange }: {
+function ThreadComposer({ restaurantId, contact, connected, onChange, formId, busy, setBusy }: {
     restaurantId: string;
     contact: WhatsAppInboxContact;
     connected: boolean;
     onChange: () => void;
+    formId: string;
+    busy: boolean;
+    setBusy: (busy: boolean) => void;
 }) {
     const [body, setBody] = useState("");
     const [attachment, setAttachment] = useState<File | null>(null);
     const [emojiOpen, setEmojiOpen] = useState(false);
-    const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const sending = useRef(false);
     const requestId = useRef<string | null>(null);
@@ -245,11 +247,17 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
         <div className="shrink-0 bg-[var(--panel-surface)] px-3 py-3 sm:px-6 md:px-8">
             {error && <p role="alert" className="mx-auto mb-2 max-w-3xl text-sm text-red-700">{error}</p>}
             {connected && !contact.human ? (
-                <Button type="button" variant="secondary" className="w-full" leftIcon={<PanelIcon icon={MessageCircle} className="-translate-y-px" />} loading={busy} onClick={() => void submit("takeover")}>
-                    O robô está conversando. Clique para assumir
-                </Button>
+                <div className="mx-auto max-w-3xl">
+                    <Button type="button" variant="secondary" className="w-full !min-h-[58px] max-md:!min-h-[62px] max-[360px]:!min-h-[58px]" leftIcon={<PanelIcon icon={MessageCircle} className="-translate-y-px" />} loading={busy} onClick={() => void submit("takeover")}>
+                        O robô está conversando. Clique para assumir
+                    </Button>
+                </div>
             ) : (
-                <form onSubmit={event => { event.preventDefault(); void submit("send"); }} className="mx-auto max-w-3xl space-y-2">
+                <form id={formId} onSubmit={event => {
+                    event.preventDefault();
+                    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+                    void submit(submitter?.value === "resume" ? "resume" : "send");
+                }} className="mx-auto max-w-3xl space-y-2">
                     {attachment && (
                         <div className="flex items-center gap-2 rounded-lg border border-[#e2e5e9] panel-border-standard px-3 py-2 text-sm">
                             <PanelIcon icon={Paperclip} />
@@ -301,6 +309,9 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                                     if (body.length <= limit) void submit("send");
                                 }
                             }} />
+                        {connected && <button type="button" aria-label="Devolver ao robô" title="Devolver ao robô"
+                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
+                            disabled={disabled} onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={19} /></button>}
                         <button type="button" aria-label="Anexar arquivo" title="Anexar arquivo"
                             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                             disabled={disabled} onClick={() => fileInput.current?.click()}><PanelIcon icon={Paperclip} iconSize={19} /></button>
@@ -311,8 +322,6 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
                             leftIcon={<PanelIcon icon={Send} />} disabled={disabled || (!body.trim() && !attachment) || body.length > limit} />
                     </div>
                     {body.length > limit && <p className="text-xs text-red-700" role="alert">Reduza a legenda para até {limit} caracteres.</p>}
-                    {connected && <button type="button" disabled={busy} className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-gray-600 underline underline-offset-2 panel-text-secondary disabled:cursor-not-allowed"
-                        onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={14} />Devolver ao robô</button>}
                 </form>
             )}
         </div>
@@ -431,6 +440,8 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     modal?: boolean;
     preview?: ThreadResult;
 }) {
+    const formId = useId();
+    const [composerBusy, setComposerBusy] = useState(false);
     const [result, setResult] = useState<ThreadResult | null>(preview ?? null);
     const [older, setOlder] = useState<WhatsAppInboxMessage[]>([]);
     const [olderRemaining, setOlderRemaining] = useState<boolean | null>(null);
@@ -534,7 +545,18 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     <h2 className="truncate !pr-0 !text-sm !leading-5 font-semibold text-gray-900 panel-text-primary sm:!text-base">{contactName(contact)}</h2>
                     <p className="flex min-w-0 items-center gap-1.5 text-xs text-gray-600 panel-text-secondary"><PanelIcon icon={WhatsApp} iconSize={14} className="shrink-0 text-green-600" /><span className="truncate">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</span></p>
                 </div>
-                <Badge variant={contact.human ? "success" : "neutral"} icon={contact.human ? UserRound : Bot} className="max-[360px]:[&>.panel-icon]:hidden">{contact.human ? "Humano" : "Robô"}</Badge>
+                <div className={`hidden shrink-0 md:block ${contact.human && result.connected ? "" : "invisible"}`}>
+                    <Button type="submit" form={formId} name="action" value="resume" variant="secondary"
+                        disabled={composerBusy || !contact.human || !result.connected} leftIcon={<PanelIcon icon={Bot} />}>
+                        Devolver ao robô
+                    </Button>
+                </div>
+                <span className="inline-grid shrink-0" aria-live="polite">
+                    <Badge variant="success" icon={MessageCircle} aria-hidden={!contact.human}
+                        className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-100" : "opacity-0"}`}>Humano</Badge>
+                    <Badge variant="neutral" icon={Bot} aria-hidden={contact.human}
+                        className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-0" : "opacity-100"}`}>Robô</Badge>
+                </span>
                 <CustomerProfileButton name={contactName(contact)} onClick={() => onOpenProfile(contact)} />
             </header>
             {!modal && !result.connected && onConnect && <div className="shrink-0 px-3 pt-3 lg:hidden"><DisconnectedBanner onConnect={onConnect} /></div>}
@@ -575,7 +597,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                 })}
             </div>
             <ThreadComposer key={contact.chat_id} restaurantId={restaurantId}
-                contact={contact} connected={result.connected} onChange={onChange} />
+                contact={contact} connected={result.connected} onChange={onChange} formId={formId} busy={composerBusy} setBusy={setComposerBusy} />
         </section>
     );
 }
