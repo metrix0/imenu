@@ -618,7 +618,18 @@ async function sendTrackedMenu({
     if (!claimed) return false;
 
     try {
-        const response = await sendWahaList(sessionName, chatId, rows, rows.length === 1 ? {button:rows[0].title} : undefined);
+        let restaurantName: string | undefined;
+        try {
+            if (await hasIMenuPlusAccess(restaurantId)) {
+                restaurantName = (await getRestaurantTemplateData(restaurantId))?.name?.trim();
+            }
+        } catch (error) {
+            console.warn("[WHATSAPP_AUTOMATION] menu_title_lookup_failed", { restaurantId, error });
+        }
+        const response = await sendWahaList(sessionName, chatId, rows, {
+            button: rows.length === 1 ? rows[0].title : undefined,
+            title: restaurantName ? `Atendimento ${restaurantName}` : undefined,
+        });
         await finishOutboundSafely(dedupeKey, "sent", response);
         console.info("[WHATSAPP_AUTOMATION] outbound_sent", {
             restaurantId,

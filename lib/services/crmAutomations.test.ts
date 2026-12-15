@@ -118,6 +118,9 @@ test("a cart saved through the proxied checkout can reach the recovery sender", 
   expect(sendWahaText).toHaveBeenCalledTimes(1);
   expect(sendWahaText).toHaveBeenCalledWith("test", phone + "@c.us", expect.any(String));
   expect(sendWahaList).toHaveBeenCalledTimes(1);
+  expect(sendWahaList).toHaveBeenCalledWith("test", phone + "@c.us", expect.any(Array), {
+    button: "Ver cardápio", title: "Atendimento Test",
+  });
   expect(query).toHaveBeenCalledWith(expect.stringContaining("SET status='sent'"), [expect.any(String)]);
 });
 test("a full restaurant daily budget avoids candidate scanning", async () => {

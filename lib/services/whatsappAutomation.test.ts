@@ -88,6 +88,14 @@ test.each([false, true])("only non-AI chats retain deterministic fallback (AI=%s
         expect(sendWahaList).toHaveBeenCalled();
     }
 });
+test.each([true, false])("brands interactive menus only for Plus (Plus=%s)", async (plus) => {
+    aiEnabled = false;
+    (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(plus);
+    await processIncomingWhatsAppMessage(input);
+    expect(sendWahaList).toHaveBeenCalledWith("session", "chat", expect.any(Array), expect.objectContaining({
+        title: plus ? "Atendimento Loja" : undefined,
+    }));
+});
 test.each([
     [true, "Quero dois hambúrgueres", "welcome"],
     [false, "quero pedir", "menu_link"],

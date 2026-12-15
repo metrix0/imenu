@@ -495,7 +495,10 @@ export async function processCustomerAutomations() {
                   rowId: rule.offer ? "crm_offer" : "menu_link",
                 },
               ],
-              { button: rule.offer ? "Quero a promoção" : "Ver cardápio" },
+              {
+                button: rule.offer ? "Quero a promoção" : "Ver cardápio",
+                title: r.name?.trim() ? `Atendimento ${r.name.trim()}` : undefined,
+              },
             );
             sent++;
           } catch (error) {
