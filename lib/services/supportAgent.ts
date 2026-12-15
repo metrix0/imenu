@@ -772,54 +772,89 @@ async function generateSupportReplyCore(
 
     const previousInputTokens = !continued ? 0 : (firstResponse.usage?.input_tokens ?? 0);
     const previousOutputTokens = !continued ? 0 : (firstResponse.usage?.output_tokens ?? 0);
-    const inputTokens = response.usage?.input_tokens == null ? null : response.usage.input_tokens + previousInputTokens;
-    const outputTokens = response.usage?.output_tokens == null ? null : response.usage.output_tokens + previousOutputTokens;
-    const allOutput = !continued
+    let inputTokens = response.usage?.input_tokens == null ? null : response.usage.input_tokens + previousInputTokens;
+    let outputTokens = response.usage?.output_tokens == null ? null : response.usage.output_tokens + previousOutputTokens;
+    let allOutput = !continued
         ? response.output || []
         : [...(firstResponse.output || []), ...(response.output || [])];
 
-    if (response.status !== "completed") {
-        const reason = response.incomplete_details?.reason;
-        const error = new Error(
-            `The support model returned status ${response.status}${reason ? ` (${reason})` : ""}.`
-        ) as Error & { code?: string };
-
-        if (
-            response.status === "incomplete" &&
-            reason === "max_output_tokens"
-        ) {
-            error.code = !continued
-                ? "SUPPORT_AI_MAX_OUTPUT_TOKENS"
-                : "SUPPORT_AI_CONTINUATION_EXHAUSTED";
-        }
-
-        throw error;
-    }
-
-    let rawText = response.output_text?.trim() || "";
+    let rawText = "";
     let imageBody: string | undefined;
     let imageSummaries: string[] = [];
-    if (imageInputs.length) {
-        const parsed = JSON.parse(rawText) as { reply?: unknown; imageSummaries?: unknown } | null;
-        if (!parsed || typeof parsed.reply !== "string" || !Array.isArray(parsed.imageSummaries) ||
-            parsed.imageSummaries.length !== imageInputs.length ||
-            !parsed.imageSummaries.every(summary => typeof summary === "string" && summary.trim())) {
-            throw new Error("Invalid support image response.");
+    let handoffState: SupportAgentReply["handoffState"];
+
+    for (let retriedEmptyImageReply = false; ; retriedEmptyImageReply = true) {
+        if (response.status !== "completed") {
+            const reason = response.incomplete_details?.reason;
+            const error = new Error(
+                `The support model returned status ${response.status}${reason ? ` (${reason})` : ""}.`
+            ) as Error & { code?: string };
+
+            if (
+                response.status === "incomplete" &&
+                reason === "max_output_tokens"
+            ) {
+                error.code = !continued && !retriedEmptyImageReply
+                    ? "SUPPORT_AI_MAX_OUTPUT_TOKENS"
+                    : "SUPPORT_AI_CONTINUATION_EXHAUSTED";
+            }
+
+            throw error;
         }
-        rawText = parsed.reply.trim();
-        imageSummaries = parsed.imageSummaries.map(summary => limitMediaContext(summary));
+
+        rawText = response.output_text?.trim() || "";
+        if (imageInputs.length) {
+            const parsed = JSON.parse(rawText) as { reply?: unknown; imageSummaries?: unknown } | null;
+            if (!parsed || typeof parsed.reply !== "string" || !Array.isArray(parsed.imageSummaries) ||
+                parsed.imageSummaries.length !== imageInputs.length ||
+                !parsed.imageSummaries.every(summary => typeof summary === "string" && summary.trim())) {
+                throw new Error("Invalid support image response.");
+            }
+            rawText = parsed.reply.trim();
+            imageSummaries = parsed.imageSummaries.map(summary => limitMediaContext(summary));
+        }
+        const stateResult = await query<{
+            mode: "ai" | "human";
+            handoff_prompted_at: string | null;
+        }>(
+            draftId
+                ? "SELECT mode, handoff_prompted_at FROM support_ai_generation_contexts WHERE id=$1 AND conversation_id=$2 AND expires_at>NOW()"
+                : "SELECT mode, handoff_prompted_at FROM support_conversations WHERE id = $1 LIMIT 1",
+            draftId ? [draftId, conversationId] : [conversationId]
+        );
+        const currentState = stateResult.rows[0];
+        if (draftId && !currentState) throw new Error("Support AI draft expired.");
+        handoffState =
+            currentState?.mode === "human"
+                ? "handed_off"
+                : !conversation.handoff_prompted_at &&
+                    currentState?.handoff_prompted_at
+                  ? "prompted"
+                  : null;
+
+        if (!imageInputs.length || rawText || handoffState || retriedEmptyImageReply) break;
+
+        console.info("[SUPPORT_AI] Empty image reply; retrying once.");
+        response = await client.responses.create(
+            {
+                ...request,
+                input: [
+                    ...request.input,
+                    ...allOutput,
+                    {
+                        role: "user",
+                        content: "A resposta anterior ficou vazia. Retorne o objeto JSON completo com uma resposta ao cliente e todos os resumos, usando a imagem e o contexto originais.",
+                    },
+                ],
+                max_output_tokens: 2_200 + 450 * imageInputs.length,
+            },
+            { timeout: 45_000 }
+        );
+        inputTokens = response.usage?.input_tokens == null ? null : response.usage.input_tokens + (inputTokens ?? 0);
+        outputTokens = response.usage?.output_tokens == null ? null : response.usage.output_tokens + (outputTokens ?? 0);
+        allOutput = [...allOutput, ...(response.output || [])];
     }
-    const stateResult = await query<{
-        mode: "ai" | "human";
-        handoff_prompted_at: string | null;
-    }>(
-        draftId
-            ? "SELECT mode, handoff_prompted_at FROM support_ai_generation_contexts WHERE id=$1 AND conversation_id=$2 AND expires_at>NOW()"
-            : "SELECT mode, handoff_prompted_at FROM support_conversations WHERE id = $1 LIMIT 1",
-        draftId ? [draftId, conversationId] : [conversationId]
-    );
-    const currentState = stateResult.rows[0];
-    if (draftId && !currentState) throw new Error("Support AI draft expired.");
+
     const latestInbound = [...history.rows].reverse().find(message => message.direction === "inbound");
     for (const [index, image] of imageInputs.entries()) {
         const body = formatSupportImageSummary(image.caption, imageSummaries[index]);
@@ -832,13 +867,6 @@ async function generateSupportReplyCore(
         image.message.body = body;
         if (image.message === latestInbound) imageBody = body;
     }
-    const handoffState: SupportAgentReply["handoffState"] =
-        currentState?.mode === "human"
-            ? "handed_off"
-            : !conversation.handoff_prompted_at &&
-                currentState?.handoff_prompted_at
-              ? "prompted"
-              : null;
 
     if (shouldReviewLoop && !handoffState && rawText === LOOP_NO_REPLY_TOKEN) {
         return {
