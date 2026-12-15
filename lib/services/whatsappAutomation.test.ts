@@ -225,7 +225,7 @@ test("test chat uses shared templates and AI without WAHA, CRM or owner notifica
     expect(welcome.messages).toHaveLength(1);
     expect(welcome.messages[0].options).toHaveLength(5);
     expect(welcome.messages[0].text).toContain("https://example.com/loja");
-    expect(welcome.messages[0].text).toContain("Escolha uma opção abaixo:");
+    expect(welcome.messages[0].text).toContain("Ou escolha uma opção abaixo:");
     const menu = await simulateWhatsAppBotMessage("restaurant", "cardapio", false, state);
     expect(menu.messages[0].text).toContain("https://example.com/loja");
     expect(getWhatsAppAiReply).not.toHaveBeenCalled();

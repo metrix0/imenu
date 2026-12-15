@@ -1116,7 +1116,7 @@ async function respondToBotMessage({
             restaurantId,
             sessionName,
             chatId,
-            description: renderWhatsAppTemplate(templates.welcome, variables) + "\n\nEscolha uma opção abaixo:",
+            description: renderWhatsAppTemplate(templates.welcome, variables) + "\n\nOu escolha uma opção abaixo:",
         });
         return;
     }
