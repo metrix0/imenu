@@ -924,6 +924,7 @@ async function processIncomingWhatsAppMessageUnlocked({
     }
     if (replyGuard && !(await replyGuard())) return;
     const phone = await resolveWahaChatPhone(sessionName, chatId);
+    if (phone === "5519997235394" || phone === "19997235394") return;
 
     // Marketing must not intercept normal AI conversations for seven days after an offer.
     const crmReply = !aiMode || isExplicitCrmRequest(body)
