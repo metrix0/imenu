@@ -49,6 +49,38 @@ test("sends explicit closed-day status and next opening to the AI in local time"
 });
 
 test.each([
+    { time: "2026-12-15T00:26:40Z", future: false, expected: null },
+    { time: "2026-12-15T00:26:40Z", future: true, expected: { data: "2026-12-15", hora: "14:00" } },
+    { time: "2026-12-15T14:09:00Z", future: false, expected: { data: "2026-12-15", hora: "14:00" } },
+])("provides real scheduling availability before collecting a closed-store order: %j", async ({ time, future, expected }) => {
+    jest.useFakeTimers().setSystemTime(new Date(time));
+    await getWhatsAppAiReply({
+        ...input, body: "Olá, desejo fazer meu pedido",
+        restaurantHours: { ...input.restaurantHours, allow_future_order_scheduling: future,
+            availability_json: { 1: [{ open: "14:00", close: "17:30" }], 2: [{ open: "14:00", close: "17:30" }] } },
+    });
+    const instructions: string = create.mock.calls[0][0].instructions;
+    expect(instructions).toContain("antes de pedir ou registrar qualquer dado do pedido");
+    expect(instructions).toContain("só prossiga após o cliente aceitar expressamente");
+    expect(JSON.parse(instructions.split("Status de funcionamento calculado: ")[1])).toMatchObject({
+        aberto_agora: false, agendamento_em_outros_dias: future, proximo_horario_agendavel: expected,
+    });
+});
+
+test("uses preorder availability and minimum advance instead of ordinary opening hours", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-15T17:00:00Z"));
+    await getWhatsAppAiReply({ ...input, restaurantHours: {
+        ...input.restaurantHours, preorder_only: true, preorder_min_days: 2,
+        availability_json: { 2: [{ open: "14:00", close: "17:30" }] },
+        preorder_availability_json: { 3: [{ open: "10:00", close: "11:00" }], 4: [{ open: "12:00", close: "13:00" }] },
+    } });
+    const instructions: string = create.mock.calls[0][0].instructions;
+    expect(JSON.parse(instructions.split("Status de funcionamento calculado: ")[1])).toMatchObject({
+        somente_encomendas: true, agendamento_em_outros_dias: true, proximo_horario_agendavel: { data: "2026-12-17", hora: "12:00" },
+    });
+});
+
+test.each([
     { is_closed: "2026-11-17T16:00:00", manual_open_until: null, open: false },
     { is_closed: null, manual_open_until: "2026-11-17T19:00:00Z", open: true },
 ])("reflects manual opening and closing in the assistant context", async ({ is_closed, manual_open_until, open }) => {
