@@ -102,6 +102,7 @@ const samples: Record<string, unknown> = {
     cart: { enabled: true, message: "Oi, {{nome}}", days: 1, cooldownDays: 7, offer: "" },
     reactivation: { enabled: false, message: "Volte!", days: 30, cooldownDays: 120, offer: "" },
     habit: { enabled: false, message: "Oi!", days: 1, cooldownDays: 7, offer: "" },
+    loyalty: { enabled: false, message: "Oi, {{nome}}! {{fidelidade}}", days: 3, cooldownDays: 1, offer: "" },
   },
   is_active: true,
 };
@@ -120,7 +121,7 @@ test("propose_action schema exposes every editable field with its real shape", (
 
 test("growth automation proposals use complete settings with validated limits", () => {
   const props = (actionValuesSchema() as any).properties.automations;
-  expect(props.required).toEqual(["dailyTotalLimit", "cart", "reactivation", "habit"]);
+  expect(props.required).toEqual(["dailyTotalLimit", "cart", "reactivation", "habit", "loyalty"]);
   expect(() => validate("whatsapp_bot_settings", { automations: samples.automations })).not.toThrow();
   expect(() => validate("whatsapp_bot_settings", {
     automations: { ...(samples.automations as any), cart: { enabled: true } },
