@@ -346,8 +346,3 @@ html:has(body[data-imenu-menu-theme="dark"]) {
     outline: 2px solid var(--im-menu-link);
     outline-offset: 2px;
 }
-
-/* Only adaptive menu palettes provide an inset contrast outline. */
-.imenu-menu-action-fill {
-    box-shadow: var(--im-menu-action-outline, revert-layer);
-}

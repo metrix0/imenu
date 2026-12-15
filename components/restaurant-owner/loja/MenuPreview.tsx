@@ -38,7 +38,7 @@ export default function MenuPreview({ profile, dark, color, restaurantId }: { pr
                     <PanelIcon icon={ChevronRight} iconSize={12} className="shrink-0 text-[var(--im-menu-subtle,#6b7280)]" aria-hidden="true" />
                 </div>
                 <div className="mx-3 mt-2 flex gap-3 border-b border-[var(--im-menu-border,#e5e7eb)] text-[11px] leading-4" aria-hidden="true">
-                    <span className="border-b-2 border-[color:var(--im-menu-action-border,var(--im-menu-action,#f14400))] px-1 py-1.5 font-semibold">Pizzas</span>
+                    <span className="border-b-2 border-[var(--im-menu-action,#f14400)] px-1 py-1.5 font-semibold">Pizzas</span>
                 </div>
                 <div className="flex flex-1 flex-col gap-2 px-3 py-3" aria-label="Produtos de exemplo">
                     {PREVIEW_ITEMS.map(item => (
@@ -55,7 +55,7 @@ export default function MenuPreview({ profile, dark, color, restaurantId }: { pr
                         </div>
                     ))}
                 </div>
-                <div className="mx-3 mb-3 flex items-center justify-center gap-2 rounded-lg bg-[var(--im-menu-action,#f14400)] px-3 py-2 text-[11px] font-semibold leading-4 text-[color:var(--im-menu-action-text,#fff)] imenu-menu-action-fill">
+                <div className="mx-3 mb-3 flex items-center justify-center gap-2 rounded-lg bg-[var(--im-menu-action,#f14400)] px-3 py-2 text-[11px] font-semibold leading-4 text-white">
                     <PanelIcon icon={ShoppingBag} iconSize={14} aria-hidden="true" />
                     Ver sacola
                 </div>
