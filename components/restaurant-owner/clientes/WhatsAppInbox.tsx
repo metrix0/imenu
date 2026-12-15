@@ -245,7 +245,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange }: {
         <div className="shrink-0 bg-[var(--panel-surface)] px-3 py-3 sm:px-6 md:px-8">
             {error && <p role="alert" className="mx-auto mb-2 max-w-3xl text-sm text-red-700">{error}</p>}
             {connected && !contact.human ? (
-                <Button type="button" variant="secondary" className="w-full" leftIcon={<PanelIcon icon={UserRound} />} loading={busy} onClick={() => void submit("takeover")}>
+                <Button type="button" variant="secondary" className="w-full" leftIcon={<PanelIcon icon={MessageCircle} className="-translate-y-px" />} loading={busy} onClick={() => void submit("takeover")}>
                     O robô está conversando. Clique para assumir
                 </Button>
             ) : (
