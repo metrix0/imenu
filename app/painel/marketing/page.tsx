@@ -259,7 +259,8 @@ export default function MarketingPage() {
               return (
                 <ConfigurationCard
                   key={kind}
-                  className="space-y-5"
+                  contentClassName="space-y-5"
+                  collapse={{ defaultOpen: false }}
                   title={AUTOMATION_LABELS[kind]}
                   description={descriptions[kind](rule.days)}
                   ariaLabel={`Ativar ${AUTOMATION_LABELS[kind]}`}
@@ -323,7 +324,7 @@ export default function MarketingPage() {
                       />
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-gray-100 panel-border-standard pt-4 text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                  <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                     {kind === "loyalty" ? <span>Um lembrete por prazo de validade</span> : <span>Intervalo por cliente: {rule.cooldownDays} dias</span>}
                     {kind === "reactivation" ? <span>Dias sem fazer pedidos: {rule.days}</span> : null}
                   </div>
