@@ -2,7 +2,7 @@
 "use client";
 
 import ScrollLoading from "@/components/ui/ScrollLoading";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient"; // Ajustado para o seu import padrão
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore"; // Ajustado para o seu import padrão
 import { PageLoader } from "@/components/ui/Loader";
@@ -65,7 +65,6 @@ export default function PainelPedidosAtivosPage() {
     const router = useRouter();
     const [isLoading, setIsLoading] = useState(true);
     const [pushEnabled, setPushEnabled] = useState<boolean | null>(null);
-    const mobileBellRef = useRef<HTMLDivElement>(null);
 
     // 1. Recupera ID do Store Global para acesso imediato
     const {
@@ -246,33 +245,6 @@ export default function PainelPedidosAtivosPage() {
         };
     }, [restaurantId]);
 
-    // Hide only the active mobile bell when it would occupy another row.
-    useLayoutEffect(() => {
-        const bell = mobileBellRef.current;
-        const toolbar = bell?.parentElement;
-        if (!bell || !toolbar || pushEnabled !== true) return;
-
-        const update = () => {
-            bell.hidden = false;
-            const first = Array.from(toolbar.children).find(
-                child => child !== bell && child.getClientRects().length > 0
-            );
-            if (first && bell.getClientRects().length > 0) {
-                bell.hidden = bell.getBoundingClientRect().top >= first.getBoundingClientRect().bottom;
-            }
-        };
-        update();
-        const observer = new ResizeObserver(update);
-        observer.observe(toolbar);
-        for (const child of toolbar.children) {
-            if (child !== bell) observer.observe(child);
-        }
-        return () => {
-            observer.disconnect();
-            bell.hidden = false;
-        };
-    }, [pushEnabled, isLoading, restaurantId, mobilePrint, hasMesasAccess]);
-
     if (isLoading || (restaurantId && !mobilePrint)) {
         return (
             <PageLoader label="Carregando painel" />
@@ -373,34 +345,19 @@ export default function PainelPedidosAtivosPage() {
 
                     </Button>
 
-                    <div ref={mobileBellRef} className="sm:hidden shrink-0 ml-1">
-                        <button
-                            type="button"
-                            className={`flex h-11 w-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                                pushEnabled === null
-                                    ? "text-gray-500 panel-text-secondary"
-                                    : pushEnabled
-                                        ? "text-green-800 cursor-default"
-                                        : "text-gray-500 panel-text-secondary cursor-pointer"
-                            }`}
-                            disabled={pushEnabled === null}
-                            onClick={() => {
-                                if (pushEnabled === false) router.push("/painel/aplicativo");
-                            }}
-                            aria-label={pushEnabled === null
-                                ? "Verificando notificações de pedidos"
-                                : pushEnabled
-                                    ? "Notificações de pedidos ativas neste aparelho"
-                                    : "Notificações de pedidos desativadas. Configurar"}
-                            title={pushEnabled === null
-                                ? "Verificando notificações"
-                                : pushEnabled
-                                    ? "Notificações de pedidos ativas"
-                                    : "Configurar notificações de pedidos"}
-                        >
-                            <PanelIcon icon={pushEnabled ? LucideBell : LucideBellOff} iconSize={16} />
-                        </button>
-                    </div>
+                    {pushEnabled === false && (
+                        <div className="sm:hidden shrink-0 ml-1">
+                            <button
+                                type="button"
+                                className="flex h-11 w-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand text-gray-500 panel-text-secondary cursor-pointer"
+                                onClick={() => router.push("/painel/aplicativo")}
+                                aria-label="Notificações de pedidos desativadas. Configurar"
+                                title="Configurar notificações de pedidos"
+                            >
+                                <PanelIcon icon={LucideBellOff} iconSize={16} />
+                            </button>
+                        </div>
+                    )}
                 </>}
             />
             {/* Grid de Pedidos */}
