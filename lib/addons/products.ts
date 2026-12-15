@@ -20,8 +20,8 @@ export const IA_PLUS_BENEFITS = [
   { id: "assistant", title: "Assistente IA: Melhore o Cardápio", milestoneLabel: "o Assistente IA", description: "Converse com a IA, gere imagens e melhore qualquer parte do seu cardápio. Aplique modificações com 1 clique.", icon: Sparkles },
   { id: "sales", title: "Vendas IA: Mais faturamento em 1 clique", milestoneLabel: "o Vendas IA", description: "IA que analisa suas vendas e compara com mais de 4.000 restaurantes, gerando modificações e aplicando com 1 clique.", icon: TrendingUp },
   { ...IA_PLUS_WHATSAPP_ORDERING, milestoneLabel: "o robô que finaliza pedidos no WhatsApp" },
-  { id: "conversas", title: "Inbox Omnichannel", milestoneLabel: "a central de conversas", description: "Centralize o atendimento pelo WhatsApp, troque mensagens e anexos, consulte o histórico e alterne entre robô e atendimento humano.", icon: MessageCircle },
   { id: "dark_menu", title: "Cardápio com Tema Escuro e Customização de Cores", milestoneLabel: "a personalização do cardápio", description: "Personalize seu cardápio com tema escuro e cores de destaque da sua marca.", icon: Palette },
+  { id: "conversas", title: "Inbox Omnichannel", milestoneLabel: "a central de conversas", description: "Centralize o atendimento pelo WhatsApp, troque mensagens e anexos, consulte o histórico e alterne entre robô e atendimento humano.", icon: MessageCircle },
 ] as const;
 export const IA_PLUS_BONUSES = [
   { id: "exclusive_support", title: "Atendimento exclusivo", description: "Solicite integrações e novas funcionalidades com atendimento exclusivo e entrega em até 3 dias úteis.", icon: Headset },
