@@ -3,7 +3,7 @@ import json
 import pathlib
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 PATH = pathlib.Path(__file__).resolve().parents[1] / "operational_alerts.py"
 spec = importlib.util.spec_from_file_location("operational_alerts", PATH)
@@ -91,6 +91,39 @@ class PrinterAlertTests(unittest.TestCase):
                 module.inspect(root, [waha.removeprefix("host:"), other.removeprefix("host:")])
                 notify.assert_called_once_with(root, "TRIGGER ALARM · iMenu: critical alert", "TRIGGER ALARM\n" + waha + " (1)")
                 self.assertTrue(json.loads(state_path.read_text())["entries"][waha]["notified"])
+
+
+class NotificationResponseTests(unittest.TestCase):
+    def test_publication_and_intentional_skips_preserve_acknowledgement(self):
+        cases = [
+            ({"success": True}, True),
+            ({"success": False, "skipped": True}, True),
+            ({"success": False, "skipped": True, "maintenanceSuppressed": True}, False),
+            ({"success": True, "maintenanceSuppressed": True}, False),
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            (root / "secrets").mkdir()
+            (root / "secrets/app-production.env").write_text("CRON_SECRET=test")
+            for payload, expected in cases:
+                with self.subTest(payload=payload):
+                    response = MagicMock()
+                    response.__enter__.return_value.status = 200
+                    with patch.object(module.urllib.request, "urlopen", return_value=response), \
+                         patch.object(module.json, "load", return_value=payload):
+                        self.assertIs(module.notify(root, "test", "test"), expected)
+
+    def test_unacknowledged_response_is_a_failure(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            (root / "secrets").mkdir()
+            (root / "secrets/app-production.env").write_text("CRON_SECRET=test")
+            response = MagicMock()
+            response.__enter__.return_value.status = 200
+            with patch.object(module.urllib.request, "urlopen", return_value=response), \
+                 patch.object(module.json, "load", return_value={"success": False}):
+                with self.assertRaises(RuntimeError):
+                    module.notify(root, "test", "test")
 
 
 if __name__ == "__main__":
