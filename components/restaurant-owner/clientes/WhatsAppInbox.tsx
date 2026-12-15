@@ -600,16 +600,16 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     <button type="submit" form={formId} name="action" value="resume"
                         disabled={composerBusy || !contact.human || !result.connected}
                         className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium leading-4 text-[var(--panel-muted)] transition-colors enabled:hover:text-[var(--panel-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40">
-                        <PanelIcon icon={Bot} iconSize={14} className="shrink-0" /><span>Devolver ao robô</span>
+                        <PanelIcon icon={Bot} iconSize={14} className="shrink-0" /><span className="relative top-px">Devolver ao robô</span>
                     </button>
                 </div>
-                <span className="inline-grid shrink-0" aria-live="polite">
+                <span className="inline-grid shrink-0 self-center" aria-live="polite">
                     <Badge variant="success" icon={MessageCircle} aria-hidden={!contact.human}
                         className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-100" : "opacity-0"}`}>Humano</Badge>
                     <Badge variant="neutral" icon={Bot} aria-hidden={contact.human}
                         className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-0" : "opacity-100"}`}>Robô</Badge>
                 </span>
-                <CustomerProfileButton name={contactName(contact)} onClick={() => onOpenProfile(contact)} />
+                <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => onOpenProfile(contact)} />
             </header>
             {!modal && !result.connected && onConnect && <div className="shrink-0 px-3 pt-3 lg:hidden"><DisconnectedBanner onConnect={onConnect} /></div>}
             {error && <p role="alert" className="px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -639,14 +639,14 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                                         ? <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-medium"><PanelIcon icon={Paperclip} iconSize={14} /><span className="truncate">{message.media_name || "Anexo"}</span></span>
                                         : <InboxMessageMedia restaurantId={restaurantId} message={{ ...message, send_status: message.send_status }} preview={Boolean(preview)}
                                             onReady={() => { if (followBottom.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight; }} />)}
-                                    <div className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] text-gray-600 panel-text-secondary">
+                                    <div className="mt-1 flex flex-wrap items-center justify-end gap-1 text-[11px] leading-4 text-gray-600 panel-text-secondary">
                                         {unconfirmed && <Badge variant="danger" mode="pill" uppercase={false} title="O envio não foi confirmado pelo WhatsApp"><span className="relative top-px">Envio não confirmado</span></Badge>}
                                         {!incoming && <span className={`relative inline-flex shrink-0 items-center gap-1 ${unconfirmed ? "" : "pl-2"}`}>
                                             {message.send_status === "pending" && <span className="absolute -left-2 inline-flex items-center"><PanelIcon icon={Clock} iconSize={12} title="Enviando mensagem" /></span>}
                                             <PanelIcon icon={message.actor === "human" ? UserRound : Bot} iconSize={12} className="shrink-0" />
-                                            <span>{message.actor === "human" ? "Atendente" : "Robô"} ·</span>
+                                            <span className="relative top-px">{message.actor === "human" ? "Atendente" : "Robô"} ·</span>
                                         </span>}
-                                        <time className="tabular-nums" dateTime={message.created_at}>{formatTime.format(new Date(message.created_at))}</time>
+                                        <time className="relative top-px tabular-nums" dateTime={message.created_at}>{formatTime.format(new Date(message.created_at))}</time>
                                     </div>
                                 </div>
                             </div>
@@ -784,7 +784,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                     </span>
                                 </button>
                                 <div className="absolute bottom-0 right-1">
-                                    <CustomerProfileButton name={contactName(contact)} onClick={() => { if (!preview) profile.showProfile(contact); }} />
+                                    <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => { if (!preview) profile.showProfile(contact); }} />
                                 </div>
                             </div>
                         ))}
