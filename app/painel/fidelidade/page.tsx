@@ -21,7 +21,6 @@ import RewardBadge from "@/components/common/RewardBadge";
 import Dropdown from "@/components/ui/Dropdown";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import ConfirmModal from "@/components/ui/ConfirmModal";
-import Badge from "@/components/ui/Badge";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
@@ -372,8 +371,8 @@ export default function FidelidadePage() {
                 ariaLabel="Ativar programa de fidelidade"
                 checked={programActive}
                 toggleState={closing ? "mixed" : undefined}
-                titleBadge={closing ? <Badge variant="warning">Encerrando</Badge> : undefined}
-                configured={programActive && !closing ? configured : undefined}
+                configured={programActive ? !closing && configured : undefined}
+                configurationStatusLabel={closing ? "Encerrando" : undefined}
                 disabled={checkingClosure}
                 onChange={changeActivation}
                 description={closing ? "Apenas clientes com selos válidos podem concluir seus ciclos e resgatar recompensas. Nenhum novo ciclo será iniciado." : "Cada pedido que atingir o valor mínimo contará como 1 selo. Ao desativar, você pode permitir que os clientes concluam seus ciclos atuais."}
@@ -386,12 +385,13 @@ export default function FidelidadePage() {
                 title={closing ? "Encerramento do programa" : "Desativar programa de fidelidade?"}
                 description={closing
                     ? "O programa está sendo encerrado. Você pode reativá-lo ou desativá-lo imediatamente, interrompendo os ciclos restantes."
-                    : "Há clientes com selos válidos ou recompensas disponíveis. Deseja permitir que concluam seus ciclos atuais, sem iniciar novos?"}
+                    : "Há clientes com selos válidos ou recompensas disponíveis. Desative imediatamente ou encerre gradualmente, permitindo que concluam seus ciclos atuais."}
                 variant="primary"
-                stackedActions
-                confirmLabel={closing ? "Reativar programa" : "Encerrar gradualmente"}
-                onConfirm={() => finishClosure(closing ? "resume" : "gradual")}
-                extraAction={{ label: "Desativar imediatamente", onClick: () => finishClosure("immediate"), tone: "danger" }}
+                inlineActions
+                confirmTone="danger"
+                confirmLabel="Desativar"
+                onConfirm={() => finishClosure("immediate")}
+                extraAction={{ label: closing ? "Reativar" : "Encerrar", onClick: () => finishClosure(closing ? "resume" : "gradual"), tone: "primary" }}
             />
 
             <fieldset disabled={!programActive} className="grid min-w-0 items-start gap-4 disabled:opacity-75 lg:grid-cols-3">

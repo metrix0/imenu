@@ -23,10 +23,9 @@ interface ConfirmModalProps {
     cancelLabel?: string;
     onCancel?: () => void;
     isLoading?: boolean;
-    extraAction?: { label: string; onClick: () => void; tone?: "success" | "danger" };
+    extraAction?: { label: string; onClick: () => void; tone?: "success" | "primary" };
     confirmTone?: "success" | "danger";
     inlineActions?: boolean;
-    stackedActions?: boolean;
     variant?: "danger" | "primary" | "neutral";
 }
 
@@ -48,7 +47,6 @@ export default function ConfirmModal({
     extraAction,
     confirmTone,
     inlineActions = false,
-    stackedActions = false,
     variant = "danger"
 }: ConfirmModalProps) {
     const [typedConfirmation, setTypedConfirmation] = useState("");
@@ -60,7 +58,7 @@ export default function ConfirmModal({
 
     const descriptionLength = typeof description === "string" ? description.trim().length : 0;
     const actionTone = confirmTone ?? variant;
-    const actionButtonClass = stackedActions ? "w-full" : inlineActions
+    const actionButtonClass = inlineActions
         ? "min-w-0 break-words px-2 text-center sm:px-[14px]"
         : "w-full sm:w-auto";
     const badgeStyle = {
@@ -74,7 +72,7 @@ export default function ConfirmModal({
             ? Children.toArray(descriptionAfter.props.children)
             : [descriptionAfter]
         : [];
-    const baseHeight = stackedActions ? 420 : extraAction ? (typeof description === "string" ? 380 : 430) : descriptionAfter
+    const baseHeight = extraAction ? (typeof description === "string" ? 380 : 430) : descriptionAfter
         ? 370
         : !description
           ? 260
@@ -134,14 +132,14 @@ export default function ConfirmModal({
                     </div>
                 )}
 
-                <div className={stackedActions ? "flex flex-col gap-3" : inlineActions
+                <div className={inlineActions
                     ? "flex flex-nowrap justify-center gap-2 sm:gap-3"
                     : `flex flex-col sm:flex-row justify-center gap-3 ${extraAction ? "sm:flex-wrap" : ""}`}>
                     <Button 
                         variant="secondary" 
                         onClick={onCancel ?? onClose} 
                         disabled={isLoading}
-                        className={`${actionButtonClass} ${stackedActions ? "order-last" : ""}`}
+                        className={actionButtonClass}
                     >
                         {cancelLabel}
                     </Button>
@@ -157,10 +155,10 @@ export default function ConfirmModal({
                     </Button>
                     {extraAction && (
                         <Button
-                            variant={extraAction.tone === "success" ? "primary" : "secondary"}
+                            variant={extraAction.tone === "success" || extraAction.tone === "primary" ? "primary" : "secondary"}
                             onClick={extraAction.onClick}
                             disabled={isLoading}
-                            className={`${actionButtonClass} ${extraAction.tone === "success" ? successButtonClass : extraAction.tone === "danger" ? "!border-red-200 !text-red-700 hover:!bg-red-50" : ""}`}
+                            className={`${actionButtonClass} ${extraAction.tone === "success" ? successButtonClass : ""}`}
                         >
                             {extraAction.label}
                         </Button>
