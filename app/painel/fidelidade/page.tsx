@@ -53,6 +53,11 @@ type LoyaltyCustomer = {
 };
 
 const CUSTOMERS_PAGE_SIZE = 10;
+const EXPIRY_DAYS = [7, 15, 30, 60, 90, 120, 180, 365];
+function expiryOptions(current: number | null | undefined) {
+    const days = [...new Set([...EXPIRY_DAYS, ...(current ? [current] : [])])].sort((a, b) => a - b);
+    return [{ value: 0, label: "Sem prazo" }, ...days.map(value => ({ value, label: `${value} dias` }))];
+}
 
 function LoyaltyCustomers({ restaurantId, goal }: { restaurantId: string; goal: number }) {
     const [rows, setRows] = useState<LoyaltyCustomer[]>([]);
@@ -302,7 +307,9 @@ export default function FidelidadePage() {
         goal_count: 10, 
         min_order_value_cents: 0,
         reward_item_id: null,
-        reward_subitem_ids: []
+        reward_subitem_ids: [],
+        completion_expiry_days: null,
+        reward_expiry_days: null,
     };
 
     const configured = Boolean(safeProgram.reward_item_id) &&
@@ -460,6 +467,25 @@ export default function FidelidadePage() {
                             )}
                         </>
                     )}
+                </ConfigurationCard>
+                <ConfigurationCard className="space-y-4 lg:col-span-3" title="Validade"
+                    description="Prazos opcionais, sem alterar validades já definidas.">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <Dropdown label="Prazo para completar" disabled={!safeProgram.active}
+                                options={expiryOptions(safeProgram.completion_expiry_days)}
+                                value={safeProgram.completion_expiry_days ?? 0}
+                                onChange={event => updateProgram({ completion_expiry_days: Number(event.target.value) || null })} />
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">A partir do primeiro selo do ciclo.</p>
+                        </div>
+                        <div>
+                            <Dropdown label="Prazo para resgatar" disabled={!safeProgram.active}
+                                options={expiryOptions(safeProgram.reward_expiry_days)}
+                                value={safeProgram.reward_expiry_days ?? 0}
+                                onChange={event => updateProgram({ reward_expiry_days: Number(event.target.value) || null })} />
+                            <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">A partir da conquista da recompensa.</p>
+                        </div>
+                    </div>
                 </ConfigurationCard>
             </fieldset>
             {restaurantId && <LoyaltyCustomers key={restaurantId} restaurantId={restaurantId} goal={safeProgram.goal_count} />}

@@ -1,4 +1,5 @@
 import { loadLoyaltyOffer } from "@/lib/services/loyaltyOffer";
+import { loyaltyCycleJoin, loyaltyCount } from "@/lib/services/loyaltyCycles";
 import { NextResponse } from "next/server";
 import { query } from "@/lib/database/sql";
 
@@ -59,22 +60,14 @@ export async function POST(request: Request) {
         ];
 
         const balanceQuery = `
-            SELECT
-                id,
-                restaurant_id,
-                customer_phone,
-                current_count,
-                total_lifetime_count,
-                last_order_at
-            FROM loyalty_balances
-            WHERE restaurant_id = $1
-              AND customer_phone = ANY($2::text[])
-            ORDER BY
-                CASE
-                    WHEN customer_phone = $3 THEN 0
-                    ELSE 1
-                END,
-                last_order_at DESC NULLS LAST
+            SELECT b.id, b.restaurant_id, b.customer_phone,
+                ${loyaltyCount} AS current_count, b.total_lifetime_count, b.last_order_at, cycle.expires_at
+            FROM loyalty_balances b
+            ${loyaltyCycleJoin}
+            WHERE b.restaurant_id = $1
+              AND b.customer_phone = ANY($2::text[])
+            ORDER BY CASE WHEN b.customer_phone = $3 THEN 0 ELSE 1 END,
+                b.last_order_at DESC NULLS LAST
             LIMIT 1
         `;
 

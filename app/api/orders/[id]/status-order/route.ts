@@ -6,6 +6,7 @@ import { MercadoPagoConfig, PaymentRefund } from "mercadopago";
 import { requestIfoodStatus, IfoodStatusError } from "@/lib/delivery/ifoodStatus";
 import { dispatchCourier } from "@/lib/delivery/integrations";
 import { withTransaction } from "@/lib/database/sql";
+import { creditLoyaltyOrder, cancelLoyaltyCredit, restoreLoyaltyReward } from "@/lib/services/loyaltyCycles";
 import { getAuthenticatedUser, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import {
     isPayZuPaymentRef,
@@ -48,36 +49,6 @@ function normalizePhone(value: unknown): string {
     return digits;
 }
 
-async function findBalancePhone(
-    client: any,
-    restaurantId: string,
-    cleanPhone: string
-): Promise<string | null> {
-    const result = await client.query(
-        `
-            SELECT customer_phone
-            FROM loyalty_balances
-            WHERE restaurant_id = $1
-              AND customer_phone = ANY($2::text[])
-            ORDER BY
-                CASE
-                    WHEN customer_phone = $3
-                        THEN 0
-                    ELSE 1
-                END
-            LIMIT 1
-            FOR UPDATE
-        `,
-        [
-            restaurantId,
-            [cleanPhone, `55${cleanPhone}`],
-            cleanPhone,
-        ]
-    );
-
-    return result.rows[0]?.customer_phone || null;
-}
-
 export async function PATCH(
     request: Request,
     context: {
@@ -108,6 +79,8 @@ export async function PATCH(
                             customer_phone,
                             loyalty_credited,
                             loyalty_points_used,
+                            loyalty_credit_cycle_id,
+                            loyalty_reward_cycle_id,
                             total_cents,
                             status,
                             payment_method,
@@ -300,7 +273,7 @@ export async function PATCH(
                     `
                             SELECT
                                 min_order_value_cents,
-                                goal_count
+                                goal_count, completion_expiry_days, reward_expiry_days
                             FROM loyalty_programs
                             WHERE restaurant_id = $1
                               AND active = true
@@ -318,171 +291,15 @@ export async function PATCH(
                     Number(order.total_cents) >=
                         (Number(program.min_order_value_cents) || 0)
                 ) {
-                    const goal = Math.max(
-                        1,
-                        Number(program.goal_count) || 10
-                    );
-
-                    const storedPhone = await findBalancePhone(
-                        client,
-                        order.restaurant_id,
-                        cleanPhone
-                    );
-
-                    if (storedPhone) {
-                        const balanceResult = await client.query(
-                            `
-                                    SELECT current_count
-                                    FROM loyalty_balances
-                                    WHERE restaurant_id = $1
-                                      AND customer_phone = $2
-                                    FOR UPDATE
-                                `,
-                            [order.restaurant_id, storedPhone]
-                        );
-
-                        const currentCount =
-                            Number(balanceResult.rows[0]?.current_count) || 0;
-
-                        if (currentCount < goal) {
-                            await client.query(
-                                `
-                                    UPDATE loyalty_balances
-                                    SET
-                                        current_count =
-                                            current_count + 1,
-                                        total_lifetime_count =
-                                            total_lifetime_count + 1,
-                                        last_order_at = NOW()
-                                    WHERE restaurant_id = $1
-                                      AND customer_phone = $2
-                                `,
-                                [order.restaurant_id, storedPhone]
-                            );
-
-                            await client.query(
-                                `
-                                    UPDATE orders
-                                    SET loyalty_credited = true
-                                    WHERE id = $1
-                                `,
-                                [id]
-                            );
-                        }
-                    } else {
-                        await client.query(
-                            `
-                                INSERT INTO loyalty_balances (
-                                    restaurant_id,
-                                    customer_phone,
-                                    current_count,
-                                    total_lifetime_count,
-                                    last_order_at
-                                )
-                                VALUES (
-                                    $1,
-                                    $2,
-                                    1,
-                                    1,
-                                    NOW()
-                                )
-                            `,
-                            [order.restaurant_id, cleanPhone]
-                        );
-
-                        await client.query(
-                            `
-                                UPDATE orders
-                                SET loyalty_credited = true
-                                WHERE id = $1
-                            `,
-                            [id]
-                        );
-                    }
+                    await creditLoyaltyOrder(client, order, cleanPhone, program);
                 }
             }
 
             if (!order.is_imported && status === "canceled" && hasValidPhone) {
-                const storedPhone = await findBalancePhone(
-                    client,
-                    order.restaurant_id,
-                    cleanPhone
-                );
-                const balancePhone = storedPhone || cleanPhone;
-
-                if (order.loyalty_credited) {
-                    if (storedPhone) {
-                        await client.query(
-                            `
-                                UPDATE loyalty_balances
-                                SET
-                                    current_count =
-                                        GREATEST(
-                                            0,
-                                            current_count - 1
-                                        ),
-                                    total_lifetime_count =
-                                        GREATEST(
-                                            0,
-                                            total_lifetime_count - 1
-                                        )
-                                WHERE restaurant_id = $1
-                                  AND customer_phone = $2
-                            `,
-                            [order.restaurant_id, storedPhone]
-                        );
-                    }
-
-                    await client.query(
-                        `
-                            UPDATE orders
-                            SET loyalty_credited = false
-                            WHERE id = $1
-                              AND loyalty_credited = true
-                        `,
-                        [id]
-                    );
-                }
-
+                if (order.loyalty_credited) await cancelLoyaltyCredit(client, order, cleanPhone);
                 if (pointsUsed > 0) {
-                    await client.query(
-                        `
-                            INSERT INTO loyalty_balances (
-                                restaurant_id,
-                                customer_phone,
-                                current_count,
-                                total_lifetime_count,
-                                last_order_at
-                            )
-                            VALUES (
-                                $1,
-                                $2,
-                                $3,
-                                0,
-                                NOW()
-                            )
-                            ON CONFLICT (
-                                restaurant_id,
-                                customer_phone
-                            )
-                            DO UPDATE SET
-                                current_count =
-                                    loyalty_balances.current_count +
-                                    EXCLUDED.current_count,
-                                last_order_at = NOW()
-                        `,
-                        [order.restaurant_id, balancePhone, pointsUsed]
-                    );
-
-                    await client.query(
-                        `
-                            UPDATE orders
-                            SET loyalty_points_used = 0
-                            WHERE id = $1
-                              AND loyalty_points_used > 0
-                        `,
-                        [id]
-                    );
+                    await restoreLoyaltyReward(client, order, cleanPhone, pointsUsed);
+                    await client.query("UPDATE orders SET loyalty_points_used=0, loyalty_reward_cycle_id=NULL WHERE id=$1 AND loyalty_points_used>0", [id]);
                 }
             }
 

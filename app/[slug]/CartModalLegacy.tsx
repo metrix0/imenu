@@ -504,7 +504,8 @@ export default function CartModal({
         isPickup || isTableOrder ? 0 : deliveryFeeCents;
 
     const currentStamps = useHistoryStore(state => state.restaurantId === String(restaurant.id)
-        ? state.loyaltyBalance?.current_count ?? (state.step === "view_history" ? 0 : null) : null);
+        ? (state.loyaltyBalance?.expires_at && Date.parse(state.loyaltyBalance.expires_at) <= Date.now()
+            ? 0 : state.loyaltyBalance?.current_count ?? (state.step === "view_history" ? 0 : null)) : null);
     const eligibleTotal = Math.max(0,
         items.reduce((total, item) => total + (promotionPrice(item) || item.total_cents), 0)
             + (effectiveDeliveryFeeCents ?? 0) - Number(coupon_discount_cents || 0)

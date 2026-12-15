@@ -29,7 +29,8 @@ export async function GET(request: NextRequest) {
         const result = await query(
             `
                 SELECT id, restaurant_id, active, goal_count, min_order_value_cents, reward_item_id, reward_subitem_ids,
-                       to_jsonb(loyalty_programs)->'additional_rewards' AS additional_rewards
+                       to_jsonb(loyalty_programs)->'additional_rewards' AS additional_rewards,
+                       completion_expiry_days, reward_expiry_days
                 FROM loyalty_programs
                 WHERE restaurant_id = $1
                 LIMIT 1
@@ -65,6 +66,12 @@ export async function POST(request: NextRequest) {
             body?.restaurant_id ?? ""
         ).trim();
         const active = body?.active === true;
+        const completionDays = body?.completion_expiry_days ?? null;
+        const rewardDays = body?.reward_expiry_days ?? null;
+        if ([completionDays, rewardDays].some(days => days !== null &&
+            (!Number.isInteger(days) || days < 1 || days > 3650))) {
+            return NextResponse.json({ error: "Informe um prazo entre 1 e 3650 dias." }, { status: 400 });
+        }
         const requestedGoal = Number(body?.goal_count ?? 10);
         const goalCount = Number.isFinite(requestedGoal)
             ? Math.max(0, Math.min(100, Math.round(requestedGoal)))
@@ -174,6 +181,8 @@ export async function POST(request: NextRequest) {
                     reward_item_id,
                     reward_subitem_ids,
                     additional_rewards,
+                    completion_expiry_days,
+                    reward_expiry_days,
                     updated_at
                 )
                 VALUES (
@@ -184,6 +193,7 @@ export async function POST(request: NextRequest) {
                     $5,
                     $6::jsonb,
                     COALESCE($7::jsonb, '[]'::jsonb),
+                    $8, $9,
                     NOW()
                 )
                 ON CONFLICT (restaurant_id)
@@ -194,9 +204,11 @@ export async function POST(request: NextRequest) {
                     reward_item_id = EXCLUDED.reward_item_id,
                     reward_subitem_ids = EXCLUDED.reward_subitem_ids,
                     additional_rewards = COALESCE($7::jsonb, loyalty_programs.additional_rewards),
+                    completion_expiry_days = CASE WHEN $10::boolean THEN EXCLUDED.completion_expiry_days ELSE loyalty_programs.completion_expiry_days END,
+                    reward_expiry_days = CASE WHEN $11::boolean THEN EXCLUDED.reward_expiry_days ELSE loyalty_programs.reward_expiry_days END,
                     updated_at = NOW()
                 RETURNING id, restaurant_id, active, goal_count, min_order_value_cents,
-                          reward_item_id, reward_subitem_ids, additional_rewards
+                          reward_item_id, reward_subitem_ids, additional_rewards, completion_expiry_days, reward_expiry_days
             `,
             [
                 restaurantId,
@@ -206,6 +218,8 @@ export async function POST(request: NextRequest) {
                 rewardItemId,
                 JSON.stringify(rewardSubitemIds),
                 additionalRewards === null ? null : JSON.stringify(additionalRewards),
+                completionDays, rewardDays,
+                Object.hasOwn(body, "completion_expiry_days"), Object.hasOwn(body, "reward_expiry_days"),
             ]
         );
 

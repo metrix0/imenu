@@ -240,10 +240,9 @@ export default function HistoryModal({
         1,
         Number(program?.goal_count) || 10
     );
-    const current = Math.max(
-        0,
-        Number(loadedRestaurantId === restaurantId ? loyaltyBalance?.current_count : 0) || 0
-    );
+    const expiryDate = loadedRestaurantId === restaurantId ? loyaltyBalance?.expires_at : null;
+    const current = Math.max(0, Number(loadedRestaurantId === restaurantId &&
+        (!expiryDate || Date.parse(expiryDate) > Date.now()) ? loyaltyBalance?.current_count : 0) || 0);
     const canRedeem =
         program?.active === true &&
         current >= goal &&
@@ -253,6 +252,11 @@ export default function HistoryModal({
         return (
             <div className="flex flex-col items-center">
                 <LoyaltyStampRows goal={goal} current={current} />
+                {current > 0 && expiryDate && (
+                    <p className="mt-2 text-sm font-medium text-[var(--im-menu-text,#1d1d1d)]">
+                        {current >= goal ? "Resgate até" : "Complete até"} {new Date(expiryDate).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}
+                    </p>
+                )}
 
                 {canRedeem ? (
                     <div className="w-full animate-fadeUp">
@@ -329,7 +333,8 @@ export default function HistoryModal({
                         <p className="text-sm">
                             Ganhe 1 selo por pedido concluído{program.min_order_value_cents > 0
                                 ? ` a partir de ${formatPrice(program.min_order_value_cents)}` : ""}.
-                            {" "}Junte {goal} {goal === 1 ? "selo" : "selos"} e ganhe a recompensa completa.
+                            {" "}Junte {goal} {goal === 1 ? "selo" : "selos"}{program.completion_expiry_days ? ` em até ${program.completion_expiry_days} dias a partir do primeiro selo` : ""} e ganhe a recompensa completa.
+                            {program.reward_expiry_days ? ` Resgate em até ${program.reward_expiry_days} dias após conquistá-la.` : ""}
                         </p>
                         <ul className="space-y-2">
                             {program.rewards.map(reward => (
