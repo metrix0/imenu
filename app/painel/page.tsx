@@ -346,17 +346,14 @@ export default function PainelPedidosAtivosPage() {
                     </Button>
 
                     <div className="sm:hidden shrink-0">
-                        <Button
+                        <button
                             type="button"
-                            variant="secondary"
-                            iconOnly
-                            leftIcon={<PanelIcon icon={pushEnabled ? LucideBell : LucideBellOff} />}
-                            className={`!border-transparent disabled:opacity-100 ${
+                            className={`flex h-11 w-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                                 pushEnabled === null
-                                    ? "bg-gray-100 panel-bg-soft text-gray-500 panel-text-secondary"
+                                    ? "text-gray-500 panel-text-secondary"
                                     : pushEnabled
-                                        ? "bg-green/10 text-green-800 !cursor-default"
-                                        : "bg-warning-bg text-warning cursor-pointer"
+                                        ? "text-green-800 cursor-default"
+                                        : "text-warning cursor-pointer"
                             }`}
                             disabled={pushEnabled === null}
                             onClick={() => {
@@ -372,7 +369,9 @@ export default function PainelPedidosAtivosPage() {
                                 : pushEnabled
                                     ? "Notificações de pedidos ativas"
                                     : "Configurar notificações de pedidos"}
-                        />
+                        >
+                            <PanelIcon icon={pushEnabled ? LucideBell : LucideBellOff} iconSize={20} />
+                        </button>
                     </div>
                 </>}
             />
