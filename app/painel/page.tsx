@@ -3,7 +3,7 @@
 
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { PanelModalSlot, usePanelModalCache } from "@/components/restaurant-owner/PanelModalProvider";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient"; // Ajustado para o seu import padrão
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore"; // Ajustado para o seu import padrão
 import { PageLoader } from "@/components/ui/Loader";
@@ -114,27 +114,26 @@ export default function PainelPedidosAtivosPage() {
     const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
     const [search, setSearch] = useState("");
     const [searchOpen, setSearchOpen] = useState(false);
-    const [searchClosing, setSearchClosing] = useState(false);
+    const [searchTerm, setSearchTerm] = useState("");
     const searchInputRef = useRef<HTMLInputElement>(null);
     const searchToggleRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (searchOpen) searchInputRef.current?.focus({ preventScroll: true });
     }, [searchOpen]);
     useEffect(() => {
-        if (!searchClosing) return;
-        const timer = window.setTimeout(() => setSearchClosing(false), 300);
+        const timer = window.setTimeout(() => setSearchTerm(normalizeOrderSearch(search)), 250);
         return () => window.clearTimeout(timer);
-    }, [searchClosing]);
+    }, [search]);
     const closeSearch = () => {
         setSearch("");
-        setSearchClosing(true);
+        setSearchTerm("");
         setSearchOpen(false);
-        searchToggleRef.current?.querySelector("button")?.focus({ preventScroll: true });
+        searchToggleRef.current?.querySelector<HTMLButtonElement>('[aria-controls="desktop-order-search"]')?.focus({ preventScroll: true });
     };
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [ordersLoadStatus, setOrdersLoadStatus] = useState<"pending" | "loaded" | "failed">("pending");
     const [courierError, setCourierError] = useState<{ id: number; message: string } | null>(null);
-    const showCourierError = (message: string) => setCourierError({ id: Date.now(), message });
+    const showCourierError = useCallback((message: string) => setCourierError({ id: Date.now(), message }), []);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [isTablesModalOpen, setIsTablesModalOpen] = useState(false);
     const [hasMesasAccess, setHasMesasAccess] = useState(false);
@@ -211,10 +210,10 @@ export default function PainelPedidosAtivosPage() {
         setHasMesasAccess(true);
     };
 
-    const handleViewOrder = (order: OrderData) => {
+    const handleViewOrder = useCallback((order: OrderData) => {
         setSelectedOrder(order);
         setIsDetailsOpen(true);
-    };
+    }, []);
 
     // --- INIT ---
     useEffect(() => {
@@ -319,6 +318,26 @@ export default function PainelPedidosAtivosPage() {
         };
     }, [restaurantId]);
 
+    const filteredOrders = useMemo(() => orders.filter(order => matchesOrderFilter(order, orderFilter) && matchesOrderSearch(order, searchTerm)), [orders, orderFilter, searchTerm]);
+    const orderGrid = useMemo(() => restaurantId ? (
+            <ScrollLoading key={`${restaurantId}-${orderFilter}-${searchTerm}`} total={filteredOrders.length} batchSize={30}>{limit => (
+            <div className="panel-orders">
+                {filteredOrders.slice(0, limit).map((order) => (
+                    <OrderCard
+                        key={order.id}
+                        order={order}
+                        onStatusChange={() => { modalCache?.invalidateOrders(); return fetchOrders(restaurantId); }}
+                        onViewOrder={handleViewOrder}
+                        onViewConversation={conversationPlus === true ? setConversationOrderId : undefined}
+                        onViewProfile={setProfileOrder}
+                        mobilePrintAction={mobilePrint?.enabled && <MobilePrintButton iconOnly restaurantId={restaurantId} orderId={order.id} settings={mobilePrint} />}
+                        onCourierError={showCourierError}
+                    />
+                ))}
+            </div>
+            )}</ScrollLoading>
+    ) : null, [restaurantId, orderFilter, searchTerm, filteredOrders, modalCache, fetchOrders, handleViewOrder, conversationPlus, mobilePrint, showCourierError]);
+
     if (!restaurantId && isLoading) {
         return (
             <PageLoader label="Carregando painel" />
@@ -339,21 +358,25 @@ export default function PainelPedidosAtivosPage() {
         return { value, label: `${label} (${count})`, name: label, badge, count };
     });
     const activeFilterLabel = filterOptions.find(option => option.value === orderFilter)!.label;
-    const searchTerm = normalizeOrderSearch(search);
-    const searchExpanding = searchOpen || searchClosing;
-    const filteredOrders = orders.filter(order => matchesOrderFilter(order, orderFilter) && matchesOrderSearch(order, searchTerm));
+
     const searchField = (mobile = false) => (
         <Input
             ref={mobile ? undefined : searchInputRef}
             aria-label="Buscar pedido por nome, telefone, mesa ou número"
-            placeholder={mobile ? "Nome, telefone, mesa ou nº" : "Buscar pedido"}
+            placeholder="Nome, telefone, mesa ou nº"
             title="Nome, telefone, mesa ou número do pedido"
-            icon={mobile ? <PanelIcon icon={Search} /> : undefined}
+            icon={mobile ? <PanelIcon icon={Search} /> : <span className="hidden @min-[900px]/orders:flex"><PanelIcon icon={Search} /></span>}
             type="search"
             value={search}
-            onChange={event => setSearch(event.target.value)}
+            onChange={event => {
+                const value = event.target.value;
+                setSearch(value);
+                if (mobile) setSearchOpen(Boolean(value.trim()));
+                if (value.trim()) setOrderFilter("all");
+                else setSearchTerm("");
+            }}
             onKeyDown={mobile ? undefined : event => { if (event.key === "Escape") { event.preventDefault(); closeSearch(); } }}
-            className={mobile ? "" : "!h-10 !min-h-10 !py-[9px] !pr-9 [&::-webkit-search-cancel-button]:hidden"}
+            className={mobile ? "" : "!h-10 !min-h-10 !py-[9px] !pr-9 !pl-3 @min-[900px]/orders:!pl-10 [&::-webkit-search-cancel-button]:hidden"}
         />
     );
 
@@ -367,7 +390,7 @@ export default function PainelPedidosAtivosPage() {
                 rowClassName="panel-page-heading flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-4"
                 className="@container/orders"
                 titleContainerClassName="min-w-0 shrink-0"
-                actionsClassName="panel-page-actions flex w-full max-w-full flex-wrap items-center gap-2 @min-[1010px]/orders:!gap-1.5 @min-[1240px]/orders:!gap-2 @min-[700px]/orders:ml-auto @min-[700px]/orders:w-auto @min-[700px]/orders:justify-end"
+                actionsClassName="panel-page-actions flex w-full max-w-full flex-wrap items-center gap-2 @min-[700px]/orders:ml-auto @min-[700px]/orders:w-auto @min-[700px]/orders:justify-end"
                 actions={<>
                     <div
                         className={`hidden shrink-0 overflow-hidden sm:block transition-[max-width,opacity] duration-300 motion-reduce:transition-none ${soundEnabled ? "max-w-0 opacity-0 delay-[900ms] pointer-events-none" : "max-w-[320px] opacity-100"}`}
@@ -384,7 +407,7 @@ export default function PainelPedidosAtivosPage() {
                         >
                             <span ref={soundPromptContentRef} className="inline-flex min-w-10 w-max shrink-0 items-center justify-center whitespace-nowrap px-3 font-normal">
                                 <PanelIcon icon={soundEnabled ? LucideBell : LucideBellOff} />
-                                <span className={`ml-2 hidden ${searchExpanding ? "" : "@min-[1340px]/orders:inline"}`}>
+                                <span className={`ml-2 hidden @min-[1340px]/orders:inline`}>
                                     {soundEnabled ? "Som ativado!" : "Clique para Ativar o som dos pedidos."}
                                 </span>
                             </span>
@@ -392,31 +415,14 @@ export default function PainelPedidosAtivosPage() {
                     </div>
                     {!ordersLoading && ordersLoadStatus === "loaded" && (
                         <>
-                            <div
-                                ref={searchToggleRef}
-                                className={`relative hidden h-10 shrink-0 transition-[width] duration-300 ease-in-out motion-reduce:transition-none sm:block ${searchOpen ? "w-[140px] @min-[1240px]/orders:w-[220px] @min-[1340px]/orders:w-[260px]" : "w-10"}`}
-                            >
+                            <div ref={searchToggleRef} className={`relative hidden h-10 shrink-0 transition-[width] duration-300 ease-in-out motion-reduce:transition-none @min-[700px]/orders:block ${searchOpen ? "w-[236px] @min-[900px]/orders:w-[270px]" : "w-10"} @min-[1080px]/orders:w-auto`}>
                                 <div
-                                    id="desktop-order-search"
-                                    aria-hidden={!searchOpen}
-                                    inert={!searchOpen}
-                                    className={`absolute inset-0 overflow-hidden transition-opacity duration-200 motion-reduce:transition-none ${searchOpen ? "opacity-100" : "opacity-0"}`}
+                                    role="group"
+                                    aria-label="Filtrar por situação"
+                                    aria-hidden={searchOpen}
+                                    inert={searchOpen}
+                                    className={`hidden h-10 items-center gap-1.5 pl-12 transition-opacity duration-150 motion-reduce:transition-none @min-[1080px]/orders:flex ${searchOpen ? "opacity-0" : "opacity-100 delay-150"}`}
                                 >
-                                    {searchField()}
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant={searchTerm && !searchOpen ? "primary" : "secondary"}
-                                    iconOnly={!searchOpen}
-                                    className={`absolute ${searchOpen ? "right-1 top-1 !h-8 !min-h-8 !w-8 !px-0 !py-0 !border-transparent !bg-transparent hover:!bg-gray-50" : "right-0 top-0"}`}
-                                    aria-label={searchOpen ? "Fechar busca" : "Buscar pedidos"}
-                                    aria-expanded={searchOpen}
-                                    aria-controls="desktop-order-search"
-                                    onClick={() => { if (searchOpen) closeSearch(); else { setSearchClosing(false); setSearchOpen(true); } }}
-                                    leftIcon={<PanelIcon icon={searchOpen ? LucideX : Search} />}
-                                />
-                            </div>
-                            <div role="group" aria-label="Filtrar por situação" className={`hidden shrink-0 items-center gap-1 ${searchExpanding ? "@min-[1100px]/orders:flex" : "@min-[1010px]/orders:flex"}`}>
                                 {filterOptions.map(({ value, name, label, badge, count }) => (
                                     <Button
                                         key={value}
@@ -425,12 +431,41 @@ export default function PainelPedidosAtivosPage() {
                                         aria-label={label}
                                         aria-pressed={orderFilter === value}
                                         onClick={() => setOrderFilter(value)}
-                                        className={`!rounded-full !px-1.5 gap-1 whitespace-nowrap @min-[1240px]/orders:!px-2.5 @min-[1240px]/orders:gap-1.5 ${orderFilter === value ? "!border-[var(--im-menu-link,#d93d00)] !bg-[var(--im-menu-accent-soft,#fff1ea)] !text-[var(--im-menu-link,#c43700)]" : ""}`}
+                                        className={`!rounded-full !px-2.5 gap-1.5 whitespace-nowrap ${orderFilter === value ? "!border-[var(--im-menu-link,#d93d00)] !bg-[var(--im-menu-accent-soft,#fff1ea)] !text-[var(--im-menu-link,#c43700)]" : ""}`}
                                     >
                                         {name}
-                                        <Badge variant={badge} className="!min-w-5 !h-5 !px-1 @min-[1240px]/orders:!px-1.5 justify-center tabular-nums">{count}</Badge>
+                                        <Badge variant={badge} className="!min-w-5 !h-5 !px-1.5 justify-center tabular-nums">{count}</Badge>
                                     </Button>
                                 ))}
+                                </div>
+                                <div className={`absolute left-0 top-0 h-10 transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${searchOpen ? "w-full" : "w-10"}`}>
+                                    <div
+                                        id="desktop-order-search"
+                                        aria-hidden={!searchOpen}
+                                        inert={!searchOpen}
+                                        className={`absolute inset-0 overflow-hidden transition-opacity duration-200 motion-reduce:transition-none ${searchOpen ? "opacity-100" : "opacity-0"}`}
+                                    >
+                                        {searchField()}
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        iconOnly={!searchOpen}
+                                        className={`absolute ${searchOpen ? "right-1 top-1 !h-8 !min-h-8 !w-8 !px-0 !py-0 !border-transparent !bg-transparent hover:!bg-transparent hover:!text-brand" : "right-0 top-0"}`}
+                                        aria-label={searchOpen ? "Fechar busca" : "Buscar pedidos"}
+                                        aria-expanded={searchOpen}
+                                        aria-controls="desktop-order-search"
+                                        onClick={() => {
+                                            if (searchOpen) closeSearch();
+                                            else {
+                                                setOrderFilter("all");
+                                                setMobileFiltersOpen(false);
+                                                setSearchOpen(true);
+                                            }
+                                        }}
+                                        leftIcon={<PanelIcon icon={searchOpen ? LucideX : Search} />}
+                                    />
+                                </div>
                             </div>
                         </>
                     )}
@@ -463,7 +498,7 @@ export default function PainelPedidosAtivosPage() {
                     {!ordersLoading && ordersLoadStatus === "loaded" && (
                         <Button
                             type="button"
-                            className={searchExpanding ? "@min-[1100px]/orders:hidden" : "@min-[1010px]/orders:hidden"}
+                            className={searchOpen ? "@min-[700px]/orders:hidden" : "@min-[1080px]/orders:hidden"}
                             variant="secondary"
                             iconOnly
                             aria-label={orderFilter === "all" ? "Filtrar pedidos" : `Filtrar pedidos: ${activeFilterLabel}`}
@@ -488,11 +523,12 @@ export default function PainelPedidosAtivosPage() {
                     )}
                 </>}>
                 {!ordersLoading && ordersLoadStatus === "loaded" && (
-                    <CollapsibleContent id="mobile-order-filters" expanded={mobileFiltersOpen} className={searchExpanding ? "@min-[1100px]/orders:hidden" : "@min-[1010px]/orders:hidden"}>
+                    <CollapsibleContent id="mobile-order-filters" expanded={mobileFiltersOpen} className="@min-[1080px]/orders:hidden">
                         <div className="space-y-2 pb-5">
-                            <div className="sm:hidden">{searchField(true)}</div>
+                            <div className="@min-[700px]/orders:hidden">{searchField(true)}</div>
                             <Dropdown
                                 aria-label="Situação dos pedidos"
+                                disabled={Boolean(search.trim())}
                                 value={orderFilter}
                                 options={filterOptions}
                                 onChange={event => setOrderFilter(event.target.value as OrderFilter)}
@@ -540,25 +576,10 @@ export default function PainelPedidosAtivosPage() {
                 <div className="panel-empty text-center flex flex-col items-center bg-white">
                     <PanelIcon icon={Inbox} iconSize={24} className="panel-empty-icon" aria-hidden="true" />
                     <h3 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">{searchTerm ? "Nenhum pedido encontrado" : "Nenhum pedido nesta situação"}</h3>
-                    <Button className="mt-4" variant="secondary" onClick={() => { setOrderFilter("all"); setSearch(""); }}>Ver todos os pedidos</Button>
+                    <Button className="mt-4" variant="secondary" onClick={() => { setOrderFilter("all"); setSearch(""); setSearchTerm(""); }}>Ver todos os pedidos</Button>
                 </div>
             ) : (
-                <ScrollLoading key={`${restaurantId}-${orderFilter}-${searchTerm}`} total={filteredOrders.length} batchSize={30}>{limit => (
-                <div className="panel-orders">
-                    {filteredOrders.slice(0, limit).map((order) => (
-                        <OrderCard
-                            key={order.id}
-                            order={order}
-                            onStatusChange={() => { modalCache?.invalidateOrders(); return fetchOrders(restaurantId); }}
-                            onViewOrder={handleViewOrder}
-                            onViewConversation={conversationPlus === true ? setConversationOrderId : undefined}
-                            onViewProfile={setProfileOrder}
-                            mobilePrintAction={mobilePrint?.enabled && <MobilePrintButton iconOnly restaurantId={restaurantId} orderId={order.id} settings={mobilePrint} />}
-                            onCourierError={showCourierError}
-                        />
-                    ))}
-                </div>
-                )}</ScrollLoading>
+                orderGrid
             )}
 
             {/* Modal de Compartilhamento */}
