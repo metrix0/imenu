@@ -215,6 +215,44 @@ export async function recordAiRequestFailure(feature: string, detail: string, st
     }
 }
 
+const MENU_SCAN_RATE_INCIDENT = "menu-scan:success-rate";
+
+// The integration-health timer runs at minutes 02, 17, 32 and 47.
+// Sample only its first invocation of the hour, with no additional cron.
+export async function checkMenuScanSuccessRate(now = new Date()): Promise<void> {
+    if (now.getUTCMinutes() >= 15 || !isProductionAlertRuntime()) return;
+    const { rows } = await query<{ total: number; successful: number }>(
+        `SELECT count(*)::int AS total,
+                count(*) FILTER (WHERE outcome = 'success')::int AS successful
+         FROM public.menu_scan_events
+         WHERE created_at >= now() - interval '3 hours'
+           AND (analysis_finished_at IS NOT NULL OR (attempt_id IS NULL AND elapsed_ms > 0))
+           AND reused_from_attempt_id IS NULL
+           AND outcome IN ('success', 'failed', 'empty')
+           AND coalesce(error_code, '') NOT IN ('invalid_files', 'invalid_link_input', 'scan_result_unavailable')`
+    );
+    const total = Number(rows[0]?.total ?? 0);
+    const successful = Number(rows[0]?.successful ?? 0);
+    // Small samples neither trigger a new alarm nor imply recovery.
+    if (total < 5) return;
+    if (successful * 10 >= total * 7) {
+        await resolveDevIncident(MENU_SCAN_RATE_INCIDENT);
+        return;
+    }
+    const previous = await query<{ fingerprint: string | null }>(
+        "SELECT fingerprint FROM public.dev_alerts WHERE incident_key=$1 AND resolved_at IS NULL LIMIT 1",
+        [MENU_SCAN_RATE_INCIDENT],
+    );
+    await recordDevAlert({
+        source: "menu-scan",
+        title: "ALARM TRIGGER - Baixa taxa de sucesso do scanner",
+        message: `Últimas 3 horas: ${successful}/${total} scans bem-sucedidos (${(100 * successful / total).toFixed(1)}%). Limite: 70%. Consulte /dev/health.`,
+        severity: "critical", trigger: "alarm", operation: "Importação de cardápio",
+        incidentKey: MENU_SCAN_RATE_INCIDENT,
+        deliveryKey: previous.rows[0]?.fingerprint ?? `${MENU_SCAN_RATE_INCIDENT}:${now.toISOString().slice(0, 13)}`,
+    });
+}
+
 export type AiFunctionalFailure = { feature: string; label: string; lastHour: number; lastDay: number };
 
 async function syncAiFunctionalIncidents(failures: AiFunctionalFailure[]): Promise<void> {
