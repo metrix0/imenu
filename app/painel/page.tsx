@@ -532,14 +532,28 @@ export default function PainelPedidosAtivosPage() {
                         <span className="@min-[900px]/orders:hidden">Pedido</span>
                     </Button>
                     {hasMesasAccess && (
-                        <Button
-                            onClick={() => setIsTablesModalOpen(true)}
-                            variant="secondary"
-                            className="shrink-0"
-                            leftIcon={<PanelIcon icon={LucideArmchair} />}
-                        >
-                            Mesas
-                        </Button>
+                        <>
+                            <div className={`shrink-0 ${!ordersLoading && ordersLoadStatus === "loaded" ? "@max-[299px]/orders:hidden" : ""}`}>
+                                <Button
+                                    onClick={() => setIsTablesModalOpen(true)}
+                                    variant="secondary"
+                                    leftIcon={<PanelIcon icon={LucideArmchair} />}
+                                >
+                                    Mesas
+                                </Button>
+                            </div>
+                            {!ordersLoading && ordersLoadStatus === "loaded" && (
+                                <div className="hidden shrink-0 @max-[299px]/orders:block">
+                                    <Button
+                                        onClick={() => setIsTablesModalOpen(true)}
+                                        variant="secondary"
+                                        iconOnly
+                                        aria-label="Mesas"
+                                        leftIcon={<PanelIcon icon={LucideArmchair} />}
+                                    />
+                                </div>
+                            )}
+                        </>
                     )}
                     <Button
                         onClick={() => setIsShareModalOpen(true)}
