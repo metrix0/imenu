@@ -713,7 +713,7 @@ export async function POST(request: Request) {
             await query(
                 mode === "human"
                     ? "UPDATE support_conversations SET mode = 'human', followup_state = NULL, human_started_at = NOW(), last_human_reply_at = NULL, updated_at = NOW() WHERE id = $1"
-                    : "UPDATE support_conversations SET mode = 'ai', followup_state = NULL, human_started_at = NULL, last_human_reply_at = NULL, ai_paused_until = NULL, updated_at = NOW() WHERE id = $1",
+                    : "UPDATE support_conversations SET mode = 'ai', followup_state = NULL, human_started_at = NULL, last_human_reply_at = NULL, ai_paused_until = NULL, handoff_prompted_at = NULL, updated_at = NOW() WHERE id = $1",
                 [id]
             );
             return NextResponse.json(await getDashboardData());
