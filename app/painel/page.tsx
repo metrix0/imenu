@@ -15,7 +15,7 @@ import Dropdown from "@/components/ui/Dropdown";
 import Input from "@/components/ui/Input";
 import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2, Filter as LucideFilter, Search } from "lucide-react";
+import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2, Filter as LucideFilter, Search, X as LucideX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { hasOwnerPushSubscription } from "@/lib/push/client";
 
@@ -113,6 +113,24 @@ export default function PainelPedidosAtivosPage() {
     const [orders, setOrders] = useState<OrderData[]>([]);
     const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
     const [search, setSearch] = useState("");
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [searchClosing, setSearchClosing] = useState(false);
+    const searchInputRef = useRef<HTMLInputElement>(null);
+    const searchToggleRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (searchOpen) searchInputRef.current?.focus({ preventScroll: true });
+    }, [searchOpen]);
+    useEffect(() => {
+        if (!searchClosing) return;
+        const timer = window.setTimeout(() => setSearchClosing(false), 300);
+        return () => window.clearTimeout(timer);
+    }, [searchClosing]);
+    const closeSearch = () => {
+        setSearch("");
+        setSearchClosing(true);
+        setSearchOpen(false);
+        searchToggleRef.current?.querySelector("button")?.focus({ preventScroll: true });
+    };
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [ordersLoadStatus, setOrdersLoadStatus] = useState<"pending" | "loaded" | "failed">("pending");
     const [courierError, setCourierError] = useState<{ id: number; message: string } | null>(null);
@@ -322,16 +340,20 @@ export default function PainelPedidosAtivosPage() {
     });
     const activeFilterLabel = filterOptions.find(option => option.value === orderFilter)!.label;
     const searchTerm = normalizeOrderSearch(search);
+    const searchExpanding = searchOpen || searchClosing;
     const filteredOrders = orders.filter(order => matchesOrderFilter(order, orderFilter) && matchesOrderSearch(order, searchTerm));
     const searchField = (mobile = false) => (
         <Input
-            aria-label="Buscar pedido"
-            placeholder="Nome, telefone, mesa ou nº"
-            icon={<PanelIcon icon={Search} />}
+            ref={mobile ? undefined : searchInputRef}
+            aria-label="Buscar pedido por nome, telefone, mesa ou número"
+            placeholder={mobile ? "Nome, telefone, mesa ou nº" : "Buscar pedido"}
+            title="Nome, telefone, mesa ou número do pedido"
+            icon={mobile ? <PanelIcon icon={Search} /> : undefined}
             type="search"
             value={search}
             onChange={event => setSearch(event.target.value)}
-            className={mobile ? "" : "!min-h-10 !py-[9px]"}
+            onKeyDown={mobile ? undefined : event => { if (event.key === "Escape") { event.preventDefault(); closeSearch(); } }}
+            className={mobile ? "" : "!h-10 !min-h-10 !py-[9px] !pr-9 [&::-webkit-search-cancel-button]:hidden"}
         />
     );
 
@@ -342,78 +364,77 @@ export default function PainelPedidosAtivosPage() {
             {/* Header */}
             <PageHeader
                 title="Pedidos Ativos"
-                rowClassName="panel-page-heading flex flex-wrap justify-between items-center gap-4 mb-4"
-                className="mb-6"
-                titleContainerClassName="min-w-0"
-                actionsClassName="hidden sm:flex shrink-0 max-w-full items-center"
+                rowClassName="panel-page-heading flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-4"
+                className="@container/orders"
+                titleContainerClassName="min-w-0 shrink-0"
+                actionsClassName="panel-page-actions flex w-full max-w-full flex-wrap items-center gap-2 @min-[1010px]/orders:!gap-1.5 @min-[1240px]/orders:!gap-2 @min-[700px]/orders:ml-auto @min-[700px]/orders:w-auto @min-[700px]/orders:justify-end"
                 actions={<>
                     <div
-                        className={`hidden sm:block shrink-0 ${
-                            soundEnabled ? "pointer-events-none" : ""
-                        }`}
+                        className={`hidden shrink-0 overflow-hidden sm:block transition-[max-width,opacity] duration-300 motion-reduce:transition-none ${soundEnabled ? "max-w-0 opacity-0 delay-[900ms] pointer-events-none" : "max-w-[320px] opacity-100"}`}
+                        aria-hidden={soundEnabled}
                     >
-                        <div
-                            className={`delay-600 duration-300 ${
-                                soundEnabled
-                                    ? "opacity-0 -translate-y-2"
-                                    : "opacity-100 translate-y-0"
-                            }`}
+                        <button
+                            type="button"
+                            className={`inline-flex h-10 items-center justify-start overflow-hidden cursor-pointer rounded-2xl panel-radius-card transition-[width,background-color,color] duration-300 ease-in-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${soundEnabled ? "bg-green/10 text-green-800" : "bg-warning-bg text-warning"}`}
+                            style={{ width: soundPromptWidth }}
+                            onClick={() => void enableSound()}
+                            disabled={soundEnabled}
+                            aria-label="Ativar o som dos pedidos"
+                            title={soundEnabled ? "Som ativado!" : "Clique para ativar o som dos pedidos."}
                         >
-                            <div
-                                className={`
-                                    inline-flex h-10 w-fit items-center justify-start overflow-hidden cursor-pointer rounded-2xl panel-radius-card
-                                    transition-[width,background-color,color] duration-300 ease-in-out motion-reduce:transition-none
-                                    ${
-                                        soundEnabled
-                                            ? "bg-green/10 text-green-800"
-                                            : "bg-warning-bg text-warning"
-                                    }
-                                `}
-                                style={{ width: soundPromptWidth }}
-                                onClick={() => void enableSound()}
-                            >
-                                <span ref={soundPromptContentRef} className="inline-flex w-max shrink-0 items-center whitespace-nowrap px-3 font-normal">
-                                    {soundEnabled ? (
-                                        <>
-                                            <PanelIcon icon={LucideBell} className="mr-2" />
-                                            Som ativado!
-                                        </>
-                                    ) : (
-                                        <>
-                                            <PanelIcon icon={LucideBellOff} className="mr-2" />
-                                            <span>Clique para Ativar o som dos pedidos.</span>
-                                        </>
-                                    )}
+                            <span ref={soundPromptContentRef} className="inline-flex min-w-10 w-max shrink-0 items-center justify-center whitespace-nowrap px-3 font-normal">
+                                <PanelIcon icon={soundEnabled ? LucideBell : LucideBellOff} />
+                                <span className={`ml-2 hidden ${searchExpanding ? "" : "@min-[1340px]/orders:inline"}`}>
+                                    {soundEnabled ? "Som ativado!" : "Clique para Ativar o som dos pedidos."}
                                 </span>
-                            </div>
-                        </div>
+                            </span>
+                        </button>
                     </div>
-
-                </>}>
-                <div className="panel-page-actions flex w-full flex-wrap items-center justify-between gap-2">
                     {!ordersLoading && ordersLoadStatus === "loaded" && (
-                        <div role="group" aria-label="Filtrar por situação" className="hidden lg:flex flex-wrap items-center gap-1.5">
-                            {filterOptions.map(({ value, name, label, badge, count }) => (
-                                <Button
-                                    key={value}
-                                    type="button"
-                                    variant="secondary"
-                                    aria-label={label}
-                                    aria-pressed={orderFilter === value}
-                                    onClick={() => setOrderFilter(value)}
-                                    className={`!rounded-full !px-2.5 gap-1.5 whitespace-nowrap ${orderFilter === value ? "!border-[var(--im-menu-link,#d93d00)] !bg-[var(--im-menu-accent-soft,#fff1ea)] !text-[var(--im-menu-link,#c43700)]" : ""}`}
+                        <>
+                            <div
+                                ref={searchToggleRef}
+                                className={`relative hidden h-10 shrink-0 transition-[width] duration-300 ease-in-out motion-reduce:transition-none sm:block ${searchOpen ? "w-[140px] @min-[1240px]/orders:w-[220px] @min-[1340px]/orders:w-[260px]" : "w-10"}`}
+                            >
+                                <div
+                                    id="desktop-order-search"
+                                    aria-hidden={!searchOpen}
+                                    inert={!searchOpen}
+                                    className={`absolute inset-0 overflow-hidden transition-opacity duration-200 motion-reduce:transition-none ${searchOpen ? "opacity-100" : "opacity-0"}`}
                                 >
-                                    {name}
-                                    <Badge variant={badge} className="!min-w-5 !h-5 !px-1.5 justify-center tabular-nums">{count}</Badge>
-                                </Button>
-                            ))}
-                        </div>
-                    )}
-                    <div className="flex max-w-full flex-wrap items-center gap-2 lg:ml-auto sm:gap-3">
-                        {!ordersLoading && ordersLoadStatus === "loaded" && (
+                                    {searchField()}
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant={searchTerm && !searchOpen ? "primary" : "secondary"}
+                                    iconOnly={!searchOpen}
+                                    className={`absolute ${searchOpen ? "right-1 top-1 !h-8 !min-h-8 !w-8 !px-0 !py-0 !border-transparent !bg-transparent hover:!bg-gray-50" : "right-0 top-0"}`}
+                                    aria-label={searchOpen ? "Fechar busca" : "Buscar pedidos"}
+                                    aria-expanded={searchOpen}
+                                    aria-controls="desktop-order-search"
+                                    onClick={() => { if (searchOpen) closeSearch(); else { setSearchClosing(false); setSearchOpen(true); } }}
+                                    leftIcon={<PanelIcon icon={searchOpen ? LucideX : Search} />}
+                                />
+                            </div>
+                            <div role="group" aria-label="Filtrar por situação" className={`hidden shrink-0 items-center gap-1 ${searchExpanding ? "@min-[1100px]/orders:flex" : "@min-[1010px]/orders:flex"}`}>
+                                {filterOptions.map(({ value, name, label, badge, count }) => (
+                                    <Button
+                                        key={value}
+                                        type="button"
+                                        variant="secondary"
+                                        aria-label={label}
+                                        aria-pressed={orderFilter === value}
+                                        onClick={() => setOrderFilter(value)}
+                                        className={`!rounded-full !px-1.5 gap-1 whitespace-nowrap @min-[1240px]/orders:!px-2.5 @min-[1240px]/orders:gap-1.5 ${orderFilter === value ? "!border-[var(--im-menu-link,#d93d00)] !bg-[var(--im-menu-accent-soft,#fff1ea)] !text-[var(--im-menu-link,#c43700)]" : ""}`}
+                                    >
+                                        {name}
+                                        <Badge variant={badge} className="!min-w-5 !h-5 !px-1 @min-[1240px]/orders:!px-1.5 justify-center tabular-nums">{count}</Badge>
+                                    </Button>
+                                ))}
+                            </div>
                             <Button
                                 type="button"
-                                className="lg:hidden"
+                                className={searchExpanding ? "@min-[1100px]/orders:hidden" : "@min-[1010px]/orders:hidden"}
                                 variant={orderFilter === "all" && !searchTerm && !mobileFiltersOpen ? "secondary" : "primary"}
                                 iconOnly
                                 aria-label={orderFilter === "all" ? "Filtrar pedidos" : `Filtrar pedidos: ${activeFilterLabel}`}
@@ -422,68 +443,62 @@ export default function PainelPedidosAtivosPage() {
                                 onClick={() => setMobileFiltersOpen(open => !open)}
                                 leftIcon={<PanelIcon icon={LucideFilter} />}
                             />
-                        )}
-                        {!ordersLoading && ordersLoadStatus === "loaded" && (
-                            <div className="hidden w-[270px] min-w-0 lg:block">{searchField()}</div>
-                        )}
+                        </>
+                    )}
+                    <Button
+                        onClick={() => orderModalRef.current?.open()}
+                        className="shrink-0 whitespace-nowrap"
+                        variant="primary"
+                        leftIcon={<PanelIcon icon={LucidePlus} />}
+                    >
+                        <span className="hidden @min-[900px]/orders:inline">Adicionar Pedido</span>
+                        <span className="@min-[900px]/orders:hidden">Pedido</span>
+                    </Button>
+                    {hasMesasAccess && (
                         <Button
-                            onClick={() => orderModalRef.current?.open()}
-                            className=""
-                            variant="primary"
-                         leftIcon={<PanelIcon icon={LucidePlus} />}>
-
-                            <span className="hidden sm:inline">Adicionar Pedido</span>
-                            <span className="sm:hidden">Pedido</span>
-                        </Button>
-
-                        {hasMesasAccess && (
-                            <Button
-                                onClick={() => setIsTablesModalOpen(true)}
-                                variant="secondary"
-                             leftIcon={<PanelIcon icon={LucideArmchair} />}>
-
-                                Mesas
-                            </Button>
-                        )}
-
-                        <Button
-                            onClick={() => setIsShareModalOpen(true)}
-                            aria-label="Compartilhar cardápio"
-                            iconOnly
+                            onClick={() => setIsTablesModalOpen(true)}
                             variant="secondary"
-                         leftIcon={<PanelIcon icon={LucideShare2} />}>
-
+                            className="shrink-0"
+                            leftIcon={<PanelIcon icon={LucideArmchair} />}
+                        >
+                            Mesas
                         </Button>
-
-                        {pushEnabled === false && (
-                            <div className="sm:hidden shrink-0 ml-1">
-                                <button
-                                    type="button"
-                                    className="flex h-11 w-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand text-gray-500 panel-text-secondary cursor-pointer"
-                                    onClick={() => router.push("/painel/aplicativo")}
-                                    aria-label="Notificações de pedidos desativadas. Configurar"
-                                    title="Configurar notificações de pedidos"
-                                >
-                                    <PanelIcon icon={LucideBellOff} iconSize={16} />
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
+                    )}
+                    <Button
+                        onClick={() => setIsShareModalOpen(true)}
+                        aria-label="Compartilhar cardápio"
+                        iconOnly
+                        variant="secondary"
+                        leftIcon={<PanelIcon icon={LucideShare2} />}
+                    />
+                    {pushEnabled === false && (
+                        <div className="sm:hidden shrink-0 ml-1">
+                            <button
+                                type="button"
+                                className="flex h-11 w-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand text-gray-500 panel-text-secondary cursor-pointer"
+                                onClick={() => router.push("/painel/aplicativo")}
+                                aria-label="Notificações de pedidos desativadas. Configurar"
+                                title="Configurar notificações de pedidos"
+                            >
+                                <PanelIcon icon={LucideBellOff} iconSize={16} />
+                            </button>
+                        </div>
+                    )}
+                </>}>
+                {!ordersLoading && ordersLoadStatus === "loaded" && (
+                    <CollapsibleContent id="mobile-order-filters" expanded={mobileFiltersOpen} className={searchExpanding ? "@min-[1100px]/orders:hidden" : "@min-[1010px]/orders:hidden"}>
+                        <div className="space-y-2 pb-5">
+                            <div className="sm:hidden">{searchField(true)}</div>
+                            <Dropdown
+                                aria-label="Situação dos pedidos"
+                                value={orderFilter}
+                                options={filterOptions}
+                                onChange={event => setOrderFilter(event.target.value as OrderFilter)}
+                            />
+                        </div>
+                    </CollapsibleContent>
+                )}
             </PageHeader>
-            {!ordersLoading && ordersLoadStatus === "loaded" && (
-                <CollapsibleContent id="mobile-order-filters" expanded={mobileFiltersOpen} className="lg:hidden">
-                    <div className="space-y-2 pb-5">
-                        {searchField(true)}
-                        <Dropdown
-                            aria-label="Situação dos pedidos"
-                            value={orderFilter}
-                            options={filterOptions}
-                            onChange={event => setOrderFilter(event.target.value as OrderFilter)}
-                        />
-                    </div>
-                </CollapsibleContent>
-            )}
             {/* Grid de Pedidos */}
             {ordersLoading ? (
                 <div className="flex flex-1 items-center">
