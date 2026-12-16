@@ -106,12 +106,31 @@ function CashChangeInfo({ text, children }: { text: string; children: React.Reac
     );
 }
 
-function TimeInfo({ text, time, scheduled }: { text: string; time: string; scheduled: boolean }) {
+function elapsedBadgeStyle(minutes: number): React.CSSProperties {
+    const age = Math.min(60, Math.max(0, minutes));
+    const [from, to, progress] = age <= 30
+        ? ["green", "yellow", age / 30] as const
+        : age <= 45
+            ? ["yellow", "orange", (age - 30) / 15] as const
+            : ["orange", "red", (age - 45) / 15] as const;
+    const mix = (shade: number, endShade = shade) =>
+        `color-mix(in oklab, var(--color-${from}-${shade}) ${(1 - progress) * 100}%, var(--color-${to}-${endShade}))`;
+
+    return {
+        backgroundColor: mix(50),
+        "--tw-ring-color": mix(200),
+        "--elapsed-badge-text": mix(from === "orange" ? 800 : 700, to === "orange" ? 800 : 700),
+    } as React.CSSProperties;
+}
+
+function TimeInfo({ text, time, scheduled, elapsedMinutes }: { text: string; time: string; scheduled: boolean; elapsedMinutes?: number }) {
+    const hasAge = !scheduled && elapsedMinutes !== undefined && Number.isFinite(elapsedMinutes);
     const badge = (
         <OrderBadge
             kind={scheduled ? "scheduled" : "elapsed"}
             tabIndex={text ? 0 : undefined}
-            className={text ? "cursor-help" : undefined}
+            className={`${text ? "cursor-help" : ""} ${hasAge ? "[&&]:text-[color:var(--elapsed-badge-text)]!" : ""}`}
+            style={hasAge ? elapsedBadgeStyle(elapsedMinutes) : undefined}
         >
             {time}
         </OrderBadge>
@@ -175,16 +194,8 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, onViewCo
     }, []);
 
     // Cálculo de tempo decorrido
-    const getElapsedTime = () => {
-        const start = new Date(order.created_at).getTime();
-        const diffMins = Math.max(
-            0,
-            Math.floor((currentTime - start) / 60000)
-        );
-
-        if (diffMins < 60) return `${diffMins} min`;
-        return `${Math.floor(diffMins / 60)}h`;
-    };
+    const elapsedMinutes = Math.max(0, Math.floor((currentTime - new Date(order.created_at).getTime()) / 60000));
+    const elapsedTime = elapsedMinutes < 60 ? `${elapsedMinutes} min` : `${Math.floor(elapsedMinutes / 60)}h`;
 
     // Formatação de Moeda
     const fmtMoney = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -453,8 +464,9 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, onViewCo
                     ) : (
                         <TimeInfo
                             text={deliveryEtaTooltip}
-                            time={getElapsedTime()}
+                            time={elapsedTime}
                             scheduled={false}
+                            elapsedMinutes={order.status !== "done" && order.status !== "canceled" ? elapsedMinutes : undefined}
                         />
                     )}
                 </div>
