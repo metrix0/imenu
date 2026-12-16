@@ -233,7 +233,7 @@ export default function MarketingPage() {
                     );
                     return !row.demo && phone && id && plus === true ? (
                       <button type="button" aria-label={`Abrir perfil de ${name}`}
-                        className="flex w-full min-w-0 cursor-pointer items-center gap-3 text-left hover:brightness-75 focus-visible:outline-2 focus-visible:outline-brand"
+                        className="flex w-full min-w-0 cursor-pointer items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-brand"
                         onClick={() => { setProfile({ restaurantId: id, phone, name }); setProfileOpen(true); }}>
                         {cell}
                       </button>
