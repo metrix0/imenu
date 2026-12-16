@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { openAiFeatureKey } from "@/lib/api/openAiFeatureKeys";
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
@@ -87,6 +88,8 @@ type ScanRequest = {
     menuUrl?: string;
     attemptId?: string;
     extractRestaurantName?: boolean;
+    deferMenuPhotos?: boolean;
+    photoJob?: string;
 };
 
 type ParsedMenu = {
@@ -105,6 +108,110 @@ type ParsedMenu = {
     }>;
     categories: Array<{ name: string }>;
 };
+
+type DeferredPhotoItem = { index: number; name: string; menu_photo_box: MenuPhotoBox };
+type DeferredPhotoPlan = {
+    ownerId: string;
+    restaurantId: string;
+    expiresAt: number;
+    urls: string[];
+    items: DeferredPhotoItem[];
+};
+type DeferredPhotoJob = { token: string; indices: number[] };
+
+// A short-lived, purpose-bound signature keeps the AI's crop plan authoritative
+// across requests and cached scan retries. No new runtime secret is required.
+function photoPlanSignature(payload: string) {
+    const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    return secret ? createHmac("sha256", secret).update("scan-menu-photo-plan-v1:").update(payload).digest("base64url") : null;
+}
+
+function createDeferredPhotoJob(parsed: ParsedMenu, restaurantId: string, ownerId: string, urls: string[]): DeferredPhotoJob | null {
+    const standalone = new Set(parsed.items.flatMap(item => {
+        const index = item.product_photo_source_index;
+        return index !== null && urls[index - 1] ? [urls[index - 1]] : [];
+    }));
+    const items = parsed.items.flatMap((item, index) => {
+        const box = item.menu_photo_box;
+        if (!box || item.image_path || item.product_photo_source_index !== null ||
+            !urls[box[0] - 1] || standalone.has(urls[box[0] - 1])) return [];
+        return [{ index, name: item.name, menu_photo_box: box }];
+    });
+    if (!items.length || items.length > 1000) return null;
+    const plan: DeferredPhotoPlan = { ownerId, restaurantId, urls, items, expiresAt: Date.now() + 30 * 60_000 };
+    const payload = Buffer.from(JSON.stringify(plan)).toString("base64url");
+    const signature = photoPlanSignature(payload);
+    if (!signature || payload.length > 200_000) return null;
+    return { token: payload + "." + signature, indices: items.map(item => item.index) };
+}
+
+function readDeferredPhotoPlan(token: unknown): DeferredPhotoPlan | null {
+    if (typeof token !== "string" || token.length > 200_100) return null;
+    const [payload, signature, extra] = token.split(".");
+    if (!payload || !signature || extra !== undefined) return null;
+    const expected = photoPlanSignature(payload);
+    if (!expected || signature.length !== expected.length) return null;
+    const supplied = Buffer.from(signature);
+    const correct = Buffer.from(expected);
+    if (supplied.length !== correct.length || !timingSafeEqual(supplied, correct)) return null;
+    try {
+        const plan = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as DeferredPhotoPlan;
+        return plan.expiresAt > Date.now() ? plan : null;
+    } catch {
+        return null;
+    }
+}
+
+async function processDeferredPhotoJob(request: Request, restaurantId: string, token: unknown) {
+    const { user } = await requireRestaurantOwner(request, restaurantId);
+    const plan = readDeferredPhotoPlan(token);
+    if (!plan || plan.restaurantId !== restaurantId || plan.ownerId !== user?.id) {
+        return NextResponse.json({ error: "Preparação de imagens indisponível." }, { status: 403 });
+    }
+    const paths = menuScanFilePaths(plan.urls);
+    if (paths.length !== plan.urls.length || plan.urls.some(url => /[?#]/.test(url)) ||
+        !await menuScanFileMetadata(user.id, paths, undefined)) {
+        return NextResponse.json({ error: "Arquivos de origem indisponíveis." }, { status: 403 });
+    }
+
+    const startedAt = performance.now();
+    const encoder = new TextEncoder();
+    const cancellation = new AbortController();
+    const signal = AbortSignal.any([request.signal, cancellation.signal]);
+    const items = plan.items.map(item => ({
+        ...item, image_path: null as string | null, product_photo_source_index: null,
+    }));
+    const indexByItem = new Map<object, number>(items.map(item => [item, item.index]));
+    const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+            const emit = (event: object) => {
+                if (signal.aborted) return;
+                try { controller.enqueue(encoder.encode(JSON.stringify(event) + "\n")); }
+                catch { cancellation.abort(); }
+            };
+            void (async () => {
+                try {
+                    await importScannedMenuPhotos(restaurantId, items, plan.urls,
+                        (url, loadSignal) => fetchSourceFile(url, "error", loadSignal), {
+                            signal,
+                            onPhoto(item, path) {
+                                emit({ index: indexByItem.get(item), image_path: path });
+                            },
+                        });
+                } catch {
+                    console.warn("[SCAN_MENU] Não foi possível preparar as fotos recortadas do cardápio.");
+                } finally {
+                    emit({ done: true, elapsedMs: Math.round(performance.now() - startedAt) });
+                    try { controller.close(); } catch { /* Client disconnected. */ }
+                }
+            })();
+        },
+        cancel() { cancellation.abort(); },
+    });
+    return new Response(stream, {
+        headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" },
+    });
+}
 
 type GeminiFile = {
     name: string;
@@ -163,10 +270,11 @@ const PRODUCT_PHOTO_INSTRUCTIONS = [
     "Para esse item, informe product_photo_source_index com o número do arquivo indicado imediatamente antes da imagem ou PDF (a partir de 1). Use nome descritivo em português, infira a categoria, use null para descrição e preço, is_pizza_flavor=false e arrays de pizza vazios.",
     "Use product_photo_source_index=null para produtos extraídos de links ou cardápios, inclusive cardápios com apenas um produto anunciado. Não trate imagens decorativas ou fotos com vários produtos como fotos avulsas de um único produto.",
     "Extraia normalmente todos os produtos dos demais arquivos de cardápio, mesmo quando houver fotos avulsas na mesma solicitação.",
+    "A prioridade da análise é extrair TODOS os itens e preços visíveis, inclusive produtos sem foto, complementos, adicionais e frutas com preços. Nunca omita um item por não ter foto. Só depois associe imagens aos itens.",
     "IMPORTANTE — também extraia as imagens dos produtos do cardápio: examine visualmente cada página, identifique as fotos ou ilustrações de alimentos e associe-as aos itens pelo título e pela posição no layout.",
     "É OBRIGATÓRIO preencher menu_photo_box para cada item com imagem visível associada. Isso inclui fotografias, renderizações e ilustrações em cartões, banners e montagens, mesmo com fundo ou pequenas sobreposições de texto. Estime visualmente o retângulo da imagem; não exija precisão de pixel. Não deixe o campo null apenas porque a imagem faz parte de um cardápio.",
-    "Formato menu_photo_box=[arquivo,página,x1,y1,x2,y2]. Arquivo e página começam em 1 (imagem= página 1). Use PORCENTAGENS inteiras de 0 a 100 da página inteira, nunca pixels. x1 e x2 são percentuais da largura, y1 e y2 da altura. O topo da página é y=0, o centro é y=50, a base é y=100. Exemplo: [1,1,5,10,35,40] cobre de 5% a 35% da largura e de 10% a 40% da altura. x2 e y2 são posições finais, não tamanhos. Delimite o alimento, evitando preços, nomes, logotipos e outras imagens tanto quanto possível. Se a mesma imagem representa variantes do mesmo produto, use exatamente o mesmo retângulo para elas e preserve o nome base seguido de espaço, travessão e variante.",
-    "Quando houver uma grade auxiliar numerada, siga os números dos eixos x/y da grade; ela delimita a página original, não faz parte do cardápio e deve ser ignorada na extração de texto e na classificação de fotos avulsas.",
+    "Formato menu_photo_box=[arquivo,página,x1,y1,x2,y2]. Arquivo e página começam em 1 (imagem= página 1). Use PORCENTAGENS inteiras de 0 a 100 da página ou imagem inteira enviada ao modelo, nunca pixels. x1 e x2 são percentuais da largura, y1 e y2 da altura. O topo da página é y=0, o centro é y=50, a base é y=100. Exemplo: [1,1,5,10,35,40] cobre de 5% a 35% da largura e de 10% a 40% da altura. x2 e y2 são posições finais, não tamanhos. Prioridade: 1) NÃO corte nenhuma parte do alimento, recipiente ou conjunto que o cliente receberá; inclua pequena folga ao redor. 2) Se a fotografia tiver moldura retangular própria, use exatamente seus limites (não o cartão inteiro com descrição e preço). 3) Só então evite nomes, números, preços e imagens vizinhas. Um pouco de fundo ou texto é aceitável se necessário para preservar o produto inteiro. Para combos inclua todos os componentes visíveis. Verifique os quatro extremos do alimento na grade antes de estimar cada coordenada. Se a mesma imagem representa variantes do mesmo produto, use exatamente o mesmo retângulo para elas e preserve o nome base seguido de espaço, travessão e variante.",
+    "Quando houver grade auxiliar numerada, as coordenadas são relativas à imagem enviada inteira, INCLUINDO a margem escura externa da grade. Use a escala x0 a x100 e y0 a y100 de toda a imagem, e leia os rótulos próximos ao alimento. Interpole entre linhas. A foto pode estar acima ou ao lado de seu nome; não use as coordenadas do texto. Antes de devolver cada caixa, confira se seu centro contém o alimento correto (não apenas texto) e se os quatro extremos não cortam o alimento. A moldura do cartão de oferta com preço não é a moldura da fotografia. Ignore os rótulos da grade ao extrair produtos, preços e descrições.",
     "Use menu_photo_box=null somente quando não houver uma imagem identificável do item, a associação for realmente ambígua, ou para links e fotos avulsas. Antes de responder, revise as imagens de todos os itens e confirme que cada produto claramente ilustrado tem suas coordenadas. Não invente imagens.",
 ].join("\n- ");
 
@@ -831,31 +939,59 @@ async function readMenuPhotoJpeg(url: string, maxJpegBytes: number, signal: Abor
 }
 
 // The guide is sent only to vision, never stored in the cropped product photo.
-async function guideMenuPhotoCoordinates(jpeg: Buffer): Promise<Buffer> {
+type MenuGuideGeometry = { width: number; height: number; margin: number };
+
+// Convert the model's normalized coordinates over the actual guided image
+// to the original unmodified image before giving the crop to the backend.
+function originalMenuPhotoBox(box: MenuPhotoBox, geometry: MenuGuideGeometry): MenuPhotoBox | null {
+    const { width, height, margin } = geometry;
+    const convert = (n: number, side: number) => Math.max(0, Math.min(1000,
+        Math.round((n * (side + 2 * margin) - margin * 1000) / side)));
+    const [file, page, x1, y1, x2, y2] = box;
+    const left = convert(x1, width), top = convert(y1, height);
+    const right = convert(x2, width), bottom = convert(y2, height);
+    return right > left && bottom > top ? [file, page, left, top, right, bottom] : null;
+}
+
+async function guideMenuPhotoCoordinates(jpeg: Buffer): Promise<{ image: Buffer; geometry?: MenuGuideGeometry }> {
     try {
         const image = sharp(jpeg, { limitInputPixels: 40_000_000 });
         const { width, height } = await image.metadata();
-        if (!width || !height) return jpeg;
-        const margin = Math.max(28, Math.round(Math.max(width, height) * 0.035));
+        if (!width || !height) return { image: jpeg };
+        const font = Math.max(13, Math.round(Math.min(width, height) * .017));
+        const margin = font * 3;
         const w = width + 2 * margin, h = height + 2 * margin;
-        const font = Math.round(margin * 0.55);
         const grid: string[] = [];
-        for (let n = 0; n <= 100; n += 10) {
-            const x = margin + width * n / 100, y = margin + height * n / 100;
-            grid.push(`<path d="M${x} ${margin} V${h-margin} M${margin} ${y} H${w-margin}" stroke="#40eaff" stroke-width="1.5" stroke-opacity=".55" stroke-dasharray="5 5"/>`);
-            grid.push(`<text x="${x}" y="${margin*.65}" text-anchor="middle">x${n}</text><text x="${x}" y="${h-margin*.3}" text-anchor="middle">x${n}</text>`);
-            grid.push(`<text x="${margin*.9}" y="${y+font*.35}" text-anchor="end">y${n}</text><text x="${w-margin*.9}" y="${y+font*.35}">y${n}</text>`);
+        const label = (x: number, y: number, text: string, anchor = "middle") =>
+            `<text x="${x}" y="${y}" text-anchor="${anchor}" stroke="#101820" stroke-width="3" stroke-linejoin="round" paint-order="stroke" fill="#ffffff">${text}</text>`;
+        // The labels use the entire supplied image as their coordinate system.
+        // Keep the guides sparse to avoid masking menu text.
+        for (let n = 10; n < 100; n += 10) {
+            const x = w * n / 100, y = h * n / 100;
+            if (x >= margin && x <= w - margin) {
+                grid.push(`<path d="M${x} ${margin} V${h-margin}" stroke="#40eaff" stroke-width="1.5" stroke-opacity=".65" stroke-dasharray="5 5"/>`);
+                grid.push(label(x, margin - font, "x" + n), label(x, h - margin + font * 1.8, "x" + n));
+            }
+            if (y >= margin && y <= h - margin) {
+                grid.push(`<path d="M${margin} ${y} H${w-margin}" stroke="#40eaff" stroke-width="1.5" stroke-opacity=".65" stroke-dasharray="5 5"/>`);
+                grid.push(label(margin - 5, y + font * .35, "y" + n, "end"), label(w - margin + 5, y + font * .35, "y" + n, "start"));
+            }
         }
-        const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g font-family="sans-serif" font-size="${font}" fill="white">${grid.join("")}</g></svg>`);
-        return await image.extend({ top: margin, bottom: margin, left: margin, right: margin, background: "#17212b" })
-            .composite([{ input: svg }]).jpeg({ quality: 91 }).toBuffer();
+        for (let y = 10; y < 100; y += 10) {
+            grid.push(label(w * .5, h * y / 100 - 3, "x50/y" + y));
+        }
+        const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g font-family="sans-serif" font-size="${font}" font-weight="bold">${grid.join("")}</g></svg>`);
+        const guided = await image.extend({ top: margin, bottom: margin, left: margin, right: margin, background: "#17212b" })
+            .composite([{ input: svg }]).jpeg({ quality: 88 }).toBuffer();
+        return { image: guided, geometry: { width, height, margin } };
     } catch {
-        return jpeg;
+        return { image: jpeg };
     }
 }
 
 async function openAiMenuFiles(urls: string[]) {
     const files: OpenAI.Responses.ResponseInputContent[] = [];
+    const geometries = new Map<number, MenuGuideGeometry>();
     const signal = AbortSignal.timeout(5000);
     // Leave room in the image payload limit for the prompt and JSON schema.
     let remainingBase64Chars = 48_000_000;
@@ -868,14 +1004,16 @@ async function openAiMenuFiles(urls: string[]) {
         const jpeg = await readMenuPhotoJpeg(url, Math.floor(remainingBase64Chars / 4) * 3, signal);
         if (jpeg) {
             const guided = await guideMenuPhotoCoordinates(jpeg);
-            const base64 = (Math.ceil(guided.length / 3) * 4 <= remainingBase64Chars ? guided : jpeg).toString("base64");
+            const fits = Math.ceil(guided.image.length / 3) * 4 <= remainingBase64Chars;
+            const base64 = (fits ? guided.image : jpeg).toString("base64");
+            if (fits && guided.geometry) geometries.set(index + 1, guided.geometry);
             remainingBase64Chars -= base64.length;
             files.push({ type: "input_image", image_url: `data:image/jpeg;base64,${base64}`, detail: "high" });
         } else {
             files.push({ type: "input_file", file_url: url });
         }
     }
-    return files;
+    return { files, geometries };
 }
 
 async function scanWithOpenAI(
@@ -887,9 +1025,10 @@ async function scanWithOpenAI(
 ): Promise<ParsedMenu> {
     const client = new OpenAI({ apiKey, fetch: openAiAlertFetch("Importação de cardápio", "menuScan") });
 
-    const fileContent = pageText
-        ? [{ type: "input_text" as const, text: pageText }]
+    const prepared = pageText
+        ? { files: [{ type: "input_text" as const, text: pageText }], geometries: new Map<number, MenuGuideGeometry>() }
         : await openAiMenuFiles(urls);
+    const fileContent = prepared.files;
 
     const model = process.env.OPENAI_MENU_SCAN_MODEL?.trim() || "gpt-6-luna";
     const useLuna = model === "gpt-6-luna" || /^gpt-6-luna-\d{4}-\d{2}-\d{2}$/.test(model);
@@ -939,6 +1078,7 @@ Regras:
 - Todo item deve pertencer a uma categoria.
 - Quando a categoria não estiver explícita, infira uma categoria coerente.
 - Não inclua markdown, comentários, explicações ou blocos de código.
+- Extraia todos os itens visíveis, sem resumir nem omitir itens sem foto, adicionais ou complementos vendidos com preço.
 - Não invente itens que não estejam visíveis no cardápio.
 - image_path deve ser sempre null.
 - ${PIZZA_SCAN_INSTRUCTIONS}
@@ -972,7 +1112,13 @@ ${extractRestaurantName ? RESTAURANT_NAME_INSTRUCTION : ""}
         throw new Error("A resposta do modelo OpenAI veio vazia.");
     }
 
-    return parseMenuJson(outputText);
+    const parsed = parseMenuJson(outputText);
+    for (const item of parsed.items) {
+        const box = item.menu_photo_box;
+        const geometry = box?.[1] === 1 ? prepared.geometries.get(box[0]) : undefined;
+        if (box && geometry) item.menu_photo_box = originalMenuPhotoBox(box, geometry);
+    }
+    return parsed;
 }
 
 function isGeminiTimeout(error: unknown): boolean {
@@ -1020,7 +1166,7 @@ function shouldUseOpenAIFallback(error: unknown): boolean {
     ].some((fragment) => message.includes(fragment));
 }
 
-function buildResponse(parsed: ParsedMenu, restaurantId: string, extractRestaurantName = false) {
+function buildResponse(parsed: ParsedMenu, restaurantId: string, extractRestaurantName = false, photoJob?: DeferredPhotoJob | null) {
     const categoryNames = new Set(
         parsed.categories.map((category) => category.name)
     );
@@ -1052,6 +1198,7 @@ function buildResponse(parsed: ParsedMenu, restaurantId: string, extractRestaura
     const singleProductPhoto = items.length === 1 && items[0].product_photo;
     return {
         items, categories,
+        ...(photoJob ? { photo_job: photoJob } : {}),
         ...(singleProductPhoto ? { single_product_photo: true as const } : {}),
         ...(extractRestaurantName && parsed.restaurant_name ? { restaurant_name: parsed.restaurant_name } : {}),
     };
@@ -1165,7 +1312,13 @@ export async function POST(req: Request) {
     let diagnostic: MenuScanDiagnostics | undefined;
     let isLinkImport = false;
     try {
-        const { urls, restaurantId, menuUrl, attemptId, extractRestaurantName: requestedRestaurantName } = (await req.json()) as ScanRequest;
+        const { urls, restaurantId, menuUrl, attemptId, extractRestaurantName: requestedRestaurantName,
+            deferMenuPhotos, photoJob } = (await req.json()) as ScanRequest;
+        if (photoJob !== undefined) {
+            if (typeof restaurantId !== "string" || !restaurantId)
+                return NextResponse.json({ error: "Restaurante não identificado." }, { status: 400 });
+            return await processDeferredPhotoJob(req, restaurantId, photoJob);
+        }
 
         if (attemptId !== undefined && (typeof attemptId !== "string" || !scanAttemptIdPattern.test(attemptId))) {
             return NextResponse.json({ error: "Tentativa de scan inválida." }, { status: 400 });
@@ -1245,7 +1398,7 @@ export async function POST(req: Request) {
             urls.every(url => !/[?#]/.test(url))) {
             try {
                 const metadata = await menuScanFileMetadata(user.id, source.files,
-                    JSON.stringify([existingMenuContext ?? "", "menu-photo-box-v3", extractRestaurantName]));
+                    JSON.stringify([existingMenuContext ?? "", "menu-photo-box-v6", extractRestaurantName, ...(deferMenuPhotos === true ? ["deferred-photos-v1"] : [])]));
                 source.totalBytes = metadata?.totalBytes;
                 if (metadata) ownedSourceUrls = urls;
                 if (attemptId) retryFingerprint = metadata?.fingerprint;
@@ -1266,8 +1419,8 @@ export async function POST(req: Request) {
 
                     const finished = await waitForMenuScanResult(restaurantId, prior, req.signal);
                     if (finished?.outcome === "success" && finished.result) {
-                        // The cached result already contains its prepared images. Do not remap
-                        // source indices: retries may include repeated copies of the same file.
+                        // Cached results retain their prepared images or signed original crop plan.
+                        // Do not remap source indices: retries may contain repeated copies.
                         if (extractRestaurantName) await saveScannedRestaurantName(restaurantId, finished.result.restaurant_name);
                         if (diagnostic) diagnostic.outcome = "success";
                         return NextResponse.json(finished.result);
@@ -1341,13 +1494,15 @@ export async function POST(req: Request) {
             });
         }
         await prepareScannedProductPhotos(parsed, restaurantId, isLinkImport ? 0 : urls.length, ownedSourceUrls);
-        if (!isLinkImport && ownedSourceUrls.length && parsed.items.some(item => item.menu_photo_box)) {
+        const deferredPhotoJob = deferMenuPhotos === true && !isLinkImport && ownedSourceUrls.length && user?.id
+            ? createDeferredPhotoJob(parsed, restaurantId, user.id, ownedSourceUrls) : null;
+        if (!deferredPhotoJob && !isLinkImport && ownedSourceUrls.length && parsed.items.some(item => item.menu_photo_box)) {
             await importScannedMenuPhotos(restaurantId, parsed.items, ownedSourceUrls,
                 (url, signal) => fetchSourceFile(url, "error", signal)).catch(() => {
                 console.warn("[SCAN_MENU] Não foi possível preparar as fotos recortadas do cardápio.");
             });
         }
-        const result = buildResponse(parsed, restaurantId, extractRestaurantName);
+        const result = buildResponse(parsed, restaurantId, extractRestaurantName, deferredPhotoJob);
         if (extractRestaurantName) await saveScannedRestaurantName(restaurantId, result.restaurant_name);
         diagnostic.outcome = "success";
         // The interruption event can arrive just after the analysis finishes.

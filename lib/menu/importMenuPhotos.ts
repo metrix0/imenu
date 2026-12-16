@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { menuPhotoPdfParts } from "@/lib/menu/menuPhotoPdf";
 import sharp from "sharp";
 import { MENU_IMAGE_MAX_DIMENSION, menuImageVariantPath } from "@/lib/menu/itemImages";
 import { compressProductImage, productImageVariants } from "@/lib/menu/compressProductImage";
@@ -80,6 +81,35 @@ type CropItem = {
 type CropJob = { items: CropItem[]; box: MenuPhotoBox };
 const MENU_CROP_RENDER_DIMENSION = 3200;
 
+// Uploaded photos are wrapped in a deterministic PDF; use the original JPEG
+// directly instead of rasterizing/upscaling the page with PDFium.
+function wrappedMenuJpeg(bytes: Buffer): Buffer | null {
+    const prefix = bytes.subarray(0, 1024).toString("latin1");
+    const match = prefix.match(/\/Subtype \/Image \/Width (\d+) \/Height (\d+) \/ColorSpace \/DeviceRGB \/BitsPerComponent 8 \/Filter \/DCTDecode \/Length (\d+) >>\nstream\n/);
+    if (!match) return null;
+    const [width, height, length] = match.slice(1).map(Number);
+    if (![width, height, length].every(Number.isSafeInteger) || width < 1 || height < 1 || length < 4 ||
+        width * height > 40_000_000 || length > bytes.length) return null;
+    const { before, after } = menuPhotoPdfParts(width, height, length);
+    if (!prefix.startsWith(before) || bytes.length !== before.length + length + after.length ||
+        bytes.subarray(before.length + length).toString("latin1") !== after) return null;
+    const jpeg = bytes.subarray(before.length, before.length + length);
+    return jpeg.readUInt16BE(0) === 0xffd8 && jpeg.readUInt16BE(jpeg.length - 2) === 0xffd9 ? jpeg : null;
+}
+
+// Product images are displayed as squares. Pad the selected rectangle instead
+// of running it through the ordinary center crop, which can cut off the food.
+async function compressMenuCrop(image: sharp.Sharp): Promise<Buffer> {
+    const { data, info } = await image.resize(MENU_IMAGE_MAX_DIMENSION, MENU_IMAGE_MAX_DIMENSION, { fit: "inside", withoutEnlargement: true })
+        .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const side = Math.max(info.width, info.height);
+    const left = Math.floor((side - info.width) / 2), top = Math.floor((side - info.height) / 2);
+    return sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } })
+        .extend({ left, right: side - info.width - left, top, bottom: side - info.height - top,
+            background: { r: 0, g: 0, b: 0, alpha: 0 } })
+        .webp({ quality: 80, effort: 3 }).toBuffer();
+}
+
 function overlappingPhotos(a: MenuPhotoBox, b: MenuPhotoBox) {
     if (a[1] !== b[1]) return false;
     const intersection = Math.max(0, Math.min(a[4], b[4]) - Math.max(a[2], b[2])) *
@@ -92,6 +122,7 @@ function overlappingPhotos(a: MenuPhotoBox, b: MenuPhotoBox) {
 export async function importScannedMenuPhotos(
     restaurantId: string, items: CropItem[], sourceUrls: string[],
     loadSource: (url: string, signal: AbortSignal) => Promise<{ bytes: ArrayBuffer; mimeType: string }>,
+    options?: { signal?: AbortSignal; onPhoto?: (item: CropItem, path: string) => void },
 ) {
     const standaloneUrls = new Set(items.flatMap(item => {
         const index = item.product_photo_source_index;
@@ -137,7 +168,8 @@ export async function importScannedMenuPhotos(
     }
     if (!groups.size) return;
 
-    const batch = AbortSignal.timeout(PHOTO_BATCH_TIMEOUT_MS);
+    const deadline = AbortSignal.timeout(PHOTO_BATCH_TIMEOUT_MS);
+    const batch = options?.signal ? AbortSignal.any([deadline, options.signal]) : deadline;
     const storage = menuPhotoStorage(batch);
     let failed = 0;
     async function savePage(data: Buffer | Uint8Array, width: number, height: number, jobs: CropJob[]) {
@@ -149,11 +181,14 @@ export async function importScannedMenuPhotos(
                 const cropHeight = Math.ceil(y2 * height / 1000) - top;
                 if (cropWidth < 32 || cropHeight < 32) return;
                 try {
-                    const image = await compressProductImage(sharp(data, { raw: { width, height, channels: 4 } })
+                    const image = await compressMenuCrop(sharp(data, { raw: { width, height, channels: 4 } })
                         .extract({ left, top, width: cropWidth, height: cropHeight }));
                     if (!batch.aborted) {
                         const path = await storeMenuPhoto(storage, restaurantId, image);
-                        for (const item of items) item.image_path = path;
+                        for (const item of items) {
+                            item.image_path = path;
+                            options?.onPhoto?.(item, path);
+                        }
                     }
                 } catch {
                     failed++;
@@ -168,10 +203,12 @@ export async function importScannedMenuPhotos(
             try {
                 const { bytes, mimeType } = await loadSource(url, AbortSignal.any([batch, AbortSignal.timeout(PHOTO_DOWNLOAD_TIMEOUT_MS)]));
                 if (batch.aborted) return;
-                if (mimeType !== "application/pdf") {
+                const source = Buffer.from(bytes);
+                const wrappedJpeg = mimeType === "application/pdf" ? wrappedMenuJpeg(source) : null;
+                if (mimeType !== "application/pdf" || wrappedJpeg) {
                     const firstPageJobs = jobs.filter(job => job.box[1] === 1);
                     if (!firstPageJobs.length) continue;
-                    const { data, info } = await sharp(Buffer.from(bytes), { limitInputPixels: 40_000_000 })
+                    const { data, info } = await sharp(wrappedJpeg ?? source, { limitInputPixels: 40_000_000 })
                         .autoOrient().resize(MENU_CROP_RENDER_DIMENSION, MENU_CROP_RENDER_DIMENSION,
                             { fit: "inside", withoutEnlargement: true })
                         .toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -181,7 +218,7 @@ export async function importScannedMenuPhotos(
                 const { PDFiumLibrary } = await import("@hyzyla/pdfium");
                 const library = await PDFiumLibrary.init();
                 try {
-                    const document = await library.loadDocument(Buffer.from(bytes));
+                    const document = await library.loadDocument(source);
                     try {
                         const pages = new Map<number, CropJob[]>();
                         for (const job of jobs) {

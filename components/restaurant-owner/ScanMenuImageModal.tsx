@@ -50,6 +50,7 @@ type ScannedResult = {
     items: ScannedItem[];
     single_product_photo?: true;
     categories: { name: string }[];
+    photo_job?: { token: string; indices: number[] };
 };
 
 type ScanAttempt = {
@@ -58,6 +59,8 @@ type ScanAttempt = {
     inputType: "link" | "files";
     stage: "analysis" | "review" | "saving";
     headers?: Record<string, string>;
+    photoAbort?: AbortController;
+    photoPromise?: Promise<Record<number, string>>;
 };
 
 type ScanProgress =
@@ -202,6 +205,8 @@ function ScanModal({
     const [scanDurationSeconds, setScanDurationSeconds] = useState(40);
     const [isSaving, setIsSaving] = useState(false);
     const [scanResult, setScanResult] = useState<ScannedResult | null>(null);
+    const [photoPaths, setPhotoPaths] = useState<Record<number, string>>({});
+    const [pendingPhotoIndices, setPendingPhotoIndices] = useState<Set<number>>(new Set());
     const [access, setAccess] = useState<ScanAccess | null>(null);
     const [accessError, setAccessError] = useState("");
     const [existingItems, setExistingItems] = useState<ExistingMenuItem[]>([]);
@@ -224,6 +229,7 @@ function ScanModal({
         const attempt = scanAttempt.current;
         if (!attempt) return;
         scanAttempt.current = null;
+        attempt.photoAbort?.abort();
         trackScanProgress(attempt, { event: "interrupted", reason });
     }, []);
 
@@ -524,7 +530,7 @@ function ScanModal({
                 method: "POST",
                 headers: attempt.headers,
                 body: JSON.stringify({
-                    restaurantId, urls, attemptId: attempt.id, menuUrl: pastedMenuUrl,
+                    restaurantId, urls, attemptId: attempt.id, menuUrl: pastedMenuUrl, deferMenuPhotos: true,
                     ...(pathname === "/restaurante/criar/cardapio" ? { extractRestaurantName: true } : {}),
                 }),
             });
@@ -578,6 +584,56 @@ function ScanModal({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, access?.allowed, initialSource]);
 
+    async function loadDeferredPhotos(job: NonNullable<ScannedResult["photo_job"]>, attempt: ScanAttempt) {
+        const abort = new AbortController();
+        attempt.photoAbort = abort;
+        const paths: Record<number, string> = {};
+        const expected = new Set(job.indices);
+        function accept(line: string) {
+            if (!line.trim()) return;
+            const event = JSON.parse(line);
+            if (!expected.has(event.index) || typeof event.image_path !== "string" || !event.image_path) return;
+            paths[event.index] = event.image_path;
+            if (scanAttempt.current !== attempt) return;
+            setPhotoPaths(previous => ({ ...previous, [event.index]: event.image_path }));
+            setPendingPhotoIndices(previous => {
+                const next = new Set(previous);
+                next.delete(event.index);
+                return next;
+            });
+        }
+        try {
+            const response = await fetch("/api/scan-menu", {
+                method: "POST",
+                headers: attempt.headers,
+                body: JSON.stringify({ restaurantId: attempt.restaurantId, photoJob: job.token }),
+                signal: AbortSignal.any([abort.signal, AbortSignal.timeout(45_000)]),
+            });
+            if (!response.ok || !response.body) throw new Error("Fotos indisponíveis");
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            try {
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split("\n");
+                    buffer = lines.pop() ?? "";
+                    for (const line of lines) accept(line);
+                }
+                accept(buffer + decoder.decode());
+            } finally {
+                reader.releaseLock();
+            }
+        } catch (error) {
+            if (!abort.signal.aborted) console.warn("[SCAN_MENU] Fotos do cardápio indisponíveis.", error);
+        } finally {
+            if (scanAttempt.current === attempt) setPendingPhotoIndices(new Set());
+        }
+        return paths;
+    }
+
     async function showScanResult(aiResult: ScannedResult, attempt: ScanAttempt) {
         try {
             await loadExistingItems(attempt);
@@ -594,7 +650,10 @@ function ScanModal({
         setItemActions({});
         setItemEdits({});
         setEditingField(null);
+        setPhotoPaths({});
+        setPendingPhotoIndices(new Set(aiResult.photo_job?.indices ?? []));
         setScanResult(aiResult);
+        if (aiResult.photo_job?.indices.length) attempt.photoPromise = loadDeferredPhotos(aiResult.photo_job, attempt);
         onReviewChange?.(true);
         const newMap: Record<string, CategoryMapping> = {};
         (aiResult.categories || []).forEach((category) => {
@@ -692,7 +751,9 @@ function ScanModal({
         try {
             await fetchScanAccess();
 
-            const itemsToAdd = scanResult.items.filter(item => selectedAction(item, item.category_name ?? "") === "add").map(editedItem);
+            const selectedIndices = scanResult.items.flatMap((item, index) =>
+                selectedAction(item, item.category_name ?? "") === "add" ? [index] : []);
+            const itemsToAdd = selectedIndices.map(index => editedItem(scanResult.items[index]));
             if (!itemsToAdd.length) {
                 setToast({ message: "Nenhuma alteração selecionada.", type: "success" });
                 return;
@@ -722,6 +783,11 @@ function ScanModal({
                 resolvedCategoryIds.set(category.name, json.category.id);
             }
 
+            // Editing and category preparation can proceed while photos arrive. Wait only
+            // before creating selected products so a late crop is never silently lost.
+            const completedPhotos = attempt.photoPromise && selectedIndices.some(index => pendingPhotoIndices.has(index))
+                ? await attempt.photoPromise : photoPaths;
+            if (scanAttempt.current !== attempt) return;
             const imported = await Promise.all(itemsToAdd.map(async (item, index) => {
                 const categoryId = resolvedCategoryIds.get(item.category_name ?? "");
                 if (!categoryId) throw new Error(`Categoria não encontrada para ${item.name}.`);
@@ -738,7 +804,7 @@ function ScanModal({
                         name: item.name,
                         description: item.description,
                         price_cents: prepared.price_cents,
-                        image_path: item.image_path ?? null,
+                        image_path: completedPhotos[selectedIndices[index]] ?? item.image_path ?? null,
                         is_available: Boolean(hasPrice),
                         position: index,
                     }),
@@ -829,6 +895,7 @@ function ScanModal({
             const firstCreatedItem = imported[0];
             if (firstCreatedItem) trackScanProgress(attempt, { event: "saved", itemId: firstCreatedItem.itemId });
             scanAttempt.current = null;
+            attempt.photoAbort?.abort();
             if (retainReview) {
                 setScanResult(null);
                 onReviewChange?.(false);
@@ -1151,6 +1218,8 @@ function ScanModal({
                                                 const editingName = editingField?.index === index && editingField.field === "name";
                                                 const editingDescription = editingField?.index === index && editingField.field === "description";
                                                 const ignored = action === "skip";
+                                                const imagePath = photoPaths[index] ?? item.image_path;
+                                                const photoPending = pendingPhotoIndices.has(index) && !imagePath;
                                                 const prepared = prepareScannedPizza(item);
                                                 const hasPrice = (typeof item.price_cents === "number" ||
                                                     (item.is_pizza_flavor && prepared.complements.some(group => group.name === "Tamanho"))) && prepared.price_cents >= 0;
@@ -1159,12 +1228,18 @@ function ScanModal({
                                                 return (
                                                     <div key={index} className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4" data-scan-review-item={index}>
                                                         <div className={`size-16 sm:size-20 shrink-0 overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft transition-opacity ${ignored ? "opacity-50" : ""}`}>
-                                                            <img
-                                                                src={item.image_path ? getMenuItemImageUrl(supabase, item.image_path) ?? "/placeholders/item.png" : "/placeholders/item.png"}
-                                                                loading="lazy"
-                                                                className={`size-full ${item.product_photo || scanResult.single_product_photo ? "object-contain" : "object-cover"}`}
-                                                                alt=""
-                                                            />
+                                                            {photoPending ? (
+                                                                <div className="flex size-full items-center justify-center" role="status" aria-label="Carregando foto">
+                                                                    <Loader className="!size-5 !border-2" />
+                                                                </div>
+                                                            ) : (
+                                                                <img
+                                                                    src={imagePath ? getMenuItemImageUrl(supabase, imagePath) ?? "/placeholders/item.png" : "/placeholders/item.png"}
+                                                                    loading="lazy"
+                                                                    className={`size-full ${item.product_photo || scanResult.single_product_photo ? "object-contain" : "object-cover"}`}
+                                                                    alt=""
+                                                                />
+                                                            )}
                                                         </div>
                                                         <div className="min-w-0 flex-1 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
                                                             <div className={`min-w-0 flex-1 space-y-1 text-sm panel-type-sm transition-opacity ${ignored ? "opacity-60" : ""}`}>
