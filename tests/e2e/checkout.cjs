@@ -466,18 +466,7 @@ async function panelOrders(browser) {
             await page.waitForSelector(".panel-create-order");
             // Locator re-resolves the button if React replaces it while loading.
             await page.locator('button[aria-label="Adicionar uma unidade de Hambúrguer E2E"]').click();
-            await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.textContent.includes("Configurar item"));
-            const addItem = await page.waitForFunction(() =>
-                [...document.querySelectorAll('[role="dialog"] button')]
-                    .find(button => button.textContent.trim().startsWith("Adicionar") &&
-                        !button.textContent.includes("Pedido") && !button.disabled && button.offsetWidth > 0) || false);
-            try {
-                const element = addItem.asElement();
-                assert.ok(element, "Item configurator must have an add button");
-                await element.click();
-            } finally {
-                await addItem.dispose();
-            }
+            // The fixture has no complements: adding it must bypass the configurator.
             await page.waitForFunction(() => {
                 const panel = document.querySelector('[role="dialog"] .panel-create-order');
                 const create = [...(panel?.querySelectorAll("button") || [])]
