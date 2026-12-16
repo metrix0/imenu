@@ -222,7 +222,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
                   />
                 )}
               </div>
-              <CollapsibleSection title="Mais informações" compactHeader>
+              <CollapsibleSection title="Mais informações" compactHeader inlineChevron>
               {details.customer?.address ? (
                 <div>
                   <h3 className="font-semibold panel-weight-medium tracking-normal">Último endereço</h3>
@@ -269,7 +269,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
             </>
           )}
           {phone && onDelete && (
-            <div className="flex justify-end">
+            <div className="flex justify-start">
               <Button
                 variant="secondary"
                 onClick={onDelete}

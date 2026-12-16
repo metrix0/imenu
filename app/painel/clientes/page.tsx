@@ -186,7 +186,9 @@ export default function ClientesPage() {
                       ? "warning"
                       : r.segment === "Inativo"
                         ? "neutral"
-                        : "success"
+                        : r.segment === "Frequente"
+                          ? "info"
+                          : "success"
                 }
               >
                 {r.segment}
