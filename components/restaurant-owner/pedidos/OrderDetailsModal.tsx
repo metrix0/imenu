@@ -27,7 +27,9 @@ interface OrderDetailsModalProps {
     mobilePrintAction?: React.ReactNode;
     isOpen: boolean;
     onClose: () => void;
-    order: Order | null; 
+    order?: Order | null;
+    orderSummary?: Pick<Order, "id" | "display_id" | "created_at" | "status"> & Partial<Order>;
+    onBackToProfile?: () => void;
     onOrderUpdate?: () => void;
     onCourierError?: (message: string) => void;
     onEditOrder?: (order: Order) => void;
@@ -68,7 +70,8 @@ type OrderDetail = Omit<Order, "status"> & {
     }>;
 };
 
-export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdate, onEditOrder, onDeleteOrder, onCourierError, showStatusActions = false, fiscalSection, mobilePrintAction, staffToken, staffPanel }: OrderDetailsModalProps) {
+export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, orderSummary, onBackToProfile, onOrderUpdate, onEditOrder, onDeleteOrder, onCourierError, showStatusActions = false, fiscalSection, mobilePrintAction, staffToken, staffPanel }: OrderDetailsModalProps) {
+    const order = fullOrder ?? orderSummary ?? null;
     const restaurantId = useCreationStore(state => state.restaurantId);
     const conversationPlus = useRestaurantPlus(restaurantId);
     const [profileSelection, setProfileSelection] = useState<{ name: string | null; phone: string | null } | null>(null);
@@ -368,7 +371,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                             {!staffToken && restaurantId ? (
                                                 <button type="button" aria-label={`Abrir perfil de ${details.customer_name || "Cliente"}`}
                                                     className="flex min-w-0 cursor-pointer items-start gap-2 bg-transparent text-left text-inherit font-[inherit] hover:brightness-75 focus-visible:outline-2 focus-visible:outline-brand"
-                                                    onClick={() => setProfileSelection({ name: details.customer_name || null, phone: details.customer_phone })}>
+                                                    onClick={() => onBackToProfile ? onBackToProfile() : setProfileSelection({ name: details.customer_name || null, phone: details.customer_phone })}>
                                                     <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
                                                     <span className="min-w-0 break-words">{details.customer_name || "Cliente"}</span>
                                                 </button>
@@ -496,8 +499,8 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                     {/* Footer */}
                     <div className="shrink-0 p-4 sm:p-5 border-t border-gray-100 panel-border-standard flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-gray-50/50">
                         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:min-w-0 max-sm:[&>button]:px-1 max-sm:[&>button]:whitespace-nowrap max-sm:[&>button]:!text-xs max-sm:[&>button_svg]:!mr-1 max-sm:[&>button_svg]:!text-[12px]">
-                            {onEditOrder && order && details && (
-                                <Button variant="secondary" onClick={() => onEditOrder(order)} disabled={isUpdating} leftIcon={<PanelIcon icon={LucidePencil} />}>
+                            {onEditOrder && fullOrder && details && (
+                                <Button variant="secondary" onClick={() => onEditOrder(fullOrder)} disabled={isUpdating} leftIcon={<PanelIcon icon={LucidePencil} />}>
                                      Editar
                                 </Button>
                             )}
@@ -506,8 +509,8 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onOrderUpdat
                                      Rejeitar
                                 </Button>
                             )}
-                            {onDeleteOrder && order && details && (
-                                <Button variant="secondary" onClick={() => onDeleteOrder(order)} disabled={isUpdating} className="text-red-600 hover:bg-red-50 border-red-200" leftIcon={<PanelIcon icon={LucideTrash2} />}>
+                            {onDeleteOrder && fullOrder && details && (
+                                <Button variant="secondary" onClick={() => onDeleteOrder(fullOrder)} disabled={isUpdating} className="text-red-600 hover:bg-red-50 border-red-200" leftIcon={<PanelIcon icon={LucideTrash2} />}>
                                      Excluir
                                 </Button>
                             )}

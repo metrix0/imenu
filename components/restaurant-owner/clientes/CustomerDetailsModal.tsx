@@ -6,6 +6,9 @@ import type { CustomerRow } from "@/lib/services/crm";
 import DataTable from "@/components/ui/DataTable";
 import Pagination from "@/components/ui/Pagination";
 import HybridModal from "@/components/ui/HybridModal";
+import { useModalExitSnapshot } from "@/components/ui/Modal";
+import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
+import type { Order } from "@/components/restaurant-owner/pedidos/OrdersTable";
 import ModalFlowStep from "@/components/ui/ModalFlowStep";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import ListLoader from "@/components/ui/ListLoader";
@@ -33,7 +36,7 @@ type Details = {
   orders: {
     id: string;
     display_id: number;
-    status: string;
+    status: Order["status"];
     total_cents: number;
     created_at: string;
   }[];
@@ -81,8 +84,11 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
   const plus = useRestaurantPlus(restaurantId);
   const [dialog, setDialog] = useState<"conversation" | "plus" | null>(null);
   const [navigated, setNavigated] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<Details["orders"][number] | null>(null);
+  const orderOpen = open && selectedOrder !== null;
+  const retainedOrder = useModalExitSnapshot(orderOpen, open ? selectedOrder : null);
   useEffect(() => {
-    if (!open) { setDialog(null); setNavigated(false); }
+    if (!open) { setDialog(null); setNavigated(false); setSelectedOrder(null); }
   }, [open]);
   const [favoritePage, setFavoritePage] = useState(0);
   const [orderPage, setOrderPage] = useState(0);
@@ -115,7 +121,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
   return (
     <>
       <HybridModal
-        open={open && activeDialog !== "plus"}
+        open={open && activeDialog !== "plus" && !retainedOrder}
         onClose={onClose}
         height={phone || activeDialog === "conversation" ? 0.75 : 0.38}
         handle={false} dragRegionHeight={12} xPadding={false}
@@ -190,6 +196,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
                   loading={detailsLoading}
                   rows={details.orders}
                   rowKey={(r) => r.id}
+                  onRowClick={setSelectedOrder}
                   columns={[
                     {
                       key: "id",
@@ -285,6 +292,10 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
         )}
         </div>
       </HybridModal>
+      {retainedOrder && (
+        <OrderDetailsModal key={retainedOrder.id} isOpen={orderOpen} orderSummary={retainedOrder}
+          onClose={() => setSelectedOrder(null)} onBackToProfile={() => setSelectedOrder(null)} />
+      )}
       <IaPlusSalesModal open={open && activeDialog === "plus"} onClose={() => setDialog(null)} restaurantId={restaurantId}
         contextFeature="conversas" contextMessage="Consulte o histórico de conversas dos seus clientes pelo WhatsApp com o iMenu Plus."
         onPaid={() => window.location.reload()} />
