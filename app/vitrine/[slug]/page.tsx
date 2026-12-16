@@ -22,13 +22,13 @@ export default async function VitrinePage({
     searchParams,
 }: {
     params: Promise<{ slug: string }>;
-    searchParams: Promise<{ p?: string }>;
+    searchParams: Promise<{ p?: string; exemplo?: string }>;
 }) {
     const [{ slug }, query] = await Promise.all([params, searchParams]);
     return (
         <MenuPage
             params={Promise.resolve({ slug })}
-            searchParams={Promise.resolve({ p: query.p, origem: "vitrine" })}
+            searchParams={Promise.resolve({ p: query.p, origem: query.exemplo === "1" ? "exemplo" : "vitrine" })}
         />
     );
 }

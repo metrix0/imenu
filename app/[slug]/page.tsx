@@ -27,6 +27,7 @@ import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { getMenuBrandTokens, normalizeMenuBrandColor } from "@/lib/menu/brandColor";
 import type { CSSProperties } from "react";
 import { deliveryFiscalEnvironment } from "@/lib/nfce/service";
+import { PUBLIC_DEMO_RESTAURANT } from "@/lib/services/whatsappPublicDemo";
 import type {
   QrTableMenuContext,
 } from "@/lib/qr-table/types";
@@ -119,13 +120,15 @@ export default async function Page({
 }) {
   const { slug } = await params;
   const p = await searchParams;
+  const example = p.origem === "exemplo";
+  if (example && slug !== PUBLIC_DEMO_RESTAURANT.slug) return notFound();
 
   const supabase = createSupabaseServerClient();
 
   // --- 1. Restaurante ---
   const restaurantData = await getPublicMenuRestaurant(slug);
 
-  if (!restaurantData) return notFound();
+  if (!restaurantData || (example && restaurantData.id !== PUBLIC_DEMO_RESTAURANT.id)) return notFound();
   if (restaurantData.paused_at) return (
     <main className="flex min-h-screen items-center justify-center bg-gray-50 px-6 text-center">
       <div className="max-w-md">
@@ -135,8 +138,9 @@ export default async function Page({
     </main>
   );
 
-  const readOnly = p.origem === "vitrine";
-  if (readOnly && restaurantData.vitrine_enabled !== true) return notFound();
+  const showcase = p.origem === "vitrine";
+  if (showcase && restaurantData.vitrine_enabled !== true) return notFound();
+  const readOnly = showcase || example;
 
   let tableOrder: QrTableMenuContext | null = null;
   if (p.origem === "mesa") {
@@ -190,7 +194,7 @@ export default async function Page({
     }
   }
 
-  const storeWhatsapp = getStoreWhatsapp(restaurantData.store_whatsapp);
+  const storeWhatsapp = example ? null : getStoreWhatsapp(restaurantData.store_whatsapp);
 
   const restaurant: Restaurant & {
     address: any;
@@ -288,7 +292,7 @@ export default async function Page({
       .select("active")
       .eq("restaurant_id", restaurantData.id)
       .maybeSingle(),
-    supabase
+    example ? null : supabase
       .from("tracking_integrations")
       .select("ga4_id, gtm_id, ga4_enabled, gtm_enabled, meta_pixel_id, meta_capi_token, is_enabled")
       .eq("restaurant_id", restaurantData.id)
@@ -312,7 +316,7 @@ export default async function Page({
   ]);
 
   const loyaltyProgram = loyaltyResult.data;
-  const tracking = trackingResult.data;
+  const tracking = trackingResult?.data;
   const metaPixelId = tracking?.is_enabled ? cleanMetaPixelId(tracking.meta_pixel_id) : null;
   const categories: Category[] = categoriesResult.data || [];
   const pausedCategoryIds = new Set(categories.filter(category => category.is_paused).map(category => category.id));
@@ -402,6 +406,7 @@ export default async function Page({
           metaPixelId={metaPixelId}
           metaCapiEnabled={Boolean(metaPixelId && tracking?.meta_capi_token?.trim())}
           readOnly={readOnly}
+          example={example}
           darkTheme={darkMenuActive}
           brandColor={brandColor}
           restaurant={restaurant}
@@ -416,7 +421,7 @@ export default async function Page({
         </StartingPriceLabels>
       </div>
 
-      <footer className="w-full bg-[var(--im-menu-surface,#fff)] px-6 pb-32 pt-8 text-center md:pb-40">
+      {!example && <footer className="w-full bg-[var(--im-menu-surface,#fff)] px-6 pb-32 pt-8 text-center md:pb-40">
         <div className="mx-auto flex max-w-md flex-col items-center">
           {storeWhatsapp && (
             <a
@@ -459,7 +464,7 @@ export default async function Page({
             <span>Crie o seu gratuitamente</span>
           </a>}
         </div>
-      </footer>
+      </footer>}
     </div>
   );
 }

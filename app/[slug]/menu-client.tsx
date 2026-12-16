@@ -101,6 +101,7 @@ export default function MenuClientPage({
     tableOrder,
     deliveryCpfRequired = false,
     readOnly = false,
+    example = false,
     darkTheme = false,
     brandColor = null,
     metaPixelId,
@@ -116,6 +117,7 @@ export default function MenuClientPage({
     tableOrder?: QrTableMenuContext | null;
     deliveryCpfRequired?: boolean;
     readOnly?: boolean;
+    example?: boolean;
     darkTheme?: boolean;
     brandColor?: string | null;
     metaPixelId?: string | null;
@@ -282,9 +284,9 @@ export default function MenuClientPage({
     const [couponUsed, setCouponUsed] = useState("");
     const menuCards = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        if (isTableOrder || restaurant.delivery_disabled !== true) return;
+        if (readOnly || isTableOrder || restaurant.delivery_disabled !== true) return;
         useCheckoutStore.setState({ is_pickup: true, delivery_fee_cents: "0", delivery_time_minutes: null } as any);
-    }, [isTableOrder, restaurant.delivery_disabled]);
+    }, [readOnly, isTableOrder, restaurant.delivery_disabled]);
     const [selectedTableId, setSelectedTableId] = useState(
         tableOrder?.tableId || ""
     );
@@ -325,7 +327,7 @@ export default function MenuClientPage({
     );
 
     useEffect(() => {
-        if ((!restaurantInfoOpen && !historyOpen) || isTableOrder || restaurantWhatsapp !== undefined) return;
+        if (example || (!restaurantInfoOpen && !historyOpen) || isTableOrder || restaurantWhatsapp !== undefined) return;
 
         let active = true;
         void fetch(`/api/restaurants/${restaurant.id}`)
@@ -341,7 +343,7 @@ export default function MenuClientPage({
         return () => {
             active = false;
         };
-    }, [restaurantInfoOpen, historyOpen, isTableOrder, restaurant.id, restaurantWhatsapp]);
+    }, [example, restaurantInfoOpen, historyOpen, isTableOrder, restaurant.id, restaurantWhatsapp]);
 
     useEffect(() => {
         if (!tableOrder) return;
@@ -525,13 +527,14 @@ export default function MenuClientPage({
 
 
     useEffect(() => {
+        if (example) return;
         const btn = document.querySelector(
             `button[data-tab="${CSS.escape(activeTab)}"]`
         );
         if (btn) {
             btn.scrollIntoView({ behavior: "smooth", inline: "center" });
         }
-    }, [activeTab]);
+    }, [activeTab, example]);
 
     useEffect(() => {
         if (openedProductId) {
@@ -575,12 +578,14 @@ export default function MenuClientPage({
         setManualScrollLock(true);
         setActiveTab(tab);
 
-        setTimeout(() => {
-            const btn = document.querySelector(
-                `button[data-tab="${CSS.escape(tab)}"]`
-            );
-            if (btn) btn.scrollIntoView({ behavior: "smooth", inline: "center" });
-        }, 0);
+        if (!example) {
+            setTimeout(() => {
+                const btn = document.querySelector(
+                    `button[data-tab="${CSS.escape(tab)}"]`
+                );
+                if (btn) btn.scrollIntoView({ behavior: "smooth", inline: "center" });
+            }, 0);
+        }
 
         const cat = categories.find(c => c.name === tab);
         if (!cat) return;
@@ -799,10 +804,10 @@ export default function MenuClientPage({
     }, [restaurant, menuTime]);
 
     useEffect(() => {
-        if (restaurant?.id) {
+        if (!readOnly && restaurant?.id) {
             useCheckoutStore.getState().setRestaurantId(restaurant.id);
         }
-    }, [restaurant?.id]);
+    }, [readOnly, restaurant?.id]);
 
 
     const pathname = usePathname();

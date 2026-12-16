@@ -1,9 +1,10 @@
 import Link from "next/link";
 import {
-    ArrowRight, ChevronDown, ClipboardCheck, FileUp, Link2, QrCode, ShoppingBag,
+    ArrowRight, ChevronDown, ClipboardCheck, ExternalLink, FileUp, Link2, QrCode, ShoppingBag,
 } from "lucide-react";
+import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
 import { IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
-import { MenuDemo, WhatsAppDemoButton } from "./ProductDemos";
+import { PUBLIC_DEMO_RESTAURANT } from "@/lib/services/whatsappPublicDemo";
 
 export const metadata = {
     title: "Cardápio Digital Gratuito para Restaurantes | iMenu",
@@ -15,6 +16,7 @@ export const metadata = {
 };
 
 const signup = "/restaurante/registrar";
+const exampleMenu = `/vitrine/${PUBLIC_DEMO_RESTAURANT.slug}?exemplo=1`;
 const primaryLink = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#d93d00] px-5 py-3 font-semibold text-white transition-colors hover:bg-[#c43700] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d93d00]";
 const secondaryLink = "inline-flex min-h-12 items-center justify-center rounded-lg border border-[#e2e5e9] bg-white px-5 py-3 font-semibold text-[#1d1d1d] transition-colors hover:bg-[#f1f3f5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#626973]";
 
@@ -86,10 +88,22 @@ export default function Page() {
                                 Criar meu cardápio
                                 <ArrowRight aria-hidden="true" size={18} />
                             </Link>
-                            <a href="#cardapio-de-exemplo" className={secondaryLink}>Testar cardápio</a>
+                            <a href="#cardapio-de-exemplo" className={secondaryLink}>Ver cardápio de exemplo</a>
                         </div>
                     </div>
-                    <MenuDemo />
+                    <figure id="cardapio-de-exemplo" className="w-full min-w-0 scroll-mt-5 overflow-hidden rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)]">
+                        <iframe
+                            src={exampleMenu}
+                            title="Cardápio da Pizzaria La Grucia"
+                            className="block h-[28rem] w-full bg-white sm:h-[32rem]"
+                        />
+                        <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e2e5e9] px-4 py-3 text-sm">
+                            <span className="text-gray-600">Cardápio real para visualização</span>
+                            <Link href={exampleMenu} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded font-semibold text-[#b63500] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">
+                                Abrir em tela cheia <ExternalLink aria-hidden="true" size={15} />
+                            </Link>
+                        </figcaption>
+                    </figure>
                 </div>
             </section>
 
@@ -130,16 +144,18 @@ export default function Page() {
             </section>
 
             <div className="mx-auto max-w-6xl px-5 pt-12 sm:px-8 sm:pt-16">
-                <section aria-labelledby="robo-whatsapp" className="grid items-center gap-6 rounded-2xl bg-[#23201e] px-6 py-8 text-white sm:px-9 sm:py-10 md:grid-cols-[minmax(0,1fr)_auto]">
+                <section aria-labelledby="robo-whatsapp" className="grid items-center gap-6 rounded-2xl bg-[#f7f8fa] p-4 sm:p-8 md:grid-cols-2 md:gap-10">
                     <div>
-                        <h2 id="robo-whatsapp" className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-                            Experimente o {IA_PLUS_WHATSAPP_ORDERING.title}
+                        <h2 id="robo-whatsapp" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                            Testar robô WhatsApp
                         </h2>
-                        <p className="mt-3 max-w-xl leading-relaxed text-[#e3dad5]">
-                            Converse com o robô da Pizzaria La Grucia, pergunte sobre os sabores ou simule um pedido. O robô com IA faz parte do iMenu Plus.
+                        <p className="mt-3 max-w-md leading-relaxed text-gray-600">
+                            Pergunte sobre os sabores ou simule um pedido com a Pizzaria La Grucia. O {IA_PLUS_WHATSAPP_ORDERING.title} faz parte do iMenu Plus.
                         </p>
                     </div>
-                    <WhatsAppDemoButton />
+                    <div className="flex h-[28rem] min-w-0 flex-col sm:h-[30rem]">
+                        <PublicWhatsAppDemo />
+                    </div>
                 </section>
             </div>
 
