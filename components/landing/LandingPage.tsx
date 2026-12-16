@@ -502,9 +502,9 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             </u>
                         </Tooltip>.
                     </h2>
-                    <div className="mt-5 hidden flex-wrap items-center gap-x-2.5 gap-y-1 text-base leading-normal font-normal text-[color:var(--panel-muted)] md:flex md:leading-7 lg:max-xl:grid lg:max-xl:grid-cols-2 lg:max-xl:w-fit lg:max-xl:gap-x-4 min-[1400px]:text-lg min-[1400px]:leading-[1.6]">
+                    <div className="mt-5 hidden flex-nowrap items-center gap-x-2.5 text-base leading-normal font-normal whitespace-nowrap text-[color:var(--panel-muted)] md:flex md:leading-7 md:max-lg:gap-x-1.5 md:max-lg:text-xs min-[1400px]:text-lg min-[1400px]:leading-[1.6]">
                         {["Grátis", "Sem cartão", "Sem limites de Pedidos", "Sem taxas"].map((benefit) => (
-                            <span key={benefit} className="inline-flex items-center gap-[0.25em]">
+                            <span key={benefit} className={`${benefit === "Sem cartão" ? "hidden xl:inline-flex" : "inline-flex"} items-center gap-[0.25em]`}>
                                 <PanelIcon icon={Check} iconSize="1.25em" style={{ strokeWidth: 2.5 }} className="shrink-0 text-green" />
                                 {benefit}
                             </span>
@@ -655,18 +655,18 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
 
                             <div className="z-40 mt-4 ml-0 flex w-full flex-col justify-center gap-8 text-center md:mt-0 md:ml-3 md:w-[43%] md:text-left md:max-xl:ml-0 md:max-xl:w-[50%] md:max-xl:min-w-0 md:max-xl:gap-5 min-[1400px]:gap-10 2xl:gap-11">
                                 <div>
-                                    <h3 className="mb-1 text-lg font-bold min-[1400px]:mb-2.5 min-[1400px]:text-xl">
+                                    <h3 className="mb-1 text-lg font-bold md:max-xl:text-base min-[1400px]:mb-2.5 min-[1400px]:text-xl">
                                         Venda sem taxas
                                     </h3>
-                                    <p className="text-[color:var(--panel-muted)] min-[1400px]:leading-[26.4px]">
+                                    <p className="text-[color:var(--panel-muted)] md:max-xl:text-sm md:max-xl:leading-5 min-[1400px]:leading-[26.4px]">
                                         Receba 100% do valor que você vendeu.
                                     </p>
                                 </div>
                                 <div>
-                                    <h3 className="mb-1 text-lg font-bold min-[1400px]:mb-2.5 min-[1400px]:text-xl">
+                                    <h3 className="mb-1 text-lg font-bold md:max-xl:text-base min-[1400px]:mb-2.5 min-[1400px]:text-xl">
                                         Criado em 5 minutos
                                     </h3>
-                                    <div className="z-50 text-[color:var(--panel-muted)] min-[1400px]:leading-[26.4px]">
+                                    <div className="z-50 text-[color:var(--panel-muted)] md:max-xl:text-sm md:max-xl:leading-5 min-[1400px]:leading-[26.4px]">
                                         A{" "}
                                         <Tooltip
                                             text="Nossa IA lê fotos, PDFs e links de cardápios e gera seu cardápio em segundos!"
