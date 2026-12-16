@@ -16,7 +16,7 @@ export const metadata = {
 };
 
 const signup = "/restaurante/registrar";
-const exampleMenu = `/vitrine/${PUBLIC_DEMO_RESTAURANT.slug}?exemplo=1`;
+const exampleMenu = `/${PUBLIC_DEMO_RESTAURANT.slug}`;
 const primaryLink = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#d93d00] px-5 py-3 font-semibold text-white transition-colors hover:bg-[#c43700] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d93d00]";
 const secondaryLink = "inline-flex min-h-12 items-center justify-center rounded-lg border border-[#e2e5e9] bg-white px-5 py-3 font-semibold text-[#1d1d1d] transition-colors hover:bg-[#f1f3f5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#626973]";
 
@@ -95,7 +95,7 @@ export default function Page() {
                         <ArrowRight aria-hidden="true" className="mx-auto mt-4 size-8 rotate-90 text-[#c43700] md:mr-0 md:ml-auto md:rotate-0" />
                     </div>
                     <iframe
-                        src={`${exampleMenu}&embutido=1`}
+                        src={exampleMenu}
                         title="Cardápio da Pizzaria La Grucia"
                         className="block h-[28rem] w-full min-w-0 rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[32rem]"
                     />
