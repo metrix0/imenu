@@ -1,5 +1,6 @@
 "use client";
 
+import TextButton from "@/components/ui/TextButton";
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { useEffect, useMemo, useState } from "react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -211,14 +212,14 @@ export default function TablesOrdersModal({
                                                                 text="Ver detalhes"
                                                                 position="top"
                                                             >
-                                                                <button
+                                                                <TextButton unstyled iconOnly
                                                                     type="button"
                                                                     onClick={() => onViewOrder(order)}
                                                                     aria-label={`Ver detalhes do pedido ${order.display_id || order.id.slice(0, 8)}`}
                                                                     className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-brand"
                                                                 >
                                                                     <PanelIcon icon={LucideEye} />
-                                                                </button>
+                                                                </TextButton>
                                                             </Tooltip>
                                                         </div>
                                                         <p className="truncate text-xs panel-type-xs text-gray-500 panel-text-secondary">

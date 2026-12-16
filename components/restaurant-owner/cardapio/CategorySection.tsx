@@ -1,5 +1,6 @@
 "use client";
 
+import TextButton from "@/components/ui/TextButton";
 import { useState, ReactNode, useEffect, useRef } from "react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
@@ -149,10 +150,10 @@ export default function CategorySection({
 
                 <div className="flex shrink-0 items-center justify-end gap-3">
                     <AvailabilityScheduleLabel schedule={category.availability_schedule} className="hidden md:inline-flex" />
-                    <button onClick={onEditCategory} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs panel-type-xs 2xl:text-base font-medium text-gray-400 hover:text-brand transition-colors cursor-pointer">
+                    <TextButton unstyled onClick={onEditCategory} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs panel-type-xs 2xl:text-base font-medium text-gray-400 hover:text-brand transition-colors cursor-pointer">
                         <span>Editar categoria</span>
                         <AvailabilityScheduleLabel schedule={category.availability_schedule} iconOnly className="inline-flex md:hidden" />
-                    </button>
+                    </TextButton>
                 </div>
             </div>
 

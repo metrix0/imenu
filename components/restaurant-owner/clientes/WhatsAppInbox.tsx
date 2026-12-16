@@ -345,16 +345,16 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
                             }} />
                         <Tooltip text="Este número está bloqueado." disabled={!contact.blacklisted}
                             parentClassName={`!inline-flex shrink-0 ${contact.blacklisted ? "cursor-not-allowed" : ""}`} tooltipClassName="!z-[100]">
-                            <button type="button" aria-label="Devolver ao robô" title={contact.blacklisted ? undefined : "Devolver ao robô"}
+                            <TextButton unstyled iconOnly type="button" aria-label="Devolver ao robô" title={contact.blacklisted ? undefined : "Devolver ao robô"}
                                 className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--panel-muted)] transition-colors enabled:hover:bg-gray-100 enabled:hover:text-[var(--panel-text)] disabled:cursor-not-allowed disabled:opacity-40 ${contact.blacklisted ? "pointer-events-none" : ""}`}
-                                disabled={disabled || busy || contact.blacklisted} onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={19} /></button>
+                                disabled={disabled || busy || contact.blacklisted} onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={19} /></TextButton>
                         </Tooltip>
-                        <button type="button" aria-label="Anexar arquivo" title="Anexar arquivo"
+                        <TextButton unstyled iconOnly type="button" aria-label="Anexar arquivo" title="Anexar arquivo"
                             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
-                            disabled={disabled} onClick={() => fileInput.current?.click()}><PanelIcon icon={Paperclip} iconSize={19} /></button>
-                        <button type="button" aria-label="Emojis" title="Emojis"
+                            disabled={disabled} onClick={() => fileInput.current?.click()}><PanelIcon icon={Paperclip} iconSize={19} /></TextButton>
+                        <TextButton unstyled iconOnly type="button" aria-label="Emojis" title="Emojis"
                             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
-                            aria-expanded={emojiOpen && connected} disabled={disabled} onClick={() => setEmojiOpen(!emojiOpen)}><PanelIcon icon={Smile} iconSize={19} /></button>
+                            aria-expanded={emojiOpen && connected} disabled={disabled} onClick={() => setEmojiOpen(!emojiOpen)}><PanelIcon icon={Smile} iconSize={19} /></TextButton>
                         <Button type="submit" iconOnly aria-label="Enviar mensagem" title="Enviar mensagem"
                             leftIcon={<PanelIcon icon={Send} />} disabled={disabled || (!body.trim() && !attachment) || body.length > limit} />
                     </div>

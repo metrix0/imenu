@@ -1,5 +1,6 @@
 "use client";
 
+import TextButton from "@/components/ui/TextButton";
 import { staffAuthorization, staffRead, type StaffPanel } from "@/lib/auth/staffAccessClient";
 import { cardAtDeliveryLabel, isCardAtDeliveryMethod } from "@/lib/payments/deliveryMethods";
 import { useState, useEffect, useRef } from "react";
@@ -369,12 +370,12 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
                                     <div className="min-w-0 space-y-2">
                                         <div className="text-base panel-type-base 2xl:text-lg font-medium text-gray-900 panel-text-primary">
                                             {!staffToken && restaurantId ? (
-                                                <button type="button" aria-label={`Abrir perfil de ${details.customer_name || "Cliente"}`}
+                                                <TextButton unstyled type="button" aria-label={`Abrir perfil de ${details.customer_name || "Cliente"}`}
                                                     className="flex min-w-0 cursor-pointer items-start gap-2 bg-transparent text-left text-inherit font-[inherit] hover:brightness-75 focus-visible:outline-2 focus-visible:outline-brand"
                                                     onClick={() => onBackToProfile ? onBackToProfile() : setProfileSelection({ name: details.customer_name || null, phone: details.customer_phone })}>
                                                     <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />
                                                     <span className="min-w-0 break-words">{details.customer_name || "Cliente"}</span>
-                                                </button>
+                                                </TextButton>
                                             ) : (
                                                 <span className="flex items-start gap-2">
                                                     <PanelIcon icon={LucideUser} className="w-4 shrink-0 text-gray-400 mt-1" />

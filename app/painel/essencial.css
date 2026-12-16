@@ -386,7 +386,7 @@
 .panel-essencial .panel-menu-row > div:last-child { gap:12px; padding-left:0; }
 .panel-essencial .panel-menu-row > div:last-child { align-items:center; flex-wrap:wrap; }
 .panel-essencial .panel-menu-row .panel-icon, .panel-essencial .panel-menu-editor .panel-icon { width:16px; height:16px; }
-.panel-essencial .panel-menu-row button:not([data-ui]), .panel-essencial .panel-menu-editor button:not([data-ui]) { min-width:36px; min-height:36px; border-radius:8px; }
+.panel-essencial .panel-menu-row button:is(:not([data-ui]),[data-ui="text-button"]), .panel-essencial .panel-menu-editor button:is(:not([data-ui]),[data-ui="text-button"]) { min-width:36px; min-height:36px; border-radius:8px; }
 .panel-essencial .panel-menu-stock { width:88px; }
 .panel-essencial .panel-menu-stock [data-ui="input"] { padding-inline:10px; }
 .panel-essencial .panel-menu-stock-value { min-width:72px; text-align:right; }
@@ -445,7 +445,7 @@
   .panel-essencial .panel-menu-row > div:last-child { width:100%; justify-content:flex-end; gap:8px; }
   .panel-essencial .panel-menu-row > div:last-child > button:not([data-ui="switch"]) { min-height:36px; min-width:36px; }
   .panel-essencial .panel-menu-row > div:last-child button:not([data-ui="switch"]),
-  .panel-essencial .panel-menu-editor button:not([data-ui]) { min-width:44px; min-height:44px; }
+  .panel-essencial .panel-menu-editor button:is(:not([data-ui]),[data-ui="text-button"]) { min-width:44px; min-height:44px; }
   .panel-essencial .panel-complements > div:first-child { padding-right:56px; }
   .panel-essencial .panel-item-complements-dialog > [data-ui="modal-close"] { top:9px; }
   .panel-essencial .panel-item-complements .panel-item-complements-header { padding-block:14px; padding-left:12px; }

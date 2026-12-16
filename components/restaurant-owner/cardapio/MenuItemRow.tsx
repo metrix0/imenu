@@ -1,5 +1,6 @@
 "use client";
 
+import TextButton from "@/components/ui/TextButton";
 import Switch from "@/components/ui/Switch";
 import Badge from "@/components/ui/Badge";
 import Loader from "@/components/ui/Loader";
@@ -492,7 +493,7 @@ export default function MenuItemRow({
                                     </span>
                                 </Button>
 
-                                <button
+                                <TextButton unstyled iconOnly
                                     type="button"
                                     disabled={isUploading}
                                     aria-label={`Configurações de ${name}`}
@@ -501,9 +502,9 @@ export default function MenuItemRow({
                                     title="Configurações do item"
                                 >
                                     <PanelIcon icon={iconVariants(LucideSettings, faGear)} />
-                                </button>
+                                </TextButton>
 
-                                <button
+                                <TextButton unstyled iconOnly
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         if (onDuplicate) onDuplicate(item);
@@ -512,13 +513,13 @@ export default function MenuItemRow({
                                     title="Duplicar item"
                                 >
                                     <PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />
-                                </button>
+                                </TextButton>
                             </>
                         )}
 
                         <Switch checked={isAvailable} onClick={handleToggleAvailability} aria-label={isAvailable ? "Pausar item" : "Ativar item"} title={isAvailable ? "Pausar item" : "Ativar item"} />
 
-                        <button
+                        <TextButton unstyled iconOnly
                             onClick={(e) => {
                                 e.stopPropagation();
                                 setIsDeleteModalOpen(true);
@@ -527,7 +528,7 @@ export default function MenuItemRow({
                             title="Deletar item"
                         >
                             <PanelIcon icon={iconVariants(LucideTrash2, icons.faTrash)} />
-                        </button>
+                        </TextButton>
                     </div>
                 </div>
 
