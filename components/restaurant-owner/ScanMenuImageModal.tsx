@@ -13,6 +13,9 @@ import {
 import { usePathname } from "next/navigation";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import Textarea from "@/components/ui/Textarea";
+import TextButton from "@/components/ui/TextButton";
+import Card from "@/components/ui/Card";
 import { supabase } from "@/lib/database/supabaseClient";
 import Modal from "@/components/ui/Modal";
 import Dropdown from "@/components/ui/Dropdown";
@@ -27,7 +30,7 @@ import Loader from "@/components/ui/Loader";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 
 import { faImages } from "@fortawesome/free-solid-svg-icons";
-import { Images as LucideImages, ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck } from "lucide-react";
+import { Images as LucideImages, ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil } from "lucide-react";
 
 type ScannedItem = {
     name: string;
@@ -203,6 +206,8 @@ function ScanModal({
     const [accessError, setAccessError] = useState("");
     const [existingItems, setExistingItems] = useState<ExistingMenuItem[]>([]);
     const [itemActions, setItemActions] = useState<Record<number, "add" | "update" | "skip">>({});
+    const [itemEdits, setItemEdits] = useState<Record<number, { name?: string; description?: string }>>({});
+    const [editingIndex, setEditingIndex] = useState<number | null>(null);
     const [isDraggingImage, setIsDraggingImage] = useState(false);
     const [categoryMap, setCategoryMap] = useState<
         Record<string, CategoryMapping>
@@ -336,6 +341,15 @@ function ScanModal({
     function selectedAction(item: ScannedItem, categoryName: string): "add" | "update" | "skip" {
         const index = scanResult?.items.indexOf(item) ?? -1;
         return itemActions[index] ?? (findExistingItem(item, categoryName) ? "skip" : "add");
+    }
+
+    function editedItem(item: ScannedItem): ScannedItem {
+        const edit = itemEdits[scanResult?.items.indexOf(item) ?? -1];
+        return {
+            ...item,
+            name: edit?.name === undefined ? item.name : edit.name.trim(),
+            description: edit?.description === undefined ? item.description : edit.description.trim(),
+        };
     }
 
     function scheduleToastClear(delay = 3000) {
@@ -571,6 +585,8 @@ function ScanModal({
         }
         if (scanAttempt.current !== attempt) return;
         setItemActions({});
+        setItemEdits({});
+        setEditingIndex(null);
         setScanResult(aiResult);
         onReviewChange?.(true);
         const newMap: Record<string, CategoryMapping> = {};
@@ -662,22 +678,23 @@ function ScanModal({
 
     async function handleSaveAll() {
         const attempt = scanAttempt.current;
-        if (!scanResult || !attempt || isSaving) return;
+        if (!scanResult || !attempt || isSaving || invalidName) return;
         attempt.stage = "saving";
         setIsSaving(true);
 
         try {
             await fetchScanAccess();
 
-            const itemsToAdd = scanResult.items.filter(item => selectedAction(item, item.category_name ?? "") === "add");
+            const itemsToAdd = scanResult.items.filter(item => selectedAction(item, item.category_name ?? "") === "add").map(editedItem);
             const itemsToUpdate = scanResult.items.filter(item => selectedAction(item, item.category_name ?? "") === "update");
             if (!itemsToAdd.length && !itemsToUpdate.length) {
                 setToast({ message: "Nenhuma alteração selecionada.", type: "success" });
                 return;
             }
 
-            for (const item of itemsToUpdate) {
-                const original = findExistingItem(item, item.category_name ?? "");
+            for (const detected of itemsToUpdate) {
+                const original = findExistingItem(detected, detected.category_name ?? "");
+                const item = editedItem(detected);
                 if (!original) throw new Error(`Selecione um produto existente para atualizar ${item.name}.`);
                 const price = prepareScannedPizza(item).price_cents;
                 const hasValidPrice = Number.isSafeInteger(item.price_cents) && Number(item.price_cents) >= 0 ||
@@ -870,6 +887,8 @@ function ScanModal({
         return grouped;
     }, [scanResult]);
 
+    const invalidName = (scanResult?.items ?? []).some(item => selectedAction(item, item.category_name ?? "") !== "skip" && !editedItem(item).name.trim());
+
     function handleMapCategory(
         categoryName: string,
         mappedId: string | null,
@@ -913,7 +932,7 @@ function ScanModal({
                             setAccess(value);
                         }).catch(error => setAccessError(error instanceof Error ? error.message : String(error)))}>Tentar novamente</Button>
                     </div>}
-                    {access?.allowed && <h2 className="mb-4 pr-10 text-xl panel-type-xl font-semibold panel-weight-medium">Scanear Cardápio</h2>}
+                    {access?.allowed && <h2 className="mb-4 pr-10 text-xl panel-type-xl font-semibold panel-weight-medium">{scanResult ? "Cardápio scaneado" : "Scanear Cardápio"}</h2>}
                     {access?.allowed && !scanResult && (
                         <div className="space-y-4">
                             {showLinkField ? (
@@ -1103,147 +1122,119 @@ function ScanModal({
                     )}
 
                     {access?.allowed && scanResult && (
-                        <div className="space-y-6">
-                            <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">
-                                Revise os itens encontrados. Itens já cadastrados são ignorados por padrão.
-                                Atualizar altera nome, descrição e preço; complementos existentes são mantidos.
-                            </p>
-                            <div className="space-y-6">
-                                {aiCategories.map((categoryName) => {
-                                    const mapping = categoryMap[categoryName] ?? {
-                                        mappedId: null,
-                                        createNew: true,
-                                    };
-                                    const dropdownOptions = [
-                                        {
-                                            value: "__create_new__",
-                                            label: `Criar nova categoria (“${categoryName}”)`,
-                                        },
-                                        ...existingCategories.map((category) => ({
-                                            value: category.id,
-                                            label: category.name,
-                                        })),
-                                    ];
-                                    const items =
-                                        itemsGrouped[categoryName] ?? [];
-
-                                    return (
-                                        <div
-                                            key={categoryName}
-                                            className="bg-white p-4 rounded-lg panel-radius-card shadow-sm panel-surface-shadow"
-                                        >
-                                            <div className="mb-6 w-full sm:max-w-xs">
+                        <div className="space-y-4">
+                            {scanResult.items.some(item => findExistingItem(item, item.category_name ?? "")) && (
+                                <p className="text-sm panel-type-sm panel-text-secondary">
+                                    Itens já cadastrados são ignorados por padrão.
+                                </p>
+                            )}
+                            {aiCategories.map(categoryName => {
+                                const mapping = categoryMap[categoryName];
+                                const items = itemsGrouped[categoryName] ?? [];
+                                return (
+                                    <Card key={categoryName} className="!p-0 overflow-hidden">
+                                        <div className="border-b border-gray-200 panel-border-standard bg-gray-50 panel-bg-soft p-3 sm:px-4">
+                                            <div className="w-full sm:max-w-xs">
                                                 <Dropdown
                                                     label="Categoria"
-                                                    value={
-                                                        mapping.mappedId ??
-                                                        "__create_new__"
-                                                    }
-                                                    options={dropdownOptions}
-                                                    onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                                                        const value =
-                                                            event.target.value;
-                                                        if (
-                                                            value ===
-                                                            "__create_new__"
-                                                        ) {
-                                                            handleMapCategory(
-                                                                categoryName,
-                                                                null,
-                                                                true
-                                                            );
-                                                        } else {
-                                                            handleMapCategory(
-                                                                categoryName,
-                                                                value,
-                                                                false
-                                                            );
-                                                        }
+                                                    value={mapping?.mappedId ?? "__create_new__"}
+                                                    disabled={isSaving}
+                                                    options={[
+                                                        { value: "__create_new__", label: `Criar nova categoria (“${categoryName}”)` },
+                                                        ...existingCategories.map(category => ({ value: category.id, label: category.name })),
+                                                    ]}
+                                                    onChange={event => {
+                                                        const value = event.target.value;
+                                                        handleMapCategory(categoryName, value === "__create_new__" ? null : value, value === "__create_new__");
                                                     }}
                                                 />
                                             </div>
-
-                                            <div className="space-y-3">
-                                                {items.length === 0 ? (
-                                                    <div className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                                        Nenhum item detectado nesta categoria.
-                                                    </div>
-                                                ) : (
-                                                    items.map((item, index) => (
-                                                        <div
-                                                            key={index}
-                                                            className="flex gap-4 items-start"
-                                                        >
-                                                            <div className="flex-1">
-                                                                <div className="font-medium text-base panel-type-base">
-                                                                    {item.name}
-                                                                </div>
-                                                                <div className="text-sm panel-type-sm text-gray-600 panel-text-secondary mt-1">
-                                                                    {item.description}
-                                                                </div>
-                                                                <div className="mt-2 max-w-56">
-                                                                    <Dropdown
-                                                                        label={`Ação para ${item.name}`}
-                                                                        value={selectedAction(item, categoryName)}
-                                                                        options={[
-                                                                            { value: "add", label: "Adicionar" },
-                                                                            ...(findExistingItem(item, categoryName)
-                                                                                ? [{ value: "update", label: "Atualizar existente" }]
-                                                                                : []),
-                                                                            { value: "skip", label: "Ignorar" },
-                                                                        ]}
-                                                                        onChange={event => setItemActions(current => ({
-                                                                            ...current,
-                                                                            [scanResult.items.indexOf(item)]: event.target.value as "add" | "update" | "skip",
-                                                                        }))}
-                                                                    />
-                                                                </div>
-                                                                {item.is_pizza_flavor && (
-                                                                    <div className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                                                        Sabor de pizza
-                                                                        {item.pizza_sizes?.length ? ` · Tamanhos: ${item.pizza_sizes.map(size => size.name).join(", ")}` : ""}
-                                                                        {item.pizza_crusts?.length ? ` · Bordas: ${item.pizza_crusts.map(crust => crust.name).join(", ")}` : ""}
-                                                                    </div>
-                                                                )}
-                                                                {(typeof item.price_cents === "number" ||
-                                                                    (item.is_pizza_flavor && prepareScannedPizza(item).complements.some(group => group.name === "Tamanho"))) &&
-                                                                    prepareScannedPizza(item).price_cents >= 0 && (
-                                                                        <div className="mt-2 text-sm panel-type-sm font-semibold panel-weight-medium">
-                                                                            {`R$ ${(prepareScannedPizza(item).price_cents / 100).toFixed(2).replace(".", ",")}`}
+                                        </div>
+                                        <div className="divide-y divide-gray-200">
+                                            {items.length === 0 ? (
+                                                <p className="p-4 text-sm panel-type-sm panel-text-secondary">Nenhum item detectado nesta categoria.</p>
+                                            ) : items.map(item => {
+                                                const index = scanResult.items.indexOf(item);
+                                                const action = selectedAction(item, categoryName);
+                                                const existing = findExistingItem(item, categoryName);
+                                                const edit = itemEdits[index];
+                                                const current = editedItem(item);
+                                                const editing = editingIndex === index;
+                                                const ignored = action === "skip";
+                                                const prepared = prepareScannedPizza(item);
+                                                const hasPrice = (typeof item.price_cents === "number" ||
+                                                    (item.is_pizza_flavor && prepared.complements.some(group => group.name === "Tamanho"))) && prepared.price_cents >= 0;
+                                                const chooseAction = (next: "add" | "update" | "skip") =>
+                                                    setItemActions(previous => ({ ...previous, [index]: next }));
+                                                return (
+                                                    <div key={index} className="flex items-start gap-3 p-3 sm:gap-4 sm:p-4" data-scan-review-item={index}>
+                                                        <div className={`size-16 sm:size-20 shrink-0 overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft transition-opacity ${ignored ? "opacity-50" : ""}`}>
+                                                            <img
+                                                                src={item.image_path ? getMenuItemImageUrl(supabase, item.image_path) ?? "/placeholders/item.png" : "/placeholders/item.png"}
+                                                                loading="lazy"
+                                                                className={`size-full ${item.product_photo || scanResult.single_product_photo ? "object-contain" : "object-cover"}`}
+                                                                alt=""
+                                                            />
+                                                        </div>
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="flex items-start justify-between gap-1">
+                                                                <div className={`min-w-0 flex-1 transition-opacity ${ignored ? "opacity-60" : ""}`}>
+                                                                    {editing ? (
+                                                                        <div className="space-y-2">
+                                                                            <Input label="Nome" value={edit?.name ?? item.name} aria-invalid={!current.name} disabled={isSaving} autoFocus onChange={event => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], name: event.target.value } }))} />
+                                                                            <label className="block text-sm panel-type-sm">
+                                                                                Descrição
+                                                                                <Textarea rows={2} className="mt-1 block w-full rounded-lg border panel-control-border border-gray-200 bg-white p-2 text-sm panel-type-sm" value={edit?.description ?? item.description ?? ""} disabled={isSaving} onChange={event => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], description: event.target.value } }))} />
+                                                                            </label>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <>
+                                                                            <div className="font-medium text-base panel-type-base break-words">{current.name || "Sem nome"}</div>
+                                                                            {current.description && <div className="mt-1 text-sm panel-type-sm panel-text-secondary break-words">{current.description}</div>}
+                                                                        </>
+                                                                    )}
+                                                                    {item.is_pizza_flavor && (
+                                                                        <div className="mt-1 text-xs panel-type-xs panel-text-secondary">
+                                                                            Sabor de pizza
+                                                                            {item.pizza_sizes?.length ? ` · Tamanhos: ${item.pizza_sizes.map(size => size.name).join(", ")}` : ""}
+                                                                            {item.pizza_crusts?.length ? ` · Bordas: ${item.pizza_crusts.map(crust => crust.name).join(", ")}` : ""}
                                                                         </div>
                                                                     )}
+                                                                </div>
+                                                                <TextButton iconOnly className="!size-8 -mt-1" aria-label={editing ? `Concluir edição de ${item.name}` : `Editar ${item.name}`} aria-expanded={editing} disabled={isSaving || (editing && !current.name)} onClick={() => setEditingIndex(editing ? null : index)} leftIcon={<PanelIcon icon={editing ? LucideCheck : LucidePencil} />} />
                                                             </div>
-
-                                                            <div className="w-24 h-24 rounded-xl panel-radius-card overflow-hidden bg-gray-100 panel-bg-soft flex items-center justify-center">
-                                                                {item.image_path ? (
-                                                                    <img
-                                                                        src={getMenuItemImageUrl(supabase, item.image_path) ?? "/placeholders/item.png"}
-                                                                        loading="lazy"
-                                                                        className={`h-full w-full ${item.product_photo || scanResult.single_product_photo ? "object-contain" : "object-cover"}`}
-                                                                        alt={item.name}
-                                                                    />
-                                                                ) : (
-                                                                    <img
-                                                                        src="/placeholders/item.png"
-                                                                        alt="no image"
-                                                                    />
-                                                                )}
+                                                            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                                                <div className={`flex flex-wrap items-center gap-2 transition-opacity ${ignored ? "opacity-60" : ""}`}>
+                                                                    {hasPrice && <span className="text-sm panel-type-sm font-medium">R$ {(prepared.price_cents / 100).toFixed(2).replace(".", ",")}</span>}
+                                                                    {existing && <span className="text-xs panel-type-xs panel-text-secondary">{action === "update" ? "Será atualizado" : "Já cadastrado"}</span>}
+                                                                </div>
+                                                                <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 text-sm panel-type-sm">
+                                                                    {ignored ? (
+                                                                        <>
+                                                                            {existing && <TextButton className="min-h-9 text-brand panel-accent" disabled={isSaving} onClick={() => chooseAction("update")}>Atualizar</TextButton>}
+                                                                            <TextButton className="min-h-9 text-brand panel-accent" disabled={isSaving} onClick={() => chooseAction("add")}>{existing ? "Adicionar novo" : "Incluir"}</TextButton>
+                                                                        </>
+                                                                    ) : (
+                                                                        <TextButton className="min-h-9" disabled={isSaving} onClick={() => chooseAction("skip")}>Ignorar</TextButton>
+                                                                    )}
+                                                                </div>
                                                             </div>
                                                         </div>
-                                                    ))
-                                                )}
-                                            </div>
+                                                    </div>
+                                                );
+                                            })}
                                         </div>
-                                    );
-                                })}
-                            </div>
-
+                                    </Card>
+                                );
+                            })}
                         </div>
                     )}
 
                 </div>
                 {access?.allowed && scanResult && (
-                    <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-gray-200 panel-border-standard px-6 py-4">
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-gray-200 panel-border-standard px-6 py-4">
+                        <span className="text-sm panel-type-sm panel-text-secondary">{scanResult.items.length} {scanResult.items.length === 1 ? "item encontrado" : "itens encontrados"}</span>
+                        <div className="ml-auto flex flex-wrap justify-end gap-2">
                         <Button
                             variant="secondary"
                             onClick={() => {
@@ -1259,9 +1250,11 @@ function ScanModal({
                             variant="primary"
                             onClick={handleSaveAll}
                             loading={isSaving}
+                            disabled={invalidName}
                         >
-                            Aplicar itens
+                            Adicionar itens
                         </Button>
+                        </div>
                     </div>
                 )}
             </Modal>
