@@ -1,3 +1,4 @@
+import { isRestaurantContactExcluded, normalizeWhatsAppBlacklistPhone, restaurantChatBlacklistSql, restaurantBlacklistMatchSql, updateWhatsAppBlacklist } from "./whatsappBlacklist";
 import { query, withTransaction } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { normalizeCustomerPhone } from "@/lib/services/crmRules";
@@ -34,6 +35,7 @@ export type WhatsAppInboxContact = {
     name: string | null;
     phone: string | null;
     human: boolean;
+    blacklisted: boolean;
     unread: boolean;
     last_at: string;
     last_message: string | null;
@@ -56,6 +58,7 @@ export function isWhatsAppInboxChatId(chatId: string) {
 }
 
 const phoneSql = "COALESCE(c.inbox_phone, public.crm_phone(c.handoff_phone), CASE WHEN c.chat_id LIKE '%@c.us' THEN public.crm_phone(split_part(c.chat_id, '@', 1)) END)";
+const blacklistSql = `(${restaurantBlacklistMatchSql("c.restaurant_id", "c.inbox_phone", "c.chat_id")} OR ${restaurantBlacklistMatchSql("c.restaurant_id", "c.handoff_phone", "c.chat_id")})`;
 const unreadSql = "COALESCE(inbound.id > COALESCE(c.inbox_read_through, 0), false)";
 // WAHA echoes API sends before the human send can reconcile its provider ID.
 // Temporarily defer newer automation echoes in that chat; never delete or guess their identity.
@@ -70,7 +73,8 @@ const visibleInboxMessageSql = `m.send_status <> 'pending' AND NOT (
     )`;
 const contactsSql = `
     SELECT c.chat_id, COALESCE(customer.name, c.customer_name) AS name, ${phoneSql} AS phone,
-        (c.mode = 'human' AND (c.human_until IS NULL OR c.human_until > NOW())) AS human,
+        ((c.mode = 'human' AND (c.human_until IS NULL OR c.human_until > NOW())) OR ${blacklistSql}) AS human,
+        ${blacklistSql} AS blacklisted,
         ${unreadSql} AS unread,
         COALESCE(last.created_at, c.last_inbound_at, c.last_owner_message_at, c.created_at) AS last_at,
         last.body AS last_message, COALESCE(last.has_media, false) AS has_media
@@ -257,12 +261,34 @@ export async function markWhatsAppInboxRead({ restaurantId, chatId }: Chat, thro
 }
 
 export async function setWhatsAppInboxHuman({ restaurantId, chatId }: Chat, human: boolean) {
+    if (!human && await isRestaurantContactExcluded(restaurantId, chatId)) throw new WhatsAppInboxError("Desbloqueie o número antes de devolver a conversa ao robô.", 409);
     const result = await query(
         `UPDATE whatsapp_conversations SET mode = $3, human_until = NULL, updated_at = NOW()
          WHERE restaurant_id = $1 AND chat_id = $2 AND ($3 = 'human' OR mode = 'human')`,
         [restaurantId, chatId, human ? "human" : "bot"],
     );
     if (!result.rowCount && human) throw new WhatsAppInboxError("Conversa não encontrada.", 404);
+}
+
+export async function setWhatsAppInboxBlacklist(restaurantId: string, blocked: boolean, input: { phone?: unknown; chatId?: unknown }) {
+    let phone: string | null = null;
+    if (typeof input.chatId === "string" && isWhatsAppInboxChatId(input.chatId)) {
+        const chatId = input.chatId;
+        const { rows: [contact] } = await query<{ phone: string | null }>(
+            `SELECT ${phoneSql} AS phone FROM whatsapp_conversations c WHERE c.restaurant_id=$1 AND c.chat_id=$2`, [restaurantId, chatId]
+        );
+        if (!contact) throw new WhatsAppInboxError("Conversa não encontrada.", 404);
+        phone = normalizeWhatsAppBlacklistPhone(contact.phone || "");
+        if (!phone) {
+            const connection = await getWhatsAppInboxConnection(restaurantId);
+            if (connection?.connected) phone = normalizeWhatsAppBlacklistPhone(await resolveWahaChatPhone(connection.session_name, chatId) || "");
+            if (phone) await query("UPDATE whatsapp_conversations SET inbox_phone=$3 WHERE restaurant_id=$1 AND chat_id=$2", [restaurantId, chatId, phone]);
+        }
+    } else if (typeof input.phone === "string") {
+        phone = normalizeWhatsAppBlacklistPhone(input.phone);
+    }
+    if (!phone) throw new WhatsAppInboxError("Informe um número de WhatsApp válido com DDD.");
+    return updateWhatsAppBlacklist(restaurantId, phone, blocked);
 }
 
 function getProviderId(value: unknown) {
@@ -280,7 +306,7 @@ export async function sendWhatsAppInboxMessage({ restaurantId, chatId }: Chat, r
     };
     const pending = await withTransaction(async (client) => {
         const { rows: [chat] } = await client.query<{ human: boolean }>(
-            `SELECT mode = 'human' AND (human_until IS NULL OR human_until > NOW()) AS human
+            `SELECT (mode = 'human' AND (human_until IS NULL OR human_until > NOW())) OR ${restaurantChatBlacklistSql("$1", "$2::text")} AS human
              FROM whatsapp_conversations WHERE restaurant_id = $1 AND chat_id = $2 FOR UPDATE`,
             [restaurantId, chatId],
         );

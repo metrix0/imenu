@@ -1,3 +1,4 @@
+import { isRestaurantContactExcluded, restaurantChatBlacklistSql } from "@/lib/services/whatsappBlacklist";
 import { isHumanHandoffActive } from "@/lib/services/whatsappHandoff";
 import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow, WHATSAPP_HISTORY_LIMIT } from "@/lib/services/whatsappConversationEngine";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
@@ -199,6 +200,7 @@ async function getConversation(
 }
 
 async function canBotRespond(restaurantId: string, chatId: string): Promise<boolean> {
+    if (await isRestaurantContactExcluded(restaurantId, chatId)) return false;
     const conversation = await getConversation(restaurantId, chatId);
     return (
         conversation?.mode !== "storm" &&
@@ -427,6 +429,7 @@ async function claimOutboundMessage({
             SELECT $1, $2, $3, $4, 'sending', NOW()
             FROM recent
             WHERE EXISTS (SELECT 1 FROM restaurants WHERE id = $2 AND paused_at IS NULL)
+              AND NOT ${restaurantChatBlacklistSql("$2", "$3::text")}
               AND chat_count < ${CHAT_SEND_LIMIT_PER_MINUTE}
               AND restaurant_count < ${RESTAURANT_SEND_LIMIT_PER_5_MINUTES}
               AND (
@@ -928,7 +931,9 @@ async function processIncomingWhatsAppMessageUnlocked({
         return;
     }
     if (replyGuard && !(await replyGuard())) return;
+    if (await isRestaurantContactExcluded(restaurantId, chatId)) return;
     const phone = await resolveWahaChatPhone(sessionName, chatId);
+    if (await isRestaurantContactExcluded(restaurantId, chatId, phone)) return;
     if (phone === "5519997235394" || phone === "19997235394") return;
 
     // Marketing must not intercept normal AI conversations for seven days after an offer.

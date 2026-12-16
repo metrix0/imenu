@@ -306,3 +306,17 @@ test("provides every configured neighborhood to AI while keeping automatic deliv
     expect(delivery).not.toContain("3 km");
     expect(delivery).not.toContain("Consulte os demais bairros");
 });
+
+test("excluded contacts never reach AI, CRM, typing or outgoing bot messages", async () => {
+    (query as jest.Mock).mockImplementation(async (sql: string) => {
+        if (sql.includes("AS excluded")) return { rows: [{ excluded: true }] };
+        if (sql.startsWith("SELECT provider_message_id")) return { rows: [{ provider_message_id: latest }] };
+        return { rows: [], rowCount: 0 };
+    });
+    await processIncomingWhatsAppMessage(input);
+    expect(getWhatsAppAiReply).not.toHaveBeenCalled();
+    expect(getCrmReply).not.toHaveBeenCalled();
+    expect(startWahaTyping).not.toHaveBeenCalled();
+    expect(sendWahaText).not.toHaveBeenCalled();
+    expect(sendWahaList).not.toHaveBeenCalled();
+});

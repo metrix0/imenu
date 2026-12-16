@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Bot, Clock, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
+import { ArrowLeft, Ban, Bot, Clock, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
 
 import { faInstagram, faFacebookMessenger } from "@fortawesome/free-brands-svg-icons";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
+import ConfirmModal from "@/components/ui/ConfirmModal";
+import WhatsAppBlacklistDialog from "./WhatsAppBlacklistDialog";
 import HybridModal from "@/components/ui/HybridModal";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import Input from "@/components/ui/Input";
@@ -52,7 +54,7 @@ function createInboxPreview(): { list: ListResult; thread: ThreadResult } {
         { name: "Beatriz Alves", text: "Pedido confirmado!", human: false, unread: false },
     ];
     const conversations: WhatsAppInboxContact[] = examples.map((item, index) => ({
-        chat_id: `preview-${index}`, name: item.name, phone: null, human: item.human,
+        chat_id: `preview-${index}`, name: item.name, phone: null, human: item.human, blacklisted: false,
         unread: item.unread, last_at: at(index * 19 + 2), last_message: item.text, has_media: false,
     }));
     const messages: WhatsAppInboxMessage[] = [
@@ -126,7 +128,7 @@ function DisconnectedBanner({ onConnect }: { onConnect: () => void }) {
     );
 }
 
-function InboxConnectors({ connected, onConnect }: { connected: boolean | null; onConnect: () => void }) {
+function InboxConnectors({ connected, onConnect, onBlacklist }: { connected: boolean | null; onConnect: () => void; onBlacklist: () => void }) {
     return (
         <div aria-label="Status dos canais" className="shrink-0 space-y-2 border-t border-[#e2e5e9] panel-border-standard px-4 py-3 text-xs panel-type-xs">
             <button type="button" onClick={onConnect} aria-label="Gerenciar conexão do WhatsApp"
@@ -150,6 +152,10 @@ function InboxConnectors({ connected, onConnect }: { connected: boolean | null; 
                 <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faFacebookMessenger} className="text-[15px]" /></span>Messenger</span>
                 <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
             </div>
+            <button type="button" onClick={onBlacklist}
+                className="flex w-full cursor-pointer items-center gap-2 rounded text-left panel-text-secondary transition-colors hover:text-[var(--panel-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                <span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={Ban} iconSize={15} /></span>Ver números excluídos
+            </button>
         </div>
     );
 }
@@ -207,7 +213,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
     const textarea = useRef<HTMLTextAreaElement>(null);
 
     async function submit(action: "send" | "takeover" | "resume") {
-        if (!restaurantId || sending.current || !connected) return;
+        if (!restaurantId || sending.current || !connected || (action === "resume" && contact.blacklisted)) return;
         const payload = { action, chatId: contact.chat_id };
         if (action === "send") {
             const text = body.trim();
@@ -335,9 +341,9 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
                                     if (!event.repeat && body.length <= limit) void submit("send");
                                 }
                             }} />
-                        {connected && <button type="button" aria-label="Devolver ao robô" title="Devolver ao robô"
+                        <button type="button" aria-label="Devolver ao robô" title="Devolver ao robô"
                             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--panel-muted)] transition-colors enabled:hover:bg-gray-100 enabled:hover:text-[var(--panel-text)] disabled:cursor-not-allowed disabled:opacity-40"
-                            disabled={disabled || busy} onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={19} /></button>}
+                            disabled={disabled || busy || contact.blacklisted} onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={19} /></button>
                         <button type="button" aria-label="Anexar arquivo" title="Anexar arquivo"
                             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                             disabled={disabled} onClick={() => fileInput.current?.click()}><PanelIcon icon={Paperclip} iconSize={19} /></button>
@@ -470,6 +476,9 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
 }) {
     const formId = useId();
     const [composerBusy, setComposerBusy] = useState(false);
+    const [blockOpen, setBlockOpen] = useState(false);
+    const [blockBusy, setBlockBusy] = useState(false);
+    const [blockError, setBlockError] = useState("");
     const [result, setResult] = useState<ThreadResult | null>(preview ?? null);
     const [older, setOlder] = useState<WhatsAppInboxMessage[]>([]);
     const [localMessages, setLocalMessages] = useState<LocalInboxMessage[]>([]);
@@ -522,6 +531,18 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     }, [path, restaurantId, revision, preview]);
 
     const contact = result?.conversation;
+    async function toggleBlacklist() {
+        if (!contact || blockBusy || preview) return;
+        setBlockBusy(true);
+        setBlockError("");
+        try {
+            await crmRequest(ENDPOINT, restaurantId, { method: "POST", body: JSON.stringify({ action: contact.blacklisted ? "remove_blacklist" : "add_blacklist", chatId: contact.chat_id }) });
+            setBlockOpen(false);
+            onChange();
+        } catch (caught) {
+            setBlockError(caught instanceof Error ? caught.message : "Não foi possível concluir a ação.");
+        } finally { setBlockBusy(false); }
+    }
     const newest = result?.messages.at(-1)?.id;
     useEffect(() => {
         if (preview || !newest || !contact?.unread || readThrough.current === newest || document.visibilityState !== "visible") return;
@@ -599,19 +620,24 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     <h2 className="truncate !pr-0 !text-sm !leading-5 font-semibold text-gray-900 panel-text-primary sm:!text-base">{contactName(contact)}</h2>
                     <p className="flex min-w-0 items-center gap-1.5 text-xs text-gray-600 panel-text-secondary"><PanelIcon icon={WhatsApp} iconSize={14} className="shrink-0 text-green-600" /><span className="truncate">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</span></p>
                 </div>
-                <div className={`hidden shrink-0 items-center md:flex ${contact.human && result.connected ? "" : "invisible"}`}>
+                <div className={`hidden shrink-0 items-center md:flex ${contact.human && !contact.blacklisted && result.connected ? "" : "invisible"}`}>
                     <button type="submit" form={formId} name="action" value="resume"
-                        disabled={composerBusy || !contact.human || !result.connected}
+                        disabled={composerBusy || !contact.human || contact.blacklisted || !result.connected}
                         className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium leading-4 text-[var(--panel-muted)] transition-colors enabled:hover:text-[var(--panel-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40">
                         <PanelIcon icon={Bot} iconSize={14} className="shrink-0" /><span className="relative top-px">Devolver ao robô</span>
                     </button>
                 </div>
-                <span className="inline-grid shrink-0 self-center" aria-live="polite">
+                {contact.blacklisted ? <Badge variant="danger" icon={Ban}>Excluído</Badge> : <span className="inline-grid shrink-0 self-center" aria-live="polite">
                     <Badge variant="success" icon={MessageCircle} aria-hidden={!contact.human}
                         className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-100" : "opacity-0"}`}>Humano</Badge>
                     <Badge variant="neutral" icon={Bot} aria-hidden={contact.human}
                         className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-0" : "opacity-100"}`}>Robô</Badge>
-                </span>
+                </span>}
+                <Button type="button" variant="secondary" iconOnly aria-label={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
+                    title={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
+                    className={`shrink-0 !border-transparent !bg-transparent ${contact.blacklisted ? "!text-red-600 hover:!text-red-700" : "!text-[#626973] hover:!text-[#1d1d1d]"}`}
+                    leftIcon={<PanelIcon icon={Ban} iconSize={18} />} disabled={Boolean(preview) || blockBusy}
+                    onClick={() => { setBlockError(""); setBlockOpen(true); }} />
                 {onOpenProfile && <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => onOpenProfile(contact)} />}
             </header>
             {!modal && !result.connected && onConnect && <div className="shrink-0 px-3 pt-3 lg:hidden"><DisconnectedBanner onConnect={onConnect} /></div>}
@@ -662,6 +688,13 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                 onOptimistic={message => { followBottom.current = true; setLocalMessages(current => [...current, { ...message, afterId: newest ?? null }]); }}
                 onSendStatus={(requestId, status) => setLocalMessages(current => current.map(message =>
                     message.request_id === requestId ? { ...message, send_status: status } : message))} />
+            <ConfirmModal open={blockOpen} onClose={() => { if (!blockBusy) setBlockOpen(false); }}
+                title={contact.blacklisted ? "Desbloquear número?" : "Bloquear número?"}
+                icon={Ban} variant={contact.blacklisted ? "neutral" : "danger"}
+                confirmLabel={contact.blacklisted ? "Desbloquear" : "Bloquear"} isLoading={blockBusy}
+                description={contact.blacklisted ? "O robô poderá voltar a interagir com este número." : "O robô não interagirá mais com este número. Você ainda poderá receber e enviar mensagens manualmente."}
+                content={blockError ? <p role="alert" className="text-sm text-red-700">{blockError}</p> : undefined}
+                onConfirm={() => void toggleBlacklist()} />
         </section>
     );
 }
@@ -703,6 +736,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
     const [list, setList] = useState<ListResult | null>(sample?.list ?? null);
     const [connected, setConnected] = useState<boolean | null>(sample ? true : null);
     const [connectionOpen, setConnectionOpen] = useState(false);
+    const [blacklistOpen, setBlacklistOpen] = useState(false);
     const openConnection = () => { if (!preview) setConnectionOpen(true); };
     const [search, setSearch] = useState("");
     const [term, setTerm] = useState("");
@@ -811,7 +845,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                         )}
                     </div>
                     {connected === false && <div className="shrink-0 px-3 pb-3"><DisconnectedBanner onConnect={openConnection} /></div>}
-                    <InboxConnectors connected={connected} onConnect={openConnection} />
+                    <InboxConnectors connected={connected} onConnect={openConnection} onBlacklist={() => { if (!preview) setBlacklistOpen(true); }} />
                 </aside>
                 <div className={`h-full min-h-0 min-w-0 bg-[var(--panel-surface)] lg:block ${selected && !preview ? "block" : "hidden"}`}>
                     {selected ? <InboxThread key={selected} restaurantId={restaurantId} selection={{ chatId: selected }}
@@ -819,6 +853,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                 </div>
             </div>
             {profile.dialog}
+            {!preview && <WhatsAppBlacklistDialog restaurantId={restaurantId} open={blacklistOpen} onClose={() => setBlacklistOpen(false)} onChange={refresh} />}
             {!preview && <WhatsAppConnectionModal restaurantId={restaurantId} open={connectionOpen}
                 onClose={() => { setConnectionOpen(false); refresh(); }} onConnected={refresh} />}
         </section>

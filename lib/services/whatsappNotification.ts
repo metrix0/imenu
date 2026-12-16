@@ -1,3 +1,4 @@
+import { isRestaurantContactExcluded, restaurantChatBlacklistSql } from "@/lib/services/whatsappBlacklist";
 import { query } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { getWahaPhoneLid, sendWahaOrderOptions, sendWahaText } from "@/lib/services/wahaClient";
@@ -61,11 +62,12 @@ export async function getOrderNotificationContext(id: string, kind?: Notificatio
 }
 
 // A permanent unique claim is made before contacting WAHA. Even ambiguous failures are never resent automatically.
-async function sendOnce(key: string, restaurantId: string, chatId: string, kind: "text" | "list", send: () => Promise<unknown>) {
+async function sendOnce(key: string, restaurantId: string, chatId: string, kind: "text" | "list", send: () => Promise<unknown>, automaticPhone?: string | null) {
     const claimed = await query(`INSERT INTO whatsapp_outbound_messages
         (dedupe_key,restaurant_id,chat_id,message_type,status,updated_at)
-        SELECT $1,$2,$3,$4,'sending',NOW() WHERE EXISTS (SELECT 1 FROM restaurants WHERE id=$2 AND paused_at IS NULL) ON CONFLICT (dedupe_key) DO NOTHING RETURNING dedupe_key`,
-        [key, restaurantId, chatId, kind]);
+        SELECT $1,$2,$3,$4,'sending',NOW() WHERE EXISTS (SELECT 1 FROM restaurants WHERE id=$2 AND paused_at IS NULL)
+        ${automaticPhone !== undefined ? `AND NOT ${restaurantChatBlacklistSql("$2", "$3::text", "$5::text")}` : ""} ON CONFLICT (dedupe_key) DO NOTHING RETURNING dedupe_key`,
+        automaticPhone !== undefined ? [key, restaurantId, chatId, kind, automaticPhone] : [key, restaurantId, chatId, kind]);
     if (!claimed.rowCount) return false;
     let response: any;
     try { response = await send(); }
@@ -85,6 +87,7 @@ export async function sendOrderNotification(id: string, kind: NotificationKind, 
     if (kind !== "arrival" && !automaticNotificationEnabled(order, kind)) return { skipped: true };
     if (!order.plus) throw new OrderNotificationError("Recurso exclusivo do iMenu Plus.", 402);
     if (!order.connected || !order.chatId) throw new OrderNotificationError("Conecte o WhatsApp e confira o telefone do cliente.");
+    if (kind !== "arrival" && await isRestaurantContactExcluded(order.restaurant_id, order.chatId, order.phone)) return { skipped: true };
     if (kind !== "arrival" && !order.recent && order.without_recent_interaction !== true) return { skipped: true };
     if (kind === "arrival" && !order.recent && !confirmed) return { confirmationRequired: true };
     if (order.status !== (kind === "accepted" ? "preparing" : "delivering") || order.is_delivery === "mesa" ||
@@ -105,14 +108,14 @@ export async function sendOrderNotification(id: string, kind: NotificationKind, 
         "\nTotal: " + (order.total_cents/100).toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
     if (kind === "accepted") {
         const sent = await sendOnce(notificationKey(id, kind), order.restaurant_id, order.chatId, "text",
-            () => sendWahaText(order.session_name!, order.chatId!, text));
+            () => sendWahaText(order.session_name!, order.chatId!, text), order.phone);
         return { sent, duplicate: !sent };
     }
     const action = kind === "arrival" ? "collected" : pickup ? "pickup" : "thanks";
     const rows = [{ title: kind === "arrival" ? "Já peguei o pedido" : pickup ? "Estou indo buscar" : "Ok, obrigado",
         rowId: "order_reply:" + id + ":" + kind + ":" + action }];
     const sent = await sendOnce(notificationKey(id,kind), order.restaurant_id, order.chatId, "list",
-        () => sendWahaOrderOptions(order.session_name!, order.chatId!, text, rows));
+        () => sendWahaOrderOptions(order.session_name!, order.chatId!, text, rows), kind === "arrival" ? undefined : order.phone);
     return { sent, duplicate: !sent };
 }
 
@@ -125,6 +128,7 @@ export async function notifyOrderStatusUpdate(id: string, status: string): Promi
 export async function handleOrderNotificationReply(restaurantId: string, sessionName: string, chatId: string, body: string, phone: string | null) {
     const match = /^order_reply:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):(ready|arrival):(thanks|pickup|collected)$/.exec(body);
     if (!match) return false;
+    if (await isRestaurantContactExcluded(restaurantId, chatId, phone)) return true;
     const [,id,kind,action] = match;
     const { rows: [sent] } = await query<{chat_id:string; customer_phone:string; is_delivery:string}>(
         `SELECT m.chat_id,o.customer_phone,o.is_delivery FROM whatsapp_outbound_messages m JOIN orders o ON o.id=$2
@@ -136,6 +140,6 @@ export async function handleOrderNotificationReply(restaurantId: string, session
         action === "pickup" ? "Obrigado por avisar! Seu pedido está esperando por você no balcão. 😊" :
         "Obrigado pela confirmação! Bom apetite e até o próximo pedido. 💛";
     await sendOnce(notificationKey(id,kind as "ready"|"arrival")+":reply",restaurantId,chatId,"text",
-        ()=>sendWahaText(sessionName,chatId,text));
+        ()=>sendWahaText(sessionName,chatId,text), phone);
     return true;
 }
