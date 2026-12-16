@@ -383,7 +383,7 @@ export default function PainelPedidosAtivosPage() {
         <div
             aria-hidden={!hasOrderFilters}
             inert={!hasOrderFilters}
-            className={`absolute z-10 flex items-center whitespace-nowrap transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.2,0.75,0.25,1)] motion-reduce:transition-none ${mobile ? "left-0 top-full h-5" : "right-full mr-2 h-10 top-0"} ${hasOrderFilters ? "opacity-100 translate-x-0 translate-y-0" : `opacity-0 pointer-events-none ${mobile ? "-translate-y-0.5" : "translate-x-1"}`}`}
+            className={`absolute z-10 flex items-center whitespace-nowrap transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.2,0.75,0.25,1)] motion-reduce:transition-none ${mobile ? "left-0 top-full h-5" : "right-full mr-3 h-10 top-0"} ${hasOrderFilters ? "opacity-100 translate-x-0 translate-y-0" : `opacity-0 pointer-events-none ${mobile ? "-translate-y-0.5" : "translate-x-1"}`}`}
         >
             <TextButton className="whitespace-nowrap text-xs panel-type-xs font-medium"
                 onClick={clearOrderFilters}>Limpar filtros</TextButton>
@@ -395,6 +395,7 @@ export default function PainelPedidosAtivosPage() {
             {filterOptions.map(({ value, name, label, badge, count }) => {
                 const selected = orderFilters.includes(value);
                 const color = { warning: "yellow", info: "blue", purple: "purple" }[badge];
+                const selectionRing = { warning: "after:shadow-[0_0_0_1px_white,0_0_0_3px_var(--color-yellow-200)]", info: "after:shadow-[0_0_0_1px_white,0_0_0_3px_var(--color-blue-200)]", purple: "after:shadow-[0_0_0_1px_white,0_0_0_3px_var(--color-purple-200)]" }[badge];
                 return (
                     <TextButton
                         key={value}
@@ -405,7 +406,7 @@ export default function PainelPedidosAtivosPage() {
                         onClick={() => toggleOrderFilter(value)}
                         className={`group inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45 ${mobile ? "min-h-10" : "min-h-[26px]"}`}
                     >
-                        <Badge variant={badge} style={selected ? { backgroundColor: `color-mix(in srgb, var(--color-${color}-50), currentColor 8%)` } : undefined} className={`relative h-[26px] ${mobile ? "!px-2" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_0_1px_white,0_0_0_2px_var(--color-brand)] after:transition-opacity after:duration-150 motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
+                        <Badge variant={badge} style={selected ? { backgroundColor: `color-mix(in srgb, var(--color-${color}-50), currentColor 8%)` } : undefined} className={`relative h-[26px] ${mobile ? "!px-2 max-[350px]:!px-1.5" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:inset-0 after:rounded-full ${selectionRing} after:transition-opacity after:duration-150 motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
                             <span>{name}</span>
                             <span aria-hidden="true" className="size-[3px] shrink-0 rounded-full bg-current" />
                             <span>{count}</span>
@@ -478,7 +479,7 @@ export default function PainelPedidosAtivosPage() {
                                     aria-label="Filtrar por situação"
                                     aria-hidden={searchOpen}
                                     inert={searchOpen}
-                                    className={`hidden h-10 items-center gap-1.5 pr-12 transition-opacity duration-150 motion-reduce:transition-none @min-[1080px]/orders:flex ${searchOpen ? "opacity-0" : "opacity-100 delay-150"}`}
+                                    className={`hidden h-10 items-center gap-2.5 pr-12 transition-opacity duration-150 motion-reduce:transition-none @min-[1080px]/orders:flex ${searchOpen ? "opacity-0" : "opacity-100 delay-150"}`}
                                 >
                                     {filterControls()}
                                 </div>
@@ -580,7 +581,7 @@ export default function PainelPedidosAtivosPage() {
                         <div className="space-y-2 pb-5">
                             <div className="@min-[700px]/orders:hidden">{searchField(true)}</div>
                             <div role="group" aria-label="Situação dos pedidos" className="relative">
-                                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0">
+                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0">
                                     {filterControls(true)}
                                 </div>
                                 {clearFilterControl(true)}
