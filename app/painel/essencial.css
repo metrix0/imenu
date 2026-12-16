@@ -246,7 +246,7 @@
 /* Today: preserve every order field and action while using the approved card hierarchy. */
 .panel-essencial .panel-page-heading { margin-bottom: 24px; }
 .panel-essencial .panel-page-actions { flex-wrap: wrap; gap: 8px; }
-html:has(.panel-mobile-content[data-panel-path="/painel"]) { scrollbar-gutter: stable; }
+html:has(.panel-mobile-content[data-panel-path="/painel"]) { scrollbar-gutter: stable; overflow-y: scroll; }
 .panel-essencial .panel-orders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .panel-essencial .panel-order[data-ui="card"] { padding: 0; border: 1px solid var(--panel-border); border-left-width: 3px; background: var(--panel-surface); }
 .panel-essencial .panel-order.border-l-yellow-500 { border-left-color: #eab308; }
