@@ -10,7 +10,7 @@ import { PageLoader } from "@/components/ui/Loader";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/Button";
-import Tabs from "@/components/ui/Tabs";
+import Badge from "@/components/ui/Badge";
 import Dropdown from "@/components/ui/Dropdown";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2, Filter as LucideFilter } from "lucide-react";
@@ -35,10 +35,10 @@ import {
 
 
 const ORDER_FILTERS = [
-    { value: "all", label: "Todos" },
-    { value: "new", label: "Novos" },
-    { value: "preparing", label: "Em preparo" },
-    { value: "delivering", label: "Em entrega" },
+    { value: "all", label: "Todos", badge: "neutral" },
+    { value: "new", label: "Novos", badge: "warning" },
+    { value: "preparing", label: "Em preparo", badge: "info" },
+    { value: "delivering", label: "Em entrega", badge: "purple" },
 ] as const;
 type OrderFilter = typeof ORDER_FILTERS[number]["value"];
 
@@ -299,10 +299,10 @@ export default function PainelPedidosAtivosPage() {
     }
 
     const ordersLoading = ordersLoadStatus === "pending" || !mobilePrint;
-    const filterOptions = ORDER_FILTERS.map(({ value, label }) => ({
-        value,
-        label: `${label} (${orders.filter(order => matchesOrderFilter(order, value)).length})`,
-    }));
+    const filterOptions = ORDER_FILTERS.map(({ value, label, badge }) => {
+        const count = orders.filter(order => matchesOrderFilter(order, value)).length;
+        return { value, label: `${label} (${count})`, name: label, badge, count };
+    });
     const activeFilterLabel = filterOptions.find(option => option.value === orderFilter)!.label;
     const filteredOrders = orders.filter(order => matchesOrderFilter(order, orderFilter));
 
@@ -314,9 +314,10 @@ export default function PainelPedidosAtivosPage() {
             <PageHeader
                 title="Pedidos de Hoje"
                 description="Acompanhe a fila de produção em tempo real."
-                rowClassName="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-end gap-4 mb-8"
+                rowClassName="panel-page-heading flex flex-wrap justify-between items-center gap-4 mb-4"
+                className="mb-6"
                 titleContainerClassName="min-w-0"
-                actionsClassName="panel-page-actions flex max-w-full flex-row flex-wrap items-center gap-2 sm:gap-3"
+                actionsClassName="hidden sm:flex shrink-0 max-w-full items-center"
                 actions={<>
                     <div
                         className={`hidden sm:block shrink-0 ${
@@ -360,80 +361,93 @@ export default function PainelPedidosAtivosPage() {
                         </div>
                     </div>
 
-                    <Button
-                        onClick={() => orderModalRef.current?.open()}
-                        className=""
-                        variant="primary"
-                     leftIcon={<PanelIcon icon={LucidePlus} />}>
-
-                        <span className="hidden sm:inline">Adicionar Pedido</span>
-                        <span className="sm:hidden">Pedido</span>
-                    </Button>
-
-                    {hasMesasAccess && (
-                        <Button
-                            onClick={() => setIsTablesModalOpen(true)}
-                            variant="secondary"
-                         leftIcon={<PanelIcon icon={LucideArmchair} />}>
-
-                            Mesas
-                        </Button>
-                    )}
-
-                    <Button
-                        onClick={() => setIsShareModalOpen(true)}
-                        aria-label="Compartilhar cardápio"
-                        iconOnly
-                        variant="secondary"
-                     leftIcon={<PanelIcon icon={LucideShare2} />}>
-
-                    </Button>
-
+                </>}>
+                <div className="panel-page-actions flex w-full flex-wrap items-center justify-between gap-2">
                     {!ordersLoading && ordersLoadStatus === "loaded" && (
-                        <Button
-                            type="button"
-                            className="sm:hidden"
-                            variant={orderFilter === "all" ? "secondary" : "primary"}
-                            iconOnly
-                            aria-label={orderFilter === "all" ? "Filtrar pedidos" : `Filtrar pedidos: ${activeFilterLabel}`}
-                            aria-expanded={mobileFiltersOpen}
-                            aria-controls="mobile-order-filters"
-                            onClick={() => setMobileFiltersOpen(open => !open)}
-                            leftIcon={<PanelIcon icon={LucideFilter} />}
-                        />
-                    )}
-                    {pushEnabled === false && (
-                        <div className="sm:hidden shrink-0 ml-1">
-                            <button
-                                type="button"
-                                className="flex h-11 w-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand text-gray-500 panel-text-secondary cursor-pointer"
-                                onClick={() => router.push("/painel/aplicativo")}
-                                aria-label="Notificações de pedidos desativadas. Configurar"
-                                title="Configurar notificações de pedidos"
-                            >
-                                <PanelIcon icon={LucideBellOff} iconSize={16} />
-                            </button>
+                        <div role="group" aria-label="Filtrar por situação" className="hidden lg:flex flex-wrap items-center gap-1.5">
+                            {filterOptions.map(({ value, name, label, badge, count }) => (
+                                <Button
+                                    key={value}
+                                    type="button"
+                                    variant="secondary"
+                                    aria-label={label}
+                                    aria-pressed={orderFilter === value}
+                                    onClick={() => setOrderFilter(value)}
+                                    className={`!rounded-full !px-2.5 gap-1.5 whitespace-nowrap ${orderFilter === value ? "!border-[var(--im-menu-link,#d93d00)] !bg-[var(--im-menu-accent-soft,#fff1ea)] !text-[var(--im-menu-link,#c43700)]" : ""}`}
+                                >
+                                    {name}
+                                    <Badge variant={badge} className="!min-w-5 !h-5 !px-1.5 justify-center tabular-nums">{count}</Badge>
+                                </Button>
+                            ))}
                         </div>
                     )}
-                </>}
-            />
+                    <div className="flex max-w-full flex-wrap items-center gap-2 lg:ml-auto sm:gap-3">
+                        {!ordersLoading && ordersLoadStatus === "loaded" && (
+                            <Button
+                                type="button"
+                                className="lg:hidden"
+                                variant={orderFilter === "all" ? "secondary" : "primary"}
+                                iconOnly
+                                aria-label={orderFilter === "all" ? "Filtrar pedidos" : `Filtrar pedidos: ${activeFilterLabel}`}
+                                aria-expanded={mobileFiltersOpen}
+                                aria-controls="mobile-order-filters"
+                                onClick={() => setMobileFiltersOpen(open => !open)}
+                                leftIcon={<PanelIcon icon={LucideFilter} />}
+                            />
+                        )}
+                        <Button
+                            onClick={() => orderModalRef.current?.open()}
+                            className=""
+                            variant="primary"
+                         leftIcon={<PanelIcon icon={LucidePlus} />}>
+
+                            <span className="hidden sm:inline">Adicionar Pedido</span>
+                            <span className="sm:hidden">Pedido</span>
+                        </Button>
+
+                        {hasMesasAccess && (
+                            <Button
+                                onClick={() => setIsTablesModalOpen(true)}
+                                variant="secondary"
+                             leftIcon={<PanelIcon icon={LucideArmchair} />}>
+
+                                Mesas
+                            </Button>
+                        )}
+
+                        <Button
+                            onClick={() => setIsShareModalOpen(true)}
+                            aria-label="Compartilhar cardápio"
+                            iconOnly
+                            variant="secondary"
+                         leftIcon={<PanelIcon icon={LucideShare2} />}>
+
+                        </Button>
+
+                        {pushEnabled === false && (
+                            <div className="sm:hidden shrink-0 ml-1">
+                                <button
+                                    type="button"
+                                    className="flex h-11 w-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand text-gray-500 panel-text-secondary cursor-pointer"
+                                    onClick={() => router.push("/painel/aplicativo")}
+                                    aria-label="Notificações de pedidos desativadas. Configurar"
+                                    title="Configurar notificações de pedidos"
+                                >
+                                    <PanelIcon icon={LucideBellOff} iconSize={16} />
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </PageHeader>
             {!ordersLoading && ordersLoadStatus === "loaded" && (
-                <div className="sm:mb-5">
-                    <div className="hidden sm:block">
-                        <Tabs
-                            tabs={filterOptions.map(option => option.label)}
-                            active={activeFilterLabel}
-                            onChange={label => setOrderFilter(filterOptions.find(option => option.label === label)!.value)}
-                        />
-                    </div>
-                    <div id="mobile-order-filters" className={`${mobileFiltersOpen ? "mb-5" : "hidden"} sm:hidden`}>
-                        <Dropdown
-                            aria-label="Situação dos pedidos"
-                            value={orderFilter}
-                            options={filterOptions}
-                            onChange={event => setOrderFilter(event.target.value as OrderFilter)}
-                        />
-                    </div>
+                <div id="mobile-order-filters" className={`${mobileFiltersOpen ? "mb-5" : "hidden"} lg:hidden`}>
+                    <Dropdown
+                        aria-label="Situação dos pedidos"
+                        value={orderFilter}
+                        options={filterOptions}
+                        onChange={event => setOrderFilter(event.target.value as OrderFilter)}
+                    />
                 </div>
             )}
             {/* Grid de Pedidos */}
