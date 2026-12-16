@@ -3,7 +3,7 @@ import { query, withTransaction } from "@/lib/database/sql";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { MenuLinkError, readPublicMenuLink } from "@/lib/menu/readPublicMenuLink";
 import { recordGeminiMenuFallback } from "@/lib/dev/health";
-import { importMenuPhotos, importScannedProductPhoto } from "@/lib/menu/importMenuPhotos";
+import { importMenuPhotos, importScannedProductPhoto, importScannedMenuPhotos } from "@/lib/menu/importMenuPhotos";
 import { menuPhotoPdfParts } from "@/lib/menu/menuPhotoPdf";
 
 const mockOpenAiCreate = jest.fn();
@@ -23,6 +23,7 @@ jest.mock("@/lib/menu/readPublicMenuLink", () => ({
 jest.mock("@/lib/menu/importMenuPhotos", () => ({
     importMenuPhotos: jest.fn(),
     importScannedProductPhoto: jest.fn(),
+    importScannedMenuPhotos: jest.fn(),
 }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
 jest.mock("@/lib/dev/health", () => ({ recordGeminiMenuFallback: jest.fn().mockResolvedValue(undefined) }));
@@ -385,6 +386,43 @@ it.each([false, true])("attaches each owned product photo to the right item (mix
         { type: "input_text", text: "Arquivo 1:" },
         { type: "input_text", text: "Arquivo 2:" },
     ]));
+});
+
+it("prepares owned menu photo crops without changing the item details or standalone flags", async () => {
+    setExistingItems(0);
+    const standardQuery = (query as jest.Mock).getMockImplementation()!;
+    (query as jest.Mock).mockImplementation((sql, params) =>
+        sql.includes("FROM unnest") ? Promise.resolve({ rows: [{ size: "5", etag: null }] }) : standardQuery(sql, params));
+    (requireRestaurantOwner as jest.Mock).mockResolvedValue({ user: { id: "test-owner" } });
+    jest.replaceProperty(process, "env", { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "https://storage.example.test" });
+    const source = "https://storage.example.test/storage/v1/object/public/full-menu-images-ai/10000000-1000-1000-1000-100000000000-menu.pdf";
+    jest.spyOn(global, "fetch").mockResolvedValue(new Response(null, { status: 404 }));
+    const box = [1, 2, 100, 200, 400, 500];
+    mockOpenAiCreate.mockResolvedValue({ output_text: JSON.stringify({
+        items: [
+            { name: "Pizza", description: "Queijo", price_cents: 2500, menu_photo_box: box },
+            { name: "Suco", price_cents: 900, menu_photo_box: [1, 1, 800, 0, 100, 900] },
+        ],
+        categories: [],
+    }) });
+    (importScannedMenuPhotos as jest.Mock).mockImplementation(async (_id, items, urls) => {
+        expect(urls).toEqual([source]);
+        expect(items[0].menu_photo_box).toEqual(box);
+        expect(items[1].menu_photo_box).toBeNull();
+        items[0].image_path = "menu-images/restaurant-1/crop.webp";
+    });
+    const response = await POST(new Request(url, {
+        method: "POST", headers: { Authorization: "Bearer test", "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId, urls: [source] }),
+    }));
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.items[0]).toMatchObject({ name: "Pizza", description: "Queijo", price_cents: 2500, image_path: "menu-images/restaurant-1/crop.webp" });
+    expect(result.items[0]).not.toHaveProperty("product_photo");
+    expect(result.items[0]).not.toHaveProperty("menu_photo_box");
+    expect(result.items[1]).toMatchObject({ name: "Suco", price_cents: 900, image_path: null });
+    expect(importScannedMenuPhotos).toHaveBeenCalledTimes(1);
+    expect(mockOpenAiCreate.mock.calls[0][0].text.format.schema.properties.items.items.required).toContain("menu_photo_box");
 });
 
 it("rejects ambiguous or out-of-range photo source claims without dropping menu items", async () => {

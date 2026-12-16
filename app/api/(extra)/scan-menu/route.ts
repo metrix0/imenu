@@ -5,7 +5,7 @@ import { openAiAlertFetch } from "@/lib/services/openAiAlerts";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { readPublicMenuLink, MenuLinkError, type MenuPhoto } from "@/lib/menu/readPublicMenuLink";
 import { query } from "@/lib/database/sql";
-import { importMenuPhotos, importScannedProductPhoto } from "@/lib/menu/importMenuPhotos";
+import { importMenuPhotos, importScannedProductPhoto, importScannedMenuPhotos, type MenuPhotoBox } from "@/lib/menu/importMenuPhotos";
 import { menuPhotoPdfParts } from "@/lib/menu/menuPhotoPdf";
 import { recordGeminiMenuFallback } from "@/lib/dev/health";
 import {
@@ -92,6 +92,7 @@ type ParsedMenu = {
     restaurant_name?: string | null;
     items: Array<{
         product_photo_source_index: number | null;
+        menu_photo_box: MenuPhotoBox | null;
         name: string;
         description: string | null;
         price_cents: number | null;
@@ -161,6 +162,8 @@ const PRODUCT_PHOTO_INSTRUCTIONS = [
     "Para esse item, informe product_photo_source_index com o número do arquivo indicado imediatamente antes da imagem ou PDF (a partir de 1). Use nome descritivo em português, infira a categoria, use null para descrição e preço, is_pizza_flavor=false e arrays de pizza vazios.",
     "Use product_photo_source_index=null para produtos extraídos de links ou cardápios, inclusive cardápios com apenas um produto anunciado. Não trate imagens decorativas ou fotos com vários produtos como fotos avulsas de um único produto.",
     "Extraia normalmente todos os produtos dos demais arquivos de cardápio, mesmo quando houver fotos avulsas na mesma solicitação.",
+    "Para um item de cardápio em PDF ou imagem com uma foto própria inequivocamente associada, informe menu_photo_box=[arquivo,página,x1,y1,x2,y2], com arquivo e página a partir de 1 (imagem= página 1). Coordenadas inteiras de 0 a 1000 relativas à página inteira como exibida, origem no canto superior esquerdo: x1/y1 são esquerda/topo, x2/y2 direita/base.",
+    "Delimite apenas a fotografia real do produto, sem nome, texto, preços, logotipos, bordas ou outras fotos. Não reutilize fotos genéricas de categorias, fundos, colagens ou fotos de associação incerta. Se não houver foto individual clara, ou se for link ou foto avulsa, use menu_photo_box=null. Nunca invente coordenadas.",
 ].join("\n- ");
 
 const MENU_RESPONSE_SCHEMA = {
@@ -174,6 +177,7 @@ const MENU_RESPONSE_SCHEMA = {
                 additionalProperties: false,
                 properties: {
                     product_photo_source_index: { type: ["integer", "null"], minimum: 1, description: "Número do arquivo de foto avulsa de um único produto, ou null para um item de cardápio." },
+                    menu_photo_box: { type: ["array", "null"], items: { type: "integer", minimum: 0, maximum: 1000 }, minItems: 6, maxItems: 6, description: "[arquivo,página,x1,y1,x2,y2] da foto própria do item, coordenadas 0–1000; ou null." },
                     name: {
                         type: "string",
                         description: "Nome exato visível no cardápio ou nome descritivo para uma foto de produto único.",
@@ -204,6 +208,7 @@ const MENU_RESPONSE_SCHEMA = {
                 },
                 required: [
                     "product_photo_source_index",
+                    "menu_photo_box",
                     "name",
                     "description",
                     "price_cents",
@@ -338,6 +343,15 @@ function parsePizzaOptions(value: unknown): Array<{ name: string; price_cents: n
         }));
 }
 
+function parseMenuPhotoBox(value: unknown): MenuPhotoBox | null {
+    if (!Array.isArray(value) || value.length !== 6 ||
+        !value.every(n => Number.isSafeInteger(n) && n >= 0 && n <= 1000)) return null;
+    const [file, page, x1, y1, x2, y2] = value;
+    if (file < 1 || page < 1 || x2 <= x1 || y2 <= y1 ||
+        (x2 - x1 >= 980 && y2 - y1 >= 980)) return null;
+    return [file, page, x1, y1, x2, y2];
+}
+
 function parseMenuJson(outputText: string): ParsedMenu {
     const cleaned = outputText
         .trim()
@@ -398,6 +412,7 @@ function parseMenuJson(outputText: string): ParsedMenu {
             .map((item) => ({
                 product_photo_source_index: typeof item.product_photo_source_index === "number" && Number.isSafeInteger(item.product_photo_source_index)
                     ? item.product_photo_source_index : null,
+                menu_photo_box: parseMenuPhotoBox(item.menu_photo_box),
                 name: item.name.trim(),
                 description:
                     typeof item.description === "string"
@@ -874,6 +889,7 @@ Retorne somente um objeto JSON neste formato:
 ${extractRestaurantName ? '  "restaurant_name": null,\n' : ""}  "items": [
     {
       "product_photo_source_index": null,
+      "menu_photo_box": null,
       "name": "string",
       "description": "string ou null",
       "price_cents": 0,
@@ -1200,7 +1216,7 @@ export async function POST(req: Request) {
             urls.every(url => !/[?#]/.test(url))) {
             try {
                 const metadata = await menuScanFileMetadata(user.id, source.files,
-                    extractRestaurantName ? JSON.stringify([existingMenuContext ?? "", "restaurant-name-v1"]) : existingMenuContext);
+                    JSON.stringify([existingMenuContext ?? "", "menu-photo-box-v1", extractRestaurantName]));
                 source.totalBytes = metadata?.totalBytes;
                 if (metadata) ownedSourceUrls = urls;
                 if (attemptId) retryFingerprint = metadata?.fingerprint;
@@ -1296,6 +1312,12 @@ export async function POST(req: Request) {
             });
         }
         await prepareScannedProductPhotos(parsed, restaurantId, isLinkImport ? 0 : urls.length, ownedSourceUrls);
+        if (!isLinkImport && ownedSourceUrls.length && parsed.items.some(item => item.menu_photo_box)) {
+            await importScannedMenuPhotos(restaurantId, parsed.items, ownedSourceUrls,
+                (url, signal) => fetchSourceFile(url, "error", signal)).catch(() => {
+                console.warn("[SCAN_MENU] Não foi possível preparar as fotos recortadas do cardápio.");
+            });
+        }
         const result = buildResponse(parsed, restaurantId, extractRestaurantName);
         if (extractRestaurantName) await saveScannedRestaurantName(restaurantId, result.restaurant_name);
         diagnostic.outcome = "success";

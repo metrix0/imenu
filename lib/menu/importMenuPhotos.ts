@@ -69,6 +69,138 @@ export async function importScannedProductPhoto(restaurantId: string, bytes: Buf
     return storeMenuPhoto(menuPhotoStorage(AbortSignal.timeout(PHOTO_DOWNLOAD_TIMEOUT_MS)), restaurantId, image);
 }
 
+// Coordinates are normalized to the displayed page, with one-based source/page indices.
+export type MenuPhotoBox = [number, number, number, number, number, number];
+type CropItem = {
+    image_path: string | null;
+    menu_photo_box: MenuPhotoBox | null;
+    product_photo_source_index: number | null;
+};
+type CropJob = { item: CropItem; box: MenuPhotoBox };
+const MENU_CROP_RENDER_DIMENSION = 3200;
+
+function overlappingPhotos(a: MenuPhotoBox, b: MenuPhotoBox) {
+    if (a[1] !== b[1]) return false;
+    const intersection = Math.max(0, Math.min(a[4], b[4]) - Math.max(a[2], b[2])) *
+        Math.max(0, Math.min(a[5], b[5]) - Math.max(a[3], b[3]));
+    return intersection >= 0.8 * Math.min((a[4] - a[2]) * (a[5] - a[3]), (b[4] - b[2]) * (b[5] - b[3]));
+}
+
+// Only the caller's verified, owned upload URLs may be fetched. Render each
+// relevant PDF page once and retain only one bounded page bitmap at a time per source.
+export async function importScannedMenuPhotos(
+    restaurantId: string, items: CropItem[], sourceUrls: string[],
+    loadSource: (url: string, signal: AbortSignal) => Promise<{ bytes: ArrayBuffer; mimeType: string }>,
+) {
+    const standaloneUrls = new Set(items.flatMap(item => {
+        const index = item.product_photo_source_index;
+        return index !== null && sourceUrls[index - 1] ? [sourceUrls[index - 1]] : [];
+    }));
+    const groups = new Map<string, CropJob[]>();
+    for (const item of items) {
+        const box = item.menu_photo_box;
+        if (!box || item.image_path || item.product_photo_source_index !== null) continue;
+        const url = sourceUrls[box[0] - 1];
+        if (!url || standaloneUrls.has(url)) continue;
+        const group = groups.get(url) ?? [];
+        group.push({ item, box });
+        groups.set(url, group);
+    }
+    if (!groups.size) return;
+
+    // Reject overlapping claims rather than attach the same uncertain photo to
+    // several products. Limit work across the entire scan, not per page.
+    let remaining = MAX_PHOTOS;
+    for (const [url, group] of groups) {
+        const unique = group.filter((job, i) => !group.some((other, j) => i !== j && overlappingPhotos(job.box, other.box)))
+            .slice(0, remaining);
+        remaining -= unique.length;
+        if (unique.length) groups.set(url, unique);
+        else groups.delete(url);
+    }
+    if (!groups.size) return;
+
+    const batch = AbortSignal.timeout(PHOTO_BATCH_TIMEOUT_MS);
+    const storage = menuPhotoStorage(batch);
+    let failed = 0;
+    async function savePage(data: Buffer | Uint8Array, width: number, height: number, jobs: CropJob[]) {
+        for (let i = 0; i < jobs.length && !batch.aborted; i += 4) {
+            await Promise.all(jobs.slice(i, i + 4).map(async ({ item, box }) => {
+                const [, , x1, y1, x2, y2] = box;
+                const left = Math.floor(x1 * width / 1000), top = Math.floor(y1 * height / 1000);
+                const cropWidth = Math.ceil(x2 * width / 1000) - left;
+                const cropHeight = Math.ceil(y2 * height / 1000) - top;
+                if (cropWidth < 32 || cropHeight < 32) return;
+                try {
+                    const image = await compressProductImage(sharp(data, { raw: { width, height, channels: 4 } })
+                        .extract({ left, top, width: cropWidth, height: cropHeight }));
+                    if (!batch.aborted) item.image_path = await storeMenuPhoto(storage, restaurantId, image);
+                } catch {
+                    failed++;
+                }
+            }));
+        }
+    }
+    const sources = groups.entries();
+    async function processSources() {
+        for (const [url, jobs] of sources) {
+            if (batch.aborted) return;
+            try {
+                const { bytes, mimeType } = await loadSource(url, AbortSignal.any([batch, AbortSignal.timeout(PHOTO_DOWNLOAD_TIMEOUT_MS)]));
+                if (batch.aborted) return;
+                if (mimeType !== "application/pdf") {
+                    const firstPageJobs = jobs.filter(job => job.box[1] === 1);
+                    if (!firstPageJobs.length) continue;
+                    const { data, info } = await sharp(Buffer.from(bytes), { limitInputPixels: 40_000_000 })
+                        .autoOrient().resize(MENU_CROP_RENDER_DIMENSION, MENU_CROP_RENDER_DIMENSION,
+                            { fit: "inside", withoutEnlargement: true })
+                        .toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+                    await savePage(data, info.width, info.height, firstPageJobs);
+                    continue;
+                }
+                const { PDFiumLibrary } = await import("@hyzyla/pdfium");
+                const library = await PDFiumLibrary.init();
+                try {
+                    const document = await library.loadDocument(Buffer.from(bytes));
+                    try {
+                        const pages = new Map<number, CropJob[]>();
+                        for (const job of jobs) {
+                            const pageNumber = job.box[1];
+                            if (pageNumber > document.getPageCount()) continue;
+                            const pageJobs = pages.get(pageNumber) ?? [];
+                            pageJobs.push(job);
+                            pages.set(pageNumber, pageJobs);
+                        }
+                        for (const [pageNumber, pageJobs] of pages) {
+                            if (batch.aborted) break;
+                            try {
+                                const page = document.getPage(pageNumber - 1);
+                                const { originalWidth, originalHeight } = page.getOriginalSize();
+                                const longestSide = Math.max(originalWidth, originalHeight);
+                                if (!Number.isFinite(longestSide) || longestSide <= 0) continue;
+                                const { data, width, height } = await page.render({
+                                    scale: MENU_CROP_RENDER_DIMENSION / longestSide, colorSpace: "RGBA",
+                                });
+                                await savePage(data, width, height, pageJobs);
+                            } catch {
+                                failed++;
+                            }
+                        }
+                    } finally {
+                        document.destroy();
+                    }
+                } finally {
+                    library.destroy();
+                }
+            } catch {
+                failed++;
+            }
+        }
+    }
+    await Promise.all(Array.from({ length: Math.min(2, groups.size) }, processSources));
+    if (failed || batch.aborted) console.warn("[SCAN_MENU] Algumas fotos recortadas do cardápio não puderam ser copiadas.");
+}
+
 export async function importMenuPhotos(
     restaurantId: string,
     items: { name: string; image_path: string | null }[],
