@@ -30,7 +30,7 @@ import Loader from "@/components/ui/Loader";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 
 import { faImages } from "@fortawesome/free-solid-svg-icons";
-import { Images as LucideImages, ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil } from "lucide-react";
+import { Images as LucideImages, ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil, X as LucideX } from "lucide-react";
 
 type ScannedItem = {
     name: string;
@@ -205,9 +205,9 @@ function ScanModal({
     const [access, setAccess] = useState<ScanAccess | null>(null);
     const [accessError, setAccessError] = useState("");
     const [existingItems, setExistingItems] = useState<ExistingMenuItem[]>([]);
-    const [itemActions, setItemActions] = useState<Record<number, "add" | "update" | "skip">>({});
+    const [itemActions, setItemActions] = useState<Record<number, "add" | "skip">>({});
     const [itemEdits, setItemEdits] = useState<Record<number, { name?: string; description?: string }>>({});
-    const [editingIndex, setEditingIndex] = useState<number | null>(null);
+    const [editingField, setEditingField] = useState<{ index: number; field: "name" | "description" } | null>(null);
     const [isDraggingImage, setIsDraggingImage] = useState(false);
     const [categoryMap, setCategoryMap] = useState<
         Record<string, CategoryMapping>
@@ -338,9 +338,16 @@ function ScanModal({
         );
     }
 
-    function selectedAction(item: ScannedItem, categoryName: string): "add" | "update" | "skip" {
+    function selectedAction(item: ScannedItem, categoryName: string): "add" | "skip" {
         const index = scanResult?.items.indexOf(item) ?? -1;
         return itemActions[index] ?? (findExistingItem(item, categoryName) ? "skip" : "add");
+    }
+
+    function splitReviewText(value: string): [string, string] {
+        const lastSpace = value.lastIndexOf(" ");
+        return lastSpace < 0 || value.length - lastSpace > 18
+            ? [value, ""]
+            : [value.slice(0, lastSpace + 1), value.slice(lastSpace + 1)];
     }
 
     function editedItem(item: ScannedItem): ScannedItem {
@@ -586,7 +593,7 @@ function ScanModal({
         if (scanAttempt.current !== attempt) return;
         setItemActions({});
         setItemEdits({});
-        setEditingIndex(null);
+        setEditingField(null);
         setScanResult(aiResult);
         onReviewChange?.(true);
         const newMap: Record<string, CategoryMapping> = {};
@@ -686,28 +693,9 @@ function ScanModal({
             await fetchScanAccess();
 
             const itemsToAdd = scanResult.items.filter(item => selectedAction(item, item.category_name ?? "") === "add").map(editedItem);
-            const itemsToUpdate = scanResult.items.filter(item => selectedAction(item, item.category_name ?? "") === "update");
-            if (!itemsToAdd.length && !itemsToUpdate.length) {
+            if (!itemsToAdd.length) {
                 setToast({ message: "Nenhuma alteração selecionada.", type: "success" });
                 return;
-            }
-
-            for (const detected of itemsToUpdate) {
-                const original = findExistingItem(detected, detected.category_name ?? "");
-                const item = editedItem(detected);
-                if (!original) throw new Error(`Selecione um produto existente para atualizar ${item.name}.`);
-                const price = prepareScannedPizza(item).price_cents;
-                const hasValidPrice = Number.isSafeInteger(item.price_cents) && Number(item.price_cents) >= 0 ||
-                    (item.is_pizza_flavor === true && prepareScannedPizza(item).complements.some(group => group.name === "Tamanho"));
-                const { data, error } = await supabase.from("items")
-                    .update({
-                        name: item.name,
-                        ...(item.description !== null ? { description: item.description } : {}),
-                        ...(hasValidPrice ? { price_cents: price } : {}),
-                        ...(item.image_path ? { image_path: item.image_path } : {}),
-                    })
-                    .eq("restaurant_id", restaurantId).eq("id", original.id).select("id");
-                if (error || !data?.length) throw new Error(error?.message || `Não foi possível atualizar ${item.name}.`);
             }
 
             const resolvedCategoryIds = new Map<string, string>();
@@ -1156,18 +1144,20 @@ function ScanModal({
                                             ) : items.map(item => {
                                                 const index = scanResult.items.indexOf(item);
                                                 const action = selectedAction(item, categoryName);
-                                                const existing = findExistingItem(item, categoryName);
                                                 const edit = itemEdits[index];
                                                 const current = editedItem(item);
-                                                const editing = editingIndex === index;
+                                                const [nameLead, nameTail] = splitReviewText(current.name || "Sem nome");
+                                                const [descriptionLead, descriptionTail] = splitReviewText(current.description || "");
+                                                const editingName = editingField?.index === index && editingField.field === "name";
+                                                const editingDescription = editingField?.index === index && editingField.field === "description";
                                                 const ignored = action === "skip";
                                                 const prepared = prepareScannedPizza(item);
                                                 const hasPrice = (typeof item.price_cents === "number" ||
                                                     (item.is_pizza_flavor && prepared.complements.some(group => group.name === "Tamanho"))) && prepared.price_cents >= 0;
-                                                const chooseAction = (next: "add" | "update" | "skip") =>
+                                                const chooseAction = (next: "add" | "skip") =>
                                                     setItemActions(previous => ({ ...previous, [index]: next }));
                                                 return (
-                                                    <div key={index} className="flex items-start gap-3 p-3 sm:gap-4 sm:p-4" data-scan-review-item={index}>
+                                                    <div key={index} className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4" data-scan-review-item={index}>
                                                         <div className={`size-16 sm:size-20 shrink-0 overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft transition-opacity ${ignored ? "opacity-50" : ""}`}>
                                                             <img
                                                                 src={item.image_path ? getMenuItemImageUrl(supabase, item.image_path) ?? "/placeholders/item.png" : "/placeholders/item.png"}
@@ -1176,49 +1166,47 @@ function ScanModal({
                                                                 alt=""
                                                             />
                                                         </div>
-                                                        <div className="min-w-0 flex-1">
-                                                            <div className="flex items-start justify-between gap-1">
-                                                                <div className={`min-w-0 flex-1 transition-opacity ${ignored ? "opacity-60" : ""}`}>
-                                                                    {editing ? (
-                                                                        <div className="space-y-2">
-                                                                            <Input label="Nome" value={edit?.name ?? item.name} aria-invalid={!current.name} disabled={isSaving} autoFocus onChange={event => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], name: event.target.value } }))} />
-                                                                            <label className="block text-sm panel-type-sm">
-                                                                                Descrição
-                                                                                <Textarea rows={2} className="mt-1 block w-full rounded-lg border panel-control-border border-gray-200 bg-white p-2 text-sm panel-type-sm" value={edit?.description ?? item.description ?? ""} disabled={isSaving} onChange={event => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], description: event.target.value } }))} />
-                                                                            </label>
+                                                        <div className="min-w-0 flex-1 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                                                            <div className={`min-w-0 flex-1 space-y-1 text-sm panel-type-sm transition-opacity ${ignored ? "opacity-60" : ""}`}>
+                                                                {editingName ? (
+                                                                    <div className="flex items-center gap-1">
+                                                                        <div className="min-w-0 flex-1">
+                                                                            <Input aria-label="Nome" value={edit?.name ?? item.name} aria-invalid={!current.name} disabled={isSaving} autoFocus onChange={event => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], name: event.target.value } }))} />
                                                                         </div>
-                                                                    ) : (
-                                                                        <>
-                                                                            <div className="font-medium text-base panel-type-base break-words">{current.name || "Sem nome"}</div>
-                                                                            {current.description && <div className="mt-1 text-sm panel-type-sm panel-text-secondary break-words">{current.description}</div>}
-                                                                        </>
-                                                                    )}
-                                                                    {item.is_pizza_flavor && (
-                                                                        <div className="mt-1 text-xs panel-type-xs panel-text-secondary">
-                                                                            Sabor de pizza
-                                                                            {item.pizza_sizes?.length ? ` · Tamanhos: ${item.pizza_sizes.map(size => size.name).join(", ")}` : ""}
-                                                                            {item.pizza_crusts?.length ? ` · Bordas: ${item.pizza_crusts.map(crust => crust.name).join(", ")}` : ""}
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                                <TextButton iconOnly className="!size-8 -mt-1" aria-label={editing ? `Concluir edição de ${item.name}` : `Editar ${item.name}`} aria-expanded={editing} disabled={isSaving || (editing && !current.name)} onClick={() => setEditingIndex(editing ? null : index)} leftIcon={<PanelIcon icon={editing ? LucideCheck : LucidePencil} />} />
+                                                                        <TextButton iconOnly className="!size-8" aria-label="Concluir edição do nome" disabled={isSaving || !current.name} onClick={() => setEditingField(null)} leftIcon={<PanelIcon icon={LucideCheck} />} />
+                                                                    </div>
+                                                                ) : (
+                                                                    <div className="font-medium break-words">
+                                                                        {nameLead}<span className="inline-block whitespace-nowrap">{nameTail}<TextButton iconOnly className="!size-6 ml-1 align-middle" aria-label={`Editar nome de ${item.name}`} disabled={isSaving} onClick={() => setEditingField({ index, field: "name" })} leftIcon={<PanelIcon icon={LucidePencil} />} /></span>
+                                                                    </div>
+                                                                )}
+                                                                {editingDescription ? (
+                                                                    <div className="flex items-start gap-1">
+                                                                        <Textarea aria-label="Descrição" rows={2} autoFocus className="min-w-0 flex-1 rounded-lg border panel-control-border border-gray-200 bg-white p-2 text-sm panel-type-sm" value={edit?.description ?? item.description ?? ""} disabled={isSaving} onChange={event => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], description: event.target.value } }))} />
+                                                                        <TextButton iconOnly className="!size-8" aria-label="Concluir edição da descrição" disabled={isSaving} onClick={() => setEditingField(null)} leftIcon={<PanelIcon icon={LucideCheck} />} />
+                                                                    </div>
+                                                                ) : (
+                                                                    <div className="panel-text-secondary break-words">
+                                                                        {descriptionLead}<span className="inline-block whitespace-nowrap">{descriptionTail}<TextButton iconOnly className={`!size-6 align-middle ${current.description ? "ml-1" : ""}`} aria-label={`Editar descrição de ${item.name}`} title="Editar descrição" disabled={isSaving} onClick={() => setEditingField({ index, field: "description" })} leftIcon={<PanelIcon icon={LucidePencil} />} /></span>
+                                                                    </div>
+                                                                )}
+                                                                {item.is_pizza_flavor && (
+                                                                    <div className="panel-text-secondary">
+                                                                        Sabor de pizza
+                                                                        {item.pizza_sizes?.length ? ` · Tamanhos: ${item.pizza_sizes.map(size => size.name).join(", ")}` : ""}
+                                                                        {item.pizza_crusts?.length ? ` · Bordas: ${item.pizza_crusts.map(crust => crust.name).join(", ")}` : ""}
+                                                                    </div>
+                                                                )}
+                                                                {hasPrice && <div className="font-medium">R$ {(prepared.price_cents / 100).toFixed(2).replace(".", ",")}</div>}
                                                             </div>
-                                                            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                                                                <div className={`flex flex-wrap items-center gap-2 transition-opacity ${ignored ? "opacity-60" : ""}`}>
-                                                                    {hasPrice && <span className="text-sm panel-type-sm font-medium">R$ {(prepared.price_cents / 100).toFixed(2).replace(".", ",")}</span>}
-                                                                    {existing && <span className="text-xs panel-type-xs panel-text-secondary">{action === "update" ? "Será atualizado" : "Já cadastrado"}</span>}
-                                                                </div>
-                                                                <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 text-sm panel-type-sm">
-                                                                    {ignored ? (
-                                                                        <>
-                                                                            {existing && <TextButton className="min-h-9 text-brand panel-accent" disabled={isSaving} onClick={() => chooseAction("update")}>Atualizar</TextButton>}
-                                                                            <TextButton className="min-h-9 text-brand panel-accent" disabled={isSaving} onClick={() => chooseAction("add")}>{existing ? "Adicionar novo" : "Incluir"}</TextButton>
-                                                                        </>
-                                                                    ) : (
-                                                                        <TextButton className="min-h-9" disabled={isSaving} onClick={() => chooseAction("skip")}>Ignorar</TextButton>
-                                                                    )}
-                                                                </div>
-                                                            </div>
+                                                            <TextButton
+                                                                className="min-h-9 shrink-0 self-start whitespace-nowrap text-sm panel-type-sm sm:self-center"
+                                                                disabled={isSaving}
+                                                                onClick={() => chooseAction(ignored ? "add" : "skip")}
+                                                                leftIcon={<PanelIcon icon={ignored ? LucideCheck : LucideX} />}
+                                                            >
+                                                                {ignored ? "Adicionar" : "Não adicionar"}
+                                                            </TextButton>
                                                         </div>
                                                     </div>
                                                 );
