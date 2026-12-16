@@ -1,6 +1,9 @@
 "use client";
 
 import TextButton from "@/components/ui/TextButton";
+import Button from "@/components/ui/Button";
+import { DataTableEmptyState } from "@/components/ui/DataTable";
+import { useRouter } from "next/navigation";
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { useEffect, useMemo, useState } from "react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -56,6 +59,7 @@ export default function TablesOrdersModal({
     onViewOrder: (order: OrderData) => void;
     onViewProfile?: (order: OrderData) => void;
 }) {
+    const router = useRouter();
     const [tables, setTables] = useState<RestaurantTable[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(false);
@@ -130,9 +134,9 @@ export default function TablesOrdersModal({
                 </p>
             </div>
 
-            <div className="px-6 py-6 sm:px-8">
+            <div className="min-h-[320px] px-6 py-6 sm:px-8">
                 {loading && (
-                    <div className="flex min-h-48 items-center justify-center">
+                    <div className="flex min-h-[272px] items-center justify-center">
                         <Loader />
                     </div>
                 )}
@@ -144,9 +148,16 @@ export default function TablesOrdersModal({
                 )}
 
                 {!loading && !error && tables.length === 0 && (
-                    <p className="py-12 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                        Nenhuma mesa cadastrada.
-                    </p>
+                    <div className="flex min-h-[272px] flex-col justify-center">
+                        <DataTableEmptyState message={
+                            <div className="flex flex-col items-center gap-4 text-center">
+                                <p>Nenhuma mesa cadastrada.</p>
+                                <Button onClick={() => { onClose(); router.push("/painel/mesas"); }}>
+                                    Acessar mesas
+                                </Button>
+                            </div>
+                        } />
+                    </div>
                 )}
 
                 {!loading && !error && tables.length > 0 && (
