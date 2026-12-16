@@ -72,11 +72,12 @@ export async function importScannedProductPhoto(restaurantId: string, bytes: Buf
 // Coordinates are normalized to the displayed page, with one-based source/page indices.
 export type MenuPhotoBox = [number, number, number, number, number, number];
 type CropItem = {
+    name: string;
     image_path: string | null;
     menu_photo_box: MenuPhotoBox | null;
     product_photo_source_index: number | null;
 };
-type CropJob = { item: CropItem; box: MenuPhotoBox };
+type CropJob = { items: CropItem[]; box: MenuPhotoBox };
 const MENU_CROP_RENDER_DIMENSION = 3200;
 
 function overlappingPhotos(a: MenuPhotoBox, b: MenuPhotoBox) {
@@ -103,17 +104,33 @@ export async function importScannedMenuPhotos(
         const url = sourceUrls[box[0] - 1];
         if (!url || standaloneUrls.has(url)) continue;
         const group = groups.get(url) ?? [];
-        group.push({ item, box });
+        group.push({ items: [item], box });
         groups.set(url, group);
     }
     if (!groups.size) return;
 
-    // Reject overlapping claims rather than attach the same uncertain photo to
-    // several products. Limit work across the entire scan, not per page.
+    // Exact matching boxes may be shared only by variants of the same named
+    // product. Other overlapping claims remain ambiguous and are discarded.
     let remaining = MAX_PHOTOS;
     for (const [url, group] of groups) {
-        const unique = group.filter((job, i) => !group.some((other, j) => i !== j && overlappingPhotos(job.box, other.box)))
-            .slice(0, remaining);
+        const byBox = new Map<string, CropJob>();
+        for (const job of group) {
+            const key = job.box.slice(1).join(",");
+            const existing = byBox.get(key);
+            if (existing) existing.items.push(...job.items);
+            else byBox.set(key, job);
+        }
+        const variantBase = (name: string) => {
+            const parts = name.split(/\s+[—–-]\s+/);
+            return parts.length > 1 ? normalizeName(parts[0]) : "";
+        };
+        const combined = [...byBox.values()];
+        const unique = combined.filter((job, i) => {
+            const base = variantBase(job.items[0].name);
+            if (job.items.length > 1 && (!base || !job.items.every(item => variantBase(item.name) === base) ||
+                new Set(job.items.map(item => normalizeName(item.name))).size !== job.items.length)) return false;
+            return !combined.some((other, j) => i !== j && overlappingPhotos(job.box, other.box));
+        }).slice(0, remaining);
         remaining -= unique.length;
         if (unique.length) groups.set(url, unique);
         else groups.delete(url);
@@ -125,7 +142,7 @@ export async function importScannedMenuPhotos(
     let failed = 0;
     async function savePage(data: Buffer | Uint8Array, width: number, height: number, jobs: CropJob[]) {
         for (let i = 0; i < jobs.length && !batch.aborted; i += 4) {
-            await Promise.all(jobs.slice(i, i + 4).map(async ({ item, box }) => {
+            await Promise.all(jobs.slice(i, i + 4).map(async ({ items, box }) => {
                 const [, , x1, y1, x2, y2] = box;
                 const left = Math.floor(x1 * width / 1000), top = Math.floor(y1 * height / 1000);
                 const cropWidth = Math.ceil(x2 * width / 1000) - left;
@@ -134,7 +151,10 @@ export async function importScannedMenuPhotos(
                 try {
                     const image = await compressProductImage(sharp(data, { raw: { width, height, channels: 4 } })
                         .extract({ left, top, width: cropWidth, height: cropHeight }));
-                    if (!batch.aborted) item.image_path = await storeMenuPhoto(storage, restaurantId, image);
+                    if (!batch.aborted) {
+                        const path = await storeMenuPhoto(storage, restaurantId, image);
+                        for (const item of items) item.image_path = path;
+                    }
                 } catch {
                     failed++;
                 }

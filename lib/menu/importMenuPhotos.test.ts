@@ -183,3 +183,19 @@ it("crops a menu image and skips overlapping, standalone and invalid-page claims
     expect(items.slice(1).map(product => product.image_path)).toEqual([null, null, null, null, null]);
     expect(upload).toHaveBeenCalledTimes(3);
 });
+
+it("shares a single exact crop across named variants, but not unrelated products", async () => {
+    const bytes = await sharp({ create: { width: 400, height: 400, channels: 3, background: "#ff0000" } }).png().toBuffer();
+    const load = jest.fn(async () => ({ bytes: Uint8Array.from(bytes).buffer, mimeType: "image/png" }));
+    const items = [
+        cropItem("Clássico — Salsicha", [1, 1, 50, 50, 450, 450]),
+        cropItem("Clássico — Linguiça", [1, 1, 50, 50, 450, 450]),
+        cropItem("Pizza", [1, 1, 550, 550, 950, 950]),
+        cropItem("Suco", [1, 1, 550, 550, 950, 950]),
+    ];
+    await importScannedMenuPhotos("test-restaurant", items, ["owned.png"], load);
+    expect(items[0].image_path).not.toBeNull();
+    expect(items[1].image_path).toBe(items[0].image_path);
+    expect(items.slice(2).map(product => product.image_path)).toEqual([null, null]);
+    expect(upload).toHaveBeenCalledTimes(3);
+});

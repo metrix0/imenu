@@ -397,17 +397,17 @@ it("prepares owned menu photo crops without changing the item details or standal
     jest.replaceProperty(process, "env", { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "https://storage.example.test" });
     const source = "https://storage.example.test/storage/v1/object/public/full-menu-images-ai/10000000-1000-1000-1000-100000000000-menu.pdf";
     jest.spyOn(global, "fetch").mockResolvedValue(new Response(null, { status: 404 }));
-    const box = [1, 2, 100, 200, 400, 500];
+    const box = [1, 2, 10, 20, 40, 50];
     mockOpenAiCreate.mockResolvedValue({ output_text: JSON.stringify({
         items: [
             { name: "Pizza", description: "Queijo", price_cents: 2500, menu_photo_box: box },
-            { name: "Suco", price_cents: 900, menu_photo_box: [1, 1, 800, 0, 100, 900] },
+            { name: "Suco", price_cents: 900, menu_photo_box: [1, 1, 80, 0, 10, 90] },
         ],
         categories: [],
     }) });
     (importScannedMenuPhotos as jest.Mock).mockImplementation(async (_id, items, urls) => {
         expect(urls).toEqual([source]);
-        expect(items[0].menu_photo_box).toEqual(box);
+        expect(items[0].menu_photo_box).toEqual([1, 2, 100, 200, 400, 500]);
         expect(items[1].menu_photo_box).toBeNull();
         items[0].image_path = "menu-images/restaurant-1/crop.webp";
     });
