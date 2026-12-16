@@ -263,8 +263,10 @@ export default function PainelPedidosAtivosPage() {
         );
     }
 
+    const ordersLoading = ordersLoadStatus === "pending" || !mobilePrint;
+
     return (
-        <div className="max-w-7xl 2xl:max-w-[90rem] mx-auto pb-20 px-4 sm:px-6 pt-8">
+        <div className={`max-w-7xl 2xl:max-w-[90rem] mx-auto px-4 sm:px-6 pt-8 ${ordersLoading ? "flex min-h-[var(--panel-page-content-height)] flex-col" : "pb-20"}`}>
             {courierError && <Toast key={courierError.id} type="error" message={"Entrega Machine: " + courierError.message}
                 duration={5000} onClose={() => setCourierError(null)} />}
             {/* Header */}
@@ -365,8 +367,10 @@ export default function PainelPedidosAtivosPage() {
                 </>}
             />
             {/* Grid de Pedidos */}
-            {ordersLoadStatus === "pending" || !mobilePrint ? (
-                <PageLoader label="Carregando pedidos" />
+            {ordersLoading ? (
+                <div className="flex flex-1 items-center">
+                    <PageLoader label="Carregando pedidos" />
+                </div>
             ) : ordersLoadStatus === "failed" ? (
                 <p className="text-center text-gray-500 panel-text-secondary" role="alert">Não foi possível carregar os pedidos.</p>
             ) : orders.length === 0 ? (
