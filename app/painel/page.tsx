@@ -394,7 +394,7 @@ export default function PainelPedidosAtivosPage() {
             {!mobile && clearFilterControl()}
             {filterOptions.map(({ value, name, label, badge, count }) => {
                 const selected = orderFilters.includes(value);
-                const selectionRing = { warning: "after:shadow-[0_0_0_2px_white,0_0_0_3.5px_var(--color-yellow-500)]", info: "after:shadow-[0_0_0_2px_white,0_0_0_3.5px_var(--color-blue-400)]", purple: "after:shadow-[0_0_0_2px_white,0_0_0_3.5px_var(--color-purple-400)]" }[badge];
+                const selectionRing = { warning: "after:shadow-[inset_0_0_0_1.5px_var(--color-yellow-500)]", info: "after:shadow-[inset_0_0_0_1.5px_var(--color-blue-400)]", purple: "after:shadow-[inset_0_0_0_1.5px_var(--color-purple-400)]" }[badge];
                 return (
                     <TextButton
                         key={value}
@@ -405,7 +405,7 @@ export default function PainelPedidosAtivosPage() {
                         onClick={() => toggleOrderFilter(value)}
                         className={`group inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45 ${mobile ? "min-h-10" : "min-h-[26px]"}`}
                     >
-                        <Badge variant={badge} className={`relative h-[26px] ${mobile ? "!px-2 max-[350px]:!px-1.5" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:inset-0 after:rounded-full ${selectionRing} after:transition-opacity after:duration-200 after:ease-out motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
+                        <Badge variant={badge} className={`relative h-[26px] ${mobile ? "!px-2 max-[350px]:!px-1.5" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:-inset-[3.5px] after:rounded-full ${selectionRing} after:transition-opacity after:duration-200 after:ease-out motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
                             <span>{name}</span>
                             <span aria-hidden="true" className="size-[3px] shrink-0 rounded-full bg-current" />
                             <span>{count}</span>
