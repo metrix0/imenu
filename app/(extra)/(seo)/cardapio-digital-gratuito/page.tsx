@@ -93,9 +93,6 @@ export default function Page() {
                                 Abrir cardápio de exemplo
                             </Link>
                         </div>
-                        <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" className="mx-auto mt-4 h-10 w-10 text-[#c43700] md:hidden">
-                            <path d="M13 5 C13 21 24 26 24 40 M13 29 L24 40 L35 29" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
                     </div>
                     <iframe
                         id="free-menu-demo"
