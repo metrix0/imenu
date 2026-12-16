@@ -153,7 +153,7 @@ export default function TablesOrdersModal({
                             <div className="flex flex-col items-center gap-4 text-center">
                                 <p>Nenhuma mesa cadastrada.</p>
                                 <Button onClick={() => { onClose(); router.push("/painel/mesas"); }}>
-                                    Acessar mesas
+                                    Adicionar mesas
                                 </Button>
                             </div>
                         } />
