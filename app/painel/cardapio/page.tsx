@@ -230,11 +230,12 @@ function MenuManagerContent() {
                 )}
             />
 
-            <div className="max-w-full overflow-hidden border-b border-gray-200 panel-border-standard">
+            <div className="max-w-full overflow-hidden">
                 <Tabs
                     tabs={TABS}
                     active={activeTab}
                     onChange={setActiveTab}
+                    className="!border-b-0 shadow-[inset_0_-1px_0_var(--im-menu-border,#e2e5e9)]"
                 />
             </div>
 
