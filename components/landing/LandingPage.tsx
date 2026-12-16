@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, Clock, Crown, ExternalLink, FileText, Image as ImageIcon, Info, Link2, ScanLine, ShoppingBag, Sparkles, WandSparkles, X } from "lucide-react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Card from "@/components/ui/Card";
@@ -186,6 +185,15 @@ function LandingAiIllustration({ feature }: { feature: string }) {
         </div>
     );
 }
+
+const FREE_PLAN_HIGHLIGHTS = [
+    "Cardápio digital completo",
+    "Pedidos ilimitados, sem taxas",
+    "Robô WhatsApp",
+    "QR Code Mesa e Painel Garçom",
+    "Importação de cardápio com IA",
+    "Fidelidade e cupons",
+] as const;
 
 const FREE_PLAN_FEATURES = [
     "Cardápio digital completo",
@@ -728,16 +736,13 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                 </h2>
                 <div className="reveal fade-left delay-200 mb-12 text-center text-[color:var(--panel-muted)] md:mb-18 md:text-left min-[1400px]:mb-20 min-[1400px]:text-lg 2xl:mb-24 2xl:text-xl">
                     <h2>Compare os benefícios entre o iMenu e outros cardápios digitais:</h2>
-                    <Link href="/cardapio-digital-gratuito" className="mt-2 inline-block font-semibold text-[#b63500] underline underline-offset-4">
-                        Cardápio digital grátis
-                    </Link>
                 </div>
 
                 <div className="mx-auto max-w-md md:hidden">
                     <Card>
                         <h3 className="text-lg font-semibold text-[color:var(--panel-text)]">Tudo isso grátis no iMenu</h3>
                         <ul className="mt-4 space-y-3">
-                            {FREE_PLAN_FEATURES.slice(0, 6).map((feature) => (
+                            {FREE_PLAN_HIGHLIGHTS.map((feature) => (
                                 <li key={feature} className="flex items-start gap-3 text-sm leading-5 text-[color:var(--panel-text)]">
                                     <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600">
                                         <PanelIcon icon={Check} aria-hidden="true" className="text-[10px]" />
