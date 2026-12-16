@@ -6,6 +6,7 @@ import Badge from "@/components/ui/Badge";
 import Loader from "@/components/ui/Loader";
 import Input from "@/components/ui/Input";
 import { useState, useRef, useEffect, ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import {
     faGear,
@@ -105,6 +106,7 @@ export default function MenuItemRow({
     onEditingChange,
     dragHandle,
 }: MenuItemRowProps) {
+    const compactDuplicate = usePathname() === "/painel/cardapio";
     const restaurantId = useCreationStore((state) => state.restaurantId);
 
     const [isEditing, setIsEditing] = useState(isNew);
@@ -453,7 +455,7 @@ export default function MenuItemRow({
                         {renderStockQuantity()}
                     </div>
 
-                    <div className="flex items-center gap-4 2xl:gap-6 pl-4 2xl:text-lg">
+                    <div className={`flex items-center gap-4 2xl:gap-6 pl-4 2xl:text-lg ${compactDuplicate ? "max-[375px]:!gap-1.5" : ""}`}>
                         <AvailabilityScheduleLabel schedule={item.availability_schedule} className="hidden md:inline-flex" />
                         <span className="hidden font-medium text-gray-900 panel-text-primary whitespace-nowrap md:inline">
                             {(priceCents / 100).toLocaleString("pt-BR", {
@@ -509,7 +511,7 @@ export default function MenuItemRow({
                                         e.stopPropagation();
                                         if (onDuplicate) onDuplicate(item);
                                     }}
-                                    className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors"
+                                    className={`cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors ${compactDuplicate ? "max-[375px]:hidden" : ""}`}
                                     title="Duplicar item"
                                 >
                                     <PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />
@@ -539,6 +541,7 @@ export default function MenuItemRow({
                     onClose={() => setSettingsOpen(false)}
                     onUpdated={(updatedItem) => onSettingsUpdated?.(updatedItem)}
                     onOpenComplements={onOpenDetails}
+                    onDuplicate={compactDuplicate && onDuplicate ? () => onDuplicate(item) : undefined}
                 />}
 
                 <ConfirmModal

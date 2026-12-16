@@ -16,7 +16,7 @@ import type { MenuItemSettingsUpdate, MenuItemType } from "./MenuItemRow";
 import ItemMediaSettings from "./ItemMediaSettings";
 import AvailabilityScheduleEditor, { useAvailabilityScheduleEditor } from "./AvailabilityScheduleEditor";
 import type { CategorySchedule } from "@/lib/menu/categorySchedule";
-import { Check as LucideCheck, Link as LucideLink } from "lucide-react";
+import { Check as LucideCheck, Link as LucideLink, Copy as LucideCopy } from "lucide-react";
 
 type Availability = {
     available_for_delivery: boolean;
@@ -24,13 +24,14 @@ type Availability = {
     availability_schedule: CategorySchedule;
 };
 
-export default function ItemSettingsModal({ item, restaurantId, open, onClose, onUpdated, onOpenComplements }: {
+export default function ItemSettingsModal({ item, restaurantId, open, onClose, onUpdated, onOpenComplements, onDuplicate }: {
     item: MenuItemType;
     restaurantId: string;
     open: boolean;
     onClose: () => void;
     onUpdated: (item: MenuItemSettingsUpdate) => void;
     onOpenComplements?: () => void;
+    onDuplicate?: () => void;
 }) {
     const restaurantSlug = useCreationStore(state => state.restaurantSlug);
     const setRestaurantSlug = useCreationStore(state => state.setRestaurantSlug);
@@ -102,6 +103,9 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                     </div>
                     <AvailabilityScheduleEditor editor={scheduleEditor} subject="do item" />
                 </section>
+                {onDuplicate && <div className="hidden max-[375px]:block">
+                    <Button variant="secondary" disabled={isBusy || plusSalesOpen} onClick={() => { onClose(); onDuplicate(); }} leftIcon={<PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />}>Duplicar item</Button>
+                </div>}
                 {save.error && <p role="alert" className="text-sm panel-type-sm text-red-600">{save.error}</p>}
                 <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Quer adicionar opções ao produto?{" "}
