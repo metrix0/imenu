@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { query } from "@/lib/database/sql";
+import { SCAN_REPORTING_EXCLUDED_RESTAURANTS } from "@/lib/dev/scanReporting";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 
 export const INTEGRATIONS = [
@@ -229,7 +230,9 @@ export async function checkMenuScanSuccessRate(now = new Date()): Promise<void> 
            AND (analysis_finished_at IS NOT NULL OR (attempt_id IS NULL AND elapsed_ms > 0))
            AND reused_from_attempt_id IS NULL
            AND outcome IN ('success', 'failed', 'empty')
-           AND coalesce(error_code, '') NOT IN ('invalid_files', 'invalid_link_input', 'scan_result_unavailable')`
+           AND coalesce(error_code, '') NOT IN ('invalid_files', 'invalid_link_input', 'scan_result_unavailable')
+           AND (restaurant_id IS NULL OR restaurant_id <> ALL($1::uuid[]))`,
+        [SCAN_REPORTING_EXCLUDED_RESTAURANTS]
     );
     const total = Number(rows[0]?.total ?? 0);
     const successful = Number(rows[0]?.successful ?? 0);

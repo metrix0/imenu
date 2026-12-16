@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { onRequestError } from "../../../instrumentation";
 import { query } from "@/lib/database/sql";
+import { SCAN_REPORTING_EXCLUDED_RESTAURANTS } from "../scanReporting";
 import { checkMenuScanSuccessRate, recordDevAlert, recordGeminiMenuFallback, recordImageGenerationFailure, recordAiRequestFailure, recordIntegrationProbe, resolveDevIncident, IMAGE_GENERATION_FAILURE_OPERATION } from "../health";
 
 jest.mock("@/lib/database/sql", () => ({
@@ -412,6 +413,7 @@ describe("hourly menu scan success-rate alarm", () => {
         mockQuery.mockResolvedValueOnce({ rows: [{ total: 4, successful: 0 }] });
         await checkMenuScanSuccessRate(hour);
         expect(mockQuery).toHaveBeenCalledTimes(1);
+        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("restaurant_id <> ALL($1::uuid[])"), [SCAN_REPORTING_EXCLUDED_RESTAURANTS]);
         expect(global.fetch).not.toHaveBeenCalled();
     });
 
