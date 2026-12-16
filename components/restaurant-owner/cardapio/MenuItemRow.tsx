@@ -498,6 +498,26 @@ export default function MenuItemRow({
         </>
     );
 
+    const renderDesktopPriceField = () => (
+        <div className="flex h-10 w-28 shrink-0 items-center gap-2 rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard bg-white px-2 focus-within:border-brand">
+            <span>R$</span>
+            <input
+                aria-label="Preço do item"
+                value={priceInput}
+                inputMode="decimal"
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => {
+                    const nextValue = sanitizePriceInput(e.target.value);
+                    setPriceInput(nextValue);
+                    setPriceCents(priceInputToCents(nextValue));
+                }}
+                onKeyDown={handleKeyDown}
+                className="min-w-0 flex-1 bg-transparent p-0 text-right outline-none ring-0 focus:outline-none focus:ring-0"
+                disabled={isLoading}
+            />
+        </div>
+    );
+
     if (!isEditing) {
         return (
             <>
@@ -598,12 +618,12 @@ export default function MenuItemRow({
 
     return (
         <div
-            className={`panel-menu-editor panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard transition-all ${
+            className={`panel-menu-editor panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard transition-all ${desktopInlineEdit ? "md:max-lg:flex-wrap" : ""} ${
                 (!isAvailable || categoryPaused) ? "opacity-60 bg-gray-50 panel-bg-canvas" : ""
             }`}
             onClick={(e) => e.stopPropagation()}
         >
-            <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden 2xl:gap-4">
+            <div className={`flex min-w-0 flex-1 items-center gap-3 overflow-hidden 2xl:gap-4 ${desktopInlineEdit ? "md:max-lg:basis-full" : ""}`}>
                 {renderDragHandle()}
 
                 {renderImageArea()}
@@ -682,7 +702,7 @@ export default function MenuItemRow({
                 )}
             </div>
 
-            <div className={`flex shrink-0 items-center gap-3 pl-4 2xl:text-lg ${desktopInlineEdit ? "md:relative md:shrink md:gap-4 2xl:gap-6" : "2xl:gap-4"}`}>
+            <div className={`flex shrink-0 items-center gap-3 pl-4 2xl:text-lg ${desktopInlineEdit ? "md:max-lg:ml-auto lg:relative lg:shrink lg:gap-4 2xl:gap-6" : "2xl:gap-4"}`}>
                 {!desktopInlineEdit && (
                     <div className="hidden items-center gap-1 font-medium text-gray-900 panel-text-primary whitespace-nowrap tabular-nums md:flex">
                         <span>R$</span>
@@ -702,38 +722,23 @@ export default function MenuItemRow({
                     </div>
                 )}
                 {desktopInlineEdit && (
-                    <div className="hidden md:contents">
+                    <div className="hidden lg:contents">
                         <AvailabilityScheduleLabel schedule={item.availability_schedule} className="hidden md:inline-flex" />
-                        <span className="relative font-medium text-gray-900 panel-text-primary whitespace-nowrap">
+                        <div className="relative font-medium text-gray-900 panel-text-primary whitespace-nowrap">
                             <span aria-hidden="true" className="invisible">{(item.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>
-                            <span className="absolute -left-[9px] top-1/2 z-10 flex -translate-y-1/2 items-center rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard bg-white px-2 py-1.5 focus-within:border-brand">
-                                <span>R$&nbsp;</span>
-                                <input
-                                    aria-label="Preço do item"
-                                    value={priceInput}
-                                    inputMode="decimal"
-                                    onFocus={(e) => e.currentTarget.select()}
-                                    onChange={(e) => {
-                                        const nextValue = sanitizePriceInput(e.target.value);
-                                        setPriceInput(nextValue);
-                                        setPriceCents(priceInputToCents(nextValue));
-                                    }}
-                                    onKeyDown={handleKeyDown}
-                                    className="min-w-[2ch] max-w-[12ch] [field-sizing:content] bg-transparent p-0 outline-none ring-0 focus:outline-none focus:ring-0"
-                                    disabled={isLoading}
-                                />
-                            </span>
-                        </span>
+                            <div className="absolute -left-[9px] top-1/2 z-10 flex -translate-y-1/2 items-center gap-3">
+                                {renderDesktopPriceField()}
+                                {renderEditActions()}
+                            </div>
+                        </div>
                         {/* Reserve the original action widths on desktop without exposing their controls. */}
                         <div className="contents invisible" inert aria-hidden="true">
                             {renderViewActions()}
                         </div>
-                        <div className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-3">
-                            {renderEditActions()}
-                        </div>
                     </div>
                 )}
-                {renderEditActions(desktopInlineEdit ? "md:hidden" : "")}
+                {desktopInlineEdit && <div className="hidden md:block lg:hidden">{renderDesktopPriceField()}</div>}
+                {renderEditActions(desktopInlineEdit ? "lg:hidden" : "")}
             </div>
         </div>
     );
