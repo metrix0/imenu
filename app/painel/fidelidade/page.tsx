@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useLoyaltyStore } from "@/lib/stores/restaurant-owner/loyaltyStore";
 import DataTable from "@/components/ui/DataTable";
 import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
+import { PanelModalSlot } from "@/components/restaurant-owner/PanelModalProvider";
 import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
 import Pagination from "@/components/ui/Pagination";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
@@ -133,13 +134,15 @@ function LoyaltyCustomers({ restaurantId, goal }: { restaurantId: string; goal: 
                 </>
             )}
             {displayedCustomer && (
+                <PanelModalSlot kind="customer" open={Boolean(selected)}>
                 <CustomerDetailsModal
-                    key={displayedCustomer.id}
+                    key={`${restaurantId}:${displayedCustomer.customer_phone}`}
                     open={Boolean(selected)}
                     restaurantId={restaurantId}
                     selected={{ phone: displayedCustomer.customer_phone, name: displayedCustomer.name }}
                     onClose={() => setSelected(null)}
                 />
+                </PanelModalSlot>
             )}
         </section>
     );

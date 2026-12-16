@@ -8,6 +8,7 @@ import {
   AUTOMATION_KINDS,
   AUTOMATION_LABELS,
   readAutomationSettings,
+  normalizeCustomerPhone,
   MAX_AUTOMATION_DAILY_LIMIT,
   type AutomationSettings,
   type AutomationKind,
@@ -15,6 +16,10 @@ import {
 import PlusFeaturePaywall from "@/components/restaurant-owner/ia-vendas/PlusFeaturePaywall";
 import Input from "@/components/ui/Input";
 import DataTable from "@/components/ui/DataTable";
+import InitialsAvatar from "@/components/ui/InitialsAvatar";
+import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
+import { PanelModalSlot } from "@/components/restaurant-owner/PanelModalProvider";
+import { formatPhone } from "@/lib/dev/dashboardFormat";
 import Pagination from "@/components/ui/Pagination";
 import Badge from "@/components/ui/Badge";
 import Dropdown from "@/components/ui/Dropdown";
@@ -88,6 +93,9 @@ export default function MarketingPage() {
   const [historyTotal, setHistoryTotal] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
+  const [profile, setProfile] = useState<{ restaurantId: string; phone: string; name: string } | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  useEffect(() => { setProfileOpen(false); setProfile(null); }, [id, plus]);
   useEffect(() => {
     setHistoryPage(0);
   }, [id]);
@@ -198,6 +206,7 @@ export default function MarketingPage() {
           ) : null}
           <div className="space-y-4">
             {historyError ? <p role="alert" className="text-sm panel-type-sm text-red-600">{historyError}</p> : null}
+            <div className="[&_[data-ui=table]::-webkit-scrollbar]:h-[6px] [&_table]:table-fixed [&_table]:min-w-[780px]">
             <DataTable
               loading={historyLoading}
               rows={history}
@@ -205,29 +214,49 @@ export default function MarketingPage() {
               emptyMessage={historyError ? "Não foi possível consultar os envios." : "Nenhum envio de automação registrado ainda."}
               columns={[
                 {
-                  key: "date",
-                  label: "Data e hora",
-                  render: (row) => <span className="whitespace-nowrap">{formattedHistoryDate(row.occurred_at)}</span>,
-                },
-                {
                   key: "customer",
                   label: "Cliente",
-                  render: (row) => (
-                    <div>
-                      <p className="font-medium text-gray-900 panel-text-primary">{row.customer_name}</p>
-                      {row.phone ? <p className="mt-1 text-gray-500 panel-text-secondary">+{row.phone}</p> : null}
-                    </div>
-                  ),
+                  className: "w-[36%]",
+                  render: (row) => {
+                    const phone = normalizeCustomerPhone(row.phone);
+                    const name = row.customer_name || "Sem nome";
+                    const cell = (
+                      <>
+                        <InitialsAvatar name={name} colorKey={phone || row.id} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-gray-900 panel-text-primary" title={name}>{name}</p>
+                          <p className="mt-1 truncate text-gray-500 panel-text-secondary" title={row.phone ? formatPhone(row.phone) : undefined}>
+                            {row.phone ? formatPhone(row.phone) : "Telefone não identificado"}
+                          </p>
+                        </div>
+                      </>
+                    );
+                    return !row.demo && phone && id && plus === true ? (
+                      <button type="button" aria-label={`Abrir perfil de ${name}`}
+                        className="flex w-full min-w-0 cursor-pointer items-center gap-3 text-left hover:brightness-75 focus-visible:outline-2 focus-visible:outline-brand"
+                        onClick={() => { setProfile({ restaurantId: id, phone, name }); setProfileOpen(true); }}>
+                        {cell}
+                      </button>
+                    ) : <div className="flex min-w-0 items-center gap-3">{cell}</div>;
+                  },
                 },
-                { key: "kind", label: "Automação", render: (row) => AUTOMATION_LABELS[row.kind] },
+                { key: "kind", label: "Automação", className: "w-[20%]", render: (row) => AUTOMATION_LABELS[row.kind] },
                 {
                   key: "offer",
                   label: "Oferta",
+                  className: "w-[13%]",
                   render: (row) => !row.offer ? "Sem oferta" : row.offer.startsWith("coupon:") ? "Cupom" : "Promoção",
+                },
+                {
+                  key: "date",
+                  label: "Data e hora",
+                  className: "w-[17%]",
+                  render: (row) => <span className="whitespace-nowrap">{formattedHistoryDate(row.occurred_at)}</span>,
                 },
                 {
                   key: "status",
                   label: "Status",
+                  className: "w-[14%]",
                   render: (row) => (
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={row.status === "sent" ? "success" : "danger"}>
@@ -239,6 +268,7 @@ export default function MarketingPage() {
                 },
               ]}
             />
+            </div>
             {historyTotal > 10 ? (
               <Pagination
                 page={historyPage}
@@ -375,6 +405,12 @@ export default function MarketingPage() {
         </>
       ) : null}
       </PlusFeaturePaywall>
+      {id && plus === true && profile?.restaurantId === id && (
+        <PanelModalSlot kind="customer" open={profileOpen}>
+          <CustomerDetailsModal key={`${id}:${profile.phone}`} restaurantId={id}
+            selected={profile} open={profileOpen} onClose={() => setProfileOpen(false)} />
+        </PanelModalSlot>
+      )}
       {id ? <IaPlusSalesModal open={plusOpen} onClose={() => setPlusOpen(false)} restaurantId={id} contextFeature="marketing" contextMessage="Recupere carrinhos e incentive novas compras automaticamente pelo WhatsApp com o iMenu Plus." onPaid={() => window.location.reload()} /> : null}
     </div>
   );
