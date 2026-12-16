@@ -11,6 +11,7 @@ import { X as LucideX } from "lucide-react";
 let activeScrollLocks = 0;
 let originalBodyOverflow = "";
 let originalHtmlOverflow = "";
+let originalHtmlScrollbarGutter = "";
 let originalBodyWidth = "";
 let originalModalScrollbarWidth = "";
 let activeOverscrollLocks = 0;
@@ -20,11 +21,18 @@ let originalHtmlOverscroll = "";
 /** Shared, reference-counted scroll lock for centered dialogs and panel sheets. */
 export function acquireModalScrollLock(preventOverscroll = false): () => void {
     if (activeScrollLocks === 0) {
-        const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+        const root = document.documentElement;
+        const hasStableGutter = getComputedStyle(root).scrollbarGutter.includes("stable");
+        const scrollbarWidth = window.innerWidth - (hasStableGutter
+            ? root.getBoundingClientRect().width
+            : root.clientWidth);
         originalBodyOverflow = document.body.style.overflow;
         originalHtmlOverflow = document.documentElement.style.overflow;
+        originalHtmlScrollbarGutter = root.style.scrollbarGutter;
         originalBodyWidth = document.body.style.width;
         originalModalScrollbarWidth = document.documentElement.style.getPropertyValue("--modal-scrollbar-width");
+        // The existing body-width compensation replaces the reserved gutter while locked.
+        if (hasStableGutter) root.style.scrollbarGutter = "auto";
         if (scrollbarWidth > 0) document.body.style.width = `calc(100% - ${scrollbarWidth}px)`;
         document.documentElement.style.setProperty("--modal-scrollbar-width", `${scrollbarWidth}px`);
         document.body.style.overflow = "hidden";
@@ -53,6 +61,7 @@ export function acquireModalScrollLock(preventOverscroll = false): () => void {
         if (--activeScrollLocks === 0) {
             document.body.style.overflow = originalBodyOverflow;
             document.documentElement.style.overflow = originalHtmlOverflow;
+            document.documentElement.style.scrollbarGutter = originalHtmlScrollbarGutter;
             document.body.style.width = originalBodyWidth;
             if (originalModalScrollbarWidth) {
                 document.documentElement.style.setProperty("--modal-scrollbar-width", originalModalScrollbarWidth);
