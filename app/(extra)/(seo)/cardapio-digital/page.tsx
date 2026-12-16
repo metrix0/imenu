@@ -118,7 +118,8 @@ export default function Page() {
                 }
                 imageSrc="/images/Top-5-Cardapios-Digitais.png"
                 imageAlt="Comparação dos melhores cardápios digitais para restaurantes"
-                ctaLabel="Criar cardápio digital grátis"
+                ctaLabel="Criar meu cardápio grátis"
+                ctaHref="/cardapio-digital-gratuito"
             >
                 <section>
                     <h2 className="mb-4 text-2xl font-bold">

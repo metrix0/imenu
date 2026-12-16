@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, Clock, Crown, ExternalLink, FileText, Image as ImageIcon, Info, Link2, ScanLine, ShoppingBag, Sparkles, WandSparkles, X } from "lucide-react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Card from "@/components/ui/Card";
@@ -727,9 +728,12 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     <br />
                     <span className="text-text">e lucre mais</span>
                 </h2>
-                <h2 className="reveal fade-left delay-200 mb-12 text-center text-[color:var(--panel-muted)] md:mb-18 md:text-left min-[1400px]:mb-20 min-[1400px]:text-lg 2xl:mb-24 2xl:text-xl">
-                    Compare os benefícios entre o iMenu e outros cardápios digitais:
-                </h2>
+                <div className="reveal fade-left delay-200 mb-12 text-center text-[color:var(--panel-muted)] md:mb-18 md:text-left min-[1400px]:mb-20 min-[1400px]:text-lg 2xl:mb-24 2xl:text-xl">
+                    <h2>Compare os benefícios entre o iMenu e outros cardápios digitais:</h2>
+                    <Link href="/cardapio-digital-gratuito" className="mt-2 inline-block font-semibold text-[#b63500] underline underline-offset-4">
+                        Cardápio digital grátis
+                    </Link>
+                </div>
 
                 <div className="mx-auto max-w-md md:hidden">
                     <Card>
