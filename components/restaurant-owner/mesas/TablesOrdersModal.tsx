@@ -1,5 +1,9 @@
 "use client";
 
+import TextButton from "@/components/ui/TextButton";
+import Button from "@/components/ui/Button";
+import { DataTableEmptyState } from "@/components/ui/DataTable";
+import { useRouter } from "next/navigation";
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { useEffect, useMemo, useState } from "react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -46,13 +50,16 @@ export default function TablesOrdersModal({
     restaurantId,
     orders,
     onViewOrder,
+    onViewProfile,
 }: {
     open: boolean;
     onClose: () => void;
     restaurantId: string;
     orders: OrderData[];
     onViewOrder: (order: OrderData) => void;
+    onViewProfile?: (order: OrderData) => void;
 }) {
+    const router = useRouter();
     const [tables, setTables] = useState<RestaurantTable[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(false);
@@ -127,9 +134,9 @@ export default function TablesOrdersModal({
                 </p>
             </div>
 
-            <div className="px-6 py-6 sm:px-8">
+            <div className="min-h-[320px] px-6 py-6 sm:px-8">
                 {loading && (
-                    <div className="flex min-h-48 items-center justify-center">
+                    <div className="flex min-h-[272px] items-center justify-center">
                         <Loader />
                     </div>
                 )}
@@ -141,9 +148,16 @@ export default function TablesOrdersModal({
                 )}
 
                 {!loading && !error && tables.length === 0 && (
-                    <p className="py-12 text-center text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                        Nenhuma mesa cadastrada.
-                    </p>
+                    <div className="flex min-h-[272px] flex-col justify-center">
+                        <DataTableEmptyState message={
+                            <div className="flex flex-col items-center gap-4 text-center">
+                                <p>Nenhuma mesa cadastrada.</p>
+                                <Button onClick={() => { onClose(); router.push("/painel/mesas"); }}>
+                                    Adicionar mesas
+                                </Button>
+                            </div>
+                        } />
+                    </div>
                 )}
 
                 {!loading && !error && tables.length > 0 && (
@@ -211,23 +225,24 @@ export default function TablesOrdersModal({
                                                                 text="Ver detalhes"
                                                                 position="top"
                                                             >
-                                                                <button
+                                                                <TextButton unstyled iconOnly
                                                                     type="button"
                                                                     onClick={() => onViewOrder(order)}
                                                                     aria-label={`Ver detalhes do pedido ${order.display_id || order.id.slice(0, 8)}`}
                                                                     className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg panel-radius-card text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-brand"
                                                                 >
                                                                     <PanelIcon icon={LucideEye} />
-                                                                </button>
+                                                                </TextButton>
                                                             </Tooltip>
                                                         </div>
-                                                        <p className="truncate text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                                            {order.customer_name}
-                                                        </p>
+                                                        {onViewProfile ? <button type="button" aria-label={`Abrir perfil de ${order.customer_name || "Cliente"}`}
+                                                            className="block max-w-full cursor-pointer truncate text-left text-xs panel-type-xs text-gray-500 panel-text-secondary hover:brightness-75"
+                                                            onClick={() => onViewProfile(order)}>{order.customer_name || "Cliente"}</button> :
+                                                            <p className="truncate text-xs panel-type-xs text-gray-500 panel-text-secondary">{order.customer_name}</p>}
                                                     </div>
-                                                    <div className="shrink-0 text-right">
+                                                    <div className="flex shrink-0 flex-col items-end gap-1 text-right">
                                                         <OrderBadge status={order.status} readyOnSite />
-                                                        <p className="mt-1 text-xs panel-type-xs font-semibold panel-weight-medium text-gray-700">
+                                                        <p className="text-xs panel-type-xs font-semibold panel-weight-medium text-gray-700">
                                                             {formatMoney(order.total_cents)}
                                                         </p>
                                                     </div>

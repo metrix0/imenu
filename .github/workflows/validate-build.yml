@@ -52,17 +52,25 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Cache Next.js build data
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ runner.os }}-next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-next-${{ hashFiles('package-lock.json') }}-
+
       - name: Install dependencies
         run: npm ci
 
       - name: Critical-flow, payment and PostgreSQL regression tests
-        run: npx jest --runInBand
+        run: npx jest --maxWorkers=2
 
-      - name: Typecheck
-        run: npx tsc --noEmit
+      - name: Typecheck (including generated Next.js route types)
+        run: npx next typegen && npx tsc --noEmit
 
       - name: Build
-        run: npx next build
+        run: IMENU_CI_TYPECHECKED=1 npx next build
 
       - name: Browser E2E — signup, menu, pickup checkout, payment selection
         run: |

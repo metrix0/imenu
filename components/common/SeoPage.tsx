@@ -9,6 +9,7 @@ interface SeoPageProps {
     imageSrc: string;
     imageAlt: string;
     ctaLabel: string;
+    ctaHref?: string;
     children: React.ReactNode;
 }
 
@@ -18,6 +19,7 @@ export function SeoPage({
     imageSrc,
     imageAlt,
     ctaLabel,
+    ctaHref = "/restaurante/registrar",
     children,
 }: SeoPageProps) {
     return (
@@ -34,7 +36,7 @@ export function SeoPage({
                             {description}
                         </p>
 
-                        <Link href="/restaurante/registrar">
+                        <Link href={ctaHref}>
                             <Button
                                 className="inline-flex items-center justify-center rounded-xl bg-brand px-8 py-4 text-white font-semibold hover:opacity-90 transition"
                             >

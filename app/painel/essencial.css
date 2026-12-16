@@ -246,6 +246,7 @@
 /* Today: preserve every order field and action while using the approved card hierarchy. */
 .panel-essencial .panel-page-heading { margin-bottom: 24px; }
 .panel-essencial .panel-page-actions { flex-wrap: wrap; gap: 8px; }
+html:has(.panel-mobile-content[data-panel-path="/painel"]) { scrollbar-gutter: stable; overflow-y: scroll; }
 .panel-essencial .panel-orders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .panel-essencial .panel-order[data-ui="card"] { padding: 0; border: 1px solid var(--panel-border); border-left-width: 3px; background: var(--panel-surface); }
 .panel-essencial .panel-order.border-l-yellow-500 { border-left-color: #eab308; }
@@ -386,7 +387,7 @@
 .panel-essencial .panel-menu-row > div:last-child { gap:12px; padding-left:0; }
 .panel-essencial .panel-menu-row > div:last-child { align-items:center; flex-wrap:wrap; }
 .panel-essencial .panel-menu-row .panel-icon, .panel-essencial .panel-menu-editor .panel-icon { width:16px; height:16px; }
-.panel-essencial .panel-menu-row button:not([data-ui]), .panel-essencial .panel-menu-editor button:not([data-ui]) { min-width:36px; min-height:36px; border-radius:8px; }
+.panel-essencial .panel-menu-row button:is(:not([data-ui]),[data-ui="text-button"]), .panel-essencial .panel-menu-editor button:is(:not([data-ui]),[data-ui="text-button"]) { min-width:36px; min-height:36px; border-radius:8px; }
 .panel-essencial .panel-menu-stock { width:88px; }
 .panel-essencial .panel-menu-stock [data-ui="input"] { padding-inline:10px; }
 .panel-essencial .panel-menu-stock-value { min-width:72px; text-align:right; }
@@ -445,7 +446,7 @@
   .panel-essencial .panel-menu-row > div:last-child { width:100%; justify-content:flex-end; gap:8px; }
   .panel-essencial .panel-menu-row > div:last-child > button:not([data-ui="switch"]) { min-height:36px; min-width:36px; }
   .panel-essencial .panel-menu-row > div:last-child button:not([data-ui="switch"]),
-  .panel-essencial .panel-menu-editor button:not([data-ui]) { min-width:44px; min-height:44px; }
+  .panel-essencial .panel-menu-editor button:is(:not([data-ui]),[data-ui="text-button"]) { min-width:44px; min-height:44px; }
   .panel-essencial .panel-complements > div:first-child { padding-right:56px; }
   .panel-essencial .panel-item-complements-dialog > [data-ui="modal-close"] { top:9px; }
   .panel-essencial .panel-item-complements .panel-item-complements-header { padding-block:14px; padding-left:12px; }

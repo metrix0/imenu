@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { onRequestError } from "../../../instrumentation";
 import { query } from "@/lib/database/sql";
-import { recordDevAlert, recordGeminiMenuFallback, recordImageGenerationFailure, recordAiRequestFailure, recordIntegrationProbe, resolveDevIncident, IMAGE_GENERATION_FAILURE_OPERATION } from "../health";
+import { checkMenuScanSuccessRate, recordDevAlert, recordGeminiMenuFallback, recordImageGenerationFailure, recordAiRequestFailure, recordIntegrationProbe, resolveDevIncident, IMAGE_GENERATION_FAILURE_OPERATION } from "../health";
 
 jest.mock("@/lib/database/sql", () => ({
     query: jest.fn().mockResolvedValue({rows:[{id:"unit-alert"}],rowCount:1}),
@@ -393,4 +393,42 @@ test("expired maintenance cannot prevent a WAHA alarm", async () => {
     await recordDevAlert({source:"waha", title:"Failed", message:"safe", trigger:"alarm", severity:"critical", incidentKey:"waha:api"});
     expect(global.fetch).toHaveBeenCalledTimes(1);
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"), expect.arrayContaining(["waha:api","alarm"]));
+});
+
+describe("hourly menu scan success-rate alarm", () => {
+    const hour = new Date("2026-12-16T18:02:00Z");
+    test("skips preview and the other three quarter-hour invocations", async () => {
+        deploymentEnvironment = "preview\n";
+        await checkMenuScanSuccessRate(hour);
+        deploymentEnvironment = "production\n";
+        for (const minute of [17, 32, 47]) {
+            await checkMenuScanSuccessRate(new Date(`2026-12-16T18:${minute}:00Z`));
+        }
+        expect(mockQuery).not.toHaveBeenCalled();
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test("does not alert or resolve an incident on fewer than five completed scans", async () => {
+        mockQuery.mockResolvedValueOnce({ rows: [{ total: 4, successful: 0 }] });
+        await checkMenuScanSuccessRate(hour);
+        expect(mockQuery).toHaveBeenCalledTimes(1);
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test("resolves at exactly 70% success", async () => {
+        mockQuery.mockResolvedValueOnce({ rows: [{ total: 10, successful: 7 }] });
+        await checkMenuScanSuccessRate(hour);
+        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("resolved_at=NOW()"), ["menu-scan:success-rate"]);
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test("triggers a critical alarm below 70% and reuses the existing incident key", async () => {
+        mockQuery.mockResolvedValueOnce({ rows: [{ total: 5, successful: 3 }] })
+            .mockResolvedValueOnce({ rows: [{ fingerprint: "existing-scan-alarm" }] });
+        await checkMenuScanSuccessRate(hour);
+        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"),
+            expect.arrayContaining(["critical", "alarm", "menu-scan:success-rate", "existing-scan-alarm"]));
+        expect((global.fetch as jest.Mock).mock.calls[0][1].headers.Priority).toBe("5");
+        expect((global.fetch as jest.Mock).mock.calls[0][1].body).toContain("3/5");
+    });
 });

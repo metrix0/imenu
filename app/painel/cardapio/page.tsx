@@ -212,7 +212,7 @@ function MenuManagerContent() {
     }
 
     return (
-        <div className="mx-auto w-full min-w-0 max-w-full overflow-x-clip px-4 pb-32 pt-8 space-y-8 panel-section-spacing md:max-w-6xl 2xl:max-w-8xl">
+        <div className="mx-auto w-full min-w-0 max-w-full overflow-x-clip px-4 pb-32 pt-8 space-y-4 md:max-w-6xl 2xl:max-w-8xl">
 
             <PageHeader
                 title="Cardápio"
@@ -230,15 +230,16 @@ function MenuManagerContent() {
                 )}
             />
 
-            <div className="max-w-full overflow-hidden border-b border-gray-200 panel-border-standard">
+            <div className="max-w-full overflow-hidden">
                 <Tabs
                     tabs={TABS}
                     active={activeTab}
                     onChange={setActiveTab}
+                    className="!border-b-0 shadow-[inset_0_-1px_0_var(--im-menu-border,#e2e5e9)]"
                 />
             </div>
 
-            <div className="min-w-0 max-w-full overflow-x-clip pt-4">
+            <div className="min-w-0 max-w-full overflow-x-clip">
                 {activeTab === "Cardápio" && (
                     <CardapioTab
                         categories={categories}

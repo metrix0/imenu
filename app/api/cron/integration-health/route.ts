@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { runIntegrationChecks } from "@/lib/dev/integrationProbes";
 import { checkPlusSupportWaits } from "@/lib/services/supportWaitAlarms";
+import { checkMenuScanSuccessRate } from "@/lib/dev/health";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,12 +13,14 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     }
     try {
-        const [integrationResult, supportResult] = await Promise.allSettled([
+        const [integrationResult, supportResult, scanResult] = await Promise.allSettled([
             runIntegrationChecks(),
             checkPlusSupportWaits(),
+            checkMenuScanSuccessRate(),
         ]);
         if (integrationResult.status === "rejected") throw integrationResult.reason;
         if (supportResult.status === "rejected") throw supportResult.reason;
+        if (scanResult.status === "rejected") throw scanResult.reason;
         const checks = integrationResult.value;
         return NextResponse.json({
             checked: checks.length,

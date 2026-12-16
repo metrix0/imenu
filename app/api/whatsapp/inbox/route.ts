@@ -1,3 +1,4 @@
+import { getWhatsAppBlacklist } from "@/lib/services/whatsappBlacklist";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
@@ -5,6 +6,7 @@ import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { isUuid } from "@/lib/promotions/automatic";
 import {
     findWhatsAppInboxChatForOrder,
+    findWhatsAppInboxChatForPhone,
     getWhatsAppInboxConnection,
     getWhatsAppInboxMedia,
     getWhatsAppInboxThread,
@@ -13,6 +15,7 @@ import {
     markWhatsAppInboxRead,
     sendWhatsAppInboxMessage,
     setWhatsAppInboxHuman,
+    setWhatsAppInboxBlacklist,
     WhatsAppInboxError,
 } from "@/lib/services/whatsappInbox";
 
@@ -43,6 +46,7 @@ export async function GET(request: NextRequest) {
     try {
         const restaurantId = await authorize(request);
         const params = request.nextUrl.searchParams;
+        if (params.get("section") === "blacklist") return NextResponse.json(await getWhatsAppBlacklist(restaurantId), { headers: { "Cache-Control": "private, no-store" } });
         const mediaId = params.get("media");
         if (mediaId) {
             if (!messageId(mediaId)) throw new WhatsAppInboxError("Anexo inválido.");
@@ -73,6 +77,12 @@ export async function GET(request: NextRequest) {
             if (!chatId) throw new WhatsAppInboxError("Conversa não encontrada.", 404);
         }
 
+        const phone = params.get("phone");
+        if (!orderId && phone !== null) {
+            chatId = await findWhatsAppInboxChatForPhone(restaurantId, phone);
+            if (!chatId) throw new WhatsAppInboxError("Conversa não encontrada.", 404);
+        }
+
         const before = params.get("before");
         if (chatId && (!isWhatsAppInboxChatId(chatId) || (before && !messageId(before)))) {
             throw new WhatsAppInboxError("Conversa inválida.");
@@ -100,6 +110,9 @@ export async function POST(request: NextRequest) {
         const form = multipart ? await request.formData() : null;
         const input = form ? Object.fromEntries(form) : await request.json().catch(() => ({}));
         const { chatId, action } = input || {};
+        if (action === "add_blacklist" || action === "remove_blacklist") {
+            return NextResponse.json(await setWhatsAppInboxBlacklist(restaurantId, action === "add_blacklist", input));
+        }
         if (typeof chatId !== "string" || !isWhatsAppInboxChatId(chatId)) {
             throw new WhatsAppInboxError("Conversa inválida.");
         }

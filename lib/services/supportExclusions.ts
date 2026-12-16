@@ -44,7 +44,7 @@ export async function removeSupportBlacklistPhone(phone: string): Promise<void> 
 }
 
 // Internal SQL column expressions only. Match the same phone variants as above.
-export function supportBlacklistMatchSql(phoneSql: string, chatSql: string): string {
+export function supportBlacklistMatchSql(phoneSql: string, chatSql: string, restaurantSql?: string): string {
     const chat = `regexp_replace(regexp_replace(lower(trim(COALESCE(${chatSql}, ''))), '^imenu-blast:', ''), '@s\\.whatsapp\\.net$', '@c.us')`;
     const canonical = (expr: string) => {
         const raw = `regexp_replace(COALESCE(${expr}, ''), '[^0-9]', '', 'g')`;
@@ -52,7 +52,7 @@ export function supportBlacklistMatchSql(phoneSql: string, chatSql: string): str
         const national = `(CASE WHEN length(${stripped}) IN (10,11) THEN '55' || ${stripped} ELSE ${stripped} END)`;
         return `(CASE WHEN ${national} ~ '^55[0-9]{2}[6-9][0-9]{7}$' THEN substr(${national},1,4) || '9' || substr(${national},5) ELSE ${national} END)`;
     };
-    return `EXISTS (SELECT 1 FROM support_blacklist b WHERE b.phone IN (${canonical(phoneSql)}, ${canonical(`CASE WHEN ${chat} LIKE '%@c.us' THEN split_part(${chat}, '@', 1) END`)}))`;
+    return `EXISTS (SELECT 1 FROM ${restaurantSql ? "whatsapp_blacklist" : "support_blacklist"} b WHERE ${restaurantSql ? `b.restaurant_id = ${restaurantSql} AND ` : ""}b.phone IN (${canonical(phoneSql)}, ${canonical(`CASE WHEN ${chat} LIKE '%@c.us' THEN split_part(${chat}, '@', 1) END`)}))`;
 }
 
 export const SUPPORT_CONVERSATION_BLACKLISTED_SQL = supportBlacklistMatchSql("c.phone", "c.chat_id");

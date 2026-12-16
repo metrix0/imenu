@@ -67,12 +67,13 @@ export default function Footer({ compactDesktop = false }: { compactDesktop?: bo
                             </div>
                         </div>
                     )}
+                    <Link href="/blog/programa-de-afiliados-imenu" className={linkClass}>Torne-se um afiliado</Link>
                 </div>
                 <div className={desktopClasses("flex min-w-0 flex-col gap-2", "2xl:gap-4")}>
                     <h3 className={headingClass}>Descubra</h3>
+                    <Link href="/cardapio-digital-gratuito" className={linkClass}>Cardápio digital grátis</Link>
                     <Link href="/cardapio-digital" className={linkClass}>Top 5 Cardápios Digitais Grátis</Link>
                     <Link href="/blog" className={linkClass}>Blog</Link>
-                    <Link href="/blog/programa-de-afiliados-imenu" className={linkClass}>Torne-se um afiliado</Link>
                     <Link href="/ferramentas" className={linkClass}>Ferramentas grátis</Link>
                 </div>
                 <div className={desktopClasses("flex min-w-0 flex-col gap-2", "2xl:gap-4")}>

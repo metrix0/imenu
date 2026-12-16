@@ -703,7 +703,7 @@ export default function CartBar({
 
     return (
         <>
-            <div className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-0 ${cartOpen ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
+            <div className={`fixed pb-8 2xl:pb-6 2xl:pt-5 md:pb-4 bottom-0 left-0 right-[var(--modal-scrollbar-width,0px)] ${cartOpen ? "z-[60]" : "z-[40]"} isolate bg-[var(--im-menu-surface,#fff)] shadow-[0_-4px_12px_rgba(0,0,0,0.12)] px-4 py-3 border-t border-[var(--im-menu-border,#e5e7eb)]`}>
                 {promotionResult?.promotion && (
                     <div className="mb-2 flex flex-wrap gap-1.5 md:hidden" aria-live="polite">
                         {promotionResult.promotion.benefits.map((benefit, index) => (

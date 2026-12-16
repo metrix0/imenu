@@ -1,5 +1,6 @@
 "use client";
 
+import TextButton from "@/components/ui/TextButton";
 import OrderWhatsAppBadge from "@/components/restaurant-owner/pedidos/OrderWhatsAppBadge";
 
 import { staffAuthorization } from "@/lib/auth/staffAccessClient";
@@ -105,12 +106,13 @@ function CashChangeInfo({ text, children }: { text: string; children: React.Reac
     );
 }
 
-function TimeInfo({ text, time, scheduled }: { text: string; time: string; scheduled: boolean }) {
+function TimeInfo({ text, time, scheduled, elapsedMinutes }: { text: string; time: string; scheduled: boolean; elapsedMinutes?: number }) {
     const badge = (
         <OrderBadge
             kind={scheduled ? "scheduled" : "elapsed"}
             tabIndex={text ? 0 : undefined}
             className={text ? "cursor-help" : undefined}
+            elapsedMinutes={scheduled ? undefined : elapsedMinutes}
         >
             {time}
         </OrderBadge>
@@ -174,16 +176,8 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, onViewCo
     }, []);
 
     // Cálculo de tempo decorrido
-    const getElapsedTime = () => {
-        const start = new Date(order.created_at).getTime();
-        const diffMins = Math.max(
-            0,
-            Math.floor((currentTime - start) / 60000)
-        );
-
-        if (diffMins < 60) return `${diffMins} min`;
-        return `${Math.floor(diffMins / 60)}h`;
-    };
+    const elapsedMinutes = Math.max(0, Math.floor((currentTime - new Date(order.created_at).getTime()) / 60000));
+    const elapsedTime = elapsedMinutes < 60 ? `${elapsedMinutes} min` : `${Math.floor(elapsedMinutes / 60)}h`;
 
     // Formatação de Moeda
     const fmtMoney = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -452,20 +446,21 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, onViewCo
                     ) : (
                         <TimeInfo
                             text={deliveryEtaTooltip}
-                            time={getElapsedTime()}
+                            time={elapsedTime}
                             scheduled={false}
+                            elapsedMinutes={order.status !== "done" && order.status !== "canceled" ? elapsedMinutes : undefined}
                         />
                     )}
                 </div>
 
                 <div className="panel-order-customer mt-2 flex w-full min-w-0 items-center gap-3 text-sm panel-type-sm font-medium text-gray-900 panel-text-primary min-[1800px]:text-base">
                     {onViewProfile && !staffToken ? (
-                        <button type="button" aria-label={`Abrir perfil de ${order.customer_name || "Cliente"}`}
+                        <TextButton unstyled type="button" aria-label={`Abrir perfil de ${order.customer_name || "Cliente"}`}
                             className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent text-left text-inherit font-[inherit] hover:brightness-75 focus-visible:outline-2 focus-visible:outline-brand"
                             onClick={() => onViewProfile(order)}>
                             <PanelIcon icon={iconVariants(LucideUser, faUser)} className="shrink-0 text-gray-400" />
                             <span className="min-w-0 truncate">{order.customer_name || "Cliente"}</span>
-                        </button>
+                        </TextButton>
                     ) : (
                         <span className="flex min-w-0 flex-1 items-center gap-1.5" title={order.customer_name}>
                             <PanelIcon icon={iconVariants(LucideUser, faUser)} className="shrink-0 text-gray-400" />

@@ -21,6 +21,7 @@ jest.mock("@/lib/database/supabaseClient", () => ({ supabase: { auth: {} } }));
 jest.mock("@/lib/stores/restaurant-owner/creationStore", () => ({
     useCreationStore: (selector: (store: { restaurantId: string }) => unknown) =>
         selector({ restaurantId: "fixture" }),
+    useRestaurantPlus: () => null,
 }));
 jest.mock("@/lib/stores/restaurant-owner/iaVendasStore", () => ({
     useSalesStore: (selector: (store: { refreshPlus: () => void; refreshAnalysis: () => void; analysisSnapshot: null }) => unknown) =>

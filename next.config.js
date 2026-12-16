@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // The merge workflow already checks all TypeScript and generated route types.
+  // Keep normal development and deployment builds typechecked.
+  ...(process.env.CI === 'true' && process.env.IMENU_CI_TYPECHECKED === '1' ? { typescript: { ignoreBuildErrors: true } } : {}),
   // Local QA worktrees share a dependency cache outside their individual roots.
   ...(process.env.IMENU_QA_TURBOPACK_ROOT ? { turbopack: { root: process.env.IMENU_QA_TURBOPACK_ROOT } } : {}),
   // Enable standalone only for the VPS prebuilt release; leave other deployments unchanged.

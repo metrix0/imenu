@@ -92,8 +92,10 @@ test("enabled Vitrine forwards a read-only menu and cannot be changed to Mesa th
     mockAddons = [{ product_key: "qr_code_mesa", status: "active", current_period_ends_at: null }];
     (getPublicMenuRestaurant as jest.Mock).mockResolvedValue({ ...restaurant, vitrine_enabled: true });
     const forwarded = await VitrinePage({ params: Promise.resolve({ slug: "test" }), searchParams: Promise.resolve({ p: "item", origem: "mesa", c: "COUPON" } as any) });
-    expect(await forwarded.props.searchParams).toEqual({ p: "item", origem: "vitrine" });
-    const result = await MenuPage(forwarded.props);
+    const menu = React.Children.toArray(forwarded.props.children).find((child): child is React.ReactElement<Parameters<typeof MenuPage>[0]> => React.isValidElement(child) && child.type === MenuPage);
+    if (!menu) throw new Error("Expected forwarded MenuPage");
+    expect(await menu.props.searchParams).toEqual({ p: "item", origem: "vitrine" });
+    const result = await MenuPage(menu.props);
     const html = renderToStaticMarkup(result);
     expect(html).toContain("Somente visualização");
     expect(html).not.toContain("CART_CONTROL");

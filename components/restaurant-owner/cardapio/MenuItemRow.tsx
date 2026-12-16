@@ -1,10 +1,12 @@
 "use client";
 
+import TextButton from "@/components/ui/TextButton";
 import Switch from "@/components/ui/Switch";
 import Badge from "@/components/ui/Badge";
 import Loader from "@/components/ui/Loader";
 import Input from "@/components/ui/Input";
 import { useState, useRef, useEffect, ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import {
     faGear,
@@ -105,6 +107,8 @@ export default function MenuItemRow({
     dragHandle,
 }: MenuItemRowProps) {
     const restaurantId = useCreationStore((state) => state.restaurantId);
+    const compactDuplicate = usePathname() === "/painel/cardapio";
+    const desktopInlineEdit = compactDuplicate && !isNew;
 
     const [isEditing, setIsEditing] = useState(isNew);
     const [isLoading, setIsLoading] = useState(false);
@@ -351,7 +355,7 @@ export default function MenuItemRow({
     const renderDragHandle = () =>
         dragHandle ? (
             <div
-                className="text-gray-300 hover:text-gray-500 cursor-grab active:cursor-grabbing p-1 -ml-2 shrink-0"
+                className="text-gray-300 hover:text-gray-500 cursor-grab active:cursor-grabbing p-1 -ml-2 max-md:-mr-2 shrink-0"
                 onClick={(e) => e.stopPropagation()}
             >
                 {dragHandle}
@@ -400,6 +404,120 @@ export default function MenuItemRow({
         </div>
     );
 
+    const renderViewActions = () => (
+        <>
+            {!isNew && (
+                <>
+                    <Button
+                        variant="secondary"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setIsEditing(true);
+                            onEditingChange?.(true);
+                        }}
+                        className="px-3 py-1.5 h-auto text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary hover:border-brand gap-2"
+                        title="Editar item"
+                     leftIcon={<PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />}>
+
+                        <span className="hidden sm:inline">Editar</span>
+                    </Button>
+
+                    <Button
+                        variant="secondary"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            if (onOpenDetails) onOpenDetails();
+                        }}
+                        className="px-3 py-1.5 h-auto text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary hover:border-brand gap-2"
+                        title="Gerenciar complementos e opções"
+                     leftIcon={<PanelIcon icon={iconVariants(LucideLayers, faLayerGroup)} />}>
+
+                        <span className="hidden sm:inline">
+                            Complementos
+                        </span>
+                    </Button>
+
+                    <TextButton unstyled iconOnly
+                        type="button"
+                        disabled={isUploading}
+                        aria-label={`Configurações de ${name}`}
+                        onClick={(e) => { e.stopPropagation(); setSettingsMounted(true); setSettingsOpen(true); }}
+                        className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors"
+                        title="Configurações do item"
+                    >
+                        <PanelIcon icon={iconVariants(LucideSettings, faGear)} />
+                    </TextButton>
+
+                    <TextButton unstyled iconOnly
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            if (onDuplicate) onDuplicate(item);
+                        }}
+                        className={`cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors ${compactDuplicate ? "max-[375px]:hidden" : ""}`}
+                        title="Duplicar item"
+                    >
+                        <PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />
+                    </TextButton>
+                </>
+            )}
+
+            <Switch checked={isAvailable} onClick={handleToggleAvailability} aria-label={isAvailable ? "Pausar item" : "Ativar item"} title={isAvailable ? "Pausar item" : "Ativar item"} />
+
+            <TextButton unstyled iconOnly
+                onClick={(e) => {
+                    e.stopPropagation();
+                    setIsDeleteModalOpen(true);
+                }}
+                className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-red-600 transition-all"
+                title="Deletar item"
+            >
+                <PanelIcon icon={iconVariants(LucideTrash2, icons.faTrash)} />
+            </TextButton>
+        </>
+    );
+
+    const renderEditActions = (className = "") => (
+        <>
+            <Button
+                variant="secondary"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={handleCancelEditing}
+                disabled={isLoading}
+                className={`h-auto px-3 py-1.5 text-sm panel-type-sm ${className}`}
+            >
+                Cancelar
+            </Button>
+            <Button
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={handleSave}
+                loading={isLoading}
+                className={`h-auto px-3 py-1.5 text-sm panel-type-sm gap-2 ${className}`}
+             leftIcon={<PanelIcon icon={iconVariants(LucideCheck, icons.faCheck)} />}>
+                {isLoading ? "..." : "Salvar"}
+            </Button>
+        </>
+    );
+
+    const renderDesktopPriceField = () => (
+        <div className="flex h-10 w-28 shrink-0 items-center rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard bg-white px-2 focus-within:border-brand">
+            <span>R$&nbsp;</span>
+            <input
+                aria-label="Preço do item"
+                value={priceInput}
+                inputMode="decimal"
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => {
+                    const nextValue = sanitizePriceInput(e.target.value);
+                    setPriceInput(nextValue);
+                    setPriceCents(priceInputToCents(nextValue));
+                }}
+                onKeyDown={handleKeyDown}
+                className="min-w-0 flex-1 bg-transparent p-0 text-left outline-none ring-0 focus:outline-none focus:ring-0"
+                disabled={isLoading}
+            />
+        </div>
+    );
+
     if (!isEditing) {
         return (
             <>
@@ -412,7 +530,7 @@ export default function MenuItemRow({
                         onEditingChange?.(true);
                     }}
                 >
-                    <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden 2xl:gap-4">
+                    <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden max-md:max-w-full 2xl:gap-4">
                         {renderDragHandle()}
 
                         {renderImageArea()}
@@ -452,7 +570,7 @@ export default function MenuItemRow({
                         {renderStockQuantity()}
                     </div>
 
-                    <div className="flex items-center gap-4 2xl:gap-6 pl-4 2xl:text-lg">
+                    <div className={`flex items-center gap-4 2xl:gap-6 pl-4 2xl:text-lg ${compactDuplicate ? "max-[375px]:!gap-1.5" : ""}`}>
                         <AvailabilityScheduleLabel schedule={item.availability_schedule} className="hidden md:inline-flex" />
                         <span className="hidden font-medium text-gray-900 panel-text-primary whitespace-nowrap md:inline">
                             {(priceCents / 100).toLocaleString("pt-BR", {
@@ -461,73 +579,7 @@ export default function MenuItemRow({
                             })}
                         </span>
 
-                        {!isNew && (
-                            <>
-                                <Button
-                                    variant="secondary"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setIsEditing(true);
-                                        onEditingChange?.(true);
-                                    }}
-                                    className="px-3 py-1.5 h-auto text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary hover:border-brand gap-2"
-                                    title="Editar item"
-                                 leftIcon={<PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />}>
-
-                                    <span className="hidden sm:inline">Editar</span>
-                                </Button>
-
-                                <Button
-                                    variant="secondary"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (onOpenDetails) onOpenDetails();
-                                    }}
-                                    className="px-3 py-1.5 h-auto text-sm panel-type-sm font-medium text-gray-500 panel-text-secondary hover:border-brand gap-2"
-                                    title="Gerenciar complementos e opções"
-                                 leftIcon={<PanelIcon icon={iconVariants(LucideLayers, faLayerGroup)} />}>
-
-                                    <span className="hidden sm:inline">
-                                        Complementos
-                                    </span>
-                                </Button>
-
-                                <button
-                                    type="button"
-                                    disabled={isUploading}
-                                    aria-label={`Configurações de ${name}`}
-                                    onClick={(e) => { e.stopPropagation(); setSettingsMounted(true); setSettingsOpen(true); }}
-                                    className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors"
-                                    title="Configurações do item"
-                                >
-                                    <PanelIcon icon={iconVariants(LucideSettings, faGear)} />
-                                </button>
-
-                                <button
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (onDuplicate) onDuplicate(item);
-                                    }}
-                                    className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors"
-                                    title="Duplicar item"
-                                >
-                                    <PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />
-                                </button>
-                            </>
-                        )}
-
-                        <Switch checked={isAvailable} onClick={handleToggleAvailability} aria-label={isAvailable ? "Pausar item" : "Ativar item"} title={isAvailable ? "Pausar item" : "Ativar item"} />
-
-                        <button
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setIsDeleteModalOpen(true);
-                            }}
-                            className="cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-red-600 transition-all"
-                            title="Deletar item"
-                        >
-                            <PanelIcon icon={iconVariants(LucideTrash2, icons.faTrash)} />
-                        </button>
+                        {renderViewActions()}
                     </div>
                 </div>
 
@@ -538,6 +590,7 @@ export default function MenuItemRow({
                     onClose={() => setSettingsOpen(false)}
                     onUpdated={(updatedItem) => onSettingsUpdated?.(updatedItem)}
                     onOpenComplements={onOpenDetails}
+                    onDuplicate={compactDuplicate && onDuplicate ? () => onDuplicate(item) : undefined}
                 />}
 
                 <ConfirmModal
@@ -565,12 +618,12 @@ export default function MenuItemRow({
 
     return (
         <div
-            className={`panel-menu-editor panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard transition-all ${
+            className={`panel-menu-editor panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard transition-all ${desktopInlineEdit ? "md:max-lg:flex-wrap" : ""} ${
                 (!isAvailable || categoryPaused) ? "opacity-60 bg-gray-50 panel-bg-canvas" : ""
             }`}
             onClick={(e) => e.stopPropagation()}
         >
-            <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden 2xl:gap-4">
+            <div className={`flex min-w-0 flex-1 items-center gap-3 overflow-hidden 2xl:gap-4 ${desktopInlineEdit ? "md:max-lg:basis-full" : ""}`}>
                 {renderDragHandle()}
 
                 {renderImageArea()}
@@ -583,7 +636,7 @@ export default function MenuItemRow({
                             onChange={(e) => setName(e.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder="Nome do item"
-                            className="min-w-[8ch] max-w-full [field-sizing:content] bg-transparent p-0 font-medium text-gray-900 panel-text-primary placeholder-gray-400 outline-none ring-0 focus:outline-none focus:ring-0"
+                            className={`min-w-[8ch] max-w-full [field-sizing:content] bg-transparent p-0 font-medium text-gray-900 panel-text-primary placeholder-gray-400 outline-none ring-0 focus:outline-none focus:ring-0 ${desktopInlineEdit ? "md:min-w-0 md:max-w-[calc(100%-22px)]" : ""}`}
                             disabled={isLoading}
                         />
                         <PanelIcon
@@ -599,7 +652,7 @@ export default function MenuItemRow({
                             onChange={(e) => setDescription(e.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder="Adicionar uma descrição..."
-                            className="min-w-[12ch] max-w-full [field-sizing:content] bg-transparent p-0 text-xs panel-type-xs text-gray-500 panel-text-secondary placeholder-gray-300 outline-none ring-0 focus:outline-none focus:ring-0 2xl:text-base"
+                            className={`min-w-[12ch] max-w-full [field-sizing:content] bg-transparent p-0 text-xs panel-type-xs text-gray-500 panel-text-secondary placeholder-gray-300 outline-none ring-0 focus:outline-none focus:ring-0 2xl:text-base ${desktopInlineEdit ? "md:min-w-0 md:max-w-[calc(100%-22px)]" : ""}`}
                             disabled={isLoading}
                         />
                         <PanelIcon
@@ -649,41 +702,43 @@ export default function MenuItemRow({
                 )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-3 pl-4 2xl:gap-4 2xl:text-lg">
-                <div className="hidden items-center gap-1 font-medium text-gray-900 panel-text-primary whitespace-nowrap tabular-nums md:flex">
-                    <span>R$</span>
-                    <input
-                        value={priceInput}
-                        inputMode="decimal"
-                        onFocus={(e) => e.currentTarget.select()}
-                        onChange={(e) => {
-                            const nextValue = sanitizePriceInput(e.target.value);
-                            setPriceInput(nextValue);
-                            setPriceCents(priceInputToCents(nextValue));
-                        }}
-                        onKeyDown={handleKeyDown}
-                        className="w-20 rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard bg-white px-2 py-1.5 text-right outline-none ring-0 focus:border-brand focus:outline-none focus:ring-0"
-                        disabled={isLoading}
-                    />
-                </div>
-
-                <Button
-                    variant="secondary"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={handleCancelEditing}
-                    disabled={isLoading}
-                    className="h-auto px-3 py-1.5 text-sm panel-type-sm"
-                >
-                    Cancelar
-                </Button>
-                <Button
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={handleSave}
-                    loading={isLoading}
-                    className="h-auto px-3 py-1.5 text-sm panel-type-sm gap-2"
-                 leftIcon={<PanelIcon icon={iconVariants(LucideCheck, icons.faCheck)} />}>
-                    {isLoading ? "..." : "Salvar"}
-                </Button>
+            <div className={`flex shrink-0 items-center gap-3 pl-4 2xl:text-lg ${desktopInlineEdit ? "md:max-lg:ml-auto lg:relative lg:shrink lg:gap-4 2xl:gap-6" : "2xl:gap-4"}`}>
+                {!desktopInlineEdit && (
+                    <div className="hidden items-center gap-1 font-medium text-gray-900 panel-text-primary whitespace-nowrap tabular-nums md:flex">
+                        <span>R$</span>
+                        <input
+                            value={priceInput}
+                            inputMode="decimal"
+                            onFocus={(e) => e.currentTarget.select()}
+                            onChange={(e) => {
+                                const nextValue = sanitizePriceInput(e.target.value);
+                                setPriceInput(nextValue);
+                                setPriceCents(priceInputToCents(nextValue));
+                            }}
+                            onKeyDown={handleKeyDown}
+                            className="w-20 rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard bg-white px-2 py-1.5 text-right outline-none ring-0 focus:border-brand focus:outline-none focus:ring-0"
+                            disabled={isLoading}
+                        />
+                    </div>
+                )}
+                {desktopInlineEdit && (
+                    <div className="hidden lg:contents">
+                        <AvailabilityScheduleLabel schedule={item.availability_schedule} className="hidden md:inline-flex" />
+                        <div className="relative font-medium text-gray-900 panel-text-primary whitespace-nowrap">
+                            <span aria-hidden="true" className="invisible">{(item.price_cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>
+                            <div className="absolute -left-[9px] top-1/2 z-10 flex -translate-y-1/2 items-center gap-3">
+                                {renderDesktopPriceField()}
+                                {renderEditActions()}
+                            </div>
+                        </div>
+                        {/* Reserve the original action widths on desktop without exposing their controls. */}
+                        <div className="contents invisible" inert aria-hidden="true">
+                            {renderViewActions()}
+                        </div>
+                    </div>
+                )}
+                {desktopInlineEdit && <div className="hidden md:block lg:hidden">{renderDesktopPriceField()}</div>}
+                {renderEditActions(desktopInlineEdit ? "lg:hidden" : "")}
             </div>
         </div>
     );

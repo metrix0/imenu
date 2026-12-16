@@ -24,7 +24,8 @@ beforeEach(()=>{
     (sendWahaText as jest.Mock).mockResolvedValue({id:"reply"});
     (query as jest.Mock).mockImplementation(async(sql:string,params:any[])=>{
         if(sql.includes("FROM orders o"))return {rows:[order]};
-        if(sql.includes("FROM whatsapp_conversations"))return {rows:recent?[{chat_id:"123@lid"}]:[]};
+        if(sql.includes("AS excluded"))return {rows:[{excluded:false}]};
+        if(sql.includes("SELECT chat_id FROM whatsapp_conversations"))return {rows:recent?[{chat_id:"123@lid"}]:[]};
         if(sql.includes("SELECT status FROM whatsapp_outbound"))return {rows:[]};
         if(sql.includes("FROM order_items"))return {rows:[{name:"Pizza",quantity:2}]};
         if(sql.includes("JOIN orders o"))return {rows:sentRow?[sentRow]:[]};
@@ -177,4 +178,19 @@ test("disabling dispatch does not affect manual arrival", async () => {
     order.ready_enabled = false;
     expect(await sendOrderNotification(id, "ready")).toEqual({ skipped: true });
     expect(await sendOrderNotification(id, "arrival")).toMatchObject({ sent: true });
+});
+
+test("excluded customer does not receive automatic notifications", async () => {
+    const original = (query as jest.Mock).getMockImplementation()!;
+    (query as jest.Mock).mockImplementation((sql: string, params: unknown[]) =>
+        sql.includes("AS excluded") ? Promise.resolve({ rows: [{ excluded: true }] }) : original(sql, params));
+    expect(await sendOrderNotification(id,"ready")).toEqual({skipped:true});
+    expect(sendWahaOrderOptions).not.toHaveBeenCalled();
+});
+
+test("excluded numbers remain available for explicit manual arrival notification", async () => {
+    const original = (query as jest.Mock).getMockImplementation()!;
+    (query as jest.Mock).mockImplementation((sql: string, params: unknown[]) =>
+        sql.includes("AS excluded") ? Promise.resolve({ rows: [{ excluded: true }] }) : original(sql, params));
+    expect(await sendOrderNotification(id,"arrival")).toMatchObject({sent:true});
 });

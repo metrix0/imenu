@@ -2,6 +2,7 @@
 
 import PanelNavigation, { type PanelMenuItem } from "@/components/common/PanelNavigation";
 import PanelSplash from "@/components/common/PanelSplash";
+import PanelModalProvider from "@/components/restaurant-owner/PanelModalProvider";
 
 import { createContext, useEffect, useRef, useState } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
@@ -653,7 +654,7 @@ export default function PainelLayout({
                 }
             >
                 <PanelStoreOpenContext.Provider value={storeHoursKnown && targetRestaurantId ? { restaurantId: targetRestaurantId, isOpen: storeStatus === "open" } : null}>
-                    {children}
+                    <PanelModalProvider>{children}</PanelModalProvider>
                 </PanelStoreOpenContext.Provider>
             </PanelNavigation>
         </OrderSoundProvider>

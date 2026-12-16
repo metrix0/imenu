@@ -52,6 +52,8 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 
 type AssistantScan = {
   key: string;
+  messageId: string;
+  reviewReady: boolean;
   restaurant: string;
   conversation: string;
   categories: { id: string; name: string; position: number }[];
@@ -101,8 +103,9 @@ export default function SalesPage() {
     [text, setText] = useState(""),
     [attachments, setAttachments] = useState<Data[]>([]),
     [uploading, setUploading] = useState(false),
+    [draggingFiles, setDraggingFiles] = useState(false),
     [localError, setLocalError] = useState(""),
-    [scan, setScan] = useState<AssistantScan | null>(null),
+    [scans, setScans] = useState<AssistantScan[]>([]),
     [scanPreparing, setScanPreparing] = useState(false),
     [{ modal, renderedModal }, setModalState] = useState<{
       modal: "batch" | "history" | "instructions" | "rename" | "buy_tokens" | null;
@@ -114,6 +117,11 @@ export default function SalesPage() {
     [batchIds, setBatchIds] = useState<string[]>([]),
     [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]),
     [newConversation, setNewConversation] = useState(false);
+  const conversationScans = scans.filter(scan => scan.restaurant === restaurant && scan.conversation === sales.conversation_id && !isAnalysisRoute);
+  const scan = conversationScans.find(scan => scan.open);
+  useEffect(() => {
+    setScans(current => current.filter(scan => scan.restaurant === restaurant && scan.conversation === sales.conversation_id && !isAnalysisRoute));
+  }, [restaurant, sales.conversation_id, isAnalysisRoute]);
   // Keep the dialog content and dimensions stable until Modal finishes its exit animation.
   const setModal = useCallback((next: typeof modal) => {
     setModalState((previous) => ({
@@ -129,6 +137,7 @@ export default function SalesPage() {
     previousMessages = useRef({ conversationId: "", count: 0 }),
     emptyThreadStart = useRef(Date.now()),
     file = useRef<HTMLInputElement>(null),
+    dragDepth = useRef(0),
     input = useRef<HTMLTextAreaElement>(null),
     focusChat = useRef(false);
   const scrollChat = useCallback((block: "start" | "end") => {
@@ -287,7 +296,7 @@ export default function SalesPage() {
                 ) : Date.parse(m.created_at) >= emptyThreadStart.current),
           )
         : sales.messages;
-  const openMenuScan = useCallback(async (card: Data) => {
+  const openMenuScan = useCallback(async (card: Data, messageId: string) => {
     const current = useSalesStore.getState();
     const restaurant = current.restaurant_id;
     const conversation = current.conversation_id;
@@ -312,8 +321,9 @@ export default function SalesPage() {
       ]);
       if (categories.error) throw categories.error;
       if (!stillCurrent()) return;
-      setScan({ key: crypto.randomUUID(), restaurant, conversation, categories: categories.data || [],
-        source: { files, menuUrl: typeof card.menu_url === "string" ? card.menu_url : undefined }, open: true });
+      const next: AssistantScan = { key: crypto.randomUUID(), messageId, reviewReady: false, restaurant, conversation, categories: categories.data || [],
+        source: { files, menuUrl: typeof card.menu_url === "string" ? card.menu_url : undefined }, open: true };
+      setScans(current => [...current.filter(scan => scan.messageId !== messageId), next]);
     } catch (error) {
       if (stillCurrent()) setLocalError(error instanceof Error ? error.message : "Não foi possível abrir o scanner.");
     } finally {
@@ -324,7 +334,7 @@ export default function SalesPage() {
     const latest = useSalesStore.getState().messages.at(-1);
     if (!latest || latest.id === previousId || latest.role !== "assistant") return;
     const card = latest.cards.find(card => card.type === "menu_scan");
-    if (card) void openMenuScan(card);
+    if (card) void openMenuScan(card, latest.id);
   }, [openMenuScan]);
   const sendNewConversation = useCallback(async (draft: string, pendingAttachments: Data[]) => {
     const created = await useSalesStore.getState().command("create_conversation");
@@ -454,8 +464,14 @@ export default function SalesPage() {
       setAttachments((current) => current.length ? current : pendingAttachments);
     }
   }
+  const canAttach = !disabled && !uploading && !conversationLimit && attachments.length < 3;
+  const canDrop = !isAnalysis && canAttach && !modal && !plusModal && !scan?.open;
+  function resetFileDrag() {
+    dragDepth.current = 0;
+    setDraggingFiles(false);
+  }
   async function upload(files: FileList | null) {
-    if (!files) return;
+    if (!files?.length || !canAttach) return;
     setUploading(true);
     setLocalError("");
     try {
@@ -730,8 +746,17 @@ export default function SalesPage() {
                         return isPanelTabKey(card.tab) ? (
                           <PanelTabCard key={i} tab={card.tab} />
                         ) : null;
-                      if (card.type === "menu_scan" && !isAnalysis)
-                        return <Button key={i} className="mt-3" variant="secondary" loading={scanPreparing} disabled={disabled || scanPreparing || (scan?.open && scan.conversation === sales.conversation_id)} leftIcon={<PanelIcon icon={ScanLine} />} onClick={() => void openMenuScan(card)}>Scanear Cardápio</Button>;
+                      if (card.type === "menu_scan" && !isAnalysis) {
+                        const cached = conversationScans.find(scan => scan.messageId === m.id && scan.reviewReady);
+                        const scanDisabled = disabled || scanPreparing || Boolean(scan);
+                        return <div key={i} className="mt-3 flex flex-wrap items-center gap-2">
+                          <Button variant="primary" loading={scanPreparing} disabled={scanDisabled} leftIcon={<PanelIcon icon={ScanLine} />}
+                            onClick={() => cached ? setScans(current => current.map(scan => scan.key === cached.key ? { ...scan, open: true } : scan)) : void openMenuScan(card, m.id)}>
+                            {cached ? "Abrir scan" : "Scanear Cardápio"}
+                          </Button>
+                          {cached && <Button variant="secondary" disabled={scanDisabled} onClick={() => void openMenuScan(card, m.id)}>Scanear novamente</Button>}
+                        </div>;
+                      }
                       if (card.type === "sales_analysis_cta")
                         return <SalesAnalysisSuggestionCard key={i} />;
                       if (card.type === "image_limit")
@@ -831,8 +856,8 @@ export default function SalesPage() {
                   </button>
                 </div>
               )}
-              {attachments.length > 0 && (
-                <div className="mb-2 flex flex-wrap gap-2">
+              {(attachments.length > 0 || uploading) && (
+                <div className="mb-2 flex flex-wrap items-center gap-2">
                   {attachments.map((a) => (
                     <span
                       key={a.id}
@@ -852,6 +877,11 @@ export default function SalesPage() {
                       </button>
                     </span>
                   ))}
+                  {uploading && (
+                    <p role="status" className="flex h-8 items-center text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                      Enviando anexo…
+                    </p>
+                  )}
                 </div>
               )}
               <div className="rounded-[16px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-surface)] p-2">
@@ -907,11 +937,6 @@ export default function SalesPage() {
                   </Button>
                 </div>
               </div>
-              {uploading && (
-                <p className="mt-2 text-center text-[11px] text-gray-400">
-                  Enviando anexo…
-                </p>
-              )}
             </div>
           </div>
   );
@@ -1029,7 +1054,42 @@ export default function SalesPage() {
             </div>
           </aside>
         )}
-        <section className="flex h-full max-h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <section
+          className="relative flex h-full max-h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+          onDragEnter={(event) => {
+            if (isAnalysis || !event.dataTransfer.types.includes("Files") || !event.currentTarget.contains(event.target as Node)) return;
+            event.preventDefault();
+            if (!canDrop) return;
+            dragDepth.current += 1;
+            setDraggingFiles(true);
+          }}
+          onDragOver={(event) => {
+            if (isAnalysis || !event.dataTransfer.types.includes("Files") || !event.currentTarget.contains(event.target as Node)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = canDrop ? "copy" : "none";
+          }}
+          onDragLeave={() => {
+            if (dragDepth.current > 0 && --dragDepth.current === 0) setDraggingFiles(false);
+          }}
+          onDrop={(event) => {
+            if (isAnalysis || !event.dataTransfer.types.includes("Files") || !event.currentTarget.contains(event.target as Node)) return;
+            event.preventDefault();
+            resetFileDrag();
+            if (canDrop) void upload(event.dataTransfer.files);
+          }}
+          onDragEnd={resetFileDrag}
+        >
+          {canDrop && draggingFiles && (
+            <div className="pointer-events-none absolute inset-3 z-20 flex flex-col items-center justify-center gap-3 rounded-[10px] border-2 border-dashed border-[var(--panel-action)] bg-[var(--panel-surface)] px-6 text-center" role="status">
+              <span className="flex h-12 w-12 items-center justify-center rounded-[10px] bg-[var(--panel-tint)] text-[var(--panel-accent-text)]">
+                <PanelIcon icon={Paperclip} iconSize={24} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-base panel-type-base font-semibold panel-weight-medium text-[var(--panel-text)]">Solte seus arquivos aqui</p>
+                <p className="mt-1 text-sm panel-type-sm text-[var(--panel-muted)]">Imagens, PDF ou arquivos de texto · Até 3 anexos por mensagem</p>
+              </div>
+            </div>
+          )}
           {isAnalysis ? (
             <div className="relative flex min-h-0 flex-1 overflow-hidden" data-analysis-workspace>
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" inert={analysisChatOpen && !wideAnalysis}>
@@ -1244,11 +1304,12 @@ export default function SalesPage() {
 
         </section>
       </div>
-      {scan && scan.restaurant === restaurant && scan.conversation === sales.conversation_id && !isAnalysis && (
+      {conversationScans.map(scan => (
         <ScanMenuModal key={scan.key} open={scan.open} restaurantId={scan.restaurant} existingCategories={scan.categories} initialSource={scan.source}
-          onClose={() => setScan(current => current ? { ...current, open: false } : null)}
+          onReviewChange={reviewReady => setScans(current => current.map(entry => entry.key === scan.key && entry.reviewReady !== reviewReady ? { ...entry, reviewReady } : entry))}
+          onClose={() => setScans(current => current.map(entry => entry.key === scan.key ? { ...entry, open: false } : entry))}
           onRefresh={() => { if (useCreationStore.getState().restaurantId === scan.restaurant && useSalesStore.getState().conversation_id === scan.conversation) void useSalesStore.getState().load(scan.restaurant, scan.conversation); }} />
-      )}
+      ))}
       {restaurant && <IaPlusSalesModal active={plus === true} open={plusModal !== null} checkout={plusModal === "checkout"} contextFeature={isAnalysis ? "sales" : "assistant"} contextMessage={plusContext} restaurantId={restaurant} onClose={() => setPlusModal(null)} onPaid={async () => { setPlusModal(null); sales.clearUpgrade(); await sales.load(restaurant, sales.conversation_id || undefined); }} />}
       <Modal
         open={modal === "buy_tokens"}

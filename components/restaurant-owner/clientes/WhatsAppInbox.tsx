@@ -1,11 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Bot, Clock, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
+import { ArrowLeft, Ban, Bot, Clock, Mail, MessageCircle, Paperclip, Search, Send, Smile, UserRound, WifiOff } from "lucide-react";
 
 import { faInstagram, faFacebookMessenger } from "@fortawesome/free-brands-svg-icons";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
+import TextButton from "@/components/ui/TextButton";
+import Tooltip from "@/components/ui/Tooltip";
+import ConfirmModal from "@/components/ui/ConfirmModal";
+import WhatsAppBlacklistDialog from "./WhatsAppBlacklistDialog";
 import HybridModal from "@/components/ui/HybridModal";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import Input from "@/components/ui/Input";
@@ -16,6 +20,8 @@ import Textarea from "@/components/ui/Textarea";
 import WarningBox from "@/components/ui/WarningBox";
 import CustomerDetailsModal, { CustomerProfileButton } from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
 import { crmRequest } from "@/lib/api/crm";
+import { PanelModalSlot, usePanelModalCache } from "@/components/restaurant-owner/PanelModalProvider";
+import { useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import { supabase } from "@/lib/database/supabaseClient";
 import { formatPhone } from "@/lib/dev/dashboardFormat";
 import type { WhatsAppInboxContact, WhatsAppInboxMessage } from "@/lib/services/whatsappInbox";
@@ -52,7 +58,7 @@ function createInboxPreview(): { list: ListResult; thread: ThreadResult } {
         { name: "Beatriz Alves", text: "Pedido confirmado!", human: false, unread: false },
     ];
     const conversations: WhatsAppInboxContact[] = examples.map((item, index) => ({
-        chat_id: `preview-${index}`, name: item.name, phone: null, human: item.human,
+        chat_id: `preview-${index}`, name: item.name, phone: null, human: item.human, blacklisted: false,
         unread: item.unread, last_at: at(index * 19 + 2), last_message: item.text, has_media: false,
     }));
     const messages: WhatsAppInboxMessage[] = [
@@ -126,7 +132,7 @@ function DisconnectedBanner({ onConnect }: { onConnect: () => void }) {
     );
 }
 
-function InboxConnectors({ connected, onConnect }: { connected: boolean | null; onConnect: () => void }) {
+function InboxConnectors({ connected, onConnect, onBlacklist }: { connected: boolean | null; onConnect: () => void; onBlacklist: () => void }) {
     return (
         <div aria-label="Status dos canais" className="shrink-0 space-y-2 border-t border-[#e2e5e9] panel-border-standard px-4 py-3 text-xs panel-type-xs">
             <button type="button" onClick={onConnect} aria-label="Gerenciar conexão do WhatsApp"
@@ -150,25 +156,28 @@ function InboxConnectors({ connected, onConnect }: { connected: boolean | null; 
                 <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faFacebookMessenger} className="text-[15px]" /></span>Messenger</span>
                 <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
             </div>
+            <TextButton onClick={onBlacklist} className="w-full gap-2 text-left font-normal"
+                leftIcon={<span className="inline-flex size-4 items-center justify-center"><PanelIcon icon={Ban} iconSize={15} /></span>}>
+                Números bloqueados
+            </TextButton>
         </div>
     );
 }
 
-function useInboxCustomerProfile(restaurantId: string) {
+function useInboxCustomerProfile(restaurantId: string, global = false, enabled = true) {
     const [contact, setContact] = useState<WhatsAppInboxContact | null>(null);
-    const [open, setOpen] = useState(false);
+    const [requestedOpen, setOpen] = useState(false);
+    const open = enabled && requestedOpen;
+    useEffect(() => { if (!enabled) setOpen(false); }, [enabled]);
 
     function showProfile(next: WhatsAppInboxContact) {
         setContact(next);
         setOpen(true);
     }
 
-    return {
-        open,
-        showProfile,
-        dialog: contact && <CustomerDetailsModal key={contact.chat_id} selected={{ phone: contact.phone, name: contact.name }}
-            restaurantId={restaurantId} open={open} onClose={() => setOpen(false)} />,
-    };
+    const dialog = contact && <CustomerDetailsModal key={contact.chat_id} selected={{ phone: contact.phone, name: contact.name, chatId: contact.chat_id }}
+        restaurantId={restaurantId} open={open} onClose={() => setOpen(false)} />;
+    return { open, showProfile, dialog: global && dialog ? <PanelModalSlot kind="customer" open={open}>{dialog}</PanelModalSlot> : dialog };
 }
 
 function InboxEmpty({ list = false, filtered = false }: { list?: boolean; filtered?: boolean }) {
@@ -207,7 +216,7 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
     const textarea = useRef<HTMLTextAreaElement>(null);
 
     async function submit(action: "send" | "takeover" | "resume") {
-        if (!restaurantId || sending.current || !connected) return;
+        if (!restaurantId || sending.current || !connected || (action === "resume" && contact.blacklisted)) return;
         const payload = { action, chatId: contact.chat_id };
         if (action === "send") {
             const text = body.trim();
@@ -335,15 +344,18 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
                                     if (!event.repeat && body.length <= limit) void submit("send");
                                 }
                             }} />
-                        {connected && <button type="button" aria-label="Devolver ao robô" title="Devolver ao robô"
-                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--panel-muted)] transition-colors enabled:hover:bg-gray-100 enabled:hover:text-[var(--panel-text)] disabled:cursor-not-allowed disabled:opacity-40"
-                            disabled={disabled || busy} onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={19} /></button>}
-                        <button type="button" aria-label="Anexar arquivo" title="Anexar arquivo"
+                        <Tooltip text="Este número está bloqueado." disabled={!contact.blacklisted}
+                            parentClassName={`!inline-flex shrink-0 ${contact.blacklisted ? "cursor-not-allowed" : ""}`} tooltipClassName="!z-[100]">
+                            <TextButton unstyled iconOnly type="button" aria-label="Devolver ao robô" title={contact.blacklisted ? undefined : "Devolver ao robô"}
+                                className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--panel-muted)] transition-colors enabled:hover:bg-gray-100 enabled:hover:text-[var(--panel-text)] disabled:cursor-not-allowed disabled:opacity-40 ${contact.blacklisted ? "pointer-events-none" : ""}`}
+                                disabled={disabled || busy || contact.blacklisted} onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={19} /></TextButton>
+                        </Tooltip>
+                        <TextButton unstyled iconOnly type="button" aria-label="Anexar arquivo" title="Anexar arquivo"
                             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
-                            disabled={disabled} onClick={() => fileInput.current?.click()}><PanelIcon icon={Paperclip} iconSize={19} /></button>
-                        <button type="button" aria-label="Emojis" title="Emojis"
+                            disabled={disabled} onClick={() => fileInput.current?.click()}><PanelIcon icon={Paperclip} iconSize={19} /></TextButton>
+                        <TextButton unstyled iconOnly type="button" aria-label="Emojis" title="Emojis"
                             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
-                            aria-expanded={emojiOpen && connected} disabled={disabled} onClick={() => setEmojiOpen(!emojiOpen)}><PanelIcon icon={Smile} iconSize={19} /></button>
+                            aria-expanded={emojiOpen && connected} disabled={disabled} onClick={() => setEmojiOpen(!emojiOpen)}><PanelIcon icon={Smile} iconSize={19} /></TextButton>
                         <Button type="submit" iconOnly aria-label="Enviar mensagem" title="Enviar mensagem"
                             leftIcon={<PanelIcon icon={Send} />} disabled={disabled || (!body.trim() && !attachment) || body.length > limit} />
                     </div>
@@ -455,45 +467,83 @@ function InboxMessageMedia({ restaurantId, message, preview, onReady }: {
     );
 }
 
-function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOpenProfile, onConnect, modal, preview }: {
+type ConversationSelection = { chatId: string } | { orderId: string } | { phone: string };
+
+function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOpenProfile, onConnect, modal, preview, active = true }: {
     restaurantId: string;
-    selection: { chatId: string } | { orderId: string };
+    selection: ConversationSelection;
     revision: number;
     onChange: () => void;
     onBack?: () => void;
     onConnect?: () => void;
-    onOpenProfile: (contact: WhatsAppInboxContact) => void;
+    onOpenProfile?: (contact: WhatsAppInboxContact) => void;
     modal?: boolean;
     preview?: ThreadResult;
+    active?: boolean;
 }) {
     const formId = useId();
     const [composerBusy, setComposerBusy] = useState(false);
-    const [result, setResult] = useState<ThreadResult | null>(preview ?? null);
-    const [older, setOlder] = useState<WhatsAppInboxMessage[]>([]);
+    const [blockOpen, setBlockOpen] = useState(false);
+    const [blockBusy, setBlockBusy] = useState(false);
+    const [blockError, setBlockError] = useState("");
+    const plus = useRestaurantPlus(restaurantId);
+    const cache = usePanelModalCache(preview ? null : restaurantId);
+    const selectionKey = JSON.stringify(selection);
+    type CachedThread = { result: ThreadResult; older: WhatsAppInboxMessage[]; olderRemaining: boolean | null };
+    const cutoff = () => Date.now() - 60 * 86400000;
+    const readCached = () => {
+        const value = plus === true && !preview ? cache?.read<CachedThread>("thread", selectionKey) : null;
+        if (!value) return null;
+        const keep = (message: WhatsAppInboxMessage) => Date.parse(message.created_at) > cutoff();
+        return { ...value, result: { ...value.result, messages: value.result.messages.filter(keep) }, older: value.older.filter(keep) };
+    };
+    const cached = readCached();
+    const [result, setResult] = useState<ThreadResult | null>(preview ?? cached?.result ?? null);
+    const resultRef = useRef(result);
+    resultRef.current = result;
+    const [older, setOlder] = useState<WhatsAppInboxMessage[]>(cached?.older ?? []);
+    const [verified, setVerified] = useState(Boolean(preview));
     const [localMessages, setLocalMessages] = useState<LocalInboxMessage[]>([]);
-    const [olderRemaining, setOlderRemaining] = useState<boolean | null>(null);
+    const [olderRemaining, setOlderRemaining] = useState<boolean | null>(cached?.olderRemaining ?? null);
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [error, setError] = useState("");
     const scroller = useRef<HTMLDivElement>(null);
     const prependHeight = useRef<number | null>(null);
     const followBottom = useRef(true);
     const readThrough = useRef<string | null>(null);
-    const chatId = "chatId" in selection ? selection.chatId : "";
+    const chatId = "chatId" in selection ? selection.chatId : "phone" in selection && verified ? result?.conversation?.chat_id ?? "" : "";
     const orderId = "orderId" in selection ? selection.orderId : "";
+    const phone = "phone" in selection ? selection.phone : "";
 
     const path = useCallback((before?: string) => {
-        const params = new URLSearchParams(chatId ? { chatId } : { orderId });
+        const params = new URLSearchParams(chatId ? { chatId } : orderId ? { orderId } : { phone });
         if (before) params.set("before", before);
         return `${ENDPOINT}?${params}`;
-    }, [chatId, orderId]);
+    }, [chatId, orderId, phone]);
+
+    useLayoutEffect(() => {
+        if (preview || !active) return;
+        const cached = readCached();
+        setResult(cached?.result ?? null);
+        setOlder(cached?.older ?? []);
+        setOlderRemaining(cached?.olderRemaining ?? null);
+        setVerified(false);
+    }, [active, cache, selectionKey, plus, preview]);
 
     useEffect(() => {
-        if (preview) return;
+        if (preview || !active) return;
+        if (plus === false) { setResult(null); setOlder([]); setVerified(false); cache?.clear("thread"); return; }
         const controller = new AbortController();
         void crmRequest(path(), restaurantId, { signal: controller.signal })
             .then((value: ThreadResult) => {
                 if (!controller.signal.aborted) {
                     setError("");
+                    if (resultRef.current?.conversation?.chat_id && resultRef.current.conversation.chat_id !== value.conversation?.chat_id) {
+                        setOlder([]);
+                        setOlderRemaining(null);
+                        setLocalMessages([]);
+                    }
+                    setVerified(true);
                     const persisted = new Map(value.messages.filter(message => message.request_id).map(message => [message.request_id, message.id]));
                     setLocalMessages(current => {
                         let lastConfirmed = "0";
@@ -507,27 +557,47 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                         });
                     });
                     setResult(current => {
-                        if (!current?.messages.length) return value;
+                        if (!current?.messages.length || current.conversation?.chat_id !== value.conversation?.chat_id) return value;
                         const first = value.messages[0];
-                        const upcoming = first ? current.messages.filter(message => BigInt(message.id) < BigInt(first.id)) : current.messages;
+                        const upcoming = first ? current.messages.filter(message => BigInt(message.id) < BigInt(first.id) && Date.parse(message.created_at) > Date.now() - 60 * 86400000) : current.messages;
                         return { ...value, messages: [...upcoming, ...value.messages], hasOlder: upcoming.length ? current.hasOlder : value.hasOlder };
                     });
                 }
             })
-            .catch(caught => { if (!controller.signal.aborted) setError(caught.message); });
+            .catch(caught => { if (!controller.signal.aborted) { setVerified(false); setResult(null); setOlder([]); cache?.clear("thread"); setError(caught.message); } });
         return () => controller.abort();
-    }, [path, restaurantId, revision, preview]);
+    }, [path, restaurantId, revision, preview, active, plus, cache]);
 
-    const contact = result?.conversation;
+    useEffect(() => {
+        if (!active || !verified || preview || plus !== true || !result?.conversation || !cache) return;
+        const value = { result, older: older.filter(message => Date.parse(message.created_at) > Date.now() - 60 * 86400000), olderRemaining };
+        cache.write("thread", selectionKey, value);
+        cache.write("thread", JSON.stringify({ chatId: result.conversation.chat_id }), value);
+    }, [active, verified, preview, plus, result, older, olderRemaining, cache, selectionKey]);
+    useEffect(() => { if (!active) setVerified(false); }, [active]);
+
+    const contact = plus === false && !preview ? null : result?.conversation;
+    async function toggleBlacklist() {
+        if (!contact || blockBusy || preview || !verified || !active) return;
+        setBlockBusy(true);
+        setBlockError("");
+        try {
+            await crmRequest(ENDPOINT, restaurantId, { method: "POST", body: JSON.stringify({ action: contact.blacklisted ? "remove_blacklist" : "add_blacklist", chatId: contact.chat_id }) });
+            setBlockOpen(false);
+            onChange();
+        } catch (caught) {
+            setBlockError(caught instanceof Error ? caught.message : "Não foi possível concluir a ação.");
+        } finally { setBlockBusy(false); }
+    }
     const newest = result?.messages.at(-1)?.id;
     useEffect(() => {
-        if (preview || !newest || !contact?.unread || readThrough.current === newest || document.visibilityState !== "visible") return;
+        if (preview || !active || !verified || !newest || !contact?.unread || readThrough.current === newest || document.visibilityState !== "visible") return;
         readThrough.current = newest;
         void crmRequest(ENDPOINT, restaurantId, {
             method: "POST",
             body: JSON.stringify({ action: "read", chatId: contact.chat_id, through: newest }),
         }).then(onChange).catch(() => { readThrough.current = null; });
-    }, [newest, contact?.chat_id, contact?.unread, restaurantId, revision, onChange, preview]);
+    }, [newest, contact?.chat_id, contact?.unread, restaurantId, revision, onChange, preview, active, verified]);
 
     const thread = result?.messages;
     useLayoutEffect(() => {
@@ -562,7 +632,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     };
 
     async function loadOlder() {
-        if (preview || !first || loadingOlder) return;
+        if (preview || !active || !verified || !first || loadingOlder) return;
         setLoadingOlder(true);
         try {
             const previous: ThreadResult = await crmRequest(path(first), restaurantId);
@@ -577,9 +647,11 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
         }
     }
 
-    if (!contact) return (
+    if (!result || !contact) return (
         <div className="flex h-full flex-col px-4 py-4">
-            {onBack && <Button variant="secondary" onClick={onBack} className="self-start lg:hidden" leftIcon={<PanelIcon icon={ArrowLeft} />}>Conversas</Button>}
+            {onBack && (modal
+                ? <Button variant="secondary" iconOnly aria-label="Voltar ao perfil" className="self-start" leftIcon={<PanelIcon icon={ArrowLeft} />} onClick={onBack} />
+                : <Button variant="secondary" onClick={onBack} className="self-start lg:hidden" leftIcon={<PanelIcon icon={ArrowLeft} />}>Conversas</Button>)}
             {!result && !error ? <div className="mt-5"><ListLoader lines={3} /></div> : (
                 <p className="my-auto text-center text-sm text-gray-600 panel-text-secondary" role={error ? "alert" : undefined}>{error || "Conversa não encontrada."}</p>
             )}
@@ -589,27 +661,34 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     return (
         <section aria-label="Histórico da conversa" className="flex h-full min-w-0 flex-col">
             <header className={`flex shrink-0 items-center gap-2 border-b sm:gap-2.5 border-[#e2e5e9] bg-white panel-border-standard px-3 sm:px-4 max-[360px]:gap-1 max-[360px]:px-2 ${modal ? "h-[68px] !pr-14" : "h-[72px]"}`}>
-                {onBack && <Button variant="secondary" iconOnly aria-label="Voltar às conversas" className="lg:hidden"
+                {onBack && <Button variant="secondary" iconOnly aria-label={modal ? "Voltar ao perfil" : "Voltar às conversas"} className={modal ? "shrink-0" : "lg:hidden"}
                     leftIcon={<PanelIcon icon={ArrowLeft} />} onClick={onBack} />}
                 <span className="hidden shrink-0 sm:inline-flex"><InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} /></span>
                 <div className="min-w-0 flex-1">
-                    <h2 className="truncate !pr-0 !text-sm !leading-5 font-semibold text-gray-900 panel-text-primary sm:!text-base">{contactName(contact)}</h2>
+                    <h2 className="truncate !pr-0 !text-sm !leading-5 font-semibold text-gray-900 panel-text-primary sm:!text-base">
+                        {onOpenProfile && !preview ? <button type="button" className="block max-w-full cursor-pointer truncate text-left hover:brightness-75 focus-visible:outline-2 focus-visible:outline-brand" onClick={() => onOpenProfile(contact)}>{contactName(contact)}</button> : contactName(contact)}
+                    </h2>
                     <p className="flex min-w-0 items-center gap-1.5 text-xs text-gray-600 panel-text-secondary"><PanelIcon icon={WhatsApp} iconSize={14} className="shrink-0 text-green-600" /><span className="truncate">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</span></p>
                 </div>
-                <div className={`hidden shrink-0 items-center md:flex ${contact.human && result.connected ? "" : "invisible"}`}>
-                    <button type="submit" form={formId} name="action" value="resume"
-                        disabled={composerBusy || !contact.human || !result.connected}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium leading-4 text-[var(--panel-muted)] transition-colors enabled:hover:text-[var(--panel-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40">
-                        <PanelIcon icon={Bot} iconSize={14} className="shrink-0" /><span className="relative top-px">Devolver ao robô</span>
-                    </button>
+                <div className={`hidden shrink-0 items-center md:flex ${contact.human && !contact.blacklisted && result.connected ? "" : "invisible"}`}>
+                    <TextButton type="submit" form={formId} name="action" value="resume" className="text-xs font-medium leading-4"
+                        disabled={!verified || composerBusy || !contact.human || contact.blacklisted || !result.connected}
+                        leftIcon={<PanelIcon icon={Bot} iconSize={14} />}>
+                        <span className="relative top-px">Devolver ao robô</span>
+                    </TextButton>
                 </div>
-                <span className="inline-grid shrink-0 self-center" aria-live="polite">
+                {contact.blacklisted ? <Badge variant="danger" icon={Ban}>Bloqueado</Badge> : <span className="inline-grid shrink-0 self-center" aria-live="polite">
                     <Badge variant="success" icon={MessageCircle} aria-hidden={!contact.human}
                         className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-100" : "opacity-0"}`}>Humano</Badge>
                     <Badge variant="neutral" icon={Bot} aria-hidden={contact.human}
                         className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-0" : "opacity-100"}`}>Robô</Badge>
-                </span>
-                <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => onOpenProfile(contact)} />
+                </span>}
+                <TextButton type="button" iconOnly aria-label={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
+                    title={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
+                    className={contact.blacklisted ? "!text-red-600 hover:!text-red-700" : ""}
+                    leftIcon={<PanelIcon icon={Ban} iconSize={16} />} disabled={Boolean(preview) || !verified || blockBusy}
+                    onClick={() => { setBlockError(""); setBlockOpen(true); }} />
+                {onOpenProfile && <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => onOpenProfile(contact)} />}
             </header>
             {!modal && !result.connected && onConnect && <div className="shrink-0 px-3 pt-3 lg:hidden"><DisconnectedBanner onConnect={onConnect} /></div>}
             {error && <p role="alert" className="px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -655,31 +734,52 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                 })}
             </div>
             <ThreadComposer key={contact.chat_id} restaurantId={restaurantId}
-                contact={contact} connected={result.connected} onChange={onChange} formId={formId} busy={composerBusy} setBusy={setComposerBusy}
+                contact={contact} connected={result.connected && verified} onChange={onChange} formId={formId} busy={composerBusy} setBusy={setComposerBusy}
                 onOptimistic={message => { followBottom.current = true; setLocalMessages(current => [...current, { ...message, afterId: newest ?? null }]); }}
                 onSendStatus={(requestId, status) => setLocalMessages(current => current.map(message =>
                     message.request_id === requestId ? { ...message, send_status: status } : message))} />
+            <ConfirmModal open={blockOpen} onClose={() => { if (!blockBusy) setBlockOpen(false); }}
+                title={contact.blacklisted ? "Desbloquear número?" : "Bloquear número?"}
+                icon={Ban} variant={contact.blacklisted ? "neutral" : "danger"}
+                confirmLabel={contact.blacklisted ? "Desbloquear" : "Bloquear"} isLoading={blockBusy}
+                description={contact.blacklisted ? "O robô poderá voltar a interagir com este número." : "O robô não interagirá mais com este número. Você ainda poderá receber e enviar mensagens manualmente."}
+                content={blockError ? <p role="alert" className="text-sm text-red-700">{blockError}</p> : undefined}
+                onConfirm={() => void toggleBlacklist()} />
         </section>
+    );
+}
+
+function ConversationModal({ restaurantId, selection, open, onClose, allowProfile = false }: {
+    restaurantId: string; selection: ConversationSelection; open: boolean; onClose: () => void; allowProfile?: boolean;
+}) {
+    const { revision, refresh } = useInboxRefresh(open ? restaurantId : "");
+    const profile = useInboxCustomerProfile(restaurantId, false, open);
+    return (
+        <>
+            <HybridModal open={open} onClose={() => { if (!profile.open) onClose(); }} height={0.85} handle={false} dragRegionHeight={12} xPadding={false}
+                className="max-md:[&>[data-ui=modal-close]]:!top-3.5" contentClassName="h-full !p-0 overflow-hidden">
+                <div className="h-full min-h-0">
+                    <InboxThread key={JSON.stringify(selection)} restaurantId={restaurantId} selection={selection} revision={revision}
+                        onChange={refresh} onOpenProfile={allowProfile ? profile.showProfile : undefined} active={open && !profile.open} modal />
+                </div>
+            </HybridModal>
+            {profile.dialog}
+        </>
     );
 }
 
 export function OrderWhatsAppConversationModal({ restaurantId, orderId, open, onClose }: {
     restaurantId: string; orderId: string; open: boolean; onClose: () => void;
 }) {
+    return <ConversationModal restaurantId={restaurantId} selection={{ orderId }} open={open} onClose={onClose} allowProfile />;
+}
+
+export function CustomerWhatsAppConversation({ restaurantId, selection, onBack }: {
+    restaurantId: string; selection: { chatId: string } | { phone: string }; onBack: () => void;
+}) {
     const { revision, refresh } = useInboxRefresh(restaurantId);
-    const profile = useInboxCustomerProfile(restaurantId);
-    return (
-        <>
-            <HybridModal open={open} onClose={() => { if (!profile.open) onClose(); }} height={0.85} handle={false} dragRegionHeight={12} xPadding={false}
-                className="max-md:[&>[data-ui=modal-close]]:!top-3.5" contentClassName="h-full !p-0 overflow-hidden">
-                <div className="h-full min-h-0">
-                    <InboxThread key={orderId} restaurantId={restaurantId} selection={{ orderId }} revision={revision}
-                        onChange={refresh} onOpenProfile={profile.showProfile} modal />
-                </div>
-            </HybridModal>
-            {profile.dialog}
-        </>
-    );
+    return <InboxThread key={JSON.stringify(selection)} restaurantId={restaurantId} selection={selection}
+        revision={revision} onChange={refresh} onBack={onBack} modal />;
 }
 
 export default function WhatsAppInbox({ restaurantId, preview = false }: { restaurantId: string; preview?: boolean }) {
@@ -688,12 +788,13 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
     const [list, setList] = useState<ListResult | null>(sample?.list ?? null);
     const [connected, setConnected] = useState<boolean | null>(sample ? true : null);
     const [connectionOpen, setConnectionOpen] = useState(false);
+    const [blacklistOpen, setBlacklistOpen] = useState(false);
     const openConnection = () => { if (!preview) setConnectionOpen(true); };
     const [search, setSearch] = useState("");
     const [term, setTerm] = useState("");
     const [unread, setUnread] = useState(false);
     const [selected, setSelected] = useState<string | null>(sample?.thread.conversation?.chat_id ?? null);
-    const profile = useInboxCustomerProfile(restaurantId);
+    const profile = useInboxCustomerProfile(restaurantId, true);
     const [error, setError] = useState("");
     const [page, setPage] = useState(0);
     const filter = useRef("");
@@ -796,7 +897,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                         )}
                     </div>
                     {connected === false && <div className="shrink-0 px-3 pb-3"><DisconnectedBanner onConnect={openConnection} /></div>}
-                    <InboxConnectors connected={connected} onConnect={openConnection} />
+                    <InboxConnectors connected={connected} onConnect={openConnection} onBlacklist={() => { if (!preview) setBlacklistOpen(true); }} />
                 </aside>
                 <div className={`h-full min-h-0 min-w-0 bg-[var(--panel-surface)] lg:block ${selected && !preview ? "block" : "hidden"}`}>
                     {selected ? <InboxThread key={selected} restaurantId={restaurantId} selection={{ chatId: selected }}
@@ -804,6 +905,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                 </div>
             </div>
             {profile.dialog}
+            {!preview && <WhatsAppBlacklistDialog restaurantId={restaurantId} open={blacklistOpen} onClose={() => setBlacklistOpen(false)} onChange={refresh} />}
             {!preview && <WhatsAppConnectionModal restaurantId={restaurantId} open={connectionOpen}
                 onClose={() => { setConnectionOpen(false); refresh(); }} onConnected={refresh} />}
         </section>

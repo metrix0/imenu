@@ -466,18 +466,7 @@ async function panelOrders(browser) {
             await page.waitForSelector(".panel-create-order");
             // Locator re-resolves the button if React replaces it while loading.
             await page.locator('button[aria-label="Adicionar uma unidade de Hambúrguer E2E"]').click();
-            await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.textContent.includes("Configurar item"));
-            const addItem = await page.waitForFunction(() =>
-                [...document.querySelectorAll('[role="dialog"] button')]
-                    .find(button => button.textContent.trim().startsWith("Adicionar") &&
-                        !button.textContent.includes("Pedido") && !button.disabled && button.offsetWidth > 0) || false);
-            try {
-                const element = addItem.asElement();
-                assert.ok(element, "Item configurator must have an add button");
-                await element.click();
-            } finally {
-                await addItem.dispose();
-            }
+            // The fixture has no complements: adding it must bypass the configurator.
             await page.waitForFunction(() => {
                 const panel = document.querySelector('[role="dialog"] .panel-create-order');
                 const create = [...(panel?.querySelectorAll("button") || [])]
@@ -674,6 +663,16 @@ async function landingPlanSpacing(browser) {
     } finally {await context.close();}
 }
 
+// Limit concurrent browser work to two isolated contexts. Wait for both lanes
+// before teardown or any mutation of the shared restaurant fixture.
+async function runParallel(...lanes) {
+    const results = await Promise.allSettled(lanes.map(async lane => {
+        for (const task of lane) await task();
+    }));
+    const failures = results.filter(result => result.status === "rejected");
+    if (failures.length) throw new AggregateError(failures.map(result => result.reason), "Browser E2E failed");
+}
+
 async function run() {
     const mock = server();
     await new Promise((resolve, reject) => mock.once("error", reject)
@@ -691,19 +690,36 @@ async function run() {
             headless: true, executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
             args: ["--no-sandbox", "--disable-dev-shm-usage"]
         });
-        await landingPlanSpacing(browser);
-        await signup(browser);
-        await cachedPanelSession(browser);
-        await flow(browser, "dinheiro");
-        await flow(browser, "pix");
-        await flow(browser, "credito-entrega");
-        await flow(browser, "debito-entrega", "only", 390);
+        await runParallel(
+            [
+                () => landingPlanSpacing(browser),
+                () => cachedPanelSession(browser),
+                () => flow(browser, "dinheiro"),
+                () => panelOrders(browser),
+            ],
+            [
+                () => signup(browser),
+                () => flow(browser, "pix"),
+                () => flow(browser, "credito-entrega"),
+                () => flow(browser, "debito-entrega", "only", 390),
+                () => crmPanels(browser),
+            ],
+        );
         const restaurant = data.restaurants[0];
         const originalRestaurant = { ...restaurant };
         try {
             restaurant.delivery_disabled = false;
-            await flow(browser, "dinheiro", "automatic");
-            await flow(browser, "dinheiro", "automatic", 390);
+            // These cases share a fixture state and are safe to run together.
+            // Preserve serial screenshot writes when exporting the same names.
+            if (screenshotDir) {
+                await flow(browser, "dinheiro", "automatic");
+                await flow(browser, "dinheiro", "automatic", 390);
+            } else {
+                await runParallel(
+                    [() => flow(browser, "dinheiro", "automatic")],
+                    [() => flow(browser, "dinheiro", "automatic", 390)],
+                );
+            }
             Object.assign(restaurant, {
                 address: { street: "Rua E2E", city: "Rio Claro", state: "SP" },
                 latitude: -22.41, longitude: -47.56,
@@ -713,8 +729,6 @@ async function run() {
         } finally {
             Object.assign(restaurant, originalRestaurant);
         }
-        await panelOrders(browser);
-        await crmPanels(browser);
     } catch (error) {
         console.error(lastLogs);
         throw error;

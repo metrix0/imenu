@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import MenuPage from "@/app/[slug]/page";
 import { getPublicMenuRestaurant } from "@/app/[slug]/restaurant-data";
+import { PUBLIC_DEMO_RESTAURANT } from "@/lib/services/whatsappPublicDemo";
 
 export async function generateMetadata({
     params,
@@ -22,13 +23,18 @@ export default async function VitrinePage({
     searchParams,
 }: {
     params: Promise<{ slug: string }>;
-    searchParams: Promise<{ p?: string }>;
+    searchParams: Promise<{ p?: string; exemplo?: string; embutido?: string }>;
 }) {
     const [{ slug }, query] = await Promise.all([params, searchParams]);
+    const example = query.exemplo === "1";
+    const embeddedExample = example && query.embutido === "1" && slug === PUBLIC_DEMO_RESTAURANT.slug;
     return (
-        <MenuPage
-            params={Promise.resolve({ slug })}
-            searchParams={Promise.resolve({ p: query.p, origem: "vitrine" })}
-        />
+        <>
+            {embeddedExample && <style>{"html { scrollbar-gutter: stable; }"}</style>}
+            <MenuPage
+                params={Promise.resolve({ slug })}
+                searchParams={Promise.resolve({ p: query.p, origem: example ? "exemplo" : "vitrine" })}
+            />
+        </>
     );
 }

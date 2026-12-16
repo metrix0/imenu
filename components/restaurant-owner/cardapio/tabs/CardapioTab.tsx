@@ -1,7 +1,7 @@
 "use client";
 
 import ScrollLoading, { countGroupedItems, visibleGroups } from "@/components/ui/ScrollLoading";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
@@ -15,6 +15,29 @@ import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow
 import { planItemMove, type ItemOrderChange, type ItemDropTarget } from "@/lib/menu/itemOrder";
 import type { Category } from "@/lib/types/types";
 import { Sparkles as LucideSparkles, Layers as LucideLayers, Plus as LucidePlus, GripVertical as LucideGripVertical, Search as LucideSearch, ScanLine as LucideScanLine, FileText as LucideFileText, Image as LucideImage } from "lucide-react";
+
+const COLLAPSE_TTL = 6 * 60 * 60 * 1000;
+const PREVIOUS_COLLAPSE_TTL = 4 * 60 * 60 * 1000;
+const LEGACY_COLLAPSE_TTL = 24 * 60 * 60 * 1000;
+type CollapseState = { restaurantId: string; ids: string[]; expiresAt: number };
+
+function readCollapseState(restaurantId: string): CollapseState {
+    const empty = { restaurantId, ids: [], expiresAt: 0 };
+    try {
+        const stored = JSON.parse(localStorage.getItem(`imenu:menu-collapsed:${restaurantId}`) ?? "null");
+        if (Array.isArray(stored)) {
+            return { restaurantId, ids: stored.filter((id): id is string => typeof id === "string"), expiresAt: Date.now() + COLLAPSE_TTL };
+        }
+        if (Array.isArray(stored?.ids) && typeof stored.expiresAt === "number") {
+            const savedTtl = stored.ttl === COLLAPSE_TTL || stored.ttl === PREVIOUS_COLLAPSE_TTL ? stored.ttl : LEGACY_COLLAPSE_TTL;
+            const expiresAt = stored.expiresAt - savedTtl + COLLAPSE_TTL;
+            if (expiresAt > Date.now()) {
+                return { restaurantId, ids: stored.ids.filter((id: unknown): id is string => typeof id === "string"), expiresAt };
+            }
+        }
+    } catch { /* Collapse remains usable without storage. */ }
+    return empty;
+}
 
 interface CardapioTabProps {
     categories: Category[];
@@ -81,6 +104,21 @@ export default function CardapioTab({
     }, [positionAIMenu]);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedCategoryId, setSelectedCategoryId] = useState("");
+    const [collapsedCategories, setCollapsedCategories] = useState(() => readCollapseState(restaurantId));
+    const [filteredCollapse, setFilteredCollapse] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
+    const collapseStorageKey = `imenu:menu-collapsed:${restaurantId}`;
+    useLayoutEffect(() => {
+        const state = readCollapseState(restaurantId);
+        setCollapsedCategories(state);
+        try {
+            const stored = JSON.parse(localStorage.getItem(collapseStorageKey) ?? "null");
+            if (stored && !state.expiresAt) {
+                localStorage.removeItem(collapseStorageKey);
+            } else if (state.expiresAt && stored?.ttl !== COLLAPSE_TTL) {
+                localStorage.setItem(collapseStorageKey, JSON.stringify({ ids: state.ids, expiresAt: state.expiresAt, ttl: COLLAPSE_TTL }));
+            }
+        } catch { /* optional persistence */ }
+    }, [restaurantId, collapseStorageKey]);
     const [localCategories, setLocalCategories] = useState<Category[]>(categories);
     const [draggedCatId, setDraggedCatId] = useState<string | null>(null);
     const [mobileDragPreview, setMobileDragPreview] = useState<{
@@ -532,19 +570,29 @@ export default function CardapioTab({
 
     const normalizeSearch = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const normalizedSearch = normalizeSearch(searchTerm.trim());
-    const matchingItems = (category: Category) => items.filter(item => item.category_id === category.id && (
-        normalizeSearch(category.name).includes(normalizedSearch) ||
-        normalizeSearch(`${item.name} ${item.description || ""}`).includes(normalizedSearch)
-    )).sort((first, second) => (first.position ?? 0) - (second.position ?? 0));
-    const displayCategories = localCategories.filter((category) => {
-        const matchesSearch = normalizeSearch(category.name).includes(normalizedSearch) || matchingItems(category).length > 0;
-        const matchesSelect = selectedCategoryId
-            ? category.id === selectedCategoryId
-            : true;
-        return matchesSearch && matchesSelect;
-    });
-
-    const groupedCategories = displayCategories.map(category => ({ category, items: matchingItems(category) }));
+    const groupedCategories = useMemo(() => localCategories.flatMap(category => {
+        if (selectedCategoryId && category.id !== selectedCategoryId) return [];
+        const categoryMatches = normalizeSearch(category.name).includes(normalizedSearch);
+        const matchingItems = items.filter(item => item.category_id === category.id && (
+            categoryMatches || normalizeSearch(`${item.name} ${item.description || ""}`).includes(normalizedSearch)
+        )).sort((first, second) => (first.position ?? 0) - (second.position ?? 0));
+        return categoryMatches || matchingItems.length > 0 ? [{ category, items: matchingItems }] : [];
+    }), [localCategories, items, normalizedSearch, selectedCategoryId]);
+    const filterKey = JSON.stringify([restaurantId, normalizedSearch, selectedCategoryId]);
+    const filteringCollapse = !!normalizedSearch || !!selectedCategoryId;
+    const collapsedIds = filteringCollapse
+        ? (filteredCollapse.key === filterKey ? filteredCollapse.ids : [])
+        : (collapsedCategories.restaurantId === restaurantId ? collapsedCategories.ids : []);
+    const setCategoryExpanded = (id: string, expanded: boolean) => {
+        const ids = expanded ? collapsedIds.filter(current => current !== id) : [...new Set([...collapsedIds, id])];
+        if (filteringCollapse) {
+            setFilteredCollapse({ key: filterKey, ids });
+        } else {
+            const expiresAt = Date.now() + COLLAPSE_TTL;
+            setCollapsedCategories({ restaurantId, ids, expiresAt });
+            try { localStorage.setItem(collapseStorageKey, JSON.stringify({ ids, expiresAt, ttl: COLLAPSE_TTL })); } catch { /* optional persistence */ }
+        }
+    };
 
     const openAssistant = (draft: string) => {
         aiMenuRef.current?.hidePopover();
@@ -773,6 +821,8 @@ export default function CardapioTab({
                             category={category}
                             items={items}
                             visibleCount={count}
+                            expanded={!collapsedIds.includes(category.id)}
+                            onExpandedChange={expanded => setCategoryExpanded(category.id, expanded)}
                             restaurantId={restaurantId}
                             onRefresh={onRefresh}
                             onItemUpdated={onItemUpdated}
@@ -813,7 +863,7 @@ export default function CardapioTab({
                     </div>
                 ))}</ScrollLoading>
 
-                {displayCategories.length === 0 && (
+                {groupedCategories.length === 0 && (
                     <p className="py-10 text-center text-gray-500 panel-text-secondary">
                         Nenhum item ou categoria encontrado.
                     </p>
