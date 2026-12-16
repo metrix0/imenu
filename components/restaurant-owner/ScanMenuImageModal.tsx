@@ -1147,7 +1147,7 @@ function ScanModal({
                                                 const edit = itemEdits[index];
                                                 const current = editedItem(item);
                                                 const [nameLead, nameTail] = splitReviewText(current.name || "Sem nome");
-                                                const [descriptionLead, descriptionTail] = splitReviewText(current.description || "");
+                                                const [descriptionLead, descriptionTail] = splitReviewText(current.description?.trim() || "Sem descrição");
                                                 const editingName = editingField?.index === index && editingField.field === "name";
                                                 const editingDescription = editingField?.index === index && editingField.field === "description";
                                                 const ignored = action === "skip";
@@ -1187,7 +1187,7 @@ function ScanModal({
                                                                     </div>
                                                                 ) : (
                                                                     <div className="panel-text-secondary break-words">
-                                                                        {descriptionLead}<span className="inline-block whitespace-nowrap">{descriptionTail}<TextButton iconOnly className={`!size-6 align-middle ${current.description ? "ml-1" : ""}`} aria-label={`Editar descrição de ${item.name}`} title="Editar descrição" disabled={isSaving} onClick={() => setEditingField({ index, field: "description" })} leftIcon={<PanelIcon icon={LucidePencil} />} /></span>
+                                                                        {descriptionLead}<span className="inline-block whitespace-nowrap">{descriptionTail}<TextButton iconOnly className="!size-6 ml-1 align-middle" aria-label={`Editar descrição de ${item.name}`} title="Editar descrição" disabled={isSaving} onClick={() => setEditingField({ index, field: "description" })} leftIcon={<PanelIcon icon={LucidePencil} />} /></span>
                                                                     </div>
                                                                 )}
                                                                 {item.is_pizza_flavor && (
