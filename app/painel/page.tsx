@@ -369,20 +369,20 @@ export default function PainelPedidosAtivosPage() {
             {filterOptions.map(({ value, name, label, badge, count }) => {
                 const selected = orderFilters.includes(value);
                 return (
-                    <Button
+                    <TextButton
                         key={value}
-                        type="button"
-                        variant="secondary"
+                        unstyled
                         aria-label={label}
                         aria-pressed={selected}
                         disabled={mobile && Boolean(search.trim())}
                         onClick={() => toggleOrderFilter(value)}
-                        className={`!rounded-[8px] !px-2.5 !py-1 whitespace-nowrap gap-1.5 ${mobile ? "!min-h-10" : "!min-h-8 !h-8"} ${selected ? "!border-[#e8b49e] !bg-[#fff1ea] !text-[#c43700]" : "text-[var(--panel-muted)]"}`}
+                        className={`group inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45 ${mobile ? "min-h-10" : "min-h-[26px]"}`}
                     >
-                        {name}
-                        <Badge variant={badge} className="!min-w-5 !h-[18px] !px-1.5 justify-center tabular-nums">{count}</Badge>
-                        {selected && <PanelIcon icon={LucideX} iconSize={12} className="shrink-0" />}
-                    </Button>
+                        <Badge variant={badge} className={`h-[26px] !px-2.5 [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-shadow ${selected ? "!ring-2 !ring-current" : "group-enabled:group-hover:!ring-current"}`}>
+                            {name} · {count}
+                            {selected && <PanelIcon icon={LucideX} iconSize={12} className="shrink-0" />}
+                        </Badge>
+                    </TextButton>
                 );
             })}
         </>
