@@ -81,6 +81,17 @@ export default function CardapioTab({
     }, [positionAIMenu]);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedCategoryId, setSelectedCategoryId] = useState("");
+    const [collapsedCategories, setCollapsedCategories] = useState<{ restaurantId: string; ids: string[] }>({ restaurantId: "", ids: [] });
+    const [filteredCollapse, setFilteredCollapse] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
+    const collapseStorageKey = `imenu:menu-collapsed:${restaurantId}`;
+    useEffect(() => {
+        let ids: string[] = [];
+        try {
+            const stored: unknown = JSON.parse(localStorage.getItem(collapseStorageKey) ?? "[]");
+            if (Array.isArray(stored)) ids = stored.filter((id): id is string => typeof id === "string");
+        } catch { /* Collapse remains usable without storage. */ }
+        setCollapsedCategories({ restaurantId, ids });
+    }, [restaurantId, collapseStorageKey]);
     const [localCategories, setLocalCategories] = useState<Category[]>(categories);
     const [draggedCatId, setDraggedCatId] = useState<string | null>(null);
     const [mobileDragPreview, setMobileDragPreview] = useState<{
@@ -545,6 +556,20 @@ export default function CardapioTab({
     });
 
     const groupedCategories = displayCategories.map(category => ({ category, items: matchingItems(category) }));
+    const filterKey = JSON.stringify([restaurantId, normalizedSearch, selectedCategoryId]);
+    const filteringCollapse = !!normalizedSearch || !!selectedCategoryId;
+    const collapsedIds = filteringCollapse
+        ? (filteredCollapse.key === filterKey ? filteredCollapse.ids : [])
+        : (collapsedCategories.restaurantId === restaurantId ? collapsedCategories.ids : []);
+    const setCategoryExpanded = (id: string, expanded: boolean) => {
+        const ids = expanded ? collapsedIds.filter(current => current !== id) : [...new Set([...collapsedIds, id])];
+        if (filteringCollapse) {
+            setFilteredCollapse({ key: filterKey, ids });
+        } else {
+            setCollapsedCategories({ restaurantId, ids });
+            try { localStorage.setItem(collapseStorageKey, JSON.stringify(ids)); } catch { /* optional persistence */ }
+        }
+    };
 
     const openAssistant = (draft: string) => {
         aiMenuRef.current?.hidePopover();
@@ -773,6 +798,8 @@ export default function CardapioTab({
                             category={category}
                             items={items}
                             visibleCount={count}
+                            expanded={!collapsedIds.includes(category.id)}
+                            onExpandedChange={expanded => setCategoryExpanded(category.id, expanded)}
                             restaurantId={restaurantId}
                             onRefresh={onRefresh}
                             onItemUpdated={onItemUpdated}

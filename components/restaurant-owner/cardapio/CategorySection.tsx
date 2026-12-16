@@ -1,6 +1,7 @@
 "use client";
 
 import TextButton from "@/components/ui/TextButton";
+import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import { useState, ReactNode, useEffect, useRef } from "react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
@@ -16,6 +17,8 @@ interface CategorySectionProps {
     category: Category;
     items: MenuItemType[];
     visibleCount?: number;
+    expanded: boolean;
+    onExpandedChange: (expanded: boolean) => void;
     restaurantId: string;
     onRefresh: () => void;
     onItemUpdated: (item: MenuItemType) => void;
@@ -34,6 +37,8 @@ export default function CategorySection({
     category,
     items,
     visibleCount,
+    expanded,
+    onExpandedChange,
     restaurantId,
     onRefresh,
     onItemUpdated,
@@ -47,6 +52,7 @@ export default function CategorySection({
     itemDropTarget,
     itemDragDisabled
 }: CategorySectionProps) {
+    const disclosure = useCollapsible({ open: expanded, onOpenChange: onExpandedChange });
     const [isCreating, setIsCreating] = useState(false);
     const [localItems, setLocalItems] = useState<MenuItemType[]>(items);
     const [editingItemIds, setEditingItemIds] = useState<Set<string>>(new Set());
@@ -127,15 +133,20 @@ export default function CategorySection({
     };
 
     return (
-        <div className="mb-10 animate-fadeUp">
-            <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 md:flex md:flex-wrap md:justify-between">
-                <div className="flex min-w-0 items-center gap-3">
+        <div className={`animate-fadeUp ${expanded ? "mb-10" : "mb-0"}`}>
+            <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 md:flex md:flex-wrap md:justify-between ${!expanded && itemDropTarget && !itemDropTarget.itemId ? "rounded-lg outline outline-2 outline-brand" : ""}`}>
+                <div className="flex min-w-0 items-center gap-2">
                     {dragHandle && (
                         <div className="flex shrink-0 items-center justify-center cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 p-1">
                             {dragHandle}
                         </div>
                     )}
-                    <h3 className="min-w-0 truncate text-xl panel-type-xl font-bold panel-weight-medium text-gray-800 panel-text-primary tracking-tight md:overflow-visible md:whitespace-normal md:text-clip md:break-words" title={category.name}>{category.name}</h3>
+                    <h3 className="min-w-0 text-xl panel-type-xl font-bold panel-weight-medium text-gray-800 panel-text-primary tracking-tight">
+                        <button {...disclosure.triggerProps} className="flex min-w-0 max-w-full cursor-pointer items-center gap-2 text-left" title={category.name}>
+                            <CollapsibleChevron expanded={expanded} size="md" className="text-gray-500 panel-text-secondary" />
+                            <span className="min-w-0 truncate md:overflow-visible md:whitespace-normal md:text-clip md:break-words">{category.name}</span>
+                        </button>
+                    </h3>
                     {isFeatured && (
                         <Tooltip text="A primeira categoria é destacada no cardápio." position="right" parentClassName="!flex shrink-0 items-center" showOnClick>
                             <PanelIcon icon={LucideStar} className="text-brand panel-accent text-sm panel-type-sm cursor-help" />
@@ -157,6 +168,8 @@ export default function CategorySection({
                 </div>
             </div>
 
+            <CollapsibleContent id={disclosure.contentId} expanded={expanded} className="[overflow-anchor:none]">
+            <div className="pt-3">
             <div className={`bg-white border panel-control-border border-gray-200 panel-border-standard rounded-xl panel-radius-card 2xl:mt-4 overflow-hidden shadow-sm panel-surface-shadow 2xl:shadow-lg ${itemDropTarget && !itemDropTarget.itemId ? "outline outline-2 outline-brand" : ""}`}>
                 {localItems.slice(0, visibleCount ?? localItems.length).map((item) => (
                     <div
@@ -223,6 +236,8 @@ export default function CategorySection({
                     </button>
                 )}
             </div>
+            </div>
+            </CollapsibleContent>
         </div>
     );
 }
