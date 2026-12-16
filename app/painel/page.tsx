@@ -332,8 +332,8 @@ export default function PainelPedidosAtivosPage() {
         previousQuery.current = query;
         if (!previous || previous === query || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         const animation = resultsRef.current?.animate(
-            [{ opacity: 0.72, transform: "translateY(2px)" }, { opacity: 1, transform: "translateY(0)" }],
-            { duration: 140, easing: "ease-out" },
+            [{ opacity: 0.86 }, { opacity: 1 }],
+            { duration: 120, easing: "ease-out" },
         );
         return () => animation?.cancel();
     }, [restaurantId, appliedFilters, appliedSearchTerm]);
@@ -383,9 +383,9 @@ export default function PainelPedidosAtivosPage() {
         <div
             aria-hidden={!hasOrderFilters}
             inert={!hasOrderFilters}
-            className={`shrink-0 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none ${mobile ? "" : "w-[82px] text-right"} ${hasOrderFilters ? "opacity-100 translate-x-0" : "opacity-0 translate-x-1 pointer-events-none"}`}
+            className={`absolute z-10 flex items-center whitespace-nowrap transition-opacity duration-120 ease-out motion-reduce:transition-none ${mobile ? "left-0 top-full h-5" : "right-full mr-2 h-10 top-0"} ${hasOrderFilters ? "opacity-100" : "opacity-0 pointer-events-none"}`}
         >
-            <TextButton className="whitespace-nowrap text-xs panel-type-xs font-medium px-1"
+            <TextButton className="whitespace-nowrap text-xs panel-type-xs font-medium"
                 onClick={clearOrderFilters}>Limpar filtros</TextButton>
         </div>
     );
@@ -394,7 +394,7 @@ export default function PainelPedidosAtivosPage() {
             {!mobile && clearFilterControl()}
             {filterOptions.map(({ value, name, label, badge, count }) => {
                 const selected = orderFilters.includes(value);
-                const selectedBackground = { warning: "bg-yellow-100!", info: "bg-blue-100!", purple: "bg-purple-100!" }[badge];
+                const color = { warning: "yellow", info: "blue", purple: "purple" }[badge];
                 return (
                     <TextButton
                         key={value}
@@ -405,13 +405,10 @@ export default function PainelPedidosAtivosPage() {
                         onClick={() => toggleOrderFilter(value)}
                         className={`group inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45 ${mobile ? "min-h-10" : "min-h-[26px]"}`}
                     >
-                        <Badge variant={badge} className={`h-[26px] !px-2.5 [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-150 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.98] ${selected ? selectedBackground : ""}`}>
+                        <Badge variant={badge} style={selected ? { backgroundColor: `color-mix(in srgb, var(--color-${color}-50), currentColor 8%)` } : undefined} className={`h-[26px] ${mobile ? "!px-2" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985]`}>
                             <span>{name}</span>
                             <span aria-hidden="true" className="size-[3px] shrink-0 rounded-full bg-current" />
                             <span>{count}</span>
-                            <span aria-hidden="true" className={`inline-flex size-3 shrink-0 items-center justify-center transition-opacity duration-150 motion-reduce:transition-none ${selected ? "opacity-100" : "opacity-0"}`}>
-                                <PanelIcon icon={LucideX} iconSize={12} />
-                            </span>
                         </Badge>
                     </TextButton>
                 );
@@ -467,7 +464,7 @@ export default function PainelPedidosAtivosPage() {
                         >
                             <span ref={soundPromptContentRef} className="inline-flex min-w-10 w-max shrink-0 items-center justify-center whitespace-nowrap px-3 font-normal">
                                 <PanelIcon icon={soundEnabled ? LucideBell : LucideBellOff} />
-                                <span className={`ml-2 hidden md:@min-[600px]/orders:inline`}>
+                                <span className={`ml-2 hidden md:@min-[900px]/orders:inline @min-[1080px]/orders:!hidden @min-[1340px]/orders:!inline`}>
                                     {soundEnabled ? "Som ativado!" : "Clique para Ativar o som dos pedidos."}
                                 </span>
                             </span>
@@ -582,13 +579,11 @@ export default function PainelPedidosAtivosPage() {
                     <CollapsibleContent id="mobile-order-filters" expanded={mobileFiltersOpen} className="@min-[1080px]/orders:hidden">
                         <div className="space-y-2 pb-5">
                             <div className="@min-[700px]/orders:hidden">{searchField(true)}</div>
-                            <div role="group" aria-label="Situação dos pedidos">
+                            <div role="group" aria-label="Situação dos pedidos" className="relative">
                                 <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0">
                                     {filterControls(true)}
                                 </div>
-                                <CollapsibleContent id="mobile-clear-order-filters" expanded={hasOrderFilters}>
-                                    {clearFilterControl(true)}
-                                </CollapsibleContent>
+                                {clearFilterControl(true)}
                             </div>
                         </div>
                     </CollapsibleContent>
