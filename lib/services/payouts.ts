@@ -607,9 +607,9 @@ export async function failRecentPendingPayouts(): Promise<
 export async function reconcileProcessingPayouts(): Promise<void> {
     if (!getAsaasApiKey()) return;
 
-    const { rows } = await query<{ id: string; created_at: string | Date; asaas_transfer_id: string | null }>(
+    const { rows } = await query<{ id: string; created_at: string | Date; asaas_transfer_id: string | null; asaas_attempt: string | null }>(
         `
-        SELECT id, created_at, asaas_transfer_id
+        SELECT id, created_at, asaas_transfer_id, asaas_attempt
         FROM public.payouts
         WHERE status = 'processing'
         ORDER BY created_at ASC
@@ -633,6 +633,17 @@ export async function reconcileProcessingPayouts(): Promise<void> {
 
         for (const payout of rows) {
             const matches = byReference.get(`imenu-payout-${payout.id}`) || [];
+            // During an automatic retry, the original failed transfer must never
+            // be interpreted as the outcome of the new transfer.
+            if (payout.asaas_attempt?.startsWith(RETRY_SENT)) {
+                const originalId = payout.asaas_attempt.slice(RETRY_SENT.length);
+                const candidates = matches.filter(item => item.id && item.id !== originalId);
+                if (candidates.length !== 1 ||
+                    (payout.asaas_transfer_id && candidates[0].id !== payout.asaas_transfer_id)) continue;
+                const outcome = await finishAutomaticRetry(payout.id, payout.asaas_attempt, candidates[0]);
+                if (outcome.status === "failed") failedPayoutIds.push(payout.id);
+                continue;
+            }
             // A retried payout can have several Asaas transfers with the same externalReference.
             // Prefer its recorded transfer ID, never an older cancelled attempt.
             const transfer = matches.find((item) => payout.asaas_transfer_id && item.id === payout.asaas_transfer_id) ||
@@ -642,10 +653,17 @@ export async function reconcileProcessingPayouts(): Promise<void> {
 
             if (transfer.status === "DONE") {
                 await query(
-                    `UPDATE public.payouts SET status = 'paid', paid_at = NOW(), asaas_transfer_id = COALESCE(asaas_transfer_id, $2) WHERE id = $1 AND status = 'processing'`,
-                    [payout.id, transfer.id || null]
+                    `UPDATE public.payouts SET status = 'paid', paid_at = NOW(), asaas_transfer_id = COALESCE(asaas_transfer_id, $2)
+                     WHERE id = $1 AND status = 'processing' AND asaas_attempt IS NOT DISTINCT FROM $3`,
+                    [payout.id, transfer.id || null, payout.asaas_attempt ?? null]
                 );
             } else if (["CANCELLED", "FAILED", "REFUSED"].includes(transfer.status)) {
+                if (payout.asaas_attempt?.startsWith(RETRY_READY)) {
+                    if (matches.length !== 1 || (payout.asaas_transfer_id && transfer.id !== payout.asaas_transfer_id)) continue;
+                    const outcome = await retryConfirmedPayoutFailure(payout.id, payout.asaas_attempt, transfer);
+                    if (outcome.status === "failed") failedPayoutIds.push(payout.id);
+                    continue;
+                }
                 const { rows: cancelled } = await query<{ restaurant_id: string }>(
                     `UPDATE public.payouts SET status = 'cancelled', asaas_transfer_id = COALESCE(asaas_transfer_id, $2), failure_reason=$3
                      WHERE id = $1 AND status = 'processing' RETURNING restaurant_id`,
@@ -740,6 +758,115 @@ export async function createPayoutPlan(input: {
     };
 }
 
+// Only newly reserved payouts are eligible. The original PIX key/type and amount are
+// reused, and a persisted claim prevents a second automatic submission.
+const RETRY_READY = "retry-ready:";
+const RETRY_SENT = "retry-sent:";
+
+type AutomaticRetryResult = { status: "paid" | "processing" | "failed"; message?: string };
+
+function isPixKeyOrTypeError(reason: string): boolean {
+    const normalized = reason.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    return /chave\s*(?:do\s*)?pix|pix\s*(?:address\s*)?key|pixaddresskey|tipo\s+(?:de|da|do)\s+(?:chave|pix)|chave\s+(?:invalida|incorreta|nao encontrada|nao cadastrada)/.test(normalized);
+}
+
+async function finishAutomaticRetry(payoutId: string, marker: string, transfer: AsaasTransfer): Promise<AutomaticRetryResult> {
+    const paid = transfer.status === "DONE";
+    const failed = ["CANCELLED", "FAILED", "REFUSED"].includes(transfer.status || "");
+    if (!paid && !failed) {
+        if (transfer.id) await query(
+            `UPDATE public.payouts SET asaas_transfer_id = $2 WHERE id = $1 AND status = 'processing' AND asaas_attempt = $3`,
+            [payoutId, transfer.id, marker]
+        );
+        return { status: "processing" };
+    }
+    const reason = transfer.failReason || "Transferência cancelada pelo Asaas.";
+    const updated = await query<{ restaurant_id: string }>(
+        `UPDATE public.payouts SET status = $4, asaas_transfer_id = $2,
+            paid_at = CASE WHEN $4 = 'paid' THEN NOW() ELSE paid_at END,
+            failure_reason = $5, asaas_attempt = 'retry-used'
+         WHERE id = $1 AND status = 'processing' AND asaas_attempt = $3
+         RETURNING restaurant_id`,
+        [payoutId, transfer.id || null, marker, paid ? "paid" : "cancelled", paid ? null : reason]
+    );
+    if (!updated.rows[0]) return { status: "processing" };
+    if (failed) await notifyPayoutProblem(updated.rows[0].restaurant_id, "failed");
+    return paid ? { status: "paid" } : { status: "failed", message: reason };
+}
+
+async function retryConfirmedPayoutFailure(
+    payoutId: string, marker: string, transfer: AsaasTransfer
+): Promise<AutomaticRetryResult> {
+    const pending: AutomaticRetryResult = { status: "processing", message: "Aguardando confirmação do Asaas." };
+    // A terminal transfer with a PIX key/type error is never retried.
+    if (isPixKeyOrTypeError(transfer.failReason || "") || !transfer.id) {
+        return finishAutomaticRetry(payoutId, marker, transfer);
+    }
+    const originalId = transfer.id;
+    const reference = `imenu-payout-${payoutId}`;
+    const keyType = marker.slice(RETRY_READY.length) as PixKeyType;
+    if (!["CPF", "CNPJ", "EMAIL", "PHONE", "EVP"].includes(keyType)) return pending;
+
+    // Save the original transfer ID and verify the failure directly with Asaas.
+    // No transfer is submitted after an inconclusive lookup.
+    try {
+        await query(
+            `UPDATE public.payouts SET asaas_transfer_id = $2 WHERE id = $1 AND status = 'processing'
+             AND asaas_attempt = $3 AND (asaas_transfer_id IS NULL OR asaas_transfer_id = $2)`,
+            [payoutId, originalId, marker]
+        );
+        const confirmed = await asaasRequest<AsaasTransfer>(`/transfers/${encodeURIComponent(originalId)}`);
+        if (!isAsaasTransferSafeToRetry(confirmed, originalId, payoutId) ||
+            confirmed.externalReference !== reference) return pending;
+        if (isPixKeyOrTypeError(confirmed.failReason || "")) {
+            return finishAutomaticRetry(payoutId, marker, confirmed);
+        }
+
+        const retryMarker = RETRY_SENT + originalId;
+        // Only one worker can consume the original attempt. Manual retries require
+        // a terminal database status, so they cannot race this processing payout.
+        const claimed = await query<{ restaurant_id: string; restaurant_name: string; amount_cents: number; pix_address_key: string }>(
+            `UPDATE public.payouts p SET asaas_attempt = $4, asaas_transfer_id = NULL
+             FROM public.restaurants r
+             WHERE p.id = $1 AND p.restaurant_id = r.id AND p.status = 'processing'
+               AND p.asaas_attempt = $3 AND p.asaas_transfer_id = $2 AND p.pix_address_key IS NOT NULL
+             RETURNING p.restaurant_id, COALESCE(r.name, 'Restaurante') AS restaurant_name,
+                       p.amount_cents, p.pix_address_key`,
+            [payoutId, originalId, marker, retryMarker]
+        );
+        const payout = claimed.rows[0];
+        if (!payout) return pending;
+        let retry: AsaasTransfer;
+        try {
+            retry = await asaasRequest<AsaasTransfer>("/transfers", {
+                method: "POST",
+                body: JSON.stringify({
+                    value: Number(payout.amount_cents) / 100,
+                    operationType: "PIX",
+                    pixAddressKey: payout.pix_address_key,
+                    pixAddressKeyType: keyType,
+                    description: `Repasse iMenu - ${payout.restaurant_name}`.slice(0, 140),
+                    externalReference: reference,
+                }),
+            });
+        } catch (error) {
+            // A missing response/ID does not prove that the retry was rejected.
+            // Never resubmit it; reconciliation may discover the new transfer.
+            const reason = error instanceof Error ? error.message : "Falha ao enviar PIX.";
+            const status = (error as { status?: number } | null)?.status;
+            if (status === 400 && isPixKeyOrTypeError(reason)) {
+                return finishAutomaticRetry(payoutId, retryMarker, { id: originalId, status: "FAILED", failReason: reason });
+            }
+            return pending;
+        }
+        if (!retry.id || retry.id === originalId || (retry.externalReference && retry.externalReference !== reference)) return pending;
+        return finishAutomaticRetry(payoutId, retryMarker, retry);
+    } catch {
+        // The claim may already have succeeded. Never fall through to another send.
+        return pending;
+    }
+}
+
 async function sendPayoutTransfer(input: {
     payoutId: string;
     restaurantId: string;
@@ -747,6 +874,7 @@ async function sendPayoutTransfer(input: {
     amountCents: number;
     pixKey: string;
     keyType: PixKeyType;
+    automaticRetryMarker?: string;
 }): Promise<SendPayoutResult["results"][number]> {
     try {
         const transfer = await asaasRequest<AsaasTransfer>("/transfers", {
@@ -762,6 +890,11 @@ async function sendPayoutTransfer(input: {
         });
 
         if (["CANCELLED", "FAILED", "REFUSED"].includes(transfer.status || "")) {
+            if (input.automaticRetryMarker) {
+                const outcome = await retryConfirmedPayoutFailure(input.payoutId, input.automaticRetryMarker, transfer);
+                return { restaurantId: input.restaurantId, restaurantName: input.restaurantName,
+                    amountCents: input.amountCents, ...outcome };
+            }
             await query(
                 `UPDATE public.payouts SET status = 'cancelled', asaas_transfer_id = $2, failure_reason=$3 WHERE id = $1 AND status = 'processing'`,
                 [input.payoutId, transfer.id || null, transfer.failReason || 'Transferência cancelada pelo Asaas.']
@@ -778,8 +911,9 @@ async function sendPayoutTransfer(input: {
 
         if (transfer.status === "DONE") {
             await query(
-                `UPDATE public.payouts SET status = 'paid', paid_at = NOW(), asaas_transfer_id = $2 WHERE id = $1`,
-                [input.payoutId, transfer.id || null]
+                `UPDATE public.payouts SET status = 'paid', paid_at = NOW(), asaas_transfer_id = $2 WHERE id = $1
+                 AND ($3::text IS NULL OR asaas_attempt = $3)`,
+                [input.payoutId, transfer.id || null, input.automaticRetryMarker || null]
             );
             return {
                 restaurantId: input.restaurantId,
@@ -790,8 +924,8 @@ async function sendPayoutTransfer(input: {
         }
 
         await query(
-            `UPDATE public.payouts SET asaas_transfer_id = $2 WHERE id = $1`,
-            [input.payoutId, transfer.id || null]
+            `UPDATE public.payouts SET asaas_transfer_id = $2 WHERE id = $1 AND ($3::text IS NULL OR asaas_attempt = $3)`,
+            [input.payoutId, transfer.id || null, input.automaticRetryMarker || null]
         );
         return {
             restaurantId: input.restaurantId,
@@ -805,10 +939,15 @@ async function sendPayoutTransfer(input: {
         const isNetworkFailure = /fetch|network|socket|timeout|ECONN|ETIMEDOUT|UND_ERR|tempo limite/i.test(message);
 
         if (!isNetworkFailure) {
-            await query(
-                `UPDATE public.payouts SET status = 'failed', failure_reason=$2 WHERE id = $1 AND status = 'processing'`,
-                [input.payoutId, message.slice(0, 2000)]
+            const updated = await query<{ id: string }>(
+                `UPDATE public.payouts SET status = 'failed', failure_reason=$2,
+                    asaas_attempt = CASE WHEN $3::text IS NOT NULL THEN 'retry-used' ELSE asaas_attempt END
+                 WHERE id = $1 AND status = 'processing' AND ($3::text IS NULL OR asaas_attempt = $3) RETURNING id`,
+                [input.payoutId, message.slice(0, 2000), input.automaticRetryMarker || null]
             );
+            if (input.automaticRetryMarker && !updated.rows.length) return {
+                restaurantId: input.restaurantId, restaurantName: input.restaurantName, amountCents: input.amountCents, status: 'processing', message
+            };
             await notifyPayoutProblem(input.restaurantId, "failed");
         }
 
@@ -929,9 +1068,10 @@ export async function sendPayouts(input: {
                 created_at,
                 paid_at,
                 order_count,
-                automation_run_id
+                automation_run_id,
+                asaas_attempt
             )
-            VALUES ($1, $2, $3, $4, $5, $6, 'processing', $7, NULL, $8, $9)
+            VALUES ($1, $2, $3, $4, $5, $6, 'processing', $7, NULL, $8, $9, $10)
             ON CONFLICT (automation_run_id, restaurant_id)
                 WHERE automation_run_id IS NOT NULL
                 DO NOTHING
@@ -947,6 +1087,7 @@ export async function sendPayouts(input: {
                 input.cutoffAt.toISOString(),
                 item.orderCount,
                 input.automationRunId || null,
+                RETRY_READY + keyType,
             ]
         ));
         const payoutId = payoutInsert?.rows[0]?.id;
@@ -992,6 +1133,7 @@ export async function sendPayouts(input: {
             amountCents: item.netCents,
             pixKey,
             keyType,
+            automaticRetryMarker: RETRY_READY + keyType,
         });
         results.push(result);
         if (result.status === "failed") failedPayoutIds.push(payoutId);
