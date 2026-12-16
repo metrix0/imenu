@@ -447,7 +447,7 @@ export default function PainelPedidosAtivosPage() {
                 rowClassName="panel-page-heading flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-4"
                 className="@container/orders"
                 titleContainerClassName="min-w-0 shrink-0"
-                actionsClassName="panel-page-actions flex w-full max-w-full flex-wrap items-center gap-2 @min-[700px]/orders:w-auto @min-[700px]/orders:flex-[1_0_auto] @min-[700px]/orders:justify-end"
+                actionsClassName={`panel-page-actions flex w-full max-w-full flex-wrap items-center gap-2 @min-[700px]/orders:w-auto @min-[700px]/orders:flex-[1_0_auto] @min-[700px]/orders:justify-end ${pushEnabled === false ? "max-sm:@max-[288px]/orders:!gap-1.5" : ""}`}
                 actions={<>
                     <div
                         className={`hidden shrink-0 overflow-hidden sm:block @min-[700px]/orders:mr-auto transition-[max-width,opacity] duration-300 motion-reduce:transition-none ${soundEnabled ? "max-w-0 opacity-0 delay-[900ms] pointer-events-none" : "max-w-[320px] opacity-100"}`}
@@ -533,7 +533,7 @@ export default function PainelPedidosAtivosPage() {
                     </Button>
                     {hasMesasAccess && (
                         <>
-                            <div className={`shrink-0 ${!ordersLoading && ordersLoadStatus === "loaded" ? "@max-[299px]/orders:hidden" : ""}`}>
+                            <div className={`shrink-0 ${!ordersLoading && ordersLoadStatus === "loaded" ? `@max-[299px]/orders:hidden ${pushEnabled === false ? "max-sm:@max-[335px]/orders:hidden" : ""}` : ""}`}>
                                 <Button
                                     onClick={() => setIsTablesModalOpen(true)}
                                     variant="secondary"
@@ -543,7 +543,7 @@ export default function PainelPedidosAtivosPage() {
                                 </Button>
                             </div>
                             {!ordersLoading && ordersLoadStatus === "loaded" && (
-                                <div className="hidden shrink-0 @max-[299px]/orders:block">
+                                <div className={`hidden shrink-0 @max-[299px]/orders:block ${pushEnabled === false ? "max-sm:@max-[335px]/orders:block" : ""}`}>
                                     <Button
                                         onClick={() => setIsTablesModalOpen(true)}
                                         variant="secondary"
@@ -576,7 +576,7 @@ export default function PainelPedidosAtivosPage() {
                         />
                     )}
                     {pushEnabled === false && (
-                        <div className="sm:hidden shrink-0 ml-1">
+                        <div className="sm:hidden shrink-0 ml-1 @max-[288px]/orders:ml-0">
                             <button
                                 type="button"
                                 className="flex h-11 w-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand text-gray-500 panel-text-secondary cursor-pointer"
