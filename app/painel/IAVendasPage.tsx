@@ -839,8 +839,8 @@ export default function SalesPage() {
                   </button>
                 </div>
               )}
-              {attachments.length > 0 && (
-                <div className="mb-2 flex flex-wrap gap-2">
+              {(attachments.length > 0 || uploading) && (
+                <div className="mb-2 flex flex-wrap items-center gap-2">
                   {attachments.map((a) => (
                     <span
                       key={a.id}
@@ -860,6 +860,11 @@ export default function SalesPage() {
                       </button>
                     </span>
                   ))}
+                  {uploading && (
+                    <p role="status" className="flex h-8 items-center text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                      Enviando anexo…
+                    </p>
+                  )}
                 </div>
               )}
               <div className="rounded-[16px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-surface)] p-2">
@@ -915,11 +920,6 @@ export default function SalesPage() {
                   </Button>
                 </div>
               </div>
-              {uploading && (
-                <p className="mt-2 text-center text-[11px] text-gray-400">
-                  Enviando anexo…
-                </p>
-              )}
             </div>
           </div>
   );
