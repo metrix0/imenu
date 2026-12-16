@@ -44,23 +44,25 @@ export default function WhatsAppBlacklistDialog({ restaurantId, open, onClose, o
         } finally { setBusy(false); }
     }
 
-    return <Modal open={open} onClose={() => { if (!busy) onClose(); }} height={480} fixedHeight className="max-w-lg" showCloseButton>
-        <div className="space-y-4 p-5 sm:p-6">
-            <div>
+    return <Modal open={open} onClose={() => { if (!busy) onClose(); }} height={480} fixedHeight className="max-w-lg" bodyClassName="!overflow-hidden" showCloseButton>
+        <div className="flex h-full min-h-0 flex-col gap-4 p-5 sm:p-6">
+            <div className="shrink-0">
                 <h2 className="text-lg panel-type-lg font-semibold panel-text-primary">Números excluídos</h2>
                 <p className="mt-1 text-sm panel-text-secondary">O robô não interage com estes números. Você ainda pode conversar manualmente.</p>
             </div>
-            <form className="flex items-end gap-2" onSubmit={event => { event.preventDefault(); void update("add_blacklist", phone); }}>
+            <form className="flex shrink-0 items-end gap-2" onSubmit={event => { event.preventDefault(); void update("add_blacklist", phone); }}>
                 <div className="min-w-0 flex-1">
                     <Input label="Número de WhatsApp" type="tel" placeholder="(11) 99999-9999" value={phone} onChange={event => setPhone(event.target.value)} disabled={busy || !data} />
                 </div>
                 <Button type="submit" size="field" disabled={!phone.trim() || busy || !data}>Bloquear</Button>
             </form>
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            {error && <p role="alert" className="shrink-0 text-sm text-red-700">{error}</p>}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <DataTable rows={data?.contacts ?? []} loading={!data && !error} rowKey={contact => contact.phone} emptyMessage="Nenhum número excluído." columns={[
-                { key: "phone", label: "WhatsApp", render: contact => formatPhone(contact.phone) },
+                { key: "phone", label: "Números excluídos", render: contact => formatPhone(contact.phone) },
                 { key: "actions", label: "", render: contact => <div className="flex justify-end"><Button variant="secondary" disabled={busy} onClick={() => void update("remove_blacklist", contact.phone)}>Desbloquear</Button></div> },
             ]} />
+            </div>
         </div>
     </Modal>;
 }

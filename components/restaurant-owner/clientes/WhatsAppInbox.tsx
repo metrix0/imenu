@@ -6,6 +6,7 @@ import { ArrowLeft, Ban, Bot, Clock, Mail, MessageCircle, Paperclip, Search, Sen
 import { faInstagram, faFacebookMessenger } from "@fortawesome/free-brands-svg-icons";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
+import TextButton from "@/components/ui/TextButton";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import WhatsAppBlacklistDialog from "./WhatsAppBlacklistDialog";
 import HybridModal from "@/components/ui/HybridModal";
@@ -152,10 +153,10 @@ function InboxConnectors({ connected, onConnect, onBlacklist }: { connected: boo
                 <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faFacebookMessenger} className="text-[15px]" /></span>Messenger</span>
                 <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
             </div>
-            <button type="button" onClick={onBlacklist}
-                className="flex w-full cursor-pointer items-center gap-2 rounded text-left panel-text-secondary transition-colors hover:text-[var(--panel-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                <span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={Ban} iconSize={15} /></span>Ver números excluídos
-            </button>
+            <TextButton onClick={onBlacklist} className="w-full gap-2 text-left"
+                leftIcon={<span className="inline-flex size-4 items-center justify-center"><PanelIcon icon={Ban} iconSize={15} /></span>}>
+                Ver números excluídos
+            </TextButton>
         </div>
     );
 }
@@ -623,13 +624,13 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     <p className="flex min-w-0 items-center gap-1.5 text-xs text-gray-600 panel-text-secondary"><PanelIcon icon={WhatsApp} iconSize={14} className="shrink-0 text-green-600" /><span className="truncate">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</span></p>
                 </div>
                 <div className={`hidden shrink-0 items-center md:flex ${contact.human && !contact.blacklisted && result.connected ? "" : "invisible"}`}>
-                    <button type="submit" form={formId} name="action" value="resume"
+                    <TextButton type="submit" form={formId} name="action" value="resume"
                         disabled={composerBusy || !contact.human || contact.blacklisted || !result.connected}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium leading-4 text-[var(--panel-muted)] transition-colors enabled:hover:text-[var(--panel-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40">
-                        <PanelIcon icon={Bot} iconSize={14} className="shrink-0" /><span className="relative top-px">Devolver ao robô</span>
-                    </button>
+                        leftIcon={<PanelIcon icon={Bot} iconSize={14} />}>
+                        <span className="relative top-px">Devolver ao robô</span>
+                    </TextButton>
                 </div>
-                {contact.blacklisted ? <Badge variant="danger" icon={Ban}>Excluído</Badge> : <span className="inline-grid shrink-0 self-center" aria-live="polite">
+                {contact.blacklisted ? <Badge variant="danger" icon={Ban}>Bloqueado</Badge> : <span className="inline-grid shrink-0 self-center" aria-live="polite">
                     <Badge variant="success" icon={MessageCircle} aria-hidden={!contact.human}
                         className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-100" : "opacity-0"}`}>Humano</Badge>
                     <Badge variant="neutral" icon={Bot} aria-hidden={contact.human}
