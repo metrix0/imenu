@@ -101,6 +101,7 @@ export default function SalesPage() {
     [text, setText] = useState(""),
     [attachments, setAttachments] = useState<Data[]>([]),
     [uploading, setUploading] = useState(false),
+    [draggingFiles, setDraggingFiles] = useState(false),
     [localError, setLocalError] = useState(""),
     [scan, setScan] = useState<AssistantScan | null>(null),
     [scanPreparing, setScanPreparing] = useState(false),
@@ -129,6 +130,7 @@ export default function SalesPage() {
     previousMessages = useRef({ conversationId: "", count: 0 }),
     emptyThreadStart = useRef(Date.now()),
     file = useRef<HTMLInputElement>(null),
+    dragDepth = useRef(0),
     input = useRef<HTMLTextAreaElement>(null),
     focusChat = useRef(false);
   const scrollChat = useCallback((block: "start" | "end") => {
@@ -454,8 +456,14 @@ export default function SalesPage() {
       setAttachments((current) => current.length ? current : pendingAttachments);
     }
   }
+  const canAttach = !disabled && !uploading && !conversationLimit && attachments.length < 3;
+  const canDrop = !isAnalysis && canAttach && !modal && !plusModal && !scan?.open;
+  function resetFileDrag() {
+    dragDepth.current = 0;
+    setDraggingFiles(false);
+  }
   async function upload(files: FileList | null) {
-    if (!files) return;
+    if (!files?.length || !canAttach) return;
     setUploading(true);
     setLocalError("");
     try {
@@ -1029,7 +1037,42 @@ export default function SalesPage() {
             </div>
           </aside>
         )}
-        <section className="flex h-full max-h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <section
+          className="relative flex h-full max-h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+          onDragEnter={(event) => {
+            if (isAnalysis || !event.dataTransfer.types.includes("Files") || !event.currentTarget.contains(event.target as Node)) return;
+            event.preventDefault();
+            if (!canDrop) return;
+            dragDepth.current += 1;
+            setDraggingFiles(true);
+          }}
+          onDragOver={(event) => {
+            if (isAnalysis || !event.dataTransfer.types.includes("Files") || !event.currentTarget.contains(event.target as Node)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = canDrop ? "copy" : "none";
+          }}
+          onDragLeave={() => {
+            if (dragDepth.current > 0 && --dragDepth.current === 0) setDraggingFiles(false);
+          }}
+          onDrop={(event) => {
+            if (isAnalysis || !event.dataTransfer.types.includes("Files") || !event.currentTarget.contains(event.target as Node)) return;
+            event.preventDefault();
+            resetFileDrag();
+            if (canDrop) void upload(event.dataTransfer.files);
+          }}
+          onDragEnd={resetFileDrag}
+        >
+          {canDrop && draggingFiles && (
+            <div className="pointer-events-none absolute inset-3 z-20 flex flex-col items-center justify-center gap-3 rounded-[10px] border-2 border-dashed border-[var(--panel-action)] bg-[var(--panel-surface)] px-6 text-center" role="status">
+              <span className="flex h-12 w-12 items-center justify-center rounded-[10px] bg-[var(--panel-tint)] text-[var(--panel-accent-text)]">
+                <PanelIcon icon={Paperclip} iconSize={24} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-base panel-type-base font-semibold panel-weight-medium text-[var(--panel-text)]">Solte seus arquivos aqui</p>
+                <p className="mt-1 text-sm panel-type-sm text-[var(--panel-muted)]">Imagens, PDF ou arquivos de texto · Até 3 anexos por mensagem</p>
+              </div>
+            </div>
+          )}
           {isAnalysis ? (
             <div className="relative flex min-h-0 flex-1 overflow-hidden" data-analysis-workspace>
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" inert={analysisChatOpen && !wideAnalysis}>
