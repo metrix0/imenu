@@ -10,8 +10,10 @@ import { PageLoader } from "@/components/ui/Loader";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/Button";
+import Tabs from "@/components/ui/Tabs";
+import Dropdown from "@/components/ui/Dropdown";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2 } from "lucide-react";
+import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2, Filter as LucideFilter } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { hasOwnerPushSubscription } from "@/lib/push/client";
 
@@ -31,6 +33,20 @@ import {
     useOrderSound,
 } from "@/components/restaurant-owner/OrderSoundProvider";
 
+
+const ORDER_FILTERS = [
+    { value: "all", label: "Todos" },
+    { value: "new", label: "Novos" },
+    { value: "preparing", label: "Em preparo" },
+    { value: "delivering", label: "Em entrega" },
+] as const;
+type OrderFilter = typeof ORDER_FILTERS[number]["value"];
+
+function matchesOrderFilter(order: OrderData, filter: OrderFilter) {
+    if (filter === "all") return true;
+    if (filter === "new") return order.status === "paid" || order.status === "pending_physical_payment";
+    return order.status === filter;
+}
 
 type PanelOrderModalHandle = { open: (order?: { id: string }) => void };
 
@@ -79,6 +95,8 @@ export default function PainelPedidosAtivosPage() {
     const modalCache = usePanelModalCache(restaurantId);
     const mobilePrint = useMobilePrintSettings(restaurantId);
     const [orders, setOrders] = useState<OrderData[]>([]);
+    const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
+    const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [ordersLoadStatus, setOrdersLoadStatus] = useState<"pending" | "loaded" | "failed">("pending");
     const [courierError, setCourierError] = useState<{ id: number; message: string } | null>(null);
     const showCourierError = (message: string) => setCourierError({ id: Date.now(), message });
@@ -281,6 +299,12 @@ export default function PainelPedidosAtivosPage() {
     }
 
     const ordersLoading = ordersLoadStatus === "pending" || !mobilePrint;
+    const filterOptions = ORDER_FILTERS.map(({ value, label }) => ({
+        value,
+        label: `${label} (${orders.filter(order => matchesOrderFilter(order, value)).length})`,
+    }));
+    const activeFilterLabel = filterOptions.find(option => option.value === orderFilter)!.label;
+    const filteredOrders = orders.filter(order => matchesOrderFilter(order, orderFilter));
 
     return (
         <div className={`max-w-7xl 2xl:max-w-[90rem] mx-auto px-4 sm:px-6 pt-8 ${ordersLoading ? "flex min-h-[var(--panel-page-content-height)] flex-col" : "pb-20"}`}>
@@ -365,6 +389,19 @@ export default function PainelPedidosAtivosPage() {
 
                     </Button>
 
+                    {!ordersLoading && ordersLoadStatus === "loaded" && (
+                        <Button
+                            type="button"
+                            className="sm:hidden"
+                            variant={orderFilter === "all" ? "secondary" : "primary"}
+                            iconOnly
+                            aria-label={orderFilter === "all" ? "Filtrar pedidos" : `Filtrar pedidos: ${activeFilterLabel}`}
+                            aria-expanded={mobileFiltersOpen}
+                            aria-controls="mobile-order-filters"
+                            onClick={() => setMobileFiltersOpen(open => !open)}
+                            leftIcon={<PanelIcon icon={LucideFilter} />}
+                        />
+                    )}
                     {pushEnabled === false && (
                         <div className="sm:hidden shrink-0 ml-1">
                             <button
@@ -380,6 +417,25 @@ export default function PainelPedidosAtivosPage() {
                     )}
                 </>}
             />
+            {!ordersLoading && ordersLoadStatus === "loaded" && (
+                <div className="sm:mb-5">
+                    <div className="hidden sm:block">
+                        <Tabs
+                            tabs={filterOptions.map(option => option.label)}
+                            active={activeFilterLabel}
+                            onChange={label => setOrderFilter(filterOptions.find(option => option.label === label)!.value)}
+                        />
+                    </div>
+                    <div id="mobile-order-filters" className={`${mobileFiltersOpen ? "mb-5" : "hidden"} sm:hidden`}>
+                        <Dropdown
+                            aria-label="Situação dos pedidos"
+                            value={orderFilter}
+                            options={filterOptions}
+                            onChange={event => setOrderFilter(event.target.value as OrderFilter)}
+                        />
+                    </div>
+                </div>
+            )}
             {/* Grid de Pedidos */}
             {ordersLoading ? (
                 <div className="flex flex-1 items-center">
@@ -415,10 +471,16 @@ export default function PainelPedidosAtivosPage() {
                         </Button>
                     </div>
                 </div>
+            ) : filteredOrders.length === 0 ? (
+                <div className="panel-empty text-center flex flex-col items-center bg-white">
+                    <PanelIcon icon={Inbox} iconSize={24} className="panel-empty-icon" aria-hidden="true" />
+                    <h3 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Nenhum pedido nesta situação</h3>
+                    <Button className="mt-4" variant="secondary" onClick={() => setOrderFilter("all")}>Ver todos os pedidos</Button>
+                </div>
             ) : (
-                <ScrollLoading key={restaurantId} total={orders.length} batchSize={30}>{limit => (
+                <ScrollLoading key={`${restaurantId}-${orderFilter}`} total={filteredOrders.length} batchSize={30}>{limit => (
                 <div className="panel-orders">
-                    {orders.slice(0, limit).map((order) => (
+                    {filteredOrders.slice(0, limit).map((order) => (
                         <OrderCard
                             key={order.id}
                             order={order}
