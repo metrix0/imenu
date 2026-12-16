@@ -61,7 +61,7 @@ async function initializeCycles(client: PoolClient, balance: Balance, goal: numb
     const count = Number(balance.current_count) || 0;
     // Existing stamps and already earned rewards are grandfathered, not dated retroactively.
     if (count > 0) await client.query(`INSERT INTO loyalty_cycles (balance_id, stamp_count, legacy, earned_at)
-        VALUES ($1,$2,true,CASE WHEN $2 >= $3 THEN now() ELSE NULL END)`, [balance.id, count, goal]);
+        VALUES ($1,$2::int,true,CASE WHEN $2::int >= $3::int THEN now() ELSE NULL END)`, [balance.id, count, goal]);
     await client.query("UPDATE loyalty_balances SET expiry_managed=true WHERE id=$1", [balance.id]);
     balance.expiry_managed = true;
 }
