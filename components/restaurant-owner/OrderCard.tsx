@@ -473,15 +473,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, onViewCo
                             <span className="min-w-0 truncate">{order.customer_name}</span>
                         </span>
                     )}
-                    {isTableOrder ? (
-                        <span
-                            className="flex shrink-0 items-center gap-1.5"
-                            title={order.table_name_snapshot || "Mesa"}
-                        >
-                            <PanelIcon icon={iconVariants(LucideArmchair, faChair)} className="shrink-0 text-gray-400" />
-                            <span>{order.table_name_snapshot || "Mesa"}</span>
-                        </span>
-                    ) : order.customer_phone ? (
+                    {!isTableOrder && order.customer_phone ? (
                         <span className="flex shrink-0 items-center gap-1.5" title={formatPhone(order.customer_phone)}>
                             <PanelIcon icon={iconVariants(LucidePhone, faPhone)} className="shrink-0 text-gray-400" />
                             <span>{formatPhone(order.customer_phone)}</span>
