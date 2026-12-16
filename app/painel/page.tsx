@@ -308,7 +308,7 @@ export default function PainelPedidosAtivosPage() {
                         >
                             <div
                                 className={`
-                                    inline-flex h-10 w-fit items-center justify-center overflow-hidden cursor-pointer rounded-2xl panel-radius-card
+                                    inline-flex h-10 w-fit items-center justify-start overflow-hidden cursor-pointer rounded-2xl panel-radius-card
                                     transition-[width,background-color,color] duration-300 ease-in-out motion-reduce:transition-none
                                     ${
                                         soundEnabled
