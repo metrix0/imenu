@@ -1,91 +1,178 @@
-import { SeoPage } from "@/components/common/SeoPage";
-
+import Link from "next/link";
+import {
+    ArrowRight, ChevronDown, ClipboardCheck, FileUp, Link2, QrCode, ShoppingBag,
+} from "lucide-react";
+import { IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
+import { MenuDemo, WhatsAppDemoButton } from "./ProductDemos";
 
 export const metadata = {
     title: "Cardápio Digital Gratuito para Restaurantes | iMenu",
     description:
-        "Cardápio digital gratuito para restaurantes e delivery. Sem mensalidade, sem taxas e sem limite de pedidos.",
+        "Crie seu cardápio digital grátis com pedidos ilimitados, link próprio e QR Code. Experimente um cardápio de exemplo e publique o seu com o iMenu.",
     alternates: {
         canonical: "https://www.imenuapp.com.br/cardapio-digital-gratuito",
     },
 };
 
+const signup = "/restaurante/registrar";
+const primaryLink = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#d93d00] px-5 py-3 font-semibold text-white transition-colors hover:bg-[#c43700] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d93d00]";
+const secondaryLink = "inline-flex min-h-12 items-center justify-center rounded-lg border border-[#e2e5e9] bg-white px-5 py-3 font-semibold text-[#1d1d1d] transition-colors hover:bg-[#f1f3f5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#626973]";
+
+const benefits = [
+    {
+        icon: ShoppingBag,
+        title: "Pedidos ilimitados",
+        text: "Receba pedidos de delivery e retirada sem mensalidade ou comissão por pedido.",
+    },
+    {
+        icon: Link2,
+        title: "Um link para compartilhar",
+        text: "Divulgue seu cardápio no WhatsApp, Instagram ou Google e atualize preços e produtos no mesmo link.",
+    },
+    {
+        icon: QrCode,
+        title: "QR Code para o salão",
+        text: "Coloque o QR Code nas mesas para que seus clientes abram o cardápio e façam pedidos pelo celular.",
+    },
+];
+
+const steps = [
+    {
+        icon: FileUp,
+        title: "Importe seu cardápio",
+        text: "Envie uma foto ou PDF. A IA identifica os itens e preços. Se preferir, cadastre os produtos manualmente.",
+    },
+    {
+        icon: ClipboardCheck,
+        title: "Revise os produtos",
+        text: "Confira as categorias, os preços e os adicionais antes de publicar.",
+    },
+    {
+        icon: Link2,
+        title: "Publique e compartilhe",
+        text: "Copie seu link para divulgar online ou coloque o QR Code nas mesas.",
+    },
+];
+
+const questions = [
+    {
+        question: "O cardápio digital do iMenu é grátis mesmo?",
+        answer: "Sim. O plano gratuito inclui o cardápio digital, pedidos ilimitados, link para compartilhar e QR Code para mesas, sem mensalidade ou comissão do iMenu por pedido.",
+    },
+    {
+        question: "Posso importar o cardápio que já tenho?",
+        answer: "Sim. Envie uma foto, um PDF ou um link público compatível. A IA identifica os produtos e você revisa o resultado antes de publicar.",
+    },
+    {
+        question: "O robô de WhatsApp com IA está no plano grátis?",
+        answer: "O plano grátis inclui o robô básico de WhatsApp. O robô que conversa sobre o cardápio e finaliza pedidos com IA faz parte do iMenu Plus. Você pode experimentar a demonstração nesta página.",
+    },
+];
+
 export default function Page() {
     return (
-        <SeoPage
-            h1="Cardápio digital gratuito para restaurantes"
-            description={<>Crie um cardápio digital gratuito para seu restaurante, sem mensalidades, taxas escondidas ou limite de uso. Veja nossa comparação dos <a className={"text-blue-500 underline"} href={"/cardapio-digital"}>Top 5 Cardápios Digitais GRÁTIS</a></>}
-            imageSrc="/images/Menu_Mockup_2.png"
-            imageAlt="Cardápio digital gratuito do iMenu"
-            ctaLabel="Criar cardápio grátis agora"
-        >
-            <section>
-                <h2 className="text-2xl font-bold mb-4">
-                    Cardápio digital gratuito: como funciona
-                </h2>
-                <p className="text-gray-600">
-                    Um cardápio digital gratuito permite que restaurantes divulguem seus
-                    produtos online sem pagar mensalidade ou comissão. Ele pode ser
-                    acessado por link direto ou QR Code, facilitando o acesso dos clientes
-                    tanto no salão quanto no delivery.
-                </p>
+        <div className="bg-white text-[#1d1d1d]">
+            <section className="bg-[#fff4ed]">
+                <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 sm:px-8 sm:py-16 md:grid-cols-2 lg:gap-20 lg:py-20">
+                    <div className="min-w-0">
+                        <h1 className="max-w-2xl text-balance text-[clamp(2.25rem,5vw,4rem)] font-extrabold leading-[1.04] tracking-[-0.045em]">
+                            Crie seu cardápio digital <span className="text-[#c43700]">grátis</span>
+                        </h1>
+                        <p className="mt-5 max-w-md text-lg leading-relaxed text-gray-700">
+                            Publique seu cardápio com link e QR Code. Receba pedidos ilimitados sem mensalidade ou comissão por pedido.
+                        </p>
+                        <div className="mt-7 flex flex-wrap gap-3">
+                            <Link href={signup} className={primaryLink}>
+                                Criar meu cardápio
+                                <ArrowRight aria-hidden="true" size={18} />
+                            </Link>
+                            <a href="#cardapio-de-exemplo" className={secondaryLink}>Testar cardápio</a>
+                        </div>
+                    </div>
+                    <MenuDemo />
+                </div>
             </section>
 
-            <section>
-                <h2 className="text-2xl font-bold mb-4">
-                    Sem mensalidade, sem taxas e sem surpresas
+            <section aria-labelledby="recursos-gratis" className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16 md:py-20">
+                <h2 id="recursos-gratis" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                    O que está incluído no plano grátis
                 </h2>
-                <p className="text-gray-600">
-                    Diferente de muitas plataformas, o iMenu não cobra mensalidade, taxa
-                    por pedido ou planos obrigatórios. O restaurante cria e utiliza o
-                    cardápio digital gratuitamente, sem risco ou compromisso financeiro.
-                </p>
-            </section>
-
-            <section>
-                <h2 className="text-2xl font-bold mb-4">
-                    Ideal para quem está começando
-                </h2>
-                <p className="text-gray-600">
-                    Restaurantes novos, pequenos negócios e operações de delivery
-                    encontram no cardápio digital gratuito uma forma eficiente de
-                    profissionalizar o atendimento sem aumentar custos fixos.
-                </p>
-            </section>
-
-            <section>
-                <h2 className="text-2xl font-bold mb-4">
-                    Compartilhe facilmente com seus clientes
-                </h2>
-                <p className="text-gray-600">
-                    Após criar o cardápio digital gratuito, você pode compartilhar o link
-                    no WhatsApp, Instagram, Google ou imprimir um QR Code para uso no
-                    estabelecimento.
-                </p>
-            </section>
-
-            <section>
-                <h2 className="text-2xl font-bold mb-4">
-                    Checklist antes de divulgar o cardápio
-                </h2>
-                <p className="text-gray-600 mb-4">
-                    Antes de publicar o link, faça um pedido de teste pelo celular e
-                    confira os pontos que mais geram dúvidas no atendimento:
-                </p>
-                <ul className="space-y-2 text-gray-600 list-disc list-inside">
-                    <li>preços, tamanhos e adicionais estão fáceis de entender;</li>
-                    <li>itens indisponíveis não aparecem como disponíveis;</li>
-                    <li>telefone, endereço, horários e formas de pagamento estão corretos;</li>
-                    <li>o pedido chega completo e pode ser confirmado sem retrabalho.</li>
+                <ul className="mt-8 grid gap-6 md:grid-cols-3">
+                    {benefits.map(({ icon: Icon, title, text }) => (
+                        <li key={title} className="rounded-2xl bg-[#f7f8fa] p-5 sm:p-6">
+                            <Icon aria-hidden="true" className="mb-4 text-[#c43700]" size={24} />
+                            <h3 className="text-xl font-bold">{title}</h3>
+                            <p className="mt-2 leading-relaxed text-gray-600">{text}</p>
+                        </li>
+                    ))}
                 </ul>
-                <p className="text-gray-600 mt-4">
-                    Para o salão ou materiais impressos, você também pode criar um código
-                    na nossa <a className="text-blue-500 underline" href="/ferramentas/gerador-qr-code-cardapio">ferramenta gratuita de QR Code</a>.
-                </p>
-                <p className="text-gray-600 mt-4">
-                    Se ainda estiver organizando o menu, use o nosso <a className="text-blue-500 underline" href="/ferramentas/gerador-cardapio-digital">criador de cardápio digital</a> e o <a className="text-blue-500 underline" href="/ferramentas/gerador-descricao-produto-ia">gerador de descrições com IA</a>.
-                </p>
             </section>
-        </SeoPage>
+
+            <section aria-labelledby="publicar-cardapio" className="bg-[#f7f8fa]">
+                <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
+                    <h2 id="publicar-cardapio" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                        Do cardápio impresso ao primeiro pedido
+                    </h2>
+                    <ol className="mt-8 grid gap-7 md:grid-cols-3">
+                        {steps.map(({ icon: Icon, title, text }) => (
+                            <li key={title} className="flex items-start gap-4">
+                                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#fff0e8] text-[#c43700]">
+                                    <Icon aria-hidden="true" size={21} />
+                                </span>
+                                <div>
+                                    <h3 className="text-lg font-bold">{title}</h3>
+                                    <p className="mt-1 leading-relaxed text-gray-600">{text}</p>
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                </div>
+            </section>
+
+            <div className="mx-auto max-w-6xl px-5 pt-12 sm:px-8 sm:pt-16">
+                <section aria-labelledby="robo-whatsapp" className="grid items-center gap-6 rounded-2xl bg-[#23201e] px-6 py-8 text-white sm:px-9 sm:py-10 md:grid-cols-[minmax(0,1fr)_auto]">
+                    <div>
+                        <h2 id="robo-whatsapp" className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+                            Experimente o {IA_PLUS_WHATSAPP_ORDERING.title}
+                        </h2>
+                        <p className="mt-3 max-w-xl leading-relaxed text-[#e3dad5]">
+                            Converse com o robô da Pizzaria La Grucia, pergunte sobre os sabores ou simule um pedido. O robô com IA faz parte do iMenu Plus.
+                        </p>
+                    </div>
+                    <WhatsAppDemoButton />
+                </section>
+            </div>
+
+            <section aria-labelledby="perguntas" className="mx-auto grid max-w-6xl gap-7 px-5 py-12 sm:px-8 sm:py-16 md:grid-cols-[0.7fr_1.3fr] md:gap-12">
+                <div>
+                    <h2 id="perguntas" className="text-3xl font-extrabold tracking-tight sm:text-4xl">Perguntas frequentes</h2>
+                    <Link href="/cardapio-digital" className="mt-3 inline-flex items-center gap-2 font-semibold text-[#b63500] underline underline-offset-4">
+                        Compare 5 opções de cardápio digital
+                        <ArrowRight aria-hidden="true" size={16} />
+                    </Link>
+                </div>
+                <div className="space-y-3">
+                    {questions.map(({ question, answer }) => (
+                        <details key={question} className="group rounded-xl border border-[#e2e5e9]">
+                            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-[#d93d00] [&::-webkit-details-marker]:hidden">
+                                {question}
+                                <ChevronDown aria-hidden="true" className="size-5 shrink-0 transition-transform group-open:rotate-180" />
+                            </summary>
+                            <p className="px-4 pb-4 leading-relaxed text-gray-600">{answer}</p>
+                        </details>
+                    ))}
+                </div>
+            </section>
+
+            <section aria-labelledby="criar-cardapio" className="bg-[#fff4ed] px-5 py-10 text-center sm:py-14">
+                <h2 id="criar-cardapio" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                    Crie o cardápio do seu restaurante
+                </h2>
+                <Link href={signup} className={`mt-5 ${primaryLink}`}>
+                    Criar meu cardápio
+                    <ArrowRight aria-hidden="true" size={18} />
+                </Link>
+            </section>
+        </div>
     );
 }
