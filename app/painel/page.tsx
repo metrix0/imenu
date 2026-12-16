@@ -450,10 +450,10 @@ export default function PainelPedidosAtivosPage() {
                 rowClassName="panel-page-heading flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-4"
                 className="@container/orders"
                 titleContainerClassName="min-w-0 shrink-0"
-                actionsClassName="panel-page-actions flex w-full max-w-full flex-wrap items-center gap-2 @min-[700px]/orders:ml-auto @min-[700px]/orders:w-auto @min-[700px]/orders:justify-end"
+                actionsClassName="panel-page-actions flex w-full max-w-full flex-wrap items-center gap-2 @min-[700px]/orders:w-auto @min-[700px]/orders:flex-[1_0_auto] @min-[700px]/orders:justify-end"
                 actions={<>
                     <div
-                        className={`hidden shrink-0 overflow-hidden sm:block transition-[max-width,opacity] duration-300 motion-reduce:transition-none ${soundEnabled ? "max-w-0 opacity-0 delay-[900ms] pointer-events-none" : "max-w-[320px] opacity-100"}`}
+                        className={`hidden shrink-0 overflow-hidden sm:block @min-[700px]/orders:mr-auto transition-[max-width,opacity] duration-300 motion-reduce:transition-none ${soundEnabled ? "max-w-0 opacity-0 delay-[900ms] pointer-events-none" : "max-w-[320px] opacity-100"}`}
                         aria-hidden={soundEnabled}
                     >
                         <button
@@ -467,7 +467,7 @@ export default function PainelPedidosAtivosPage() {
                         >
                             <span ref={soundPromptContentRef} className="inline-flex min-w-10 w-max shrink-0 items-center justify-center whitespace-nowrap px-3 font-normal">
                                 <PanelIcon icon={soundEnabled ? LucideBell : LucideBellOff} />
-                                <span className={`ml-2 hidden @min-[1340px]/orders:inline`}>
+                                <span className={`ml-2 hidden md:@min-[600px]/orders:inline`}>
                                     {soundEnabled ? "Som ativado!" : "Clique para Ativar o som dos pedidos."}
                                 </span>
                             </span>
