@@ -226,7 +226,10 @@ export default function UIShowcase() {
             <ComponentBlock title="OrderBadge">
                 <div className="flex flex-wrap items-center gap-3">
                     {(["pending_online_payment", "pending_physical_payment", "paid", "preparing", "delivering", "done", "canceled"] as const).map(status => <OrderBadge key={status} status={status} />)}
-                    <OrderBadge status="delivering" readyOnSite /><OrderBadge kind="ifood" /><OrderBadge kind="payment">Pix</OrderBadge><OrderBadge kind="paymentConfirmed">Pago</OrderBadge><OrderBadge kind="table">Mesa 1</OrderBadge><OrderBadge kind="count">3</OrderBadge><OrderBadge kind="scheduled">18:30</OrderBadge><OrderBadge kind="elapsed">10 min</OrderBadge>
+                    <OrderBadge status="delivering" readyOnSite /><OrderBadge kind="ifood" /><OrderBadge kind="payment">Pix</OrderBadge><OrderBadge kind="paymentConfirmed">Pago</OrderBadge><OrderBadge kind="table">Mesa 1</OrderBadge><OrderBadge kind="count">3</OrderBadge><OrderBadge kind="scheduled">18:30</OrderBadge>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                    {[0, 1, 15, 30, 45, 60, 120].map(minutes => <OrderBadge key={minutes} kind="elapsed" elapsedMinutes={minutes}>{minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h`}</OrderBadge>)}
                 </div>
             </ComponentBlock>
             <ComponentBlock title="PageBadge"><div className="flex flex-wrap items-center gap-3">{(["inline", "button"] as const).map(size => <PageBadge key={size} href="#page-badge" icon={LucideStar} size={size}>Assistente IA</PageBadge>)}<PageBadge href="#page-badge" icon={LucideStar} variant="subtle">Assistente IA</PageBadge><WarningBox icon={LucideTriangleAlert}><span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">Revise as informações em <PageBadge href="#page-badge" icon={LucideStar} size="inline">Assistente IA</PageBadge>.</span></WarningBox><span id="page-badge" /></div></ComponentBlock>
