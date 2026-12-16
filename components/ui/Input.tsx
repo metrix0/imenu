@@ -174,7 +174,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                     {withIcon && (
                         <span
                             data-ui="icon-slot"
-                            className={`absolute top-1/2 -translate-y-1/2 text-[var(--im-menu-muted,#6b7280)] ${
+                            className={`absolute top-1/2 flex -translate-y-1/2 items-center text-[var(--im-menu-muted,#6b7280)] ${
                                 isLeft ? "left-3" : "right-3"
                             }`}
                         >
