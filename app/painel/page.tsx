@@ -37,9 +37,9 @@ import {
 
 
 const ORDER_FILTERS = [
-    { value: "new", label: "Novos", badge: "warning" },
-    { value: "preparing", label: "Em preparo", badge: "info" },
-    { value: "delivering", label: "Em entrega", badge: "purple" },
+    { value: "new", label: "Pendente", badge: "warning" },
+    { value: "preparing", label: "Preparando", badge: "info" },
+    { value: "delivering", label: "Em Rota", badge: "purple" },
 ] as const;
 type OrderFilter = typeof ORDER_FILTERS[number]["value"];
 
