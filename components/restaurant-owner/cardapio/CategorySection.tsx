@@ -137,13 +137,13 @@ export default function CategorySection({
             <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 md:flex md:flex-wrap md:justify-between ${!expanded && itemDropTarget && !itemDropTarget.itemId ? "rounded-lg outline outline-2 outline-brand" : ""}`}>
                 <div className="flex min-w-0 items-center gap-2">
                     {dragHandle && (
-                        <div className="flex shrink-0 items-center justify-center cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 p-1">
+                        <div className="flex shrink-0 items-center justify-center cursor-grab active:cursor-grabbing text-gray-500 panel-text-secondary hover:text-gray-600 p-1">
                             {dragHandle}
                         </div>
                     )}
                     <h3 className="min-w-0 text-xl panel-type-xl font-bold panel-weight-medium text-gray-800 panel-text-primary tracking-tight">
                         <button {...disclosure.triggerProps} className="flex min-w-0 max-w-full cursor-pointer items-center gap-2 text-left" title={category.name}>
-                            <CollapsibleChevron expanded={expanded} size="md" className="text-gray-500 panel-text-secondary" />
+                            <CollapsibleChevron expanded={expanded} size="md" className={`text-gray-500 panel-text-secondary ${expanded ? "!rotate-0" : "!-rotate-90"}`} />
                             <span className="min-w-0 truncate md:overflow-visible md:whitespace-normal md:text-clip md:break-words">{category.name}</span>
                         </button>
                     </h3>
@@ -168,7 +168,7 @@ export default function CategorySection({
                 </div>
             </div>
 
-            <CollapsibleContent id={disclosure.contentId} expanded={expanded} className="[overflow-anchor:none]">
+            <CollapsibleContent id={disclosure.contentId} expanded={expanded} className="[overflow-anchor:none] max-md:transition-opacity max-md:duration-100 max-md:motion-reduce:transition-none">
             <div className="pt-3">
             <div className={`bg-white border panel-control-border border-gray-200 panel-border-standard rounded-xl panel-radius-card 2xl:mt-4 overflow-hidden shadow-sm panel-surface-shadow 2xl:shadow-lg ${itemDropTarget && !itemDropTarget.itemId ? "outline outline-2 outline-brand" : ""}`}>
                 {localItems.slice(0, visibleCount ?? localItems.length).map((item) => (
