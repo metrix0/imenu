@@ -413,7 +413,7 @@ export default function MenuItemRow({
                         onEditingChange?.(true);
                     }}
                 >
-                    <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden 2xl:gap-4">
+                    <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden max-md:max-w-full 2xl:gap-4">
                         {renderDragHandle()}
 
                         {renderImageArea()}
