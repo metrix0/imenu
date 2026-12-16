@@ -133,7 +133,7 @@ export default function CategorySection({
     };
 
     return (
-        <div className={`animate-fadeUp ${expanded ? "mb-10" : "mb-0"}`}>
+        <div className={expanded ? "mb-10" : "mb-0"}>
             <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 md:flex md:flex-wrap md:justify-between ${!expanded && itemDropTarget && !itemDropTarget.itemId ? "rounded-lg outline outline-2 outline-brand" : ""}`}>
                 <div className="flex min-w-0 items-center gap-2">
                     {dragHandle && (

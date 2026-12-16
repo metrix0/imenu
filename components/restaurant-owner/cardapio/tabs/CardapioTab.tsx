@@ -16,7 +16,8 @@ import { planItemMove, type ItemOrderChange, type ItemDropTarget } from "@/lib/m
 import type { Category } from "@/lib/types/types";
 import { Sparkles as LucideSparkles, Layers as LucideLayers, Plus as LucidePlus, GripVertical as LucideGripVertical, Search as LucideSearch, ScanLine as LucideScanLine, FileText as LucideFileText, Image as LucideImage } from "lucide-react";
 
-const COLLAPSE_TTL = 24 * 60 * 60 * 1000;
+const COLLAPSE_TTL = 4 * 60 * 60 * 1000;
+const LEGACY_COLLAPSE_TTL = 24 * 60 * 60 * 1000;
 type CollapseState = { restaurantId: string; ids: string[]; expiresAt: number };
 
 function readCollapseState(restaurantId: string): CollapseState {
@@ -26,8 +27,11 @@ function readCollapseState(restaurantId: string): CollapseState {
         if (Array.isArray(stored)) {
             return { restaurantId, ids: stored.filter((id): id is string => typeof id === "string"), expiresAt: Date.now() + COLLAPSE_TTL };
         }
-        if (Array.isArray(stored?.ids) && typeof stored.expiresAt === "number" && stored.expiresAt > Date.now()) {
-            return { restaurantId, ids: stored.ids.filter((id: unknown): id is string => typeof id === "string"), expiresAt: stored.expiresAt };
+        if (Array.isArray(stored?.ids) && typeof stored.expiresAt === "number") {
+            const expiresAt = stored.ttl === COLLAPSE_TTL ? stored.expiresAt : stored.expiresAt - LEGACY_COLLAPSE_TTL + COLLAPSE_TTL;
+            if (expiresAt > Date.now()) {
+                return { restaurantId, ids: stored.ids.filter((id: unknown): id is string => typeof id === "string"), expiresAt };
+            }
         }
     } catch { /* Collapse remains usable without storage. */ }
     return empty;
@@ -106,10 +110,10 @@ export default function CardapioTab({
         setCollapsedCategories(state);
         try {
             const stored = JSON.parse(localStorage.getItem(collapseStorageKey) ?? "null");
-            if (Array.isArray(stored)) {
-                localStorage.setItem(collapseStorageKey, JSON.stringify({ ids: state.ids, expiresAt: state.expiresAt }));
-            } else if (stored && !state.expiresAt) {
+            if (stored && !state.expiresAt) {
                 localStorage.removeItem(collapseStorageKey);
+            } else if (state.expiresAt && stored?.ttl !== COLLAPSE_TTL) {
+                localStorage.setItem(collapseStorageKey, JSON.stringify({ ids: state.ids, expiresAt: state.expiresAt, ttl: COLLAPSE_TTL }));
             }
         } catch { /* optional persistence */ }
     }, [restaurantId, collapseStorageKey]);
@@ -584,7 +588,7 @@ export default function CardapioTab({
         } else {
             const expiresAt = Date.now() + COLLAPSE_TTL;
             setCollapsedCategories({ restaurantId, ids, expiresAt });
-            try { localStorage.setItem(collapseStorageKey, JSON.stringify({ ids, expiresAt })); } catch { /* optional persistence */ }
+            try { localStorage.setItem(collapseStorageKey, JSON.stringify({ ids, expiresAt, ttl: COLLAPSE_TTL })); } catch { /* optional persistence */ }
         }
     };
 
