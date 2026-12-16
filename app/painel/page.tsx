@@ -432,17 +432,6 @@ export default function PainelPedidosAtivosPage() {
                                     </Button>
                                 ))}
                             </div>
-                            <Button
-                                type="button"
-                                className={searchExpanding ? "@min-[1100px]/orders:hidden" : "@min-[1010px]/orders:hidden"}
-                                variant={orderFilter === "all" && !searchTerm && !mobileFiltersOpen ? "secondary" : "primary"}
-                                iconOnly
-                                aria-label={orderFilter === "all" ? "Filtrar pedidos" : `Filtrar pedidos: ${activeFilterLabel}`}
-                                aria-expanded={mobileFiltersOpen}
-                                aria-controls="mobile-order-filters"
-                                onClick={() => setMobileFiltersOpen(open => !open)}
-                                leftIcon={<PanelIcon icon={LucideFilter} />}
-                            />
                         </>
                     )}
                     <Button
@@ -471,6 +460,19 @@ export default function PainelPedidosAtivosPage() {
                         variant="secondary"
                         leftIcon={<PanelIcon icon={LucideShare2} />}
                     />
+                    {!ordersLoading && ordersLoadStatus === "loaded" && (
+                        <Button
+                            type="button"
+                            className={searchExpanding ? "@min-[1100px]/orders:hidden" : "@min-[1010px]/orders:hidden"}
+                            variant="secondary"
+                            iconOnly
+                            aria-label={orderFilter === "all" ? "Filtrar pedidos" : `Filtrar pedidos: ${activeFilterLabel}`}
+                            aria-expanded={mobileFiltersOpen}
+                            aria-controls="mobile-order-filters"
+                            onClick={() => setMobileFiltersOpen(open => !open)}
+                            leftIcon={<PanelIcon icon={LucideFilter} />}
+                        />
+                    )}
                     {pushEnabled === false && (
                         <div className="sm:hidden shrink-0 ml-1">
                             <button
