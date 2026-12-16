@@ -142,7 +142,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
             <InitialsAvatar name={details?.customer?.name || selected.name || "Cliente"} colorKey={selected.phone} size="lg" />
             <div className="min-w-0 flex-1">
               <h2 title={details?.customer?.name || selected.name || "Cliente"} className="truncate !pr-0 text-xl panel-type-xl font-bold panel-weight-medium">{(details?.customer?.name || selected.name) || "Cliente"}</h2>
-              <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
+              <p title={phone ? formatPhone(phone) : "Telefone não identificado"} className="mt-1 truncate text-sm panel-type-sm text-gray-500 panel-text-secondary">
                 {phone ? formatPhone(phone) : "Telefone não identificado"}
               </p>
             </div>
