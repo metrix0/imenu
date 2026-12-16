@@ -499,8 +499,8 @@ export default function MenuItemRow({
     );
 
     const renderDesktopPriceField = () => (
-        <div className="flex h-10 w-28 shrink-0 items-center gap-2 rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard bg-white px-2 focus-within:border-brand">
-            <span>R$</span>
+        <div className="flex h-10 w-28 shrink-0 items-center rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard bg-white px-2 focus-within:border-brand">
+            <span>R$&nbsp;</span>
             <input
                 aria-label="Preço do item"
                 value={priceInput}
@@ -512,7 +512,7 @@ export default function MenuItemRow({
                     setPriceCents(priceInputToCents(nextValue));
                 }}
                 onKeyDown={handleKeyDown}
-                className="min-w-0 flex-1 bg-transparent p-0 text-right outline-none ring-0 focus:outline-none focus:ring-0"
+                className="min-w-0 flex-1 bg-transparent p-0 text-left outline-none ring-0 focus:outline-none focus:ring-0"
                 disabled={isLoading}
             />
         </div>
