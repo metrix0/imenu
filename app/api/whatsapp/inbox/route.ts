@@ -5,6 +5,7 @@ import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { isUuid } from "@/lib/promotions/automatic";
 import {
     findWhatsAppInboxChatForOrder,
+    findWhatsAppInboxChatForPhone,
     getWhatsAppInboxConnection,
     getWhatsAppInboxMedia,
     getWhatsAppInboxThread,
@@ -70,6 +71,12 @@ export async function GET(request: NextRequest) {
             if (!isUuid(orderId)) throw new WhatsAppInboxError("Pedido inválido.");
             chatId = await findWhatsAppInboxChatForOrder(restaurantId, orderId);
             if (params.get("lookup") === "1") return NextResponse.json({ available: Boolean(chatId) });
+            if (!chatId) throw new WhatsAppInboxError("Conversa não encontrada.", 404);
+        }
+
+        const phone = params.get("phone");
+        if (!orderId && phone !== null) {
+            chatId = await findWhatsAppInboxChatForPhone(restaurantId, phone);
             if (!chatId) throw new WhatsAppInboxError("Conversa não encontrada.", 404);
         }
 

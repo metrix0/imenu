@@ -166,7 +166,7 @@ function useInboxCustomerProfile(restaurantId: string) {
     return {
         open,
         showProfile,
-        dialog: contact && <CustomerDetailsModal key={contact.chat_id} selected={{ phone: contact.phone, name: contact.name }}
+        dialog: contact && <CustomerDetailsModal key={contact.chat_id} selected={{ phone: contact.phone, name: contact.name, chatId: contact.chat_id }}
             restaurantId={restaurantId} open={open} onClose={() => setOpen(false)} />,
     };
 }
@@ -455,14 +455,16 @@ function InboxMessageMedia({ restaurantId, message, preview, onReady }: {
     );
 }
 
+type ConversationSelection = { chatId: string } | { orderId: string } | { phone: string };
+
 function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOpenProfile, onConnect, modal, preview }: {
     restaurantId: string;
-    selection: { chatId: string } | { orderId: string };
+    selection: ConversationSelection;
     revision: number;
     onChange: () => void;
     onBack?: () => void;
     onConnect?: () => void;
-    onOpenProfile: (contact: WhatsAppInboxContact) => void;
+    onOpenProfile?: (contact: WhatsAppInboxContact) => void;
     modal?: boolean;
     preview?: ThreadResult;
 }) {
@@ -478,14 +480,15 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     const prependHeight = useRef<number | null>(null);
     const followBottom = useRef(true);
     const readThrough = useRef<string | null>(null);
-    const chatId = "chatId" in selection ? selection.chatId : "";
+    const chatId = "chatId" in selection ? selection.chatId : "phone" in selection ? result?.conversation?.chat_id ?? "" : "";
     const orderId = "orderId" in selection ? selection.orderId : "";
+    const phone = "phone" in selection ? selection.phone : "";
 
     const path = useCallback((before?: string) => {
-        const params = new URLSearchParams(chatId ? { chatId } : { orderId });
+        const params = new URLSearchParams(chatId ? { chatId } : orderId ? { orderId } : { phone });
         if (before) params.set("before", before);
         return `${ENDPOINT}?${params}`;
-    }, [chatId, orderId]);
+    }, [chatId, orderId, phone]);
 
     useEffect(() => {
         if (preview) return;
@@ -609,7 +612,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     <Badge variant="neutral" icon={Bot} aria-hidden={contact.human}
                         className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-0" : "opacity-100"}`}>Robô</Badge>
                 </span>
-                <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => onOpenProfile(contact)} />
+                {onOpenProfile && <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => onOpenProfile(contact)} />}
             </header>
             {!modal && !result.connected && onConnect && <div className="shrink-0 px-3 pt-3 lg:hidden"><DisconnectedBanner onConnect={onConnect} /></div>}
             {error && <p role="alert" className="px-4 py-2 text-sm text-red-700">{error}</p>}
@@ -663,8 +666,8 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     );
 }
 
-export function OrderWhatsAppConversationModal({ restaurantId, orderId, open, onClose }: {
-    restaurantId: string; orderId: string; open: boolean; onClose: () => void;
+function ConversationModal({ restaurantId, selection, open, onClose, allowProfile = false }: {
+    restaurantId: string; selection: ConversationSelection; open: boolean; onClose: () => void; allowProfile?: boolean;
 }) {
     const { revision, refresh } = useInboxRefresh(restaurantId);
     const profile = useInboxCustomerProfile(restaurantId);
@@ -673,13 +676,25 @@ export function OrderWhatsAppConversationModal({ restaurantId, orderId, open, on
             <HybridModal open={open} onClose={() => { if (!profile.open) onClose(); }} height={0.85} handle={false} dragRegionHeight={12} xPadding={false}
                 className="max-md:[&>[data-ui=modal-close]]:!top-3.5" contentClassName="h-full !p-0 overflow-hidden">
                 <div className="h-full min-h-0">
-                    <InboxThread key={orderId} restaurantId={restaurantId} selection={{ orderId }} revision={revision}
-                        onChange={refresh} onOpenProfile={profile.showProfile} modal />
+                    <InboxThread key={JSON.stringify(selection)} restaurantId={restaurantId} selection={selection} revision={revision}
+                        onChange={refresh} onOpenProfile={allowProfile ? profile.showProfile : undefined} modal />
                 </div>
             </HybridModal>
             {profile.dialog}
         </>
     );
+}
+
+export function OrderWhatsAppConversationModal({ restaurantId, orderId, open, onClose }: {
+    restaurantId: string; orderId: string; open: boolean; onClose: () => void;
+}) {
+    return <ConversationModal restaurantId={restaurantId} selection={{ orderId }} open={open} onClose={onClose} allowProfile />;
+}
+
+export function CustomerWhatsAppConversationModal(props: {
+    restaurantId: string; selection: { chatId: string } | { phone: string }; open: boolean; onClose: () => void;
+}) {
+    return <ConversationModal {...props} />;
 }
 
 export default function WhatsAppInbox({ restaurantId, preview = false }: { restaurantId: string; preview?: boolean }) {

@@ -128,6 +128,20 @@ export async function findWhatsAppInboxChatForOrder(restaurantId: string, orderI
     return result?.chat_id ?? null;
 }
 
+export async function findWhatsAppInboxChatForPhone(restaurantId: string, value: string) {
+    const phone = normalizeCustomerPhone(value);
+    if (!phone) throw new WhatsAppInboxError("Telefone inválido.");
+    const { rows: [result] } = await query<{ chat_id: string }>(
+        `SELECT c.chat_id FROM whatsapp_conversations c
+         WHERE c.restaurant_id = $1 AND ${phoneSql} = $2
+           AND c.chat_id ~ '^[0-9]{6,20}@(c[.]us|lid)$'
+         ORDER BY GREATEST(c.last_inbound_at, c.last_owner_message_at, c.created_at) DESC, c.chat_id
+         LIMIT 1`,
+        [restaurantId, phone],
+    );
+    return result?.chat_id ?? null;
+}
+
 export async function getWhatsAppInboxThread({ restaurantId, chatId }: Chat, before: string | null) {
     const [contact, history] = await Promise.all([
         query<WhatsAppInboxContact>(

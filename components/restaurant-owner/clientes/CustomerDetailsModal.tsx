@@ -6,7 +6,11 @@ import type { CustomerRow } from "@/lib/services/crm";
 import DataTable from "@/components/ui/DataTable";
 import Pagination from "@/components/ui/Pagination";
 import HybridModal from "@/components/ui/HybridModal";
-import Card from "@/components/ui/Card";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import ListLoader from "@/components/ui/ListLoader";
+import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
+import { CustomerWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
+import { useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import Button from "@/components/ui/Button";
 import Tooltip from "@/components/ui/Tooltip";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
@@ -14,10 +18,10 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import { formatPrice } from "@/lib/utils/formatPrice";
 import { formatPhone } from "@/lib/dev/dashboardFormat";
-import { Trash2 as LucideTrash2, UserRound } from "lucide-react";
+import { Trash2 as LucideTrash2, UserRound, MessageCircle } from "lucide-react";
 
 type CustomerMetrics = Pick<CustomerRow, "order_count" | "spending_cents" | "average_ticket_cents">;
-type CustomerSelection = Pick<CustomerRow, "name"> & { phone: string | null } & Partial<CustomerMetrics>;
+type CustomerSelection = Pick<CustomerRow, "name"> & { phone: string | null; chatId?: string } & Partial<CustomerMetrics>;
 
 type Details = {
   customer: Pick<CustomerRow, "phone" | "name" | "address" | "opted_out_at"> | null;
@@ -73,6 +77,8 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
   onClose: () => void;
   onDelete?: () => void;
 }) {
+  const plus = useRestaurantPlus(restaurantId);
+  const [dialog, setDialog] = useState<"conversation" | "plus" | null>(null);
   const [favoritePage, setFavoritePage] = useState(0);
   const [orderPage, setOrderPage] = useState(0);
   const [details, setDetails] = useState<Details | null>(null);
@@ -100,34 +106,37 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
     return () => controller.abort();
   }, [restaurantId, phone, orderPage, open]);
 
+  const activeDialog = open ? (dialog === "conversation" && plus === false ? "plus" : dialog) : null;
   return (
+    <>
       <HybridModal
-        open={open}
+        open={open && !activeDialog}
         onClose={onClose}
-        height={phone ? 0.85 : 0.28}
+        height={phone ? 0.75 : 0.38} xPadding={false}
         className={phone ? undefined : "sm:!max-w-md"}
         contentClassName="overflow-y-auto"
       >
-        <div className="space-y-5 px-5 py-6">
-          <div className="flex items-center gap-3">
+        <div className="space-y-5 px-4 py-5 sm:px-5 sm:py-6">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 pr-9 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
             <InitialsAvatar name={details?.customer?.name || selected.name || "Cliente"} colorKey={selected.phone} size="lg" />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <h2 className="text-xl panel-type-xl font-bold panel-weight-medium">{(details?.customer?.name || selected.name) || "Cliente"}</h2>
               <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                 {phone ? formatPhone(phone) : "Telefone não identificado"}
               </p>
             </div>
+            {(phone || selected.chatId) && <Button type="button" variant="secondary" className="max-sm:col-span-2 max-sm:justify-self-start" disabled={plus === null} leftIcon={<PanelIcon icon={MessageCircle} />} onClick={() => setDialog(plus ? "conversation" : "plus")}>Ver conversa</Button>}
           </div>
-          {phone && <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          {phone && <div className="grid grid-cols-3 gap-3 rounded-lg panel-radius-card bg-[var(--im-menu-soft,#f5f5f5)] px-3 py-4 sm:px-4">
             {[
               { label: "Pedidos", value: metrics ? String(metrics.order_count) : "—" },
               { label: "Total gasto", value: metrics ? formatPrice(metrics.spending_cents) : "—" },
               { label: "Ticket médio", value: metrics ? formatPrice(metrics.average_ticket_cents) : "—" },
             ].map(({ label, value }) => (
-              <Card key={label} className="min-w-0 !p-3 sm:!p-4 !shadow-none">
-                <p className="text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary">{label}</p>
-                <p className="mt-2 break-words text-lg sm:text-xl font-semibold tabular-nums tracking-tight text-gray-900 panel-text-primary">{value}</p>
-              </Card>
+              <div key={label} className="min-w-0">
+                <p className="text-xs panel-type-xs text-gray-600 panel-text-secondary">{label}</p>
+                <p className="mt-1 break-words text-base sm:text-xl font-semibold tabular-nums tracking-tight text-gray-900 panel-text-primary">{value}</p>
+              </div>
             ))}
           </div>}
           {!phone ? (
@@ -137,75 +146,10 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
               {detailsError}
             </p>
           ) : !details ? (
-            <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Carregando histórico...</p>
+            <ListLoader lines={3} />
           ) : (
             <>
-              {details.customer?.address ? (
-                <Card>
-                  <h3 className="font-semibold panel-weight-medium tracking-normal">Último endereço</h3>
-                  <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
-                    {details.customer.address.formatted ||
-                      [
-                        details.customer.address.rua,
-                        details.customer.address.numero,
-                        details.customer.address.bairro,
-                        details.customer.address.cidade,
-                        details.customer.address.estado,
-                        details.customer.address.cep,
-                        details.customer.address.complemento,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                  </p>
-                </Card>
-              ) : null}
-              <div>
-                <h3 className="mb-2 font-semibold panel-weight-medium tracking-normal">Hábitos de consumo</h3>
-                <p className="mb-3 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                  Padrões de horário, produto e dia da semana de compra dos clientes.
-                </p>
-                {details.habits.length ? (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {visiblePurchaseHabits(details.habits).map((habit) => (
-                      <div key={habit.kind}
-                        className="rounded-lg panel-radius-card border panel-control-border border-[#e2e5e9] bg-[#f7f8fa] px-3 py-3">
-                        <p className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">
-                          {purchaseHabitLabel(habit)}
-                        </p>
-                        <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                          {habit.count} dias com compras
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Nenhum hábito recorrente identificado.</p>
-                )}
-              </div>
-              <div>
-                <h3 className="mb-3 font-semibold panel-weight-medium tracking-normal">Produtos favoritos</h3>
-                <DataTable
-                  rows={details.favorites.slice(favoritePage * FAVORITES_PAGE_SIZE, (favoritePage + 1) * FAVORITES_PAGE_SIZE)}
-                  rowKey={(r) => r.item_id || r.name}
-                  emptyMessage="Ainda sem produtos comprados."
-                  columns={[
-                    { key: "name", label: "Produto", render: (r) => r.name },
-                    {
-                      key: "qty",
-                      label: "Quantidade comprada",
-                      render: (r) => r.quantity,
-                    },
-                  ]}
-                />
-                {details.favorites.length > FAVORITES_PAGE_SIZE && (
-                  <Pagination
-                    page={favoritePage}
-                    pageCount={Math.ceil(details.favorites.length / FAVORITES_PAGE_SIZE)}
-                    onChange={setFavoritePage}
-                  />
-                )}
-              </div>
-              <div>
+              <div className="max-sm:[&_th]:!px-2 max-sm:[&_td]:!px-2">
                 <h3 className="mb-3 font-semibold panel-weight-medium tracking-normal">Últimos pedidos</h3>
                 <DataTable
                   loading={detailsLoading}
@@ -243,6 +187,70 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
                   />
                 )}
               </div>
+              <CollapsibleSection title="Mais informações" compactHeader className="border-t border-[var(--im-menu-border,#e2e5e9)] pt-3">
+              {details.customer?.address ? (
+                <div>
+                  <h3 className="font-semibold panel-weight-medium tracking-normal">Último endereço</h3>
+                  <p className="mt-2 text-sm panel-type-sm text-gray-600 panel-text-secondary">
+                    {details.customer.address.formatted ||
+                      [
+                        details.customer.address.rua,
+                        details.customer.address.numero,
+                        details.customer.address.bairro,
+                        details.customer.address.cidade,
+                        details.customer.address.estado,
+                        details.customer.address.cep,
+                        details.customer.address.complemento,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                  </p>
+                </div>
+              ) : null}
+              <div>
+                <h3 className="mb-2 font-semibold panel-weight-medium tracking-normal">Hábitos de consumo</h3>
+                {details.habits.length ? (
+                  <div className="divide-y divide-[var(--im-menu-border,#e2e5e9)]">
+                    {visiblePurchaseHabits(details.habits).map((habit) => (
+                      <div key={habit.kind}
+                        className="flex flex-wrap items-baseline justify-between gap-1 py-2">
+                        <p className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">
+                          {purchaseHabitLabel(habit)}
+                        </p>
+                        <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                          {habit.count} dias com compras
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Nenhum hábito recorrente identificado.</p>
+                )}
+              </div>
+              <div>
+                <h3 className="mb-3 font-semibold panel-weight-medium tracking-normal">Produtos favoritos</h3>
+                <DataTable
+                  rows={details.favorites.slice(favoritePage * FAVORITES_PAGE_SIZE, (favoritePage + 1) * FAVORITES_PAGE_SIZE)}
+                  rowKey={(r) => r.item_id || r.name}
+                  emptyMessage="Ainda sem produtos comprados."
+                  columns={[
+                    { key: "name", label: "Produto", render: (r) => r.name },
+                    {
+                      key: "qty",
+                      label: "Quantidade comprada",
+                      render: (r) => r.quantity,
+                    },
+                  ]}
+                />
+                {details.favorites.length > FAVORITES_PAGE_SIZE && (
+                  <Pagination
+                    page={favoritePage}
+                    pageCount={Math.ceil(details.favorites.length / FAVORITES_PAGE_SIZE)}
+                    onChange={setFavoritePage}
+                  />
+                )}
+              </div>
+              </CollapsibleSection>
             </>
           )}
           {phone && onDelete && (
@@ -258,5 +266,12 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
           )}
         </div>
       </HybridModal>
+      {activeDialog === "conversation" && (selected.chatId || phone) && (
+        <CustomerWhatsAppConversationModal restaurantId={restaurantId} selection={selected.chatId ? { chatId: selected.chatId } : { phone: phone! }} open onClose={() => setDialog(null)} />
+      )}
+      <IaPlusSalesModal open={activeDialog === "plus"} onClose={() => setDialog(null)} restaurantId={restaurantId}
+        contextFeature="conversas" contextMessage="Consulte o histórico de conversas dos seus clientes pelo WhatsApp com o iMenu Plus."
+        onPaid={() => window.location.reload()} />
+    </>
   );
 }
