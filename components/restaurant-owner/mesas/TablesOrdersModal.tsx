@@ -225,9 +225,9 @@ export default function TablesOrdersModal({
                                                             {order.customer_name}
                                                         </p>
                                                     </div>
-                                                    <div className="shrink-0 text-right">
+                                                    <div className="flex shrink-0 flex-col items-center gap-1">
                                                         <OrderBadge status={order.status} readyOnSite />
-                                                        <p className="mt-1 text-xs panel-type-xs font-semibold panel-weight-medium text-gray-700">
+                                                        <p className="text-xs panel-type-xs font-semibold panel-weight-medium text-gray-700">
                                                             {formatMoney(order.total_cents)}
                                                         </p>
                                                     </div>
