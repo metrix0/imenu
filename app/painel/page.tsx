@@ -151,7 +151,7 @@ export default function PainelPedidosAtivosPage() {
         const init = async () => {
             // CENÁRIO A: Já temos o ID no Zustand (Navegação interna)
             if (restaurantId) {
-                await fetchOrders(restaurantId);
+                const ordersRequest = fetchOrders(restaurantId);
                 void fetchMesasAccess(restaurantId);
 
                 if (!useCreationStore.getState().restaurantSlug) {
@@ -166,6 +166,7 @@ export default function PainelPedidosAtivosPage() {
                     }
                 }
 
+                await ordersRequest;
                 setIsLoading(false);
                 return;
             }
@@ -190,8 +191,8 @@ export default function PainelPedidosAtivosPage() {
                 setRestaurantId(restaurant.id);
                 setRestaurantSlug(restaurant.url_slug);
 
+                void fetchMesasAccess(restaurant.id);
                 await fetchOrders(restaurant.id);
-                await fetchMesasAccess(restaurant.id);
 
             }
             setIsLoading(false);
@@ -248,7 +249,7 @@ export default function PainelPedidosAtivosPage() {
         };
     }, [restaurantId]);
 
-    if (isLoading || (restaurantId && (!mobilePrint || ordersLoadStatus === "pending"))) {
+    if (!restaurantId && isLoading) {
         return (
             <PageLoader label="Carregando painel" />
         );
@@ -364,7 +365,9 @@ export default function PainelPedidosAtivosPage() {
                 </>}
             />
             {/* Grid de Pedidos */}
-            {ordersLoadStatus === "failed" ? (
+            {ordersLoadStatus === "pending" || !mobilePrint ? (
+                <PageLoader label="Carregando pedidos" />
+            ) : ordersLoadStatus === "failed" ? (
                 <p className="text-center text-gray-500 panel-text-secondary" role="alert">Não foi possível carregar os pedidos.</p>
             ) : orders.length === 0 ? (
                 <div className="panel-empty text-center flex flex-col items-center bg-white">
