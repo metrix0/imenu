@@ -379,7 +379,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     }
                 });
             },
-            { threshold: 0.5 }
+            { threshold: 0.1 }
         );
 
         elements.forEach((element) => observer.observe(element));
@@ -416,12 +416,12 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         alt="iMenu Logo"
                         width={200}
                         height={42}
-                        className="ml-4 h-6 w-auto cursor-pointer min-[1400px]:ml-6 min-[1400px]:h-8 2xl:ml-8 2xl:h-10"
+                        className="h-6 w-auto cursor-pointer md:ml-4 min-[1400px]:ml-6 min-[1400px]:h-8 2xl:ml-8 2xl:h-10"
                         onClick={() => router.push("#")}
                     />
                 </div>
 
-                <nav className="z-30 flex items-center gap-8 text-[13px] font-medium md:z-auto min-[1400px]:gap-10 2xl:gap-11">
+                <nav className="z-30 hidden items-center gap-8 md:flex text-[13px] font-medium md:z-auto min-[1400px]:gap-10 2xl:gap-11">
                     <a
                         href="#"
                         className="hidden !text-[13px] !font-medium text-[color:var(--panel-muted)] transition-colors hover:text-[#1d1d1d] md:block"
@@ -468,28 +468,28 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                 </nav>
             </header>
 
-            <section className="relative mx-auto grid h-full grid-cols-1 gap-10 px-6 py-0 text-center md:h-[89svh] md:grid-cols-2 md:px-15 md:py-20 md:text-left min-[1400px]:gap-14 min-[1400px]:px-20 2xl:max-w-[1920px] 2xl:px-24">
-                <div className="-mt-10 flex flex-col justify-start md:mt-0 md:justify-center">
+            <section className="relative mx-auto grid h-full grid-cols-1 gap-0 px-6 pb-6 md:gap-10 text-center md:h-[89svh] md:grid-cols-2 md:px-15 md:py-20 md:text-left min-[1400px]:gap-14 min-[1400px]:px-20 2xl:max-w-[1920px] 2xl:px-24">
+                <div className="flex min-w-0 flex-col justify-start md:justify-center">
                     <div className="flex items-center justify-center md:hidden">
-                        <div className="relative top-0 z-1 h-120 w-100 overflow-hidden">
+                        <div className="relative top-0 z-1 h-[min(48svh,400px)] w-full max-w-[400px] overflow-hidden">
                             <LandingPhoneAnimation />
                         </div>
                     </div>
 
                     {heroVariant === "B" ? (
-                    <h1 ref={heroExperimentRef} className="mt-6 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]" style={{ containerType: "inline-size" }}>
+                    <h1 ref={heroExperimentRef} className="mt-4 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]" style={{ containerType: "inline-size" }}>
                         {LANDING_EXPERIMENT.headlines.B[0]}
                         <br />
                         <span className="text-brand" style={{ fontSize: "min(0.85em, 7.5cqw)" }}>{LANDING_EXPERIMENT.headlines.B[1]}</span>
                     </h1>
                     ) : (
-                    <h1 ref={heroExperimentRef} className="mt-6 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]">
+                    <h1 ref={heroExperimentRef} className="mt-4 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]">
                         O novo Cardápio Digital
                         <br />
                         <span className="text-brand">100% Gratuito</span>
                     </h1>
                     )}
-                    <h2 className="mt-4 leading-normal text-[color:var(--panel-muted)] md:mt-0 md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
+                    <h2 className="mt-2 leading-normal text-[color:var(--panel-muted)] md:mt-0 md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
                         Cardápio digital para Restaurantes e Delivery. Pronto em 3
                         minutos com{" "}
                         <Tooltip
@@ -502,7 +502,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             </u>
                         </Tooltip>.
                     </h2>
-                    <div className="mt-5 hidden flex-wrap items-center gap-x-2.5 gap-y-1 text-base leading-normal font-normal text-[color:var(--panel-muted)] md:flex md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-[1.6]">
+                    <div className="mt-5 hidden flex-wrap items-center gap-x-2.5 gap-y-1 text-base leading-normal font-normal text-[color:var(--panel-muted)] md:flex md:leading-7 lg:max-xl:grid lg:max-xl:grid-cols-2 lg:max-xl:w-fit lg:max-xl:gap-x-4 min-[1400px]:text-lg min-[1400px]:leading-[1.6]">
                         {["Grátis", "Sem cartão", "Sem limites de Pedidos", "Sem taxas"].map((benefit) => (
                             <span key={benefit} className="inline-flex items-center gap-[0.25em]">
                                 <PanelIcon icon={Check} iconSize="1.25em" style={{ strokeWidth: 2.5 }} className="shrink-0 text-green" />
@@ -511,11 +511,11 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         ))}
                     </div>
 
-                    <div className="mt-6 flex flex-col items-center md:items-start min-[1400px]:mt-8 2xl:mt-9">
-                        <div className={`flex flex-row flex-nowrap items-center justify-center md:justify-start min-[1400px]:gap-5 2xl:gap-6 ${heroVariant === "B" ? "gap-2 lg:gap-4" : "gap-4"}`}>
+                    <div className="mt-5 flex flex-col items-center md:mt-6 md:items-start min-[1400px]:mt-8 2xl:mt-9">
+                        <div className={`flex w-full flex-row flex-nowrap items-center justify-center md:w-auto md:justify-start min-[1400px]:gap-5 2xl:gap-6 ${heroVariant === "B" ? "gap-2 lg:gap-4" : "gap-2 md:gap-4"}`}>
                             <Button
                                 onClick={() => router.push("/restaurante/registrar")}
-                                className={heroVariant === "B" ? LANDING_HERO_PRIMARY_BUTTON.replace("!px-6", "!px-3 lg:!px-6") : LANDING_HERO_PRIMARY_BUTTON}
+                                className={`${heroVariant === "B" ? LANDING_HERO_PRIMARY_BUTTON.replace("!px-6", "!px-3 lg:!px-6") : LANDING_HERO_PRIMARY_BUTTON} max-md:!px-3 max-md:!text-sm`}
                             >
                                 {LANDING_EXPERIMENT.variants[heroVariant]}
                             </Button>
@@ -523,7 +523,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                 <Button
                                     variant="secondary"
                                     onClick={handlePanelLogin}
-                                    className={heroVariant === "B" ? LANDING_HERO_SECONDARY_BUTTON.replace("!px-6", "!px-3 lg:!px-6") : LANDING_HERO_SECONDARY_BUTTON}
+                                    className={`${heroVariant === "B" ? LANDING_HERO_SECONDARY_BUTTON.replace("!px-6", "!px-3 lg:!px-6") : LANDING_HERO_SECONDARY_BUTTON} max-md:!px-3 max-md:!text-sm`}
                                     aria-label="Entrar no Painel"
                                 >
                                     {heroVariant === "B" ? <><span className="lg:hidden">Entrar</span><span className="hidden lg:inline">Entrar no Painel</span></> : "Entrar no Painel"}
@@ -536,7 +536,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                 />
                             </div>
                         </div>
-                        <div className="mt-3 flex flex-nowrap items-center justify-center gap-2 text-[13px] leading-4 font-normal whitespace-nowrap text-[color:var(--panel-muted)] md:hidden">
+                        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-xs leading-4 font-normal whitespace-nowrap text-[color:var(--panel-muted)] md:hidden">
                             {["Sem cartão", "Sem limites de Pedidos", "Sem taxas"].map((benefit) => (
                                 <span key={benefit} className="inline-flex items-center gap-[0.25em]">
                                     <PanelIcon icon={Check} iconSize="1.25em" style={{ strokeWidth: 2.5 }} className="shrink-0 text-green" />
@@ -550,7 +550,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     </div>
                 </div>
 
-                <div className="flex items-center justify-center">
+                <div className="hidden items-center justify-center md:flex">
                     <div className="absolute top-0 hidden h-full w-100 overflow-hidden md:block min-[1400px]:w-112 2xl:w-128">
                         <LandingPhoneAnimation />
                     </div>
@@ -591,8 +591,8 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     </span>
                 </h2>
 
-                <div className="flex flex-col gap-4 md:mx-18 md:flex-row md:gap-12 min-[1400px]:mx-24 2xl:mx-28">
-                    <div className="flex h-auto flex-1 flex-col items-center gap-8 md:flex-row md:items-start md:gap-10 min-[1400px]:gap-12 2xl:min-w-0 2xl:gap-16">
+                <div className="flex flex-col gap-4 md:mx-6 md:flex-row md:gap-6 xl:mx-18 xl:gap-12 min-[1400px]:mx-24 2xl:mx-28">
+                    <div className="flex h-auto min-w-0 flex-1 flex-col items-center gap-8 md:flex-row md:items-start md:gap-4 md:max-xl:flex-[1.25] xl:gap-10 min-[1400px]:gap-12 2xl:min-w-0 2xl:gap-16">
                         <div
                             id="logos"
                             className="reveal fade-up flex h-full flex-row items-center justify-center gap-5 pt-4 md:flex-col min-[1400px]:gap-6 2xl:gap-8"
@@ -628,8 +628,8 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             ))}
                         </div>
 
-                        <div className="reveal fade-right delay-300 max-md:!opacity-100 max-md:!transform-none max-md:!transition-none relative z-50 flex h-full flex-1 flex-col gap-8 md:flex-row min-[1400px]:gap-10 2xl:gap-12 2xl:min-w-[34.5rem]">
-                            <div className="w-full md:w-[45%] min-[1400px]:w-[47%] 2xl:w-[50%]">
+                        <div className="reveal fade-right delay-300 max-md:!opacity-100 max-md:!transform-none max-md:!transition-none relative z-50 flex h-full min-w-0 flex-1 flex-col gap-8 md:flex-row md:max-xl:gap-4 min-[1400px]:gap-10 2xl:gap-12 2xl:min-w-[34.5rem]">
+                            <div className="w-full min-w-0 md:w-[45%] min-[1400px]:w-[47%] 2xl:w-[50%]">
                                 <div className="relative mx-auto aspect-[9/16] h-full max-h-[65svh] w-full max-w-sm overflow-hidden min-[1400px]:max-h-[68svh]">
                                     <div
                                         key={selected}
@@ -653,7 +653,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                 </div>
                             </div>
 
-                            <div className="z-40 mt-4 ml-0 flex w-full flex-col justify-center gap-8 text-center md:mt-0 md:ml-3 md:w-[43%] md:text-left min-[1400px]:gap-10 2xl:gap-11">
+                            <div className="z-40 mt-4 ml-0 flex w-full flex-col justify-center gap-8 text-center md:mt-0 md:ml-3 md:w-[43%] md:text-left md:max-xl:ml-0 md:max-xl:w-[50%] md:max-xl:min-w-0 md:max-xl:gap-5 min-[1400px]:gap-10 2xl:gap-11">
                                 <div>
                                     <h3 className="mb-1 text-lg font-bold min-[1400px]:mb-2.5 min-[1400px]:text-xl">
                                         Venda sem taxas
@@ -688,7 +688,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                                 "https://www.imenuapp.com.br/pizzaria-la-grucia"
                                             )
                                         }
-                                        className="whitespace-nowrap min-[1400px]:!min-h-11 min-[1400px]:!text-sm"
+                                        className="whitespace-nowrap md:max-xl:whitespace-normal md:max-xl:!px-2 min-[1400px]:!min-h-11 min-[1400px]:!text-sm"
                                     >
                                         Ver cardápio de exemplo
                                     </Button>
@@ -703,14 +703,14 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         </div>
                     </div>
 
-                    <div className="relative z-1 mt-10 flex flex-1 items-center justify-center md:mt-0 md:h-[63svh]">
+                    <div className="relative z-1 mt-10 flex min-w-0 flex-1 items-center justify-center md:mt-0 md:h-[63svh]">
                         <div className="reveal fade-left delay-500 relative z-1 h-full w-full">
                             <Image
                                 src="/images/MonitorGraph.png"
                                 alt="Destaque do painel e resultados"
                                 width={1080}
                                 height={1920}
-                                className="z-1 mt-0 ml-0 h-[105%] w-auto md:-mt-5 md:ml-7 min-[1400px]:ml-10 2xl:-mt-10 2xl:ml-20"
+                                className="z-1 mt-0 ml-0 h-[105%] w-auto md:-mt-5 md:ml-7 md:max-xl:!mt-0 md:max-xl:!ml-0 md:max-xl:h-full md:max-xl:w-full md:max-xl:object-contain min-[1400px]:ml-10 2xl:-mt-10 2xl:ml-20"
                             />
                         </div>
                     </div>
