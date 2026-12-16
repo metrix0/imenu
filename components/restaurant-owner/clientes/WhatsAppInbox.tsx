@@ -603,7 +603,9 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
 
     if (!contact) return (
         <div className="flex h-full flex-col px-4 py-4">
-            {onBack && <Button variant="secondary" onClick={onBack} className="self-start lg:hidden" leftIcon={<PanelIcon icon={ArrowLeft} />}>Conversas</Button>}
+            {onBack && (modal
+                ? <Button variant="secondary" iconOnly aria-label="Voltar ao perfil" className="self-start" leftIcon={<PanelIcon icon={ArrowLeft} />} onClick={onBack} />
+                : <Button variant="secondary" onClick={onBack} className="self-start lg:hidden" leftIcon={<PanelIcon icon={ArrowLeft} />}>Conversas</Button>)}
             {!result && !error ? <div className="mt-5"><ListLoader lines={3} /></div> : (
                 <p className="my-auto text-center text-sm text-gray-600 panel-text-secondary" role={error ? "alert" : undefined}>{error || "Conversa não encontrada."}</p>
             )}
@@ -613,7 +615,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     return (
         <section aria-label="Histórico da conversa" className="flex h-full min-w-0 flex-col">
             <header className={`flex shrink-0 items-center gap-2 border-b sm:gap-2.5 border-[#e2e5e9] bg-white panel-border-standard px-3 sm:px-4 max-[360px]:gap-1 max-[360px]:px-2 ${modal ? "h-[68px] !pr-14" : "h-[72px]"}`}>
-                {onBack && <Button variant="secondary" iconOnly aria-label="Voltar às conversas" className="lg:hidden"
+                {onBack && <Button variant="secondary" iconOnly aria-label={modal ? "Voltar ao perfil" : "Voltar às conversas"} className={modal ? "shrink-0" : "lg:hidden"}
                     leftIcon={<PanelIcon icon={ArrowLeft} />} onClick={onBack} />}
                 <span className="hidden shrink-0 sm:inline-flex"><InitialsAvatar name={contactName(contact)} colorKey={contact.phone || contact.chat_id} /></span>
                 <div className="min-w-0 flex-1">
@@ -724,10 +726,12 @@ export function OrderWhatsAppConversationModal({ restaurantId, orderId, open, on
     return <ConversationModal restaurantId={restaurantId} selection={{ orderId }} open={open} onClose={onClose} allowProfile />;
 }
 
-export function CustomerWhatsAppConversationModal(props: {
-    restaurantId: string; selection: { chatId: string } | { phone: string }; open: boolean; onClose: () => void;
+export function CustomerWhatsAppConversation({ restaurantId, selection, onBack }: {
+    restaurantId: string; selection: { chatId: string } | { phone: string }; onBack: () => void;
 }) {
-    return <ConversationModal {...props} />;
+    const { revision, refresh } = useInboxRefresh(restaurantId);
+    return <InboxThread key={JSON.stringify(selection)} restaurantId={restaurantId} selection={selection}
+        revision={revision} onChange={refresh} onBack={onBack} modal />;
 }
 
 export default function WhatsAppInbox({ restaurantId, preview = false }: { restaurantId: string; preview?: boolean }) {

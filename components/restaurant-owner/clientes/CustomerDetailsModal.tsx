@@ -6,10 +6,11 @@ import type { CustomerRow } from "@/lib/services/crm";
 import DataTable from "@/components/ui/DataTable";
 import Pagination from "@/components/ui/Pagination";
 import HybridModal from "@/components/ui/HybridModal";
+import ModalFlowStep from "@/components/ui/ModalFlowStep";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import ListLoader from "@/components/ui/ListLoader";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
-import { CustomerWhatsAppConversationModal } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
+import { CustomerWhatsAppConversation } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
 import { useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import Button from "@/components/ui/Button";
 import Tooltip from "@/components/ui/Tooltip";
@@ -79,6 +80,10 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
 }) {
   const plus = useRestaurantPlus(restaurantId);
   const [dialog, setDialog] = useState<"conversation" | "plus" | null>(null);
+  const [navigated, setNavigated] = useState(false);
+  useEffect(() => {
+    if (!open) { setDialog(null); setNavigated(false); }
+  }, [open]);
   const [favoritePage, setFavoritePage] = useState(0);
   const [orderPage, setOrderPage] = useState(0);
   const [details, setDetails] = useState<Details | null>(null);
@@ -106,26 +111,36 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
     return () => controller.abort();
   }, [restaurantId, phone, orderPage, open]);
 
-  const activeDialog = open ? (dialog === "conversation" && plus === false ? "plus" : dialog) : null;
+  const activeDialog = dialog === "conversation" && plus === false ? "plus" : dialog;
   return (
     <>
       <HybridModal
-        open={open && !activeDialog}
+        open={open && activeDialog !== "plus"}
         onClose={onClose}
-        height={phone ? 0.75 : 0.38} xPadding={false}
-        className={phone ? undefined : "sm:!max-w-md"}
-        contentClassName="overflow-y-auto"
+        height={phone || activeDialog === "conversation" ? 0.75 : 0.38}
+        handle={false} dragRegionHeight={12} xPadding={false}
+        className={`md:[&>.panel-modal-body]:!overflow-hidden max-md:[&>[data-ui=modal-close]]:!top-3.5 ${!phone && activeDialog !== "conversation" ? "sm:!max-w-md" : ""}`}
+        contentClassName="!p-0 !overflow-hidden"
       >
-        <div className="space-y-5 px-4 py-5 sm:px-5 sm:py-6">
+        <div className="h-full min-h-0 overflow-hidden">
+        {activeDialog === "conversation" && (selected.chatId || phone) ? (
+          <ModalFlowStep key="conversation" animate>
+            <CustomerWhatsAppConversation restaurantId={restaurantId} selection={selected.chatId ? { chatId: selected.chatId } : { phone: phone! }}
+              onBack={() => setDialog(null)} />
+          </ModalFlowStep>
+        ) : (
+        <ModalFlowStep key="profile" reverse animate={navigated}>
+        <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:auto] [scrollbar-gutter:stable_both-edges] [&::-webkit-scrollbar]:w-1.5">
+        <div className="space-y-5 px-5 py-5 sm:px-6 sm:py-6">
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 pr-9 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
             <InitialsAvatar name={details?.customer?.name || selected.name || "Cliente"} colorKey={selected.phone} size="lg" />
             <div className="min-w-0 flex-1">
-              <h2 className="text-xl panel-type-xl font-bold panel-weight-medium">{(details?.customer?.name || selected.name) || "Cliente"}</h2>
+              <h2 title={details?.customer?.name || selected.name || "Cliente"} className="truncate !pr-0 text-xl panel-type-xl font-bold panel-weight-medium">{(details?.customer?.name || selected.name) || "Cliente"}</h2>
               <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                 {phone ? formatPhone(phone) : "Telefone não identificado"}
               </p>
             </div>
-            {(phone || selected.chatId) && <Button type="button" variant="secondary" className="max-sm:col-span-2 max-sm:justify-self-start" disabled={plus === null} leftIcon={<PanelIcon icon={MessageCircle} />} onClick={() => setDialog(plus ? "conversation" : "plus")}>Ver conversa</Button>}
+            {(phone || selected.chatId) && <Button type="button" variant="secondary" className="max-sm:col-span-2 max-sm:justify-self-start" disabled={plus === null} leftIcon={<PanelIcon icon={MessageCircle} />} onClick={() => { if (plus) setNavigated(true); setDialog(plus ? "conversation" : "plus"); }}>Ver conversa</Button>}
           </div>
           {phone && <div className="grid grid-cols-3 gap-3 rounded-lg panel-radius-card bg-[var(--im-menu-soft,#f5f5f5)] px-3 py-4 sm:px-4">
             {[
@@ -149,6 +164,26 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
             <ListLoader lines={3} />
           ) : (
             <>
+              <div>
+                <h3 className="mb-2 font-semibold panel-weight-medium tracking-normal">Hábitos de consumo</h3>
+                {details.habits.length ? (
+                  <div className="divide-y divide-[var(--im-menu-border,#e2e5e9)]">
+                    {visiblePurchaseHabits(details.habits).map((habit) => (
+                      <div key={habit.kind}
+                        className="flex flex-wrap items-baseline justify-between gap-1 py-2">
+                        <p className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">
+                          {purchaseHabitLabel(habit)}
+                        </p>
+                        <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                          {habit.count} dias com compras
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Nenhum hábito recorrente identificado.</p>
+                )}
+              </div>
               <div className="max-sm:[&_th]:!px-2 max-sm:[&_td]:!px-2">
                 <h3 className="mb-3 font-semibold panel-weight-medium tracking-normal">Últimos pedidos</h3>
                 <DataTable
@@ -187,7 +222,7 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
                   />
                 )}
               </div>
-              <CollapsibleSection title="Mais informações" compactHeader className="border-t border-[var(--im-menu-border,#e2e5e9)] pt-3">
+              <CollapsibleSection title="Mais informações" compactHeader>
               {details.customer?.address ? (
                 <div>
                   <h3 className="font-semibold panel-weight-medium tracking-normal">Último endereço</h3>
@@ -207,26 +242,6 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
                   </p>
                 </div>
               ) : null}
-              <div>
-                <h3 className="mb-2 font-semibold panel-weight-medium tracking-normal">Hábitos de consumo</h3>
-                {details.habits.length ? (
-                  <div className="divide-y divide-[var(--im-menu-border,#e2e5e9)]">
-                    {visiblePurchaseHabits(details.habits).map((habit) => (
-                      <div key={habit.kind}
-                        className="flex flex-wrap items-baseline justify-between gap-1 py-2">
-                        <p className="text-sm panel-type-sm font-medium text-gray-900 panel-text-primary">
-                          {purchaseHabitLabel(habit)}
-                        </p>
-                        <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                          {habit.count} dias com compras
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">Nenhum hábito recorrente identificado.</p>
-                )}
-              </div>
               <div>
                 <h3 className="mb-3 font-semibold panel-weight-medium tracking-normal">Produtos favoritos</h3>
                 <DataTable
@@ -265,11 +280,12 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
             </div>
           )}
         </div>
+        </div>
+        </ModalFlowStep>
+        )}
+        </div>
       </HybridModal>
-      {activeDialog === "conversation" && (selected.chatId || phone) && (
-        <CustomerWhatsAppConversationModal restaurantId={restaurantId} selection={selected.chatId ? { chatId: selected.chatId } : { phone: phone! }} open onClose={() => setDialog(null)} />
-      )}
-      <IaPlusSalesModal open={activeDialog === "plus"} onClose={() => setDialog(null)} restaurantId={restaurantId}
+      <IaPlusSalesModal open={open && activeDialog === "plus"} onClose={() => setDialog(null)} restaurantId={restaurantId}
         contextFeature="conversas" contextMessage="Consulte o histórico de conversas dos seus clientes pelo WhatsApp com o iMenu Plus."
         onPaid={() => window.location.reload()} />
     </>
