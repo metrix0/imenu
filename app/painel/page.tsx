@@ -383,7 +383,7 @@ export default function PainelPedidosAtivosPage() {
         <div
             aria-hidden={!hasOrderFilters}
             inert={!hasOrderFilters}
-            className={`absolute z-10 flex items-center whitespace-nowrap transition-opacity duration-120 ease-out motion-reduce:transition-none ${mobile ? "left-0 top-full h-5" : "right-full mr-2 h-10 top-0"} ${hasOrderFilters ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+            className={`absolute z-10 flex items-center whitespace-nowrap transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.2,0.75,0.25,1)] motion-reduce:transition-none ${mobile ? "left-0 top-full h-5" : "right-full mr-2 h-10 top-0"} ${hasOrderFilters ? "opacity-100 translate-x-0 translate-y-0" : `opacity-0 pointer-events-none ${mobile ? "-translate-y-0.5" : "translate-x-1"}`}`}
         >
             <TextButton className="whitespace-nowrap text-xs panel-type-xs font-medium"
                 onClick={clearOrderFilters}>Limpar filtros</TextButton>
@@ -405,7 +405,7 @@ export default function PainelPedidosAtivosPage() {
                         onClick={() => toggleOrderFilter(value)}
                         className={`group inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45 ${mobile ? "min-h-10" : "min-h-[26px]"}`}
                     >
-                        <Badge variant={badge} style={selected ? { backgroundColor: `color-mix(in srgb, var(--color-${color}-50), currentColor 8%)` } : undefined} className={`h-[26px] ${mobile ? "!px-2" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985]`}>
+                        <Badge variant={badge} style={selected ? { backgroundColor: `color-mix(in srgb, var(--color-${color}-50), currentColor 8%)` } : undefined} className={`relative h-[26px] ${mobile ? "!px-2" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:shadow-[0_0_0_1px_white,0_0_0_2px_var(--color-brand)] after:transition-opacity after:duration-150 motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
                             <span>{name}</span>
                             <span aria-hidden="true" className="size-[3px] shrink-0 rounded-full bg-current" />
                             <span>{count}</span>
