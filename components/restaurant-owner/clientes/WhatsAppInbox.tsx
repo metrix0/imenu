@@ -154,9 +154,9 @@ function InboxConnectors({ connected, onConnect, onBlacklist }: { connected: boo
                 <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faFacebookMessenger} className="text-[15px]" /></span>Messenger</span>
                 <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
             </div>
-            <TextButton onClick={onBlacklist} className="w-full gap-2 text-left"
+            <TextButton onClick={onBlacklist} className="w-full gap-2 text-left font-normal"
                 leftIcon={<span className="inline-flex size-4 items-center justify-center"><PanelIcon icon={Ban} iconSize={15} /></span>}>
-                Ver números bloqueados
+                Números bloqueados
             </TextButton>
         </div>
     );
@@ -628,7 +628,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     <p className="flex min-w-0 items-center gap-1.5 text-xs text-gray-600 panel-text-secondary"><PanelIcon icon={WhatsApp} iconSize={14} className="shrink-0 text-green-600" /><span className="truncate">{contact.phone ? formatPhone(contact.phone) : "WhatsApp"}</span></p>
                 </div>
                 <div className={`hidden shrink-0 items-center md:flex ${contact.human && !contact.blacklisted && result.connected ? "" : "invisible"}`}>
-                    <TextButton type="submit" form={formId} name="action" value="resume"
+                    <TextButton type="submit" form={formId} name="action" value="resume" className="text-xs font-medium leading-4"
                         disabled={composerBusy || !contact.human || contact.blacklisted || !result.connected}
                         leftIcon={<PanelIcon icon={Bot} iconSize={14} />}>
                         <span className="relative top-px">Devolver ao robô</span>
