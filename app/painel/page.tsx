@@ -312,8 +312,7 @@ export default function PainelPedidosAtivosPage() {
                 duration={5000} onClose={() => setCourierError(null)} />}
             {/* Header */}
             <PageHeader
-                title="Pedidos de Hoje"
-                description="Acompanhe a fila de produção em tempo real."
+                title="Pedidos Ativos"
                 rowClassName="panel-page-heading flex flex-wrap justify-between items-center gap-4 mb-4"
                 className="mb-6"
                 titleContainerClassName="min-w-0"
