@@ -76,7 +76,7 @@ export default function Page() {
     return (
         <div className="bg-white text-[#1d1d1d]">
             <section className="bg-[#fff4ed]">
-                <div id="free-menu-hero" className="relative mx-auto grid max-w-6xl items-center gap-5 px-5 pt-6 pb-8 sm:px-8 md:grid-cols-2 md:gap-8 lg:gap-16">
+                <div className="relative mx-auto grid max-w-6xl items-center gap-5 px-5 pt-6 pb-8 sm:px-8 md:grid-cols-2 md:gap-8 lg:gap-16">
                     <div className="min-w-0">
                         <h1 className="max-w-2xl text-balance text-[clamp(2.25rem,5vw,4rem)] font-extrabold leading-[1.04] tracking-[-0.045em]">
                             Crie seu cardápio digital <span className="text-[#c43700]">grátis</span>
@@ -89,7 +89,7 @@ export default function Page() {
                                 Criar meu cardápio
                                 <ArrowRight aria-hidden="true" size={18} />
                             </Link>
-                            <Link id="free-menu-example-link" href={exampleMenu} target="_blank" rel="noopener" className={secondaryLink}>
+                            <Link href={exampleMenu} target="_blank" rel="noopener" className={secondaryLink}>
                                 Abrir cardápio de exemplo
                             </Link>
                         </div>
@@ -100,9 +100,6 @@ export default function Page() {
                         title="Cardápio da Pizzaria La Grucia"
                         className="block mx-auto h-[30rem] w-full min-w-0 max-w-[28rem] md:mx-0 rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
                     />
-                    <svg aria-hidden="true" id="free-menu-arrow" fill="none" className="pointer-events-none absolute inset-0 hidden h-full w-full overflow-visible text-[#c43700] md:block">
-                        <path stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
                     <Script id="free-menu-demo-scrollbar" strategy="afterInteractive">{`
                         (() => {
                             const reserveScrollbar = (frame) => {
@@ -117,29 +114,6 @@ export default function Page() {
                             };
                             document.addEventListener("load", (event) => reserveScrollbar(event.target), true);
                             reserveScrollbar(document.getElementById("free-menu-demo"));
-                            const hero = document.getElementById("free-menu-hero");
-                            const button = document.getElementById("free-menu-example-link");
-                            const frame = document.getElementById("free-menu-demo");
-                            const arrow = document.querySelector("#free-menu-arrow path");
-                            if (!hero || !button || !frame || !arrow) return;
-                            const alignArrow = () => {
-                                const h = hero.getBoundingClientRect();
-                                const b = button.getBoundingClientRect();
-                                const f = frame.getBoundingClientRect();
-                                const x = b.right - h.left + 12;
-                                const y = b.top + b.height / 2 - h.top;
-                                const endX = f.left - h.left - 14;
-                                const endY = Math.max(f.top + 50 - h.top, y - 28);
-                                const span = endX - x;
-                                if (span < 34) { arrow.removeAttribute("d"); return; }
-                                arrow.setAttribute("d", "M" + x + " " + y + " C" + (x + span * .45) + " " + (y + 10) + " " + (endX - span * .25) + " " + (endY + 10) + " " + endX + " " + endY + " M" + (endX - 16) + " " + (endY - 5) + " L" + endX + " " + endY + " L" + (endX - 10) + " " + (endY + 13));
-                            };
-                            const observer = new ResizeObserver(() => {
-                                if (!hero.isConnected) { observer.disconnect(); return; }
-                                alignArrow();
-                            });
-                            [hero, button, frame].forEach((el) => observer.observe(el));
-                            alignArrow();
                         })();
                     `}</Script>
                 </div>
