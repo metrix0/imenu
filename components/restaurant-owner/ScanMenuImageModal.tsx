@@ -1205,7 +1205,10 @@ function ScanModal({
                                                                 onClick={() => chooseAction(ignored ? "add" : "skip")}
                                                                 leftIcon={<PanelIcon icon={ignored ? LucideCheck : LucideX} />}
                                                             >
-                                                                {ignored ? "Adicionar" : "Não adicionar"}
+                                                                <span className="grid justify-items-start">
+                                                                    <span className="invisible col-start-1 row-start-1" aria-hidden="true">Não adicionar</span>
+                                                                    <span className="col-start-1 row-start-1">{ignored ? "Adicionar" : "Não adicionar"}</span>
+                                                                </span>
                                                             </TextButton>
                                                         </div>
                                                     </div>
@@ -1221,7 +1224,7 @@ function ScanModal({
                 </div>
                 {access?.allowed && scanResult && (
                     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-gray-200 panel-border-standard px-6 py-4">
-                        <span className="text-sm panel-type-sm panel-text-secondary">{scanResult.items.length} {scanResult.items.length === 1 ? "item encontrado" : "itens encontrados"}</span>
+                        <span className="text-sm panel-type-sm panel-text-secondary">{scanResult.items.length} {scanResult.items.length === 1 ? "item scaneado" : "itens scaneados"}</span>
                         <div className="ml-auto flex flex-wrap justify-end gap-2">
                         <Button
                             variant="secondary"
