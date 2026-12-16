@@ -12,8 +12,10 @@ import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import Dropdown from "@/components/ui/Dropdown";
+import Input from "@/components/ui/Input";
+import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2, Filter as LucideFilter } from "lucide-react";
+import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2, Filter as LucideFilter, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { hasOwnerPushSubscription } from "@/lib/push/client";
 
@@ -46,6 +48,20 @@ function matchesOrderFilter(order: OrderData, filter: OrderFilter) {
     if (filter === "all") return true;
     if (filter === "new") return order.status === "paid" || order.status === "pending_physical_payment";
     return order.status === filter;
+}
+
+function normalizeOrderSearch(value: string) {
+    return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+function matchesOrderSearch(order: OrderData, term: string) {
+    if (!term) return true;
+    const number = String(order.display_id || order.id.slice(0, 4)).toLowerCase();
+    const digits = term.replace(/\D/g, "");
+    return [order.customer_name, order.table_name_snapshot || (order.is_delivery === "mesa" ? "Mesa" : "")]
+        .some(value => normalizeOrderSearch(value || "").includes(term))
+        || number.includes(term.replace(/^#(?=.)/, ""))
+        || Boolean(digits && /^[\d\s()+.-]+$/.test(term) && order.customer_phone?.replace(/\D/g, "").includes(digits));
 }
 
 type PanelOrderModalHandle = { open: (order?: { id: string }) => void };
@@ -96,6 +112,7 @@ export default function PainelPedidosAtivosPage() {
     const mobilePrint = useMobilePrintSettings(restaurantId);
     const [orders, setOrders] = useState<OrderData[]>([]);
     const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
+    const [search, setSearch] = useState("");
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [ordersLoadStatus, setOrdersLoadStatus] = useState<"pending" | "loaded" | "failed">("pending");
     const [courierError, setCourierError] = useState<{ id: number; message: string } | null>(null);
@@ -304,7 +321,19 @@ export default function PainelPedidosAtivosPage() {
         return { value, label: `${label} (${count})`, name: label, badge, count };
     });
     const activeFilterLabel = filterOptions.find(option => option.value === orderFilter)!.label;
-    const filteredOrders = orders.filter(order => matchesOrderFilter(order, orderFilter));
+    const searchTerm = normalizeOrderSearch(search);
+    const filteredOrders = orders.filter(order => matchesOrderFilter(order, orderFilter) && matchesOrderSearch(order, searchTerm));
+    const searchField = (mobile = false) => (
+        <Input
+            aria-label="Buscar pedido"
+            placeholder="Nome, telefone, mesa ou nº"
+            icon={<PanelIcon icon={Search} />}
+            type="search"
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+            className={mobile ? "" : "!min-h-10 !py-[9px]"}
+        />
+    );
 
     return (
         <div className={`max-w-7xl 2xl:max-w-[90rem] mx-auto px-4 sm:px-6 pt-8 ${ordersLoading ? "flex min-h-[var(--panel-page-content-height)] flex-col" : "pb-20"}`}>
@@ -385,7 +414,7 @@ export default function PainelPedidosAtivosPage() {
                             <Button
                                 type="button"
                                 className="lg:hidden"
-                                variant={orderFilter === "all" ? "secondary" : "primary"}
+                                variant={orderFilter === "all" && !searchTerm && !mobileFiltersOpen ? "secondary" : "primary"}
                                 iconOnly
                                 aria-label={orderFilter === "all" ? "Filtrar pedidos" : `Filtrar pedidos: ${activeFilterLabel}`}
                                 aria-expanded={mobileFiltersOpen}
@@ -393,6 +422,9 @@ export default function PainelPedidosAtivosPage() {
                                 onClick={() => setMobileFiltersOpen(open => !open)}
                                 leftIcon={<PanelIcon icon={LucideFilter} />}
                             />
+                        )}
+                        {!ordersLoading && ordersLoadStatus === "loaded" && (
+                            <div className="hidden w-[270px] min-w-0 lg:block">{searchField()}</div>
                         )}
                         <Button
                             onClick={() => orderModalRef.current?.open()}
@@ -440,14 +472,17 @@ export default function PainelPedidosAtivosPage() {
                 </div>
             </PageHeader>
             {!ordersLoading && ordersLoadStatus === "loaded" && (
-                <div id="mobile-order-filters" className={`${mobileFiltersOpen ? "mb-5" : "hidden"} lg:hidden`}>
-                    <Dropdown
-                        aria-label="Situação dos pedidos"
-                        value={orderFilter}
-                        options={filterOptions}
-                        onChange={event => setOrderFilter(event.target.value as OrderFilter)}
-                    />
-                </div>
+                <CollapsibleContent id="mobile-order-filters" expanded={mobileFiltersOpen} className="lg:hidden">
+                    <div className="space-y-2 pb-5">
+                        {searchField(true)}
+                        <Dropdown
+                            aria-label="Situação dos pedidos"
+                            value={orderFilter}
+                            options={filterOptions}
+                            onChange={event => setOrderFilter(event.target.value as OrderFilter)}
+                        />
+                    </div>
+                </CollapsibleContent>
             )}
             {/* Grid de Pedidos */}
             {ordersLoading ? (
@@ -487,11 +522,11 @@ export default function PainelPedidosAtivosPage() {
             ) : filteredOrders.length === 0 ? (
                 <div className="panel-empty text-center flex flex-col items-center bg-white">
                     <PanelIcon icon={Inbox} iconSize={24} className="panel-empty-icon" aria-hidden="true" />
-                    <h3 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">Nenhum pedido nesta situação</h3>
-                    <Button className="mt-4" variant="secondary" onClick={() => setOrderFilter("all")}>Ver todos os pedidos</Button>
+                    <h3 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary">{searchTerm ? "Nenhum pedido encontrado" : "Nenhum pedido nesta situação"}</h3>
+                    <Button className="mt-4" variant="secondary" onClick={() => { setOrderFilter("all"); setSearch(""); }}>Ver todos os pedidos</Button>
                 </div>
             ) : (
-                <ScrollLoading key={`${restaurantId}-${orderFilter}`} total={filteredOrders.length} batchSize={30}>{limit => (
+                <ScrollLoading key={`${restaurantId}-${orderFilter}-${searchTerm}`} total={filteredOrders.length} batchSize={30}>{limit => (
                 <div className="panel-orders">
                     {filteredOrders.slice(0, limit).map((order) => (
                         <OrderCard
