@@ -21,6 +21,7 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 import { formatPrice, promotionPrice } from "@/lib/utils/formatPrice";
 import { promotionCartSubtotal } from "@/lib/promotions/automatic";
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
+import { isPizzaItem, parsePizzaSettings } from "@/lib/pizza/pricing";
 import { isCategoryAvailable, type CategorySchedule } from "@/lib/menu/categorySchedule";
 import PromotionSummary from "@/components/costumer/PromotionSummary";
 import { evaluateAutomaticPromotions, parseAutomaticPromotions, type AutomaticPromotion } from "@/lib/promotions/automatic";
@@ -100,6 +101,12 @@ export default function CreatePanelOrderModal({
     const closingContent = useRef<ReactNode>(null);
     const [configuringSubcategories, setConfiguringSubcategories] = useState<Subcategory[]>([]);
     const [isLoadingItemConfigurator, setIsLoadingItemConfigurator] = useState(false);
+    const itemAddRequest = useRef<AbortController | null>(null);
+
+    useEffect(() => () => {
+        itemAddRequest.current?.abort();
+        itemAddRequest.current = null;
+    }, [isOpen, restaurantId, menuVersion]);
 
     // Reset on reopening so the visible form stays unchanged during the closing transition.
     if (wasOpen !== isOpen) {
@@ -162,6 +169,9 @@ export default function CreatePanelOrderModal({
 
         const loadMenu = async () => {
             setIsLoadingMenu(true);
+            setSubcategoriesByItemId({});
+            setLoadingSubcategoriesByItemId({});
+            setIsLoadingItemConfigurator(false);
 
             const [
                 { data: categoriesData, error: categoriesError },
@@ -330,28 +340,27 @@ export default function CreatePanelOrderModal({
         return () => window.clearTimeout(timer);
     }, [configuringItem, hasNavigatedToConfigurator]);
 
-    const fetchSubcategoriesForItem = async (baseItemId: string) => {
+    const fetchSubcategoriesForItem = async (baseItemId: string, signal?: AbortSignal) => {
         if (subcategoriesByItemId[baseItemId]) return subcategoriesByItemId[baseItemId];
 
         setLoadingSubcategoriesByItemId((prev) => ({ ...prev, [baseItemId]: true }));
 
         try {
-            const res = await fetch(`/api/items/${baseItemId}/subcategories`);
+            const res = await fetch(`/api/items/${baseItemId}/subcategories`, { signal });
             if (!res.ok) {
                 console.error("Erro ao carregar complementos:", await res.text());
-                setSubcategoriesByItemId((prev) => ({ ...prev, [baseItemId]: [] }));
-                return [];
+                return null;
             }
 
             const normalized: Subcategory[] = await res.json();
-            setSubcategoriesByItemId((prev) => ({ ...prev, [baseItemId]: normalized || [] }));
-            return normalized || [];
+            if (signal?.aborted || !Array.isArray(normalized)) return null;
+            setSubcategoriesByItemId((prev) => ({ ...prev, [baseItemId]: normalized }));
+            return normalized;
         } catch (err) {
-            console.error("Erro ao carregar subcategorias:", err);
-            setSubcategoriesByItemId((prev) => ({ ...prev, [baseItemId]: [] }));
-            return [];
+            if (!signal?.aborted) console.error("Erro ao carregar subcategorias:", err);
+            return null;
         } finally {
-            setLoadingSubcategoriesByItemId((prev) => ({ ...prev, [baseItemId]: false }));
+            if (!signal?.aborted) setLoadingSubcategoriesByItemId((prev) => ({ ...prev, [baseItemId]: false }));
         }
     };
 
@@ -402,21 +411,61 @@ export default function CreatePanelOrderModal({
     };
 
     const handleAddItem = async (item: Item) => {
-        setHasNavigatedToConfigurator(true);
-        setConfiguringItem(item);
-        const cached = subcategoriesByItemId[item.id];
-
-        if (cached) {
-            setConfiguringSubcategories(cached);
-            setIsLoadingItemConfigurator(false);
-            return;
-        }
-
-        setConfiguringSubcategories([]);
+        if (itemAddRequest.current || configuringItem || isSubmitting) return;
+        const controller = new AbortController();
+        itemAddRequest.current = controller;
         setIsLoadingItemConfigurator(true);
-        const subcategories = await fetchSubcategoriesForItem(item.id);
-        setConfiguringSubcategories(subcategories);
-        setIsLoadingItemConfigurator(false);
+
+        try {
+            const subcategories = subcategoriesByItemId[item.id] ?? await fetchSubcategoriesForItem(item.id, controller.signal);
+            if (controller.signal.aborted) return;
+            if (!subcategories) {
+                setToast({ message: "Não foi possível carregar os complementos. Tente novamente.", type: "error" });
+                return;
+            }
+
+            const pizza = isPizzaItem({
+                ...item,
+                description: item.description ?? null,
+                image_path: item.image_path ?? null,
+                position: item.position ?? 0,
+                promotion: undefined,
+            }, parsePizzaSettings(pizzaSettings));
+
+            if (!pizza && subcategories.length === 0) {
+                setSelectedItems(previous => {
+                    const existing = previous.find(value => value.base_item_id === item.id &&
+                        !value.pizza && !value.observation && value.selectedSubitems.length === 0 &&
+                        value.unit_price_cents === item.price_cents);
+                    if (existing) {
+                        return previous.map(value => value.id === existing.id
+                            ? { ...value, qty: value.qty + 1, total_cents: value.unit_price_cents * (value.qty + 1) }
+                            : value);
+                    }
+                    return [...previous, {
+                        id: crypto.randomUUID(),
+                        base_item_id: item.id,
+                        category_id: item.category_id,
+                        name: item.name,
+                        qty: 1,
+                        unit_price_cents: item.price_cents,
+                        total_cents: item.price_cents,
+                        observation: null,
+                        selectedSubitems: [],
+                    }];
+                });
+                return;
+            }
+
+            setHasNavigatedToConfigurator(true);
+            setConfiguringSubcategories(subcategories);
+            setConfiguringItem(item);
+        } finally {
+            if (itemAddRequest.current === controller) {
+                itemAddRequest.current = null;
+                setIsLoadingItemConfigurator(false);
+            }
+        }
     };
 
     const closeItemConfigurator = () => {
@@ -432,6 +481,8 @@ export default function CreatePanelOrderModal({
     };
 
     const handleModalClose = () => {
+        itemAddRequest.current?.abort();
+        itemAddRequest.current = null;
         onClose();
     };
 
@@ -645,7 +696,7 @@ export default function CreatePanelOrderModal({
     }, [categories, itemsByCategory, menuSearch, promotionNow, selectedTableId]);
 
     const handleSubmit = async () => {
-        if (!restaurantId || promotionLoadError || isLoadingMenu || isLoadingExisting || editBlockReason) return;
+        if (!restaurantId || promotionLoadError || isLoadingMenu || isLoadingExisting || editBlockReason || itemAddRequest.current) return;
         if (fixedTableId && !tables.some(table => table.id === fixedTableId)) {
             setToast({ message: "Esta mesa não está mais disponível.", type: "error" });
             return;
@@ -1264,7 +1315,7 @@ export default function CreatePanelOrderModal({
                                 <Button
                                     onClick={() => void handleSubmit()}
                                     loading={isSubmitting}
-                                    disabled={selectedItems.length === 0 || promotionLoadError || isLoadingMenu || isLoadingExisting || Boolean(editBlockReason)}
+                                    disabled={selectedItems.length === 0 || promotionLoadError || isLoadingMenu || isLoadingExisting || isLoadingItemConfigurator || Boolean(editBlockReason)}
                                     className="min-w-36"
                                 >
                                     {editingOrder ? "Salvar alterações" : "Criar pedido"}
