@@ -77,6 +77,7 @@ export default function PainelPedidosAtivosPage() {
     const conversationPlus = useRestaurantPlus(restaurantId);
     const mobilePrint = useMobilePrintSettings(restaurantId);
     const [orders, setOrders] = useState<OrderData[]>([]);
+    const [ordersLoadStatus, setOrdersLoadStatus] = useState<"pending" | "loaded" | "failed">("pending");
     const [courierError, setCourierError] = useState<{ id: number; message: string } | null>(null);
     const showCourierError = (message: string) => setCourierError({ id: Date.now(), message });
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -128,10 +129,12 @@ export default function PainelPedidosAtivosPage() {
 
         if (error) {
             console.error("Erro ao buscar pedidos:", error);
+            setOrdersLoadStatus(status => status === "loaded" ? status : "failed");
             return;
         }
 
         setOrders((data as any[]) || []);
+        setOrdersLoadStatus("loaded");
     }, []);
 
     const fetchMesasAccess = async (_restId: string) => {
@@ -148,7 +151,7 @@ export default function PainelPedidosAtivosPage() {
         const init = async () => {
             // CENÁRIO A: Já temos o ID no Zustand (Navegação interna)
             if (restaurantId) {
-                fetchOrders(restaurantId);
+                await fetchOrders(restaurantId);
                 void fetchMesasAccess(restaurantId);
 
                 if (!useCreationStore.getState().restaurantSlug) {
@@ -245,7 +248,7 @@ export default function PainelPedidosAtivosPage() {
         };
     }, [restaurantId]);
 
-    if (isLoading || (restaurantId && !mobilePrint)) {
+    if (isLoading || (restaurantId && (!mobilePrint || ordersLoadStatus === "pending"))) {
         return (
             <PageLoader label="Carregando painel" />
         );
@@ -361,7 +364,9 @@ export default function PainelPedidosAtivosPage() {
                 </>}
             />
             {/* Grid de Pedidos */}
-            {orders.length === 0 ? (
+            {ordersLoadStatus === "failed" ? (
+                <p className="text-center text-gray-500 panel-text-secondary" role="alert">Não foi possível carregar os pedidos.</p>
+            ) : orders.length === 0 ? (
                 <div className="panel-empty text-center flex flex-col items-center bg-white">
                     <PanelIcon icon={Inbox} iconSize={24} className="panel-empty-icon" aria-hidden="true" />
                     <h3 className="text-xl panel-type-xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-3xl">
