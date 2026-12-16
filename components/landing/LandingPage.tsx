@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -13,9 +13,7 @@ import Badge from "@/components/ui/Badge";
 import PanelShortcutPrompt from "@/components/ui/PanelShortcutPrompt";
 import Tooltip from "@/components/ui/Tooltip";
 import Footer from "@/components/common/Footer";
-import SupportButton, {
-    SupportButtonRef,
-} from "@/components/common/SupportButton";
+import SupportButton from "@/components/common/SupportButton";
 import BestSellers from "@/components/landing/BestSellers";
 import LandingPhoneAnimation from "@/components/landing/LandingPhoneAnimation";
 import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
@@ -274,7 +272,6 @@ function ResourceCompetitorValue({ value }: { value?: string }) {
 
 export default function LandingPage({ assignment }: { assignment: LandingAssignment | null }) {
     const router = useRouter();
-    const supportBtnRef = useRef<SupportButtonRef>(null);
     const { variant: heroVariant, attach: heroExperimentRef } = useLandingExperiment(assignment);
     const [selected, setSelected] = useState(1);
     const [autoRotate, setAutoRotate] = useState(true);
@@ -409,7 +406,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
     return (
         <div className="isolate w-full max-w-screen overflow-x-clip">
             <SignupConfirmationHandler />
-            <header className="flex w-full flex-col items-center justify-between gap-4 border-[var(--panel-border)] bg-white px-8 py-7 md:flex-row md:gap-0 md:py-5 min-[1400px]:px-12 min-[1400px]:py-6 2xl:px-16 2xl:py-8">
+            <header className="relative flex w-full flex-col items-center justify-between gap-4 border-[var(--panel-border)] bg-white px-8 py-7 md:flex-row md:gap-0 md:py-5 min-[1400px]:px-12 min-[1400px]:py-6 2xl:px-16 2xl:py-8">
                 <div className="flex items-center gap-2 text-xl font-bold text-brand">
                     <Image
                         src="/logos/CombinationMarkLogo_Brand.png"
@@ -466,12 +463,18 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         </Button>
                     </div>
                 </nav>
+                <SupportButton
+                    floatingClassName="!z-[60] max-md:!absolute max-md:!inset-y-0 max-md:!my-auto max-md:!size-11"
+                    bottomClassName={`md:!transition-normal duration-300 ${
+                        loading ? "-bottom-24" : "bottom-6"
+                    }`}
+                />
             </header>
 
             <section className="relative mx-auto grid h-full grid-cols-1 gap-0 px-6 pb-6 md:gap-10 text-center md:h-[89svh] md:grid-cols-2 md:px-15 md:py-20 md:text-left min-[1400px]:gap-14 min-[1400px]:px-20 2xl:max-w-[1920px] 2xl:px-24">
                 <div className="flex min-w-0 flex-col justify-start md:justify-center">
                     <div className="flex items-center justify-center md:hidden">
-                        <div className="relative top-0 z-1 h-[min(48svh,400px)] w-full max-w-[400px] overflow-hidden">
+                        <div className={`relative top-0 z-1 h-[min(48svh,400px)] w-full max-w-[400px] overflow-hidden ${heroVariant === "A" ? "max-[359px]:h-[min(40svh,320px)]" : ""}`}>
                             <LandingPhoneAnimation />
                         </div>
                     </div>
@@ -483,13 +486,13 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         <span className="text-brand" style={{ fontSize: "min(0.85em, 7.5cqw)" }}>{LANDING_EXPERIMENT.headlines.B[1]}</span>
                     </h1>
                     ) : (
-                    <h1 ref={heroExperimentRef} className="mt-4 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]">
+                    <h1 ref={heroExperimentRef} className="mt-4 mb-2 text-[clamp(1.25rem,6.25vw,1.5rem)] leading-tight font-extrabold text-text md:-mt-4 md:text-[clamp(1.5rem,3.375vw,3rem)] min-[1400px]:text-[3.5rem] 2xl:text-[4rem]">
                         O novo Cardápio Digital
                         <br />
                         <span className="text-brand">100% Gratuito</span>
                     </h1>
                     )}
-                    <h2 className="mt-2 leading-normal text-[color:var(--panel-muted)] md:mt-0 md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
+                    <h2 className={`mt-2 leading-normal text-[color:var(--panel-muted)] md:mt-0 md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem] ${heroVariant === "A" ? "max-[359px]:text-sm" : ""}`}>
                         Cardápio digital para Restaurantes e Delivery. Pronto em 3
                         minutos com{" "}
                         <Tooltip
@@ -583,10 +586,10 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
             )}
 
             <section className="mx-auto h-auto max-w-[1920px] px-8 py-16 md:min-h-[100vh] min-[1400px]:py-20 2xl:py-26">
-                <h2 className="reveal fade-up mb-4 text-center text-3xl font-bold text-brand md:mb-13 md:text-4xl min-[1400px]:mb-16 min-[1400px]:!text-[40px] min-[1400px]:leading-[44.4px] 2xl:mb-20">
+                <h2 className="reveal fade-up mb-4 text-center text-3xl font-bold text-brand max-[359px]:text-2xl md:mb-13 md:text-4xl min-[1400px]:mb-16 min-[1400px]:!text-[40px] min-[1400px]:leading-[44.4px] 2xl:mb-20">
                     Totalmente Grátis
                     <br />
-                    <span className="text-2xl text-text md:text-[100%] min-[1400px]:leading-[53.3px]">
+                    <span className="text-2xl text-text max-[359px]:text-xl md:text-[100%] min-[1400px]:leading-[53.3px]">
                         sem taxas, sem limites
                     </span>
                 </h2>
@@ -717,8 +720,6 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                 </div>
             </section>
 
-            <BestSellers />
-
             <section
                 id="recursos"
                 className="mx-0 px-4 pt-30 md:mx-24 md:px-8 md:pt-20 md:pb-8 min-[1400px]:mx-28 min-[1400px]:pt-24 min-[1400px]:pb-10 2xl:mx-38"
@@ -847,7 +848,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">
                             PLANOS
                         </p>
-                        <h2 id="planos-heading" className="mt-3 text-4xl font-bold text-brand">
+                        <h2 id="planos-heading" className="mt-3 text-4xl font-bold text-brand max-[359px]:text-3xl">
                             Comece grátis. <span className="text-text">Cresça com o Plus.</span>
                         </h2>
                         <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-[color:var(--panel-muted)] md:text-lg">
@@ -855,18 +856,18 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         </p>
                     </div>
 
-                    <div className="grid items-stretch gap-5 lg:grid-cols-2 lg:gap-x-5 lg:gap-y-0 min-[1400px]:gap-x-7">
-                        <Card role="article" className="flex min-w-0 flex-col overflow-hidden !p-0 lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+                    <div className="grid items-start gap-5 lg:grid-cols-2 min-[1400px]:gap-x-7">
+                        <Card role="article" className="flex min-w-0 flex-col overflow-hidden !p-0">
                             <div className="flex flex-col border-b border-[var(--panel-border)] bg-white p-5 sm:p-6">
                             <div className="flex items-center">
                                 <h3 className="relative h-8 w-32">
                                     <Image src="/logos/CombinationMarkLogo_Brand.png" alt="iMenu" fill sizes="128px" className="object-contain object-left" />
                                 </h3>
                             </div>
-                            <p className="mt-3 !text-lg font-semibold !leading-6 text-[color:var(--panel-text)] sm:!text-xl">
+                            <p className="mt-3 !text-lg font-semibold !leading-6 text-[color:var(--panel-text)] sm:!text-xl lg:min-h-12 xl:min-h-6">
                                 Seu cardápio digital, pedidos e gestão em um só lugar.
                             </p>
-                            <p className="mt-2 !text-sm !leading-5 text-[color:var(--panel-muted)]">Grátis para sempre, sem limites e sem taxas</p>
+                            <p className="mt-2 !text-sm !leading-5 text-[color:var(--panel-muted)] lg:min-h-15 xl:min-h-10">Grátis para sempre, sem limites e sem taxas</p>
                             <div className="mt-auto flex flex-wrap items-baseline gap-2 pt-4">
                                 <strong className="!text-[28px] font-bold !leading-9 tracking-tight text-[color:var(--panel-text)]">Grátis</strong>
                             </div>
@@ -885,17 +886,17 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             </div>
                         </Card>
 
-                        <Card role="article" className="flex min-w-0 flex-col overflow-hidden !p-0 lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+                        <Card role="article" className="flex min-w-0 flex-col overflow-hidden !p-0">
                             <div className="flex flex-col border-b border-[var(--panel-border)] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-6">
                             <div className="flex items-center">
                                 <h3 className="relative h-8 w-32">
                                     <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="128px" className="object-contain object-left" />
                                 </h3>
                             </div>
-                            <p className="mt-3 !text-lg font-semibold !leading-6 text-[color:var(--panel-text)] sm:!text-xl">
+                            <p className="mt-3 !text-lg font-semibold !leading-6 text-[color:var(--panel-text)] sm:!text-xl lg:min-h-12 xl:min-h-6">
                                 Restaurantes iMenu Plus vendem <strong className="font-bold text-[#c43700]"><span className="whitespace-nowrap">3 vezes</span> mais</strong>.
                             </p>
-                            <p className="mt-2 !text-sm !leading-5 text-[color:var(--panel-muted)]">Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações e inteligência artificial.</p>
+                            <p className="mt-2 !text-sm !leading-5 text-[color:var(--panel-muted)] lg:min-h-15 xl:min-h-10">Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações e inteligência artificial.</p>
                             <div className="mt-auto flex items-baseline gap-2 pt-4">
                                 <strong className="!text-[28px] font-bold !leading-9 tracking-tight text-[color:var(--panel-text)]">{IA_PLUS_PRICE_LABEL}</strong>
                                 <span className="text-xs text-[color:var(--panel-muted)]">/mês</span>
@@ -940,6 +941,8 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                 </div>
             </section>
 
+            <BestSellers />
+
             <section className="relative mx-6 mt-20 md:mx-24 min-[1400px]:mx-28 min-[1400px]:mt-24 2xl:mx-38">
                 <div aria-hidden="true" className="absolute inset-x-10 -bottom-5 h-16 rounded-full bg-brand/30 blur-2xl" />
                 <div className="relative isolate overflow-hidden rounded-[2rem] border border-orange-300/60 bg-gradient-to-br from-[#ff7424] via-brand to-dark-brand px-6 py-14 text-center text-white shadow-[0_34px_90px_-34px_rgba(201,63,11,0.9)] md:px-12 md:py-18 min-[1400px]:px-16">
@@ -956,7 +959,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             </span>
                             100% gratuito
                         </span>
-                        <h2 className="mx-auto mt-6 max-w-4xl text-3xl font-bold leading-tight tracking-tight md:text-5xl">
+                        <h2 className="mx-auto mt-6 max-w-4xl text-3xl font-bold leading-tight tracking-tight max-[359px]:text-2xl md:text-5xl">
                             Seu cardápio pronto em 5 minutos{" "}
                             <span className="relative inline-block whitespace-nowrap">
                                 <span className="relative z-10">com IA.</span>
@@ -1000,13 +1003,6 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
             </Modal>
 
             <Footer compactDesktop />
-            <SupportButton
-                ref={supportBtnRef}
-                floatingClassName="!z-[60]"
-                bottomClassName={`!transition-normal duration-300 ${
-                    loading ? "-bottom-24" : "bottom-6"
-                }`}
-            />
 
         </div>
     );

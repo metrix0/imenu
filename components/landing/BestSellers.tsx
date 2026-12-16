@@ -77,7 +77,7 @@ export default function BestSellers() {
                                 <PanelIcon icon={Store} />
                             </span>
                             <div className="min-w-0 text-left">
-                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)]">
+                                <p className="text-xl font-bold tracking-tight text-[color:var(--panel-text)] [overflow-wrap:anywhere] min-[360px]:text-2xl">
                                     +{numberFormatter.format(stats.total_restaurants)}
                                 </p>
                                 <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)]">
@@ -91,7 +91,7 @@ export default function BestSellers() {
                                 <PanelIcon icon={DollarSign} />
                             </span>
                             <div className="min-w-0 text-left">
-                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)]">
+                                <p className="text-xl font-bold tracking-tight text-[color:var(--panel-text)] [overflow-wrap:anywhere] min-[360px]:text-2xl">
                                     +{currencyFormatter.format(stats.total_gmv_cents / 100)}
                                 </p>
                                 <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)]">
@@ -105,7 +105,7 @@ export default function BestSellers() {
                                 <PanelIcon icon={Ticket} />
                             </span>
                             <div className="min-w-0 text-left">
-                                <p className="text-2xl font-bold tracking-tight text-[color:var(--panel-text)]">
+                                <p className="text-xl font-bold tracking-tight text-[color:var(--panel-text)] [overflow-wrap:anywhere] min-[360px]:text-2xl">
                                     +{numberFormatter.format(stats.total_orders)}
                                 </p>
                                 <p className="mt-0.5 text-sm font-medium text-[color:var(--panel-muted)]">
@@ -121,13 +121,13 @@ export default function BestSellers() {
                         <Card
                             key={restaurant.id}
                             role="article"
-                            className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-4 md:flex md:flex-col md:text-center"
+                            className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-4 max-[359px]:gap-3 md:flex md:flex-col md:text-center"
                         >
                             <span className="text-xl font-bold tracking-tight text-brand">
                                 {index + 1}º
                             </span>
 
-                            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[10px] border border-[var(--panel-border)] bg-white">
+                            <div className="size-16 shrink-0 overflow-hidden rounded-[10px] border border-[var(--panel-border)] bg-white max-[359px]:size-12">
                                 {restaurant.logo_url ? (
                                     <img
                                         src={restaurant.logo_url}
@@ -142,8 +142,8 @@ export default function BestSellers() {
                                 )}
                             </div>
 
-                            <div className="min-w-0 md:flex-none">
-                                <h3 className="truncate text-lg font-bold tracking-tight text-[color:var(--panel-text)]">
+                            <div className="w-full min-w-0 md:flex-none">
+                                <h3 className="text-base leading-5 font-bold tracking-tight text-[color:var(--panel-text)] [overflow-wrap:anywhere] md:text-lg md:leading-7">
                                     {restaurant.name}
                                 </h3>
                             </div>
