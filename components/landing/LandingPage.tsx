@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -13,7 +13,9 @@ import Badge from "@/components/ui/Badge";
 import PanelShortcutPrompt from "@/components/ui/PanelShortcutPrompt";
 import Tooltip from "@/components/ui/Tooltip";
 import Footer from "@/components/common/Footer";
-import SupportButton from "@/components/common/SupportButton";
+import SupportButton, {
+    SupportButtonRef,
+} from "@/components/common/SupportButton";
 import BestSellers from "@/components/landing/BestSellers";
 import LandingPhoneAnimation from "@/components/landing/LandingPhoneAnimation";
 import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
@@ -272,6 +274,7 @@ function ResourceCompetitorValue({ value }: { value?: string }) {
 
 export default function LandingPage({ assignment }: { assignment: LandingAssignment | null }) {
     const router = useRouter();
+    const supportBtnRef = useRef<SupportButtonRef>(null);
     const { variant: heroVariant, attach: heroExperimentRef } = useLandingExperiment(assignment);
     const [selected, setSelected] = useState(1);
     const [autoRotate, setAutoRotate] = useState(true);
@@ -406,7 +409,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
     return (
         <div className="isolate w-full max-w-screen overflow-x-clip">
             <SignupConfirmationHandler />
-            <header className="relative flex w-full flex-col items-center justify-between gap-4 border-[var(--panel-border)] bg-white px-8 py-7 md:flex-row md:gap-0 md:py-5 min-[1400px]:px-12 min-[1400px]:py-6 2xl:px-16 2xl:py-8">
+            <header className={`flex w-full flex-col items-center justify-between gap-4 border-[var(--panel-border)] bg-white px-8 py-7 md:flex-row md:gap-0 md:py-5 min-[1400px]:px-12 min-[1400px]:py-6 2xl:px-16 2xl:py-8 ${heroVariant === "A" ? "max-[359px]:pb-0" : ""}`}>
                 <div className="flex items-center gap-2 text-xl font-bold text-brand">
                     <Image
                         src="/logos/CombinationMarkLogo_Brand.png"
@@ -463,18 +466,12 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         </Button>
                     </div>
                 </nav>
-                <SupportButton
-                    floatingClassName="!z-[60] max-md:!absolute max-md:!inset-y-0 max-md:!my-auto max-md:!size-11"
-                    bottomClassName={`md:!transition-normal duration-300 ${
-                        loading ? "-bottom-24" : "bottom-6"
-                    }`}
-                />
             </header>
 
             <section className="relative mx-auto grid h-full grid-cols-1 gap-0 px-6 pb-6 md:gap-10 text-center md:h-[89svh] md:grid-cols-2 md:px-15 md:py-20 md:text-left min-[1400px]:gap-14 min-[1400px]:px-20 2xl:max-w-[1920px] 2xl:px-24">
                 <div className="flex min-w-0 flex-col justify-start md:justify-center">
                     <div className="flex items-center justify-center md:hidden">
-                        <div className={`relative top-0 z-1 h-[min(48svh,400px)] w-full max-w-[400px] overflow-hidden ${heroVariant === "A" ? "max-[359px]:h-[min(40svh,320px)]" : ""}`}>
+                        <div className={`relative top-0 z-1 h-[min(48svh,400px)] w-full max-w-[400px] overflow-hidden ${heroVariant === "A" ? "max-[359px]:h-[min(44svh,320px)]" : ""}`}>
                             <LandingPhoneAnimation />
                         </div>
                     </div>
@@ -1003,6 +1000,13 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
             </Modal>
 
             <Footer compactDesktop />
+            <SupportButton
+                ref={supportBtnRef}
+                floatingClassName="!z-[60]"
+                bottomClassName={`!transition-normal duration-300 ${
+                    loading ? "-bottom-24" : "bottom-6"
+                }`}
+            />
 
         </div>
     );
