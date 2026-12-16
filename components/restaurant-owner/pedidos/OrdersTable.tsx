@@ -19,6 +19,7 @@ export type Order = {
     whatsapp_chat_id?: string | null;
     created_at: string;
     customer_name: string;
+    customer_phone?: string | null;
     customer_address?: string | null;
     status: OrderStatus;
     total_cents: number;
@@ -30,6 +31,7 @@ interface OrdersTableProps {
     orders: Order[];
     isLoading: boolean;
     onViewOrder?: (order: Order) => void;
+    onViewProfile?: (order: Order) => void;
     onEditOrder?: (order: Order) => void;
     showFiscalActions?: (order: Order) => boolean;
     reserveFiscalSpace?: boolean;
@@ -41,10 +43,17 @@ interface OrdersTableProps {
     onDeleteOrder?: (order: Order) => void;
 }
 
-export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrder, onDeleteOrder, showFiscalActions, reserveFiscalSpace, fiscalIds, fiscalPlus, restaurantId, onPaid, onViewFiscal }: OrdersTableProps) {
+export default function OrdersTable({ orders, isLoading, onViewOrder, onViewProfile, onEditOrder, onDeleteOrder, showFiscalActions, reserveFiscalSpace, fiscalIds, fiscalPlus, restaurantId, onPaid, onViewFiscal }: OrdersTableProps) {
 
     const fmtMoney = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     const fmtDate = (dateStr: string) => new Date(dateStr).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+    const customerName = (order: Order) => onViewProfile ? (
+        <button type="button" aria-label={`Abrir perfil de ${order.customer_name || "Cliente"}`} title={order.customer_name}
+            className="block max-w-full min-w-0 cursor-pointer truncate text-left font-medium hover:brightness-75 focus-visible:outline-2 focus-visible:outline-brand"
+            onClick={event => { event.stopPropagation(); onViewProfile(order); }}
+            onKeyDown={event => event.stopPropagation()}>{order.customer_name || "Cliente"}</button>
+    ) : order.customer_name;
 
     const statusBadge = (order: Order) => (
         <OrderBadge
@@ -134,9 +143,9 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
                                             {statusBadge(order)}
                                         </div>
                                         <div className="mt-1 flex min-w-0 items-center gap-2">
-                                            <p className="min-w-0 truncate text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
-                                                {order.customer_name}
-                                            </p>
+                                            <div className="min-w-0 truncate text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
+                                                {customerName(order)}
+                                            </div>
                                             {(order.is_delivery === "mesa" || order.is_delivery === "balcao" || order.is_delivery === "retirada") && (
                                                 <span className="flex shrink-0 items-center gap-1.5 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary">
                                                     <PanelIcon icon={order.is_delivery === "balcao" ? iconVariants(LucideStore, faStore) : order.is_delivery === "retirada" ? iconVariants(LucideShoppingBag, faBagShopping) : iconVariants(LucideArmchair, faChair)} />
@@ -168,7 +177,7 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onEditOrde
                         { key: "number", label: "Pedido", render: order => <span className="font-semibold panel-weight-medium">
                             #{order.display_id || order.id.slice(0, 4)}
                         </span> },
-                        { key: "customer", label: "Cliente", render: order => <div className="max-w-xs"><div className="font-medium">{order.customer_name}</div>{order.customer_address && <div className="mt-1 truncate text-xs panel-type-xs text-gray-500 panel-text-secondary" title={order.customer_address}>{order.customer_address}</div>}</div> },
+                        { key: "customer", label: "Cliente", render: order => <div className="max-w-xs"><div className="font-medium">{customerName(order)}</div>{order.customer_address && <div className="mt-1 truncate text-xs panel-type-xs text-gray-500 panel-text-secondary" title={order.customer_address}>{order.customer_address}</div>}</div> },
                         { key: "type", label: "Tipo", render: order => <span className="inline-flex items-center gap-1 whitespace-nowrap text-gray-500 panel-text-secondary">{order.is_delivery === "balcao" ? <><PanelIcon icon={iconVariants(LucideStore, faStore)} />Balcão</> : order.is_delivery === "retirada" ? <><PanelIcon icon={iconVariants(LucideShoppingBag, faBagShopping)} />Retirada</> : order.is_delivery === "mesa" ? <><PanelIcon icon={iconVariants(LucideArmchair, faChair)} />{order.table_name_snapshot || "Mesa"}</> : order.is_delivery === "entrega" ? <><PanelIcon icon={iconVariants(LucideBike, faPersonBiking)} />Entrega</> : "—"}</span> },
                         { key: "date", label: "Data", render: order => <span className="whitespace-nowrap text-gray-500 panel-text-secondary">{fmtDate(order.created_at)}</span> },
                         { key: "total", label: "Valor", render: order => <span className="whitespace-nowrap font-medium">{fmtMoney(order.total_cents)}</span> },

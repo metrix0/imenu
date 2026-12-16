@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { usePanelModalCache } from "@/components/restaurant-owner/PanelModalProvider";
 import { crmRequest } from "@/lib/api/crm";
 import { normalizeCustomerPhone, purchaseHabitLabel, visiblePurchaseHabits, type PurchaseHabit } from "@/lib/services/crmRules";
 import type { CustomerRow } from "@/lib/services/crm";
@@ -91,30 +92,34 @@ export default function CustomerDetailsModal({ restaurantId, selected, open, onC
   }, [open]);
   const [favoritePage, setFavoritePage] = useState(0);
   const [orderPage, setOrderPage] = useState(0);
-  const [details, setDetails] = useState<Details | null>(null);
-  const [detailsLoading, setDetailsLoading] = useState(true);
-  const [detailsError, setDetailsError] = useState("");
   const phone = normalizeCustomerPhone(selected.phone);
+  const cache = usePanelModalCache(restaurantId);
+  const cacheKey = `${phone}:${orderPage}`;
+  const [details, setDetails] = useState<Details | null>(() => phone ? cache?.read<Details>("customer", cacheKey) ?? null : null);
+  const [detailsLoading, setDetailsLoading] = useState(!details);
+  const [detailsError, setDetailsError] = useState("");
   const metrics = details?.metrics ?? (
     selected.order_count !== undefined && selected.spending_cents !== undefined && selected.average_ticket_cents !== undefined
       ? { order_count: selected.order_count, spending_cents: selected.spending_cents, average_ticket_cents: selected.average_ticket_cents }
       : null
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !phone) return;
     setDetailsError("");
     const controller = new AbortController();
-    setDetailsLoading(true);
+    const cached = cache?.read<Details>("customer", cacheKey) ?? null;
+    setDetails(cached);
+    setDetailsLoading(!cached);
     void crmRequest(
       `/api/customers?phone=${encodeURIComponent(phone)}&orderPage=${orderPage + 1}`,
       restaurantId,
       { signal: controller.signal },
     )
-      .then(data => { if (!controller.signal.aborted) setDetails(data); })
-      .catch(e => { if (!controller.signal.aborted) setDetailsError(e.message); })
+      .then(data => { if (!controller.signal.aborted) { cache?.write("customer", cacheKey, data); setDetails(data); } })
+      .catch(e => { if (!controller.signal.aborted) { cache?.remove("customer", cacheKey); setDetails(null); setDetailsError(e.message); } })
       .finally(() => { if (!controller.signal.aborted) setDetailsLoading(false); });
     return () => controller.abort();
-  }, [restaurantId, phone, orderPage, open]);
+  }, [restaurantId, phone, orderPage, open, cache, cacheKey]);
 
   const activeDialog = dialog === "conversation" && plus === false ? "plus" : dialog;
   return (

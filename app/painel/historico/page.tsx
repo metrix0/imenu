@@ -12,6 +12,8 @@ import type { DateRange } from "@/lib/utils/dateRange";
 import OrdersFilter from "@/components/restaurant-owner/pedidos/OrdersFilter";
 import OrdersTable, { Order } from "@/components/restaurant-owner/pedidos/OrdersTable";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
+import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
+import { PanelModalSlot, usePanelModalCache } from "@/components/restaurant-owner/PanelModalProvider";
 import MobilePrintButton, { useMobilePrintSettings } from "@/components/restaurant-owner/pedidos/MobilePrintButton";
 import CreatePanelOrderModal from "@/components/restaurant-owner/CreatePanelOrderModal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
@@ -186,6 +188,8 @@ export default function HistoricoPage() {
 
     // Modal
     const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+    const [profileOrder, setProfileOrder] = useState<Order | null>(null);
+    const modalCache = usePanelModalCache(restaurantId);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
     const [editingOrder, setEditingOrder] = useState<{ id: string } | null>(null);
     const [orderToEditWithFiscal, setOrderToEditWithFiscal] = useState<Order | null>(null);
@@ -231,7 +235,7 @@ export default function HistoricoPage() {
         try {
             let query = supabase
                 .from("orders")
-                .select("id, display_id, created_at, customer_name, customer_address, status, payment_method, is_delivery, table_name_snapshot, total_cents, whatsapp_chat_id", { count: 'exact' })
+                .select("id, display_id, created_at, customer_name, customer_phone, customer_address, status, payment_method, is_delivery, table_name_snapshot, total_cents, whatsapp_chat_id", { count: 'exact' })
                 .eq("restaurant_id", restId)
                 .neq("status", "pending_online_payment")
                 .order("created_at", { ascending: false })
@@ -267,6 +271,7 @@ export default function HistoricoPage() {
 
     // Callback chamado quando o modal altera status
     const handleOrderUpdate = () => {
+        modalCache?.invalidateOrders();
         setCashRefreshKey(value => value + 1);
         if (restaurantId) fetchOrders(restaurantId);
     };
@@ -296,6 +301,7 @@ export default function HistoricoPage() {
             const result = await response.json().catch(() => null);
             if (!response.ok) throw new Error(result?.error || "Não foi possível excluir o pedido.");
 
+            modalCache?.invalidateOrders();
             setOrderToDelete(null);
             setToast({ message: "Pedido excluído.", type: "success" });
             setCashRefreshKey(value => value + 1);
@@ -340,6 +346,7 @@ export default function HistoricoPage() {
                 isLoading={isLoading || (orders.length > 0 && !fiscal.ready)}
                 reserveFiscalSpace={fiscal.archive || (fiscal.plus === true && fiscal.enabled && orders.some(order => isFiscalChannelEnabled(fiscal.channels, order.is_delivery)))}
                 onViewOrder={handleViewOrder}
+                onViewProfile={setProfileOrder}
                 onEditOrder={handleEditOrder}
                 onViewFiscal={order => handleViewOrder(order, true)}
                 showFiscalActions={order => fiscalIds.has(order.id) || (fiscal.plus === true && fiscal.enabled && isFiscalChannelEnabled(fiscal.channels, order.is_delivery))}
@@ -382,7 +389,8 @@ export default function HistoricoPage() {
 
             {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-            <OrderDetailsModal
+            <PanelModalSlot kind="order" open={isDetailsOpen}>
+            <OrderDetailsModal key={selectedOrder?.id}
                 isOpen={isDetailsOpen}
                 onClose={() => setIsDetailsOpen(false)}
                 order={selectedOrder}
@@ -409,6 +417,12 @@ export default function HistoricoPage() {
                 onDeleteOrder={(order) => { setIsDetailsOpen(false); setOrderToDelete(order); }}
                 onEditOrder={handleEditOrder}
             />
+            </PanelModalSlot>
+            {restaurantId && profileOrder && <PanelModalSlot kind="customer" open>
+                <CustomerDetailsModal key={profileOrder.customer_phone || profileOrder.id} restaurantId={restaurantId}
+                    selected={{ name: profileOrder.customer_name, phone: profileOrder.customer_phone || null, chatId: profileOrder.whatsapp_chat_id || undefined }}
+                    open onClose={() => setProfileOrder(null)} />
+            </PanelModalSlot>}
             {restaurantId && (
                 <CreatePanelOrderModal
                     isOpen={editingOrder !== null}

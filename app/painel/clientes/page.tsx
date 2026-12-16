@@ -7,6 +7,7 @@ import { CUSTOMER_SEGMENTS, purchaseHabitLabel, visiblePurchaseHabits } from "@/
 import type { CustomerRow } from "@/lib/services/crm";
 import DataTable from "@/components/ui/DataTable";
 import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
+import { PanelModalSlot, usePanelModalCache } from "@/components/restaurant-owner/PanelModalProvider";
 import Input from "@/components/ui/Input";
 import Dropdown from "@/components/ui/Dropdown";
 import Pagination from "@/components/ui/Pagination";
@@ -24,6 +25,7 @@ const date = (value: string | null) =>
   value ? new Date(value).toLocaleDateString("pt-BR") : "—";
 export default function ClientesPage() {
   const id = useCreationStore((s) => s.restaurantId);
+  const modalCache = usePanelModalCache(id);
   const [rows, setRows] = useState<CustomerRow[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -36,7 +38,6 @@ export default function ClientesPage() {
     [refreshKey, setRefreshKey] = useState(0);
   const [selected, setSelected] = useState<CustomerRow | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [detailsRevision, setDetailsRevision] = useState(0);
   const [customerToDelete, setCustomerToDelete] = useState<CustomerRow | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
@@ -86,6 +87,7 @@ export default function ClientesPage() {
         id,
         { method: "DELETE" },
       );
+      modalCache?.clear("customer");
       setCustomerToDelete(null);
       setToast({ message: "Cliente excluído.", type: "success" });
       if (page > 1 && rows.length === 1) {
@@ -146,7 +148,6 @@ export default function ClientesPage() {
         rowKey={(r) => r.phone}
         onRowClick={(customer) => {
           setSelected(customer);
-          setDetailsRevision((current) => current + 1);
           setDetailsOpen(true);
         }}
         emptyMessage={
@@ -253,8 +254,9 @@ export default function ClientesPage() {
       )}
       <PanelFeatureCallout feature="marketing" />
       {id && selected && (
+        <PanelModalSlot kind="customer" open={detailsOpen}>
         <CustomerDetailsModal
-          key={`${id}:${selected.phone}:${detailsRevision}`}
+          key={`${id}:${selected.phone}`}
           open={detailsOpen}
           restaurantId={id}
           selected={selected}
@@ -264,6 +266,7 @@ export default function ClientesPage() {
             setDetailsOpen(false);
           }}
         />
+        </PanelModalSlot>
       )}
       <ConfirmModal
         open={customerToDelete !== null}

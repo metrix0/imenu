@@ -3,7 +3,8 @@
 import TextButton from "@/components/ui/TextButton";
 import { staffAuthorization, staffRead, type StaffPanel } from "@/lib/auth/staffAccessClient";
 import { cardAtDeliveryLabel, isCardAtDeliveryMethod } from "@/lib/payments/deliveryMethods";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { usePanelModalCache } from "@/components/restaurant-owner/PanelModalProvider";
 import { supabase } from "@/lib/database/supabaseClient";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
@@ -82,9 +83,12 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
     const conversationOpen = Boolean(isOpen && restaurantId && orderId && conversationOpenFor === orderId);
     const retainedConversationId = useModalExitSnapshot(conversationOpen, conversationOpen ? orderId : null);
     const canOpenConversation = Boolean(!staffToken && restaurantId && orderId && conversationPlus === true);
+    const cache = usePanelModalCache(staffToken ? null : restaurantId);
     const [isLoading, setIsLoading] = useState(true);
+    const [isRefreshing, setIsRefreshing] = useState(true);
     const [isUpdating, setIsUpdating] = useState(false);
-    const [details, setDetails] = useState<OrderDetail | null>(null);
+    const [loadedDetails, setDetails] = useState<OrderDetail | null>(() => orderId ? cache?.read<OrderDetail>("order", orderId) ?? null : null);
+    const details = loadedDetails?.id === orderId ? loadedDetails : null;
     const [showRefundConfirmation, setShowRefundConfirmation] = useState(false);
     const isTableOrder = details?.is_delivery === "mesa" || order?.is_delivery === "mesa";
     const isPickup = isTableOrder || details?.is_delivery === "retirada" || order?.is_delivery === "retirada";
@@ -162,13 +166,18 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
     if (isOpen) lastFiscalSection.current = fiscalSection;
     const displayedFiscalSection = isOpen ? fiscalSection : lastFiscalSection.current;
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const wasOpen = wasOpenRef.current;
         wasOpenRef.current = isOpen;
 
-        if (isOpen && order) {
-            fetchDetails();
-            return;
+        if (isOpen && orderId) {
+            const controller = new AbortController();
+            const cached = cache?.read<OrderDetail>("order", orderId) ?? null;
+            setDetails(cached);
+            setIsLoading(!cached);
+            setIsRefreshing(true);
+            void fetchDetails(orderId, controller.signal);
+            return () => controller.abort();
         }
 
         setShowRefundConfirmation(false);
@@ -183,7 +192,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
         }, 500);
 
         return () => window.clearTimeout(closeTimer);
-    }, [isOpen, order, staffToken, staffPanel]);
+    }, [isOpen, orderId, staffToken, staffPanel, cache]);
 
     useEffect(() => {
         if (!isOpen) {
@@ -192,13 +201,11 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
         }
     }, [isOpen]);
 
-    const fetchDetails = async () => {
-        if (!order) return;
-        setIsLoading(true);
+    const fetchDetails = async (id: string, signal: AbortSignal) => {
         try {
             // Leitura permitida via Client (SELECT)
             const { data, error } = staffToken && staffPanel
-                ? await staffRead(staffToken, staffPanel, "order", { id: order.id })
+                ? await staffRead(staffToken, staffPanel, "order", { id })
                 : await supabase
                 .from("orders")
                 .select(`
@@ -218,21 +225,28 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
       )
     )
   `)
-                .eq("id", order.id)
+                .eq("id", id)
+                .abortSignal(signal)
                 .single();
 
             if (error) throw error;
-            setDetails(data as any);
+            if (signal.aborted) return;
+            cache?.write("order", id, data);
+            setDetails(data as OrderDetail);
+            setIsRefreshing(false);
         } catch (err) {
+            if (signal.aborted) return;
+            cache?.remove("order", id);
+            setDetails(null);
             console.error("Erro ao carregar detalhes:", err);
         } finally {
-            setIsLoading(false);
+            if (!signal.aborted) setIsLoading(false);
         }
     };
 
     // AÇÃO: Mudar Status via API
     const handleStatusUpdate = async (newStatus: string) => {
-        if (!details) return;
+        if (!details || isRefreshing) return;
         setIsUpdating(true);
         try {
             const authorization = await staffAuthorization(staffToken);
@@ -250,6 +264,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
             const result = await response.json();
             if (result.courierError) onCourierError?.(result.courierError);
             // Atualiza localmente para feedback instantâneo
+            cache?.invalidateOrders();
             setDetails(prev => prev ? { ...prev, status: newStatus as any } : null);
             
             // Notifica o pai para recarregar a lista
@@ -284,7 +299,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
         : null;
     const payment = isCounterOrder ? "balcao" : isPickup ? "retirada" : method;
 
-    const canReject = showStatusActions && !isUpdating && details && (
+    const canReject = showStatusActions && !isUpdating && !isRefreshing && details && (
         details.status === "pending_online_payment" ||
         details.status === "pending_physical_payment" ||
         isPaidOnlinePix ||
@@ -293,7 +308,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
     );
 
     const renderActions = () => {
-        if (!showStatusActions || !details || isUpdating) return null;
+        if (!showStatusActions || !details || isUpdating || isRefreshing) return null;
 
         if (
             details.status === "pending_online_payment" ||
@@ -463,7 +478,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
 
                                 {/* Totais */}
                                 <div className="flex flex-col-reverse gap-4 md:flex-row md:items-start md:justify-end md:gap-6">
-                                    {displayedFiscalSection && <div className="min-w-0 flex-1">{displayedFiscalSection}</div>}
+                                    {displayedFiscalSection && <div className="min-w-0 flex-1">{!isRefreshing && displayedFiscalSection}</div>}
                                     <div className="w-full md:w-1/2 md:shrink-0 space-y-2 2xl:space-y-3 sm:mx-4">
                                         <div className="flex justify-between text-sm panel-type-sm 2xl:text-base text-gray-500 panel-text-secondary">
                                             <span>Subtotal</span>
@@ -501,7 +516,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
                     <div className="shrink-0 p-4 sm:p-5 border-t border-gray-100 panel-border-standard flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-gray-50/50">
                         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:min-w-0 max-sm:[&>button]:px-1 max-sm:[&>button]:whitespace-nowrap max-sm:[&>button]:!text-xs max-sm:[&>button_svg]:!mr-1 max-sm:[&>button_svg]:!text-[12px]">
                             {onEditOrder && fullOrder && details && (
-                                <Button variant="secondary" onClick={() => onEditOrder(fullOrder)} disabled={isUpdating} leftIcon={<PanelIcon icon={LucidePencil} />}>
+                                <Button variant="secondary" onClick={() => onEditOrder(fullOrder)} disabled={isUpdating || isRefreshing} leftIcon={<PanelIcon icon={LucidePencil} />}>
                                      Editar
                                 </Button>
                             )}
@@ -511,11 +526,11 @@ export default function OrderDetailsModal({ isOpen, onClose, order: fullOrder, o
                                 </Button>
                             )}
                             {onDeleteOrder && fullOrder && details && (
-                                <Button variant="secondary" onClick={() => onDeleteOrder(fullOrder)} disabled={isUpdating} className="text-red-600 hover:bg-red-50 border-red-200" leftIcon={<PanelIcon icon={LucideTrash2} />}>
+                                <Button variant="secondary" onClick={() => onDeleteOrder(fullOrder)} disabled={isUpdating || isRefreshing} className="text-red-600 hover:bg-red-50 border-red-200" leftIcon={<PanelIcon icon={LucideTrash2} />}>
                                      Excluir
                                 </Button>
                             )}
-                            {order && details && mobilePrintAction}
+                            {order && details && !isRefreshing && mobilePrintAction}
                         </div>
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-end gap-2">
                             {renderActions()}

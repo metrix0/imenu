@@ -47,12 +47,14 @@ export default function TablesOrdersModal({
     restaurantId,
     orders,
     onViewOrder,
+    onViewProfile,
 }: {
     open: boolean;
     onClose: () => void;
     restaurantId: string;
     orders: OrderData[];
     onViewOrder: (order: OrderData) => void;
+    onViewProfile?: (order: OrderData) => void;
 }) {
     const [tables, setTables] = useState<RestaurantTable[]>([]);
     const [loading, setLoading] = useState(false);
@@ -222,9 +224,10 @@ export default function TablesOrdersModal({
                                                                 </TextButton>
                                                             </Tooltip>
                                                         </div>
-                                                        <p className="truncate text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                                            {order.customer_name}
-                                                        </p>
+                                                        {onViewProfile ? <button type="button" aria-label={`Abrir perfil de ${order.customer_name || "Cliente"}`}
+                                                            className="block max-w-full cursor-pointer truncate text-left text-xs panel-type-xs text-gray-500 panel-text-secondary hover:brightness-75"
+                                                            onClick={() => onViewProfile(order)}>{order.customer_name || "Cliente"}</button> :
+                                                            <p className="truncate text-xs panel-type-xs text-gray-500 panel-text-secondary">{order.customer_name}</p>}
                                                     </div>
                                                     <div className="flex shrink-0 flex-col items-end gap-1 text-right">
                                                         <OrderBadge status={order.status} readyOnSite />

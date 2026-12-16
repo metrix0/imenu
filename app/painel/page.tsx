@@ -2,6 +2,7 @@
 "use client";
 
 import ScrollLoading from "@/components/ui/ScrollLoading";
+import { PanelModalSlot, usePanelModalCache } from "@/components/restaurant-owner/PanelModalProvider";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient"; // Ajustado para o seu import padrão
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore"; // Ajustado para o seu import padrão
@@ -75,6 +76,7 @@ export default function PainelPedidosAtivosPage() {
     } = useCreationStore();
 
     const conversationPlus = useRestaurantPlus(restaurantId);
+    const modalCache = usePanelModalCache(restaurantId);
     const mobilePrint = useMobilePrintSettings(restaurantId);
     const [orders, setOrders] = useState<OrderData[]>([]);
     const [ordersLoadStatus, setOrdersLoadStatus] = useState<"pending" | "loaded" | "failed">("pending");
@@ -408,7 +410,7 @@ export default function PainelPedidosAtivosPage() {
                         <OrderCard
                             key={order.id}
                             order={order}
-                            onStatusChange={() => fetchOrders(restaurantId)}
+                            onStatusChange={() => { modalCache?.invalidateOrders(); return fetchOrders(restaurantId); }}
                             onViewOrder={handleViewOrder}
                             onViewConversation={conversationPlus === true ? setConversationOrderId : undefined}
                             onViewProfile={setProfileOrder}
@@ -429,36 +431,42 @@ export default function PainelPedidosAtivosPage() {
             />
             {/* Modal de Detalhes do Pedido */}
             {selectedOrder && (
-                <OrderDetailsModal
+                <PanelModalSlot kind="order" open={isDetailsOpen}>
+                <OrderDetailsModal key={selectedOrder.id}
                     isOpen={isDetailsOpen}
                     onClose={() => setIsDetailsOpen(false)}
                     order={selectedOrder}
                     showStatusActions
                     mobilePrintAction={mobilePrint?.enabled && <MobilePrintButton restaurantId={restaurantId} orderId={selectedOrder.id} settings={mobilePrint} />}
-                    onOrderUpdate={() => void fetchOrders(restaurantId)}
+                    onOrderUpdate={() => { modalCache?.invalidateOrders(); void fetchOrders(restaurantId); }}
                     onCourierError={showCourierError}
                     onEditOrder={(order) => {
                         setIsDetailsOpen(false);
                         orderModalRef.current?.open({ id: order.id });
                     }}
                 />
+                </PanelModalSlot>
             )}
 
             {retainedConversationOrderId && restaurantId && (
-                <OrderWhatsAppConversationModal key={retainedConversationOrderId} restaurantId={restaurantId}
-                    orderId={retainedConversationOrderId} open={Boolean(conversationOrderId)} onClose={() => setConversationOrderId(null)} />
+                <PanelModalSlot kind="conversation" open={Boolean(conversationOrderId)}>
+                    <OrderWhatsAppConversationModal key={retainedConversationOrderId} restaurantId={restaurantId}
+                        orderId={retainedConversationOrderId} open={Boolean(conversationOrderId)} onClose={() => setConversationOrderId(null)} />
+                </PanelModalSlot>
             )}
 
             {retainedProfileOrder && restaurantId && (
-                <CustomerDetailsModal key={retainedProfileOrder.id} restaurantId={restaurantId}
-                    selected={{ name: retainedProfileOrder.customer_name || null, phone: retainedProfileOrder.customer_phone || null }}
-                    open={Boolean(profileOrder)} onClose={() => setProfileOrder(null)} />
+                <PanelModalSlot kind="customer" open={Boolean(profileOrder)}>
+                    <CustomerDetailsModal key={retainedProfileOrder.customer_phone || retainedProfileOrder.id} restaurantId={restaurantId}
+                        selected={{ name: retainedProfileOrder.customer_name || null, phone: retainedProfileOrder.customer_phone || null, chatId: retainedProfileOrder.whatsapp_chat_id || undefined }}
+                        open={Boolean(profileOrder)} onClose={() => setProfileOrder(null)} />
+                </PanelModalSlot>
             )}
 
             <PanelOrderModal
                 ref={orderModalRef}
                 restaurantId={restaurantId}
-                onCreated={() => fetchOrders(restaurantId)}
+                onCreated={() => { modalCache?.invalidateOrders(); return fetchOrders(restaurantId); }}
             />
 
             <TablesOrdersModal
@@ -466,6 +474,7 @@ export default function PainelPedidosAtivosPage() {
                 onClose={() => setIsTablesModalOpen(false)}
                 restaurantId={restaurantId}
                 orders={orders}
+                onViewProfile={(order) => { setIsTablesModalOpen(false); setProfileOrder(order); }}
                 onViewOrder={(order) => {
                     setIsTablesModalOpen(false);
                     handleViewOrder(order);
