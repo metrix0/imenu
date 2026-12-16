@@ -1088,11 +1088,6 @@ function ScanModal({
                                 Revise os itens encontrados. Itens já cadastrados são ignorados por padrão.
                                 Atualizar altera nome, descrição e preço; complementos existentes são mantidos.
                             </p>
-                            {(scanResult.single_product_photo || scanResult.items.some(item => item.product_photo)) && (
-                                <WarningBox icon={LucideTriangleAlert} role="alert">
-                                    Revise os produtos identificados apenas por foto e informe seus preços para disponibilizá-los.
-                                </WarningBox>
-                            )}
                             <div className="space-y-6">
                                 {aiCategories.map((categoryName) => {
                                     const mapping = categoryMap[categoryName] ?? {
