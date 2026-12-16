@@ -52,7 +52,14 @@ export default function CategorySection({
     itemDropTarget,
     itemDragDisabled
 }: CategorySectionProps) {
-    const disclosure = useCollapsible({ open: expanded, onOpenChange: onExpandedChange });
+    const [animateEntrance, setAnimateEntrance] = useState(expanded);
+    const disclosure = useCollapsible({
+        open: expanded,
+        onOpenChange: next => {
+            setAnimateEntrance(false);
+            onExpandedChange(next);
+        },
+    });
     const [isCreating, setIsCreating] = useState(false);
     const [localItems, setLocalItems] = useState<MenuItemType[]>(items);
     const [editingItemIds, setEditingItemIds] = useState<Set<string>>(new Set());
@@ -133,7 +140,12 @@ export default function CategorySection({
     };
 
     return (
-        <div className={expanded ? "mb-10" : "mb-0"}>
+        <div
+            className={`${expanded ? "mb-10" : "mb-0"}${expanded && animateEntrance ? " animate-fadeUp" : ""}`}
+            onAnimationEnd={event => {
+                if (event.target === event.currentTarget && event.animationName === "fadeUp") setAnimateEntrance(false);
+            }}
+        >
             <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 md:flex md:flex-wrap md:justify-between ${!expanded && itemDropTarget && !itemDropTarget.itemId ? "rounded-lg outline outline-2 outline-brand" : ""}`}>
                 <div className="flex min-w-0 items-center gap-2">
                     {dragHandle && (
