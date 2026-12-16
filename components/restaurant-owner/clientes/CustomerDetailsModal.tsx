@@ -16,6 +16,7 @@ import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSale
 import { CustomerWhatsAppConversation } from "@/components/restaurant-owner/clientes/WhatsAppInbox";
 import { useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import Button from "@/components/ui/Button";
+import TextButton from "@/components/ui/TextButton";
 import Tooltip from "@/components/ui/Tooltip";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -58,13 +59,11 @@ const statuses: Record<string, string> = {
 export function CustomerProfileButton({ name, onClick, showTooltip = true }: { name: string; onClick: () => void; showTooltip?: boolean }) {
   return (
     <Tooltip text="Ver perfil do cliente" disabled={!showTooltip} parentClassName="!inline-flex shrink-0" tooltipClassName="!z-[100]">
-      <Button
+      <TextButton
         type="button"
-        variant="secondary"
         iconOnly
         aria-label={`Abrir perfil de ${name}`}
-        className="!border-transparent !bg-transparent !text-[#626973] hover:!bg-transparent hover:!text-[#1d1d1d]"
-        leftIcon={<PanelIcon icon={UserRound} iconSize={18} />}
+        leftIcon={<PanelIcon icon={UserRound} iconSize={16} />}
         onClick={event => { event.stopPropagation(); onClick(); }}
         onKeyDown={event => {
           if (event.key === "Enter" || event.key === " ") event.stopPropagation();

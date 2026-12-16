@@ -640,10 +640,10 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                     <Badge variant="neutral" icon={Bot} aria-hidden={contact.human}
                         className={`col-start-1 row-start-1 justify-center transition-opacity duration-200 motion-reduce:transition-none max-[360px]:[&>.panel-icon]:hidden ${contact.human ? "opacity-0" : "opacity-100"}`}>Robô</Badge>
                 </span>}
-                <Button type="button" variant="secondary" iconOnly aria-label={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
+                <TextButton type="button" iconOnly aria-label={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
                     title={contact.blacklisted ? "Desbloquear número" : "Bloquear número"}
-                    className={`shrink-0 !border-transparent !bg-transparent ${contact.blacklisted ? "!text-red-600 hover:!text-red-700" : "!text-[#626973] hover:!text-[#1d1d1d]"}`}
-                    leftIcon={<PanelIcon icon={Ban} iconSize={18} />} disabled={Boolean(preview) || blockBusy}
+                    className={contact.blacklisted ? "!text-red-600 hover:!text-red-700" : ""}
+                    leftIcon={<PanelIcon icon={Ban} iconSize={16} />} disabled={Boolean(preview) || blockBusy}
                     onClick={() => { setBlockError(""); setBlockOpen(true); }} />
                 {onOpenProfile && <CustomerProfileButton name={contactName(contact)} showTooltip={false} onClick={() => onOpenProfile(contact)} />}
             </header>
