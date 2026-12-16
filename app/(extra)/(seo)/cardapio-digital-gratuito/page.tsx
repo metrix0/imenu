@@ -92,12 +92,17 @@ export default function Page() {
                                 Abrir cardápio de exemplo
                             </Link>
                         </div>
-                        <ArrowRight aria-hidden="true" className="mx-auto mt-4 size-8 rotate-90 text-[#c43700] md:mr-0 md:ml-auto md:rotate-0" />
+                        <svg aria-hidden="true" viewBox="0 0 280 56" fill="none" className="mt-5 ml-auto hidden h-14 w-64 max-w-full text-[#c43700] md:block">
+                            <path d="M5 8 C64 54 184 66 270 9 M248 8 L270 9 L257 29" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" className="mx-auto mt-4 h-10 w-10 text-[#c43700] md:hidden">
+                            <path d="M9 5 C9 22 16 30 34 40 M20 40 L34 40 L30 26" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
                     </div>
                     <iframe
                         src={exampleMenu}
                         title="Cardápio da Pizzaria La Grucia"
-                        className="block h-[28rem] w-full min-w-0 rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[32rem]"
+                        className="block mx-auto h-[30rem] w-full min-w-0 max-w-[28rem] rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
                     />
                 </div>
             </section>
