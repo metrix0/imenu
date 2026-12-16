@@ -862,7 +862,8 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                 </h3>
                             </div>
                             <p className="mt-3 !text-lg font-semibold !leading-6 text-[color:var(--panel-text)] sm:!text-xl lg:min-h-12 xl:min-h-6">
-                                Seu cardápio digital, pedidos e gestão em um só lugar.
+                                <span className="md:hidden">Cardápio digital, gestão e WhatsApp.</span>
+                                <span className="hidden md:inline">Seu cardápio digital, pedidos e gestão em um só lugar.</span>
                             </p>
                             <p className="mt-2 !text-sm !leading-5 text-[color:var(--panel-muted)] lg:min-h-15 xl:min-h-10">Grátis para sempre, sem limites e sem taxas</p>
                             <div className="mt-auto flex flex-wrap items-baseline gap-2 pt-4">
