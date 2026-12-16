@@ -176,7 +176,14 @@ export default function CategorySection({
                         key={item.id}
                         data-menu-item-id={item.id}
                         draggable={!itemDragDisabled && !isCreating && !editingItemIds.has(item.id)}
-                        onDragStart={(e) => onItemDragStart(e, item)}
+                        onDragStart={(e) => {
+                            if (itemDragDisabled || isCreating || editingItemIds.has(item.id)) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                return;
+                            }
+                            onItemDragStart(e, item);
+                        }}
                         onDragEnd={onItemDragEnd}
                         className={`relative transition-transform duration-200 ${itemDropTarget?.itemId === item.id ? (itemDropTarget.after ? "after:bottom-0" : "after:top-0") + " after:absolute after:inset-x-0 after:z-10 after:h-0.5 after:bg-brand after:pointer-events-none" : ""}`}
                     >
@@ -204,11 +211,11 @@ export default function CategorySection({
                                     return next;
                                 })
                             }
-                            dragHandle={!isCreating && !editingItemIds.has(item.id) ? (
+                            dragHandle={!isCreating ? (
                                 <span
                                     className="inline-flex touch-none"
-                                    data-item-drag-handle="true"
-                                    onPointerDown={(e) => onItemPointerStart(e, item)}
+                                    data-item-drag-handle={!editingItemIds.has(item.id) ? "true" : undefined}
+                                    onPointerDown={!editingItemIds.has(item.id) ? (e) => onItemPointerStart(e, item) : undefined}
                                 >
                                     <PanelIcon icon={LucideGripVertical} className="text-sm panel-type-sm" />
                                 </span>
