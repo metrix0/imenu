@@ -87,7 +87,7 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6 [scrollbar-gutter:stable]">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pr-10">
                     <div className="min-w-0 flex-[1_1_7.5rem] md:flex md:flex-wrap md:items-baseline md:gap-x-2 md:gap-y-1">
-                        <h2 className="md:!pr-0 text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Configurações do item</h2>
+                        <h2 className="md:!pr-0 text-xl panel-type-xl font-semibold panel-weight-medium text-gray-900 panel-text-primary">Configurações<span className="max-[375px]:hidden"> do item</span></h2>
                         <p className="mt-1 min-w-0 break-words text-sm panel-type-sm text-gray-500 panel-text-secondary md:mt-0">{item.name}</p>
                     </div>
                 </div>
@@ -116,7 +116,7 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                 {copyError && <p role="alert" className="mb-2 text-sm panel-type-sm text-red-600">{copyError}</p>}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <Button variant="secondary" onClick={() => void copyLink()} className="shrink-0 gap-2 whitespace-nowrap" leftIcon={<PanelIcon icon={copied ? iconVariants(LucideCheck, icons.faCheck) : iconVariants(LucideLink, icons.faLink)} />}>
-                        {copied ? "Link copiado" : "Copiar link do item"}
+                        {copied ? "Link copiado" : <span>Copiar link<span className="max-[375px]:hidden"> do item</span></span>}
                     </Button>
                     <Button onClick={onClose} disabled={isBusy || plusSalesOpen}>Concluir</Button>
                 </div>
