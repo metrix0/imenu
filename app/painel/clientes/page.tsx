@@ -157,13 +157,13 @@ export default function ClientesPage() {
         columns={[
           {
             key: "name",
-            className: "w-[17%]",
+            className: "w-[24%]",
             sortable: true,
             label: "Cliente",
             render: (r) => (
               <div className="flex items-center gap-3">
                 <InitialsAvatar name={r.name} colorKey={r.phone} />
-                <div className="min-w-0 max-w-[160px]">
+                <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-gray-900 panel-text-primary" title={r.name || "Sem nome"}>
                     {r.name || "Sem nome"}
                   </p>
@@ -173,29 +173,31 @@ export default function ClientesPage() {
             ),
           },
           {
-            key: "segment",
-            className: "w-[12%]",
+            key: "orders",
+            className: "w-[13%]",
             sortable: true,
-            label: "Classificação",
+            label: "Pedidos",
             render: (r) => (
-              <Badge
-                variant={
-                  r.segment === "Destaque"
-                    ? "brand"
-                    : r.segment === "Em risco"
-                      ? "warning"
-                      : r.segment === "Inativo"
-                        ? "neutral"
-                        : r.segment === "Frequente"
-                          ? "info"
-                          : "success"
-                }
-              >
-                {r.segment}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <span className="min-w-[2ch] shrink-0">{r.order_count}</span>
+                <Badge
+                  variant={
+                    r.segment === "Destaque"
+                      ? "brand"
+                      : r.segment === "Em risco"
+                        ? "warning"
+                        : r.segment === "Inativo"
+                          ? "neutral"
+                          : r.segment === "Frequente"
+                            ? "info"
+                            : "success"
+                  }
+                >
+                  {r.segment}
+                </Badge>
+              </div>
             ),
           },
-          { key: "orders", className: "w-[8%] px-1.5!", label: "Pedidos", sortable: true, render: (r) => r.order_count },
           {
             key: "spent",
             className: "w-[10%] px-1.5!",
