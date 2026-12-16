@@ -355,7 +355,7 @@ export default function MenuItemRow({
     const renderDragHandle = () =>
         dragHandle ? (
             <div
-                className="text-gray-300 hover:text-gray-500 cursor-grab active:cursor-grabbing p-1 -ml-2 shrink-0"
+                className="text-gray-300 hover:text-gray-500 cursor-grab active:cursor-grabbing p-1 -ml-2 max-md:-mr-2 shrink-0"
                 onClick={(e) => e.stopPropagation()}
             >
                 {dragHandle}
