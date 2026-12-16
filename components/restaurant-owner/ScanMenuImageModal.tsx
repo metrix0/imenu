@@ -13,6 +13,9 @@ import {
 import { usePathname } from "next/navigation";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import Textarea from "@/components/ui/Textarea";
+import TextButton from "@/components/ui/TextButton";
+import Badge from "@/components/ui/Badge";
 import { supabase } from "@/lib/database/supabaseClient";
 import Modal from "@/components/ui/Modal";
 import Dropdown from "@/components/ui/Dropdown";
@@ -27,7 +30,7 @@ import Loader from "@/components/ui/Loader";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 
 import { faImages } from "@fortawesome/free-solid-svg-icons";
-import { Images as LucideImages, ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck } from "lucide-react";
+import { Images as LucideImages, ArrowLeft as LucideArrowLeft, TriangleAlert as LucideTriangleAlert, Camera as LucideCamera, Link as LucideLink, Check as LucideCheck, Pencil as LucidePencil } from "lucide-react";
 
 type ScannedItem = {
     name: string;
@@ -100,6 +103,21 @@ type ScanAccess = { allowed: boolean; hasItems: boolean };
 
 const normalizeItemName = (name: string) =>
     name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+
+type ReviewAction = "add" | "update" | "skip";
+type ReviewEdit = { name?: string; description?: string; price?: string; sizePrices?: Record<number, string> };
+
+const formatReviewPrice = (cents: number | null) =>
+    cents === null ? "" : (cents / 100).toFixed(2).replace(".", ",");
+
+function reviewPriceValid(value: string) {
+    return !value.trim() || (/^\d{1,8}(?:[,.]\d{0,2})?$/.test(value.trim()) &&
+        Math.round(Number(value.replace(",", ".")) * 100) <= 2147483647);
+}
+
+function reviewPriceCents(value: string) {
+    return value.trim() && reviewPriceValid(value) ? Math.round(Number(value.replace(",", ".")) * 100) : null;
+}
 
 const MAX_MENU_FILES = 8;
 const SLOW_SCAN_NOTICE_MS = 120_000;
@@ -202,7 +220,9 @@ function ScanModal({
     const [access, setAccess] = useState<ScanAccess | null>(null);
     const [accessError, setAccessError] = useState("");
     const [existingItems, setExistingItems] = useState<ExistingMenuItem[]>([]);
-    const [itemActions, setItemActions] = useState<Record<number, "add" | "update" | "skip">>({});
+    const [itemActions, setItemActions] = useState<Record<number, ReviewAction>>({});
+    const [reviewEdits, setReviewEdits] = useState<Record<number, ReviewEdit>>({});
+    const [editingItems, setEditingItems] = useState<Record<number, boolean>>({});
     const [isDraggingImage, setIsDraggingImage] = useState(false);
     const [categoryMap, setCategoryMap] = useState<
         Record<string, CategoryMapping>
@@ -323,7 +343,9 @@ function ScanModal({
     }
 
     function findExistingItem(item: ScannedItem, categoryName: string): ExistingMenuItem | undefined {
-        const mappedId = categoryMap[categoryName]?.mappedId;
+        const mapping = categoryMap[categoryName];
+        if (mapping?.createNew) return undefined;
+        const mappedId = mapping?.mappedId;
         const categoryIds = mappedId ? [mappedId] : existingCategories
             .filter(category => normalizeItemName(category.name) === normalizeItemName(categoryName))
             .map(category => category.id);
@@ -333,9 +355,50 @@ function ScanModal({
         );
     }
 
-    function selectedAction(item: ScannedItem, categoryName: string): "add" | "update" | "skip" {
+    function selectedAction(item: ScannedItem, categoryName: string): ReviewAction {
         const index = scanResult?.items.indexOf(item) ?? -1;
-        return itemActions[index] ?? (findExistingItem(item, categoryName) ? "skip" : "add");
+        const existing = findExistingItem(item, categoryName);
+        const action = itemActions[index];
+        return action === "update" && !existing ? "skip" : action ?? (existing ? "skip" : "add");
+    }
+
+    function editReviewItem(index: number, changes: ReviewEdit) {
+        setReviewEdits(current => ({ ...current, [index]: { ...current[index], ...changes } }));
+    }
+
+    function reviewedItem(item: ScannedItem): ScannedItem {
+        const edit = reviewEdits[scanResult?.items.indexOf(item) ?? -1];
+        if (!edit) return item;
+        return {
+            ...item,
+            name: edit.name === undefined ? item.name : edit.name.trim(),
+            description: edit.description === undefined ? item.description : edit.description.trim(),
+            price_cents: edit.price === undefined ? item.price_cents : reviewPriceCents(edit.price),
+            pizza_sizes: item.pizza_sizes?.map((size, index) => ({
+                ...size,
+                price_cents: edit.sizePrices?.[index] === undefined ? size.price_cents : reviewPriceCents(edit.sizePrices[index]),
+            })),
+        };
+    }
+
+    function invalidReviewItem(item: ScannedItem) {
+        const edit = reviewEdits[scanResult?.items.indexOf(item) ?? -1];
+        return !reviewedItem(item).name.trim() ||
+            (edit?.price !== undefined && !reviewPriceValid(edit.price)) ||
+            Object.values(edit?.sizePrices ?? {}).some(value => !reviewPriceValid(value));
+    }
+
+    function setCategoryAction(items: ScannedItem[], categoryName: string, action: ReviewAction) {
+        setItemActions(current => {
+            const next = { ...current };
+            for (const item of items) {
+                const existing = findExistingItem(item, categoryName);
+                if ((action === "add" && existing) || (action === "update" && !existing)) continue;
+                const index = scanResult?.items.indexOf(item) ?? -1;
+                if (index >= 0) next[index] = action;
+            }
+            return next;
+        });
     }
 
     function scheduleToastClear(delay = 3000) {
@@ -571,6 +634,8 @@ function ScanModal({
         }
         if (scanAttempt.current !== attempt) return;
         setItemActions({});
+        setReviewEdits({});
+        setEditingItems({});
         setScanResult(aiResult);
         onReviewChange?.(true);
         const newMap: Record<string, CategoryMapping> = {};
@@ -662,22 +727,23 @@ function ScanModal({
 
     async function handleSaveAll() {
         const attempt = scanAttempt.current;
-        if (!scanResult || !attempt || isSaving) return;
+        if (!scanResult || !attempt || isSaving || reviewInvalid) return;
         attempt.stage = "saving";
         setIsSaving(true);
 
         try {
             await fetchScanAccess();
 
-            const itemsToAdd = scanResult.items.filter(item => selectedAction(item, item.category_name ?? "") === "add");
+            const itemsToAdd = scanResult.items.filter(item => selectedAction(item, item.category_name ?? "") === "add").map(reviewedItem);
             const itemsToUpdate = scanResult.items.filter(item => selectedAction(item, item.category_name ?? "") === "update");
             if (!itemsToAdd.length && !itemsToUpdate.length) {
                 setToast({ message: "Nenhuma alteração selecionada.", type: "success" });
                 return;
             }
 
-            for (const item of itemsToUpdate) {
-                const original = findExistingItem(item, item.category_name ?? "");
+            for (const detected of itemsToUpdate) {
+                const original = findExistingItem(detected, detected.category_name ?? "");
+                const item = reviewedItem(detected);
                 if (!original) throw new Error(`Selecione um produto existente para atualizar ${item.name}.`);
                 const price = prepareScannedPizza(item).price_cents;
                 const hasValidPrice = Number.isSafeInteger(item.price_cents) && Number(item.price_cents) >= 0 ||
@@ -870,6 +936,14 @@ function ScanModal({
         return grouped;
     }, [scanResult]);
 
+    const reviewCounts = (scanResult?.items ?? []).reduce((counts, item) => {
+        counts[selectedAction(item, item.category_name ?? "")]++;
+        return counts;
+    }, { add: 0, update: 0, skip: 0 });
+    const reviewTotal = reviewCounts.add + reviewCounts.update;
+    const reviewInvalid = (scanResult?.items ?? []).some(item =>
+        selectedAction(item, item.category_name ?? "") !== "skip" && invalidReviewItem(item));
+
     function handleMapCategory(
         categoryName: string,
         mappedId: string | null,
@@ -879,6 +953,13 @@ function ScanModal({
             ...current,
             [categoryName]: { mappedId, createNew },
         }));
+        setItemActions(current => {
+            const next = { ...current };
+            scanResult?.items.forEach((item, index) => {
+                if (item.category_name === categoryName && next[index] === "update") next[index] = "skip";
+            });
+            return next;
+        });
     }
 
     function openCamera() {
@@ -903,8 +984,8 @@ function ScanModal({
 
     return (
         <>
-            <Modal height={scanResult ? 700 : 420} className={scanResult ? "!overflow-hidden" : "!max-w-lg"} bodyClassName={scanResult ? "flex min-h-0 flex-col !overflow-hidden" : undefined} open={open && (access?.allowed === true || Boolean(accessError))} onClose={handleClose} showCloseButton>
-                <div className={`p-6 w-full max-w-3xl 2xl:max-w-4xl overflow-y-auto ${scanResult ? "min-h-0 flex-1" : ""}`}>
+            <Modal height={scanResult ? 700 : 420} className={scanResult ? "!overflow-hidden !max-w-3xl" : "!max-w-lg"} bodyClassName={scanResult ? "flex min-h-0 flex-col !overflow-hidden" : undefined} open={open && (access?.allowed === true || Boolean(accessError))} onClose={handleClose} showCloseButton>
+                <div className={`w-full max-w-3xl 2xl:max-w-4xl overflow-y-auto ${scanResult ? "min-h-0 flex-1 p-4 sm:p-6" : "p-6"}`}>
                     {!access && !accessError && <div className="flex min-h-40 items-center justify-center"><Loader /></div>}
                     {accessError && <div className="space-y-4">
                         <p role="alert" className="text-sm panel-type-sm text-red-700">{accessError}</p>
@@ -913,7 +994,7 @@ function ScanModal({
                             setAccess(value);
                         }).catch(error => setAccessError(error instanceof Error ? error.message : String(error)))}>Tentar novamente</Button>
                     </div>}
-                    {access?.allowed && <h2 className="mb-4 pr-10 text-xl panel-type-xl font-semibold panel-weight-medium">Scanear Cardápio</h2>}
+                    {access?.allowed && <h2 className="mb-4 pr-10 text-xl panel-type-xl font-semibold panel-weight-medium">{scanResult ? "Revisar produtos" : "Scanear Cardápio"}</h2>}
                     {access?.allowed && !scanResult && (
                         <div className="space-y-4">
                             {showLinkField ? (
@@ -1103,149 +1184,136 @@ function ScanModal({
                     )}
 
                     {access?.allowed && scanResult && (
-                        <div className="space-y-6">
-                            <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">
-                                Revise os itens encontrados. Itens já cadastrados são ignorados por padrão.
-                                Atualizar altera nome, descrição e preço; complementos existentes são mantidos.
+                        <div className="space-y-4">
+                            <p className="text-sm panel-type-sm panel-text-secondary">
+                                Itens já cadastrados são ignorados por padrão. Atualizações mantêm os complementos existentes.
                             </p>
-                            <div className="space-y-6">
-                                {aiCategories.map((categoryName) => {
-                                    const mapping = categoryMap[categoryName] ?? {
-                                        mappedId: null,
-                                        createNew: true,
-                                    };
-                                    const dropdownOptions = [
-                                        {
-                                            value: "__create_new__",
-                                            label: `Criar nova categoria (“${categoryName}”)`,
-                                        },
-                                        ...existingCategories.map((category) => ({
-                                            value: category.id,
-                                            label: category.name,
-                                        })),
-                                    ];
-                                    const items =
-                                        itemsGrouped[categoryName] ?? [];
-
-                                    return (
-                                        <div
-                                            key={categoryName}
-                                            className="bg-white p-4 rounded-lg panel-radius-card shadow-sm panel-surface-shadow"
-                                        >
-                                            <div className="mb-6 w-full sm:max-w-xs">
+                            {aiCategories.map(categoryName => {
+                                const mapping = categoryMap[categoryName];
+                                const items = itemsGrouped[categoryName] ?? [];
+                                const existingCount = items.filter(item => findExistingItem(item, categoryName)).length;
+                                return (
+                                    <section key={categoryName} className="rounded-[10px] border panel-border-standard border-gray-200 overflow-hidden">
+                                        <div className="space-y-2 border-b panel-border-standard border-gray-200 panel-bg-soft bg-gray-50 p-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <h3 className="font-medium text-base panel-type-base">{categoryName} <span className="text-xs panel-type-xs panel-text-secondary font-normal">({items.length})</span></h3>
+                                                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs panel-type-xs">
+                                                    {existingCount < items.length && <TextButton disabled={isSaving} onClick={() => setCategoryAction(items, categoryName, "add")}>Adicionar novos</TextButton>}
+                                                    {existingCount > 0 && <TextButton disabled={isSaving} onClick={() => setCategoryAction(items, categoryName, "update")}>Atualizar existentes</TextButton>}
+                                                    {items.length > 0 && <TextButton disabled={isSaving} onClick={() => setCategoryAction(items, categoryName, "skip")}>Ignorar todos</TextButton>}
+                                                </div>
+                                            </div>
+                                            <div className="w-full sm:max-w-xs">
                                                 <Dropdown
-                                                    label="Categoria"
-                                                    value={
-                                                        mapping.mappedId ??
-                                                        "__create_new__"
-                                                    }
-                                                    options={dropdownOptions}
-                                                    onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                                                        const value =
-                                                            event.target.value;
-                                                        if (
-                                                            value ===
-                                                            "__create_new__"
-                                                        ) {
-                                                            handleMapCategory(
-                                                                categoryName,
-                                                                null,
-                                                                true
-                                                            );
-                                                        } else {
-                                                            handleMapCategory(
-                                                                categoryName,
-                                                                value,
-                                                                false
-                                                            );
-                                                        }
+                                                    label="Categoria de destino"
+                                                    value={mapping?.mappedId ?? "__create_new__"}
+                                                    disabled={isSaving}
+                                                    options={[
+                                                        { value: "__create_new__", label: `Criar categoria “${categoryName}”` },
+                                                        ...existingCategories.map(category => ({ value: category.id, label: category.name })),
+                                                    ]}
+                                                    onChange={event => {
+                                                        const value = event.target.value;
+                                                        handleMapCategory(categoryName, value === "__create_new__" ? null : value, value === "__create_new__");
                                                     }}
                                                 />
                                             </div>
-
-                                            <div className="space-y-3">
-                                                {items.length === 0 ? (
-                                                    <div className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                                                        Nenhum item detectado nesta categoria.
-                                                    </div>
-                                                ) : (
-                                                    items.map((item, index) => (
-                                                        <div
-                                                            key={index}
-                                                            className="flex gap-4 items-start"
-                                                        >
-                                                            <div className="flex-1">
-                                                                <div className="font-medium text-base panel-type-base">
-                                                                    {item.name}
-                                                                </div>
-                                                                <div className="text-sm panel-type-sm text-gray-600 panel-text-secondary mt-1">
-                                                                    {item.description}
-                                                                </div>
-                                                                <div className="mt-2 max-w-56">
-                                                                    <Dropdown
-                                                                        label={`Ação para ${item.name}`}
-                                                                        value={selectedAction(item, categoryName)}
-                                                                        options={[
-                                                                            { value: "add", label: "Adicionar" },
-                                                                            ...(findExistingItem(item, categoryName)
-                                                                                ? [{ value: "update", label: "Atualizar existente" }]
-                                                                                : []),
-                                                                            { value: "skip", label: "Ignorar" },
-                                                                        ]}
-                                                                        onChange={event => setItemActions(current => ({
-                                                                            ...current,
-                                                                            [scanResult.items.indexOf(item)]: event.target.value as "add" | "update" | "skip",
-                                                                        }))}
+                                        </div>
+                                        {items.length === 0 ? <p className="p-4 text-sm panel-type-sm panel-text-secondary">Nenhum item detectado nesta categoria.</p> : (
+                                            <div className="divide-y divide-gray-200">
+                                                {items.map(item => {
+                                                    const index = scanResult.items.indexOf(item);
+                                                    const edited = reviewedItem(item);
+                                                    const edit = reviewEdits[index];
+                                                    const existing = findExistingItem(item, categoryName);
+                                                    const action = selectedAction(item, categoryName);
+                                                    const prepared = prepareScannedPizza(edited);
+                                                    const hasSizes = prepared.complements.some(group => group.name === "Tamanho");
+                                                    const hasPrice = (Number.isSafeInteger(edited.price_cents) && Number(edited.price_cents) >= 0) || hasSizes;
+                                                    const editing = Boolean(editingItems[index]);
+                                                    const actions: { value: ReviewAction; label: string }[] = [
+                                                        { value: "add", label: "Adicionar" },
+                                                        ...(existing ? [{ value: "update" as const, label: "Atualizar" }] : []),
+                                                        { value: "skip", label: "Ignorar" },
+                                                    ];
+                                                    return (
+                                                        <div key={index} className="grid grid-cols-1 items-start gap-2 p-3 md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-3" data-scan-review-item={index}>
+                                                            <div className="flex min-w-0 items-start gap-3 md:col-start-1 md:row-start-1">
+                                                                <div className="size-12 sm:size-14 shrink-0 overflow-hidden rounded-lg bg-gray-100 panel-bg-soft">
+                                                                    <img
+                                                                        src={item.image_path ? getMenuItemImageUrl(supabase, item.image_path) ?? "/placeholders/item.png" : "/placeholders/item.png"}
+                                                                        loading="lazy"
+                                                                        className={`size-full ${item.product_photo || scanResult.single_product_photo ? "object-contain" : "object-cover"}`}
+                                                                        alt=""
                                                                     />
                                                                 </div>
-                                                                {item.is_pizza_flavor && (
-                                                                    <div className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                                                        Sabor de pizza
-                                                                        {item.pizza_sizes?.length ? ` · Tamanhos: ${item.pizza_sizes.map(size => size.name).join(", ")}` : ""}
-                                                                        {item.pizza_crusts?.length ? ` · Bordas: ${item.pizza_crusts.map(crust => crust.name).join(", ")}` : ""}
+                                                                <div className="min-w-0 flex-1">
+                                                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                                        <span className="font-medium break-words text-sm panel-type-sm">{edited.name || "Sem nome"}</span>
+                                                                        {existing && <Badge variant="neutral">Já cadastrado</Badge>}
                                                                     </div>
-                                                                )}
-                                                                {(typeof item.price_cents === "number" ||
-                                                                    (item.is_pizza_flavor && prepareScannedPizza(item).complements.some(group => group.name === "Tamanho"))) &&
-                                                                    prepareScannedPizza(item).price_cents >= 0 && (
-                                                                        <div className="mt-2 text-sm panel-type-sm font-semibold panel-weight-medium">
-                                                                            {`R$ ${(prepareScannedPizza(item).price_cents / 100).toFixed(2).replace(".", ",")}`}
+                                                                    {edited.description && <p className="mt-1 break-words text-xs panel-type-xs panel-text-secondary">{edited.description}</p>}
+                                                                    {edited.is_pizza_flavor && <p className="mt-1 text-xs panel-type-xs panel-text-secondary">Sabor de pizza{edited.pizza_sizes?.length ? ` · Tamanhos: ${edited.pizza_sizes.map(size => size.name).join(", ")}` : ""}{edited.pizza_crusts?.length ? ` · Bordas: ${edited.pizza_crusts.map(crust => crust.name).join(", ")}` : ""}</p>}
+                                                                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                                                                        {hasPrice ? <span className="text-sm panel-type-sm font-medium tabular-nums">R$ {formatReviewPrice(prepared.price_cents)}</span> : <Badge variant="neutral">Sem preço</Badge>}
+                                                                        {action === "update" && existing && <span className="text-xs panel-type-xs panel-text-secondary">Atual: R$ {formatReviewPrice(existing.price_cents)}</span>}
+                                                                    </div>
+                                                                    {action === "update" && existing && (
+                                                                        <div className="mt-1 text-xs panel-type-xs panel-text-secondary break-words">
+                                                                            {existing.name !== edited.name && <p>Nome atual: {existing.name}</p>}
+                                                                            {edited.description !== null && existing.description !== edited.description && <p>Descrição atual: {existing.description || "Sem descrição"}</p>}
                                                                         </div>
                                                                     )}
+                                                                </div>
+                                                                <TextButton iconOnly aria-label={`Editar ${item.name}`} aria-expanded={editing} disabled={isSaving} onClick={() => setEditingItems(current => ({ ...current, [index]: !editing }))} leftIcon={<PanelIcon icon={LucidePencil} />} />
                                                             </div>
-
-                                                            <div className="w-24 h-24 rounded-xl panel-radius-card overflow-hidden bg-gray-100 panel-bg-soft flex items-center justify-center">
-                                                                {item.image_path ? (
-                                                                    <img
-                                                                        src={getMenuItemImageUrl(supabase, item.image_path) ?? "/placeholders/item.png"}
-                                                                        loading="lazy"
-                                                                        className={`h-full w-full ${item.product_photo || scanResult.single_product_photo ? "object-contain" : "object-cover"}`}
-                                                                        alt={item.name}
-                                                                    />
-                                                                ) : (
-                                                                    <img
-                                                                        src="/placeholders/item.png"
-                                                                        alt="no image"
-                                                                    />
-                                                                )}
+                                                            {editing && (
+                                                                <div className="space-y-2 rounded-lg panel-bg-soft bg-gray-50 p-3 md:col-span-2 md:row-start-2">
+                                                                    <Input label="Nome" value={edit?.name ?? item.name} disabled={isSaving} aria-invalid={!edited.name} onChange={event => editReviewItem(index, { name: event.target.value })} />
+                                                                    <label className="block text-sm panel-type-sm">Descrição
+                                                                        <Textarea className="mt-1 block w-full rounded-lg border panel-control-border border-gray-200 bg-white p-2 text-sm panel-type-sm" rows={2} value={edit?.description ?? item.description ?? ""} disabled={isSaving} onChange={event => editReviewItem(index, { description: event.target.value })} />
+                                                                    </label>
+                                                                    {!hasSizes && <Input label="Preço (R$)" inputMode="decimal" placeholder="Sem preço" value={edit?.price ?? formatReviewPrice(item.price_cents)} aria-invalid={edit?.price !== undefined && !reviewPriceValid(edit.price)} disabled={isSaving} onChange={event => editReviewItem(index, { price: event.target.value })} />}
+                                                                    {edited.is_pizza_flavor && item.pizza_sizes?.length ? (
+                                                                        <div className="grid grid-cols-2 gap-2">
+                                                                            {item.pizza_sizes.map((size, sizeIndex) => (
+                                                                                <Input key={sizeIndex} label={`${size.name} (R$)`} inputMode="decimal" placeholder="Sem preço" value={edit?.sizePrices?.[sizeIndex] ?? formatReviewPrice(size.price_cents)} aria-invalid={edit?.sizePrices?.[sizeIndex] !== undefined && !reviewPriceValid(edit.sizePrices[sizeIndex])} disabled={isSaving} onChange={event => setReviewEdits(current => ({
+                                                                                    ...current, [index]: { ...current[index], sizePrices: { ...current[index]?.sizePrices, [sizeIndex]: event.target.value } },
+                                                                                }))} />
+                                                                            ))}
+                                                                        </div>
+                                                                    ) : null}
+                                                                </div>
+                                                            )}
+                                                            <div role="group" aria-label={`Ação para ${item.name}`} className="flex flex-wrap items-center gap-1.5 md:col-start-2 md:row-start-1 md:justify-end md:self-start">
+                                                                {actions.map(option => (
+                                                                    <Button key={option.value} type="button" variant="secondary" aria-pressed={action === option.value} disabled={isSaving} className={`!min-h-8 !px-2.5 !py-1 !text-xs ${action === option.value ? (option.value === "skip" ? "!border-gray-400 !bg-gray-100 !text-gray-800" : "!border-orange-300 !bg-orange-50 !text-orange-800") : ""}`} onClick={() => setItemActions(current => ({ ...current, [index]: option.value }))}>{option.label}</Button>
+                                                                ))}
+                                                                {action !== "skip" && invalidReviewItem(item) && <span className="text-xs text-red-700">Confira nome e preço.</span>}
                                                             </div>
                                                         </div>
-                                                    ))
-                                                )}
+                                                    );
+                                                })}
                                             </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-
+                                        )}
+                                    </section>
+                                );
+                            })}
                         </div>
                     )}
 
                 </div>
                 {access?.allowed && scanResult && (
-                    <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-gray-200 panel-border-standard px-6 py-4">
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 panel-border-standard px-4 py-3 sm:px-6">
+                        <div aria-live="polite" className="flex flex-wrap gap-2 text-xs panel-type-xs">
+                            <Badge variant="success">{reviewCounts.add} {reviewCounts.add === 1 ? "novo" : "novos"}</Badge>
+                            <Badge variant="info">{reviewCounts.update} {reviewCounts.update === 1 ? "atualizado" : "atualizados"}</Badge>
+                            <Badge variant="neutral">{reviewCounts.skip} {reviewCounts.skip === 1 ? "ignorado" : "ignorados"}</Badge>
+                        </div>
+                        <div className="flex flex-wrap justify-end gap-2 ml-auto">
                         <Button
                             variant="secondary"
+                            disabled={isSaving}
                             onClick={() => {
                                 interruptScan("back");
                                 setScanResult(null);
@@ -1259,9 +1327,11 @@ function ScanModal({
                             variant="primary"
                             onClick={handleSaveAll}
                             loading={isSaving}
+                            disabled={!reviewTotal || reviewInvalid}
                         >
-                            Aplicar itens
+                            Importar {reviewTotal} {reviewTotal === 1 ? "produto" : "produtos"}
                         </Button>
+                        </div>
                     </div>
                 )}
             </Modal>
