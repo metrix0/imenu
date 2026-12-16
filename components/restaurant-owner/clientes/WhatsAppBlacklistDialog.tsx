@@ -27,7 +27,7 @@ export default function WhatsAppBlacklistDialog({ restaurantId, open, onClose, o
         setPhone("");
         void crmRequest(endpoint + "?section=blacklist", restaurantId, { signal: controller.signal })
             .then(value => { if (!controller.signal.aborted) setData(value); })
-            .catch(caught => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Não foi possível carregar os números excluídos."); });
+            .catch(caught => { if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Não foi possível carregar os números bloqueados."); });
         return () => controller.abort();
     }, [open, restaurantId]);
 
@@ -40,14 +40,14 @@ export default function WhatsAppBlacklistDialog({ restaurantId, open, onClose, o
             if (action === "add_blacklist") setPhone("");
             onChange();
         } catch (caught) {
-            setError(caught instanceof Error ? caught.message : "Não foi possível atualizar os números excluídos.");
+            setError(caught instanceof Error ? caught.message : "Não foi possível atualizar os números bloqueados.");
         } finally { setBusy(false); }
     }
 
     return <Modal open={open} onClose={() => { if (!busy) onClose(); }} height={480} fixedHeight className="max-w-lg" bodyClassName="!overflow-hidden" showCloseButton>
         <div className="flex h-full min-h-0 flex-col gap-4 p-5 sm:p-6">
             <div className="shrink-0">
-                <h2 className="text-lg panel-type-lg font-semibold panel-text-primary">Números excluídos</h2>
+                <h2 className="text-lg panel-type-lg font-semibold panel-text-primary">Números bloqueados</h2>
                 <p className="mt-1 text-sm panel-text-secondary">O robô não interage com estes números. Você ainda pode conversar manualmente.</p>
             </div>
             <form className="flex shrink-0 items-end gap-2" onSubmit={event => { event.preventDefault(); void update("add_blacklist", phone); }}>
@@ -58,8 +58,8 @@ export default function WhatsAppBlacklistDialog({ restaurantId, open, onClose, o
             </form>
             {error && <p role="alert" className="shrink-0 text-sm text-red-700">{error}</p>}
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <DataTable rows={data?.contacts ?? []} loading={!data && !error} rowKey={contact => contact.phone} emptyMessage="Nenhum número excluído." columns={[
-                { key: "phone", label: "Números excluídos", render: contact => formatPhone(contact.phone) },
+            <DataTable rows={data?.contacts ?? []} loading={!data && !error} rowKey={contact => contact.phone} emptyMessage="Nenhum número bloqueado." columns={[
+                { key: "phone", label: "Números bloqueados", render: contact => formatPhone(contact.phone) },
                 { key: "actions", label: "", render: contact => <div className="flex justify-end"><Button variant="secondary" disabled={busy} onClick={() => void update("remove_blacklist", contact.phone)}>Desbloquear</Button></div> },
             ]} />
             </div>

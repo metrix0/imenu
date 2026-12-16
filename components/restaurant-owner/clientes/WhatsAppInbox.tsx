@@ -7,6 +7,7 @@ import { faInstagram, faFacebookMessenger } from "@fortawesome/free-brands-svg-i
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import TextButton from "@/components/ui/TextButton";
+import Tooltip from "@/components/ui/Tooltip";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import WhatsAppBlacklistDialog from "./WhatsAppBlacklistDialog";
 import HybridModal from "@/components/ui/HybridModal";
@@ -155,7 +156,7 @@ function InboxConnectors({ connected, onConnect, onBlacklist }: { connected: boo
             </div>
             <TextButton onClick={onBlacklist} className="w-full gap-2 text-left"
                 leftIcon={<span className="inline-flex size-4 items-center justify-center"><PanelIcon icon={Ban} iconSize={15} /></span>}>
-                Ver números excluídos
+                Ver números bloqueados
             </TextButton>
         </div>
     );
@@ -342,9 +343,12 @@ function ThreadComposer({ restaurantId, contact, connected, onChange, formId, bu
                                     if (!event.repeat && body.length <= limit) void submit("send");
                                 }
                             }} />
-                        <button type="button" aria-label="Devolver ao robô" title="Devolver ao robô"
-                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--panel-muted)] transition-colors enabled:hover:bg-gray-100 enabled:hover:text-[var(--panel-text)] disabled:cursor-not-allowed disabled:opacity-40"
-                            disabled={disabled || busy || contact.blacklisted} onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={19} /></button>
+                        <Tooltip text="Este número está bloqueado." disabled={!contact.blacklisted}
+                            parentClassName={`!inline-flex shrink-0 ${contact.blacklisted ? "cursor-not-allowed" : ""}`} tooltipClassName="!z-[100]">
+                            <button type="button" aria-label="Devolver ao robô" title={contact.blacklisted ? undefined : "Devolver ao robô"}
+                                className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--panel-muted)] transition-colors enabled:hover:bg-gray-100 enabled:hover:text-[var(--panel-text)] disabled:cursor-not-allowed disabled:opacity-40 ${contact.blacklisted ? "pointer-events-none" : ""}`}
+                                disabled={disabled || busy || contact.blacklisted} onClick={() => void submit("resume")}><PanelIcon icon={Bot} iconSize={19} /></button>
+                        </Tooltip>
                         <button type="button" aria-label="Anexar arquivo" title="Anexar arquivo"
                             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
                             disabled={disabled} onClick={() => fileInput.current?.click()}><PanelIcon icon={Paperclip} iconSize={19} /></button>
