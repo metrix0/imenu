@@ -3,7 +3,7 @@
 
 import ScrollLoading from "@/components/ui/ScrollLoading";
 import { PanelModalSlot, usePanelModalCache } from "@/components/restaurant-owner/PanelModalProvider";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient"; // Ajustado para o seu import padrão
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore"; // Ajustado para o seu import padrão
 import { PageLoader } from "@/components/ui/Loader";
@@ -94,6 +94,21 @@ export default function PainelPedidosAtivosPage() {
     const [profileOrder, setProfileOrder] = useState<OrderData | null>(null);
     const retainedProfileOrder = useModalExitSnapshot(Boolean(profileOrder), profileOrder);
     const { soundEnabled, enableSound } = useOrderSound();
+    const soundPromptContentRef = useRef<HTMLSpanElement>(null);
+    const [soundPromptWidth, setSoundPromptWidth] = useState<number>();
+
+    useLayoutEffect(() => {
+        const content = soundPromptContentRef.current;
+        if (!content) return;
+        const measure = () => {
+            const width = content.getBoundingClientRect().width;
+            if (width > 0) setSoundPromptWidth(width);
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(content);
+        return () => observer.disconnect();
+    }, [restaurantId]);
     const orderModalRef = useRef<PanelOrderModalHandle>(null);
 
     // --- FETCH ORDERS ---
@@ -293,33 +308,30 @@ export default function PainelPedidosAtivosPage() {
                         >
                             <div
                                 className={`
-                                    inline-flex h-10 w-fit items-center cursor-pointer px-8 rounded-2xl panel-radius-card
-                                    duration-300 ease-in-out
+                                    inline-flex h-10 w-fit items-center justify-center overflow-hidden cursor-pointer rounded-2xl panel-radius-card
+                                    transition-[width,background-color,color] duration-300 ease-in-out motion-reduce:transition-none
                                     ${
                                         soundEnabled
                                             ? "bg-green/10 text-green-800"
                                             : "bg-warning-bg text-warning"
                                     }
                                 `}
+                                style={{ width: soundPromptWidth }}
                                 onClick={() => void enableSound()}
                             >
-                                {soundEnabled ? (
-                                    <>
-                                        <PanelIcon
-                                            icon={LucideBell}
-                                            className="mr-2"
-                                        />{" "}
-                                        Som ativado!
-                                    </>
-                                ) : (
-                                    <>
-                                        <PanelIcon
-                                            icon={LucideBellOff}
-                                            className="mr-2"
-                                        />
-                                        <span>Clique para Ativar o <b>som dos pedidos</b>.</span>
-                                    </>
-                                )}
+                                <span ref={soundPromptContentRef} className="inline-flex w-max shrink-0 items-center whitespace-nowrap px-3 font-normal">
+                                    {soundEnabled ? (
+                                        <>
+                                            <PanelIcon icon={LucideBell} className="mr-2" />
+                                            Som ativado!
+                                        </>
+                                    ) : (
+                                        <>
+                                            <PanelIcon icon={LucideBellOff} className="mr-2" />
+                                            <span>Clique para Ativar o som dos pedidos.</span>
+                                        </>
+                                    )}
+                                </span>
                             </div>
                         </div>
                     </div>
