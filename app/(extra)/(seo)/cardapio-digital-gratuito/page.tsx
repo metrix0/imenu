@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Script from "next/script";
 import {
     ArrowRight, ChevronDown, ClipboardCheck, FileUp, Link2, QrCode, ShoppingBag,
 } from "lucide-react";
@@ -75,7 +76,7 @@ export default function Page() {
     return (
         <div className="bg-white text-[#1d1d1d]">
             <section className="bg-[#fff4ed]">
-                <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 sm:px-8 sm:py-16 md:grid-cols-2 lg:gap-20 lg:py-20">
+                <div className="mx-auto grid max-w-6xl items-center gap-5 px-5 pt-6 pb-8 sm:px-8 md:grid-cols-2 md:gap-8 lg:gap-16">
                     <div className="min-w-0">
                         <h1 className="max-w-2xl text-balance text-[clamp(2.25rem,5vw,4rem)] font-extrabold leading-[1.04] tracking-[-0.045em]">
                             Crie seu cardápio digital <span className="text-[#c43700]">grátis</span>
@@ -92,18 +93,32 @@ export default function Page() {
                                 Abrir cardápio de exemplo
                             </Link>
                         </div>
-                        <svg aria-hidden="true" viewBox="0 0 280 56" fill="none" className="mt-5 ml-auto hidden h-14 w-64 max-w-full text-[#c43700] md:block">
-                            <path d="M5 8 C64 54 184 66 270 9 M248 8 L270 9 L257 29" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                        <svg aria-hidden="true" viewBox="0 0 320 56" fill="none" className="pointer-events-none mt-5 ml-auto hidden h-14 w-80 max-w-full text-[#c43700] md:block md:translate-x-5 lg:translate-x-[3.25rem]">
+                            <path d="M5 8 C85 51 210 59 310 10 M286 12 L310 10 L297 30" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                         <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" className="mx-auto mt-4 h-10 w-10 text-[#c43700] md:hidden">
-                            <path d="M9 5 C9 22 16 30 34 40 M20 40 L34 40 L30 26" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M13 5 C13 21 24 26 24 40 M13 29 L24 40 L35 29" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                     </div>
                     <iframe
+                        id="free-menu-demo"
                         src={exampleMenu}
                         title="Cardápio da Pizzaria La Grucia"
-                        className="block mx-auto h-[30rem] w-full min-w-0 max-w-[28rem] rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
+                        className="block mx-auto h-[30rem] w-full min-w-0 max-w-[28rem] md:mx-0 rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
                     />
+                    <Script id="free-menu-demo-scrollbar" strategy="afterInteractive">{`
+                        (() => {
+                            const reserveScrollbar = (frame) => {
+                                if (frame?.id !== "free-menu-demo") return;
+                                try {
+                                    const root = frame.contentDocument?.documentElement;
+                                    if (root) root.style.scrollbarGutter = "stable";
+                                } catch { /* The frame may be navigating. */ }
+                            };
+                            document.addEventListener("load", (event) => reserveScrollbar(event.target), true);
+                            reserveScrollbar(document.getElementById("free-menu-demo"));
+                        })();
+                    `}</Script>
                 </div>
             </section>
 
