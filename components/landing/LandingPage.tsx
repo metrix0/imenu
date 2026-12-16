@@ -853,9 +853,9 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         </p>
                     </div>
 
-                    <div className="grid items-start gap-5 lg:grid-cols-2 min-[1400px]:gap-x-7">
-                        <Card role="article" className="flex min-w-0 flex-col overflow-hidden !p-0">
-                            <div className="flex flex-col border-b border-[var(--panel-border)] bg-white p-5 sm:p-6">
+                    <div className="grid items-start gap-5 lg:grid-cols-2 lg:gap-y-0 min-[1400px]:gap-x-7">
+                        <Card role="article" className="flex min-w-0 flex-col overflow-hidden !p-0 lg:grid lg:row-span-2 lg:grid-rows-subgrid lg:gap-0 lg:self-stretch lg:!border-0 lg:!bg-transparent lg:overflow-visible">
+                            <div className="flex flex-col border-b border-[var(--panel-border)] bg-white p-5 sm:p-6 lg:rounded-t-[10px] lg:border lg:border-[#e2e5e9] lg:border-b-[var(--panel-border)]">
                             <div className="flex items-center">
                                 <h3 className="relative h-8 w-32">
                                     <Image src="/logos/CombinationMarkLogo_Brand.png" alt="iMenu" fill sizes="128px" className="object-contain object-left" />
@@ -870,7 +870,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             </div>
                             <Button variant="secondary" className="mt-3 w-full !min-h-10 !text-sm" onClick={() => router.push("/restaurante/registrar")} rightIcon={<PanelIcon icon={ArrowRight} iconSize={16} aria-hidden="true" />}>Criar meu cardápio grátis</Button>
                             </div>
-                            <div className="p-5 sm:p-6">
+                            <div className="p-5 sm:p-6 lg:self-start lg:rounded-b-[10px] lg:border lg:border-t-0 lg:border-[#e2e5e9] lg:bg-white">
                                 <p className="mb-4 text-sm font-semibold text-[color:var(--panel-text)]">Incluído no iMenu</p>
                                 <ul className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                                     {FREE_PLAN_FEATURES.map((title) => (
@@ -883,8 +883,8 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             </div>
                         </Card>
 
-                        <Card role="article" className="flex min-w-0 flex-col overflow-hidden !p-0">
-                            <div className="flex flex-col border-b border-[var(--panel-border)] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-6">
+                        <Card role="article" className="flex min-w-0 flex-col overflow-hidden !p-0 lg:grid lg:row-span-2 lg:grid-rows-subgrid lg:gap-0 lg:self-stretch lg:!border-0 lg:!bg-transparent lg:overflow-visible">
+                            <div className="flex flex-col border-b border-[var(--panel-border)] bg-[linear-gradient(115deg,#fffaf6_0%,#fff1e8_54%,#ffdfca_100%)] p-5 sm:p-6 lg:rounded-t-[10px] lg:border lg:border-[#e2e5e9] lg:border-b-[var(--panel-border)]">
                             <div className="flex items-center">
                                 <h3 className="relative h-8 w-32">
                                     <Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="128px" className="object-contain object-left" />
@@ -900,7 +900,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                             </div>
                             <Button className="mt-3 w-full !min-h-10 !text-sm" onClick={() => router.push("/painel/planos?plus=1")} rightIcon={<PanelIcon icon={ArrowRight} iconSize={16} aria-hidden="true" />}>Quero iMenu Plus</Button>
                             </div>
-                            <div className="p-5 sm:p-6">
+                            <div className="p-5 sm:p-6 lg:self-start lg:rounded-b-[10px] lg:border lg:border-t-0 lg:border-[#e2e5e9] lg:bg-white">
                                 <p className="mb-4 text-sm font-semibold text-[color:var(--panel-text)]">
                                     Tudo do iMenu, mais:
                                 </p>
