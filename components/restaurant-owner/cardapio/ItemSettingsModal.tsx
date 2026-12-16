@@ -91,6 +91,9 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                         <p className="mt-1 min-w-0 break-words text-sm panel-type-sm text-gray-500 panel-text-secondary md:mt-0">{item.name}</p>
                     </div>
                 </div>
+                {onDuplicate && <div className="hidden max-[375px]:block">
+                    <Button variant="secondary" disabled={isBusy || plusSalesOpen} onClick={() => { onClose(); onDuplicate(); }} leftIcon={<PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />}>Duplicar item</Button>
+                </div>}
                 <ItemMediaSettings item={item} restaurantId={restaurantId} onUpdated={onUpdated} onBusyChange={setMediaBusy}
                     plusActive={plusActive} onOpenPlus={() => setPlusSalesOpen(true)} />
                 <section className="space-y-2">
@@ -103,9 +106,6 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                     </div>
                     <AvailabilityScheduleEditor editor={scheduleEditor} subject="do item" />
                 </section>
-                {onDuplicate && <div className="hidden max-[375px]:block">
-                    <Button variant="secondary" disabled={isBusy || plusSalesOpen} onClick={() => { onClose(); onDuplicate(); }} leftIcon={<PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />}>Duplicar item</Button>
-                </div>}
                 {save.error && <p role="alert" className="text-sm panel-type-sm text-red-600">{save.error}</p>}
                 <p className="text-sm panel-type-sm text-gray-500 panel-text-secondary">
                     Quer adicionar opções ao produto?{" "}
