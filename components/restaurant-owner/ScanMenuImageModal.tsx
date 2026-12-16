@@ -134,6 +134,7 @@ export default function ScanMenuModal({
     existingCategories,
     onRefresh,
     initialSource,
+    onReviewChange,
 }: {
     open: boolean;
     onClose: () => void;
@@ -141,6 +142,7 @@ export default function ScanMenuModal({
     existingCategories: { id: string; name: string; position: number }[];
     onRefresh: () => void;
     initialSource?: ScanMenuSource;
+    onReviewChange?: (ready: boolean) => void;
 }) {
     return (
         <ScanModal
@@ -150,6 +152,7 @@ export default function ScanMenuModal({
             restaurantId={restaurantId}
             existingCategories={existingCategories}
             initialSource={initialSource}
+            onReviewChange={onReviewChange}
         />
     );
 }
@@ -161,6 +164,7 @@ function ScanModal({
     existingCategories,
     onRefresh,
     initialSource,
+    onReviewChange,
 }: {
     open: boolean;
     onClose: () => void;
@@ -168,7 +172,9 @@ function ScanModal({
     existingCategories: { id: string; name: string; position: number }[];
     onRefresh: () => void;
     initialSource?: ScanMenuSource;
+    onReviewChange?: (ready: boolean) => void;
 }) {
+    const retainReview = Boolean(onReviewChange);
     const pathname = usePathname();
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const previewUrlsRef = useRef<Set<string>>(new Set());
@@ -221,6 +227,7 @@ function ScanModal({
             if (!scanAttempt.current) return;
             interruptScan("page");
             setScanResult(null);
+            onReviewChange?.(false);
             setIsScanning(false);
         }
 
@@ -237,10 +244,10 @@ function ScanModal({
     }, [interruptScan, restaurantId]);
 
     useEffect(() => {
-        if (open) return;
+        if (open || (retainReview && scanResult && !isSaving)) return;
         interruptScan("modal");
         setIsScanning(false);
-    }, [open, interruptScan]);
+    }, [open, interruptScan, retainReview, scanResult, isSaving]);
 
     useEffect(() => {
         if (!open || !isScanning) return;
@@ -264,7 +271,13 @@ function ScanModal({
     }, [open, scanResult]);
 
     function handleClose() {
-        interruptScan("modal");
+        if (!retainReview || !scanResult || isSaving) {
+            interruptScan("modal");
+            if (retainReview && scanResult) {
+                setScanResult(null);
+                onReviewChange?.(false);
+            }
+        }
         setIsScanning(false);
         onClose();
     }
@@ -284,8 +297,10 @@ function ScanModal({
     useEffect(() => {
         if (!open) return;
         let active = true;
-        setScanResult(null);
-        setItemActions({});
+        if (!retainReview || !scanResult) {
+            setScanResult(null);
+            setItemActions({});
+        }
         setAccess(null);
         setAccessError("");
         void fetchScanAccess().then(value => {
@@ -557,6 +572,7 @@ function ScanModal({
         if (scanAttempt.current !== attempt) return;
         setItemActions({});
         setScanResult(aiResult);
+        onReviewChange?.(true);
         const newMap: Record<string, CategoryMapping> = {};
         (aiResult.categories || []).forEach((category) => {
             const match = existingCategories.find(existing =>
@@ -808,6 +824,10 @@ function ScanModal({
             const firstCreatedItem = imported[0];
             if (firstCreatedItem) trackScanProgress(attempt, { event: "saved", itemId: firstCreatedItem.itemId });
             scanAttempt.current = null;
+            if (retainReview) {
+                setScanResult(null);
+                onReviewChange?.(false);
+            }
 
             setToast({
                 message: needsPizzaReview
@@ -1229,6 +1249,7 @@ function ScanModal({
                             onClick={() => {
                                 interruptScan("back");
                                 setScanResult(null);
+                                onReviewChange?.(false);
                                 resetUploads();
                             }}
                         >
