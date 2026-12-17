@@ -48,10 +48,38 @@ CRITICAL_CONTAINERS = {
 }
 
 
+def sustained_resource_alerts(cpu_percent, swap_percent, memory_pressure, elapsed, previous):
+    """CPU covers the preceding interval; swap requires consecutive pressured samples."""
+    valid_interval = 0 < elapsed <= 450
+    durations = {}
+    alerts = []
+    for threshold, seconds in ((80, 900), (90, 600)):
+        for resource, value, eligible in (("cpu", cpu_percent, True),
+                                          ("swap", swap_percent, memory_pressure)):
+            key = f"{resource}-over-{threshold}-percent"
+            if not eligible or value is None or value < threshold:
+                continue
+            duration = 0
+            if valid_interval:
+                if resource == "cpu" or key in previous:
+                    duration = previous.get(key, 0) + elapsed
+            durations[key] = duration
+            if duration >= seconds:
+                alerts.append(key)
+    return alerts, durations
+
+
+def resource_alert(key):
+    return key.startswith("host:container-memory-over-") or key in {
+        f"host:{resource}-over-{threshold}-percent"
+        for resource in ("memory", "disk", "cpu", "swap") for threshold in (80, 90)
+    }
+
+
 def is_critical(key):
     if key.startswith("host:container-memory-over-90-percent:"):
         return True
-    if key == "host:application-health" or key == "host:memory-over-90-percent":
+    if key in {"host:application-health", "host:memory-over-90-percent", "host:disk-over-90-percent", "host:cpu-over-90-percent", "host:swap-over-90-percent"}:
         return True
     if key.startswith("host:container:"):
         return key.removeprefix("host:container:") in CRITICAL_CONTAINERS
@@ -356,7 +384,7 @@ def inspect(root, host_alerts, dry_run=False):
         }
 
     new_alarms = [key for key, value in entries.items()
-                  if value["streak"] >= (1 if key.startswith("host:container-memory-over-") else 2) and not value["notified"]]
+                  if value["streak"] >= (1 if resource_alert(key) else 2) and not value["notified"]]
     recovered = [key for key, value in entries.items()
                  if value["streak"] == 0 and value["notified"]]
     notification_error = None
