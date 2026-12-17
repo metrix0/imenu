@@ -134,7 +134,7 @@ function parseJsonText(text: string): any {
 
 async function asaasRequest<T>(
     path: string,
-    init: { method?: "GET" | "POST"; body?: string } = {}
+    init: { method?: "GET" | "POST"; body?: string; freshConnection?: boolean } = {}
 ): Promise<T> {
     const apiKey = getAsaasApiKey();
     if (!apiKey) throw new Error("ASAAS_API_KEY não configurada.");
@@ -158,6 +158,7 @@ async function asaasRequest<T>(
                         : {}),
                 },
                 timeout: ASAAS_REQUEST_TIMEOUT_MS,
+                ...(init.freshConnection ? { agent: false } : {}),
             },
             (response) => {
                 const chunks: Buffer[] = [];
@@ -507,27 +508,27 @@ export async function getAsaasBalance(): Promise<number> {
     return Math.round(value * 100);
 }
 
-async function listRecentTransfers(fromDate: string, requireComplete = false): Promise<AsaasTransfer[]> {
+async function listRecentTransfers(fromDate: string, requireComplete = false, pageSize = 100): Promise<AsaasTransfer[]> {
     const transfers: AsaasTransfer[] = [];
     let offset = 0;
 
-    for (let page = 0; page < 10; page += 1) {
+    for (let page = 0; page < Math.ceil(1000 / pageSize); page += 1) {
         const params = new URLSearchParams({
             "dateCreated[ge]": fromDate,
-            limit: "100",
+            limit: String(pageSize),
             offset: String(offset),
         });
         const payload = await asaasRequest<{
             data?: AsaasTransfer[];
             hasMore?: boolean;
-        }>(`/transfers?${params.toString()}`);
+        }>(`/transfers?${params.toString()}`, { freshConnection: pageSize < 100 });
 
         if (requireComplete && (!Array.isArray(payload.data) || typeof payload.hasMore !== "boolean")) {
             throw new Error("Listagem de transferências incompleta.");
         }
         transfers.push(...(Array.isArray(payload.data) ? payload.data : []));
         if (!payload.hasMore) return transfers;
-        offset += 100;
+        offset += pageSize;
     }
 
     if (requireComplete) throw new Error("Limite da listagem de transferências atingido.");
@@ -636,21 +637,54 @@ export async function reconcileProcessingPayouts(): Promise<void> {
     );
 
     const failedPayoutIds: string[] = [];
+    let historyError: unknown;
     if (rows.length > 0) {
-        const oldest = new Date(rows[0].created_at);
-        oldest.setDate(oldest.getDate() - 1);
-        const fromDate = oldest.toISOString().slice(0, 10);
-        const transfers = await listRecentTransfers(fromDate);
+        const direct = new Map<string, AsaasTransfer>();
+        // Retry markers still require the existing reference-wide checks.
+        const known = rows.filter(payout => payout.asaas_transfer_id &&
+            !payout.asaas_attempt?.startsWith(RETRY_READY) &&
+            !payout.asaas_attempt?.startsWith(RETRY_SENT));
+        for (let i = 0; i < known.length; i += 5) {
+            await Promise.all(known.slice(i, i + 5).map(async payout => {
+                try {
+                    const transfer = await asaasRequest<AsaasTransfer>(
+                        `/transfers/${encodeURIComponent(payout.asaas_transfer_id!)}`,
+                        { freshConnection: true }
+                    );
+                    if (transfer.id === payout.asaas_transfer_id && transfer.status &&
+                        transfer.externalReference === `imenu-payout-${payout.id}`) {
+                        direct.set(payout.id, transfer);
+                    }
+                } catch {
+                    // Fall back to the reference history; absence is not a failure.
+                }
+            }));
+        }
+
+        const remaining = rows.filter(payout => !direct.has(payout.id));
         const byReference = new Map<string, AsaasTransfer[]>();
-        for (const transfer of transfers) {
-            if (!transfer.externalReference) continue;
-            const existing = byReference.get(transfer.externalReference) || [];
-            existing.push(transfer);
-            byReference.set(transfer.externalReference, existing);
+        if (remaining.length > 0) {
+            const oldest = new Date(remaining[0].created_at);
+            oldest.setDate(oldest.getDate() - 1);
+            const fromDate = oldest.toISOString().slice(0, 10);
+            try {
+                // Smaller pages avoid the expensive bulk response while keeping
+                // the same history window and 1,000-transfer search capacity.
+                const transfers = await listRecentTransfers(fromDate, true, 20);
+                for (const transfer of transfers) {
+                    if (!transfer.externalReference) continue;
+                    const existing = byReference.get(transfer.externalReference) || [];
+                    existing.push(transfer);
+                    byReference.set(transfer.externalReference, existing);
+                }
+            } catch (error) {
+                historyError = error;
+            }
         }
 
         for (const payout of rows) {
-            const matches = byReference.get(`imenu-payout-${payout.id}`) || [];
+            const confirmed = direct.get(payout.id);
+            const matches = confirmed ? [confirmed] : byReference.get(`imenu-payout-${payout.id}`) || [];
             // During an automatic retry, the original failed transfer must never
             // be interpreted as the outcome of the new transfer.
             if (payout.asaas_attempt?.startsWith(RETRY_SENT)) {
@@ -697,6 +731,7 @@ export async function reconcileProcessingPayouts(): Promise<void> {
 
     if (failedPayoutIds.length > 0) await alarmUnnotifiedPayoutFailures(failedPayoutIds);
     await syncAutomationRuns();
+    if (historyError) throw historyError;
 }
 
 export async function createPayoutPlan(input: {

@@ -680,6 +680,41 @@ describe("automatic retry only after a confirmed initial payout failure", () => 
         expect(marker).toBe(claimed);
         expect(events).toEqual(["initial", "claim", "retry"]);
     });
+    it("reconciles a known transfer directly without querying history", async () => {
+        marker = "retry-used"; old.status = "DONE"; confirmationStatus = "DONE"; listingHttp = 500;
+        await reconcileProcessingPayouts();
+        expect(state).toBe("paid");
+        expect(posts).toBe(0);
+        expect((https.request as jest.Mock).mock.calls.map(([url]) => url.pathname))
+            .toEqual([expect.stringContaining("/transfers/original")]);
+    });
+    it("uses small history pages for unresolved references", async () => {
+        marker = null; transferId = null; history = [];
+        await reconcileProcessingPayouts();
+        const calls = (https.request as jest.Mock).mock.calls;
+        expect(calls).toHaveLength(1);
+        expect(calls[0][0].searchParams.get("limit")).toBe("20");
+        expect(calls[0][1].agent).toBe(false);
+        expect(state).toBe("processing");
+        expect(posts).toBe(0);
+    });
+    it("reconciles known transfers even if another payout's history lookup fails", async () => {
+        marker = "retry-used"; old.status = "DONE"; confirmationStatus = "DONE"; listingHttp = 500;
+        const originalQuery = (query as jest.Mock).getMockImplementation()!;
+        (query as jest.Mock).mockImplementation(async (sql: string, params?: unknown[]) => {
+            if (sql.includes("SELECT id, created_at, asaas_transfer_id")) {
+                return { rows: [
+                    { id: "unresolved", created_at: "2026-12-14T13:00:00Z", asaas_transfer_id: null, asaas_attempt: null },
+                    { id: "payout-id", created_at: "2026-12-16T13:00:00Z", asaas_transfer_id: transferId, asaas_attempt: marker },
+                ] };
+            }
+            return originalQuery(sql, params);
+        });
+        await expect(reconcileProcessingPayouts()).rejects.toThrow();
+        expect(state).toBe("paid");
+        expect(posts).toBe(0);
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("UPDATE public.payout_automation_runs"));
+    });
     it("retries a failure discovered during reconciliation", async () => {
         await reconcileProcessingPayouts();
         await reconcileProcessingPayouts();
