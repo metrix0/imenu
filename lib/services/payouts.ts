@@ -507,7 +507,7 @@ export async function getAsaasBalance(): Promise<number> {
     return Math.round(value * 100);
 }
 
-async function listRecentTransfers(fromDate: string): Promise<AsaasTransfer[]> {
+async function listRecentTransfers(fromDate: string, requireComplete = false): Promise<AsaasTransfer[]> {
     const transfers: AsaasTransfer[] = [];
     let offset = 0;
 
@@ -522,12 +522,30 @@ async function listRecentTransfers(fromDate: string): Promise<AsaasTransfer[]> {
             hasMore?: boolean;
         }>(`/transfers?${params.toString()}`);
 
+        if (requireComplete && (!Array.isArray(payload.data) || typeof payload.hasMore !== "boolean")) {
+            throw new Error("Listagem de transferências incompleta.");
+        }
         transfers.push(...(Array.isArray(payload.data) ? payload.data : []));
-        if (!payload.hasMore) break;
+        if (!payload.hasMore) return transfers;
         offset += 100;
     }
 
+    if (requireComplete) throw new Error("Limite da listagem de transferências atingido.");
     return transfers;
+}
+
+async function findInitialPayoutTransfer(payoutId: string): Promise<AsaasTransfer | undefined> {
+    try {
+        // The reservation cutoff can predate submission. Search from yesterday,
+        // using Asaas's documented date filter, then compare the exact reference.
+        const since = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+        const matches = (await listRecentTransfers(since, true))
+            .filter(transfer => transfer.externalReference === `imenu-payout-${payoutId}`);
+        return matches.length === 1 && matches[0].id ? matches[0] : undefined;
+    } catch {
+        // A failed or incomplete lookup is not proof that a transfer failed.
+        return undefined;
+    }
 }
 
 async function syncAutomationRuns(): Promise<void> {
@@ -784,7 +802,8 @@ async function finishAutomaticRetry(payoutId: string, marker: string, transfer: 
     const updated = await query<{ restaurant_id: string }>(
         `UPDATE public.payouts SET status = $4, asaas_transfer_id = $2,
             paid_at = CASE WHEN $4 = 'paid' THEN NOW() ELSE paid_at END,
-            failure_reason = $5, asaas_attempt = 'retry-used'
+            failure_reason = $5,
+            asaas_attempt = CASE WHEN $3 LIKE 'retry-sent:%' THEN 'retry-used' ELSE NULL END
          WHERE id = $1 AND status = 'processing' AND asaas_attempt = $3
          RETURNING restaurant_id`,
         [payoutId, transfer.id || null, marker, paid ? "paid" : "cancelled", paid ? null : reason]
@@ -876,6 +895,7 @@ async function sendPayoutTransfer(input: {
     keyType: PixKeyType;
     automaticRetryMarker?: string;
 }): Promise<SendPayoutResult["results"][number]> {
+    let initialRequestFailed = true;
     try {
         const transfer = await asaasRequest<AsaasTransfer>("/transfers", {
             method: "POST",
@@ -889,9 +909,26 @@ async function sendPayoutTransfer(input: {
             }),
         });
 
+        initialRequestFailed = false;
         if (["CANCELLED", "FAILED", "REFUSED"].includes(transfer.status || "")) {
             if (input.automaticRetryMarker) {
-                const outcome = await retryConfirmedPayoutFailure(input.payoutId, input.automaticRetryMarker, transfer);
+                const marker = input.automaticRetryMarker;
+                let outcome: AutomaticRetryResult;
+                if (!transfer.id && !isPixKeyOrTypeError(transfer.failReason || "")) {
+                    const found = await findInitialPayoutTransfer(input.payoutId);
+                    if (found?.id && isAsaasTransferSafeToRetry(found, found.id, input.payoutId)) {
+                        outcome = await retryConfirmedPayoutFailure(input.payoutId, marker, found);
+                        // Preserve the original terminal failure if confirmation failed
+                        // before a retry was claimed. The marker guard protects a claimed retry.
+                        if (outcome.status === "processing") {
+                            outcome = await finishAutomaticRetry(input.payoutId, marker, { ...transfer, id: found.id });
+                        }
+                    } else {
+                        outcome = await finishAutomaticRetry(input.payoutId, marker, { ...transfer, id: found?.id });
+                    }
+                } else {
+                    outcome = await retryConfirmedPayoutFailure(input.payoutId, marker, transfer);
+                }
                 return { restaurantId: input.restaurantId, restaurantName: input.restaurantName,
                     amountCents: input.amountCents, ...outcome };
             }
@@ -938,12 +975,27 @@ async function sendPayoutTransfer(input: {
         const message = error instanceof Error ? error.message : "Falha ao enviar PIX.";
         const isNetworkFailure = /fetch|network|socket|timeout|ECONN|ETIMEDOUT|UND_ERR|tempo limite/i.test(message);
 
+        let found: AsaasTransfer | undefined;
+        if (initialRequestFailed && input.automaticRetryMarker && !isPixKeyOrTypeError(message)) {
+            found = await findInitialPayoutTransfer(input.payoutId);
+            if (found?.id && isAsaasTransferSafeToRetry(found, found.id, input.payoutId)) {
+                const outcome = await retryConfirmedPayoutFailure(input.payoutId, input.automaticRetryMarker, found);
+                if (outcome.status !== "processing" || isNetworkFailure) {
+                    return { restaurantId: input.restaurantId, restaurantName: input.restaurantName,
+                        amountCents: input.amountCents, ...outcome };
+                }
+                // If no retry was claimed, keep the existing HTTP-error handling.
+                // If claimed, the guarded UPDATE below cannot overwrite its state.
+            }
+        }
+
         if (!isNetworkFailure) {
             const updated = await query<{ id: string }>(
                 `UPDATE public.payouts SET status = 'failed', failure_reason=$2,
-                    asaas_attempt = CASE WHEN $3::text IS NOT NULL THEN 'retry-used' ELSE asaas_attempt END
+                    asaas_transfer_id = COALESCE(asaas_transfer_id, $4),
+                    asaas_attempt = CASE WHEN $3::text IS NOT NULL THEN NULL ELSE asaas_attempt END
                  WHERE id = $1 AND status = 'processing' AND ($3::text IS NULL OR asaas_attempt = $3) RETURNING id`,
-                [input.payoutId, message.slice(0, 2000), input.automaticRetryMarker || null]
+                [input.payoutId, message.slice(0, 2000), input.automaticRetryMarker || null, found?.id || null]
             );
             if (input.automaticRetryMarker && !updated.rows.length) return {
                 restaurantId: input.restaurantId, restaurantName: input.restaurantName, amountCents: input.amountCents, status: 'processing', message
