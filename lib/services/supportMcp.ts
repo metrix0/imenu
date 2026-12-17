@@ -151,7 +151,7 @@ export const SUPPORT_MCP_TOOLS: SupportMcpToolDefinition[] = [
     {
         name: "query_restaurant_data",
         description:
-            "Read rows from one safe restaurant-scoped data source. Every query is automatically locked to the restaurant selected for this conversation. For item_subcategories, subitems, item_media, order_items, order_item_subitems and restaurant_addon_payments, the conversation WhatsApp must also match a phone registered to that restaurant. Use item_id, item_subcategory_id, order_id, order_item_id or addon_id to filter the related records. A public restaurant name or slug alone does not authorize access to these records.",
+            "Read rows from one safe restaurant-scoped data source. Every query is automatically locked to the restaurant selected for this conversation. For item_subcategories, subitems, item_media, order_items, order_item_subitems and restaurant_addon_payments, the conversation WhatsApp must also match a phone registered to that restaurant. Use item_id, item_subcategory_id, order_id, order_item_id or addon_id to filter the related records. A public restaurant name or slug alone does not authorize access to these records. When analyzing orders, `order_items.price_cents` already includes selected complements, and `total_cents` includes their quantities. Query `order_item_subitems` to identify complement charges. Do not add their prices again to the recorded item total.",
         inputSchema: {
             type: "object",
             properties: {
