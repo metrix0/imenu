@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { query } from "@/lib/database/sql";
+import { SCAN_REPORTING_EXCLUDED_RESTAURANTS } from "@/lib/dev/scanReporting";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 
 export const INTEGRATIONS = [
@@ -225,17 +226,19 @@ export async function checkMenuScanSuccessRate(now = new Date()): Promise<void> 
         `SELECT count(*)::int AS total,
                 count(*) FILTER (WHERE outcome = 'success')::int AS successful
          FROM public.menu_scan_events
-         WHERE created_at >= now() - interval '3 hours'
+         WHERE created_at >= now() - interval '6 hours'
            AND (analysis_finished_at IS NOT NULL OR (attempt_id IS NULL AND elapsed_ms > 0))
            AND reused_from_attempt_id IS NULL
            AND outcome IN ('success', 'failed', 'empty')
-           AND coalesce(error_code, '') NOT IN ('invalid_files', 'invalid_link_input', 'scan_result_unavailable')`
+           AND coalesce(error_code, '') NOT IN ('invalid_files', 'invalid_link_input', 'scan_result_unavailable')
+           AND (restaurant_id IS NULL OR restaurant_id <> ALL($1::uuid[]))`,
+        [SCAN_REPORTING_EXCLUDED_RESTAURANTS]
     );
     const total = Number(rows[0]?.total ?? 0);
     const successful = Number(rows[0]?.successful ?? 0);
     // Small samples neither trigger a new alarm nor imply recovery.
     if (total < 5) return;
-    if (successful * 10 >= total * 7) {
+    if (successful * 2 >= total) {
         await resolveDevIncident(MENU_SCAN_RATE_INCIDENT);
         return;
     }
@@ -246,7 +249,7 @@ export async function checkMenuScanSuccessRate(now = new Date()): Promise<void> 
     await recordDevAlert({
         source: "menu-scan",
         title: "ALARM TRIGGER - Baixa taxa de sucesso do scanner",
-        message: `Últimas 3 horas: ${successful}/${total} scans bem-sucedidos (${(100 * successful / total).toFixed(1)}%). Limite: 70%. Consulte /dev/health.`,
+        message: `Últimas 6 horas: ${successful}/${total} scans bem-sucedidos (${(100 * successful / total).toFixed(1)}%). Limite: 50%. Consulte /dev/health.`,
         severity: "critical", trigger: "alarm", operation: "Importação de cardápio",
         incidentKey: MENU_SCAN_RATE_INCIDENT,
         deliveryKey: previous.rows[0]?.fingerprint ?? `${MENU_SCAN_RATE_INCIDENT}:${now.toISOString().slice(0, 13)}`,

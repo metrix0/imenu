@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { onRequestError } from "../../../instrumentation";
 import { query } from "@/lib/database/sql";
+import { SCAN_REPORTING_EXCLUDED_RESTAURANTS } from "../scanReporting";
 import { checkMenuScanSuccessRate, recordDevAlert, recordGeminiMenuFallback, recordImageGenerationFailure, recordAiRequestFailure, recordIntegrationProbe, resolveDevIncident, IMAGE_GENERATION_FAILURE_OPERATION } from "../health";
 
 jest.mock("@/lib/database/sql", () => ({
@@ -412,23 +413,27 @@ describe("hourly menu scan success-rate alarm", () => {
         mockQuery.mockResolvedValueOnce({ rows: [{ total: 4, successful: 0 }] });
         await checkMenuScanSuccessRate(hour);
         expect(mockQuery).toHaveBeenCalledTimes(1);
+        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("restaurant_id <> ALL($1::uuid[])"), [SCAN_REPORTING_EXCLUDED_RESTAURANTS]);
         expect(global.fetch).not.toHaveBeenCalled();
     });
 
-    test("resolves at exactly 70% success", async () => {
-        mockQuery.mockResolvedValueOnce({ rows: [{ total: 10, successful: 7 }] });
+    test.each([5, 6, 10])("resolves with %i of 10 successful scans (at or above 50%)", async (successful) => {
+        mockQuery.mockResolvedValueOnce({ rows: [{ total: 10, successful }] });
         await checkMenuScanSuccessRate(hour);
         expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("resolved_at=NOW()"), ["menu-scan:success-rate"]);
         expect(global.fetch).not.toHaveBeenCalled();
     });
 
-    test("triggers a critical alarm below 70% and reuses the existing incident key", async () => {
-        mockQuery.mockResolvedValueOnce({ rows: [{ total: 5, successful: 3 }] })
+    test("triggers a critical alarm below 50% and reuses the existing incident key", async () => {
+        mockQuery.mockResolvedValueOnce({ rows: [{ total: 5, successful: 2 }] })
             .mockResolvedValueOnce({ rows: [{ fingerprint: "existing-scan-alarm" }] });
         await checkMenuScanSuccessRate(hour);
         expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"),
             expect.arrayContaining(["critical", "alarm", "menu-scan:success-rate", "existing-scan-alarm"]));
         expect((global.fetch as jest.Mock).mock.calls[0][1].headers.Priority).toBe("5");
-        expect((global.fetch as jest.Mock).mock.calls[0][1].body).toContain("3/5");
+        expect((global.fetch as jest.Mock).mock.calls[0][1].body).toContain("2/5");
+        expect((global.fetch as jest.Mock).mock.calls[0][1].body).toContain("Últimas 6 horas");
+        expect((global.fetch as jest.Mock).mock.calls[0][1].body).toContain("Limite: 50%");
+        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("interval '6 hours'"), [SCAN_REPORTING_EXCLUDED_RESTAURANTS]);
     });
 });

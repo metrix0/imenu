@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { query } from "@/lib/database/sql";
+import { SCAN_REPORTING_EXCLUDED_RESTAURANTS } from "@/lib/dev/scanReporting";
 import { parseQualityAssuranceRange } from "@/lib/dev/qualityAssuranceRange";
 import { devPage, paged } from "@/lib/dev/pagination";
 import { MENU_SCAN_BUCKET, MENU_SCAN_BUCKET_PATH } from "@/lib/menu/scanDiagnostics";
@@ -31,6 +32,7 @@ const scansSql = `
             END AS status
         FROM public.menu_scan_events
         WHERE created_at >= $3::timestamptz AND created_at < $4::timestamptz
+          AND (restaurant_id IS NULL OR restaurant_id <> ALL($5::uuid[]))
     ), summary AS (
         SELECT COUNT(*)::int AS total,
             COUNT(*) FILTER (WHERE gemini_error IS NOT NULL AND (openai_items IS NOT NULL OR openai_error IS NOT NULL))::int AS fallback_attempts,
@@ -117,13 +119,14 @@ const scanDetailsSql = `
         ), '[]'::jsonb) AS files
     FROM public.menu_scan_events scan
     WHERE scan.id = $1::bigint AND scan.created_at >= $2::timestamptz AND scan.created_at < $3::timestamptz
+      AND (scan.restaurant_id IS NULL OR scan.restaurant_id <> ALL($4::uuid[]))
 `;
 
 async function getScanDetails(scanId: string, startAt: string, endAt: string) {
     if (!/^\d{1,19}$/.test(scanId) || BigInt(scanId) > BigInt("9223372036854775807")) {
         return NextResponse.json({ error: "Scan inválido." }, { status: 400 });
     }
-    const { rows: [scan] } = await query<ScanDetails>(scanDetailsSql, [scanId, startAt, endAt]);
+    const { rows: [scan] } = await query<ScanDetails>(scanDetailsSql, [scanId, startAt, endAt, SCAN_REPORTING_EXCLUDED_RESTAURANTS]);
     if (!scan) return NextResponse.json({ error: "Scan indisponível." }, { status: 404 });
 
     const storageUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -161,7 +164,7 @@ export async function GET(request: Request) {
         if (scanId !== null) return await getScanDetails(scanId, range.startAt, range.endAt);
 
         const page = devPage(params);
-        const { rows: [result] } = await query<ScanHistoryResult>(scansSql, [PAGE_SIZE, page * PAGE_SIZE, range.startAt, range.endAt]);
+        const { rows: [result] } = await query<ScanHistoryResult>(scansSql, [PAGE_SIZE, page * PAGE_SIZE, range.startAt, range.endAt, SCAN_REPORTING_EXCLUDED_RESTAURANTS]);
         return NextResponse.json({
             restaurantsTried: result.restaurants_tried,
             restaurantsTracked: result.restaurants_tracked,

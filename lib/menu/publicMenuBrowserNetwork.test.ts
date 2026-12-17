@@ -29,6 +29,33 @@ it("resolves a public domain to the checked address", async () => {
     expect(dns).toHaveBeenCalledWith("menu.example.com", { family: 4 });
 });
 
+it.each(["imenuapp.com.br", "www.imenuapp.com.br", "preview.imenuapp.com.br", "api.imenuapp.com.br"])(
+    "allows an internally aliased iMenu host only at the trusted proxy %s", async host => {
+        (dns as jest.Mock).mockResolvedValueOnce({ address: "172.18.0.15", family: 4 })
+            .mockResolvedValueOnce([{ address: "172.18.0.15", family: 4 }]);
+        await expect(resolvePublicMenuIpv4(host)).resolves.toBe("172.18.0.15");
+        expect(dns).toHaveBeenNthCalledWith(2, "imenu-stage-proxy.imenu-stage_default", { family: 4, all: true });
+    }
+);
+
+it("rejects an iMenu host resolving to a different private address", async () => {
+    (dns as jest.Mock).mockResolvedValueOnce({ address: "172.18.0.99", family: 4 })
+        .mockResolvedValueOnce([{ address: "172.18.0.15", family: 4 }]);
+    await expect(resolvePublicMenuIpv4("imenuapp.com.br")).resolves.toBeNull();
+});
+
+it("rejects a private iMenu address if the trusted proxy cannot be resolved", async () => {
+    (dns as jest.Mock).mockResolvedValueOnce({ address: "172.18.0.15", family: 4 })
+        .mockRejectedValueOnce(new Error("ENOTFOUND"));
+    await expect(resolvePublicMenuIpv4("imenuapp.com.br")).resolves.toBeNull();
+});
+
+it("does not allow a lookalike host even at the proxy address", async () => {
+    (dns as jest.Mock).mockResolvedValueOnce({ address: "172.18.0.15", family: 4 });
+    await expect(resolvePublicMenuIpv4("imenuapp.com.br.example.com")).resolves.toBeNull();
+    expect(dns).toHaveBeenCalledTimes(1);
+});
+
 it("closes the per-scan network listener", async () => {
     const network = await startPublicMenuBrowserNetwork();
     const port = Number(new URL(network.url).port);

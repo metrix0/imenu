@@ -498,7 +498,14 @@ async function readAnotaMenuViaReader(url: URL, onExtracted?: (text: string) => 
 }
 
 export async function readPublicMenuLink(raw: string, onExtracted?: (text: string) => void): Promise<MenuPage> {
-    let url = validateUrl(raw.trim());
+    const input = raw.trim();
+    let url: URL;
+    try {
+        url = validateUrl(input);
+    } catch (error) {
+        if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[:/?#]|$)/i.test(input)) throw error;
+        url = validateUrl(`https://${input}`);
+    }
     let browserResolutions = 0;
 
     for (let redirect = 0; redirect <= 5; redirect++) {
