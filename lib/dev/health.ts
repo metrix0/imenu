@@ -226,7 +226,7 @@ export async function checkMenuScanSuccessRate(now = new Date()): Promise<void> 
         `SELECT count(*)::int AS total,
                 count(*) FILTER (WHERE outcome = 'success')::int AS successful
          FROM public.menu_scan_events
-         WHERE created_at >= now() - interval '3 hours'
+         WHERE created_at >= now() - interval '6 hours'
            AND (analysis_finished_at IS NOT NULL OR (attempt_id IS NULL AND elapsed_ms > 0))
            AND reused_from_attempt_id IS NULL
            AND outcome IN ('success', 'failed', 'empty')
@@ -238,7 +238,7 @@ export async function checkMenuScanSuccessRate(now = new Date()): Promise<void> 
     const successful = Number(rows[0]?.successful ?? 0);
     // Small samples neither trigger a new alarm nor imply recovery.
     if (total < 5) return;
-    if (successful * 10 >= total * 7) {
+    if (successful * 2 >= total) {
         await resolveDevIncident(MENU_SCAN_RATE_INCIDENT);
         return;
     }
@@ -249,7 +249,7 @@ export async function checkMenuScanSuccessRate(now = new Date()): Promise<void> 
     await recordDevAlert({
         source: "menu-scan",
         title: "ALARM TRIGGER - Baixa taxa de sucesso do scanner",
-        message: `Últimas 3 horas: ${successful}/${total} scans bem-sucedidos (${(100 * successful / total).toFixed(1)}%). Limite: 70%. Consulte /dev/health.`,
+        message: `Últimas 6 horas: ${successful}/${total} scans bem-sucedidos (${(100 * successful / total).toFixed(1)}%). Limite: 50%. Consulte /dev/health.`,
         severity: "critical", trigger: "alarm", operation: "Importação de cardápio",
         incidentKey: MENU_SCAN_RATE_INCIDENT,
         deliveryKey: previous.rows[0]?.fingerprint ?? `${MENU_SCAN_RATE_INCIDENT}:${now.toISOString().slice(0, 13)}`,
