@@ -486,6 +486,10 @@ describe("automatic retry only after a confirmed initial payout failure", () => 
     let retryHttp: number;
     let initialPost: boolean;
     let initialHttp: number;
+    let listingHttp: number;
+    let listingHasMore: boolean;
+    let initialWithoutId: boolean;
+    let initialReason: string;
     let posts: number;
     let events: string[];
 
@@ -495,6 +499,8 @@ describe("automatic retry only after a confirmed initial payout failure", () => 
         old = { id: "original", status: "FAILED", externalReference: reference, failReason: "Falha ao processar a transferência." };
         history = [old]; confirmationStatus = "FAILED"; confirmationHttp = 200;
         retryStatus = "DONE"; retryHttp = 200; initialPost = false; initialHttp = 200;
+        listingHttp = 200; listingHasMore = false; initialWithoutId = false;
+        initialReason = "Ocorreu um erro desconhecido.";
         posts = 0; events = [];
         (notifyPayoutProblem as jest.Mock).mockImplementation(async () => { events.push("notice"); });
         (alarmUnnotifiedPayoutFailures as jest.Mock).mockImplementation(async () => { events.push("alarm-check"); });
@@ -508,13 +514,18 @@ describe("automatic retry only after a confirmed initial payout failure", () => 
                 marker = String(params[3]); transferId = null; events.push("claim");
                 return { rows: [{ restaurant_id: "r", restaurant_name: "R", amount_cents: 9900, pix_address_key: "pix@example.com" }] };
             }
-            if (sql.includes("asaas_attempt = 'retry-used'")) {
+            if (sql.includes("paid_at = CASE WHEN $4 = 'paid'")) {
                 if (state !== "processing" || marker !== params[2]) return { rows: [] };
-                state = String(params[3]); transferId = params[1] as string | null; marker = "retry-used";
+                state = String(params[3]); transferId = params[1] as string | null;
+                marker = String(params[2]).startsWith("retry-sent:") ? "retry-used" : null;
                 return { rows: [{ restaurant_id: "r" }] };
             }
             if (sql.includes("SET status = 'failed'") && sql.includes("CASE WHEN")) {
-                state = "failed"; marker = "retry-used"; return { rows: [{ id: "payout-id" }] };
+                if (state !== "processing" || (params[2] != null && marker !== params[2])) return { rows: [] };
+                state = "failed";
+                if (params[2] != null) marker = null;
+                transferId = transferId || (params[3] as string | null);
+                return { rows: [{ id: "payout-id" }] };
             }
             if (sql.includes("SET status = 'paid'")) {
                 state = "paid"; transferId = String(params[1]); return { rows: [] };
@@ -543,7 +554,10 @@ describe("automatic retry only after a confirmed initial payout failure", () => 
                     if (initialPost && posts === 1) {
                         events.push("initial");
                         statusCode = initialHttp;
-                        if (statusCode === 200) { history.push(old); data = old; }
+                        if (statusCode === 200) {
+                            history.push(old);
+                            data = initialWithoutId ? { status: old.status, failReason: old.failReason } : old;
+                        }
                     } else {
                         events.push("retry");
                         statusCode = retryHttp;
@@ -552,12 +566,15 @@ describe("automatic retry only after a confirmed initial payout failure", () => 
                             history.push(transfer); data = transfer;
                         }
                     }
-                    if (statusCode !== 200) data = { errors: [{ description: "Ocorreu um erro desconhecido." }] };
+                    if (statusCode !== 200) data = { errors: [{ description: initialReason }] };
                 } else if (url.pathname.endsWith("/finance/balance")) data = { balance: 1000 };
                 else if (url.pathname.endsWith("/transfers/original")) {
                     statusCode = confirmationHttp;
                     data = { ...old, status: confirmationStatus };
-                } else if (url.pathname.endsWith("/transfers")) data = { data: history, hasMore: false };
+                } else if (url.pathname.endsWith("/transfers")) {
+                    statusCode = listingHttp;
+                    data = { data: history, hasMore: listingHasMore };
+                }
                 else throw Error("Unexpected request " + url.pathname);
                 const response = Object.assign(new EventEmitter(), { statusCode });
                 callback(response);
@@ -587,6 +604,19 @@ describe("automatic retry only after a confirmed initial payout failure", () => 
         return { cutoffAt: new Date("2026-12-16T13:00:00Z"), discountPercent: 1, adjustToOnePercent: true };
     }
 
+    it("sends a new automatic payout even when historical reconciliation would fail", async () => {
+        const input = prepareInitial(); old.status = "DONE";
+        const originalQuery = (query as jest.Mock).getMockImplementation()!;
+        (query as jest.Mock).mockImplementation(async (sql: string, params?: unknown[]) => {
+            if (sql.includes("SELECT id, created_at, asaas_transfer_id")) throw new Error("Asaas history unavailable");
+            return originalQuery(sql, params);
+        });
+        const result = await sendPayouts({ ...input, automationRunId: "new-run" });
+        expect(result.paidCount).toBe(1);
+        expect(posts).toBe(1);
+        expect(query).not.toHaveBeenCalledWith(expect.stringContaining("SELECT id, created_at, asaas_transfer_id"));
+    });
+
     it("leaves a successful initial payout on the original reference with one POST", async () => {
         const input = prepareInitial(); old.status = "DONE";
         const result = await sendPayouts(input);
@@ -606,6 +636,49 @@ describe("automatic retry only after a confirmed initial payout failure", () => 
         expect(result.failedCount).toBe(1);
         expect(posts).toBe(1);
         expect(events).toEqual(["initial", "notice", "alarm-check"]);
+        expect(marker).toBeNull();
+    });
+    it("recovers an initial HTTP error by exact reference and retries once after confirmation", async () => {
+        const input = prepareInitial(); initialHttp = 400; history = [old];
+        const result = await sendPayouts(input);
+        expect(result.paidCount).toBe(1);
+        expect(posts).toBe(2);
+        expect(marker).toBe("retry-used");
+        expect(events).toEqual(["initial", "claim", "retry"]);
+    });
+    it("recovers a terminal initial response missing the transfer ID", async () => {
+        const input = prepareInitial(); initialWithoutId = true;
+        const result = await sendPayouts(input);
+        expect(result.paidCount).toBe(1);
+        expect(posts).toBe(2);
+        expect(marker).toBe("retry-used");
+    });
+    it.each(["other reference", "multiple matches", "pending", "done", "lookup error", "incomplete list", "confirmation error", "confirmation pending", "PIX error"])(
+        "does not retry an initial HTTP error with %s", async scenario => {
+            const input = prepareInitial(); initialHttp = 400; history = [old];
+            if (scenario === "other reference") history = [{ ...old, externalReference: "other" }];
+            if (scenario === "multiple matches") history.push({ ...old, id: "another" });
+            if (scenario === "pending") old.status = "PENDING";
+            if (scenario === "done") old.status = "DONE";
+            if (scenario === "lookup error") listingHttp = 500;
+            if (scenario === "incomplete list") listingHasMore = true;
+            if (scenario === "confirmation error") confirmationHttp = 500;
+            if (scenario === "confirmation pending") confirmationStatus = "PENDING";
+            if (scenario === "PIX error") initialReason = "Chave PIX inválida.";
+            const result = await sendPayouts(input);
+            expect(result.failedCount).toBe(1);
+            expect(posts).toBe(1);
+            expect(marker).toBeNull();
+            expect(events).toEqual(["initial", "notice", "alarm-check"]);
+        }
+    );
+    it("does not overwrite a claimed retry when the retry response is uncertain", async () => {
+        const input = prepareInitial(); initialHttp = 400; history = [old]; retryHttp = 500;
+        const result = await sendPayouts(input);
+        expect(result.processingCount).toBe(1);
+        expect(posts).toBe(2);
+        expect(marker).toBe(claimed);
+        expect(events).toEqual(["initial", "claim", "retry"]);
     });
     it("retries a failure discovered during reconciliation", async () => {
         await reconcileProcessingPayouts();
@@ -627,6 +700,7 @@ describe("automatic retry only after a confirmed initial payout failure", () => 
         old.failReason = reason;
         await reconcileProcessingPayouts();
         expect(posts).toBe(0);
+        expect(marker).toBeNull();
         expect(events).toEqual(["notice", "alarm-check"]);
     });
     it.each(["PENDING", "DONE", "BANK_PROCESSING"])("does not retry if Asaas reports %s", async status => {
