@@ -1038,7 +1038,8 @@ export async function sendPayouts(input: {
         );
     }
 
-    await reconcileProcessingPayouts();
+    // The standalone reconciliation job handles previous automatic payouts.
+    if (!input.automationRunId) await reconcileProcessingPayouts();
     const plan = await createPayoutPlan({
         cutoffAt: input.cutoffAt,
         discountPercent: input.discountPercent,

@@ -604,6 +604,19 @@ describe("automatic retry only after a confirmed initial payout failure", () => 
         return { cutoffAt: new Date("2026-12-16T13:00:00Z"), discountPercent: 1, adjustToOnePercent: true };
     }
 
+    it("sends a new automatic payout even when historical reconciliation would fail", async () => {
+        const input = prepareInitial(); old.status = "DONE";
+        const originalQuery = (query as jest.Mock).getMockImplementation()!;
+        (query as jest.Mock).mockImplementation(async (sql: string, params?: unknown[]) => {
+            if (sql.includes("SELECT id, created_at, asaas_transfer_id")) throw new Error("Asaas history unavailable");
+            return originalQuery(sql, params);
+        });
+        const result = await sendPayouts({ ...input, automationRunId: "new-run" });
+        expect(result.paidCount).toBe(1);
+        expect(posts).toBe(1);
+        expect(query).not.toHaveBeenCalledWith(expect.stringContaining("SELECT id, created_at, asaas_transfer_id"));
+    });
+
     it("leaves a successful initial payout on the original reference with one POST", async () => {
         const input = prepareInitial(); old.status = "DONE";
         const result = await sendPayouts(input);

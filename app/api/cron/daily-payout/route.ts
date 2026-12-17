@@ -12,7 +12,6 @@ import {
     getPayoutCutoffAt,
     PayoutValidationError,
     type SendPayoutResult,
-    reconcileProcessingPayouts,
     sendPayouts,
     withPayoutReservation,
 } from "@/lib/services/payouts";
@@ -279,7 +278,6 @@ export async function GET(request: Request) {
         }
 
         currentStep = "payzu";
-        await reconcileProcessingPayouts();
         await alarmOverduePayoutFailures(runId, runDate);
 
         currentStep = "adjustment";

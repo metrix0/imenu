@@ -2,7 +2,7 @@ import { GET } from "./route";
 import { query } from "@/lib/database/sql";
 import { sendNtfyNotification } from "@/lib/services/ntfy";
 import { alarmUnnotifiedPayoutFailures, notifyPayoutProblem } from "@/lib/services/payoutNotifications";
-import { createPayoutPlan, getAsaasBalance, sendPayouts, withPayoutReservation } from "@/lib/services/payouts";
+import { createPayoutPlan, getAsaasBalance, reconcileProcessingPayouts, sendPayouts, withPayoutReservation } from "@/lib/services/payouts";
 import { transferMercadoPagoToAsaas } from "@/lib/services/mercadoPagoPayout";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
@@ -71,6 +71,7 @@ beforeEach(() => {
     });
     (withPayoutReservation as jest.Mock).mockImplementation(async (_row, _cutoff, reserve) => reserve({ query }));
     (getAsaasBalance as jest.Mock).mockResolvedValue(100000);
+    (reconcileProcessingPayouts as jest.Mock).mockRejectedValue(new Error("Asaas history timeout"));
     (transferMercadoPagoToAsaas as jest.Mock).mockResolvedValue(null);
     (sendPayouts as jest.Mock).mockResolvedValue({
         paidCount: 1, processingCount: 0, failedCount: 0,
@@ -131,6 +132,7 @@ test("counts a missing PIX type alongside successful transfers without funding i
     expect(query).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.payouts"),
         ["missing", 8979, 9070, 54, 37, cutoff, 1, "run-1", "Tipo de PIX não cadastrado."]);
     expect(notifyPayoutProblem).toHaveBeenCalledWith("missing", "missing-type");
+    expect(reconcileProcessingPayouts).not.toHaveBeenCalled();
     expect(sendPayouts).toHaveBeenCalledWith(expect.objectContaining({
         automationRunId: "run-1", expectedTotalCents: 9900,
     }));
