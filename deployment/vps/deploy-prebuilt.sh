@@ -380,7 +380,7 @@ PYROXY
   fi
   docker exec imenu-stage-proxy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
   since="$(date -u +%Y-%m-%dT%H:%M:%S.%NZ)"
-  docker kill --signal=USR1 imenu-stage-proxy >/dev/null
+  docker exec imenu-stage-proxy sh -c 'test "$(cat /proc/1/comm)" = caddy && kill -USR1 1' >/dev/null
   for _ in $(seq 1 10); do
     if docker logs --since "$since" imenu-stage-proxy 2>&1 | grep -Fq '"msg":"successfully reloaded config from file"'; then
       ok=true; break

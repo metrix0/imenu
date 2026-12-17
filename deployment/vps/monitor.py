@@ -30,6 +30,27 @@ if disk.used/(disk.used+disk.free) >= .80: alerts.append("disk-over-80-percent")
 memory=dict(line.split(":",1) for line in pathlib.Path("/proc/meminfo").read_text().splitlines())
 memory_used=1-int(memory["MemAvailable"].split()[0])/int(memory["MemTotal"].split()[0])
 if memory_used >= .90: alerts.append("memory-over-90-percent")
+# Read the actual cgroup charge, including kernel and socket memory, not host RAM.
+container_memory = {}
+try:
+    running = [name for name, status in states.items() if status.startswith("Up")]
+    if running:
+        limits = subprocess.check_output(["docker", "inspect", "--format", "{{.Name}}|{{.State.Pid}}|{{.HostConfig.Memory}}", *running], text=True, timeout=5)
+        for line in limits.splitlines():
+            name, pid, limit = line.split("|")
+            name = name.lstrip("/")
+            if int(limit) <= 0 or int(pid) <= 0: continue
+            try:
+                cg = next(line[3:] for line in pathlib.Path(f"/proc/{pid}/cgroup").read_text().splitlines() if line.startswith("0::"))
+                current = int((pathlib.Path("/sys/fs/cgroup") / cg.lstrip("/") / "memory.current").read_text())
+            except (OSError, ValueError, StopIteration):
+                continue  # Container may have exited since the Docker snapshot.
+            percent = current / int(limit) * 100
+            container_memory[name] = round(percent, 1)
+            if percent >= 80: alerts.append("container-memory-over-80-percent:" + name)
+            if percent >= 90: alerts.append("container-memory-over-90-percent:" + name)
+except (OSError, ValueError, subprocess.SubprocessError):
+    alerts.append("container-memory-monitor-unavailable")
 latest=root/"backups/latest-encrypted"
 if not latest.exists(): alerts.append("no-encrypted-backup")
 elif not pathlib.Path(latest.read_text().strip()).exists(): alerts.append("backup-file-missing")
@@ -55,7 +76,7 @@ delta=cpu_total-previous_cpu.get("total",cpu_total)
 cpu_percent=round(100*(1-(cpu_idle-previous_cpu.get("idle",cpu_idle))/delta),1) if delta>0 else None
 result={"cpu_ticks":{"total":cpu_total,"idle":cpu_idle},"cpu_used_percent":cpu_percent,"checked_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"ok":not alerts,
         "alerts":alerts,"disk_used_percent":round(disk.used/(disk.used+disk.free)*100,1),
-        "memory_used_percent":round(memory_used*100,1),"containers":states,"operations":operations}
+        "memory_used_percent":round(memory_used*100,1),"containers":states,"container_memory_percent":container_memory,"operations":operations}
 p=root/"ops/health.json"; temp=p.with_suffix(".tmp");temp.write_text(json.dumps(result));temp.replace(p)
 print(json.dumps({k:result[k] for k in ["checked_at","ok","alerts","disk_used_percent","memory_used_percent"]}))
 

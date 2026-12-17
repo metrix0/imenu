@@ -1,0 +1,7 @@
+[Unit]
+Description=Recover iMenu proxy after an abnormal exit
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/opt/imenu-migration/ops/proxy-watchdog.sh
+TimeoutStartSec=30
