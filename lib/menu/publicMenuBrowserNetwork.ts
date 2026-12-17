@@ -1,4 +1,4 @@
-import { lookup } from "node:dns/promises";
+import { lookup, Resolver } from "node:dns/promises";
 import { BlockList, createServer, isIP, Socket } from "node:net";
 
 const blockedIps = new BlockList();
@@ -29,10 +29,22 @@ export function isPublicMenuHostname(hostname: string): boolean {
         !host.endsWith(".home.arpa");
 }
 
+// Docker aliases iMenu's public hosts to the internal reverse proxy.
+// Resolve their public DNS addresses instead of allowing private destinations.
+const IMENU_PUBLIC_HOSTS = new Set([
+    "imenuapp.com.br", "www.imenuapp.com.br", "preview.imenuapp.com.br", "api.imenuapp.com.br",
+]);
+
 export async function resolvePublicMenuIpv4(host: string): Promise<string | null> {
     if (!isPublicMenuHostname(host)) return null;
     const { address } = await lookup(host, { family: 4 });
-    return blockedIps.check(address, "ipv4") ? null : address;
+    if (!blockedIps.check(address, "ipv4")) return address;
+    if (!IMENU_PUBLIC_HOSTS.has(host.toLowerCase().replace(/\.$/, ""))) return null;
+
+    const resolver = new Resolver({ timeout: 2000, tries: 2 });
+    resolver.setServers(["1.1.1.1", "8.8.8.8"]);
+    const addresses = await resolver.resolve4(host);
+    return addresses.find(ip => isIP(ip) === 4 && !blockedIps.check(ip, "ipv4")) ?? null;
 }
 
 // SOCKS keeps Chromium's HTTP, TLS and streaming behavior intact. Each connection
