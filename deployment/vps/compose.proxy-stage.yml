@@ -17,7 +17,8 @@ services:
       supabase:
         aliases: [api-vps-stage.imenuapp.com.br]
       acme: {}
-    mem_limit: 128m
+    mem_limit: 512m
+    memswap_limit: 640m
     cpus: 1
     logging:
       driver: json-file

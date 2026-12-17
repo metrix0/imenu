@@ -49,6 +49,8 @@ CRITICAL_CONTAINERS = {
 
 
 def is_critical(key):
+    if key.startswith("host:container-memory-over-90-percent:"):
+        return True
     if key == "host:application-health" or key == "host:memory-over-90-percent":
         return True
     if key.startswith("host:container:"):
@@ -354,7 +356,7 @@ def inspect(root, host_alerts, dry_run=False):
         }
 
     new_alarms = [key for key, value in entries.items()
-                  if value["streak"] >= 2 and not value["notified"]]
+                  if value["streak"] >= (1 if key.startswith("host:container-memory-over-") else 2) and not value["notified"]]
     recovered = [key for key, value in entries.items()
                  if value["streak"] == 0 and value["notified"]]
     notification_error = None
