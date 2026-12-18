@@ -185,11 +185,11 @@ export default function AnalysisReport({
             <div className={styles.upgradeState}>
               <div className={styles.upgradeMain}>
                 <h2>Aumente o faturamento em 1 clique</h2>
-                <p>A IA analisa seu restaurante, compara com dados reais de outros restaurantes e prepara as melhorias com maior impacto nas suas vendas.</p>
+                <p>A IA compara seu negócio com milhares de restaurantes.</p>
                 <ul className={styles.upgradeBenefits}>
-                  <li>Descubra oportunidades no cardápio e nas vendas</li>
-                  <li>Entenda o que vale priorizar com dados reais</li>
-                  <li>Revise e aplique melhorias em 1 clique</li>
+                  <li>Sugestões de preços e cardápio</li>
+                  <li>Oportunidades de maior impacto</li>
+                  <li>Melhorias prontas para aprovar</li>
                 </ul>
               </div>
               <div className={styles.requestAction}>
@@ -213,10 +213,10 @@ export default function AnalysisReport({
                     {needsMoreOrders && <p>{readiness?.has_available_items
                       ? "Mesmo com poucos pedidos, a IA pode identificar melhorias no seu cardápio."
                       : "A IA pode avaliar os pedidos que você já recebeu."}</p>}
-                    <p className={styles.requestTiming}>Solicite sua análise agora! Ela ficará pronta em 1-5 minutos.</p>
-                    <Button type="button" disabled={disabled} onClick={onRequest} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>
+                    <Button type="button" variant={needsMoreOrders ? "secondary" : "primary"} disabled={disabled} onClick={onRequest} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>
                       {needsMoreOrders ? "Requisitar mesmo assim" : "Solicitar análise"}
                     </Button>
+                    <p className={styles.requestTiming}>A análise leva alguns minutos.</p>
                   </>
                 )}
               </div>

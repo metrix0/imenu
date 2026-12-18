@@ -32,7 +32,7 @@
 .requestAction { display: grid; min-width: 0; gap: 12px; padding: 20px; border: 1px solid #f3d7c7; border-radius: 10px; background: var(--panel-surface); }
 .requestAction p { color: var(--panel-muted); font-size: 13px; line-height: 1.55; }
 .requestAction button { width: 100%; }
-.requestAction .requestTiming { font-weight: 500; color: var(--panel-text); }
+.requestAction .requestTiming { font-size: 12px; font-weight: 400; text-align: center; }
 .orderProgress { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--panel-border); }
 .orderProgressHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--panel-text); font-size: 13px; line-height: 1.4; }
 .orderProgressHeading strong { color: var(--panel-accent-text); font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }

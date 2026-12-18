@@ -132,10 +132,11 @@ test("Plus without ten completed orders can request an analysis", () => {
   const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} requestable readiness={{ has_available_items: true, completed_orders: 0, can_request: true }} onRequest={jest.fn()} />);
   expect(html).toContain("Requisitar mesmo assim");
   expect(html).toContain("Aumente o faturamento em 1 clique");
-  expect(html).toContain("Solicite sua análise agora! Ela ficará pronta em 1-5 minutos.");
+  expect(html).toContain("A análise leva alguns minutos.");
+  expect(html).toContain('data-variant="secondary"');
   expect(html).toContain("0/10");
   expect(html).toContain("Pedidos concluídos nos últimos 28 dias");
-  expect(html).toContain("Revise e aplique melhorias em 1 clique");
+  expect(html).toContain("Melhorias prontas para aprovar");
   expect(html).not.toContain("Preparando sua análise");
 });
 
@@ -151,6 +152,7 @@ test("an empty restaurant gets a menu CTA instead of a paid analysis request", (
 test("ten completed orders unlock the regular first analysis invitation", () => {
   const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} requestable readiness={{ has_available_items: true, completed_orders: 10, can_request: true }} />);
   expect(html).toContain("Solicitar análise");
+  expect(html).toContain('data-variant="primary"');
   expect(html).not.toContain("Requisitar mesmo assim");
   expect(html).not.toContain("orderProgress");
 });
