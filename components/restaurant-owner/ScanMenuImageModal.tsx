@@ -160,36 +160,41 @@ function ReviewTextField({
     onToggle: () => void;
     onChange: (value: string) => void;
 }) {
+    const text = value.trim() ? value : placeholder;
+    const lastWord = text.match(/(?:^|\s)(\S{1,18})$/)?.[1] ?? "";
+    const prefix = lastWord ? text.slice(0, -lastWord.length) : text;
+
     return (
-        <div className={`grid w-fit max-w-full grid-cols-[minmax(0,1fr)_1.5rem] items-start gap-1 ${className}`}>
-            <div className="relative min-w-0">
-                {/* The text keeps the same wrapping and height while the editor overlays it. */}
-                <div aria-hidden={editing || undefined} className={`min-h-6 whitespace-pre-wrap [overflow-wrap:anywhere] py-0.5 leading-5 ${editing ? "invisible" : ""}`}>
-                    {value.trim() ? value : placeholder}{value.endsWith("\n") ? "\u200b" : ""}
-                </div>
-                {editing && (
-                    <Textarea
-                        aria-label={label}
-                        aria-invalid={invalid || undefined}
-                        placeholder={placeholder}
-                        value={value}
-                        disabled={disabled}
-                        autoFocus
-                        rows={1}
-                        onChange={event => onChange(event.target.value)}
-                        className="absolute inset-0 h-full w-full resize-none overflow-hidden rounded-sm border-0 bg-transparent px-0 py-0.5 [font:inherit] leading-5 [overflow-wrap:anywhere] outline outline-1 outline-offset-2 outline-brand aria-[invalid=true]:!outline-red-600"
+        <div className={`relative w-fit max-w-full pr-7 ${className}`}>
+            {/* Reserve room for the trailing action without making it consume a text column. */}
+            <div className="min-h-6 whitespace-pre-wrap [overflow-wrap:anywhere] py-0.5 leading-5">
+                <span aria-hidden={editing || undefined} className={editing ? "invisible" : ""}>{prefix}</span>
+                <span className="relative inline-block whitespace-nowrap">
+                    <span aria-hidden={editing || undefined} className={editing ? "invisible" : ""}>{lastWord || "\u200b"}</span>
+                    <TextButton
+                        iconOnly
+                        className="!absolute left-full top-1/2 z-10 ml-1 !size-6 -translate-y-1/2"
+                        aria-label={editing ? doneLabel : editLabel}
+                        title={editing ? doneLabel : editLabel}
+                        disabled={disabled || (editing && invalid)}
+                        onClick={onToggle}
+                        leftIcon={<PanelIcon icon={editing ? LucideCheck : LucidePencil} />}
                     />
-                )}
+                </span>
             </div>
-            <TextButton
-                iconOnly
-                className="!size-6"
-                aria-label={editing ? doneLabel : editLabel}
-                title={editing ? doneLabel : editLabel}
-                disabled={disabled || (editing && invalid)}
-                onClick={onToggle}
-                leftIcon={<PanelIcon icon={editing ? LucideCheck : LucidePencil} />}
-            />
+            {editing && (
+                <Textarea
+                    aria-label={label}
+                    aria-invalid={invalid || undefined}
+                    placeholder={placeholder}
+                    value={value}
+                    disabled={disabled}
+                    autoFocus
+                    rows={1}
+                    onChange={event => onChange(event.target.value)}
+                    className="absolute -left-1 -top-0.5 h-[calc(100%+4px)] w-[calc(100%-1.75rem+8px)] resize-none overflow-hidden rounded-lg border border-[#e2e5e9] bg-transparent px-[3px] py-[3px] [font:inherit] leading-5 [overflow-wrap:anywhere] outline-none focus-visible:!border-[#d93d00] focus-visible:!outline-none aria-[invalid=true]:!border-red-600"
+                />
+            )}
         </div>
     );
 }
@@ -275,7 +280,7 @@ function ScanModal({
     const [existingItems, setExistingItems] = useState<ExistingMenuItem[]>([]);
     const [itemActions, setItemActions] = useState<Record<number, "add" | "skip">>({});
     const [itemEdits, setItemEdits] = useState<Record<number, { name?: string; description?: string; price?: string }>>({});
-    const [editingField, setEditingField] = useState<{ index: number; field: "name" | "description" | "price" } | null>(null);
+    const [editingField, setEditingField] = useState<{ index: number; field: "name" | "description" } | null>(null);
     const [isDraggingImage, setIsDraggingImage] = useState(false);
     const [categoryMap, setCategoryMap] = useState<
         Record<string, CategoryMapping>
@@ -1313,7 +1318,6 @@ function ScanModal({
                                                 const current = editedItem(item);
                                                 const editingName = editingField?.index === index && editingField.field === "name";
                                                 const editingDescription = editingField?.index === index && editingField.field === "description";
-                                                const editingPrice = editingField?.index === index && editingField.field === "price";
                                                 const duplicate = Boolean(findExistingItem(item, categoryName));
                                                 const ignored = action === "skip";
                                                 const imagePath = photoPaths[index] ?? item.image_path;
@@ -1375,47 +1379,35 @@ function ScanModal({
                                                                         {item.pizza_crusts?.length ? ` · Bordas: ${item.pizza_crusts.map(crust => crust.name).join(", ")}` : ""}
                                                                     </div>
                                                                 )}
+                                                                <div className="w-36 max-w-full pt-1">
+                                                                    <Input
+                                                                        aria-label={`Preço de ${item.name}`}
+                                                                        icon="R$"
+                                                                        inputMode="decimal"
+                                                                        placeholder="Sem preço"
+                                                                        value={edit?.price ?? priceLabel}
+                                                                        disabled={isSaving}
+                                                                        className="!min-h-9 !py-[7px]"
+                                                                        onFocus={event => {
+                                                                            setEditingField(null);
+                                                                            event.currentTarget.select();
+                                                                        }}
+                                                                        onChange={event => {
+                                                                            const value = event.target.value.replace(".", ",");
+                                                                            if (/^\d{0,9}(,\d{0,2})?$/.test(value)) {
+                                                                                setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: value } }));
+                                                                            }
+                                                                        }}
+                                                                        onBlur={() => {
+                                                                            if (edit?.price !== undefined) {
+                                                                                setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: priceLabel } }));
+                                                                            }
+                                                                        }}
+                                                                    />
+                                                                </div>
                                                             </div>
                                                         </div>
-                                                        <div className="col-span-2 row-start-2 flex items-center justify-between gap-2 sm:col-span-1 sm:col-start-3 sm:row-start-2 sm:flex-col sm:items-end sm:gap-1">
-                                                            <div className={`flex h-6 w-[7.5rem] min-w-0 items-center gap-1 tabular-nums transition-opacity sm:w-[8.5rem] ${ignored && !editingPrice ? "opacity-60" : ""}`}>
-                                                                <div className="relative min-w-0 flex-1 sm:text-right">
-                                                                    <div aria-hidden={editingPrice || undefined} className={`whitespace-nowrap leading-6 ${price === null ? "panel-text-secondary" : "font-medium"} ${editingPrice ? "invisible" : ""}`}>
-                                                                        {price === null ? "Sem preço" : `R$ ${priceLabel}`}
-                                                                    </div>
-                                                                    {editingPrice && (
-                                                                        <div className="absolute inset-0 flex items-center gap-1 rounded-sm font-medium outline outline-2 outline-offset-2 outline-[var(--panel-action,#d93d00)]">
-                                                                            <span>R$</span>
-                                                                            <input
-                                                                                aria-label="Preço"
-                                                                                inputMode="decimal"
-                                                                                placeholder="0,00"
-                                                                                value={edit?.price ?? priceLabel}
-                                                                                disabled={isSaving}
-                                                                                autoFocus
-                                                                                onFocus={event => event.currentTarget.select()}
-                                                                                onChange={event => {
-                                                                                    const value = event.target.value.replace(".", ",");
-                                                                                    if (/^\d{0,9}(,\d{0,2})?$/.test(value)) {
-                                                                                        setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: value } }));
-                                                                                    }
-                                                                                }}
-                                                                                onKeyDown={event => { if (event.key === "Enter") setEditingField(null); }}
-                                                                                className="min-w-0 flex-1 bg-transparent text-right outline-none focus-visible:!outline-none focus-visible:!shadow-none"
-                                                                            />
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                                <TextButton
-                                                                    iconOnly
-                                                                    className="!size-6"
-                                                                    aria-label={editingPrice ? "Concluir edição do preço" : `Editar preço de ${item.name}`}
-                                                                    title={editingPrice ? "Concluir edição do preço" : "Editar preço"}
-                                                                    disabled={isSaving}
-                                                                    onClick={() => setEditingField(editingPrice ? null : { index, field: "price" })}
-                                                                    leftIcon={<PanelIcon icon={editingPrice ? LucideCheck : LucidePencil} />}
-                                                                />
-                                                            </div>
+                                                        <div className="col-span-2 row-start-2 flex items-center justify-end sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:row-span-2 sm:self-center">
                                                             <TextButton
                                                                 className="min-h-8 shrink-0 whitespace-nowrap text-sm panel-type-sm"
                                                                 disabled={isSaving}
