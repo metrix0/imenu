@@ -4,10 +4,8 @@ import type { ReactNode } from "react";
 import { Filter, X } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
-import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
+import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import TextButton from "@/components/ui/TextButton";
-import styles from "./FilterControls.module.css";
 
 type FilterDisclosure = ReturnType<typeof useCollapsible>;
 
@@ -19,56 +17,42 @@ export function FilterButton({ disclosure, count, onClear, iconOnly = false, lab
     label?: string;
     className?: string;
 }) {
-    const touchCount = iconOnly ? (
-        <span aria-hidden="true" data-filter-count className={`${styles.touchCount} w-4 items-center justify-center text-xs font-medium tabular-nums text-[var(--panel-accent-text,#c43700)]`}>
-            {count}
-        </span>
-    ) : (
-        <Badge variant="recommended" aria-hidden="true" data-filter-count data-empty={count === 0} className={`${styles.touchCount} !size-4 justify-center !p-0`}>
-            {count}
+    const countBadge = count > 0 && (
+        <Badge
+            variant="recommended"
+            aria-hidden="true"
+            className={`!size-5 justify-center !p-0 ${iconOnly ? "absolute -right-0.5 -top-0.5" : ""}`}
+        >
+            <span className="group-hover:hidden group-focus-visible:hidden">{count}</span>
+            <span className="hidden items-center group-hover:inline-flex group-focus-visible:inline-flex">
+                <PanelIcon icon={X} iconSize={12} />
+            </span>
         </Badge>
     );
 
     return (
-        <div className={`${styles.control} relative inline-flex shrink-0 ${className}`}>
+        <div className={`relative inline-flex shrink-0 ${className}`}>
             <Button
                 {...disclosure.triggerProps}
+                onClick={() => {
+                    if (count > 0) {
+                        onClear();
+                        disclosure.setExpanded(false);
+                    } else {
+                        disclosure.setExpanded(!disclosure.expanded);
+                    }
+                }}
                 variant="secondary"
                 size={iconOnly ? "default" : "field"}
                 iconOnly={iconOnly}
-                aria-label={count ? `${label} (${count})` : label}
+                aria-label={count ? `${label} (${count}) — Limpar filtros` : label}
+                title={count > 0 ? "Limpar filtros" : undefined}
                 leftIcon={<PanelIcon icon={Filter} aria-hidden="true" />}
-                className={`${styles.trigger} ${iconOnly ? "" : "whitespace-nowrap px-2 sm:px-3.5"}`}
+                className={`group relative ${iconOnly ? "" : "whitespace-nowrap px-2 sm:px-3.5"}`}
             >
-                {iconOnly ? count > 0 && touchCount : (
-                    <>
-                        <span className="inline-flex items-center gap-1">{label}{touchCount}</span>
-                        <span aria-hidden="true" className="inline-flex size-5 shrink-0 items-center justify-center">
-                            {count === 0 && <CollapsibleChevron expanded={disclosure.expanded} size="sm" />}
-                        </span>
-                    </>
-                )}
+                {!iconOnly && label}
+                {countBadge}
             </Button>
-            {count > 0 && (
-                <TextButton
-                    unstyled
-                    aria-label="Limpar filtros"
-                    title="Limpar filtros"
-                    onClick={event => {
-                        const trigger = event.currentTarget.previousElementSibling;
-                        onClear();
-                        if (trigger instanceof HTMLButtonElement) trigger.focus();
-                    }}
-                    className={`absolute z-10 flex cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${iconOnly ? `${styles.iconClear} -right-1 -top-1 size-6` : "inset-y-0 right-0 w-9 sm:w-12"}`}
-                >
-                    <Badge variant="recommended" aria-hidden="true" className="!size-5 justify-center !p-0">
-                        <span className={styles.count}>{count}</span>
-                        <span className={`${styles.clearIcon} items-center`}>
-                            <PanelIcon icon={X} iconSize={12} />
-                        </span>
-                    </Badge>
-                </TextButton>
-            )}
         </div>
     );
 }
