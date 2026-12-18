@@ -504,6 +504,10 @@ html:has(.panel-mobile-content[data-panel-path="/painel"]) { scrollbar-gutter: s
   .panel-essencial .panel-item-complements .panel-complement-delete { width:44px; }
   .panel-essencial .panel-item-complements .panel-complement-delete:focus-visible { outline:2px solid var(--panel-action); outline-offset:-2px; }
 }
+@media (max-width:350px) {
+  .panel-essencial .panel-history-filters { column-gap:8px; }
+  .panel-essencial .panel-history-filters [data-ui="dropdown-trigger"] { gap:4px; padding-inline:6px; }
+}
 @media (prefers-reduced-motion:reduce) { .panel-essencial.panel-date-picker { animation:none; } }
 
 /* Panel product options use the same flat surfaces as settings cards. */
