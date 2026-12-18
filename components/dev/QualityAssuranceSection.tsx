@@ -53,26 +53,11 @@ type MenuScans = {
         fallback: boolean;
         navigation_clicks?: number;
         reader_fallback?: boolean;
-        synthetic?: boolean;
         analysis_elapsed_ms: number | null;
     }>;
 };
 
 type MenuScanRow = MenuScans["history"]["rows"][number];
-
-function sampleLinkScans(): MenuScanRow[] {
-    const base: MenuScanRow = {
-        id: "sample-scan", restaurant_id: "", restaurant_name: "Exemplo visual",
-        created_at: new Date().toISOString(), input_type: "link", outcome: "success", error_code: null,
-        items: 21, provider: "OpenAI", reused: false, fallback: false,
-        analysis_elapsed_ms: 62000, synthetic: true,
-    };
-    return [
-        { ...base, id: "sample-scan-one", restaurant_name: "Exemplo · 1 clique", navigation_clicks: 1 },
-        { ...base, id: "sample-scan-two", restaurant_name: "Exemplo · 2 cliques", navigation_clicks: 2, items: 34, analysis_elapsed_ms: 79000 },
-        { ...base, id: "sample-scan-reader", restaurant_name: "Exemplo · Jina", reader_fallback: true, items: 12, analysis_elapsed_ms: 27000 },
-    ];
-}
 type MenuScanDetails = {
     sourceUrl: string | null;
     sourceInput: string | null;
@@ -169,7 +154,6 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
     const [page, setPage] = useState(0);
     const [scanPage, setScanPage] = useState(0);
     const [scans, setScans] = useState<MenuScans | null>(null);
-    const [showScanExamples, setShowScanExamples] = useState(false);
     const [scanLoading, setScanLoading] = useState(true);
     const [scanError, setScanError] = useState(false);
     const [selectedScan, setSelectedScan] = useState<MenuScanRow | null>(null);
@@ -179,12 +163,6 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
     const [costs, setCosts] = useState<OpenAiCosts | null>(null);
     const [selectedFeature, setSelectedFeature] = useState("");
     const { openProfile } = useDevProfile();
-
-    useEffect(() => {
-        if (process.env.NODE_ENV === "development") {
-            setShowScanExamples(new URLSearchParams(window.location.search).get("examples") === "1");
-        }
-    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -311,14 +289,12 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                                 <p>Inclui preparo e fallback</p>
                             </div>
                         </dl>
-                        <PagedTable data={showScanExamples && scanPage === 0
-                            ? { ...scans.history, rows: [...sampleLinkScans(), ...scans.history.rows] } : scans.history}
-                            loading={scanLoading} onPage={setScanPage}
+                        <PagedTable data={scans.history} loading={scanLoading} onPage={setScanPage}
                             rowKey={row => row.id}
-                            onRowClick={row => { if (!row.synthetic) setSelectedScan(row); }}
+                            onRowClick={setSelectedScan}
                             columns={[
                                 { key: "date", label: "Data", render: row => formatDateTime(row.created_at) },
-                                { key: "restaurant", label: "Restaurante", render: row => row.synthetic ? <span className="font-medium">{row.restaurant_name}</span> : <button type="button"
+                                { key: "restaurant", label: "Restaurante", render: row => <button type="button"
                                     title={row.restaurant_name} className="block max-w-full cursor-pointer truncate text-left font-medium hover:underline"
                                     onClick={event => { event.stopPropagation(); openRestaurant(row.restaurant_id, row.restaurant_name); }}>
                                     {row.restaurant_name}
