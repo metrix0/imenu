@@ -134,36 +134,36 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onViewProf
                                 }}
                                 className={`px-4 py-3 transition-colors ${onViewOrder ? "cursor-pointer hover:bg-gray-50" : ""}`}
                             >
-                                <div className="flex items-stretch justify-between gap-3">
-                                    <div className="min-w-0">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0 flex-1">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                                 #{order.display_id || order.id.slice(0, 4)}
                                             </span>
                                             {statusBadge(order)}
                                         </div>
-                                        <div className="mt-1 flex min-w-0 items-center gap-2">
-                                            <div className="min-w-0 truncate text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
-                                                {customerName(order)}
-                                            </div>
-                                            {(order.is_delivery === "mesa" || order.is_delivery === "balcao" || order.is_delivery === "retirada") && (
-                                                <span className="flex shrink-0 items-center gap-1.5 text-xs panel-type-xs font-medium text-gray-500 panel-text-secondary">
-                                                    <PanelIcon icon={order.is_delivery === "balcao" ? iconVariants(LucideStore, faStore) : order.is_delivery === "retirada" ? iconVariants(LucideShoppingBag, faBagShopping) : iconVariants(LucideArmchair, faChair)} />
-                                                    {order.is_delivery === "balcao" ? "Balcão" : order.is_delivery === "retirada" ? "Retirada" : order.table_name_snapshot || "Mesa"}
-                                                </span>
-                                            )}
+                                        <div className="mt-1 min-w-0 truncate text-sm panel-type-sm font-medium text-gray-800 panel-text-primary">
+                                            {customerName(order)}
                                         </div>
-                                        <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                            {fmtDate(order.created_at)}
-                                        </p>
                                     </div>
 
-                                    <div className="flex shrink-0 flex-col items-end justify-between gap-1">
-                                        {actionButtons(order)}
-                                        <p className="text-right text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary tabular-nums whitespace-nowrap">
-                                            {fmtMoney(order.total_cents)}
-                                        </p>
+                                    {actionButtons(order)}
+                                </div>
+                                <div className="mt-1 flex items-center justify-between gap-3">
+                                    <div className="flex min-w-0 items-center gap-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                                        <span className="shrink-0 whitespace-nowrap">{fmtDate(order.created_at)}</span>
+                                        {(order.is_delivery === "mesa" || order.is_delivery === "balcao" || order.is_delivery === "retirada" || order.is_delivery === "entrega") && (
+                                            <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                                                <PanelIcon className="shrink-0" icon={order.is_delivery === "balcao" ? iconVariants(LucideStore, faStore) : order.is_delivery === "retirada" ? iconVariants(LucideShoppingBag, faBagShopping) : order.is_delivery === "entrega" ? iconVariants(LucideBike, faPersonBiking) : iconVariants(LucideArmchair, faChair)} />
+                                                <span className="truncate" title={order.is_delivery === "mesa" ? order.table_name_snapshot || "Mesa" : undefined}>
+                                                    {order.is_delivery === "balcao" ? "Balcão" : order.is_delivery === "retirada" ? "Retirada" : order.is_delivery === "entrega" ? "Entrega" : order.table_name_snapshot || "Mesa"}
+                                                </span>
+                                            </span>
+                                        )}
                                     </div>
+                                    <p className="shrink-0 text-right text-sm panel-type-sm font-semibold panel-weight-medium text-gray-900 panel-text-primary tabular-nums whitespace-nowrap">
+                                        {fmtMoney(order.total_cents)}
+                                    </p>
                                 </div>
                             </div>
                         ))}
