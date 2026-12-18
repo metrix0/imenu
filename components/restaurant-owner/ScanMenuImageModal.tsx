@@ -20,6 +20,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import Modal from "@/components/ui/Modal";
 import Dropdown from "@/components/ui/Dropdown";
 import Toast from "@/components/ui/Toast";
+import { getMenuLinkError } from "@/lib/menu/menuLinkErrors";
 import WarningBox from "@/components/ui/WarningBox";
 import LoadingBar from "@/components/ui/LoadingBar";
 import { uploadFullMenuImageAI } from "@/lib/database/uploadFullMenuImageAI";
@@ -189,9 +190,11 @@ function ScanModal({
 
     const [uploads, setUploads] = useState<SelectedUpload[]>([]);
     const [menuUrl, setMenuUrl] = useState("");
+    const [linkError, setLinkError] = useState<{ url: string; title: string; message: string } | null>(null);
     const [showLinkField, setShowLinkField] = useState(false);
     const linkWarningId = useId();
     const blockedLinkProvider = showLinkField ? getBlockedMenuLinkProvider(menuUrl) : null;
+    const showLinkError = Boolean(linkError && linkError.url === menuUrl.trim() && !blockedLinkProvider);
     const [toast, setToast] = useState<{
         message: string;
         type: "success" | "error";
@@ -506,6 +509,7 @@ function ScanModal({
     async function runScan(urls: string[], pastedMenuUrl?: string) {
         if (isScanning || isSaving) return;
         interruptScan("retry");
+        setLinkError(null);
 
         const attempt: ScanAttempt = {
             id: crypto.randomUUID(),
@@ -540,7 +544,16 @@ function ScanModal({
             if (!response.ok) {
                 scanAttempt.current = null;
                 setIsScanning(false);
-                showScanError(json?.error || "O Scan com IA falhou");
+                if (pastedMenuUrl !== undefined) {
+                    const failure = getMenuLinkError(json?.errorCode);
+                    setLinkError({
+                        url: pastedMenuUrl.trim(),
+                        title: failure?.title ?? "Não foi possível importar o link",
+                        message: failure?.message ?? json?.error ?? "A análise do link não foi concluída. Tente novamente.",
+                    });
+                } else {
+                    showScanError(json?.error || "O Scan com IA falhou");
+                }
                 return;
             }
 
@@ -550,7 +563,15 @@ function ScanModal({
         } catch (error: unknown) {
             if (scanAttempt.current !== attempt) return;
             console.error(error);
-            showScanError("AI scan error: " + (error instanceof Error ? error.message : String(error)));
+            if (pastedMenuUrl !== undefined) {
+                setLinkError({
+                    url: pastedMenuUrl.trim(),
+                    title: "Não foi possível concluir a análise",
+                    message: "O scanner não recebeu uma resposta válida. Verifique sua conexão e tente novamente.",
+                });
+            } else {
+                showScanError("AI scan error: " + (error instanceof Error ? error.message : String(error)));
+            }
         } finally {
             if (scanAttempt.current === attempt) setIsScanning(false);
         }
@@ -996,6 +1017,7 @@ function ScanModal({
                                         type="button"
                                         onClick={() => {
                                             setMenuUrl("");
+                                            setLinkError(null);
                                             setShowLinkField(false);
                                         }}
                                         className="mb-5 inline-flex cursor-pointer items-center gap-2 text-sm panel-type-sm font-medium text-brand panel-accent hover:underline"
@@ -1008,19 +1030,28 @@ function ScanModal({
                                         label="Link público do cardápio"
                                         placeholder="https://exemplo.com/cardapio"
                                         value={menuUrl}
-                                        onChange={(event) => setMenuUrl(event.target.value)}
+                                        onChange={(event) => {
+                                            setMenuUrl(event.target.value);
+                                            setLinkError(null);
+                                        }}
                                         maxLength={2048}
                                         autoFocus
-                                        aria-describedby={blockedLinkProvider ? linkWarningId : undefined}
+                                        aria-describedby={blockedLinkProvider || showLinkError ? linkWarningId : undefined}
                                     />
                                     <div
                                         key="link-warning"
-                                        aria-hidden={!blockedLinkProvider}
+                                        aria-hidden={!blockedLinkProvider && !showLinkError}
                                         className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ${
-                                            blockedLinkProvider ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                                            blockedLinkProvider || showLinkError ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
                                         }`}
                                     >
                                         <div className="min-h-0 overflow-hidden">
+                                            {showLinkError && linkError && (
+                                                <WarningBox id={linkWarningId} role="alert" icon={LucideTriangleAlert} className="mt-3">
+                                                    <strong className="block">{linkError.title}</strong>
+                                                    <p className="mt-1">{linkError.message}</p>
+                                                </WarningBox>
+                                            )}
                                             {blockedLinkProvider && (
                                                 <WarningBox id={linkWarningId} role="alert" icon={LucideTriangleAlert} className="mt-3">
                                                     {blockedLinkProvider === "iFood" ? (

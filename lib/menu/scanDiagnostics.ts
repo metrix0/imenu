@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { query, withTransaction } from "@/lib/database/sql";
+import { reusableMenuLinkErrors } from "./menuLinkErrors";
 
 export const MENU_SCAN_BUCKET = "full-menu-images-ai";
 export const MENU_SCAN_BUCKET_PATH = "/storage/v1/object/public/" + MENU_SCAN_BUCKET + "/";
@@ -120,6 +121,11 @@ export async function claimMenuScanAnalysis<Result>(
                  source.attempt_id = COALESCE(request.reused_from_attempt_id, request.attempt_id)
                  OR (source.analysis_finished_at IS NULL AND source.created_at > NOW() - $4::interval)
                  OR (
+                   source.input_type = 'link' AND source.outcome IN ('failed', 'empty')
+                   AND source.analysis_finished_at > NOW() - $4::interval
+                   AND source.error_code = ANY($5::text[])
+                 )
+                 OR (
                    source.analysis_finished_at > NOW() - $4::interval
                    AND source.retry_result IS NOT NULL AND source.interruption_stage = 'analysis'
                    AND source.interruption_reason IN ('modal', 'page') AND source.viewed_at IS NULL
@@ -133,7 +139,7 @@ export async function claimMenuScanAnalysis<Result>(
              ORDER BY already_claimed DESC, (source.analysis_finished_at IS NULL) DESC,
                       source.analysis_finished_at DESC, source.id DESC
              LIMIT 1`,
-            [restaurantId, attemptId, fingerprint, RETRY_DRAFT_TTL],
+            [restaurantId, attemptId, fingerprint, RETRY_DRAFT_TTL, reusableMenuLinkErrors],
         );
         if (!prior?.already_claimed) {
             const { rowCount } = await client.query(

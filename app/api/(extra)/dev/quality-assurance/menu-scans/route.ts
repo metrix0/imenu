@@ -14,7 +14,7 @@ const PAGE_SIZE = 10;
 const scansSql = `
     WITH recent AS (
         SELECT id, restaurant_id, created_at, input_type, attempt_id, gemini_items, gemini_error, openai_items, openai_error,
-            reused_from_attempt_id, source,
+            reused_from_attempt_id, source, error_code,
             CASE WHEN elapsed_ms > 0 AND (attempt_id IS NULL OR analysis_finished_at IS NOT NULL)
                 AND (gemini_items IS NOT NULL OR gemini_error IS NOT NULL OR openai_items IS NOT NULL OR openai_error IS NOT NULL)
                 THEN elapsed_ms
@@ -23,7 +23,7 @@ const scansSql = `
                 WHEN interrupted_at IS NOT NULL THEN 'interrupted'
                 WHEN attempt_id IS NULL AND outcome = 'success' THEN 'unconfirmed'
                 WHEN attempt_id IS NOT NULL AND analysis_finished_at IS NULL THEN 'analyzing'
-                WHEN input_type = 'link' AND outcome = 'failed' AND error_code IN ('invalid_link_input', 'link_http_400')
+                WHEN input_type = 'link' AND outcome = 'failed' AND error_code IN ('invalid_link_input', 'invalid_link_url', 'invalid_link_length', 'link_http_400')
                     THEN 'invalid_link'
                 WHEN outcome IN ('failed', 'empty') THEN outcome
                 WHEN viewed_at IS NOT NULL AND first_product_added_at IS NOT NULL THEN 'success'
@@ -48,7 +48,7 @@ const scansSql = `
         SELECT COALESCE(jsonb_agg(to_jsonb(scan) ORDER BY scan.created_at DESC, scan.id::bigint DESC), '[]'::jsonb) AS rows
         FROM (
             SELECT scan.id::text AS id, scan.restaurant_id, COALESCE(restaurant.name, 'Restaurante') AS restaurant_name,
-                scan.created_at, scan.input_type, scan.status AS outcome,
+                scan.created_at, scan.input_type, scan.status AS outcome, scan.error_code,
                 COALESCE(scan.openai_items, scan.gemini_items, original.openai_items, original.gemini_items) AS items,
                 CASE WHEN scan.openai_items IS NOT NULL OR scan.openai_error IS NOT NULL THEN 'OpenAI'
                      WHEN scan.gemini_items IS NOT NULL THEN 'Gemini'
@@ -84,6 +84,7 @@ type ScanHistoryResult = {
         restaurant_name: string;
         input_type: string;
         outcome: string;
+        error_code: string | null;
         items: number | null;
         provider: string | null;
         reused: boolean;
@@ -96,6 +97,7 @@ type ScanHistoryResult = {
 
 type ScanDetails = {
     link_domain: string | null;
+    error_code: string | null;
     source_url: string | null;
     source_input: string | null;
     files: { path: string; available: boolean }[];
@@ -111,7 +113,7 @@ type ScanDetails = {
 };
 
 const scanDetailsSql = `
-    SELECT scan.link_domain, scan.source->>'url' AS source_url, scan.source->>'input' AS source_input,
+    SELECT scan.link_domain, scan.error_code, scan.source->>'url' AS source_url, scan.source->>'input' AS source_input,
         CASE WHEN scan.attempt_id IS NULL OR scan.analysis_finished_at IS NOT NULL THEN scan.elapsed_ms END AS elapsed_ms,
         scan.viewed_at, scan.first_product_added_at, scan.interrupted_at, scan.interruption_stage, scan.interruption_reason,
         scan.gemini_error, scan.openai_error, scan.excerpt,
@@ -138,6 +140,7 @@ async function getScanDetails(scanId: string, startAt: string, endAt: string) {
         sourceUrl: scan.source_url,
         sourceInput: scan.source_input,
         linkDomain: scan.link_domain,
+        errorCode: scan.error_code,
         files: scan.files.map(({ path, available }) => ({
             name: path.slice(37),
             url: available && storageUrl

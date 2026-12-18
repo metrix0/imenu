@@ -1,5 +1,6 @@
 "use client";
 
+import { getMenuLinkError } from "@/lib/menu/menuLinkErrors";
 import { useEffect, useState } from "react";
 import type { DateRange } from "@/lib/utils/dateRange";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip } from "chart.js";
@@ -56,6 +57,7 @@ type MenuScans = {
         created_at: string;
         input_type: "link" | "files";
         outcome: keyof typeof scanOutcomes;
+        error_code: string | null;
         items: number | null;
         provider: "Gemini" | "OpenAI" | null;
         reused: boolean;
@@ -71,6 +73,7 @@ type MenuScanDetails = {
     sourceUrl: string | null;
     sourceInput: string | null;
     linkDomain: string | null;
+    errorCode: string | null;
     files: { name: string; url: string | null }[];
     elapsedMs: number | null;
     viewedAt: string | null;
@@ -337,9 +340,17 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                                         {!!row.navigation_clicks && <InfoTooltip text="Cliques de navegação solicitados pela IA."><Badge variant="info">{row.navigation_clicks} {row.navigation_clicks === 1 ? "clique" : "cliques"}</Badge></InfoTooltip>}
                                         {row.reader_fallback && <InfoTooltip text="Leitura pública alternativa via Jina Reader."><Badge variant="warning">Jina</Badge></InfoTooltip>}
                                     </span> : "Foto / PDF" },
-                                { key: "outcome", label: "Resultado", render: row => <Badge variant={scanOutcomes[row.outcome].variant}>{scanOutcomes[row.outcome].label}</Badge> },
+                                { key: "outcome", label: "Resultado", render: row => {
+                                    const linkError = row.input_type === "link" && getMenuLinkError(row.error_code);
+                                    const reason = linkError ? linkError.title : row.error_code === "link_http_422" ? "Falha na leitura do link" : null;
+                                    return <div className="space-y-1">
+                                        <Badge variant={scanOutcomes[row.outcome].variant}>{scanOutcomes[row.outcome].label}</Badge>
+                                        {reason && <p className="text-xs text-gray-500 panel-text-secondary">{reason}</p>}
+                                        {row.reused && !row.provider && <Badge variant="info">Reutilizado</Badge>}
+                                    </div>;
+                                } },
                                 { key: "items", label: "Identificados", render: row => row.items == null ? "—" : formatCount(row.items) },
-                                { key: "provider", label: "IA", render: row => row.reused
+                                { key: "provider", label: "IA", render: row => row.reused && row.provider
                                     ? <InfoTooltip text={row.fallback ? "Resultado reaproveitado de uma análise que usou OpenAI como fallback do Gemini." : "Resultado reaproveitado de uma análise anterior."}>
                                         <Badge variant="info" className="gap-1">
                                             <PanelIcon icon={LucideCopy} className="h-3 w-3" aria-hidden="true" />
@@ -521,6 +532,11 @@ function MenuScanDialog({ scan, onClose, rangeQuery }: { scan: MenuScanRow; onCl
     }, [scan.id, rangeQuery]);
 
     const sourceText = details?.sourceInput ?? details?.sourceUrl;
+    const linkFailure = scan.input_type === "link" && details?.errorCode
+        ? getMenuLinkError(details.errorCode)?.message ?? (details.errorCode === "link_http_422"
+            ? "Falha na leitura do link. O motivo específico não foi registrado."
+            : details.errorCode === "link_http_400" ? "O endereço informado foi rejeitado." : details.errorCode)
+        : null;
 
     return <DevDialog open onClose={onClose} title="Detalhes do scan"
         description={scan.restaurant_name + " · " + formatDateTime(scan.created_at)}>
@@ -554,6 +570,10 @@ function MenuScanDialog({ scan, onClose, rangeQuery }: { scan: MenuScanRow; onCl
                                 </li>)}</ul>
                                 : <p className="text-gray-500 panel-text-secondary">Fonte original indisponível{details.linkDomain ? " · " + details.linkDomain : ""}.</p>}
                     </section>
+                    {linkFailure && <section className="space-y-1">
+                        <h3 className="font-semibold panel-weight-medium">Motivo da falha</h3>
+                        <p>{linkFailure}</p>
+                    </section>}
                     {details.geminiError && <p className="break-words"><strong>Gemini</strong> · {details.geminiError}</p>}
                     {details.openAiError && <p className="break-words"><strong>OpenAI</strong> · {details.openAiError}</p>}
                     {details.excerpt && <section className="space-y-2">

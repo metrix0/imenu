@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
 import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
+import { MenuLinkError } from "./menuLinkErrors";
 import { isPublicMenuHostname, resolvePublicMenuIpv4, startPublicMenuBrowserNetwork } from "./publicMenuBrowserNetwork";
+
+export { MenuLinkError } from "./menuLinkErrors";
 
 const SHORT_LINK_HOSTS = new Set(["encurta.anota.ai", "bit.ly", "tinyurl.com", "t.co", "cutt.ly", "is.gd", "ow.ly"]);
 function isShortLinkUrl(url: URL): boolean {
@@ -26,25 +29,18 @@ const NETWORK_IDLE_MS = 800;
 const PRICE_PATTERN = /(?:R\$|US\$|€|£|\$)\s*\d|\d[.,]\d{2}\s*(?:€|£)/;
 const UNAVAILABLE_PAGE = /(?:\b(?:loja|cardápio|tienda|menú|store|menu)\b[^.\n]{0,95}\b(?:não (?:existe|encontrad[ao])|indisponível|no existe|suspendid[ao]|not found|unavailable)\b|\b(?:page not found|página não encontrada|página no encontrada|access denied)\b)/i;
 
-export class MenuLinkError extends Error {
-    constructor(message: string, public readonly status = 422) {
-        super(message);
-        this.name = "MenuLinkError";
-    }
-}
-
 class MenuBrowserBlockedError extends MenuLinkError {}
 
 function validateUrl(raw: string): URL {
     if (raw.length > MAX_URL_LENGTH) {
-        throw new MenuLinkError("O link do cardápio é muito longo.", 400);
+        throw new MenuLinkError("invalid_link_length");
     }
 
     let url: URL;
     try {
         url = new URL(raw);
     } catch {
-        throw new MenuLinkError("Informe um link válido do cardápio.", 400);
+        throw new MenuLinkError("invalid_link_url");
     }
 
     if (
@@ -53,7 +49,7 @@ function validateUrl(raw: string): URL {
         (url.port && !["80", "443"].includes(url.port)) ||
         !isPublicMenuHostname(url.hostname)
     ) {
-        throw new MenuLinkError("Informe um link público HTTP ou HTTPS.", 400);
+        throw new MenuLinkError("invalid_link_url");
     }
     return url;
 }
@@ -83,9 +79,9 @@ async function getPage(
     signal?: AbortSignal
 ): Promise<PageResponse> {
     const publicIp = await resolvePublicMenuIpv4(url.hostname).catch(() => {
-        throw new MenuLinkError("Não foi possível acessar o endereço do cardápio.");
+        throw new MenuLinkError("link_unreachable");
     });
-    if (!publicIp) throw new MenuLinkError("O link precisa apontar para um site público.", 400);
+    if (!publicIp) throw new MenuLinkError("invalid_link_url");
     return new Promise((resolve, reject) => {
         const get = url.protocol === "https:" ? httpsGet : httpGet;
         const request = get(url, {
@@ -110,7 +106,7 @@ async function getPage(
             response.on("data", (chunk: Buffer) => {
                 bytes += chunk.length;
                 if (bytes > MAX_PAGE_BYTES) {
-                    request.destroy(new MenuLinkError("A página do cardápio é muito grande."));
+                    request.destroy(new MenuLinkError("link_too_large"));
                     return;
                 }
                 chunks.push(chunk);
@@ -128,7 +124,7 @@ async function getPage(
             response.on("error", reject);
         });
         request.on("timeout", () => request.destroy(
-            new MenuLinkError("O site do cardápio demorou demais para responder.")
+            new MenuLinkError("link_timeout")
         ));
         request.on("error", reject);
     });
@@ -141,10 +137,10 @@ function decodeResponseBytes(response: PageResponse): Buffer {
         else if (response.contentEncoding.includes("deflate")) bytes = inflateSync(bytes, { maxOutputLength: MAX_PAGE_BYTES + 1 });
         else if (response.contentEncoding.includes("br")) bytes = brotliDecompressSync(bytes, { maxOutputLength: MAX_PAGE_BYTES + 1 });
     } catch {
-        throw new MenuLinkError("Não foi possível ler o conteúdo do site.");
+        throw new MenuLinkError("link_unreadable");
     }
     if (bytes.length > MAX_PAGE_BYTES) {
-        throw new MenuLinkError("O conteúdo do cardápio é muito grande.");
+        throw new MenuLinkError("link_too_large");
     }
     return bytes;
 }
@@ -186,7 +182,7 @@ export async function downloadPublicMenuPhoto(raw: string, signal: AbortSignal):
         }
         break;
     }
-    throw new MenuLinkError("Não foi possível ler a foto do produto.");
+    throw new MenuLinkError("link_unreadable");
 }
 
 async function visibleMenuFrames(mainFrame: Frame): Promise<Frame[]> {
@@ -272,12 +268,10 @@ async function renderPublicPage(url: URL, allowClicks: boolean): Promise<MenuPag
             timeout: PAGE_TIMEOUT_MS,
         });
         if (response && [403, 429].includes(response.status())) {
-            throw new MenuBrowserBlockedError("Este site bloqueia a leitura automática. Use fotos ou PDF do cardápio.");
+            throw new MenuBrowserBlockedError("link_blocked");
         }
         if (!response || response.status() >= 400) {
-            throw new MenuLinkError(
-                "Não foi possível abrir este cardápio automaticamente. Tente fotos ou PDF."
-            );
+            throw new MenuLinkError("link_unavailable");
         }
 
         const snapshot = async (): Promise<MenuPage> => {
@@ -521,7 +515,7 @@ async function resolveShortLinkInBrowser(url: URL): Promise<URL> {
         }
         const resolved = validateUrl(page.url());
         if (resolved.hostname === url.hostname) {
-            throw new MenuLinkError("O encurtador bloqueou a resolução do link. Envie o endereço completo do cardápio.");
+            throw new MenuLinkError("link_shortener_failed");
         }
         return resolved;
     } finally {
@@ -539,25 +533,25 @@ async function readMenuViaReader(url: URL, onExtracted?: (text: string) => void)
     try {
         response = await getPage(readerUrl, { Accept: "text/plain" }, AbortSignal.timeout(25_000));
     } catch {
-        throw new MenuLinkError("Não foi possível ler o cardápio automaticamente.");
+        throw new MenuLinkError(isAnotaMenuUrl(url) ? "link_anota_unreadable" : "link_reader_unavailable");
     }
     if (response.status !== 200) {
-        throw new MenuLinkError("Não foi possível ler o cardápio automaticamente.");
+        throw new MenuLinkError(isAnotaMenuUrl(url) ? "link_anota_unreadable" : "link_reader_unavailable");
     }
     const readerText = decodePage(response);
     const finalUrl = /^Final URL:\s*(https?:\/\/\S+)/mi.exec(readerText)?.[1];
     if (finalUrl) {
         const final = validateUrl(finalUrl);
         if (isAnotaMenuUrl(url) && final.hostname.toLowerCase() !== "pedido.anota.ai") {
-            throw new MenuLinkError("O link encurtado não aponta para um cardápio do Anota AI.");
+            throw new MenuLinkError("link_shortener_failed");
         }
     }
     const marker = "Markdown Content:";
     const markerAt = readerText.indexOf(marker);
-    if (markerAt < 0) throw new MenuLinkError("Não foi possível identificar o cardápio.");
+    if (markerAt < 0) throw new MenuLinkError(isAnotaMenuUrl(url) ? "link_anota_unreadable" : "link_reader_unavailable");
     const body = readerText.slice(markerAt + marker.length).trim();
     if (body.length < 80 || !PRICE_PATTERN.test(body) || UNAVAILABLE_PAGE.test(body)) {
-        throw new MenuLinkError("O site não retornou produtos com preços legíveis.");
+        throw new MenuLinkError(isAnotaMenuUrl(url) ? "link_anota_no_products" : "link_reader_no_products");
     }
     const extracted = "Texto público do cardápio:\n" + body.slice(0, MAX_TEXT_LENGTH - 40);
     onExtracted?.(extracted);
@@ -600,9 +594,7 @@ export async function readPublicMenuLink(raw: string, onExtracted?: (text: strin
             response = await getPage(url);
         } catch (error) {
             if (error instanceof MenuLinkError) throw error;
-            throw new MenuLinkError(
-                "Não foi possível acessar este site. Use fotos ou PDF do cardápio."
-            );
+            throw new MenuLinkError("link_unreachable");
         }
         if (response.status >= 300 && response.status < 400 && response.location) {
             url = validateUrl(new URL(response.location, url).toString());
@@ -614,23 +606,20 @@ export async function readPublicMenuLink(raw: string, onExtracted?: (text: strin
             try { url = await resolveShortLinkInBrowser(url); }
             catch (error) {
                 if (blocked && isAnotaMenuUrl(url) && !(error instanceof MenuLinkError && error.status === 400)) return readMenuViaReader(url, onExtracted);
-                throw error;
+                if (error instanceof MenuLinkError) throw error;
+                throw new MenuLinkError("link_shortener_failed");
             }
             browserResolutions++;
             continue;
         }
         if (response.status === 401) {
-            throw new MenuLinkError(
-                "Este site bloqueia a leitura automática. Use fotos ou PDF do cardápio."
-            );
+            throw new MenuLinkError("link_blocked");
         }
         if (!blocked && response.status !== 200) {
-            throw new MenuLinkError("Não foi possível abrir o link do cardápio.");
+            throw new MenuLinkError("link_unavailable");
         }
         if (!blocked && !/text\/html|application\/xhtml\+xml|application\/json|text\/plain/i.test(response.contentType)) {
-            throw new MenuLinkError(
-                "O link deve abrir uma página pública de cardápio. Para imagens ou PDFs, use a opção de arquivos."
-            );
+            throw new MenuLinkError("link_unsupported_content");
         }
         const content = blocked ? "" : decodePage(response);
         let page: MenuPage = { text: content.slice(0, MAX_TEXT_LENGTH), images: [] };
@@ -640,24 +629,20 @@ export async function readPublicMenuLink(raw: string, onExtracted?: (text: strin
             } catch (error) {
                 if (blocked || error instanceof MenuBrowserBlockedError || isAnotaMenuUrl(url)) return readMenuViaReader(url, onExtracted);
                 if (error instanceof MenuLinkError) throw error;
-                throw new MenuLinkError(
-                    "Não foi possível carregar o cardápio deste site. Tente fotos ou PDF."
-                );
+                throw new MenuLinkError("link_render_failed");
             }
         }
         onExtracted?.(page.text);
         const body = page.text.split("\nDados estruturados:\n", 1)[0];
         if (!page.candidates?.length && body.length < 900 && !page.images.length && !PRICE_PATTERN.test(body) && UNAVAILABLE_PAGE.test(body)) {
             await page.close?.();
-            throw new MenuLinkError("Não foi possível carregar o cardápio da loja. Confira o link ou envie fotos ou PDF.");
+            throw new MenuLinkError("link_unavailable");
         }
         if (!page.candidates?.length && page.text.trim().length < 80) {
             await page.close?.();
-            throw new MenuLinkError(
-                "Não encontramos conteúdo suficiente nesse link. Envie fotos ou PDF do cardápio."
-            );
+            throw new MenuLinkError("link_no_content");
         }
         return wrapMenuPage(page);
     }
-    throw new MenuLinkError("O link redirecionou muitas vezes.");
+    throw new MenuLinkError("link_redirect_loop");
 }

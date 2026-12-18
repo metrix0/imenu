@@ -1,6 +1,7 @@
 import { GET, PATCH, POST } from "./route";
 import sharp from "sharp";
 import { query, withTransaction } from "@/lib/database/sql";
+import { menuLinkErrors, reusableMenuLinkErrors } from "@/lib/menu/menuLinkErrors";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { MenuLinkError, readPublicMenuLink } from "@/lib/menu/readPublicMenuLink";
 import { recordGeminiMenuFallback } from "@/lib/dev/health";
@@ -16,9 +17,7 @@ jest.mock("openai", () => ({
 }));
 jest.mock("@/lib/menu/readPublicMenuLink", () => ({
     readPublicMenuLink: jest.fn(),
-    MenuLinkError: class MenuLinkError extends Error {
-        constructor(message: string, public status = 422) { super(message); }
-    },
+    MenuLinkError: jest.requireActual("@/lib/menu/menuLinkErrors").MenuLinkError,
 }));
 
 jest.mock("@/lib/menu/importMenuPhotos", () => ({
@@ -706,13 +705,13 @@ it("records short extracted text on link failure and redacts contact and URL det
     setExistingItems(0);
     (readPublicMenuLink as jest.Mock).mockImplementation(async (_url, onExtracted) => {
         onExtracted("Carregando cardápio. contato@example.com\nhttps://example.test/m?secret=abc\nDados estruturados:\nhidden text");
-        throw new MenuLinkError("Não encontramos conteúdo suficiente nesse link.");
+        throw new MenuLinkError("link_no_content");
     });
     const response = await POST(submitLink("https://example.test/menu?secret=abc"));
     expect(response.status).toBe(422);
     expect(diagnostics()).toHaveLength(1);
     expect(diagnostics()[0][1].slice(2,11)).toEqual([
-        "failed", null, null, null, null, "link_http_422", "example.test",
+        "failed", null, null, null, null, "link_no_content", "example.test",
         expect.any(Number), "Carregando cardápio. [email] [url]",
     ]);
     expect(mockOpenAiCreate).not.toHaveBeenCalled();
@@ -786,7 +785,7 @@ it("preserves the import response when writing diagnostics fails", async () => {
         if (sql.includes("INSERT INTO public.menu_scan_events")) throw new Error("DB unavailable");
         return baselineQuery(sql, params);
     });
-    (readPublicMenuLink as jest.Mock).mockRejectedValue(new MenuLinkError("Link inacessível."));
+    (readPublicMenuLink as jest.Mock).mockRejectedValue(new MenuLinkError("link_unreachable"));
     expect((await POST(submitLink())).status).toBe(422);
     expect(diagnostics()).toHaveLength(1);
 });
@@ -817,7 +816,7 @@ it.each([
     ["cardápio sem endereço", undefined],
 ])("records the original input and any usable source URL even if link reading fails (%s)", async (input, sourceUrl) => {
     setExistingItems(0);
-    (readPublicMenuLink as jest.Mock).mockRejectedValue(new MenuLinkError("Link inacessível.", 400));
+    (readPublicMenuLink as jest.Mock).mockRejectedValue(new MenuLinkError("invalid_link_url"));
 
     expect((await POST(submitLink(input))).status).toBe(400);
     expect(diagnostics()).toHaveLength(1);
@@ -991,7 +990,7 @@ describe("interrupted scan retry drafts", () => {
         expect(query).toHaveBeenCalledWith(expect.stringContaining("object.owner_id = $3"),
             [[retryUploadPath], "full-menu-images-ai", retryUploadOwner]);
         expect(transactionQuery).toHaveBeenCalledWith(expect.stringContaining("interruption_reason IN ('modal', 'page')"),
-            [trackedRestaurant, trackedAttempt, expect.stringMatching(/^[0-9a-f]{64}$/), "15 minutes"]);
+            [trackedRestaurant, trackedAttempt, expect.stringMatching(/^[0-9a-f]{64}$/), "15 minutes", reusableMenuLinkErrors]);
         expect(diagnostics()[1][1].slice(2, 7)).toEqual(["success", null, null, null, null]);
         expect(diagnostics()[1][1].slice(14)).toEqual([null, null, retryOriginalAttempt, null]);
     });
@@ -1009,8 +1008,42 @@ describe("interrupted scan retry drafts", () => {
         expect(global.fetch).not.toHaveBeenCalled();
         expect(mockOpenAiCreate).not.toHaveBeenCalled();
         expect(transactionQuery).toHaveBeenCalledWith(expect.stringContaining("source.viewed_at IS NULL"),
-            [trackedRestaurant, trackedAttempt, expect.stringMatching(/^[0-9a-f]{64}$/), "15 minutes"]);
+            [trackedRestaurant, trackedAttempt, expect.stringMatching(/^[0-9a-f]{64}$/), "15 minutes", reusableMenuLinkErrors]);
         expect(diagnostics()[1][1].slice(14)).toEqual([null, null, retryOriginalAttempt, null]);
+    });
+
+    it("returns the same explanation for a repeated link with no importable products", async () => {
+        const firstTransaction = mockDraftQueries();
+        (readPublicMenuLink as jest.Mock).mockRejectedValue(new MenuLinkError("link_anota_no_products"));
+
+        const original = await POST(trackedLink(retryOriginalAttempt));
+        expect(original.status).toBe(422);
+        expect(await original.json()).toEqual({
+            error: menuLinkErrors.link_anota_no_products.message,
+            errorCode: "link_anota_no_products",
+        });
+        expect(firstTransaction).toHaveBeenCalledWith(expect.stringContaining("source.error_code = ANY"),
+            [trackedRestaurant, retryOriginalAttempt, expect.stringMatching(/^[0-9a-f]{64}$/), "15 minutes", reusableMenuLinkErrors]);
+        expect(reusableMenuLinkErrors).not.toContain("link_timeout");
+        expect(reusableMenuLinkErrors).not.toContain("link_unreachable");
+
+        const transactionQuery = mockDraftQueries();
+        transactionQuery.mockImplementation(async sql => sql.includes("SELECT source.retry_result AS result")
+            ? { rows: [{
+                attempt_id: retryOriginalAttempt, result: null, outcome: "failed",
+                error_code: "link_anota_no_products", analysis_finished_at: new Date(),
+            }] }
+            : { rows: [], rowCount: 1 });
+
+        const reused = await POST(trackedLink());
+        expect(reused.status).toBe(422);
+        expect(await reused.json()).toEqual({
+            error: menuLinkErrors.link_anota_no_products.message,
+            errorCode: "link_anota_no_products",
+        });
+        expect(readPublicMenuLink).toHaveBeenCalledTimes(1);
+        expect(mockOpenAiCreate).not.toHaveBeenCalled();
+        expect(diagnostics().at(-1)?.[1][16]).toBe(retryOriginalAttempt);
     });
 
     it.each([true, false])("stages only successful fresh results (products: %s)", async foundProducts => {

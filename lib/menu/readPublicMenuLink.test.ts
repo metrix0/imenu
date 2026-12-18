@@ -152,7 +152,7 @@ describe("shortened menu URLs", () => {
     it("rejects empty reader output rather than returning a successful empty scan", async () => {
         mockLinkResponses([{ status: 403 }, { status: 200, body: "Markdown Content:\nLoja fechada\nPedido mín. R$10,00" }]);
         mockShortLinkBrowser(shortUrl);
-        await expect(readPublicMenuLink(shortUrl)).rejects.toThrow("não retornou produtos");
+        await expect(readPublicMenuLink(shortUrl)).rejects.toMatchObject({ code: "link_anota_no_products", status: 422 });
     });
 
     it("tries the browser first and falls back to the reader for a blocked public menu", async () => {
@@ -188,7 +188,7 @@ describe("shortened menu URLs", () => {
     it("rejects a blocked shortlink when the browser cannot leave the shortener", async () => {
         mockLinkResponses([{ status: 403 }]);
         mockShortLinkBrowser("https://bit.ly/generic-menu");
-        await expect(readPublicMenuLink("https://bit.ly/generic-menu")).rejects.toThrow("encurtador bloqueou");
+        await expect(readPublicMenuLink("https://bit.ly/generic-menu")).rejects.toMatchObject({ code: "link_shortener_failed", status: 422 });
     });
 
     it("rejects browser-resolved destinations pointing to private addresses", async () => {

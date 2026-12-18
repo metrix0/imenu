@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { openAiAlertFetch } from "@/lib/services/openAiAlerts";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { readPublicMenuLink, MenuLinkError, type MenuPhoto, type MenuPage, type MenuClickCandidate } from "@/lib/menu/readPublicMenuLink";
+import { getMenuLinkError } from "@/lib/menu/menuLinkErrors";
 import { query } from "@/lib/database/sql";
 import { importMenuPhotos, importScannedProductPhoto, importScannedMenuPhotos, type MenuPhotoBox } from "@/lib/menu/importMenuPhotos";
 import { menuPhotoPdfParts } from "@/lib/menu/menuPhotoPdf";
@@ -1306,15 +1307,17 @@ async function saveScannedRestaurantName(restaurantId: string, name?: string) {
     ).catch(() => console.warn("[SCAN_MENU] Não foi possível preencher o nome do restaurante."));
 }
 
+function menuLinkErrorResponse(code: string) {
+    const error = getMenuLinkError(code);
+    return error ? NextResponse.json({ error: error.message, errorCode: code }, { status: error.status }) : undefined;
+}
+
 function emptyMenuScanResponse(isLinkImport: boolean) {
+    if (isLinkImport) return menuLinkErrorResponse("no_products")!;
     return NextResponse.json(
         {
-            error: isLinkImport
-                ? "Não encontramos produtos legíveis nesse link. Tente fotos ou PDF do cardápio."
-                : "Nenhum produto foi identificado.",
-            details: isLinkImport
-                ? "A página pode carregar os produtos de forma restrita ou não apresentar os valores."
-                : "Tente enviar imagens mais nítidas ou dividir o PDF em menos páginas.",
+            error: "Nenhum produto foi identificado.",
+            details: "Tente enviar imagens mais nítidas ou dividir o PDF em menos páginas.",
         },
         { status: 422 }
     );
@@ -1392,10 +1395,7 @@ export async function POST(req: Request) {
             isLinkImport = true;
             if (typeof menuUrl !== "string" || (Array.isArray(urls) && urls.length > 0)) {
                 diagnostic.errorCode = "invalid_link_input";
-                return NextResponse.json(
-                    { error: "Informe apenas um link de cardápio válido." },
-                    { status: 400 }
-                );
+                return menuLinkErrorResponse("invalid_link_input")!;
             }
             if (attemptId) retryFingerprint = menuScanLinkFingerprint(menuUrl, existingMenuContext, extractRestaurantName);
         } else if (
@@ -1453,6 +1453,10 @@ export async function POST(req: Request) {
                     return emptyMenuScanResponse(isLinkImport);
                 }
                 if (diagnostic) diagnostic.errorCode = finished?.error_code ?? "scan_result_unavailable";
+                if (isLinkImport && finished?.error_code) {
+                    const response = menuLinkErrorResponse(finished.error_code);
+                    if (response) return response;
+                }
                 return NextResponse.json(
                     { error: "Não foi possível recuperar a análise anterior. Tente novamente." },
                     { status: finished?.outcome === "failed" ? 500 : 503 },
@@ -1573,14 +1577,17 @@ export async function POST(req: Request) {
         return NextResponse.json(result);
     } catch (error: unknown) {
         if (diagnostic && !diagnostic.errorCode) {
-            diagnostic.errorCode = error instanceof MenuLinkError ? `link_http_${error.status}` : "scan_failed";
+            diagnostic.errorCode = error instanceof MenuLinkError ? error.code : "scan_failed";
         }
         const message =
             error instanceof Error ? error.message : "Erro desconhecido";
 
         console.error("[SCAN_MENU] Failed:", message);
 
-        if (error instanceof MenuLinkError || error instanceof RestaurantOwnerAuthError) {
+        if (error instanceof MenuLinkError) {
+            return menuLinkErrorResponse(error.code)!;
+        }
+        if (error instanceof RestaurantOwnerAuthError) {
             return NextResponse.json({ error: message }, { status: error.status });
         }
 
@@ -1611,7 +1618,7 @@ export async function POST(req: Request) {
                     : isAuthError
                       ? "A chave da API de IA não foi aceita. Entre em contato conosco por Whatsapp!"
                       : isLinkImport
-                        ? "Não foi possível importar esse link. Tente fotos ou PDF do cardápio."
+                        ? "A análise desse link não foi concluída. Tente novamente ou envie fotos ou PDF do cardápio."
                         : "Não foi possível analisar o cardápio. Entre em contato conosco por Whatsapp!",
                 details: message,
             },
