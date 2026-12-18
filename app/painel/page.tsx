@@ -42,6 +42,32 @@ const ORDER_FILTERS = [
 ] as const;
 type OrderFilter = typeof ORDER_FILTERS[number]["value"];
 
+function AnimatedOrderCount({ count }: { count: number | null }) {
+    const [displayedCount, setDisplayedCount] = useState(count ?? 0);
+    const previousCount = useRef(count);
+
+    useEffect(() => {
+        const previous = previousCount.current;
+        previousCount.current = count;
+        if (count === null || previous !== null || count === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            setDisplayedCount(count ?? 0);
+            return;
+        }
+
+        const start = performance.now();
+        let frame: number;
+        const animate = (now: number) => {
+            const progress = Math.min(1, (now - start) / 300);
+            setDisplayedCount(Math.round(count * progress));
+            if (progress < 1) frame = requestAnimationFrame(animate);
+        };
+        frame = requestAnimationFrame(animate);
+        return () => cancelAnimationFrame(frame);
+    }, [count]);
+
+    return <span>{count === null ? 0 : displayedCount}</span>;
+}
+
 function matchesOrderFilter(order: OrderData, filter: OrderFilter) {
     if (filter === "new") return order.status === "paid" || order.status === "pending_physical_payment";
     return order.status === filter;
@@ -331,15 +357,14 @@ export default function PainelPedidosAtivosPage() {
                         unstyled
                         aria-label={label}
                         aria-pressed={selected}
-                        aria-busy={count === null && ordersLoadStatus === "pending"}
                         disabled={mobile && Boolean(search.trim())}
                         onClick={() => toggleOrderFilter(value)}
                         className={`group inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45 ${mobile ? "min-h-10" : "min-h-[26px]"}`}
                     >
-                        <Badge variant={badge} className={`relative h-[26px] ${mobile ? "!px-2 max-[400px]:px-1.5! max-[400px]:gap-0.5! max-[370px]:px-1! max-[350px]:[&&]:text-[11px]!" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:outline-2 after:outline-offset-2 ${selectionRing} after:transition-opacity after:duration-200 after:ease-out motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
+                        <Badge variant={badge} className={`relative h-[26px] ${mobile ? "!px-2 max-[350px]:[&&]:text-[11px]!" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:outline-2 after:outline-offset-2 ${selectionRing} after:transition-opacity after:duration-200 after:ease-out motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
                             <span>{name}</span>
                             <span aria-hidden="true" className="size-[3px] shrink-0 rounded-full bg-current" />
-                            <span className={`min-w-[4ch] shrink-0 text-center ${mobile ? "max-[350px]:text-[10px]" : ""}`}>{count ?? (ordersLoadStatus === "pending" ? "…" : "–")}</span>
+                            {ordersLoadStatus === "failed" ? <span>–</span> : <AnimatedOrderCount count={count} />}
                         </Badge>
                     </TextButton>
                 );
@@ -507,7 +532,7 @@ export default function PainelPedidosAtivosPage() {
                 </>}>
                 <FilterPanel disclosure={mobileFilters} className="@min-[1080px]/orders:hidden" contentClassName="space-y-2 pb-2">
                     <div className="@min-[700px]/orders:hidden">{searchField(true)}</div>
-                    <div role="group" aria-label="Situação dos pedidos" className="flex flex-wrap items-center gap-x-2.5 gap-y-0 px-1 max-[400px]:gap-x-1.5 max-[370px]:gap-x-1 max-[350px]:px-0">
+                    <div role="group" aria-label="Situação dos pedidos" className="flex flex-wrap items-center gap-x-2.5 gap-y-0 px-1 max-[350px]:gap-x-2">
                         {filterControls(true)}
                     </div>
                 </FilterPanel>
