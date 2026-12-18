@@ -22,3 +22,6 @@ out
 
 # Printer installers are served from GitHub Releases via stable iMenu redirects.
 /public/downloads/*.exe
+
+# TypeScript incremental build cache (created by local worktree tests).
+*.tsbuildinfo
