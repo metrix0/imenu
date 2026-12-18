@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { parseQualityAssuranceRange } from "@/lib/dev/qualityAssuranceRange";
 import { getUsdBrlRate } from "@/lib/ia-vendas/creditPricing";
+import { MODELS } from "@/lib/ia-vendas/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,8 +58,10 @@ function usageForLineItem(lineItem: string): string {
     // attribution of organization-wide OpenAI costs to individual features.
     const uses: Array<{ model: string; feature: string }> = [
         { model: process.env.IA_VENDAS_CHAT_MODEL?.trim() || "gpt-6-luna", feature: "Assistente IA — Chat; Vendas IA — Chat da análise" },
-        { model: process.env.IA_VENDAS_ANALYSIS_MODEL?.trim() || "gpt-6.1-terra", feature: "Vendas IA — Análise via API" },
-        { model: process.env.IA_VENDAS_IMAGE_MODEL?.trim() || "gpt-image-2.5-flare", feature: "Assistente IA — Gerar imagens" },
+        { model: MODELS.analysis, feature: "Vendas IA — Análise via API" },
+        { model: MODELS.image, feature: "Assistente IA — Gerar imagens" },
+        { model: "gpt-6.1-terra", feature: "Vendas IA — Análise via API" },
+        { model: "gpt-image-2.5-flare", feature: "Assistente IA — Gerar imagens" },
         { model: process.env.OPENAI_WHATSAPP_BOT_MODEL?.trim() || "gpt-6-luna", feature: "Robô WhatsApp IA — Chat" },
         { model: process.env.OPENAI_SUPPORT_MODEL?.trim() || "gpt-6-luna", feature: "Suporte Chatbot IA — Chat e visão de imagens" },
         { model: process.env.OPENAI_SUPPORT_FOLLOWUP_MODEL?.trim() || "gpt-6-luna", feature: "Suporte Chatbot IA — Acompanhamento" },

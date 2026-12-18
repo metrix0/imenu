@@ -2,6 +2,8 @@ import { GET, POST } from "@/app/api/ia-vendas/route";
 import { query } from "@/lib/database/sql";
 import { apply, reviewOperation } from "../actions";
 import { runChat } from "../chat";
+import { beginRun } from "../runs";
+import { after } from "next/server";
 import { IaPlusRequired } from "../access";
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
 jest.mock("../http", () => ({ ...jest.requireActual("../http"), authorize: jest.fn().mockResolvedValue("restaurant") }));
@@ -11,7 +13,9 @@ jest.mock("../actions", () => ({ apply: jest.fn(), execute: jest.fn(), reviewOpe
 jest.mock("../images", () => ({ applyImages: jest.fn(), publishImage: jest.fn() }));
 jest.mock("../data", () => ({ imageUrl: jest.fn() }));
 jest.mock("../chat", () => ({ runChat: jest.fn().mockResolvedValue(undefined) }));
-jest.mock("../analysis", () => ({ API_ANALYSIS_ENABLED: false, analysisConversation: jest.fn().mockResolvedValue("11111111-1111-4111-8111-111111111111") }));
+jest.mock("../runs", () => ({ ...jest.requireActual("../runs"), beginRun: jest.fn().mockResolvedValue(null), finishRun: jest.fn() }));
+jest.mock("next/server", () => ({ ...jest.requireActual("next/server"), after: jest.fn() }));
+jest.mock("../analysis", () => ({ analysisConversation: jest.fn().mockResolvedValue("11111111-1111-4111-8111-111111111111") }));
 const conversation = "11111111-1111-4111-8111-111111111111";
 const first = "22222222-2222-4222-8222-222222222222";
 const second = "33333333-3333-4333-8333-333333333333";
@@ -60,21 +64,35 @@ test("Plus returns the complete report and proposals", async () => {
   expect(data.actions).toHaveLength(2);
   expect(data.messages).toHaveLength(1);
 });
-test("free account cannot start a disabled API analysis", async () => {
+test.each(["request_analysis", "start_analysis"])("free account cannot start a paid API analysis (%s)", async command => {
   const response = await POST(new Request("https://example.test/api/ia-vendas", {
     method: "POST",
-    body: JSON.stringify({ command: "start_analysis" }),
+    body: JSON.stringify({ command }),
   }));
-  expect(response.status).toBe(410);
+  expect(response.status).toBe(402);
   expect(runChat).not.toHaveBeenCalled();
 });
-test("Plus also cannot start a disabled API analysis", async () => {
+test.each(["request_analysis", "start_analysis"])("Plus starts an immediate API analysis (%s)", async command => {
   plus = true;
   const response = await POST(new Request("https://example.test/api/ia-vendas", {
     method: "POST",
-    body: JSON.stringify({ command: "start_analysis" }),
+    body: JSON.stringify({ command }),
   }));
-  expect(response.status).toBe(410);
+  expect(response.status).toBe(202);
+  expect(await response.json()).toMatchObject({ requested: true, status: "running" });
+  expect(beginRun).toHaveBeenCalledWith("restaurant", conversation, expect.any(String), "analysis", { owner_requested: true });
+  expect(runChat).not.toHaveBeenCalled();
+  await (after as jest.Mock).mock.calls[0][0]();
+  expect(runChat).toHaveBeenCalledWith(expect.objectContaining({ deep: true, immediate: true, reservedRun: true, restaurant: "restaurant" }));
+});
+test("owner requests return the actual existing run ID when one is in progress", async () => {
+  plus = true;
+  (beginRun as jest.Mock).mockResolvedValueOnce({ status: "running", id: first });
+  const response = await POST(new Request("https://example.test/api/ia-vendas", {
+    method: "POST", body: JSON.stringify({ command: "request_analysis" }),
+  }));
+  expect(await response.json()).toMatchObject({ status: "running", run_id: first });
+  expect(after).not.toHaveBeenCalled();
   expect(runChat).not.toHaveBeenCalled();
 });
 test.each(["apply", "undo", "reject"])("direct %s requests cannot bypass the analysis paywall", async command => {

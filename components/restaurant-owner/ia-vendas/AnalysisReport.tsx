@@ -10,7 +10,7 @@ import Loader from "@/components/ui/Loader";
 import Dropdown from "@/components/ui/Dropdown";
 import SalesMarkdown from "./SalesMarkdown";
 import { ActionCard, DataCard, SalesDisclosure } from "./SalesWidgets";
-import type { Action, Data } from "@/lib/ia-vendas/types";
+import { ANALYSIS_REQUEST_COOLDOWN_DAYS, type Action, type Data } from "@/lib/ia-vendas/types";
 import styles from "./AnalysisReport.module.css";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
@@ -18,7 +18,7 @@ const levels: Record<string, string> = { high: "alto", medium: "médio", low: "b
 const confidenceLevels: Record<string, string> = { high: "alta", medium: "média", low: "baixa" };
 // Historical before/after results are intentionally hidden for now; keep the implementation for future use.
 const SHOW_MEASUREMENT_HISTORY = false;
-const REQUEST_COOLDOWN_MS = 7 * 86400000;
+const REQUEST_COOLDOWN_MS = ANALYSIS_REQUEST_COOLDOWN_DAYS * 86400000;
 const analysisDate = (value: string) => new Date(value).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 function analysisLabel(analysis: Data) {
   const date = analysis.finished_at || analysis.created_at || analysis.result?.report?.generated_at;
@@ -151,7 +151,7 @@ export default function AnalysisReport({
                   <p><strong>{IA_PLUS_PRICE_LABEL}</strong><span>/mês</span></p>
                   <Button type="button" onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Começar análise agora</Button>
                   <small>Cartão ou Pix · cancele quando quiser</small>
-                  <p className={styles.upgradeTiming}>A análise profunda pode levar até 1 hora para ser concluída.</p>
+                  <p className={styles.upgradeTiming}>A análise profunda pode levar alguns minutos para ser concluída.</p>
                 </div>
               </div>
             </div>
@@ -181,18 +181,18 @@ export default function AnalysisReport({
           <section className={styles.noAnalysisState}>
             <div className={styles.stateIcon}><PanelIcon icon={Rocket} iconSize={24} aria-hidden="true" /></div>
             <div className={styles.noAnalysisIntro}>
-              <h2>Seu restaurante não tem pedidos suficientes.</h2>
-              <p>Com 10 pedidos concluídos, o Vendas IA inicia sua análise automaticamente para identificar as melhores oportunidades de aumentar suas vendas.</p>
+              <h2>Analise seu restaurante</h2>
+              <p>O Vendas IA usa os dados disponíveis do seu cardápio e dos seus pedidos para identificar oportunidades de aumentar suas vendas.</p>
             </div>
             {analysisSteps}
-            <p>Não quer esperar? Você já pode solicitar uma análise do seu cardápio agora.</p>
+            <p>Solicite sua análise agora. O relatório pode levar alguns minutos para ficar pronto.</p>
             <Button disabled={disabled} onClick={onRequest}>Solicitar análise</Button>
           </section>
         ) : (
           <section className={styles.noAnalysisState} role="status" aria-live="polite" aria-busy={pendingAnalysis}>
             <div className={styles.preparingIcon}><Loader /></div>
             <h2>Preparando sua análise</h2>
-            <p>A IA está analisando seus pedidos, cardápio e oportunidades de venda. A análise profunda pode levar até 1 hora para ser concluída {requestedAt ? "após a solicitação" : "após ativar o plano"}. Seu relatório aparecerá aqui assim que estiver pronto.</p>
+            <p>A IA está analisando seus pedidos, cardápio e oportunidades de venda. O relatório pode levar alguns minutos e aparecerá aqui assim que estiver pronto.</p>
           </section>
         )}
       </div>
@@ -313,7 +313,7 @@ export default function AnalysisReport({
         }}
         title="Solicitar nova análise?"
         icon={RefreshCw}
-        description="Já realizamos análises automaticamente a cada 28 dias para reunir mais dados de pedidos e gerar recomendações mais precisas. Uma nova análise pode levar algumas horas para ser concluída."
+        description="O Vendas IA vai analisar os dados disponíveis agora. O novo relatório pode levar alguns minutos para ficar pronto."
         confirmLabel="Solicitar análise"
         confirmDisabled={disabled || locked || !requestable || coolingDown || pendingAnalysis}
         variant="primary"

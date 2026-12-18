@@ -20,11 +20,14 @@ beforeEach(() => {
   (query as jest.Mock).mockResolvedValue({ rows: [{ id }], rowCount: 1 });
 });
 const request = (secret = "internal-test", body: any = { restaurant_id: id, run_id: id }) => new Request("https://example.test/api/ia-vendas/analysis", { method: "POST", headers: { Authorization: `Bearer ${secret}` }, body: JSON.stringify(body) });
-test("both internal analysis routes reject paid model calls", async () => {
-  expect((await queue(request())).status).toBe(410);
-  expect((await immediate(request())).status).toBe(410);
-  expect(query).not.toHaveBeenCalled();
-  expect(runChat).not.toHaveBeenCalled();
+test("both protected analysis routes use immediate inference", async () => {
+  for (const handler of [queue, immediate]) {
+    const response = await handler(request());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ mode: "immediate", status: "completed", run_id: id });
+  }
+  expect(runChat).toHaveBeenCalledTimes(2);
+  expect(runChat).toHaveBeenCalledWith(expect.objectContaining({ deep: true, immediate: true, run: id }));
 });
 test("both routes require a server secret before reading data or invoking models", async () => {
   expect((await queue(request("bad"))).status).toBe(401);
@@ -36,8 +39,8 @@ test("missing configuration cannot authorize Bearer undefined", () => {
   delete process.env.CRON_SECRET; delete process.env.IA_VENDAS_ANALYSIS_SECRET;
   expect(() => authorizeAnalysis(request("undefined"))).toThrow("Não autorizado");
 });
-test("disabled analysis refuses requests before reading payloads", async () => {
-  expect((await queue(request("internal-test", { restaurant_id: "bad" }))).status).toBe(410);
+test("analysis refuses an invalid restaurant ID before reading data", async () => {
+  expect((await queue(request("internal-test", { restaurant_id: "bad" }))).status).toBe(400);
   expect(query).not.toHaveBeenCalled();
   expect(runChat).not.toHaveBeenCalled();
 });

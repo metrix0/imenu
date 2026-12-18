@@ -209,19 +209,18 @@ export async function previewImage(
       model: MODELS.image,
       prompt,
       n: 1,
-      quality: "low" as const,
+      quality: "high" as const,
       // GPT Image supports custom dimensions; 816px is the smallest valid
       // square that still exceeds the final 800/640px product/logo sizes.
       size: generationSize as never,
     };
   let saved: Awaited<ReturnType<typeof saveFile>>;
   try {
-    const ai = new OpenAI({ apiKey: openAiFeatureKey("images"), maxRetries: 0, timeout: 90000, fetch: openAiAlertFetch("Vendas IA (imagens)") });
+    const ai = new OpenAI({ apiKey: openAiFeatureKey("images"), maxRetries: 0, timeout: 120000, fetch: openAiAlertFetch("Vendas IA (imagens)") });
     const result = reference
     ? await ai.images.edit({
         ...args,
-        // GPT Image 2.5 Flare rejects input_fidelity with HTTP 400.
-        ...(/^gpt-image-2\.(?:5-sunburst|6-(?:flare|sunburst))(?:-|$)/.test(MODELS.image) ? { input_fidelity: "high" as const } : {}),
+        // GPT Image 2 and later handle reference fidelity automatically.
         image: await toFile(
           await sharp(reference, { limitInputPixels: 40_000_000 })
             .rotate()

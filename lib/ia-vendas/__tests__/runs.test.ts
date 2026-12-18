@@ -31,6 +31,28 @@ test("manual analysis is allowed immediately after completed analyses", async ()
   ).resolves.toBeNull();
   expect(c.query.mock.calls.some(([sql]) => sql.includes("INSERT INTO"))).toBe(true);
 });
+test("owner analysis reuses a recent completed or running analysis within the restaurant lock", async () => {
+  const { hasIMenuPlusAccess } = require("@/lib/addons/access");
+  (hasIMenuPlusAccess as jest.Mock).mockResolvedValueOnce(true);
+  c.query.mockImplementation(async (sql: string) => ({
+    rows: sql.includes("coalesce(finished_at,created_at)>now()") ? [{ id: "existing", status: "completed" }] : [],
+    rowCount: 0,
+  }));
+  await expect(beginRun("restaurant", "conversation", "new", "analysis", { owner_requested: true }))
+    .resolves.toEqual({ id: "existing", status: "completed" });
+  expect(c.query.mock.calls[0][0]).toContain("pg_advisory_xact_lock");
+  expect(c.query.mock.calls.some(([sql]) => sql.includes("INSERT INTO public.ia_vendas_runs"))).toBe(false);
+});
+test("a fresh owner analysis checks Plus and persists its request with the run", async () => {
+  const { hasIMenuPlusAccess } = require("@/lib/addons/access");
+  (hasIMenuPlusAccess as jest.Mock).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  await expect(beginRun("restaurant", "conversation", "run", "analysis", { owner_requested: true }))
+    .rejects.toMatchObject({ status: 402 });
+  await expect(beginRun("restaurant", "conversation", "run", "analysis", { owner_requested: true }))
+    .resolves.toBeNull();
+  expect(c.query.mock.calls.some(([sql]) => sql.includes("INSERT INTO public.ia_vendas_runs"))).toBe(true);
+  expect(c.query.mock.calls.some(([sql]) => sql.includes("Solicitar análise"))).toBe(true);
+});
 test("duplicate completed run is idempotent", async () => {
   c.query.mockImplementation(async (sql: string) => ({
     rows: sql.includes("SELECT id,status,result")

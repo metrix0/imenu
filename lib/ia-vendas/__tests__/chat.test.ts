@@ -778,8 +778,11 @@ test.each([true, false])("every leading product is required through immediate an
   const request = immediate ? create.mock.calls[0][0] : (batchResponse as jest.Mock).mock.calls[0][3];
   expect(request.text.format.schema.required).toContain("product_reviews");
   expect(request.text.format.schema.properties.product_reviews.items.properties.item_id.enum).toEqual(["first", "second"]);
-  expect(request.input[0].content).toContain(namedContext().items.rows[0].description);
-  expect(request.input[0].content).toContain('"candidate_cents":2499');
+  expect(request.input[1].content).toContain(namedContext().items.rows[0].description);
+  expect(request.input[1].content).toContain('"candidate_cents":2499');
+  expect(request.input[0].content).not.toContain(namedContext().items.rows[0].description);
+  expect(request.model).toBe("gpt-6.2-sol");
+  expect(request.tools.map((definition: any) => definition.name)).not.toContain("image_example");
   if (!immediate) {
     let checkpoint = structuredClone((batchResponse as jest.Mock).mock.calls.at(-1)[4]);
     expect(checkpoint.ctx.product_review.targets.map((t: any) => t.item_id)).toEqual(["first", "second"]);
@@ -844,12 +847,12 @@ test("deep analyst requires research before final synthesis and persists only th
   const research = create.mock.calls[0][0],
     secondResearch = create.mock.calls[1][0],
     synthesis = create.mock.calls[2][0];
-  expect(research.input[0].content).toContain("item-0");
-  expect(research.input[0].content).not.toContain("item-96");
-  expect(research.input[0].content).toContain('"loaded":97');
-  expect(research.input[0].content).toContain("measured-action");
-  expect(research.input[0].content).toContain("previous structured");
-  expect(research.input[0].content).not.toContain("OLD TRANSCRIPT");
+  expect(research.input[1].content).toContain("item-0");
+  expect(research.input[1].content).not.toContain("item-96");
+  expect(research.input[1].content).toContain('"loaded":97');
+  expect(research.input[1].content).toContain("measured-action");
+  expect(research.input[1].content).toContain("previous structured");
+  expect(research.input[1].content).not.toContain("OLD TRANSCRIPT");
   expect(research.text.format.strict).toBe(true);
   expect(research.tool_choice).toBe("required");
   expect(secondResearch.tool_choice).toBe("required");
@@ -872,6 +875,23 @@ test("deep analyst requires research before final synthesis and persists only th
       expect.objectContaining({ round: 3, input_tokens: 22000, final_synthesis: true }),
     ]),
   );
+});
+test("a reserved on-demand analysis runs Sol without creating a second run", async () => {
+  (query as jest.Mock).mockResolvedValueOnce({ rows: [{ "?column?": 1 }], rowCount: 1 });
+  const verification = (call_id: string) => ({
+    status: "completed", output: [{ type: "function_call", name: "measure_actions", arguments: "{}", call_id }],
+    usage: { input_tokens: 1000, output_tokens: 100 },
+  });
+  create.mockResolvedValueOnce(verification("one")).mockResolvedValueOnce(verification("two"))
+    .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(result()), usage: { input_tokens: 1000, output_tokens: 100 } });
+  await runChat({ ...args, immediate: true, reservedRun: true });
+  expect(beginRun).not.toHaveBeenCalled();
+  expect(batchResponse).not.toHaveBeenCalled();
+  expect(create).toHaveBeenCalledTimes(3);
+  expect(create.mock.calls[0][0]).toMatchObject({ model: "gpt-6.2-sol", store: false });
+  expect(finishRun).toHaveBeenCalledWith("owner", "run", expect.objectContaining({
+    report: expect.objectContaining({ status: "complete" }),
+  }), undefined, expect.anything());
 });
 test("a first-round report without tool verification fails instead of being published", async () => {
   create.mockResolvedValueOnce({
@@ -1098,7 +1118,7 @@ test.each([true, false])("deep photo inputs reach the model and survive Batch re
       message.content.some((part: any) => part.type === "input_image" && part.image_url === photo.image_url),
     ),
   ).toBe(true);
-  expect(request.input[0].content).toContain('"image_review"');
+  expect(request.input[1].content).toContain('"image_review"');
   if (!immediate) {
     const firstCheckpoint = structuredClone((batchResponse as jest.Mock).mock.calls[0][4]);
     (batchResponse as jest.Mock)

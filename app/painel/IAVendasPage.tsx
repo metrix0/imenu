@@ -1111,7 +1111,9 @@ export default function SalesPage() {
                     onRequest={() => {
                       if (requestingAnalysis) return;
                       setRequestingAnalysis(true);
-                      void sales.command("request_analysis").finally(() => setRequestingAnalysis(false));
+                      void sales.command("request_analysis").then((result) => {
+                        if (result?.requested) setSelectedReportId("");
+                      }).finally(() => setRequestingAnalysis(false));
                     }}
                     activeOpportunityId={opportunity?.id}
                     onHistory={() => setModal("history")}

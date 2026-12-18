@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     const b = await request.json(),
       restaurant = await authorize(request, b.restaurant_id);
     if (b.deep === true)
-      throw new SalesError("As análises são geradas manualmente.", 403);
+      throw new SalesError("Solicite sua análise na aba Vendas IA.", 403);
     if (
       !isUuid(b.conversation_id) ||
       !isUuid(b.run_id) ||
