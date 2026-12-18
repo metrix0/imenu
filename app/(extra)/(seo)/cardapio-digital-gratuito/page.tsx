@@ -93,25 +93,35 @@ export default function Page() {
                                 Abrir cardápio de exemplo
                             </Link>
                         </div>
-                        <svg
-                            aria-hidden="true"
-                            viewBox="0 0 280 80"
-                            fill="none"
-                            className="pointer-events-none absolute -right-5 top-full -mt-3 hidden h-auto w-[58%] text-[#d93d00] md:block lg:-right-12"
-                        >
-                            <path
-                                d="M8 36C57 75 155 76 214 45C236 33 256 20 272 8M247 10Q259 11 272 8Q265 23 255 32"
-                                stroke="currentColor"
-                                strokeWidth="5"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            />
-                        </svg>
+                        <div className="mt-5 flex items-center justify-center gap-1.5 text-[#c43700] md:pointer-events-none md:absolute md:-right-5 md:top-full md:mt-2 md:block md:w-[58%] lg:-right-12 lg:-mt-3">
+                            <p
+                                id="free-menu-demo-hint"
+                                className="text-sm font-semibold whitespace-nowrap md:absolute md:left-[44%] md:top-[32%] md:-translate-x-1/2 md:-translate-y-1/2 lg:top-[44%] lg:text-base"
+                            >
+                                Pode clicar e testar!
+                            </p>
+                            <ChevronDown aria-hidden="true" size={16} className="md:hidden" />
+                            <svg
+                                aria-hidden="true"
+                                viewBox="0 0 280 80"
+                                fill="none"
+                                className="hidden h-auto w-full text-[#d93d00] md:block"
+                            >
+                                <path
+                                    d="M8 36C57 75 155 76 214 45C236 33 256 20 272 8M247 10Q259 11 272 8Q265 23 255 32"
+                                    stroke="currentColor"
+                                    strokeWidth="5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                            </svg>
+                        </div>
                     </div>
                     <iframe
                         id="free-menu-demo"
                         src={exampleMenu}
                         title="Cardápio da Pizzaria La Grucia"
+                        aria-describedby="free-menu-demo-hint"
                         className="block mx-auto h-[30rem] w-full min-w-0 max-w-[28rem] md:mx-0 rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
                     />
                     <Script id="free-menu-demo-scrollbar" strategy="afterInteractive">{`
