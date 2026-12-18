@@ -1343,8 +1343,9 @@ function ScanModal({
                                                             )}
                                                         </div>
                                                         <div className="col-start-2 row-start-1 min-w-0 sm:contents">
-                                                            <div className={`mb-1 justify-end sm:col-start-3 sm:row-start-1 sm:mb-0 sm:flex sm:min-h-6 sm:items-start ${duplicate ? "flex" : "hidden"}`}>
+                                                            <div className={`mb-1 flex-wrap justify-end gap-1 sm:col-start-3 sm:row-start-1 sm:mb-0 sm:flex sm:min-h-6 sm:items-start ${duplicate || item.is_pizza_flavor ? "flex" : "hidden"}`}>
                                                                 {duplicate && <Badge variant="warning">Produto duplicado</Badge>}
+                                                                {item.is_pizza_flavor && <Badge variant="neutral">Sabor de pizza</Badge>}
                                                             </div>
                                                             <div className="min-w-0 space-y-1 sm:col-start-2 sm:row-start-1 sm:row-span-2">
                                                                 <ReviewTextField
@@ -1372,9 +1373,8 @@ function ScanModal({
                                                                     onToggle={() => setEditingField(editingDescription ? null : { index, field: "description" })}
                                                                     onChange={description => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], description } }))}
                                                                 />
-                                                                {item.is_pizza_flavor && (
+                                                                {item.is_pizza_flavor && (!!item.pizza_sizes?.length || !!item.pizza_crusts?.length) && (
                                                                     <div className={`flex flex-wrap items-center gap-1 ${ignored ? "opacity-60" : ""}`}>
-                                                                        <Badge variant="neutral">Sabor de pizza</Badge>
                                                                         {!!item.pizza_sizes?.length && (
                                                                             <Badge variant="neutral" className="max-w-full !leading-tight [overflow-wrap:anywhere]">
                                                                                 Tamanhos: {item.pizza_sizes.map(size => size.name).join(", ")}
@@ -1415,7 +1415,7 @@ function ScanModal({
                                                                 </div>
                                                             </div>
                                                         </div>
-                                                        <div className="col-span-2 row-start-2 flex items-center justify-end sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:row-span-2 sm:self-center">
+                                                        <div className={`col-span-2 row-start-2 flex items-center justify-end sm:col-span-1 sm:col-start-3 sm:self-center ${duplicate && item.is_pizza_flavor ? "" : "sm:row-start-1 sm:row-span-2"}`}>
                                                             <TextButton
                                                                 className="min-h-8 shrink-0 whitespace-nowrap text-sm panel-type-sm"
                                                                 disabled={isSaving}
