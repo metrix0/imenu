@@ -361,7 +361,7 @@ export default function MenuItemRow({
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => setStockInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            className={`bg-transparent p-0 text-right outline-none ring-0 focus:outline-none focus:ring-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${className}`}
+            className={`bg-transparent p-0 text-right font-medium outline-none ring-0 focus:outline-none focus:ring-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${className}`}
             disabled={isLoading}
         />
     );
@@ -386,16 +386,12 @@ export default function MenuItemRow({
 
         return (
             <div className="hidden w-20 shrink-0 items-center justify-end md:flex">
-                {isEditing ? (
-                    <div className={`${editFieldClassName} w-full gap-1 tabular-nums`}>
-                        {renderStockInput("min-w-0 flex-1")}
-                        <span className="shrink-0">un.</span>
-                    </div>
-                ) : (
-                    <span className="panel-menu-stock-value w-full whitespace-nowrap px-2 text-right text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary tabular-nums">
-                        {quantity} un.
-                    </span>
-                )}
+                <div className={`${isEditing ? editFieldClassName : "panel-menu-stock-value flex h-10 shrink-0 items-center border border-transparent px-2"} w-full gap-1 whitespace-nowrap text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary tabular-nums`}>
+                    {isEditing ? renderStockInput("min-w-0 flex-1") : (
+                        <span className="min-w-0 flex-1 text-right">{quantity}</span>
+                    )}
+                    <span className="shrink-0">un.</span>
+                </div>
             </div>
         );
     };
@@ -616,15 +612,14 @@ export default function MenuItemRow({
                         {renderImageArea()}
 
                         <div className="flex min-w-0 flex-1 flex-col 2xl:text-lg">
-                            <div className={`flex min-w-0 items-center gap-2 ${isOutOfStock ? "max-md:flex-wrap max-md:gap-y-1" : ""}`}>
-                                <span className="max-w-full truncate font-medium text-gray-900 panel-text-primary">
+                            <div className="flex min-w-0 items-center gap-2">
+                                <span className="min-w-0 max-w-full truncate font-medium text-gray-900 panel-text-primary">
                                     {name}
                                 </span>
-                                {!isAvailable && (
-                                    <Badge variant="danger">Pausado</Badge>
-                                )}
-                                {isOutOfStock && (
+                                {isOutOfStock ? (
                                     <Badge variant="danger">Sem estoque</Badge>
+                                ) : !isAvailable && (
+                                    <Badge variant="danger">Pausado</Badge>
                                 )}
                             </div>
 
