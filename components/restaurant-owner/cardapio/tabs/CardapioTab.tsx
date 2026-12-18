@@ -727,9 +727,9 @@ export default function CardapioTab({
                         size="field"
                         onClick={onNewCategory}
                         leftIcon={<PanelIcon icon={LucidePlus} aria-hidden="true" />}
-                        className="w-full min-w-0 whitespace-normal"
+                        className="w-full min-w-0 whitespace-nowrap px-1"
                     >
-                        Adicionar categoria
+                        Nova categoria
                     </Button>
                     <Button
                         variant="secondary"
@@ -739,7 +739,7 @@ export default function CardapioTab({
                         className="w-full min-w-0 whitespace-nowrap px-1"
                         aria-label="Organizar categorias"
                     >
-                        Organizar categ.
+                        Organizar
                     </Button>
                     {scanAction("col-span-2 w-full", "field")}
                 </div>
