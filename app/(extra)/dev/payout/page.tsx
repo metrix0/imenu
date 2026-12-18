@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import Button from "@/components/ui/Button";
+import Badge, { type BadgeVariant } from "@/components/ui/Badge";
 import styles from "@/components/dev/dashboard.module.css";
 import Card from "@/components/ui/Card";
 import Dropdown from "@/components/ui/Dropdown";
@@ -168,19 +169,19 @@ const STEP_LABELS: Record<string, string> = {
 };
 
 function StatusBadge({ status }: { status: string }) {
-    const className =
+    const variant: BadgeVariant =
         status === "completed"
-            ? "bg-green-50 text-green-700"
+            ? "success"
             : status === "running" || status === "processing"
-              ? "bg-blue-50 text-blue-700"
+              ? "info"
               : status === "blocked" || status === "failed" || status === "partial"
-                ? "bg-red-50 text-red-700"
-                : "bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary";
+                ? "danger"
+                : "neutral";
 
     return (
-        <span className={`inline-flex rounded-full px-2 py-1 text-xs panel-type-xs font-semibold panel-weight-medium ${className}`}>
+        <Badge variant={variant}>
             {STEP_LABELS[status] || status}
-        </span>
+        </Badge>
     );
 }
 
@@ -1416,13 +1417,9 @@ export default function DevPayoutPage() {
                                         </td>
                                         <td data-label="Status" className="whitespace-nowrap px-3 py-3.5">
                                             {item.status === "processing" ? (
-                                                <span className="rounded-full bg-amber-50 px-2 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-amber-700">
-                                                    Processando
-                                                </span>
+                                                <Badge variant="warning">Processando</Badge>
                                             ) : item.status === "paid" ? (
-                                                <span className="rounded-full bg-green-50 px-2 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-green-700">
-                                                    Pago
-                                                </span>
+                                                <Badge variant="success">Pago</Badge>
                                             ) : (
                                                 <span className="text-xs panel-type-xs font-semibold panel-weight-medium text-gray-500 panel-text-secondary">
                                                     {item.status}

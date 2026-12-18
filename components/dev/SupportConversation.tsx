@@ -1,7 +1,7 @@
 "use client";
 
 import { Send, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import Textarea from "@/components/ui/Textarea";
 import { useSupportPolling } from "@/lib/dev/useSupportPolling";
@@ -137,7 +137,7 @@ function scrollParent(element: HTMLDivElement | null) {
     return null;
 }
 
-export default function SupportConversation({url,fallback,scrollToBottomOnLoad=false,possibleHandoff,manualLabel="Resposta",onSent,onSendingChange}: Props) {
+function SupportConversation({url,fallback,scrollToBottomOnLoad=false,possibleHandoff,manualLabel="Resposta",onSent,onSendingChange}: Props) {
     const [messages,setMessages] = useState<Message[]>([]);
     const [conversation,setConversation] = useState<ConversationContext | null>(null);
     const [loading,setLoading] = useState(true);
@@ -154,7 +154,7 @@ export default function SupportConversation({url,fallback,scrollToBottomOnLoad=f
             shouldScroll.current = scrollToBottomOnLoad && (!hasLoaded.current || !!parent && parent.scrollHeight - parent.scrollTop - parent.clientHeight < 80);
             hasLoaded.current = true;
             setMessages(current => JSON.stringify(current) === JSON.stringify(result.messages) ? current : result.messages);
-            setConversation(result.conversation);
+            setConversation(current => current?.id === result.conversation?.id && current?.mode === result.conversation?.mode ? current : result.conversation);
             setError("");
         } catch (caught) {
             if (!signal.aborted) setError(caught instanceof Error ? caught.message : "Não foi possível carregar a conversa.");
@@ -196,3 +196,5 @@ export default function SupportConversation({url,fallback,scrollToBottomOnLoad=f
             onSent={() => { setRevision(value => value + 1); onSent?.(); }} />}
     </div>;
 }
+
+export default memo(SupportConversation);

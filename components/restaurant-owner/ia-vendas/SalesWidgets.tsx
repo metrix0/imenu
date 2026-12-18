@@ -6,6 +6,7 @@ import { ArrowUpRight, Lock, TrendingUp } from "lucide-react";
 import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import styles from "./AnalysisReport.module.css";
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import Tooltip from "@/components/ui/Tooltip";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { operationReviewStatus, supportsIndividualReview, type Action, type Data, type Operation } from "@/lib/ia-vendas/types";
@@ -1273,11 +1274,7 @@ export function ActionCard({
     <article className={`my-4 rounded-[12px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-background)] p-3${imagePreview ? " min-[1920px]:px-6 min-[1920px]:py-5" : ""}`}>
       <div className={`mb-2 flex flex-wrap items-start justify-between gap-2${imagePreview ? " min-[1920px]:mb-3 min-[1920px]:gap-4" : ""}`}>
         <h3 className={`font-semibold panel-weight-medium text-gray-900 panel-text-primary${imagePreview ? " min-[1920px]:text-lg" : ""}`}>{action.title}</h3>
-        <span
-          className={`rounded-full px-2 py-1 text-[11px] ${imagePreview ? "min-[1920px]:px-3 min-[1920px]:text-xs" : ""} ${action.status === "applied" ? "bg-green-50 text-green-700" : "bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary"}`}
-        >
-          {actionState(action)}
-        </span>
+        <Badge variant={action.status === "applied" ? "success" : "neutral"}>{actionState(action)}</Badge>
       </div>
       <p className={`mb-2 text-sm panel-type-sm text-gray-600 panel-text-secondary${imagePreview ? " min-[1920px]:mb-4 min-[1920px]:text-base" : ""}`}>{action.reason}</p>
       <ActionPreview action={action} refs={refs} />
@@ -1402,14 +1399,14 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
           const benchmarkValue = Number(value),
             currentValue = Number(card.current?.[key]),
             hasCurrent = Number.isFinite(currentValue),
-            comparisonClass = !hasCurrent || currentValue === benchmarkValue
-              ? styles.comparisonBadgeNeutral
+            comparisonVariant = !hasCurrent || currentValue === benchmarkValue
+              ? "neutral"
               : currentValue > benchmarkValue
-                ? styles.comparisonBadgePositive
-                : styles.comparisonBadgeNegative;
+                ? "success"
+                : "danger";
           return <div key={key}>
             <dt>{{ beverage_rate: "Pedidos com bebida", combo_rate: "Pedidos com combo", units_per_order: "Itens por pedido", retention: "Recompra", ticket_cents: "Ticket médio" }[key] || key}</dt>
-            <dd><span>{formatMetric(key, benchmarkValue)}</span>{hasCurrent && <span className={`${styles.comparisonBadge} ${comparisonClass}`}>Você: {formatMetric(key, currentValue)}</span>}</dd>
+            <dd><span>{formatMetric(key, benchmarkValue)}</span>{hasCurrent && <Badge variant={comparisonVariant}>Você: {formatMetric(key, currentValue)}</Badge>}</dd>
           </div>;
         })}</dl>
         {!!card.public_menus?.length && <div className={styles.menuLinks}><span>Cardápios para referência</span><div className={styles.menuBadges}>{card.public_menus.map((menu: Data) => <a className={styles.menuBadge} key={menu.url} href={menu.url} target="_blank" rel="noreferrer">

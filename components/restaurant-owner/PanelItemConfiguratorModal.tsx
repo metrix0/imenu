@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import Input from "@/components/ui/Input";
 import Loader from "@/components/ui/Loader";
 import Textarea from "@/components/ui/Textarea";
@@ -748,9 +749,7 @@ export default function PanelItemConfiguratorModal({
                                                     </p>
                                                 </div>
                                                 {group.min_select > 0 && (
-                                                    <span className="rounded-full bg-white px-2 py-1 text-[11px] font-semibold panel-weight-medium text-gray-600 panel-text-secondary">
-                                                        OBRIGATÓRIO
-                                                    </span>
+                                                    <Badge variant="neutral" uppercase>Obrigatório</Badge>
                                                 )}
                                             </div>
 

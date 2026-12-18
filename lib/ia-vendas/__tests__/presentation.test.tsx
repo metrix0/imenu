@@ -124,7 +124,7 @@ test("free restaurant without analysis explains the analysis and iMenu Plus imme
   expect(html).toContain("Inteligência Artificial e melhorias em 1 clique");
   expect(html).toContain("PlusCombinationMarkLogo_Brand.png");
   expect(html).toContain("Começar análise agora");
-  expect(html).toContain("A análise profunda pode levar alguns minutos para ser concluída.");
+  expect(html).toContain("A análise profunda costuma levar de 1 a 5 minutos.");
   expect(html).toContain("49,99");
 });
 
@@ -144,7 +144,7 @@ test("eligible Plus keeps the preparing state, including manual requests", () =>
   expect(html).not.toContain("Solicitar análise");
   const requested = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} requestedAt="2026-11-28T12:00:00Z" />);
   expect(requested).toContain("Preparando sua análise");
-  expect(requested).toContain("alguns minutos");
+  expect(requested).toContain("1 a 5 minutos");
 });
 
 test("completed report shows its original order count and allows a new request after seven days", () => {

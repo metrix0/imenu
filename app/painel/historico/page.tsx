@@ -7,7 +7,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore"; // Store Global
 import Pagination from "@/components/ui/Pagination";
 import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
-import { orderSearchFilter } from "@/lib/utils/orderSearch";
+import { EMPTY_HISTORY_FILTERS, HISTORY_ORDER_TYPE_FILTERS, HISTORY_PAYMENT_FILTERS, orderSearchFilter } from "@/lib/utils/orderSearch";
 import type { DateRange } from "@/lib/utils/dateRange";
 import OrdersFilter from "@/components/restaurant-owner/pedidos/OrdersFilter";
 import OrdersTable, { Order } from "@/components/restaurant-owner/pedidos/OrdersTable";
@@ -184,7 +184,7 @@ export default function HistoricoPage() {
     const [search, setSearch] = useState("");
     const [searchTerm, setSearchTerm] = useState("");
     const [range, setRange] = useState<DateRange>({ startDate: "", endDate: "" });
-    const [selectedStatus, setSelectedStatus] = useState("todas");
+    const [filters, setFilters] = useState(EMPTY_HISTORY_FILTERS);
 
     // Modal
     const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -226,7 +226,7 @@ export default function HistoricoPage() {
     useEffect(() => {
         if (restaurantId) void fetchOrders(restaurantId);
         return () => { requestId.current += 1; };
-    }, [restaurantId, page, searchTerm, range.startDate, range.endDate, selectedStatus]);
+    }, [restaurantId, page, searchTerm, range.startDate, range.endDate, filters]);
 
     // 3. Lógica de Busca
     const fetchOrders = async (restId: string) => {
@@ -246,7 +246,9 @@ export default function HistoricoPage() {
             if (range.startDate) query = query.gte("created_at", new Date(range.startDate + "T00:00:00").toISOString());
             if (range.endDate) query = query.lte("created_at", new Date(range.endDate + "T23:59:59.999").toISOString());
 
-            if (selectedStatus !== "todas") query = query.eq("status", selectedStatus);
+            if (filters.status) query = query.eq("status", filters.status);
+            if (filters.paymentMethod) query = query.in("payment_method", HISTORY_PAYMENT_FILTERS[filters.paymentMethod]);
+            if (filters.orderType) query = query.in("is_delivery", HISTORY_ORDER_TYPE_FILTERS[filters.orderType]);
 
             const { data, error, count } = await query;
             if (currentRequest !== requestId.current) return;
@@ -338,7 +340,7 @@ export default function HistoricoPage() {
             <OrdersFilter
                 search={search} onSearchChange={setSearch}
                 range={range} onRangeChange={value => { setRange(value); setPage(0); }}
-                selectedStatus={selectedStatus} onStatusChange={value => { setSelectedStatus(value); setPage(0); }}
+                filters={filters} onFiltersChange={value => { setFilters(value); setPage(0); }}
             />
 
             <OrdersTable

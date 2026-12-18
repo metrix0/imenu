@@ -1,4 +1,5 @@
 import type { Connection } from "@/lib/dev/supportTypes";
+import type { BadgeVariant } from "@/components/ui/Badge";
 
 export function formatPhone(value: string | null): string {
     const digits = String(value || "").replace(/\D/g, "");
@@ -38,40 +39,40 @@ export function getWhatsappUrl(value: string | null): string | null {
     return "https://wa.me/" + digits;
 }
 
-export function statusPresentation(connection: Connection | null) {
+export function statusPresentation(connection: Connection | null): { label: string; variant: BadgeVariant } {
     if (!connection || connection.desired_state === "disconnected") {
         return {
             label: "Não conectado",
-            className: "bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary",
+            variant: "neutral",
         };
     }
 
-    if (connection.status === "UNKNOWN") return {label:"Não verificado",className:"bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary"};
-    if (connection.status === "STOPPED") return {label:"Desconectado",className:"bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary"};
+    if (connection.status === "UNKNOWN") return {label:"Não verificado",variant:"neutral"};
+    if (connection.status === "STOPPED") return {label:"Desconectado",variant:"neutral"};
 
     if (connection.status === "WORKING") {
         return {
             label: "Conectado",
-            className: "bg-green-50 text-green-700",
+            variant: "success",
         };
     }
 
     if (connection.status === "SCAN_QR_CODE") {
         return {
             label: "Escaneie o QR",
-            className: "bg-blue-50 text-blue-700",
+            variant: "info",
         };
     }
 
     if (connection.status === "FAILED") {
         return {
             label: "Falhou",
-            className: "bg-red-50 text-red-700",
+            variant: "danger",
         };
     }
 
     return {
         label: "Conectando",
-        className: "bg-amber-50 text-amber-700",
+        variant: "warning",
     };
 }

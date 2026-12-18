@@ -5,6 +5,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import Tooltip from "@/components/ui/Tooltip";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
@@ -845,9 +846,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
                                                         <div className="flex flex-wrap items-center gap-2 font-bold panel-weight-medium text-gray-800 panel-text-primary">
                                                             <span>{importGroup.name}</span>
                                                             {productsCount > 1 && (
-                                                                <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold panel-weight-medium text-brand panel-accent 2xl:text-xs">
-                                                                    {productsCount} produtos
-                                                                </span>
+                                                                <Badge variant="brand">{productsCount} produtos</Badge>
                                                             )}
                                                         </div>
                                                         <div className="mt-0.5 truncate text-xs panel-type-xs text-gray-500 panel-text-secondary 2xl:text-sm">

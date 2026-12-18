@@ -7,6 +7,7 @@ import { Item, Promotion } from "@/lib/types/types";
 import Dropdown from "@/components/ui/Dropdown";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import DateRangePicker from "@/components/ui/DateRangePicker";
 import { supabase } from "@/lib/database/supabaseClient";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -56,7 +57,7 @@ export default function PromotionRow({ item, checked, onToggle, onChange }: {
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm panel-type-sm tabular-nums">
                         <span className={hasPromo ? "text-gray-400 line-through" : "text-gray-500 panel-text-secondary"}>{formatBRL(item.price_cents)}</span>
                         {hasPromo && <span className="font-medium text-green-800">{formatBRL(finalPrice)}</span>}
-                        <span className={`rounded-full px-2 py-0.5 text-xs panel-type-xs ${status === "Ativa" ? "bg-green-50 text-green-800" : status === "Programada" ? "bg-amber-50 text-amber-800" : "bg-gray-100 panel-bg-soft text-gray-500 panel-text-secondary"}`}>{status}</span>
+                        <Badge variant={status === "Ativa" ? "success" : status === "Programada" ? "warning" : "neutral"}>{status}</Badge>
                     </div>
                 </div>
             </div>

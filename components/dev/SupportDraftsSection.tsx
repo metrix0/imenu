@@ -3,7 +3,7 @@
 import { Eye, Send } from "lucide-react";
 import SupportConversation from "./SupportConversation";
 import { useDevProfile } from "./DevProfileProvider";
-import { useCallback, useState } from "react";
+import { memo, startTransition, useCallback, useMemo, useState } from "react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import styles from "./dashboard.module.css";
@@ -31,7 +31,7 @@ const statusByTab: Record<Tab, Draft["review_status"]> = {
     Pendentes: "pending", Aprovadas: "approved", Rejeitadas: "rejected",
 };
 
-export default function SupportDraftsSection() {
+function SupportDraftsSection() {
     const {openProfile} = useDevProfile();
     const [tab, setTab] = useState<Tab>("Pendentes");
     const [page, setPage] = useState(0);
@@ -50,7 +50,11 @@ export default function SupportDraftsSection() {
         if (initial) setLoading(true);
         try {
             const result = await devJson<DraftPage>("/api/dev/support/drafts?status=" + statusByTab[tab] + "&page=" + page, { signal });
-            if (!signal.aborted) { setData(result); setError(""); }
+            if (!signal.aborted) {
+                if (initial) setData(result);
+                else startTransition(() => setData(result));
+                setError("");
+            }
         } catch (caught) {
             if (!signal.aborted) setError(caught instanceof Error ? caught.message : "Falha ao carregar respostas.");
         } finally {
@@ -68,11 +72,13 @@ export default function SupportDraftsSection() {
     }, [selectedId]);
     const { status: saveStatus, error: saveError, schedule, reset } = useAutoSave<string>(selectedId, save);
 
-    const open = (draft: Draft) => {
+    const open = useCallback((draft: Draft) => {
         setSelected(draft);
         setReply(draft.reply_text);
         setModalError("");
-    };
+    }, []);
+
+    const refreshDrafts = useCallback(() => setRevision(value => value + 1), []);
 
     const close = () => {
         if (action || manualSending || saveStatus === "saving") return;
@@ -98,7 +104,7 @@ export default function SupportDraftsSection() {
         } finally { setAction(""); }
     };
 
-    const rejectFromTable = async (draft: Draft) => {
+    const rejectFromTable = useCallback(async (draft: Draft) => {
         if (rejectingId || action || draft.review_status !== "pending") return;
         setRejectingId(draft.id);
         setError("");
@@ -113,11 +119,12 @@ export default function SupportDraftsSection() {
         } finally {
             setRejectingId(null);
         }
-    };
+    }, [rejectingId, action, data.rows.length, page]);
 
     const whatsappUrl = getWhatsappUrl(selected?.phone || null);
 
-    return <>
+    // Editing a draft should only update its dialog, never the rows behind it.
+    const table = useMemo(() => (
         <section className={`${styles.tableSection} ${styles.supportTable}`}>
             <h2>Respostas IA para revisão</h2>
             <Tabs<Tab> tabs={["Pendentes", "Aprovadas", "Rejeitadas"]} active={tab}
@@ -142,7 +149,10 @@ export default function SupportDraftsSection() {
                 ]} />
             </div>
         </section>
+    ), [tab, error, data, loading, open, openProfile, action, rejectingId, rejectFromTable]);
 
+    return <>
+        {table}
         <DevDialog title="Resposta sugerida" open={Boolean(selected)} onClose={close}>
             {selected && <div className="space-y-5 p-5 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3 pr-8">
@@ -161,7 +171,7 @@ export default function SupportDraftsSection() {
                 <section className="space-y-3" aria-label="Conversa">
                     <h3 className="text-sm panel-type-sm font-medium">Conversa</h3>
                     <SupportConversation key={selected.id} url={"/api/dev/support/drafts?id="+selected.id} fallback={selected.inbound_message}
-                        manualLabel="Mensagem manual" onSendingChange={setManualSending} onSent={() => setRevision(value => value + 1)} />
+                        manualLabel="Mensagem manual" onSendingChange={setManualSending} onSent={refreshDrafts} />
                 </section>
                 <div>
                     <label htmlFor="support-draft-reply" className="mb-2 block text-sm panel-type-sm font-medium">Resposta</label>
@@ -185,3 +195,5 @@ export default function SupportDraftsSection() {
         </DevDialog>
     </>;
 }
+
+export default memo(SupportDraftsSection);

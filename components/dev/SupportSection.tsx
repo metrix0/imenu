@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 
@@ -75,9 +75,7 @@ function WhatsAppConnectionCard({
                             <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                 {isBlast ? "Blast (remetente)" : "Suporte"}
                             </h2>
-                            <span className={"rounded-full px-2.5 py-1 text-xs panel-type-xs font-medium " + currentStatus.className}>
-                                {currentStatus.label}
-                            </span>
+                            <Badge variant={currentStatus.variant}>{currentStatus.label}</Badge>
                         </div>
                         <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                             Sessão: {connection?.session_name || (isBlast ? "imenu-blast" : "imenu-support")}
@@ -327,7 +325,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
             throw new Error(payload.error || "Erro ao carregar suporte.");
         }
 
-        setData(current => live && current ? { ...current, ...payload } : payload);
+        if (live) startTransition(() => setData(current => current ? { ...current, ...payload } : payload));
+        else setData(payload);
         if (!live) setError("");
         setLoading(false);
     }, [getAccessToken, supportPage, handoffPage, possiblePage, knowledgePage]);
@@ -784,14 +783,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                     <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                         Suporte
                                     </h2>
-                                    <span
-                                        className={
-                                            "rounded-full px-2.5 py-1 text-xs panel-type-xs font-medium " +
-                                            status.className
-                                        }
-                                    >
-                                        {status.label}
-                                    </span>
+                                    <Badge variant={status.variant}>{status.label}</Badge>
                                 </div>
                                 <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                     Sessão: {connection?.session_name || "imenu-support"}
@@ -1281,18 +1273,11 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                                                 {conversation.customer_name ||
                                                     formatPhone(conversation.phone)}
                                             </p>
-                                            <span
-                                                className={
-                                                    "rounded-full px-2 py-0.5 text-xs panel-type-xs font-medium " +
-                                                    (conversation.mode === "ai"
-                                                        ? "bg-green-50 text-green-700"
-                                                        : "bg-amber-50 text-amber-700")
-                                                }
-                                            >
+                                            <Badge variant={conversation.mode === "ai" ? "success" : "warning"}>
                                                 {conversation.mode === "ai"
                                                     ? "IA"
                                                     : "Humano"}
-                                            </span>
+                                            </Badge>
                                         </div>
                                         <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                                             {conversation.restaurant_name ? conversation.restaurant_name + " · " : ""}
