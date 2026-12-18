@@ -103,7 +103,7 @@ export async function GET(request: Request) {
         const [summaryResult, purchasesResult] = await Promise.all([
             query<SummaryRow>(`${confirmedPurchases},
                 payment_cycles AS (
-                    SELECT paid.*, payment.due_date, addon.current_period_ends_at,
+                    SELECT paid.*, payment.due_date, public.imenu_plus_effective_end(addon) AS effective_period_end,
                         LEAD(paid.paid_at) OVER (PARTITION BY paid.addon_id ORDER BY paid.purchase_rank) AS next_paid_at,
                         CASE WHEN payment.asaas_payment_id LIKE 'pay_%' AND payment.due_date IS NOT NULL
                             THEN payment.due_date::timestamp AT TIME ZONE 'UTC' + INTERVAL '1 month'
@@ -125,7 +125,7 @@ export async function GET(request: Request) {
                 ), renewal_opportunities AS (
                     SELECT periods.next_paid_at, payment_cycles.method,
                         CASE WHEN periods.next_paid_at IS NULL
-                            THEN COALESCE(payment_cycles.current_period_ends_at, periods.period_end)
+                            THEN COALESCE(payment_cycles.effective_period_end, periods.period_end)
                             ELSE periods.period_end END AS expires_at
                     FROM periods
                     JOIN payment_cycles USING (addon_id, purchase_rank)
@@ -137,11 +137,11 @@ export async function GET(request: Request) {
                     GROUP BY COALESCE(r.user_id, r.id)
                 ), renewal_totals AS (
                     SELECT COUNT(*) FILTER (WHERE expires_at <= NOW())::int AS opportunities,
-                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND next_paid_at <= expires_at)::int AS renewed,
+                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND next_paid_at <= NOW())::int AS renewed,
                         COUNT(*) FILTER (WHERE expires_at <= NOW() AND method = 'Pix')::int AS pix_opportunities,
-                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND next_paid_at <= expires_at AND method = 'Pix')::int AS pix_renewed,
+                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND next_paid_at <= NOW() AND method = 'Pix')::int AS pix_renewed,
                         COUNT(*) FILTER (WHERE expires_at <= NOW() AND method = 'Cartão')::int AS card_opportunities,
-                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND next_paid_at <= expires_at AND method = 'Cartão')::int AS card_renewed
+                        COUNT(*) FILTER (WHERE expires_at <= NOW() AND next_paid_at <= NOW() AND method = 'Cartão')::int AS card_renewed
                     FROM renewal_opportunities
                 )
                 SELECT
