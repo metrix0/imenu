@@ -71,6 +71,41 @@ function ancestor(a, b) {
     if (result.code !== 0 && result.code !== 1) fail('Unable to verify Git ancestry.');
     return result.code === 0;
 }
+function reconcilePublishedSnapshot(remote, trackedBeforeFetch) {
+    const local = head();
+    if (ancestor(remote, local)) return;
+
+    // A squash merge to main replaces preview's commit IDs. Only reconcile
+    // automatically when the new remote tree is identical to the last known
+    // published preview that is already in our local history.
+    const remoteRef = 'refs/remotes/origin/preview';
+    const history = git(primary, 'reflog', 'show', '--format=%H', remoteRef).split(/\r?\n/);
+    const previous = [...new Set([trackedBeforeFetch, ...history])]
+        .find(revision => revision && revision !== remote && ancestor(revision, local));
+    const tree = revision => git(primary, 'rev-parse', revision + '^{tree}');
+    if (!previous || ancestor(previous, remote) || tree(previous) !== tree(remote)) {
+        fail('Remote preview has different or unverified contents. Reconcile manually; never force-push.');
+    }
+
+    // Both histories are preserved, so tasks based on the old local commits
+    // can still integrate. The existing, accepted local file tree stays exact.
+    const localTree = tree(local);
+    console.log('Reconciling resynchronized preview ' + remote + ' (same tree as previously published ' + previous + ').');
+    const merge = attempt(primary, 'merge', '--no-ff', '-s', 'ours', '-m', 'Reconcile remote preview snapshot with accepted local commits', remote);
+    if (merge.code !== 0) {
+        if (attempt(primary, 'rev-parse', '--verify', 'MERGE_HEAD').code === 0) {
+            const abort = attempt(primary, 'merge', '--abort');
+            if (abort.code !== 0) fail('Snapshot reconciliation could not be aborted safely; inspect the checkout before retrying.');
+        }
+        fail('Snapshot reconciliation failed: ' + (merge.err || merge.out));
+    }
+    assertClean();
+    const integrated = head();
+    if (!ancestor(local, integrated) || !ancestor(remote, integrated) || tree(integrated) !== localTree) {
+        fail('Snapshot reconciliation could not verify preservation of both histories and the local tree; inspect before publishing.');
+    }
+    console.log('RECONCILED ' + integrated + '; accepted local files are unchanged.');
+}
 function assertOwnedCandidate(source) {
     const state = readState();
     if (state.phase !== 'integrated' || state.source !== source) fail('Candidate does not own an integrated lease.');
@@ -175,11 +210,12 @@ try {
         try {
             assertClean();
             writeState({ phase: 'publishing', base: head(), startedAt: new Date().toISOString() });
+            const trackedBeforeFetch = attempt(primary, 'rev-parse', '--verify', 'refs/remotes/origin/preview').out;
             git(primary, 'fetch', '--no-tags', 'origin', '+refs/heads/preview:refs/remotes/origin/preview');
             assertClean();
             const remote = git(primary, 'rev-parse', 'refs/remotes/origin/preview');
+            reconcilePublishedSnapshot(remote, trackedBeforeFetch);
             const publishingHead = head();
-            if (!ancestor(remote, publishingHead)) fail('Remote preview has advanced or been resynchronized. Reconcile; never force-push.');
             if (remote !== publishingHead) {
                 checkMenuEditorLayout();
                 assertClean();
