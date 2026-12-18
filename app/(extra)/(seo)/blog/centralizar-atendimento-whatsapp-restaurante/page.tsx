@@ -20,6 +20,7 @@ const faq = [
     { question: "O que é uma inbox de WhatsApp para restaurantes?", answer: "É uma caixa de entrada que reúne as conversas de clientes em um painel, permitindo consultar mensagens e responder sem depender apenas do aplicativo do celular." },
     { question: "Como centralizar o atendimento pelo WhatsApp no iMenu?", answer: "Com o iMenu Plus, conecte o WhatsApp da loja e abra a aba Conversas. Selecione uma conversa para consultar mensagens, assumir o atendimento e responder." },
     { question: "Posso alternar entre o robô e atendimento humano?", answer: "Sim. Na aba Conversas, assuma a conversa quando precisar responder pessoalmente e devolva o atendimento ao robô quando terminar." },
+    { question: "Como impedir que o robô responda a um número?", answer: "Na aba Conversas, use Números bloqueados ou o botão de bloqueio da conversa. O número deixa de receber respostas do robô, marketing e avisos automáticos; o atendimento manual continua disponível. Desbloqueie-o para voltar a permitir o atendimento automático." },
     { question: "O histórico de conversas fica disponível para sempre?", answer: "Não. No iMenu, o histórico de mensagens fica disponível por 60 dias e os anexos por 3 dias." },
     { question: "O iMenu já centraliza mensagens do Instagram e Messenger?", answer: "Ainda não. O WhatsApp é o canal disponível na aba Conversas; Instagram e Messenger estão previstos, mas ainda não estão disponíveis." },
     { question: "Preciso do iMenu Plus para usar a aba Conversas?", answer: "Sim. A inbox Conversas é exclusiva do iMenu Plus. O CRM de clientes e o robô tradicional do WhatsApp são recursos separados, disponíveis gratuitamente." },
@@ -70,6 +71,7 @@ export default function CentralizarAtendimentoWhatsAppRestaurantePage() {
                     <span key="humano"><strong>Equipe:</strong> reclamações, exceções, mudanças específicas e conferências que exigem decisão.</span>,
                     <span key="retorno"><strong>Retorno:</strong> após resolver a situação, devolva a conversa ao robô se não precisar continuar manualmente.</span>,
                 ]} />
+                <p>Para contatos que devem ser atendidos apenas manualmente, use <strong>Números bloqueados</strong> ou o botão de bloqueio dentro da conversa. O número fica excluído das respostas do robô, das campanhas de marketing e dos avisos automáticos de pedidos. Você ainda pode enviar e receber mensagens manualmente. Para devolver o atendimento ao robô, desbloqueie o número primeiro.</p>
                 <p>Veja também o <Link href="/blog/robo-whatsapp-para-restaurante" className="font-semibold text-brand underline">guia de robô de WhatsApp para restaurantes</Link> para entender a diferença entre atendimento automático e manual.</p>
             </BlogSection>
             <BlogSection id="pedidos" title="Histórico de mensagens, clientes e pedidos no mesmo painel">

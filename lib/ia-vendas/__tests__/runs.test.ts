@@ -9,7 +9,9 @@ const c = { query: jest.fn() };
 beforeEach(() => {
   (withTransaction as jest.Mock).mockImplementation(async (fn) => fn(c));
   c.query.mockImplementation(async (sql: string) => ({
-    rows: sql.includes("sum(greatest")
+    rows: sql.includes("AS has_available_items")
+      ? [{ has_available_items: true, completed_orders: 0 }]
+      : sql.includes("sum(greatest")
       ? [{ input: 0, output: 0, recent: 0 }]
       : [],
     rowCount: 0,
@@ -52,6 +54,17 @@ test("a fresh owner analysis checks Plus and persists its request with the run",
     .resolves.toBeNull();
   expect(c.query.mock.calls.some(([sql]) => sql.includes("INSERT INTO public.ia_vendas_runs"))).toBe(true);
   expect(c.query.mock.calls.some(([sql]) => sql.includes("Solicitar análise"))).toBe(true);
+});
+test("an empty restaurant cannot reserve a paid owner analysis", async () => {
+  const { hasIMenuPlusAccess } = require("@/lib/addons/access");
+  (hasIMenuPlusAccess as jest.Mock).mockResolvedValueOnce(true);
+  c.query.mockImplementation(async (sql: string) => ({
+    rows: sql.includes("AS has_available_items") ? [{ has_available_items: false, completed_orders: 0 }] : [],
+    rowCount: 0,
+  }));
+  await expect(beginRun("restaurant", "conversation", "new", "analysis", { owner_requested: true }))
+    .rejects.toMatchObject({ status: 422 });
+  expect(c.query.mock.calls.some(([sql]) => sql.includes("INSERT INTO public.ia_vendas_runs"))).toBe(false);
 });
 test("duplicate completed run is idempotent", async () => {
   c.query.mockImplementation(async (sql: string) => ({

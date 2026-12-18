@@ -1,4 +1,4 @@
-import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
+import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import Link from "next/link";
 import { faRocket } from "@fortawesome/free-solid-svg-icons";
 
@@ -15,6 +15,7 @@ const sections = [
     { id: "carrinho", label: "Recuperação de carrinho" },
     { id: "reativacao", label: "Reativação de clientes" },
     { id: "habitos", label: "Hábitos de compra" },
+    { id: "fidelidade", label: "Lembrete de fidelidade" },
     { id: "assistente", label: "Assistente IA" },
     { id: "vendas", label: "Vendas IA" },
     { id: "bonus", label: "Bônus e recursos extras" },
@@ -25,11 +26,11 @@ const sections = [
 ];
 
 const faq = [
-    { question: "O que é o iMenu Plus?", answer: "É o plano opcional do iMenu, que reúne automações de marketing pelo WhatsApp, recursos ampliados do Assistente IA, Vendas IA, pedidos no WhatsApp com IA e bônus como upsells automáticos e download do cardápio em PDF." },
-    { question: "Quanto custa o iMenu Plus?", answer: "O preço regular é R$ 49,99 por mês. Consulte o painel Planos para conferir as condições de contratação vigentes." },
+    { question: "O que é o iMenu Plus?", answer: `É o plano opcional do iMenu. Inclui ${IA_PLUS_BENEFITS.length} recursos principais: ${IA_PLUS_BENEFITS.map(({ title }) => title).join(", ")}. Também oferece ${IA_PLUS_BONUSES.length} bônus.` },
+    { question: "Quanto custa o iMenu Plus?", answer: `O preço regular é ${IA_PLUS_PRICE_LABEL} por mês. Consulte o painel Planos para conferir as condições de contratação vigentes.` },
     { question: "Posso finalizar pedidos pelo WhatsApp com iMenu Plus?", answer: "Sim. Com o Robô com IA ativo, o cliente pode perguntar sobre o cardápio, montar e confirmar o pedido na conversa. O atendimento básico do Robô WhatsApp continua gratuito." },
     { question: "O iMenu continua gratuito?", answer: "Sim. O cardápio digital, o recebimento de pedidos, o Robô WhatsApp, o CRM, o QR Code Mesa, o Painel Garçom e outros recursos gratuitos continuam disponíveis sem contratar o iMenu Plus." },
-    { question: "O WhatsApp automático de marketing é gratuito?", answer: "O Robô WhatsApp do cardápio é gratuito. Recuperação de carrinho, reativação e mensagens por hábitos de compra são automações de marketing incluídas no iMenu Plus e exigem as condições de envio, como conexão, limites de envio e descadastro." },
+    { question: "O WhatsApp automático de marketing é gratuito?", answer: "O Robô WhatsApp do cardápio é gratuito. Recuperação de carrinho, reativação, mensagens por hábitos de compra e lembretes de fidelidade são automações de marketing incluídas no iMenu Plus e exigem as condições de envio, como conexão, limites de envio e descadastro." },
     { question: "O Assistente IA só funciona com iMenu Plus?", answer: "Não. Existe acesso gratuito ao Assistente IA, inclusive para geração de imagens, dentro das condições aplicáveis. O Plus amplia a capacidade e o acesso." },
     { question: "O Vendas IA altera o cardápio sozinho?", answer: "Não. A análise identifica oportunidades e pode preparar propostas. A aplicação das alterações depende de revisão e aprovação do restaurante." },
     { question: "Preciso pagar pelo QR Code na mesa?", answer: "Não. QR Code Mesa e Painel Garçom são gratuitos e independentes do iMenu Plus." },
@@ -44,7 +45,7 @@ export default function IMenuPlusPage() {
             icon={faRocket}
             takeaways={[
                 "O que os dados reais mostram sobre as vendas de restaurantes com e sem Plus",
-                "Como funcionam recuperação de carrinho, reativação e hábitos de compra no WhatsApp",
+                "Como funcionam recuperação de carrinho, reativação, hábitos e lembretes de fidelidade no WhatsApp",
                 "Como usar Assistente IA e Vendas IA para revisar melhorias antes de aplicá-las",
                 "Preço, bônus e um roteiro para avaliar o plano no seu restaurante",
             ]}
@@ -63,10 +64,8 @@ export default function IMenuPlusPage() {
                     não uma garantia de aumento nas vendas.
                 </p>
                 <p>
-                    Os {IA_PLUS_BENEFITS.length} recursos principais são <strong>Automações de Marketing WhatsApp</strong>,
-                    {" "}<strong>Notas Fiscais</strong>, <strong>Assistente IA</strong>, <strong>Vendas IA</strong> e
-                    {" "}<strong>{IA_PLUS_WHATSAPP_ORDERING.title}</strong>. O robô responde dúvidas,
-                    monta a sacola e finaliza pedidos na própria conversa.
+                    O plano reúne {IA_PLUS_BENEFITS.length} recursos principais, apresentados a seguir.
+                    Eles ajudam a automatizar vendas, organizar a operação e personalizar o cardápio.
                 </p>
                 <p>
                     Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações
@@ -94,11 +93,11 @@ export default function IMenuPlusPage() {
                     <span key="crm"><strong>Gratuito:</strong> CRM com histórico dos clientes, cupons, promoções e recursos de gestão.</span>,
                     <span key="robo"><strong>Gratuito:</strong> Robô WhatsApp para o fluxo de atendimento do cardápio, separado das campanhas de marketing.</span>,
                     <span key="assist"><strong>Gratuito com condições de uso:</strong> Assistente IA, inclusive geração de imagens, e visualização de análises gratuitas quando disponíveis.</span>,
-                    <span key="marketing"><strong>Plus:</strong> mensagens automáticas de marketing para carrinho, reativação e hábitos de compra.</span>,
-                    <span key="robot"><strong>Plus:</strong> {IA_PLUS_WHATSAPP_ORDERING.description}</span>,
-                    <span key="dark"><strong>Plus:</strong> Cardápio com Tema Escuro em Configurações; sem Plus válido a apresentação volta ao tema claro.</span>,
-                    <span key="vendas"><strong>Plus:</strong> acesso ampliado ao Assistente e ao Vendas IA, incluindo revisão e aplicação de melhorias aprovadas.</span>,
+                    ...IA_PLUS_BENEFITS.map(({ id, title, description }) => (
+                        <span key={id}><strong>Plus — {title}:</strong> {description}</span>
+                    )),
                 ]} />
+                <p>Aprofunde-se nos guias de <Link href="/blog/centralizar-atendimento-whatsapp-restaurante" className="font-semibold text-brand underline">atendimento centralizado pelo WhatsApp</Link> e de <Link href="/blog/como-personalizar-cores-cardapio-digital" className="font-semibold text-brand underline">personalização de cores do cardápio</Link>.</p>
                 <p>
                     Uma diferença importante: o <strong>CRM não é um bônus pago</strong>. O histórico
                     das compras já pode ajudar a equipe gratuitamente. O Plus entra quando a loja quer
@@ -110,9 +109,9 @@ export default function IMenuPlusPage() {
             <BlogSection id="marketing" title="Automações de Marketing WhatsApp: falar com o público certo">
                 <p>
                     Mandar a mesma oferta para toda a base tende a ignorar o momento de cada cliente.
-                    No iMenu Plus, as automações trabalham três situações distintas: a compra que não
-                    terminou, o cliente que deixou de voltar e o padrão de compra que pode inspirar
-                    um lembrete oportuno.
+                    No iMenu Plus, as automações trabalham quatro situações: a compra que não terminou,
+                    o cliente que deixou de voltar, o hábito de compra e os selos ou recompensas
+                    próximos de vencer.
                 </p>
                 <p>
                     Na área <Link href="/painel/marketing" className="font-semibold text-brand underline">Marketing</Link>,
@@ -189,6 +188,11 @@ export default function IMenuPlusPage() {
                 </BlogCallout>
             </BlogSection>
 
+            <BlogSection id="fidelidade" title="4. Lembrete de fidelidade: incentive o uso dos selos e recompensas">
+                <p>Se a loja configurou prazos de validade, o lembrete pode avisar clientes elegíveis quando seus selos ou recompensas estiverem perto de vencer. Para selos, o cliente precisa ter atingido pelo menos metade da meta.</p>
+                <p>Veja como configurar os prazos no <Link href="/blog/programa-fidelidade-restaurante" className="font-semibold text-brand underline">guia de fidelidade</Link>. A automação fica na aba Marketing.</p>
+            </BlogSection>
+
             <BlogSection id="assistente" title="Assistente IA: transforme pedidos em propostas para seu cardápio">
                 <p>
                     O <Link href="/blog/assistente-ia-para-restaurante" className="font-semibold text-brand underline">Assistente IA</Link>
@@ -246,12 +250,9 @@ export default function IMenuPlusPage() {
                     O plano também inclui {IA_PLUS_BONUSES.length} bônus.
                 </p>
                 <BlogChecklist items={[
-                    <span key="midia"><strong>Múltiplas fotos e vídeo no cardápio:</strong> até três mídias por produto, incluindo até um vídeo.</span>,
-                    <span key="suporte"><strong>Atendimento exclusivo:</strong> canal para solicitar integrações e funcionalidades, sujeito à avaliação da equipe; solicitação não é garantia de implementação.</span>,
-                    <span key="upsell"><strong>Upsells automáticos:</strong> recomendações de produtos que combinam com a compra, buscando oportunidades de aumentar o ticket médio.</span>,
-                    <span key="status"><strong>Atualizações pelo WhatsApp:</strong> avisos de andamento do pedido conforme as condições de conexão, elegibilidade e envio aplicáveis.</span>,
-                    <span key="pdf"><strong>Download do cardápio em PDF:</strong> exportação para imprimir ou compartilhar, exclusiva do iMenu Plus.</span>,
-                    <span key="tema"><strong>Cardápio com Tema Escuro:</strong> pode ser ativado em Configurações. Sem Plus válido, o cardápio volta ao tema claro.</span>,
+                    ...IA_PLUS_BONUSES.map(({ id, title, description }) => (
+                        <span key={id}><strong>{title}:</strong> {description}</span>
+                    )),
                 ]} />
                 <p>
                     Atenção à diferença entre <strong>upsell manual</strong> e automático:
@@ -288,7 +289,7 @@ export default function IMenuPlusPage() {
 
             <BlogSection id="preco" title="Quanto custa o iMenu Plus e como contratar?">
                 <p>
-                    O preço regular do iMenu Plus é de <strong>R$ 49,99 por mês</strong>.
+                    O preço regular do iMenu Plus é de <strong>{IA_PLUS_PRICE_LABEL} por mês</strong>.
                     Trata-se de uma assinatura opcional, distinta dos recursos gratuitos do
                     cardápio. A página <Link href="/painel/planos" className="font-semibold text-brand underline">Planos</Link>
                     mostra as condições e o fluxo de contratação disponíveis para cada loja.

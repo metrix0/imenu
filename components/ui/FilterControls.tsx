@@ -1,11 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Filter, X } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import { PanelIcon } from "@/components/ui/PanelIcon";
+import styles from "./FilterControls.module.css";
 
 type FilterDisclosure = ReturnType<typeof useCollapsible>;
 
@@ -17,17 +18,20 @@ export function FilterButton({ disclosure, count, onClear, iconOnly = false, lab
     label?: string;
     className?: string;
 }) {
-    const countBadge = count > 0 && (
-        <Badge
-            variant="recommended"
-            aria-hidden="true"
-            className={`!size-5 justify-center !p-0 ${iconOnly ? "absolute -right-0.5 -top-0.5" : ""}`}
-        >
-            <span className="group-hover:hidden group-focus-visible:hidden">{count}</span>
-            <span className="hidden items-center group-hover:inline-flex group-focus-visible:inline-flex">
-                <PanelIcon icon={X} iconSize={12} />
-            </span>
-        </Badge>
+    const lastCount = useRef(count);
+    useEffect(() => {
+        if (count > 0) lastCount.current = count;
+    }, [count]);
+
+    const countBadge = (
+        <span className={styles.slot} data-active={count > 0} data-icon-only={iconOnly} aria-hidden="true">
+            <Badge variant="recommended" className={`${styles.badge} !size-5 justify-center !p-0`}>
+                <span className={styles.count}>{count || lastCount.current}</span>
+                <span className={styles.clearIcon}>
+                    <PanelIcon icon={X} iconSize={12} />
+                </span>
+            </Badge>
+        </span>
     );
 
     return (
@@ -48,7 +52,7 @@ export function FilterButton({ disclosure, count, onClear, iconOnly = false, lab
                 aria-label={count ? `${label} (${count}) — Limpar filtros` : label}
                 title={count > 0 ? "Limpar filtros" : undefined}
                 leftIcon={<PanelIcon icon={Filter} aria-hidden="true" />}
-                className={`group relative ${iconOnly ? "" : "whitespace-nowrap px-2 sm:px-3.5"}`}
+                className={`${styles.trigger} relative ${iconOnly ? "" : "whitespace-nowrap px-2 sm:px-3.5"}`}
             >
                 {!iconOnly && label}
                 {countBadge}

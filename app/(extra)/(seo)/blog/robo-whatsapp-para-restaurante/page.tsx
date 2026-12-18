@@ -52,6 +52,10 @@ const faq = [
             "Experimente a demonstração em /testar-robo com um cardápio de exemplo. Para simular com o seu próprio cardápio, abra Robô WhatsApp no painel e clique em Testar meu robô. Você pode ligar ou desligar a IA dentro da simulação, que não envia mensagens pelo WhatsApp nem cria pedidos reais.",
     },
     {
+        question: "O robô de WhatsApp entende áudios e imagens?",
+        answer: "Com o Robô WhatsApp com IA do iMenu Plus ativo, ele pode interpretar áudios e imagens compatíveis enviados pelos clientes e responder por texto. A leitura depende da mídia estar disponível. A confirmação de pagamento continua dependendo dos dados verificados no sistema.",
+    },
+    {
         question: "O robô pode informar onde está o pedido?",
         answer:
             "Sim, quando o sistema de pedidos e o WhatsApp estão integrados. No iMenu, o atendimento automático pode consultar um pedido recente vinculado ao mesmo número e responder o status atual.",
@@ -201,6 +205,9 @@ export default function RoboWhatsappParaRestaurantePage() {
                     responder com base nas informações encontradas. Ela também pode seguir os
                     mesmos fluxos do robô ou transferir para atendimento humano.
                     Não deve inventar informações ausentes ou prometer resposta a toda pergunta.
+                </p>
+                <p>
+                    O Robô WhatsApp com IA também pode interpretar áudios e imagens compatíveis dos clientes e responder por texto. A leitura depende da mídia recebida estar disponível. Se o cliente enviar um comprovante, confira a confirmação do pagamento no sistema.
                 </p>
                 <p>
                     Para ativar, conecte o número e abra

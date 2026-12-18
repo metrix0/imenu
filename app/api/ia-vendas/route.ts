@@ -4,7 +4,7 @@ import { analysisPreview } from "@/lib/ia-vendas/paywall";
 import { aiAccess, requireIaPlus, IaPlusRequired, IaImageLimitReached, saveImageLimitNotice } from "@/lib/ia-vendas/access";
 import { analysisConversation } from "@/lib/ia-vendas/analysis";
 import { runChat } from "@/lib/ia-vendas/chat";
-import { assistantConversationLimit, beginRun, finishRun } from "@/lib/ia-vendas/runs";
+import { assistantConversationLimit, beginRun, finishRun, readAnalysisReadiness } from "@/lib/ia-vendas/runs";
 import { query, withTransaction } from "@/lib/database/sql";
 import { authorize, failure } from "@/lib/ia-vendas/http";
 import { SalesError, supportsIndividualReview, type Action } from "@/lib/ia-vendas/types";
@@ -189,9 +189,12 @@ export async function GET(request: Request) {
     const access = url.searchParams.get("surface") === "analysis" ? null : await aiAccess(restaurant);
     const plus = access?.plus ?? await hasIMenuPlusAccess(restaurant);
     const visibleAnalyses = plus ? hydratedAnalyses : hydratedAnalyses.map(analysisPreview);
-    const latest_analysis_finished_at = await latestCompletedAnalysisAt(restaurant);
+    const [latest_analysis_finished_at, analysis_readiness] = await Promise.all([
+      latestCompletedAnalysisAt(restaurant),
+      analysisConversation && plus ? readAnalysisReadiness(restaurant) : null,
+    ]);
     const activeAnalysis = running.rows.find((run) => run.kind === "analysis");
-    const analysis_requestable = !!(analysisConversation && plus && !activeAnalysis);
+    const analysis_requestable = !!(analysisConversation && plus && !activeAnalysis && analysis_readiness?.can_request);
     const analysisFailure = analysis_requestable && url.searchParams.get("surface") === "analysis"
       ? (await query(
           `SELECT coalesce(error,'O processamento da análise foi interrompido. Solicite uma nova análise.') AS error
@@ -218,6 +221,7 @@ export async function GET(request: Request) {
         instructions: memory.rows[0]?.instructions || "",
         analysis_available_at: null,
         analysis_requestable,
+        analysis_readiness,
         analysis_requested_at: analysisConversation && plus ? activeAnalysis?.created_at ?? null : null,
         ...(analysisFailure ? { error: analysisFailure } : {}),
         latest_analysis_finished_at,

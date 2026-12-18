@@ -69,3 +69,16 @@ test("analysis conversation loads omit quotas but assistant loads retain full ac
   expect((fetch as jest.Mock).mock.calls[1][0]).not.toContain("surface=analysis");
   expect(useSalesStore.getState().usageAccess?.access).toEqual(assistantAccess);
 });
+
+test("background analysis refresh keeps the visible state while awaiting a response", async () => {
+  const running = { id: "pending-analysis", kind: "analysis" };
+  useSalesStore.setState({ restaurant_id: restaurant, conversation_id: "analysis", analysisMode: true, running, loading: false, busy: false, acting: false });
+  let resolveResponse!: (value: Response) => void;
+  (fetch as jest.Mock).mockReturnValueOnce(new Promise(resolve => { resolveResponse = resolve; }));
+  const refresh = useSalesStore.getState().load(restaurant, "analysis", false, true, true);
+  await Promise.resolve();
+  expect(useSalesStore.getState()).toMatchObject({ loading: false, running });
+  resolveResponse(response({ restaurant_id: restaurant, conversation_id: "analysis", messages: [], running: null }));
+  await refresh;
+  expect(useSalesStore.getState()).toMatchObject({ loading: false, running: null });
+});

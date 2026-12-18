@@ -374,6 +374,21 @@ export const FIELDS = {
       nullable: true,
       required: false,
     },
+    closing: {
+      type: "boolean",
+      nullable: false,
+      required: false,
+    },
+    completion_expiry_days: {
+      type: "integer",
+      nullable: true,
+      required: false,
+    },
+    reward_expiry_days: {
+      type: "integer",
+      nullable: true,
+      required: false,
+    },
     min_order_value_cents: {
       type: "integer",
       nullable: true,

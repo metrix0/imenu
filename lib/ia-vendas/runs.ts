@@ -9,8 +9,24 @@ import { query, withTransaction } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { ANALYSIS_REQUEST_CARD, LIMITS, MODELS } from "./config";
 import { monthlyAllowanceRemaining } from "./creditMath";
-import { ANALYSIS_REQUEST_COOLDOWN_DAYS, ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError } from "./types";
+import { ANALYSIS_REQUEST_COOLDOWN_DAYS, ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError, type AnalysisReadiness } from "./types";
 import { formatAiResetAt } from "./usageReset";
+export async function readAnalysisReadiness(restaurant: string, client?: Pick<PoolClient, "query">): Promise<AnalysisReadiness> {
+  const sql = `SELECT EXISTS(
+      SELECT 1 FROM public.items WHERE restaurant_id=$1
+      AND NULLIF(btrim(name),'') IS NOT NULL
+      AND is_available IS DISTINCT FROM false
+      AND (stock_enabled IS DISTINCT FROM true OR stock_quantity>0)
+    ) AS has_available_items,
+    (SELECT count(*)::int FROM public.orders WHERE restaurant_id=$1 AND status='done'
+      AND created_at>=now()-interval '28 days' AND created_at<now()) AS completed_orders`;
+  const result = client ? await client.query(sql, [restaurant]) : await query(sql, [restaurant]);
+  const row = result.rows[0];
+  const has_available_items = row?.has_available_items === true;
+  const completed_orders = Number(row?.completed_orders || 0);
+  return { has_available_items, completed_orders, can_request: has_available_items || completed_orders > 0 };
+}
+
 export async function assistantConversationLimit(
   restaurant: string,
   conversation: string,
@@ -78,6 +94,8 @@ export async function beginRun(
         [restaurant, ANALYSIS_REQUEST_COOLDOWN_DAYS],
       )).rows[0];
       if (existingAnalysis) return existingAnalysis;
+      if (!(await readAnalysisReadiness(restaurant, c)).can_request)
+        throw new SalesError("Cadastre um produto disponível no cardápio ou conclua um pedido para solicitar a análise.", 422);
     }
     if (
       (

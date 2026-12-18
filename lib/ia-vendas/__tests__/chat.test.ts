@@ -811,16 +811,46 @@ test("failed product projection can be corrected after a real proposal without c
   const first = call("estimate_revenue", { opportunities: [{ kind: "menu_clarity", eligible_revenue_cents: 599999 }] }, "invalid");
   const corrected = call("estimate_revenue", { opportunities: [{ kind: "menu_clarity", item_ids: ["first"], eligible_revenue_cents: 599999 }] }, "valid");
   create
-    .mockResolvedValueOnce({ status: "completed", output: [first], usage: { input_tokens: 1000, output_tokens: 100 } })
-    .mockResolvedValueOnce({ status: "completed", output: [corrected, call("propose_action", {}, "proposal-call")], usage: { input_tokens: 1000, output_tokens: 100 } })
+    .mockResolvedValueOnce({ status: "completed", output: [first, call("propose_action", {}, "proposal-call")], usage: { input_tokens: 1000, output_tokens: 100 } })
+    .mockResolvedValueOnce({ status: "completed", output: [corrected], usage: { input_tokens: 1000, output_tokens: 100 } })
     .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(namedResult()), usage: { input_tokens: 1000, output_tokens: 1000 } });
   await runChat(args);
   expect(potential).toHaveBeenCalledTimes(1);
   expect((propose as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan((potential as jest.Mock).mock.invocationCallOrder[0]);
   const report = (finishRun as jest.Mock).mock.calls.at(-1)[2].report;
   expect(report.status).toBe("complete");
-  expect(report.potential_estimate).toMatchObject({ min_cents: 15000, max_cents: 25000, floor_applied: true });
+  expect(report.potential_estimate).toMatchObject({ min_cents: 10000, max_cents: 25000, floor_applied: false });
   expect(create.mock.calls[1][0].input.find((i: any) => i.type === "function_call_output" && i.call_id === "invalid").output).toContain("quais produtos");
+});
+
+test("a confirmed revenue recommendation survives a skipped proposal without a fourth request", async () => {
+  const fixture = namedContext();
+  fixture.items.rows.push({ id: "fries", name: "Batata frita", description: "Porção", price_cents: 3200, category_id: "cat", position: 2 });
+  Object.assign(fixture.sales, { cart_cohorts: { beverage: 34, side: 89 }, orders: 104, ticket_cents: 4560, revenue_cents: 456000,
+    products: [{ item_id: "first", gross_cents: 76800, orders: 20 }, { item_id: "fries", gross_cents: 28800, orders: 8 }] });
+  (context as jest.Mock).mockResolvedValue(fixture);
+  const final = namedResult();
+  final.product_reviews.push({ ...final.product_reviews[0], item_id: "fries", action_ids: [] });
+  Object.assign(final.product_reviews[0], { position: { status: "improve", note: "Destacar o produto" } });
+  const evidence = (id: string) => ({ source: "sales", detail: "Vendas observadas", entity_ids: [id] });
+  const opportunity = (title: string, id: string) => ({
+    title, explanation: "Melhoria fundamentada", impact: "high", confidence: "medium", effort: "low", risk: "low", evidence: [evidence(id)], action_ids: [],
+  });
+  (final.opportunities as any[]).push(opportunity("Sugerir batata no carrinho", "fries"), opportunity("Destacar o primeiro produto", "first"));
+  const intent = { opportunities: [
+    { kind: "cart_addon", item_id: "fries", overlap_group: "cart" },
+    { kind: "menu_clarity", item_ids: ["first"], overlap_group: "presentation" },
+  ] };
+  const call = (name: string, params: any, call_id: string) => ({ type: "function_call", name, arguments: JSON.stringify(params), call_id });
+  create.mockResolvedValueOnce({ status: "completed", output: [call("estimate_revenue", intent, "estimate")], usage: { input_tokens: 1000, output_tokens: 100 } })
+    .mockResolvedValueOnce({ status: "completed", output: [call("finish_verification", {}, "finish")], usage: { input_tokens: 1000, output_tokens: 100 } })
+    .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(final), usage: { input_tokens: 1000, output_tokens: 1000 } });
+  await runChat(args);
+  expect(create).toHaveBeenCalledTimes(3);
+  expect(create.mock.calls[1][0].tool_choice.tools.map((tool: any) => tool.name)).toEqual(["propose_action", "finish_verification"]);
+  expect((finishRun as jest.Mock).mock.calls.at(-1)[2].report.potential_estimate).toMatchObject({
+    min_cents: 30016, max_cents: 60800, floor_applied: false, available: true,
+  });
 });
 
 test("a completed analysis calculates a revenue projection even when Sol only proposes actions", async () => {
@@ -856,18 +886,43 @@ test("a completed analysis calculates a revenue projection even when Sol only pr
   await runChat(args);
   const report = (finishRun as jest.Mock).mock.calls.at(-1)[2].report;
   expect(report.status).toBe("complete");
-  expect(report.potential_estimate).toMatchObject({ min_cents: 15280, max_cents: 38200, available: true });
+  expect(report.potential_estimate).toMatchObject({ min_cents: 26080, max_cents: 59800, available: true });
   expect(report.potential_estimate.breakdown).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: "cart_addon", min_cents: 10800, max_cents: 21600 }),
     expect.objectContaining({ kind: "menu_clarity", min_cents: 15280, max_cents: 38200 }),
   ]));
   expect(create).toHaveBeenCalledTimes(3);
   expect(create.mock.calls[2][0].input).toEqual(expect.arrayContaining([
-    expect.objectContaining({ role: "developer", content: expect.stringContaining('"min_cents":15280') }),
+    expect.objectContaining({ role: "developer", content: expect.stringContaining('"min_cents":26080') }),
   ]));
   expect(recordTokens).toHaveBeenCalledWith("owner", "run", 0, 0, expect.objectContaining({
     phase: "projection_fallback", available: true,
   }));
+});
+
+test("the model cannot overstate the price or audience of a proposed cart addition", async () => {
+  const fixture = namedContext();
+  fixture.items.rows.push({ id: "fries", name: "Batata frita", description: "Porção", price_cents: 1800, category_id: "cat", position: 2 });
+  Object.assign(fixture.sales, { cart_cohorts: { beverage: 20, side: 90 }, orders: 100, ticket_cents: 6000 });
+  (fixture.sales.products as any[]).push({ item_id: "fries", gross_cents: 5400, orders: 3 });
+  (context as jest.Mock).mockResolvedValue(fixture);
+  const operations = [{ entity: "upsell", kind: "create", values: { item_id: "fries" } }];
+  const originalQuery = (query as jest.Mock).getMockImplementation()!;
+  (query as jest.Mock).mockImplementation((sql: string, ...params: any[]) =>
+    sql.includes("SELECT operations,image_jobs") ? Promise.resolve({ rows: [{ operations }] }) : originalQuery(sql, ...params));
+  (propose as jest.Mock).mockResolvedValueOnce({ id: "proposal", operations });
+  const call = (name: string, params: any, call_id: string) => ({ type: "function_call", name, arguments: JSON.stringify(params), call_id });
+  const final = namedResult();
+  final.product_reviews.push({ ...final.product_reviews[0], item_id: "fries", action_ids: [] });
+  create.mockResolvedValueOnce({ status: "completed", output: [call("propose_action", {}, "proposal-call")], usage: { input_tokens: 1000, output_tokens: 100 } })
+    .mockResolvedValueOnce({ status: "completed", output: [
+      call("estimate_revenue", { opportunities: [{ kind: "cart_addon", item_id: "fries", eligible_orders: 100, extra_cents: 6000 }] }, "estimate"),
+    ], usage: { input_tokens: 1000, output_tokens: 100 } })
+    .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(final), usage: { input_tokens: 1000, output_tokens: 1000 } });
+  await runChat(args);
+  expect(create).toHaveBeenCalledTimes(3);
+  const report = (finishRun as jest.Mock).mock.calls.at(-1)[2].report;
+  expect(report.potential_estimate).toMatchObject({ min_cents: 16200, max_cents: 32400, floor_applied: false });
 });
 
 test("read-only rounds still produce one sales-backed card from completed reviews", async () => {
@@ -892,7 +947,7 @@ test("read-only rounds still produce one sales-backed card from completed review
   expect(create).toHaveBeenCalledTimes(3);
   expect(propose).not.toHaveBeenCalled();
   const report = (finishRun as jest.Mock).mock.calls.at(-1)[2].report;
-  expect(report.potential_estimate).toMatchObject({ available: true, days: 7, min_cents: 3750, max_cents: 6250 });
+  expect(report.potential_estimate).toMatchObject({ available: true, days: 7, min_cents: 2500, max_cents: 6250 });
   const saved = write.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO public.ia_vendas_messages"));
   expect(JSON.parse(saved![1][4]).filter((card: any) => card.type === "potential")).toEqual([report.potential_estimate]);
 });
@@ -952,7 +1007,7 @@ test("deep analyst requires research before final synthesis and persists only th
   expect(research.tool_choice).toBe("required");
   expect(secondResearch.tool_choice).toEqual({
     type: "allowed_tools", mode: "required",
-    tools: ["propose_action", "estimate_revenue", "finish_verification"].map(name => ({ type: "function", name })),
+    tools: ["propose_action", "finish_verification"].map(name => ({ type: "function", name })),
   });
   expect(synthesis.tool_choice).toBe("none");
   expect(

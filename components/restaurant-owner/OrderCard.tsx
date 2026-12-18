@@ -28,23 +28,6 @@ import { isRewardItemName, RewardItemName } from "@/components/common/RewardBadg
 import { CASH_CHANGE_OBSERVATION, withCashChangeAmount } from "./pedidos/cashChange";
 import { Info as LucideInfo, User as LucideUser, Armchair as LucideArmchair, Phone as LucidePhone, Store as LucideStore, ShoppingBag as LucideShoppingBag, MapPin as LucideMapPin, ArrowLeft as LucideArrowLeft, Eye as LucideEye } from "lucide-react";
 
-const futureSchedulingByRestaurant = new Map<string, PromiseLike<boolean>>();
-
-function getFutureSchedulingSetting(restaurantId: string) {
-    const cached = futureSchedulingByRestaurant.get(restaurantId);
-    if (cached) return cached;
-
-    const request = supabase
-        .from("restaurants")
-        .select("allow_future_order_scheduling")
-        .eq("id", restaurantId)
-        .single()
-        .then(({ data }) => data?.allow_future_order_scheduling === true);
-
-    futureSchedulingByRestaurant.set(restaurantId, request);
-    return request;
-}
-
 // Tipos baseados no seu schema
 export type OrderStatus = "pending_online_payment" | "pending_physical_payment" | "preparing" | "delivering" | "done" | "canceled" | "paid";
 
@@ -139,25 +122,11 @@ function TimeInfo({ text, time, scheduled, elapsedMinutes }: { text: string; tim
 export default function OrderCard({ order, onStatusChange, onViewOrder, onViewConversation, onViewProfile, deliveryOnly = false, staffToken, staffPlus, staffScheduling, onCourierError, mobilePrintAction }: OrderCardProps) {
     const [loading, setLoading] = useState(false);
     const [currentTime, setCurrentTime] = useState(() => Date.now());
-    const [allowFutureOrderScheduling, setAllowFutureOrderScheduling] = useState(false);
+    const showScheduledDay = !staffToken || staffScheduling === true;
     const isTableOrder = order.is_delivery === "mesa";
     const isPickup = isTableOrder || order.is_delivery === "retirada";
     const isCounterOrder = order.is_delivery === "balcao";
     const isReadyOnSite = isPickup || isCounterOrder;
-
-    useEffect(() => {
-        if (staffToken) { setAllowFutureOrderScheduling(staffScheduling === true); return; }
-        if (!order.restaurant_id) return;
-
-        let active = true;
-        void getFutureSchedulingSetting(order.restaurant_id).then((enabled) => {
-            if (active) setAllowFutureOrderScheduling(enabled);
-        });
-
-        return () => {
-            active = false;
-        };
-    }, [order.restaurant_id, staffToken, staffScheduling]);
 
     useEffect(() => {
         let intervalId: number | undefined;
@@ -492,7 +461,7 @@ export default function OrderCard({ order, onStatusChange, onViewOrder, onViewCo
                         <div className="mb-3">
                             <OrderBadge kind="scheduled">
                                 <span>
-                                    Agendado para {allowFutureOrderScheduling ? `${scheduledDay} ` : ""}{scheduledTime}{" "}
+                                    Agendado para {showScheduledDay ? `${scheduledDay} ` : ""}{scheduledTime}{" "}
                                     ({scheduledRelativeTime})
                                 </span>
                             </OrderBadge>

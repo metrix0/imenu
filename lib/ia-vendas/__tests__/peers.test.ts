@@ -1,4 +1,21 @@
-import { estimateAnalysisFromProposals, potential } from "../peers";
+import { benchmark, estimateAnalysisFromProposals, potential } from "../peers";
+import { query } from "@/lib/database/sql";
+import type OpenAI from "openai";
+
+jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
+
+test("benchmark skips paid embeddings when fewer than five restaurants pass the observable filters", async () => {
+  const own = { id: "own", orders: 100, table_mix: 0.9, delivery_mix: 0.1 };
+  (query as jest.Mock).mockResolvedValueOnce({ rows: [
+    own,
+    ...Array.from({ length: 3 }, (_, i) => ({ ...own, id: "eligible-" + i })),
+    ...Array.from({ length: 6 }, (_, i) => ({ ...own, id: "ineligible-" + i, table_mix: 0, delivery_mix: 1 })),
+  ] });
+  const create = jest.fn();
+  const result = await benchmark("own", { embeddings: { create } } as unknown as OpenAI);
+  expect(result.available).toBe(false);
+  expect(create).not.toHaveBeenCalled();
+});
 
 describe("potential", () => {
   const sales = {
@@ -18,7 +35,7 @@ describe("potential", () => {
 
       expect(result.available).toBe(available);
       if (available)
-        expect(result).toMatchObject({ min_cents: 15000, max_cents: 15000, floor_applied: true });
+        expect(result).toMatchObject({ min_cents: orders * 60, max_cents: orders * 120, floor_applied: false });
       else
         expect(result.reason).toBe("Ainda não há pedidos suficientes para uma estimativa responsável.");
     },
@@ -53,9 +70,9 @@ describe("potential", () => {
 
     expect(result).toMatchObject({
       available: true,
-      min_cents: 15_000,
+      min_cents: 8_400,
       max_cents: 20_800,
-      min_percent: 0.015,
+      min_percent: 0.0084,
       max_percent: 0.0208,
     });
     expect(result.breakdown).toHaveLength(3);
@@ -114,18 +131,18 @@ describe("potential", () => {
     expect(result.max_percent).toBe(0.33);
   });
 
-  test("applies the R$ 150 minimum to the estimate and discloses the original calculation", () => {
+  test("preserves the full calculated range below R$ 150", () => {
     const result = potential({ ...sales, orders: 12, revenue_cents: 85100, ticket_cents: 85100 / 12 }, {
       opportunities: [{ kind: "menu_clarity", eligible_revenue_cents: 76700 }, { kind: "proven_combo_visibility", eligible_revenue_cents: 8400 }],
     });
-    expect(result).toMatchObject({ min_cents: 15000, max_cents: 15000, cents: 15000, floor_applied: true });
+    expect(result).toMatchObject({ min_cents: 1786, max_cents: 4507, cents: 1786, floor_applied: false });
     expect(result).not.toHaveProperty("target_cents");
-    expect(result.note?.replace(/\s/g, " ")).toContain("R$ 17,86 a R$ 45,07");
+    expect(result.note).not.toContain("piso");
   });
 
-  test("prorates the monthly floor to seven days", () => {
+  test("prorates a small calculated scenario to seven days", () => {
     const result = potential(sales, { days: 7, opportunities: [{ kind: "cart_addon", eligible_orders: 10, extra_cents: 600 }] });
-    expect(result).toMatchObject({ min_cents: 3750, max_cents: 3750, floor_applied: true });
+    expect(result).toMatchObject({ min_cents: 150, max_cents: 300, floor_applied: false });
   });
 
   test("formats scenario assumptions in Brazilian Portuguese without changing the calculation", () => {
@@ -133,7 +150,7 @@ describe("potential", () => {
       days: 28, eligible_orders: 48, adoption_rate: 0.1,
       extra_cents: 600, assumptions: "",
     });
-    expect(result.cents).toBe(15000);
+    expect(result.cents).toBe(2880);
     expect(result.formula).toContain("10%");
     expect(result.formula?.replace(/\s/g, " ")).toContain("R$ 6,00");
     expect(result.formula).not.toContain("10.0%");
@@ -145,7 +162,7 @@ describe("potential", () => {
       { kind: "menu_clarity", item_ids: ["p", "p"], eligible_revenue_cents: 999999, overlap_group: "copy" },
       { kind: "menu_clarity", item_ids: ["p"], overlap_group: "photo" },
     ] });
-    expect(result).toMatchObject({ min_cents: 15000, max_cents: 15000 });
+    expect(result).toMatchObject({ min_cents: 2000, max_cents: 5000 });
     expect(result.breakdown?.[1]).toMatchObject({ min_cents: 0, max_cents: 0 });
   });
 
@@ -155,7 +172,7 @@ describe("potential", () => {
       { kind: "proven_combo_visibility", item_ids: ["combo"], overlap_group: "combo" },
     ];
     const result = potential({ ...sales, products: [{ item_id: "combo", gross_cents: 200000 }, { item_id: "item", gross_cents: 100000 }] }, { opportunities: reverse ? opportunities.reverse() : opportunities });
-    expect(result).toMatchObject({ min_cents: 15000, max_cents: 21000 });
+    expect(result).toMatchObject({ min_cents: 8000, max_cents: 21000 });
   });
 
   test("rejects foreign, unavailable and out-of-stock products in presentation revenue", () => {
@@ -231,6 +248,31 @@ describe("automatic analysis projection", () => {
     }]);
     expect(result).toMatchObject({ min_cents: 16_000, max_cents: 40_000, available: true });
     expect(result.breakdown).toHaveLength(1);
+  });
+
+  test("ranks proven complementary items by eligible revenue and combines independent gains", () => {
+    const restaurant = {
+      ...ctx,
+      sales: { ...sales, revenue_cents: 456000, ticket_cents: 4560, cart_cohorts: { beverage: 30, side: 90 }, products: [
+        { item_id: "promoted", gross_cents: 76800, orders: 20 },
+        { item_id: "juice", gross_cents: 3600, orders: 9 },
+        { item_id: "fries", gross_cents: 5400, orders: 3 },
+      ] },
+      entities: { ...ctx.entities, upsell: { rows: [] }, items: { rows: [
+        { id: "promoted", name: "Sanduíche", category_id: "pizzas", price_cents: 2400 },
+        { id: "juice", name: "Guaravita", category_id: "drinks", price_cents: 400 },
+        { id: "fries", name: "Batata frita", category_id: "sides", price_cents: 1800 },
+      ] } },
+    };
+    const result = estimateAnalysisFromProposals(restaurant, [{
+      operations: [
+        { entity: "items", kind: "update", id: "promoted", before: { position: 4 }, values: { position: 0 } },
+        ...["juice", "fries"].map(item_id => ({ entity: "upsell", kind: "create", values: { item_id } })),
+      ],
+    }]);
+    expect(result).toMatchObject({ min_cents: 17736, max_cents: 36240, floor_applied: false });
+    expect(result.breakdown).toHaveLength(2);
+    expect(result.breakdown[0].label).toContain("Batata frita");
   });
 
   test("the final calculation excludes unverified items, pricing, unseen photos and empty gains", () => {

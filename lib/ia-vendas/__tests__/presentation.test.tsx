@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import AnalysisReport from "@/components/restaurant-owner/ia-vendas/AnalysisReport";
 import SalesMarkdown from "@/components/restaurant-owner/ia-vendas/SalesMarkdown";
-import { ActionCard, DataCard } from "@/components/restaurant-owner/ia-vendas/SalesWidgets";
+import { ActionCard, ActionPreview, DataCard } from "@/components/restaurant-owner/ia-vendas/SalesWidgets";
 import SalesAnalysisSuggestionCard from "@/components/restaurant-owner/ia-vendas/SalesAnalysisSuggestionCard";
 import { SupportWhatsappBadge } from "@/components/common/SupportButton";
 import { hasNestedReviewBatches, type Action } from "../types";
@@ -35,6 +35,19 @@ const action: Action = {
     values: { min_select: 5 },
   }],
 };
+test("loyalty previews show deadline changes and distinguish gradual and immediate closure", () => {
+  const loyalty = (before: Record<string, unknown>, values: Record<string, unknown>) => ({ ...action, operations: [{ entity: "loyalty_programs", kind: "update" as const, id: "program", label: "Programa de fidelidade", before, values }] });
+  const validity = renderToStaticMarkup(<ActionPreview action={loyalty({ completion_expiry_days: null, reward_expiry_days: 15 }, { completion_expiry_days: 30, reward_expiry_days: null })} />);
+  expect(validity).toContain("Prazo para completar a meta");
+  expect(validity).toContain("30 dias");
+  expect(validity).toContain("15 dias");
+  expect(validity).toContain("Sem prazo");
+  const gradual = renderToStaticMarkup(<ActionPreview action={loyalty({ active: true, closing: false }, { active: true, closing: true })} />);
+  expect(gradual).toContain("sem iniciar novos ciclos");
+  const immediate = renderToStaticMarkup(<ActionPreview action={loyalty({ active: true, closing: false }, { active: false, closing: false })} />);
+  expect(immediate).toContain("Desativar agora");
+  expect(immediate).toContain("novos selos e resgates");
+});
 const potential = {
   available: true, cents: 2880, percent: 0.0058115, days: 28,
   formula: "Fórmula que repete a hipótese.",
@@ -81,6 +94,7 @@ test("report leads with potential actions, then summary, opportunities, comparis
   expect(html).toContain('aria-label="Prioridades" class="opportunitiesCard"');
   expect(html).toContain("1 proposta pendente");
   expect(html).toContain('data-estimate-available="true"');
+  expect(html).toContain('data-ui="badge" data-variant="success"');
   expect(html).toContain("Revisar e aplicar tudo");
   expect(html).toContain("Rejeitar todos");
   expect(html).toContain('data-ia-apply-ids="proposal"');
@@ -91,6 +105,21 @@ test("report leads with potential actions, then summary, opportunities, comparis
   expect(html).not.toContain('<summary class="reviewSummary">');
   expect(html).toContain("Confirme o frete");
   expect(html).not.toContain("<p>Confirme o frete</p>");
+});
+
+test("few-order warning follows the selected report's order count", () => {
+  function renderWithOrders(orders?: number) {
+    const selected = { ...props.selected, result: { report: { ...props.selected.result.report, sales_snapshot: { orders } } } };
+    return renderToStaticMarkup(<AnalysisReport {...props} selected={selected} readiness={{ completed_orders: 80, has_available_items: true, can_request: true }} />);
+  }
+  const warning = "Análise baseada em poucos pedidos";
+  const html = renderWithOrders(9);
+  expect(html).toContain(warning);
+  expect(html).toContain('data-ui="badge" data-variant="danger"');
+  expect(html).toContain('aria-label="Sobre análises com poucos pedidos"');
+  expect(renderWithOrders(0)).toContain(warning);
+  expect(renderWithOrders(10)).not.toContain(warning);
+  expect(renderWithOrders()).not.toContain(warning);
 });
 
 test("completed report without opportunities keeps chat and does not offer unavailable bulk actions", () => {
@@ -124,18 +153,37 @@ test("free restaurant without analysis explains the analysis and iMenu Plus imme
   expect(html).toContain("Inteligência Artificial e melhorias em 1 clique");
   expect(html).toContain("PlusCombinationMarkLogo_Brand.png");
   expect(html).toContain("Começar análise agora");
-  expect(html).toContain("A análise profunda costuma levar de 1 a 5 minutos.");
+  expect(html).toContain("Sua análise ficará pronta em 1-5 minutos.");
   expect(html).toContain("49,99");
 });
 
 test("Plus without ten completed orders can request an analysis", () => {
-  const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} requestable onRequest={jest.fn()} />);
-  expect(html).toContain("Solicitar análise");
-  expect(html).toContain("Analise seu restaurante");
-  expect(html).toContain("Solicite sua análise agora");
-  expect(html).toContain("Aplica melhorias automaticamente");
-  expect(html).toContain("Encontra o que vale priorizar");
+  const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} requestable readiness={{ has_available_items: true, completed_orders: 0, can_request: true }} onRequest={jest.fn()} />);
+  expect(html).toContain("Requisitar mesmo assim");
+  expect(html).toContain("Aumente o faturamento em 1 clique");
+  expect(html).toContain("A análise leva alguns minutos.");
+  expect(html).toContain('data-variant="secondary"');
+  expect(html).toContain("0/10");
+  expect(html).toContain("Pedidos concluídos nos últimos 28 dias");
+  expect(html).toContain("Melhorias prontas para aprovar");
   expect(html).not.toContain("Preparando sua análise");
+});
+
+test("an empty restaurant gets a menu CTA instead of a paid analysis request", () => {
+  const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} readiness={{ has_available_items: false, completed_orders: 0, can_request: false }} onOpenMenu={jest.fn()} />);
+  expect(html).toContain("Cadastrar produtos");
+  expect(html).toContain("0/10");
+  expect(html).not.toContain("Requisitar mesmo assim");
+  expect(html).not.toContain("Solicitar análise");
+  expect(html).not.toContain("Preparando sua análise");
+});
+
+test("ten completed orders unlock the regular first analysis invitation", () => {
+  const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} requestable readiness={{ has_available_items: true, completed_orders: 10, can_request: true }} />);
+  expect(html).toContain("Solicitar análise");
+  expect(html).toContain('data-variant="primary"');
+  expect(html).not.toContain("Requisitar mesmo assim");
+  expect(html).not.toContain("orderProgress");
 });
 
 test("eligible Plus keeps the preparing state, including manual requests", () => {
@@ -144,7 +192,7 @@ test("eligible Plus keeps the preparing state, including manual requests", () =>
   expect(html).not.toContain("Solicitar análise");
   const requested = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} requestedAt="2026-11-28T12:00:00Z" />);
   expect(requested).toContain("Preparando sua análise");
-  expect(requested).toContain("1 a 5 minutos");
+  expect(requested).toContain("1-5 minutos");
 });
 
 test("completed report shows its original order count and allows a new request after seven days", () => {

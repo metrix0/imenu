@@ -68,6 +68,9 @@ const labels: Record<string, string> = {
   show_coupon: "Mostrar cupom",
   one_coupon_per_user: "Uma utilização por cliente",
   goal_count: "Meta de pedidos",
+  completion_expiry_days: "Prazo para completar a meta",
+  reward_expiry_days: "Prazo para resgatar a recompensa",
+  closing: "Encerramento gradual",
   min_order_value_cents: "Pedido mínimo",
   reward_item_id: "Recompensa",
   reward_subitem_ids: "Complementos da recompensa",
@@ -182,6 +185,7 @@ function display(
 ): string {
   if (k === "availability_schedule") return categoryScheduleDetails(v) ?? "Sem agendamento no item";
   if (k === "dark_menu_enabled") return v === true ? "Escuro" : "Claro";
+  if (k === "completion_expiry_days" || k === "reward_expiry_days") return v == null ? "Sem prazo" : `${v} ${v === 1 ? "dia" : "dias"}`;
   if (k === "menu_brand_color") {
     if (v == null) return "Laranja (padrão)";
     const recommended = v === op?.values?.menu_brand_color ? recommendMenuBrandColor(v) : null;
@@ -608,6 +612,15 @@ function operationCopy(
       hideDetails: false,
     };
 
+  if (op.entity === "loyalty_programs" && Object.hasOwn(op.values, "closing")) {
+    return {
+      heading: "Editar fidelidade",
+      summary: op.values.closing ? "Desativar aos poucos: clientes com ciclos válidos poderão concluí-los, sem iniciar novos ciclos."
+        : op.values.active ? "Reativar o programa de fidelidade."
+        : "Desativar agora: os ciclos restantes deixarão de estar disponíveis para novos selos e resgates.",
+      hideDetails: false,
+    };
+  }
   const entries = Object.entries(op.values);
   if (entries.length !== 1)
     return {
@@ -988,7 +1001,8 @@ function ActionPeek({ action, refs }: { action: Action; refs: Record<string, str
     </div>)}
     {operations.slice(0, 2).map((op, index) => <div key={index}>
       <p className={styles.previewSubject}>{subject(op, refs)}</p>
-      {op.kind === "update" && ["availability_json", "delivery_fee_json", "delivery_neighborhood_fee_json", "automatic_promotions", "pizza_settings"].some((field) => Object.hasOwn(op.values, field)) ? (
+      {op.kind === "update" && (["availability_json", "delivery_fee_json", "delivery_neighborhood_fee_json", "automatic_promotions", "pizza_settings"].some((field) => Object.hasOwn(op.values, field)) ||
+        (op.entity === "loyalty_programs" && Object.hasOwn(op.values, "closing"))) ? (
         <p className={styles.previewSentence}>{operationCopy(op, refs).summary}</p>
       ) : op.kind === "update" ? <dl className={styles.previewFields}>{Object.entries(op.values).slice(0, 2).map(([field, value]) => <div key={field}>
         <dt>{labels[field] || field}</dt>
@@ -1329,7 +1343,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
         {card.available ? <>
           <p className={`${styles.gain} ${hasRange ? styles.range : ""}`}><span>+{money(minCents)}</span>{hasRange && <span className={styles.rangeEnd}><span className={styles.rangeSeparator}>a</span><span>{money(maxCents)}</span></span>}</p>
           {Number.isFinite(minPercent) && Number.isFinite(maxPercent) && <p className={styles.growth}>
-            <strong><PanelIcon icon={TrendingUp} iconSize={14} aria-hidden="true" />+{minPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}{maxPercent > minPercent ? ` a ${maxPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : ""}</strong><span>de receita estimada</span>
+            <Badge variant="success" icon={TrendingUp}>+{minPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}{maxPercent > minPercent ? ` a ${maxPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : ""}</Badge><span>de receita estimada</span>
           </p>}
           {card.floor_applied && <p className={styles.comparisonNote}>Piso de estimativa aplicado.</p>}
           <SalesDisclosure label="Como estimamos">

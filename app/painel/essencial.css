@@ -532,6 +532,8 @@ html:has(.panel-mobile-content[data-panel-path="/painel"]) { scrollbar-gutter: s
   .panel-essencial [data-panel-path="/painel/analytics"] h1 { font-size:25px; line-height:32px; }
 }
 
+html:has(.panel-mobile-content[data-panel-path="/painel/cardapio"]) { scrollbar-gutter: stable; }
+
 /* Shared menu editor: panel and onboarding use identical row and input treatment. */
 .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input:focus-visible {
     outline: none !important;

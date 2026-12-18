@@ -1,0 +1,78 @@
+.slot {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    width: 0;
+    height: 20px;
+    margin-inline-start: -8px;
+    overflow: hidden;
+    transition: width 200ms ease, margin-inline-start 200ms ease;
+}
+
+.slot[data-active="true"] {
+    width: 20px;
+    margin-inline-start: 0;
+}
+
+.slot[data-icon-only="true"] {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 20px;
+    margin-inline-start: 0;
+    overflow: visible;
+}
+
+.badge {
+    position: relative;
+    opacity: 0;
+    transform: scale(.75);
+    transition: opacity 180ms ease, transform 200ms ease;
+}
+
+.slot[data-active="true"] .badge {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.count,
+.clearIcon {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    transition: opacity 150ms ease, transform 180ms ease;
+}
+
+.clearIcon {
+    opacity: 0;
+    transform: scale(.75);
+}
+
+.trigger:focus-visible .count {
+    opacity: 0;
+    transform: scale(.75);
+}
+
+.trigger:focus-visible .clearIcon {
+    opacity: 1;
+    transform: scale(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .trigger:hover .count {
+        opacity: 0;
+        transform: scale(.75);
+    }
+
+    .trigger:hover .clearIcon {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .slot, .badge, .count, .clearIcon {
+        transition: none;
+    }
+}

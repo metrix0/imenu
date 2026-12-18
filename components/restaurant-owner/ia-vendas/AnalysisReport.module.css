@@ -3,11 +3,7 @@
 .noAnalysisState { display: flex; width: 100%; max-width: 980px; margin-inline: auto; flex-direction: column; align-items: center; gap: 22px; padding: 40px 32px; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-surface); text-align: center; }
 .noAnalysisState > h2 { font-size: 22px; line-height: 1.35; }
 .noAnalysisState > p { max-width: 560px; color: var(--panel-muted); font-size: 14px; line-height: 1.7; }
-.stateIcon, .preparingIcon { display: flex; width: 48px; height: 48px; align-items: center; justify-content: center; border-radius: 10px; background: var(--panel-tint); color: var(--panel-accent-text); }
-.preparingIcon { background: transparent; }
-.noAnalysisIntro { display: grid; max-width: 700px; gap: 8px; }
-.noAnalysisIntro h2 { font-size: 22px; line-height: 1.35; }
-.noAnalysisIntro p { color: var(--panel-muted); font-size: 14px; line-height: 1.7; }
+.preparingIcon { display: flex; width: 48px; height: 48px; align-items: center; justify-content: center; border-radius: 10px; color: var(--panel-accent-text); }
 .analysisSteps { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; text-align: left; }
 .analysisSteps article { display: flex; min-width: 0; gap: 12px; padding: 16px; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-background); }
 .analysisSteps article > span { display: flex; width: 36px; height: 36px; flex: 0 0 36px; align-items: center; justify-content: center; border-radius: 8px; background: var(--panel-tint); color: var(--panel-accent-text); }
@@ -33,6 +29,17 @@
 .upgradeAction button { width: 100%; }
 .upgradeAction small { color: var(--panel-muted); font-size: 11px; line-height: 1.5; text-align: center; }
 .upgradeTiming { color: var(--panel-muted); font-size: 12px; line-height: 1.55; }
+.requestAction { display: grid; min-width: 0; gap: 12px; padding: 20px; border: 1px solid #f3d7c7; border-radius: 10px; background: var(--panel-surface); }
+.requestAction p { color: var(--panel-muted); font-size: 13px; line-height: 1.55; }
+.requestAction button { width: 100%; }
+.requestAction .requestTiming { font-size: 12px; font-weight: 400; text-align: center; }
+.orderProgress { display: grid; gap: 8px; }
+.orderProgressHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--panel-text); font-size: 13px; line-height: 1.4; }
+.orderProgressHeading strong { color: var(--panel-accent-text); font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.orderProgress progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--panel-background); color: var(--panel-brand); }
+.orderProgress progress::-webkit-progress-bar { background: var(--panel-background); border-radius: 999px; }
+.orderProgress progress::-webkit-progress-value { background: var(--panel-brand); border-radius: 999px; }
+.orderProgress progress::-moz-progress-bar { background: var(--panel-brand); border-radius: 999px; }
 .conversionPreview { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 28px; padding: 24px 28px; border: 1px solid var(--panel-border); border-radius: 10px; background: var(--panel-surface); }
 .previewVisual { width: 100%; max-width: 420px; margin-inline: auto; }
 .previewDetails { display: grid; gap: 14px; min-width: 0; }
@@ -58,7 +65,6 @@
 .rangeSeparator { color: inherit; font-size: .7em; font-weight: 400; }
 .range { font-size: clamp(30px, 4cqi, 44px); }
 .growth { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; color: var(--panel-muted); font-size: 13px; }
-.growth strong { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--color-green) 10%, transparent); color: var(--color-green); font-weight: 500; }
 .disclosure { margin-top: 14px; color: var(--panel-muted); font-size: 13px; line-height: 1.6; }
 .disclosureTrigger { display: flex; width: fit-content; min-height: 28px; align-items: center; gap: 6px; cursor: pointer; text-align: left; }
 .disclosureTrigger:hover { color: var(--panel-text); }
@@ -199,7 +205,7 @@
     .noAnalysisState { gap: 18px; padding: 32px 18px; }
     .analysisSteps { grid-template-columns: 1fr; }
     .upgradeState, .conversionPreview { padding: 18px; gap: 18px; }
-    .upgradeAction { padding: 16px; }
+    .upgradeAction, .requestAction { padding: 16px; }
     .upgradeMain h2 { font-size: 26px; }
     .conversionPreview .previewVisual { max-width: 260px; }
   .hero { padding: 24px 18px; gap: 24px; }
@@ -282,6 +288,7 @@
 }
 .overviewGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px; align-items: start; }
 .estimate { min-width: 0; padding: 4px 0; }
+.estimateHeading { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .structuredContent .hero:has(.estimate[data-estimate-available="true"]) { border-top: 3px solid var(--panel-brand); }
 .estimate[data-estimate-available="true"] {
   padding: 18px;
@@ -301,7 +308,7 @@
 .actionOverview h3 { font-size: 15px; font-weight: 500; line-height: 1.4; }
 .actionOverview p { color: var(--panel-muted); font-size: 12px; line-height: 1.5; }
 .structuredContent .heroActions button { min-height: 40px; white-space: normal; }
-.structuredContent .summary { gap: 8px; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--panel-border); min-width: 0; }
+.structuredContent .summary { gap: 8px; margin: 0; padding: 0; min-width: 0; }
 .structuredContent .summary .eyebrow { font-size: 15px; font-weight: 500; }
 .structuredContent .summary .eyebrow svg { color: var(--panel-accent-text); }
 .structuredContent .summaryCopy { max-width: none; }
@@ -333,6 +340,8 @@
 .structuredContent .reviewEntry { gap: 16px; padding-top: 16px; }
 @container (min-width: 760px) {
   .overviewGrid { grid-template-columns: minmax(0, 1fr) minmax(300px, 32%); column-gap: 24px; }
+  .estimateHeading { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .estimate[data-estimate-available="true"] .estimateHeading h2:has(+ span) { font-size: 18px; }
   .structuredContent .heroActions { grid-column: 2; grid-row: 1 / 3; align-self: start; }
   .structuredContent .summary { grid-column: 1; grid-row: 2; }
 }
@@ -342,11 +351,19 @@
 }
 @media (max-width: 600px) {
   .structuredContent { gap: 16px; }
-  .overviewGrid { padding: 18px; gap: 16px; }
-  .structuredContent .summary { padding: 14px 0 0; }
+  .overviewGrid { padding: 12px; gap: 16px; }
+  .estimate[data-estimate-available="true"] { padding: 12px; }
+  .estimate[data-estimate-available="true"] h2 { font-size: 17px; line-height: 1.35; }
+  .structuredContent .potential { margin-top: 10px; }
+  .estimate[data-estimate-available="true"] .gain.range { font-size: clamp(22px, 7cqi, 30px); letter-spacing: -.5px; gap: 4px 8px; }
+  .structuredContent .rangeEnd { gap: 6px; }
+  .structuredContent .growth { margin-top: 8px; }
   .structuredContent .opportunity, .structuredContent .comparison, .structuredContent .review { padding: 16px; }
   .structuredContent .heroActions button { min-height: 44px; }
   .structuredContent .heroActions { padding: 12px; }
   .structuredContent .comparisonMetrics { gap: 14px; }
   .structuredContent .comparisonMetrics dd { font-size: 20px; }
+}
+@container (max-width: 300px) {
+  .overviewGrid, .estimate[data-estimate-available="true"] { padding: 10px; }
 }

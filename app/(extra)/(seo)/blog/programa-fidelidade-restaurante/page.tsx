@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { faGift } from "@fortawesome/free-solid-svg-icons";
 
 import BlogArticle, {
@@ -21,6 +22,7 @@ const sections = [
     { id: "recompensa", label: "Escolher recompensa" },
     { id: "meta", label: "Meta de pedidos" },
     { id: "configurar", label: "Como configurar" },
+    { id: "validade", label: "Validade e encerramento" },
     { id: "divulgar", label: "Como divulgar" },
     { id: "erros", label: "Erros comuns" },
     { id: "metricas", label: "O que medir" },
@@ -42,6 +44,14 @@ const faq = [
         question: "Posso definir um valor mínimo para o pedido contar?",
         answer:
             "Sim. No programa de fidelidade do iMenu é possível definir um valor mínimo. Pedidos concluídos abaixo desse valor não precisam gerar progresso no programa.",
+    },
+    {
+        question: "Posso definir prazo para os selos e a recompensa?",
+        answer: "Sim. Os prazos são independentes: um começa na primeira compra válida para completar a meta e o outro começa quando a meta é atingida para resgatar a recompensa. Ambos podem ficar sem prazo.",
+    },
+    {
+        question: "Posso desativar a fidelidade sem interromper os ciclos atuais?",
+        answer: "Sim. Se houver clientes com selos válidos, escolha Desativar aos poucos para permitir que concluam os ciclos atuais, sem iniciar novos. Desativar agora interrompe os ciclos restantes.",
     },
     {
         question: "A recompensa pode incluir complementos?",
@@ -181,6 +191,7 @@ export default function ProgramaFidelidadeRestaurantePage() {
                         "Escolha o valor mínimo para um pedido contar, se necessário",
                         "Selecione os itens que farão parte da recompensa",
                         "Marque os complementos incluídos em cada item",
+                        "Defina a validade dos selos e da recompensa, se desejar",
                         "Confira se a configuração foi salva e faça um pedido de teste",
                         "Conclua o pedido de teste para conferir o crédito do selo",
                         "Valide o fluxo de resgate antes de divulgar aos clientes",
@@ -196,6 +207,13 @@ export default function ProgramaFidelidadeRestaurantePage() {
                     o progresso e simule o resgate. Programa de fidelidade só está pronto
                     quando o ciclo completo funciona.
                 </BlogCallout>
+            </BlogSection>
+
+            <BlogSection id="validade" title="Como definir a validade de um programa de fidelidade">
+                <p>Na seção <strong>Validade</strong> da aba Fidelidade, você pode configurar dois prazos independentes. O primeiro começa na primeira compra válida e define quanto tempo o cliente tem para completar a meta. O segundo começa quando a meta é atingida e define quanto tempo há para resgatar a recompensa. Ambos podem ficar sem prazo.</p>
+                <p>Escolha prazos compatíveis com a frequência de compra do seu público e informe as condições ao divulgar o programa. No iMenu Plus, o <Link href="/blog/automacao-marketing-whatsapp-restaurantes" className="font-semibold text-brand underline">Lembrete de fidelidade pelo WhatsApp</Link> pode avisar clientes elegíveis sobre selos e recompensas próximos de expirar.</p>
+                <BlogSubheading>Como encerrar o programa?</BlogSubheading>
+                <p>Quando houver ciclos válidos, <strong>Desativar aos poucos</strong> permite que os clientes concluam esses ciclos e resgatem as recompensas, sem iniciar novos. <strong>Desativar agora</strong> interrompe os ciclos restantes. Você pode reativar o programa pelo painel.</p>
             </BlogSection>
 
             <BlogSection id="divulgar" title="Como divulgar fidelidade sem criar confusão">

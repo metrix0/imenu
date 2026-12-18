@@ -7,7 +7,7 @@ jest.mock("@/lib/stores/restaurant-owner/creationStore", () => ({
   useCreationStore: (select: any) => select({ restaurantId: "owner" }),
   useRestaurantPlus: () => true,
 }));
-jest.mock("next/navigation", () => ({ usePathname: () => "/painel/assistente-ia", useParams: () => ({}) }));
+jest.mock("next/navigation", () => ({ usePathname: () => "/painel/assistente-ia", useParams: () => ({}), useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@/lib/analytics/plusExposure", () => ({ usePlusExposure: jest.fn() }));
 jest.mock("@/lib/api/instrumentation-client", () => ({ capturePosthogLightweight: jest.fn() }));
 jest.mock("@/components/restaurant-owner/ia-vendas/IaPlusSalesModal", () => ({

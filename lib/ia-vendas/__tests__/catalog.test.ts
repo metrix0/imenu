@@ -87,6 +87,9 @@ const samples: Record<string, unknown> = {
   show_coupon: true,
   one_coupon_per_user: false,
   goal_count: 10,
+  closing: false,
+  completion_expiry_days: 30,
+  reward_expiry_days: 15,
   min_order_value_cents: 1000,
   reward_item_id: uuid,
   reward_subitem_ids: [uuid],
@@ -131,6 +134,15 @@ test("growth automation proposals use complete settings with validated limits", 
   })).toThrow("Limite diário");
   expect(() => validate("automatic_upsell", { enabled: true })).not.toThrow();
   expect(() => validate("automatic_upsell", { recommendations: { items: [] } })).toThrow();
+});
+
+test("loyalty validity accepts independent nullable deadlines and rejects invalid days", () => {
+  expect(validate("loyalty_programs", { completion_expiry_days: 1, reward_expiry_days: null })).toEqual({ completion_expiry_days: 1, reward_expiry_days: null });
+  expect(validate("loyalty_programs", { reward_expiry_days: 3650 })).toEqual({ reward_expiry_days: 3650 });
+  for (const days of [0, 3651, -1, 1.5])
+    expect(() => validate("loyalty_programs", { completion_expiry_days: days })).toThrow();
+  expect(() => validate("loyalty_programs", { active: false, closing: true })).toThrow("programa ativo");
+  expect(() => validate("loyalty_programs", { active: true, closing: true }, true)).toThrow("programa ativo");
 });
 
 test("operating-hours proposals require the full seven-day schedule and HH:MM slots", () => {
