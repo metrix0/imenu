@@ -77,7 +77,7 @@ export default function Page() {
         <div className="bg-white text-[#1d1d1d]">
             <section className="bg-[#fff4ed]">
                 <div className="relative mx-auto grid max-w-6xl items-center gap-5 px-5 pt-6 pb-8 sm:px-8 md:grid-cols-2 md:gap-8 lg:gap-16">
-                    <div className="min-w-0">
+                    <div className="relative min-w-0">
                         <h1 className="max-w-2xl text-balance text-[clamp(2.25rem,5vw,4rem)] font-extrabold leading-[1.04] tracking-[-0.045em]">
                             Crie seu cardápio digital <span className="text-[#c43700]">grátis</span>
                         </h1>
@@ -93,6 +93,20 @@ export default function Page() {
                                 Abrir cardápio de exemplo
                             </Link>
                         </div>
+                        <svg
+                            aria-hidden="true"
+                            viewBox="0 0 420 76"
+                            fill="none"
+                            className="pointer-events-none absolute -right-2 top-full mt-7 hidden h-auto w-[82%] text-[#d93d00] md:block"
+                        >
+                            <path
+                                d="M8 36C29 60 104 69 190 66S353 51 412 8M376 15Q396 13 412 8Q405 23 398 37"
+                                stroke="currentColor"
+                                strokeWidth="7.5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            />
+                        </svg>
                     </div>
                     <iframe
                         id="free-menu-demo"
