@@ -539,6 +539,7 @@ export default function MenuItemRow({
     );
 
     if (!isEditing) {
+        const isOutOfStock = item.stock_enabled && Number(stockInput || 0) <= 0;
         return (
             <>
                 <div
@@ -556,19 +557,16 @@ export default function MenuItemRow({
                         {renderImageArea()}
 
                         <div className="flex min-w-0 flex-1 flex-col 2xl:text-lg">
-                            <div className="flex min-w-0 items-center gap-2">
-                                <span className="truncate font-medium text-gray-900 panel-text-primary">
+                            <div className={`flex min-w-0 items-center gap-2 ${isOutOfStock ? "max-md:flex-wrap max-md:gap-y-1" : ""}`}>
+                                <span className="max-w-full truncate font-medium text-gray-900 panel-text-primary">
                                     {name}
                                 </span>
                                 {!isAvailable && (
                                     <Badge variant="danger">Pausado</Badge>
                                 )}
-                                {item.stock_enabled &&
-                                    Number(stockInput || 0) <= 0 && (
-                                        <span className="shrink-0 text-[10px] font-bold panel-weight-medium uppercase px-2 py-0.5 rounded-full bg-red-100 text-red-600">
-                                            Sem estoque
-                                        </span>
-                                    )}
+                                {isOutOfStock && (
+                                    <Badge variant="danger">Sem estoque</Badge>
+                                )}
                             </div>
 
                             {description ? (
