@@ -95,14 +95,14 @@ export default function Page() {
                         </div>
                         <svg
                             aria-hidden="true"
-                            viewBox="0 0 420 76"
+                            viewBox="0 0 280 80"
                             fill="none"
-                            className="pointer-events-none absolute -right-2 top-full mt-7 hidden h-auto w-[82%] text-[#d93d00] md:block"
+                            className="pointer-events-none absolute -right-5 top-full -mt-3 hidden h-auto w-[58%] text-[#d93d00] md:block lg:-right-12"
                         >
                             <path
-                                d="M8 36C29 60 104 69 190 66S353 51 412 8M376 15Q396 13 412 8Q405 23 398 37"
+                                d="M8 36C57 75 155 76 214 45C236 33 256 20 272 8M247 10Q259 11 272 8Q265 23 255 32"
                                 stroke="currentColor"
-                                strokeWidth="7.5"
+                                strokeWidth="5"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
                             />
