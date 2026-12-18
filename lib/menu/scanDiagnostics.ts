@@ -92,7 +92,17 @@ type PriorMenuScan<Result> = MenuScanResult<Result> & {
     already_claimed: boolean;
 };
 
-export async function claimMenuScanFileAnalysis<Result>(
+export function menuScanLinkFingerprint(raw: string, existingMenuContext: string | undefined, extractRestaurantName: boolean): string | undefined {
+    const link = raw.trim();
+    if (!link || link.length > 2048) return undefined;
+
+    // Keep the full link, including the query and fragment, since either can select a different menu.
+    return createHash("sha256")
+        .update(JSON.stringify(["menu-link-v1", link, existingMenuContext ?? "", extractRestaurantName]))
+        .digest("hex");
+}
+
+export async function claimMenuScanAnalysis<Result>(
     restaurantId: string, attemptId: string, fingerprint: string,
 ): Promise<PriorMenuScan<Result> | null | undefined> {
     return withTransaction(async client => {

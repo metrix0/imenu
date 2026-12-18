@@ -11,8 +11,8 @@ import { importMenuPhotos, importScannedProductPhoto, importScannedMenuPhotos, t
 import { menuPhotoPdfParts } from "@/lib/menu/menuPhotoPdf";
 import { recordGeminiMenuFallback } from "@/lib/dev/health";
 import {
-    beginMenuScan, claimMenuScanFileAnalysis, menuScanFileMetadata, menuScanFilePaths,
-    menuScanLinkDomain, menuScanSourceUrl, recordMenuScan, recordMenuScanProgress,
+    beginMenuScan, claimMenuScanAnalysis, menuScanFileMetadata, menuScanFilePaths,
+    menuScanLinkDomain, menuScanLinkFingerprint, menuScanSourceUrl, recordMenuScan, recordMenuScanProgress,
     scanAttemptIdPattern, waitForMenuScanResult, type MenuScanDiagnostics, type MenuScanTimings,
 } from "@/lib/menu/scanDiagnostics";
 
@@ -1362,8 +1362,7 @@ export async function POST(req: Request) {
         const access = await getScanAccess(restaurantId);
         const existingMenuContext = access.hasItems ? await getExistingMenuContext(restaurantId) : undefined;
 
-        let pageText: string | undefined;
-        let photos: MenuPhoto[] = [];
+        let retryFingerprint: string | undefined;
         if (menuUrl !== undefined) {
             isLinkImport = true;
             if (typeof menuUrl !== "string" || (Array.isArray(urls) && urls.length > 0)) {
@@ -1373,12 +1372,7 @@ export async function POST(req: Request) {
                     { status: 400 }
                 );
             }
-            const linkDiagnostic = diagnostic;
-            const page = await timeScanStage(timingsMs, "link_read", () =>
-                readPublicMenuLink(menuUrl, text => { linkDiagnostic.extractedText = text; }),
-            );
-            pageText = page.text;
-            photos = page.images;
+            if (attemptId) retryFingerprint = menuScanLinkFingerprint(menuUrl, existingMenuContext, extractRestaurantName);
         } else if (
             !Array.isArray(urls) ||
             urls.length === 0 ||
@@ -1391,7 +1385,6 @@ export async function POST(req: Request) {
             );
         }
 
-        let retryFingerprint: string | undefined;
         let ownedSourceUrls: string[] = [];
         const source = diagnostic.source;
         if (source && "files" in source && user?.id && source.files.length === urls.length &&
@@ -1405,40 +1398,52 @@ export async function POST(req: Request) {
             } catch {
                 console.warn("[SCAN_MENU] Não foi possível identificar os arquivos da importação.");
             }
-            if (attemptId && retryFingerprint) {
-                const prior = await claimMenuScanFileAnalysis<ReturnType<typeof buildResponse>>(
-                    restaurantId, attemptId, retryFingerprint,
-                );
-                if (prior === null) {
-                    diagnostic = undefined;
-                    return NextResponse.json({ error: "Tentativa de scan indisponível." }, { status: 409 });
-                }
-                if (prior) {
-                    if (prior.attempt_id === attemptId) diagnostic = undefined;
-                    else diagnostic.reusedFromAttemptId = prior.attempt_id;
+        }
 
-                    const finished = await waitForMenuScanResult(restaurantId, prior, req.signal);
-                    if (finished?.outcome === "success" && finished.result) {
-                        // Cached results retain their prepared images or signed original crop plan.
-                        // Do not remap source indices: retries may contain repeated copies.
-                        if (extractRestaurantName) await saveScannedRestaurantName(restaurantId, finished.result.restaurant_name);
-                        if (diagnostic) diagnostic.outcome = "success";
-                        return NextResponse.json(finished.result);
-                    }
-                    if (finished?.outcome === "empty") {
-                        if (diagnostic) {
-                            diagnostic.outcome = "empty";
-                            diagnostic.errorCode = finished.error_code ?? "no_products";
-                        }
-                        return emptyMenuScanResponse(false);
-                    }
-                    if (diagnostic) diagnostic.errorCode = finished?.error_code ?? "scan_result_unavailable";
-                    return NextResponse.json(
-                        { error: "Não foi possível recuperar a análise anterior. Tente novamente." },
-                        { status: finished?.outcome === "failed" ? 500 : 503 },
-                    );
-                }
+        if (attemptId && retryFingerprint) {
+            const prior = await claimMenuScanAnalysis<ReturnType<typeof buildResponse>>(
+                restaurantId, attemptId, retryFingerprint,
+            );
+            if (prior === null) {
+                diagnostic = undefined;
+                return NextResponse.json({ error: "Tentativa de scan indisponível." }, { status: 409 });
             }
+            if (prior) {
+                if (prior.attempt_id === attemptId) diagnostic = undefined;
+                else diagnostic.reusedFromAttemptId = prior.attempt_id;
+
+                const finished = await waitForMenuScanResult(restaurantId, prior, req.signal);
+                if (finished?.outcome === "success" && finished.result) {
+                    // Cached results retain their prepared images or signed original crop plan.
+                    // Do not remap source indices: retries may contain repeated copies.
+                    if (extractRestaurantName) await saveScannedRestaurantName(restaurantId, finished.result.restaurant_name);
+                    if (diagnostic) diagnostic.outcome = "success";
+                    return NextResponse.json(finished.result);
+                }
+                if (finished?.outcome === "empty") {
+                    if (diagnostic) {
+                        diagnostic.outcome = "empty";
+                        diagnostic.errorCode = finished.error_code ?? "no_products";
+                    }
+                    return emptyMenuScanResponse(isLinkImport);
+                }
+                if (diagnostic) diagnostic.errorCode = finished?.error_code ?? "scan_result_unavailable";
+                return NextResponse.json(
+                    { error: "Não foi possível recuperar a análise anterior. Tente novamente." },
+                    { status: finished?.outcome === "failed" ? 500 : 503 },
+                );
+            }
+        }
+
+        let pageText: string | undefined;
+        let photos: MenuPhoto[] = [];
+        if (typeof menuUrl === "string") {
+            const linkDiagnostic = diagnostic;
+            const page = await timeScanStage(timingsMs, "link_read", () =>
+                readPublicMenuLink(menuUrl, text => { linkDiagnostic.extractedText = text; }),
+            );
+            pageText = page.text;
+            photos = page.images;
         }
 
         let parsed: ParsedMenu | undefined;

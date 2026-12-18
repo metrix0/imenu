@@ -841,6 +841,8 @@ const scanProgress = (progress: object) => new Request(url, {
 
 it("records the start and provider result on the same tracked attempt", async () => {
     setExistingItems(0);
+    const transactionQuery = jest.fn().mockResolvedValue({ rows: [], rowCount: 1 });
+    (withTransaction as jest.Mock).mockImplementation(callback => callback({ query: transactionQuery }));
     (readPublicMenuLink as jest.Mock).mockResolvedValue({ text: "Suco R$ 9,00", images: [] });
     mockOpenAiCreate.mockResolvedValue({ output_text: JSON.stringify({
         items: [{ name: "Suco", price_cents: 900, category_name: "Bebidas" }],
@@ -856,6 +858,11 @@ it("records the start and provider result on the same tracked attempt", async ()
     expect(diagnostics()[0][1][4]).toEqual({ input: "https://example.test/menu", url: "https://example.test/menu" });
     expect(diagnostics()[1][1].slice(0, 3)).toEqual([trackedRestaurant, "link", "success"]);
     expect(diagnostics()[1][1][13]).toBe(trackedAttempt);
+    const fingerprint = diagnostics()[1][1][14];
+    expect(fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(diagnostics()[1][1][15]).toEqual(await response.json());
+    expect(transactionQuery).toHaveBeenCalledWith(expect.stringContaining("UPDATE public.menu_scan_events SET retry_fingerprint"),
+        [trackedRestaurant, trackedAttempt, fingerprint, null]);
 });
 
 it("rejects tracking for a restaurant the caller does not own", async () => {
@@ -884,13 +891,17 @@ const retryUploadPath = "2b8d3c6c-7545-4cc1-be37-9911aac77558-menu.pdf";
 const retryOriginalAttempt = "72ce4307-3e13-4f41-b3a7-909155ff1876";
 const fileMetadata = { etag: '"a8cfb0e4c0bd45cbbb08686865b3b137"', mime: "application/pdf", size: "710", pdf: true };
 
-describe("interrupted file retry drafts", () => {
+describe("interrupted scan retry drafts", () => {
     const trackedFile = (attemptId = trackedAttempt, paths = [retryUploadPath]) => new Request(url, {
         method: "POST", headers: { Authorization: "Bearer test", "Content-Type": "application/json" },
         body: JSON.stringify({
             restaurantId: trackedRestaurant, attemptId,
             urls: paths.map(path => retryStorage + "/storage/v1/object/public/full-menu-images-ai/" + path),
         }),
+    });
+    const trackedLink = (attemptId = trackedAttempt) => new Request(url, {
+        method: "POST", headers: { Authorization: "Bearer test", "Content-Type": "application/json" },
+        body: JSON.stringify({ restaurantId: trackedRestaurant, attemptId, menuUrl: "https://example.test/menu", urls: [] }),
     });
     const priorStorage = process.env.NEXT_PUBLIC_SUPABASE_URL;
 
@@ -946,6 +957,23 @@ describe("interrupted file retry drafts", () => {
         expect(diagnostics()[1][1].slice(14)).toEqual([null, null, retryOriginalAttempt, null]);
     });
 
+    it("reuses an unseen link result without reading the site or calling AI again", async () => {
+        process.env.GEMINI_API_KEY = "test-gemini-key";
+        const result = { items: [{ name: "Suco", price_cents: 900, image_path: "menu/suco.jpg" }], categories: [] };
+        const transactionQuery = mockDraftQueries({ attempt_id: retryOriginalAttempt, result });
+
+        const response = await POST(trackedLink());
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual(result);
+        expect(readPublicMenuLink).not.toHaveBeenCalled();
+        expect(importMenuPhotos).not.toHaveBeenCalled();
+        expect(global.fetch).not.toHaveBeenCalled();
+        expect(mockOpenAiCreate).not.toHaveBeenCalled();
+        expect(transactionQuery).toHaveBeenCalledWith(expect.stringContaining("source.viewed_at IS NULL"),
+            [trackedRestaurant, trackedAttempt, expect.stringMatching(/^[0-9a-f]{64}$/), "15 minutes"]);
+        expect(diagnostics()[1][1].slice(14)).toEqual([null, null, retryOriginalAttempt, null]);
+    });
+
     it.each([true, false])("stages only successful fresh results (products: %s)", async foundProducts => {
         mockDraftQueries();
         mockOpenAiCreate.mockResolvedValue({ output_text: JSON.stringify({
@@ -976,8 +1004,12 @@ describe("interrupted file retry drafts", () => {
         expect(withTransaction).not.toHaveBeenCalled();
     });
 
-    it.each([true, false])("joins analysis in progress even after closing the modal (products: %s)", async foundProducts => {
+    it.each([
+        ["files", true], ["files", false], ["link", true], ["link", false],
+    ] as const)("joins %s analysis in progress even after closing the modal (products: %s)", async (inputType, foundProducts) => {
         const transactionQuery = mockDraftQueries();
+        const submit = inputType === "link" ? trackedLink : trackedFile;
+        (readPublicMenuLink as jest.Mock).mockResolvedValue({ text: "Suco R$ 9,00", images: [] });
         let claimed = false;
         let markJoined!: () => void;
         const joined = new Promise<void>(resolve => { markJoined = resolve; });
@@ -1014,17 +1046,17 @@ describe("interrupted file retry drafts", () => {
             return providerResult;
         });
 
-        const first = POST(trackedFile(retryOriginalAttempt));
+        const first = POST(submit(retryOriginalAttempt));
         await providerStarted;
         const closed = await PATCH(new Request(url, {
             method: "PATCH",
             body: JSON.stringify({
                 restaurantId: trackedRestaurant, attemptId: retryOriginalAttempt,
-                event: "interrupted", inputType: "files", stage: "analysis", reason: "modal",
+                event: "interrupted", inputType, stage: "analysis", reason: "modal",
             }),
         }));
         expect(closed.status).toBe(204);
-        const second = POST(trackedFile());
+        const second = POST(submit());
         await joined;
         expect(mockOpenAiCreate).toHaveBeenCalledTimes(1);
         finishProvider({ output_text: JSON.stringify({
@@ -1037,6 +1069,7 @@ describe("interrupted file retry drafts", () => {
         expect(resumed.status).toBe(original.status);
         expect(await resumed.json()).toEqual(await original.json());
         expect(mockOpenAiCreate).toHaveBeenCalledTimes(1);
+        expect(readPublicMenuLink).toHaveBeenCalledTimes(inputType === "link" ? 1 : 0);
         const resumedDiagnostic = diagnostics().find(([, params]) => params[13] === trackedAttempt);
         expect(resumedDiagnostic?.[1].slice(14)).toEqual([null, null, retryOriginalAttempt, null]);
     });
@@ -1066,6 +1099,18 @@ describe("interrupted file retry drafts", () => {
         expect(await fingerprint(["a.pdf", "b.pdf"], "new context")).not.toBe(initial);
         sql.mockResolvedValueOnce({ rows: [fileMetadata] });
         expect(await menuScanFileMetadata(retryUploadOwner, ["a.pdf", "unavailable.pdf"], "context")).toBeUndefined();
+    });
+
+    it("scopes link fingerprints to the full submitted URL, current menu context and name extraction", async () => {
+        const { menuScanLinkFingerprint } = await import("@/lib/menu/scanDiagnostics");
+        const link = "https://example.test/menu?store=1#lunch";
+        const initial = menuScanLinkFingerprint(link, "context", false);
+        expect(initial).toMatch(/^[0-9a-f]{64}$/);
+        expect(menuScanLinkFingerprint(` ${link} `, "context", false)).toBe(initial);
+        expect(menuScanLinkFingerprint(link.replace("store=1", "store=2"), "context", false)).not.toBe(initial);
+        expect(menuScanLinkFingerprint(link.replace("#lunch", "#dinner"), "context", false)).not.toBe(initial);
+        expect(menuScanLinkFingerprint(link, "new context", false)).not.toBe(initial);
+        expect(menuScanLinkFingerprint(link, "context", true)).not.toBe(initial);
     });
 
     it("continues with fresh analysis if file metadata lookup fails", async () => {
