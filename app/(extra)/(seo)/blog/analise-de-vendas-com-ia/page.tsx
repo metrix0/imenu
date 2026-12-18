@@ -30,7 +30,7 @@ const faq = [
     { question: "A IA aplica as melhorias automaticamente?", answer: "Com iMenu Plus, você pode revisar as propostas e confirmar a aplicação. Depois da aprovação, o iMenu executa as mudanças compatíveis no restaurante. A análise, por si só, não altera produtos, preços ou configurações." },
     { question: "O valor estimado é uma promessa de faturamento?", answer: "Não. É uma projeção baseada em dados observados e hipóteses de adesão ou melhora. Ela não garante vendas nem lucro e pode incluir apenas parte das oportunidades identificadas." },
     { question: "Posso conversar sobre uma recomendação antes de aprovar?", answer: "Sim, com iMenu Plus. A conversa sobre a oportunidade usa o contexto da análise para esclarecer a recomendação ou preparar ajustes antes de você decidir o que aplicar." },
-    { question: "Uma análise mais rápida significa resultado imediato?", answer: "Não. O iMenu Plus permite acessar a análise sem esperar a seleção gratuita, mas a preparação ainda depende do processamento e da disponibilidade do serviço. Não há um prazo fixo prometido neste guia." },
+    { question: "Quanto tempo leva para uma análise do Vendas IA ficar pronta?", answer: "Com iMenu Plus, você pode solicitar a análise pelo painel assim que houver dados suficientes. O relatório costuma ficar pronto em 1 a 5 minutos, dependendo do processamento e da disponibilidade do serviço." },
 ];
 
 export default function AnaliseDeVendasComIaPage() {
@@ -207,8 +207,13 @@ export default function AnaliseDeVendasComIaPage() {
                 <p>
                     O <strong>iMenu Plus</strong> libera acesso completo às oportunidades,
                     conversa sobre a análise e aplicação automática das propostas após aprovação.
-                    Também permite acessar a análise sem depender da seleção gratuita — a vantagem
-                    de acesso mais rápido não significa que todo relatório ficará pronto instantaneamente.
+                    Com Plus, abra Vendas IA e use <strong>Solicitar análise</strong> quando a opção
+                    estiver disponível. É possível começar antes de dez pedidos concluídos quando há
+                    produtos disponíveis no cardápio ou pedidos concluídos nos últimos 28 dias.
+                    Com menos de dez pedidos concluídos nesse período, a análise pode ajudar a revisar
+                    o cardápio, mas não apresenta uma projeção de faturamento. O relatório costuma
+                    ficar pronto em 1 a 5 minutos, conforme o processamento. Após uma análise concluída,
+                    é possível solicitar outra depois de sete dias.
                 </p>
                 <p>
                     Acesse <Link href="/painel/vendas-ia" className="font-semibold text-brand hover:underline">Vendas IA no painel</Link> para

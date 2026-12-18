@@ -305,6 +305,18 @@ const ACTION_SPECIAL_SCHEMAS: Record<string, Data> = {
     items: UUID_SCHEMA,
     maxItems: 100,
   },
+  closing: {
+    type: "boolean",
+    description: "Encerramento de fidelidade: active=true e closing=true encerra aos poucos; active=false e closing=false desativa imediatamente; active=true e closing=false reativa. Informe os dois campos em mudanças de estado.",
+  },
+  completion_expiry_days: {
+    type: "integer", minimum: 1, maximum: 3650,
+    description: "Prazo para completar a meta desde a primeira compra válida, em dias. null significa sem prazo.",
+  },
+  reward_expiry_days: {
+    type: "integer", minimum: 1, maximum: 3650,
+    description: "Prazo para resgatar desde a conclusão da meta, em dias. null significa sem prazo.",
+  },
   automations: {
     type: "object",
     description: "Configuração COMPLETA das três automações de Marketing. Preserve mensagens, ofertas, limites e regras não alterados. Reativação usa 30 dias. Requer iMenu Plus e WhatsApp conectado.",
@@ -537,6 +549,13 @@ export function validate(entity: string, input: unknown, create = false): Data {
         )
           throw new SalesError("Horário inválido.");
     }
+  if (entity === "loyalty_programs") {
+    for (const days of [value.completion_expiry_days, value.reward_expiry_days])
+      if (days != null && (!Number.isInteger(days) || days < 1 || days > 3650))
+        throw new SalesError("Informe um prazo entre 1 e 3650 dias ou sem prazo.");
+    if (value.closing === true && (create || value.active === false))
+      throw new SalesError("O encerramento gradual exige um programa ativo.");
+  }
   if (
     value.reward_subitem_ids != null &&
     (!Array.isArray(value.reward_subitem_ids) ||

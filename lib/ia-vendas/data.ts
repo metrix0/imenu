@@ -9,6 +9,7 @@ import { SalesError, type Data } from "./types";
 import { BEVERAGE_PATTERN, SIDE_PATTERN, COMBO_PATTERN, cartAddOnCandidates, productReviewTargets } from "./products";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { readAutomationSettings } from "@/lib/services/crmRules";
+import { loyaltyPendingExists } from "@/lib/services/loyaltyCycles";
 export function imageUrl(path: string | null, bucket = "menu-images") {
   if (!path) return null;
   if (isMenuExampleImage(path) || /^https:\/\//.test(path)) return path;
@@ -25,11 +26,12 @@ export async function readData(
   options?: { ids?: string[]; fields?: string[]; limit?: number },
 ) {
   const available = fields(entity);
+  const loyalty = entity === "loyalty_programs";
   const selectedFields = options?.fields;
   if (selectedFields !== undefined && (
     !Array.isArray(selectedFields) || !selectedFields.length ||
     selectedFields.some((field) => typeof field !== "string" ||
-      (field !== key(entity) && !Object.hasOwn(available, field)))
+      (field !== key(entity) && !(loyalty && field === "has_pending") && !Object.hasOwn(available, field)))
   )) throw new SalesError("Campos inválidos.");
   const ids = options?.ids;
   if (ids !== undefined && (
@@ -39,7 +41,7 @@ export async function readData(
   const limit = options?.limit ?? 50;
   if (!Number.isInteger(limit) || limit < 1 || limit > 50)
     throw new SalesError("Limite de registros inválido.");
-  const cols = [...new Set([key(entity), ...(selectedFields ?? Object.keys(available))])],
+  const cols = [...new Set([key(entity), ...(selectedFields ?? Object.keys(available))])].filter(field => field !== "has_pending"),
     order =
       {
         categories: "t.position,t.id",
@@ -57,7 +59,7 @@ export async function readData(
   const filter = ids ? ` AND t.${key(entity)}=ANY($${complete ? 2 : 3}::uuid[])` : "";
   const rows = (
     await execute(
-      `SELECT ${cols.map((k) => `t.${k}`).join(",")} FROM public.${entity} t WHERE ${scope(entity)}${filter} ORDER BY ${order} ${complete ? "" : `LIMIT ${limit + 1} OFFSET $2`}`,
+      `SELECT ${cols.map((k) => `t.${k}`).join(",")}${loyalty ? `, ${loyaltyPendingExists("t.restaurant_id")} AS has_pending` : ""} FROM public.${entity} t WHERE ${scope(entity)}${filter} ORDER BY ${order} ${complete ? "" : `LIMIT ${limit + 1} OFFSET $2`}`,
       complete ? [restaurant, ...(ids ? [ids] : [])] : [restaurant, offset, ...(ids ? [ids] : [])],
     )
   ).rows;

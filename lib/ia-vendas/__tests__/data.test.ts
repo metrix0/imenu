@@ -45,10 +45,13 @@ test("deep context deterministically reads all commercial entities in a consiste
   const reads = c.query.mock.calls.filter(([s]) => s.includes(" t WHERE "));
   expect(reads).toHaveLength(Object.keys(FIELDS).length);
   for (const [sql, params] of reads) {
-    expect(sql).not.toMatch(/LIMIT|OFFSET/);
+    expect(sql.slice(sql.lastIndexOf(" ORDER BY "))).not.toMatch(/LIMIT|OFFSET/);
     expect(params).toEqual(["restaurant"]);
     expect(sql).toContain("$1");
   }
+  const loyaltyRead = reads.find(([sql]) => sql.includes("FROM public.loyalty_programs t"))?.[0];
+  expect(loyaltyRead).toContain("b.restaurant_id=t.restaurant_id");
+  expect(loyaltyRead).toContain("AS has_pending");
   expect(
     c.query.mock.calls.find(([s]) => s.includes("WITH selected"))[0],
   ).not.toContain("LIMIT 100");

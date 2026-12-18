@@ -338,6 +338,64 @@ test("extra loyalty rewards must belong to the restaurant and their complements 
   });
 });
 
+test("loyalty validity and closure are scoped, reviewed, and only change the program configuration", async () => {
+  const reward = "33333333-3333-4333-8333-333333333333";
+  const originalQuery = c.query.getMockImplementation()!;
+  const draft = (values: Record<string, unknown>) => ({
+    title: "Fidelidade", reason: "Configuração solicitada", operations: [{ entity: "loyalty_programs", kind: "update", id, values }],
+  });
+  let pending = true;
+  current = { id, restaurant_id: restaurant, active: true, closing: false, goal_count: 5, reward_item_id: reward, completion_expiry_days: 30, reward_expiry_days: 15 };
+
+  await c.query.withImplementation(async (sql, params = []) => {
+    if (sql.includes("SELECT t.* FROM public.loyalty_programs"))
+      return { rows: params[0] === restaurant && params[1] === id ? [structuredClone(current)] : [] };
+    if (sql.includes("SELECT t.* FROM public.items"))
+      return { rows: params[0] === restaurant && params[1] === reward ? [{ id: reward, restaurant_id: restaurant }] : [] };
+    if (sql.includes("AS pending")) return { rows: [{ pending }] };
+    if (sql.startsWith("UPDATE public.loyalty_programs")) {
+      calls.push({ sql, params });
+      expect(params.slice(0, 2)).toEqual([restaurant, id]);
+      for (const match of sql.matchAll(/"([a-z_]+)"=\$(\d+)/g)) current[match[1]] = params[Number(match[2]) - 1];
+      return { rows: [structuredClone(current)] };
+    }
+    return originalQuery(sql, params);
+  }, async () => {
+    await expect(propose("55555555-5555-4555-8555-555555555555", id, id, draft({ reward_expiry_days: 7 }))).rejects.toThrow("Registro não encontrado");
+    const expiry = await propose(restaurant, id, id, draft({ reward_expiry_days: null }));
+    expect(expiry.operations[0].before).toEqual({ reward_expiry_days: 15 });
+    expect(calls.some(call => call.sql.startsWith("UPDATE public.loyalty_programs"))).toBe(false);
+    action = { ...action, ...expiry, status: "applying" };
+    action = await execute(restaurant, id, false);
+    expect(current).toMatchObject({ completion_expiry_days: 30, reward_expiry_days: null, active: true, closing: false });
+    await execute(restaurant, id, true);
+    expect(current.reward_expiry_days).toBe(15);
+
+    await expect(propose(restaurant, id, id, draft({ active: false }))).rejects.toThrow("Escolha explicitamente");
+    const gradual = await propose(restaurant, id, id, draft({ active: true, closing: true }));
+    expect(gradual.operations[0].before).toEqual({ active: true, closing: false });
+    action = { ...action, ...gradual, status: "applying" };
+    pending = false;
+    await expect(execute(restaurant, id, false)).rejects.toThrow("ciclos válidos");
+    expect(current.closing).toBe(false);
+    pending = true;
+    action = await execute(restaurant, id, false);
+    expect(current).toMatchObject({ active: true, closing: true });
+    await execute(restaurant, id, true);
+    expect(current).toMatchObject({ active: true, closing: false });
+
+    const immediate = await propose(restaurant, id, id, draft({ active: false, closing: false }));
+    action = { ...action, ...immediate, status: "applying" };
+    action = await execute(restaurant, id, false);
+    expect(current).toMatchObject({ active: false, closing: false });
+    const reactivate = await propose(restaurant, id, id, draft({ active: true, closing: false }));
+    action = { ...action, ...reactivate, status: "applying" };
+    action = await execute(restaurant, id, false);
+    expect(current).toMatchObject({ active: true, closing: false });
+    expect(calls.some(call => /^(?:UPDATE|INSERT INTO|DELETE FROM) (?:public\.)?loyalty_(?:cycles|balances)/.test(call.sql))).toBe(false);
+  });
+});
+
 
 test("individual review persists one applied row and bulk apply skips ignored and applied rows", async () => {
   const { reviewOperation } = await import("../actions");

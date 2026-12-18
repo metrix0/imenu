@@ -18,6 +18,7 @@ import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { AUTOMATION_KINDS, readAutomationSettings } from "@/lib/services/crmRules";
 import { automationOffers } from "@/lib/services/crmAutomations";
+import { loyaltyPendingExists } from "@/lib/services/loyaltyCycles";
 import {
   SalesError,
   object,
@@ -145,6 +146,26 @@ async function requireMenuAppearanceAccess(c: PoolClient, restaurant: string, en
     !(await hasIMenuPlusAccess(restaurant, c)))
     throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
 }
+async function validateLoyaltyTransition(c: PoolClient, restaurant: string, current: Data | null, values: Data) {
+  const hasActive = Object.hasOwn(values, "active");
+  const hasClosing = Object.hasOwn(values, "closing");
+  if (!hasActive && !hasClosing) return;
+  if (hasClosing && (typeof values.active !== "boolean" || (values.closing && values.active !== true)))
+    throw new SalesError("Escolha desativar agora, desativar aos poucos ou reativar o programa.");
+  if (!current) return;
+  if (!hasClosing && current.closing === true)
+    throw new SalesError("Informe se deseja reativar ou desativar o programa que está encerrando.");
+  const gradual = values.closing === true;
+  const unspecifiedDisable = hasActive && values.active !== true && !hasClosing;
+  if (!gradual && !unspecifiedDisable) return;
+  const pending = (await c.query<{ pending: boolean }>(
+    `SELECT ${loyaltyPendingExists("$1")} AS pending`, [restaurant],
+  )).rows[0]?.pending === true;
+  if (gradual && (current.active !== true || !pending))
+    throw new SalesError("Não há um programa ativo com ciclos válidos para encerrar aos poucos. Peça uma proposta atualizada.", 409);
+  if (unspecifiedDisable && pending)
+    throw new SalesError("Há ciclos válidos. Escolha explicitamente desativar agora ou desativar aos poucos.");
+}
 async function write(c: PoolClient, restaurant: string, op: Operation) {
   if (op.kind === "delete") {
     await deletable(c, op.entity, op.id);
@@ -157,13 +178,13 @@ async function write(c: PoolClient, restaurant: string, op: Operation) {
   if (op.kind === "update") {
     const entries = Object.entries(op.values);
     if (!entries.length) throw new SalesError("Alteração vazia.");
-    const appearanceChanged = op.entity === "restaurants" &&
-      (Object.hasOwn(op.values, "dark_menu_enabled") || Object.hasOwn(op.values, "menu_brand_color"));
+    const updateTimestamp = op.entity === "loyalty_programs" || (op.entity === "restaurants" &&
+      (Object.hasOwn(op.values, "dark_menu_enabled") || Object.hasOwn(op.values, "menu_brand_color")));
     return (
       await c.query(
         `UPDATE public.${op.entity} t SET ${entries.map(([k], i) => op.entity === "whatsapp_bot_settings" && k === "automations"
           ? `"${k}"=COALESCE(t."${k}",'{}'::jsonb) || $${i + 3}::jsonb`
-          : `"${k}"=$${i + 3}`).join(",")}${appearanceChanged ? ",updated_at=NOW()" : ""} WHERE ${scope(op.entity)} AND t.${key(op.entity)}=$2 RETURNING t.*`,
+          : `"${k}"=$${i + 3}`).join(",")}${updateTimestamp ? ",updated_at=NOW()" : ""} WHERE ${scope(op.entity)} AND t.${key(op.entity)}=$2 RETURNING t.*`,
         [
           restaurant,
           op.id,
@@ -276,6 +297,7 @@ export async function propose(
       if (d.kind === "delete") await deletable(c, d.entity, id);
       else {
         await requireMenuAppearanceAccess(c, restaurant, d.entity, values);
+        if (d.entity === "loyalty_programs") await validateLoyaltyTransition(c, restaurant, old ?? null, values);
         validateMerged(d.entity, { ...old, ...values });
         await references(c, restaurant, d.entity, { ...old, ...values }, ops);
       }
@@ -290,7 +312,7 @@ export async function propose(
             : selectFields(old, Object.keys(values))
           : null,
         label: String(
-          old?.name || old?.code || values.name || values.code || d.entity,
+          old?.name || old?.code || values.name || values.code || (d.entity === "loyalty_programs" ? "Programa de fidelidade" : d.entity),
         ).slice(0, 180),
       });
       if (d.create_ref !== undefined) createdRefs.set(d.create_ref, { entity: d.entity, id });
@@ -406,6 +428,7 @@ async function mutateOperations(c: PoolClient, restaurant: string, operations: O
       }
       if (!(undo && op.kind === "create"))
         validate(op.entity, op.values, op.kind === "create");
+      if (!undo && op.entity === "loyalty_programs") await validateLoyaltyTransition(c, restaurant, current ?? null, op.values);
       validateMerged(op.entity, { ...current, ...op.values });
       await references(c, restaurant, op.entity, {
         ...current,

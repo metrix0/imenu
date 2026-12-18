@@ -26,7 +26,7 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
         category: "Gestão",
         readingTime: "5 min de leitura",
         publishedAt: "2026-12-15",
-        updatedAt: "2026-12-15",
+        updatedAt: "2026-12-18",
     },
     {
         slug: "ticket-medio-delivery-vs-retirada",
@@ -216,13 +216,13 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
         shortTitle: "Marketing automático pelo WhatsApp",
         metaTitle: "Automação de Marketing WhatsApp para Restaurantes | iMenu",
         metaDescription:
-            "Aprenda a automatizar o WhatsApp do restaurante: recupere carrinhos, reative clientes e use hábitos de compra na aba Marketing do iMenu.",
+            "Aprenda a automatizar o WhatsApp do restaurante: recupere carrinhos, reative clientes, use hábitos de compra e lembretes de fidelidade.",
         excerpt:
-            "Guia da aba Marketing do iMenu: como configurar as três automações, mensagens, cupons, descadastro e histórico de envios.",
+            "Guia da aba Marketing do iMenu: como configurar as quatro automações, mensagens, cupons, descadastro e histórico de envios.",
         category: "Vendas",
         readingTime: "14 min de leitura",
         publishedAt: "2026-10-28",
-        updatedAt: "2026-10-28",
+        updatedAt: "2026-12-18",
     },
     {
         slug: "imenu-plus",
@@ -236,7 +236,7 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
         category: "Vendas",
         readingTime: "16 min de leitura",
         publishedAt: "2026-10-27",
-        updatedAt: "2026-12-06",
+        updatedAt: "2026-12-18",
     },
     {
         slug: "crm-para-restaurantes",
@@ -334,7 +334,7 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
         category: "Vendas",
         readingTime: "9 min de leitura",
         publishedAt: "2026-10-04",
-        updatedAt: "2026-10-04",
+        updatedAt: "2026-12-18",
     },
     {
         slug: "pedido-whatsapp-celular-confirmacao",
@@ -432,7 +432,7 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
         category: "Vendas",
         readingTime: "10 min de leitura",
         publishedAt: "2026-08-17",
-        updatedAt: "2026-08-17",
+        updatedAt: "2026-12-18",
     },
     {
         slug: "criar-cardapio-com-ia",
@@ -446,7 +446,7 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
         category: "Cardápio",
         readingTime: "10 min de leitura",
         publishedAt: "2026-08-17",
-        updatedAt: "2026-11-20",
+        updatedAt: "2026-12-18",
     },
     {
         slug: "programa-fidelidade-restaurante",
@@ -460,7 +460,7 @@ export const BLOG_ARTICLES: BlogArticleDefinition[] = [
         category: "Vendas",
         readingTime: "9 min de leitura",
         publishedAt: "2026-08-17",
-        updatedAt: "2026-11-20",
+        updatedAt: "2026-12-18",
     },
     {
         slug: "controle-estoque-cardapio-digital",

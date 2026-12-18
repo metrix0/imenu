@@ -9,10 +9,11 @@ export const metadata = createBlogArticleMetadata(article);
 
 const sections = [
     { id: "o-que-e", label: "Marketing automático no WhatsApp" },
-    { id: "tres-automacoes", label: "Três automações do iMenu" },
+    { id: "tres-automacoes", label: "Quatro automações do iMenu" },
     { id: "carrinho", label: "Recuperação de carrinho" },
     { id: "reativacao", label: "Reativação de clientes" },
     { id: "habitos", label: "Hábitos de compra" },
+    { id: "fidelidade", label: "Lembrete de fidelidade" },
     { id: "configurar", label: "Configurar a aba Marketing" },
     { id: "mensagens", label: "Exemplos de mensagens" },
     { id: "ofertas", label: "Cupons e promoções" },
@@ -24,10 +25,11 @@ const sections = [
 const faq = [
     { question: "Como automatizar o marketing pelo WhatsApp de um restaurante?", answer: "No iMenu Plus, abra Marketing, conecte o WhatsApp, habilite uma automação, personalize a mensagem e acompanhe o histórico. Os envios seguem regras de elegibilidade, frequência e descadastro." },
     { question: "O iMenu manda mensagens automáticas para todos os clientes?", answer: "Não. As automações consideram comportamento, pedidos de descadastro, conexão, disponibilidade e regras de frequência." },
-    { question: "Quando o iMenu recupera um carrinho abandonado?", answer: "O carrinho precisa estar sem movimentação por pelo menos 30 minutos, válido, com produtos disponíveis; um pedido posterior pode impedir o envio." },
-    { question: "Como funciona o envio por hábitos de compra?", answer: "O iMenu identifica padrões no mesmo dia da semana e horário em pelo menos três semanas, e pode lembrar o cliente cerca de duas horas antes, se ele for elegível." },
+    { question: "Quando o iMenu recupera um carrinho abandonado?", answer: "O carrinho deve continuar válido, com produtos, e estar sem movimentação há mais de 30 minutos e até 2 horas. Um pedido posterior, descadastro ou outras condições de elegibilidade podem impedir o envio." },
+    { question: "Como funciona o envio por hábitos de compra?", answer: "O iMenu identifica padrões de horário, produto ou dia da semana em pelo menos duas datas dos últimos 90 dias e pode enviar um lembrete cerca de duas horas antes do horário previsto, se o cliente for elegível." },
+    { question: "Como funciona o lembrete de fidelidade?", answer: "Pode avisar clientes elegíveis sobre selos ou recompensas que expiram nos próximos três dias. Para os selos, é necessário ter atingido pelo menos metade da meta." },
     { question: "Preciso oferecer desconto em todas as mensagens?", answer: "Não. Promoção ou cupom são opcionais e devem estar ativos e disponíveis se selecionados." },
-    { question: "As automações de Marketing são gratuitas?", answer: "Não. Recuperação de carrinho, reativação e hábitos fazem parte do iMenu Plus. CRM e Robô WhatsApp básico continuam gratuitos." },
+    { question: "As automações de Marketing são gratuitas?", answer: "Não. Recuperação de carrinho, reativação, hábitos e lembretes de fidelidade fazem parte do iMenu Plus. CRM e Robô WhatsApp básico continuam gratuitos." },
     { question: "Como saber se uma mensagem foi enviada?", answer: "O histórico da aba Marketing mostra data, cliente, tipo de automação, oferta e status de envio." },
     { question: "O cliente pode parar de receber marketing?", answer: "Sim. A pessoa pode responder SAIR, e o restaurante deve respeitar a decisão de não receber ofertas." },
 ];
@@ -38,7 +40,7 @@ export default function AutomacaoMarketingWhatsAppRestaurantesPage() {
             article={article}
             icon={faComments}
             takeaways={[
-                "Quando usar recuperação de carrinho, reativação ou hábitos de compra",
+                "Quando usar recuperação de carrinho, reativação, hábitos de compra ou lembretes de fidelidade",
                 "Como configurar as mensagens e selecionar ofertas opcionais no iMenu",
                 "Como acompanhar envios e respeitar pedidos de SAIR",
                 "Como avaliar campanhas sem confundir mensagens enviadas com vendas",
@@ -49,20 +51,21 @@ export default function AutomacaoMarketingWhatsAppRestaurantesPage() {
             ctaTitle="Configure o marketing automático do seu restaurante no iMenu"
         >
             <BlogSection id="o-que-e" title="Marketing automático pelo WhatsApp: mais relevância, menos mensagens manuais">
-                <p>Uma pessoa colocou produtos no carrinho e saiu sem concluir. Outra comprava toda semana e parou. Uma terceira costuma pedir uma pizza na sexta-feira à noite. Para o restaurante, são oportunidades diferentes. A <strong>automação de marketing pelo WhatsApp para restaurantes</strong> usa esses sinais para ajudar a enviar mensagens no momento apropriado, sem escrever cada lembrete manualmente.</p>                <p>Na aba <Link href="/painel/marketing" className="font-semibold text-brand underline">Marketing do iMenu</Link>, você configura <strong>Hábitos de compra</strong>, <strong>Reativação de clientes</strong> e <strong>Recuperação de carrinho</strong>. Cada automação tem mensagem própria, pode receber uma oferta opcional e tem registros de envio para acompanhamento.</p>                <BlogCallout title="Marketing não é o mesmo que atendimento" variant="info">O <Link href="/painel/robo-whatsapp" className="font-semibold text-brand underline">Robô WhatsApp</Link> gratuito é voltado ao atendimento e aos pedidos. As campanhas automáticas da aba Marketing fazem parte do <Link href="/blog/imenu-plus" className="font-semibold text-brand underline">iMenu Plus</Link>. As campanhas respeitam pedidos de descadastro e os limites de envio configurados.</BlogCallout>
+                <p>Uma pessoa colocou produtos no carrinho e saiu sem concluir. Outra comprava toda semana e parou. Uma terceira costuma pedir uma pizza na sexta-feira à noite. Para o restaurante, são oportunidades diferentes. A <strong>automação de marketing pelo WhatsApp para restaurantes</strong> usa esses sinais para ajudar a enviar mensagens no momento apropriado, sem escrever cada lembrete manualmente.</p>                <p>Na aba <Link href="/painel/marketing" className="font-semibold text-brand underline">Marketing do iMenu</Link>, você configura <strong>Hábitos de compra</strong>, <strong>Reativação de clientes</strong>, <strong>Recuperação de carrinho</strong> e <strong>Lembrete de fidelidade</strong>. Cada automação tem mensagem própria, pode receber uma oferta opcional e tem registros de envio para acompanhamento.</p>                <BlogCallout title="Marketing não é o mesmo que atendimento" variant="info">O <Link href="/painel/robo-whatsapp" className="font-semibold text-brand underline">Robô WhatsApp</Link> gratuito é voltado ao atendimento e aos pedidos. As campanhas automáticas da aba Marketing fazem parte do <Link href="/blog/imenu-plus" className="font-semibold text-brand underline">iMenu Plus</Link>. As campanhas respeitam pedidos de descadastro e os limites de envio configurados.</BlogCallout>
             </BlogSection>
 
-            <BlogSection id="tres-automacoes" title="Três automações de marketing WhatsApp para restaurantes: qual usar?">
-                <p>O objetivo não é mandar a mesma oferta para toda a base de contatos. Cada automação resolve um tipo de oportunidade: recuperar o interesse recente, convidar quem não compra há algum tempo ou lembrar um hábito identificado no histórico.</p>                <BlogChecklist items={[
-                    <span key="item-0"><strong>Hábitos de compra:</strong> clientes com dias e horários recorrentes podem receber um lembrete antes do período habitual.</span>,
+            <BlogSection id="tres-automacoes" title="Quatro automações de marketing WhatsApp para restaurantes: qual usar?">
+                <p>O objetivo não é mandar a mesma oferta para toda a base de contatos. Cada automação resolve um tipo de oportunidade: recuperar o interesse recente, convidar quem não compra há algum tempo lembrar um hábito identificado no histórico ou avisar sobre a validade da fidelidade.</p>                <BlogChecklist items={[
+                    <span key="item-0"><strong>Hábitos de compra:</strong> clientes com padrões de dia, horário ou produto podem receber um lembrete antes do período habitual.</span>,
                     <span key="item-1"><strong>Reativação:</strong> convida clientes que ficaram um período sem fazer pedidos.</span>,
                     <span key="item-2"><strong>Recuperação de carrinho:</strong> considera checkouts iniciados e não concluídos.</span>,
+                    <span key="loyalty"><strong>Lembrete de fidelidade:</strong> avisa sobre selos e recompensas próximos de expirar.</span>,
                     <span key="item-3"><strong>Controle individual:</strong> cada cartão tem ativação, texto editável e promoção ou cupom opcional.</span>,
-                ]} />                <p>As três seguem regras de elegibilidade e frequência. Você pode habilitar apenas as que fazem sentido para o seu tipo de operação. O sistema também verifica a disponibilidade do WhatsApp, os pedidos de descadastro e as restrições de envio.</p>
+                ]} />                <p>As quatro seguem regras de elegibilidade e frequência. Você pode habilitar apenas as que fazem sentido para o seu tipo de operação. O sistema também verifica a disponibilidade do WhatsApp, os pedidos de descadastro e as restrições de envio.</p>
             </BlogSection>
 
             <BlogSection id="carrinho" title="Recuperação de carrinho abandonado: como funciona a mensagem automática?">
-                <p>Imagine que o cliente adicionou um hambúrguer e uma bebida, mas não finalizou. O iMenu pode considerar o carrinho depois de <strong>pelo menos 30 minutos sem movimentação</strong>, desde que o checkout continue válido, tenha produtos e o cliente tenha autorizado mensagens promocionais.</p>                <p>Quando há imagem disponível, a automação pode incluir <strong>a foto do item de maior preço do carrinho</strong>. Ela não deve insistir se o cliente já fez um pedido posteriormente ou se o carrinho deixou de ser elegível.</p>                <BlogSubheading>Exemplo de mensagem para recuperar carrinho</BlogSubheading>                <p>“Oi, Ana! Você deixou seus favoritos no carrinho da nossa hamburgueria. Se ainda quiser, é só voltar ao cardápio.” A mensagem relembra uma escolha, sem afirmar que já houve compra e sem prometer um desconto que não existe.</p>                <BlogCallout title="Carrinho abandonado não é necessariamente venda perdida" variant="tip">A pessoa pode estar comparando opções, verificando entrega ou simplesmente ter mudado de ideia. Uma abordagem breve pode ajudar, mas não substitui corrigir problemas no checkout ou no cardápio.</BlogCallout>
+                <p>Imagine que o cliente adicionou um hambúrguer e uma bebida, mas não finalizou. O iMenu pode considerar o carrinho depois de <strong>mais de 30 minutos e até 2 horas sem movimentação</strong>, desde que o checkout continue válido, tenha produtos e o cliente esteja elegível. O restaurante deve respeitar as regras de comunicação comercial e o descadastro.</p>                <p>Quando há imagem disponível, a automação pode incluir <strong>a foto do item de maior preço do carrinho</strong>. Ela não deve insistir se o cliente já fez um pedido posteriormente ou se o carrinho deixou de ser elegível.</p>                <BlogSubheading>Exemplo de mensagem para recuperar carrinho</BlogSubheading>                <p>“Oi, Ana! Você deixou seus favoritos no carrinho da nossa hamburgueria. Se ainda quiser, é só voltar ao cardápio.” A mensagem relembra uma escolha, sem afirmar que já houve compra e sem prometer um desconto que não existe.</p>                <BlogCallout title="Carrinho abandonado não é necessariamente venda perdida" variant="tip">A pessoa pode estar comparando opções, verificando entrega ou simplesmente ter mudado de ideia. Uma abordagem breve pode ajudar, mas não substitui corrigir problemas no checkout ou no cardápio.</BlogCallout>
             </BlogSection>
 
             <BlogSection id="reativacao" title="Reativação de clientes inativos pelo WhatsApp: como convidá-los de volta?">
@@ -70,14 +73,19 @@ export default function AutomacaoMarketingWhatsAppRestaurantesPage() {
             </BlogSection>
 
             <BlogSection id="habitos" title="Hábitos de compra: envie um lembrete antes do horário que o cliente costuma pedir">
-                <p>Há clientes que pedem marmita no almoço e outros que encomendam pizza no mesmo dia da semana. Quando há histórico suficiente, o sistema identifica pedidos no <strong>mesmo dia da semana e horário em pelo menos três semanas</strong>, considerando o histórico recente.</p>                <p>Se o cliente for elegível, a automação pode preparar um lembrete <strong>cerca de duas horas antes</strong> desse horário. Isso não significa prever com certeza a próxima compra: significa aproveitar um sinal de recorrência sem mandar mensagens a qualquer momento.</p>                <p>Exemplo: “Oi, Carla! A hora em que você costuma pedir está chegando. Já escolheu o que vai comer hoje?”. A mensagem pode funcionar sem desconto; se houver oferta, confira a disponibilidade e a validade dela.</p>                <BlogCallout title="Mais disparos não significam mais resultado" variant="tip">Escolha contatos relevantes, respeite pedidos de SAIR e evite insistir. Uma campanha que incomoda clientes pode prejudicar a confiança no restaurante.</BlogCallout>
+                <p>Há clientes que pedem marmita no almoço e outros que encomendam pizza no mesmo dia da semana. Quando há histórico suficiente, o sistema pode identificar <strong>padrões de horário, produto ou dia da semana em pelo menos duas datas</strong> dos últimos 90 dias.</p>                <p>Se o cliente for elegível, a automação pode preparar um lembrete <strong>cerca de duas horas antes</strong> desse horário. Isso não significa prever com certeza a próxima compra: significa aproveitar um sinal de recorrência sem mandar mensagens a qualquer momento.</p>                <p>Exemplo: “Oi, Carla! A hora em que você costuma pedir está chegando. Já escolheu o que vai comer hoje?”. A mensagem pode funcionar sem desconto; se houver oferta, confira a disponibilidade e a validade dela.</p>                <BlogCallout title="Mais disparos não significam mais resultado" variant="tip">Escolha contatos relevantes, respeite pedidos de SAIR e evite insistir. Uma campanha que incomoda clientes pode prejudicar a confiança no restaurante.</BlogCallout>
+            </BlogSection>
+
+            <BlogSection id="fidelidade" title="Lembrete de fidelidade: avise antes do vencimento">
+                <p>Se o restaurante configurou prazos no <Link href="/blog/programa-fidelidade-restaurante" className="font-semibold text-brand underline">programa de fidelidade</Link>, a automação pode avisar sobre selos ou recompensas que expiram nos próximos três dias. Para os selos, o cliente precisa ter atingido pelo menos metade da meta.</p>
+                <p>Na aba Marketing, habilite Lembrete de fidelidade e personalize a mensagem. Use a informação de fidelidade para lembrar o cliente dos selos que faltam ou da recompensa próxima de expirar. Os envios seguem as regras de elegibilidade, frequência e descadastro.</p>
             </BlogSection>
 
             <BlogSection id="configurar" title="Como configurar automações na aba Marketing do iMenu: passo a passo">
                 <p>A configuração fica em <Link href="/painel/marketing" className="font-semibold text-brand underline">Automações de Marketing WhatsApp</Link>. Para salvar e ativar as campanhas, o restaurante precisa de iMenu Plus. O WhatsApp deve estar conectado para realizar envios. Sem conexão, é possível preparar as mensagens, mas não haverá envio.</p>                <BlogSteps items={[
                     { title: "Abra Marketing no painel", description: "Entre na aba Marketing e verifique o acesso ao iMenu Plus." },
                     { title: "Confira a conexão do WhatsApp", description: "Abra Robô WhatsApp para conectar o número da loja, se necessário." },
-                    { title: "Escolha a automação", description: "Hábitos de compra, Reativação e Recuperação de carrinho podem ser habilitadas separadamente." },
+                    { title: "Escolha a automação", description: "Hábitos de compra, Reativação, Recuperação de carrinho e Lembrete de fidelidade podem ser habilitados separadamente." },
                     { title: "Edite o texto", description: "Personalize a mensagem. Use Adicionar variável para inserir nome do cliente ou do restaurante, ou Restaurar mensagem padrão." },
                     { title: "Selecione uma oferta opcional", description: "Em Promoção ou cupom (opcional), escolha uma opção ativa ou deixe Sem oferta anexada." },
                     { title: "Confira o salvamento", description: "As alterações são salvas automaticamente; observe o indicador de salvamento da página." },

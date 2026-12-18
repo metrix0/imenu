@@ -44,6 +44,14 @@ const faq = [
             "Sim. No iMenu é possível usar imagens, PDFs ou abrir a câmera. Fotos retas, nítidas, bem iluminadas e sem reflexo tendem a produzir resultados melhores.",
     },
     {
+        question: "A IA consegue aproveitar as fotos do cardápio antigo?",
+        answer: "Sim. Ao analisar imagens ou PDF, o iMenu pode extrair as fotos de produtos que identificar e associar aos itens. Confira se cada foto corresponde ao produto na revisão.",
+    },
+    {
+        question: "E se um produto não tiver preço no cardápio original?",
+        answer: "Você pode preencher o preço na revisão do Scanner. Se um novo produto for salvo sem preço, ele fica indisponível até você corrigir o valor e ativá-lo.",
+    },
+    {
         question: "Quantos arquivos posso enviar no Scan com IA do iMenu?",
         answer:
             "O iMenu aceita até oito PDFs e/ou imagens por análise. Como alternativa, você pode colar o link de um cardápio público compatível.",
@@ -190,6 +198,7 @@ export default function CriarCardapioComIaPage() {
                         </tbody>
                     </table>
                 </div>
+                <p>O Scanner também pode aproveitar fotografias e ilustrações associadas aos produtos em imagens ou PDFs. Confira o recorte e a associação antes de aplicar os itens. Quando o preço não estiver disponível, informe-o na revisão. Um novo produto salvo sem preço fica indisponível até que você ajuste o valor e o ative.</p>
                 <BlogCallout title="Confira principalmente os preços" variant="warning">
                     Uma palavra lida com erro é inconveniente. Um preço lido com erro afeta
                     diretamente o pedido. Faça uma passada final comparando os valores com o

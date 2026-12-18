@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import AnalysisReport from "@/components/restaurant-owner/ia-vendas/AnalysisReport";
 import SalesMarkdown from "@/components/restaurant-owner/ia-vendas/SalesMarkdown";
-import { ActionCard, DataCard } from "@/components/restaurant-owner/ia-vendas/SalesWidgets";
+import { ActionCard, ActionPreview, DataCard } from "@/components/restaurant-owner/ia-vendas/SalesWidgets";
 import SalesAnalysisSuggestionCard from "@/components/restaurant-owner/ia-vendas/SalesAnalysisSuggestionCard";
 import { SupportWhatsappBadge } from "@/components/common/SupportButton";
 import { hasNestedReviewBatches, type Action } from "../types";
@@ -35,6 +35,19 @@ const action: Action = {
     values: { min_select: 5 },
   }],
 };
+test("loyalty previews show deadline changes and distinguish gradual and immediate closure", () => {
+  const loyalty = (before: Record<string, unknown>, values: Record<string, unknown>) => ({ ...action, operations: [{ entity: "loyalty_programs", kind: "update" as const, id: "program", label: "Programa de fidelidade", before, values }] });
+  const validity = renderToStaticMarkup(<ActionPreview action={loyalty({ completion_expiry_days: null, reward_expiry_days: 15 }, { completion_expiry_days: 30, reward_expiry_days: null })} />);
+  expect(validity).toContain("Prazo para completar a meta");
+  expect(validity).toContain("30 dias");
+  expect(validity).toContain("15 dias");
+  expect(validity).toContain("Sem prazo");
+  const gradual = renderToStaticMarkup(<ActionPreview action={loyalty({ active: true, closing: false }, { active: true, closing: true })} />);
+  expect(gradual).toContain("sem iniciar novos ciclos");
+  const immediate = renderToStaticMarkup(<ActionPreview action={loyalty({ active: true, closing: false }, { active: false, closing: false })} />);
+  expect(immediate).toContain("Desativar agora");
+  expect(immediate).toContain("novos selos e resgates");
+});
 const potential = {
   available: true, cents: 2880, percent: 0.0058115, days: 28,
   formula: "Fórmula que repete a hipótese.",
