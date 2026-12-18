@@ -139,7 +139,6 @@ export default function PainelPedidosAtivosPage() {
     const showCourierError = useCallback((message: string) => setCourierError({ id: Date.now(), message }), []);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [isTablesModalOpen, setIsTablesModalOpen] = useState(false);
-    const [hasMesasAccess, setHasMesasAccess] = useState(false);
 
     // Novo: Estado para detalhes do pedido
     const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
@@ -209,10 +208,6 @@ export default function PainelPedidosAtivosPage() {
         setOrdersLoadStatus("loaded");
     }, []);
 
-    const fetchMesasAccess = async (_restId: string) => {
-        setHasMesasAccess(true);
-    };
-
     const handleViewOrder = useCallback((order: OrderData) => {
         setSelectedOrder(order);
         setIsDetailsOpen(true);
@@ -224,7 +219,6 @@ export default function PainelPedidosAtivosPage() {
             // CENÁRIO A: Já temos o ID no Zustand (Navegação interna)
             if (restaurantId) {
                 const ordersRequest = fetchOrders(restaurantId);
-                void fetchMesasAccess(restaurantId);
 
                 if (!useCreationStore.getState().restaurantSlug) {
                     const { data } = await supabase
@@ -263,7 +257,6 @@ export default function PainelPedidosAtivosPage() {
                 setRestaurantId(restaurant.id);
                 setRestaurantSlug(restaurant.url_slug);
 
-                void fetchMesasAccess(restaurant.id);
                 await fetchOrders(restaurant.id);
 
             }
@@ -375,8 +368,10 @@ export default function PainelPedidosAtivosPage() {
 
     const ordersLoading = ordersLoadStatus === "pending" || !mobilePrint;
     const filterOptions = ORDER_FILTERS.map(({ value, label, badge }) => {
-        const count = orders.filter(order => matchesOrderFilter(order, value)).length;
-        return { value, label: `${label} (${count})`, name: label, badge, count };
+        const count = ordersLoadStatus === "loaded"
+            ? orders.filter(order => matchesOrderFilter(order, value)).length
+            : null;
+        return { value, label: count === null ? label : `${label} (${count})`, name: label, badge, count };
     });
     const hasOrderFilters = orderFilters.length > 0;
     const clearFilterControl = () => (
@@ -408,7 +403,7 @@ export default function PainelPedidosAtivosPage() {
                         <Badge variant={badge} className={`relative h-[26px] ${mobile ? "!px-2 max-[350px]:!px-1" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:outline-2 after:outline-offset-2 ${selectionRing} after:transition-opacity after:duration-200 after:ease-out motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
                             <span>{name}</span>
                             <span aria-hidden="true" className="size-[3px] shrink-0 rounded-full bg-current" />
-                            <span>{count}</span>
+                            <span>{count ?? "–"}</span>
                         </Badge>
                     </TextButton>
                 );
@@ -447,7 +442,7 @@ export default function PainelPedidosAtivosPage() {
                 rowClassName="panel-page-heading flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-4"
                 className="@container/orders"
                 titleContainerClassName="min-w-0 shrink-0"
-                actionsClassName={`panel-page-actions flex w-full max-w-full flex-wrap items-center gap-2 @min-[700px]/orders:w-auto @min-[700px]/orders:flex-[1_0_auto] @min-[700px]/orders:justify-end ${pushEnabled === false ? "max-sm:@max-[288px]/orders:!gap-1.5" : ""}`}
+                actionsClassName={`panel-page-actions flex w-full max-w-full flex-wrap items-center gap-2 @min-[700px]/orders:w-auto @min-[700px]/orders:flex-[1_0_auto] @min-[700px]/orders:justify-end ${pushEnabled !== true ? "max-sm:@max-[288px]/orders:!gap-1.5" : ""}`}
                 actions={<>
                     <div
                         className={`hidden shrink-0 overflow-hidden sm:block @min-[700px]/orders:mr-auto transition-[max-width,opacity] duration-300 motion-reduce:transition-none ${soundEnabled ? "max-w-0 opacity-0 delay-[900ms] pointer-events-none" : "max-w-[320px] opacity-100"}`}
@@ -470,58 +465,54 @@ export default function PainelPedidosAtivosPage() {
                             </span>
                         </button>
                     </div>
-                    {!ordersLoading && ordersLoadStatus === "loaded" && (
-                        <>
-                            <div ref={searchToggleRef} className={`relative hidden h-10 shrink-0 transition-[width] duration-300 ease-in-out motion-reduce:transition-none @min-[700px]/orders:block ${searchOpen ? "w-[236px] @min-[900px]/orders:w-[270px]" : "w-10"} @min-[1080px]/orders:w-auto`}>
-                                <div
-                                    role="group"
-                                    aria-label="Filtrar por situação"
-                                    aria-hidden={searchOpen}
-                                    inert={searchOpen}
-                                    className={`hidden h-10 items-center gap-2.5 pr-12 transition-opacity duration-150 motion-reduce:transition-none @min-[1080px]/orders:flex ${searchOpen ? "opacity-0" : "opacity-100 delay-150"}`}
-                                >
-                                    {filterControls()}
-                                </div>
-                                <div className={`absolute right-0 top-0 h-10 transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${searchOpen ? "w-full" : "w-10"}`}>
-                                    <div
-                                        id="desktop-order-search"
-                                        aria-hidden={!searchOpen}
-                                        inert={!searchOpen}
-                                        className={`absolute inset-0 overflow-hidden transition-opacity duration-200 motion-reduce:transition-none ${searchOpen ? "opacity-100" : "opacity-0"}`}
-                                    >
-                                        {searchField()}
-                                    </div>
-                                    {searchOpen ? (
-                                        <TextButton
-                                            iconOnly
-                                            className="absolute right-1 top-1 !size-8"
-                                            aria-label="Fechar busca"
-                                            aria-expanded={true}
-                                            aria-controls="desktop-order-search"
-                                            onClick={closeSearch}
-                                            leftIcon={<PanelIcon icon={LucideX} iconSize={16} />}
-                                        />
-                                    ) : (
-                                        <Button
-                                            type="button"
-                                            variant="secondary"
-                                            iconOnly
-                                            className="absolute right-0 top-0"
-                                            aria-label="Buscar pedidos"
-                                            aria-expanded={false}
-                                            aria-controls="desktop-order-search"
-                                            onClick={() => {
-                                                clearOrderFilters();
-                                                mobileFilters.setExpanded(false);
-                                                setSearchOpen(true);
-                                            }}
-                                            leftIcon={<PanelIcon icon={Search} />}
-                                        />
-                                    )}
-                                </div>
+                    <div ref={searchToggleRef} className={`relative hidden h-10 shrink-0 transition-[width] duration-300 ease-in-out motion-reduce:transition-none @min-[700px]/orders:block ${searchOpen ? "w-[236px] @min-[900px]/orders:w-[270px]" : "w-10"} @min-[1080px]/orders:w-auto`}>
+                        <div
+                            role="group"
+                            aria-label="Filtrar por situação"
+                            aria-hidden={searchOpen}
+                            inert={searchOpen}
+                            className={`hidden h-10 items-center gap-2.5 pr-12 transition-opacity duration-150 motion-reduce:transition-none @min-[1080px]/orders:flex ${searchOpen ? "opacity-0" : "opacity-100 delay-150"}`}
+                        >
+                            {filterControls()}
+                        </div>
+                        <div className={`absolute right-0 top-0 h-10 transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${searchOpen ? "w-full" : "w-10"}`}>
+                            <div
+                                id="desktop-order-search"
+                                aria-hidden={!searchOpen}
+                                inert={!searchOpen}
+                                className={`absolute inset-0 overflow-hidden transition-opacity duration-200 motion-reduce:transition-none ${searchOpen ? "opacity-100" : "opacity-0"}`}
+                            >
+                                {searchField()}
                             </div>
-                        </>
-                    )}
+                            {searchOpen ? (
+                                <TextButton
+                                    iconOnly
+                                    className="absolute right-1 top-1 !size-8"
+                                    aria-label="Fechar busca"
+                                    aria-expanded={true}
+                                    aria-controls="desktop-order-search"
+                                    onClick={closeSearch}
+                                    leftIcon={<PanelIcon icon={LucideX} iconSize={16} />}
+                                />
+                            ) : (
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    iconOnly
+                                    className="absolute right-0 top-0"
+                                    aria-label="Buscar pedidos"
+                                    aria-expanded={false}
+                                    aria-controls="desktop-order-search"
+                                    onClick={() => {
+                                        clearOrderFilters();
+                                        mobileFilters.setExpanded(false);
+                                        setSearchOpen(true);
+                                    }}
+                                    leftIcon={<PanelIcon icon={Search} />}
+                                />
+                            )}
+                        </div>
+                    </div>
                     <Button
                         onClick={() => orderModalRef.current?.open()}
                         className="shrink-0 whitespace-nowrap"
@@ -531,30 +522,24 @@ export default function PainelPedidosAtivosPage() {
                         <span className="hidden @min-[900px]/orders:inline">Adicionar Pedido</span>
                         <span className="@min-[900px]/orders:hidden">Pedido</span>
                     </Button>
-                    {hasMesasAccess && (
-                        <>
-                            <div className={`shrink-0 ${!ordersLoading && ordersLoadStatus === "loaded" ? `@max-[299px]/orders:hidden ${pushEnabled === false ? "max-sm:@max-[335px]/orders:hidden" : ""}` : ""}`}>
-                                <Button
-                                    onClick={() => setIsTablesModalOpen(true)}
-                                    variant="secondary"
-                                    leftIcon={<PanelIcon icon={LucideArmchair} />}
-                                >
-                                    Mesas
-                                </Button>
-                            </div>
-                            {!ordersLoading && ordersLoadStatus === "loaded" && (
-                                <div className={`hidden shrink-0 @max-[299px]/orders:block ${pushEnabled === false ? "max-sm:@max-[335px]/orders:block" : ""}`}>
-                                    <Button
-                                        onClick={() => setIsTablesModalOpen(true)}
-                                        variant="secondary"
-                                        iconOnly
-                                        aria-label="Mesas"
-                                        leftIcon={<PanelIcon icon={LucideArmchair} />}
-                                    />
-                                </div>
-                            )}
-                        </>
-                    )}
+                    <div className={`shrink-0 @max-[299px]/orders:hidden ${pushEnabled !== true ? "max-sm:@max-[335px]/orders:hidden" : ""}`}>
+                        <Button
+                            onClick={() => setIsTablesModalOpen(true)}
+                            variant="secondary"
+                            leftIcon={<PanelIcon icon={LucideArmchair} />}
+                        >
+                            Mesas
+                        </Button>
+                    </div>
+                    <div className={`hidden shrink-0 @max-[299px]/orders:block ${pushEnabled !== true ? "max-sm:@max-[335px]/orders:block" : ""}`}>
+                        <Button
+                            onClick={() => setIsTablesModalOpen(true)}
+                            variant="secondary"
+                            iconOnly
+                            aria-label="Mesas"
+                            leftIcon={<PanelIcon icon={LucideArmchair} />}
+                        />
+                    </div>
                     <Button
                         onClick={() => setIsShareModalOpen(true)}
                         aria-label="Compartilhar cardápio"
@@ -562,16 +547,14 @@ export default function PainelPedidosAtivosPage() {
                         variant="secondary"
                         leftIcon={<PanelIcon icon={LucideShare2} />}
                     />
-                    {!ordersLoading && ordersLoadStatus === "loaded" && (
-                        <FilterButton
-                            disclosure={mobileFilters}
-                            count={orderFilters.length}
-                            onClear={clearOrderFilters}
-                            className={searchOpen ? "@min-[700px]/orders:hidden" : "@min-[1080px]/orders:hidden"}
-                            iconOnly
-                            label="Filtrar pedidos"
-                        />
-                    )}
+                    <FilterButton
+                        disclosure={mobileFilters}
+                        count={orderFilters.length}
+                        onClear={clearOrderFilters}
+                        className={searchOpen ? "@min-[700px]/orders:hidden" : "@min-[1080px]/orders:hidden"}
+                        iconOnly
+                        label="Filtrar pedidos"
+                    />
                     {pushEnabled === false && (
                         <div className="sm:hidden shrink-0 ml-1 @max-[288px]/orders:ml-0">
                             <button
@@ -586,14 +569,12 @@ export default function PainelPedidosAtivosPage() {
                         </div>
                     )}
                 </>}>
-                {!ordersLoading && ordersLoadStatus === "loaded" && (
-                    <FilterPanel disclosure={mobileFilters} className="@min-[1080px]/orders:hidden" contentClassName="space-y-2 pb-2">
-                        <div className="@min-[700px]/orders:hidden">{searchField(true)}</div>
-                        <div role="group" aria-label="Situação dos pedidos" className="flex flex-wrap items-center gap-x-2.5 gap-y-0 px-1">
-                            {filterControls(true)}
-                        </div>
-                    </FilterPanel>
-                )}
+                <FilterPanel disclosure={mobileFilters} className="@min-[1080px]/orders:hidden" contentClassName="space-y-2 pb-2">
+                    <div className="@min-[700px]/orders:hidden">{searchField(true)}</div>
+                    <div role="group" aria-label="Situação dos pedidos" className="flex flex-wrap items-center gap-x-2.5 gap-y-0 px-1">
+                        {filterControls(true)}
+                    </div>
+                </FilterPanel>
             </PageHeader>
             {/* Grid de Pedidos */}
             {ordersLoading ? (
