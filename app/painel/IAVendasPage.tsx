@@ -255,15 +255,20 @@ export default function SalesPage() {
     input.current.style.height = `${input.current.scrollHeight}px`;
   }, [text, wideAnalysis, analysisChatOpen]);
   useEffect(() => {
-    const waitingForAnalysis = isAnalysisRoute && plus === true && sales.analysis_requestable !== null && (!sales.analyses.length || !!sales.analysis_requested_at);
-    if ((!sales.running && !waitingForAnalysis) || sales.busy || sales.acting) return;
+    const waiting = isAnalysisRoute
+      ? sales.running?.kind === "analysis" || !!sales.analysis_requested_at
+      : !!sales.running;
+    if (!waiting || sales.busy || sales.acting) return;
+    let polling = false;
     const timer = setInterval(() => {
       const current = useSalesStore.getState();
-      if (!current.loading && !current.acting && !current.busy)
-        void current.load(restaurant, sales.conversation_id || undefined);
-    }, sales.running ? 10000 : 30000);
+      if (polling || current.loading || current.acting || current.busy || current.restaurant_id !== restaurant) return;
+      polling = true;
+      void current.load(restaurant, current.conversation_id || undefined, false, isAnalysisRoute, isAnalysisRoute)
+        .finally(() => { polling = false; });
+    }, 10000);
     return () => clearInterval(timer);
-  }, [sales.running?.id, sales.busy, sales.acting, sales.conversation_id, sales.analysis_requestable, sales.analysis_requested_at, sales.analyses.length, isAnalysisRoute, plus, restaurant]);
+  }, [sales.running?.id, sales.running?.kind, sales.busy, sales.acting, sales.conversation_id, sales.analysis_requested_at, isAnalysisRoute, restaurant]);
   const conversation = sales.conversations.find(
       (c) => c.id === sales.conversation_id,
     ),
@@ -1104,7 +1109,7 @@ export default function SalesPage() {
                     actions={sales.actions}
                     refs={sales.references}
                     disabled={disabled}
-                    loading={plus === null || !modeReady || (sales.loading && !sales.analyses.length)}
+                    loading={plus === null || !modeReady || (sales.loading && !sales.analyses.length && !requestingAnalysis)}
                     generating={analysisRunning || requestingAnalysis}
                     latestFinishedAt={sales.analysisSnapshot?.restaurantId === restaurant ? sales.analysisSnapshot?.finishedAt : null}
                     requestable={sales.analysis_requestable === true}

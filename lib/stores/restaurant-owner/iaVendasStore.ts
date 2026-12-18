@@ -64,6 +64,7 @@ type State = {
     conversation?: string,
     older?: boolean,
     analysisMode?: boolean,
+    background?: boolean,
   ) => Promise<void>;
   send: (
     text: string,
@@ -133,11 +134,11 @@ export const useSalesStore = create<State>((set, get) => ({
   status: "",
   error: null,
   clearError: () => set({ error: null }),
-  load: async (restaurant, conversation, older = false, analysisMode = get().analysisMode) => {
+  load: async (restaurant, conversation, older = false, analysisMode = get().analysisMode, background = false) => {
     const request = ++version,
       previous = get();
     const checkedAt = Date.now();
-    set({
+    if (!background) set({
       loading: true,
       analysisMode,
       error: null,
@@ -172,12 +173,13 @@ export const useSalesStore = create<State>((set, get) => ({
       if (older && previous.messages[0])
         params.set("before", previous.messages[0].created_at);
       const data = await api(`/api/ia-vendas?${params}`);
-      if (request === version) {
+      if (request === version && (!background || (!get().busy && !get().acting))) {
         const plus = data.plus ?? data.access?.plus;
         if (typeof plus === "boolean") useCreationStore.getState().rememberPlus(data.restaurant_id, plus, checkedAt);
         const previousAnalysis = get().analysisSnapshot;
         set({
           ...data,
+          ...(background ? { error: data.error ?? null } : {}),
           conversation_limit: data.conversation_limit ?? null,
           usageAccess: data.access ? { restaurant_id: data.restaurant_id, access: data.access } : null,
           analysisSnapshot: previousAnalysis && previousAnalysis.restaurantId === data.restaurant_id && previousAnalysis.checkedAt > checkedAt
@@ -189,7 +191,7 @@ export const useSalesStore = create<State>((set, get) => ({
         });
       }
     } catch (e) {
-      if (request === version)
+      if (request === version && !background)
         set({ loading: false, error: (e as Error).message });
     }
   },
