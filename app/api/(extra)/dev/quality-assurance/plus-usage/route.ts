@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { measuredFeatures, profileUsageSql, usageSql, type UsageRow } from "@/lib/dev/plusUsage";
+import { getSentPlusActivationBlasts } from "@/lib/dev/plusActivationBlast";
 
 export async function GET(request: Request) {
     try {
@@ -16,12 +17,14 @@ export async function GET(request: Request) {
             return NextResponse.json({ error: "Restaurante inválido." }, { status: 400 });
         }
         const { rows } = await query<UsageRow>(restaurantId ? profileUsageSql : usageSql, [restaurantId ? [restaurantId] : null]);
+        const sentBlasts = await getSentPlusActivationBlasts(rows.map(row => row.id));
         return NextResponse.json({ restaurants: rows.map(row => ({
             id: row.id,
             name: row.name,
             activatedAt: row.activated_at,
             gmvCents: Number(row.gmv),
             previousGmvCents: Number(row.previous_gmv),
+            activationBlast: sentBlasts.get(row.id) ?? null,
             ready: { marketing: row.marketing_ready, whatsapp_ai: row.bot_ready, order_notifications: row.notifications_ready },
             salesEngagement: { views: Number(row.sales_views), messages: Number(row.sales_messages), applied: Number(row.sales_applied) },
             usage: Object.fromEntries(measuredFeatures.map(key => [key, row[key] === null ? null : Number(row[key])])),

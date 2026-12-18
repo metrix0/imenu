@@ -4,6 +4,7 @@ import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES } from "@/lib/addons/products";
 import { formatCount } from "@/lib/dev/dashboardFormat";
 import Badge from "@/components/ui/Badge";
 import Tooltip from "@/components/ui/Tooltip";
+import type { SentPlusActivationBlast } from "@/lib/dev/plusActivationBlast";
 
 export const features = [...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES];
 export type Feature = typeof features[number]["id"];
@@ -13,6 +14,7 @@ export type PlusUsageRestaurant = {
     activatedAt: string | null;
     gmvCents: number;
     previousGmvCents: number;
+    activationBlast?: SentPlusActivationBlast | null;
     usage: Partial<Record<Feature, number | null>>;
     ready?: Partial<Record<Feature, boolean>>;
     salesEngagement?: { views: number; messages: number; applied: number };

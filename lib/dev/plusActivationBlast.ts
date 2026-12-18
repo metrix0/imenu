@@ -51,6 +51,46 @@ export function buildPlusActivationMessage(usage: FeatureUsage): string | null {
 
 export const PLUS_ACTIVATION_KEY_PREFIX = "support:plus-activation:";
 
+export type SentPlusActivationBlast = {
+    label: string;
+    sentAt: string;
+};
+
+export async function getSentPlusActivationBlasts(restaurantIds: string[]) {
+    if (!restaurantIds.length) return new Map<string, SentPlusActivationBlast>();
+    // Outbound records identify the actual restaurant; campaign recipients preserve the personalized text.
+    // Match the campaign using its creation day so a delayed dispatch still finds the original variant.
+    const { rows } = await query<{ restaurant_id: string; message: string | null; sent_at: string }>(`
+        SELECT DISTINCT ON (w.restaurant_id) w.restaurant_id::text,
+            COALESCE(recipient.message, w.context->>'message') AS message,
+            COALESCE(recipient.sent_at, w.sent_at, w.updated_at) AS sent_at
+        FROM public.whatsapp_outbound_messages w
+        LEFT JOIN LATERAL (
+            SELECT r.message, r.sent_at
+            FROM public.support_blast_campaigns c
+            JOIN public.support_blast_recipients r ON r.campaign_id = c.id
+            WHERE c.id = md5('imenu:plus-activation:' || split_part(w.dedupe_key, ':', 3) || ':' ||
+                (c.created_at AT TIME ZONE 'America/Sao_Paulo')::date::text)::uuid
+              AND c.created_at <= w.created_at
+              AND r.status = 'sent'
+            ORDER BY r.sent_at DESC NULLS LAST
+            LIMIT 1
+        ) recipient ON TRUE
+        WHERE w.restaurant_id = ANY($1::uuid[])
+          AND w.dedupe_key LIKE $2
+          AND w.status = 'sent'
+        ORDER BY w.restaurant_id, COALESCE(recipient.sent_at, w.sent_at, w.updated_at) DESC, w.dedupe_key
+    `, [restaurantIds, PLUS_ACTIVATION_KEY_PREFIX + "%"]);
+
+    return new Map(rows.map(row => {
+        let label = "Ativação Plus";
+        if (row.message === PLUS_NO_GMV_MESSAGE) label = "Sem GMV";
+        else if (row.message === PLUS_LOW_GMV_MESSAGE) label = "GMV baixo";
+        else if (row.message?.startsWith(PLUS_ACTIVATION_MESSAGE.split("{{Recursos}}")[0])) label = "Baixa adoção";
+        return [row.restaurant_id, { label, sentAt: row.sent_at }];
+    }));
+}
+
 type Candidate = { restaurant_id: string; account_id: string; owner_phone: string | null; store_phone: string | null; campaign_id: string;
     best_day_gmv: number | string; total_gmv: number | string };
 
