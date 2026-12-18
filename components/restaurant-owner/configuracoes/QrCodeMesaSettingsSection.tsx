@@ -572,9 +572,9 @@ export default function QrCodeMesaSettingsSection({
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
                                             {presentation !== "plans" && (
-                                                <span className={`w-fit rounded-full px-3 py-1 text-xs panel-type-xs font-semibold panel-weight-medium ${itemActive ? "bg-green-100 text-green-800" : "bg-gray-100 panel-bg-soft text-gray-700"}`}>
+                                                <Badge variant={itemActive ? "success" : "neutral"}>
                                                     {isQrCodeMesa ? "Gratuito" : addonStatus(itemAddon, itemActive)}
-                                                </span>
+                                                </Badge>
                                             )}
                                             {itemCanRenew && (
                                                 <Button

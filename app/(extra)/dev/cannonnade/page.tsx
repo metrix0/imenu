@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import { supabase } from "@/lib/database/supabaseClient";
 import { money, integer, decimal, featureCode, geometryBounds, collectionBounds, geometryPath, type DensityMode, type Scope, type GeoFeature, type GeoFeatureCollection, type Merchant, type City, type Payload, type ViewBox, type HoverState } from "@/lib/dev/cannonnadeMap";
 
@@ -640,9 +641,7 @@ export default function CannonnadePage() {
                                     </h2>
                                     {selectedCity.code ===
                                         data.referenceCityCode && (
-                                        <span className="rounded-full bg-green/10 px-2.5 py-1 text-[11px] font-medium text-green-800">
-                                            Referência
-                                        </span>
+                                        <Badge variant="success">Referência</Badge>
                                     )}
                                 </div>
                                 <p className="mt-1 text-xs panel-type-xs text-[#626973]">

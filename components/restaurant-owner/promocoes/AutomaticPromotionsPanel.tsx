@@ -6,6 +6,7 @@ import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/compon
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/database/supabaseClient";
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import Input from "@/components/ui/Input";
 import Dropdown from "@/components/ui/Dropdown";
 import Card from "@/components/ui/Card";
@@ -657,9 +658,9 @@ export default function AutomaticPromotionsPanel({
               <Button variant="secondary" aria-label={`Excluir ${p.name}`} onClick={() => setDeleting(p)} iconOnly leftIcon={<PanelIcon icon={LucideTrash2} />}></Button>
             </>}
           >
-            {p.delivery && <span className="rounded-full bg-gray-100 panel-bg-soft px-2 py-1">Delivery e Retirada</span>}
-            {p.mesa && <span className="rounded-full bg-gray-100 panel-bg-soft px-2 py-1">Mesa</span>}
-            {p.show_on_menu && <span className="rounded-full bg-brand/5 px-2 py-1 text-brand panel-accent">Banner no cardápio</span>}
+            {p.delivery && <Badge variant="neutral">Delivery e Retirada</Badge>}
+            {p.mesa && <Badge variant="neutral">Mesa</Badge>}
+            {p.show_on_menu && <Badge variant="brand">Banner no cardápio</Badge>}
           </PromotionCard>
         );
       })}</ScrollLoading>

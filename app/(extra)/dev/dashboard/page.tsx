@@ -18,6 +18,7 @@ import ConsumerPipelineCard from "@/components/common/analytics/ConsumerPipeline
 import SalesRankingSection from "@/components/dev/SalesRankingSection";
 import IaAssistantConversationsSection from "@/components/dev/IaAssistantConversationsSection";
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import styles from "@/components/dev/dashboard.module.css";
 import InfoTooltip from "@/components/ui/Tooltip";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -878,17 +879,11 @@ export default function DevDashboardPage() {
                                                                     )}
                                                                 </td>
                                                                 <td data-label="Situação" className="px-5 py-4">
-                                                                    <span
-                                                                        className={`inline-flex rounded-full px-3 py-1 text-xs panel-type-xs font-semibold panel-weight-medium ${
-                                                                            payer.active
-                                                                                ? "bg-green-100 text-green-800"
-                                                                                : "bg-gray-100 panel-bg-soft text-gray-600 panel-text-secondary"
-                                                                        }`}
-                                                                    >
+                                                                    <Badge variant={payer.active ? "success" : "neutral"}>
                                                                         {payer.active
                                                                             ? "Vigente"
                                                                             : "Encerrado"}
-                                                                    </span>
+                                                                    </Badge>
                                                                 </td>
                                                             </tr>
                                                         )
@@ -1903,9 +1898,9 @@ export default function DevDashboardPage() {
                                                                 {formatCount(buyer.tableCount)}
                                                             </td>
                                                             <td data-label="Situação" className="px-5 py-4">
-                                                                <span className="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs panel-type-xs font-semibold panel-weight-medium text-green-800">
+                                                                <Badge variant="success">
                                                                     {qrTableStatusLabel(buyer.status)}
-                                                                </span>
+                                                                </Badge>
                                                             </td>
                                                         </tr>
                                                     ))}

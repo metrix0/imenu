@@ -13,6 +13,8 @@ import ConfirmModal from "@/components/ui/ConfirmModal";
 import Loader from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
+import OrderBadge from "@/components/restaurant-owner/pedidos/OrderBadge";
+import type { OrderStatus } from "@/components/restaurant-owner/OrderCard";
 import CreatePanelOrderModal from "@/components/restaurant-owner/CreatePanelOrderModal";
 import { supabase } from "@/lib/database/supabaseClient";
 import { ArrowLeft as LucideArrowLeft, ConciergeBell as LucideConciergeBell, Link as LucideLink, Armchair as LucideArmchair, Eye as LucideEye, Pencil as LucidePencil, Plus as LucidePlus } from "lucide-react";
@@ -29,7 +31,7 @@ type WaiterOrder = {
     display_id: number | null;
     created_at: string;
     customer_name: string | null;
-    status: string;
+    status: OrderStatus;
     total_cents: number;
     payment_method: string | null;
     is_delivery: string | null;
@@ -49,13 +51,6 @@ const OPEN_ORDER_STATUSES = [
     "delivering",
 ];
 
-const STATUS_LABELS: Record<string, string> = {
-    paid: "Pendente",
-    pending_physical_payment: "Pendente",
-    preparing: "Preparando",
-    delivering: "Pronto",
-};
-
 function formatMoney(cents: number): string {
     return (Number(cents) / 100).toLocaleString("pt-BR", {
         style: "currency",
@@ -68,16 +63,6 @@ function formatTime(value: string): string {
         hour: "2-digit",
         minute: "2-digit",
     });
-}
-
-function statusClasses(status: string): string {
-    if (status === "preparing") {
-        return "bg-blue-50 text-blue-700";
-    }
-    if (status === "delivering") {
-        return "bg-green-50 text-green-700";
-    }
-    return "bg-amber-50 text-amber-700";
 }
 
 type WaiterOrderModalHandle = {
@@ -430,13 +415,7 @@ export default function GarcomPage() {
                                                                     <span className="text-sm panel-type-sm font-bold panel-weight-medium text-gray-900 panel-text-primary">
                                                                         #{order.display_id || order.id.slice(0, 4)}
                                                                     </span>
-                                                                    <span
-                                                                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold panel-weight-medium ${statusClasses(
-                                                                            order.status
-                                                                        )}`}
-                                                                    >
-                                                                        {STATUS_LABELS[order.status] || order.status}
-                                                                    </span>
+                                                                    <OrderBadge status={order.status} readyOnSite />
                                                                 </div>
                                                                 <p className="mt-1 truncate text-sm panel-type-sm text-gray-700">
                                                                     {order.customer_name || "Cliente"}
