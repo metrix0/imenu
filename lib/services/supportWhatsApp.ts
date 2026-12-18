@@ -6,6 +6,7 @@ import { isAutomatedWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { isSupportContactExcluded, SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
 import { query, withAdvisoryLock } from "@/lib/database/sql";
 import { retainSupportMedia, loadSupportMedia } from "@/lib/services/supportMedia";
+import { SUPPORT_FAMILY_NAMES, SUPPORT_GIVEN_NAMES } from "@/lib/services/supportPersonNames";
 import { recordDevAlert, resolveDevIncident } from "@/lib/dev/health";
 import { retryOfficialWahaConnection } from "@/lib/services/wahaAlerts";
 import {
@@ -662,41 +663,32 @@ async function isLatestInboundMessage(
     });
 }
 
+const SUPPORT_BUSINESS_NAME_TERMS = new Set([
+    "restaurante", "pizzaria", "hamburgueria", "lanchonete", "delivery", "loja", "bar",
+    "acai", "sushi", "burger", "cafe", "padaria", "doceria", "confeitaria", "marmitaria",
+    "massa", "massas", "doce", "doces", "salgado", "salgados", "lanche", "lanches",
+    "sabor", "sabores", "mercearia", "mercado", "emporio", "burgers",
+]);
+const SUPPORT_NAME_PARTICLES = new Set(["da", "das", "de", "do", "dos", "e", "d"]);
+
 function getPersonName(value: string | null): string | null {
-    const raw = String(value || "").trim();
-    if (!raw || raw.length > 60 || /\d/.test(raw)) return null;
-    if (/[^\p{L}\s'-]/u.test(raw)) return null;
+    const raw = String(value || "").trim().normalize("NFC");
+    if (!raw || raw.length > 60) return null;
 
-    const normalized = normalize(raw);
-    const businessTerms = [
-        "restaurante",
-        "pizzaria",
-        "hamburgueria",
-        "lanchonete",
-        "delivery",
-        "loja",
-        "bar",
-        "acai",
-        "sushi",
-        "burger",
-        "cafe",
-        "padaria",
-        "doceria",
-        "confeitaria",
-        "marmitaria",
-    ];
-    if (businessTerms.some((term) => normalized.includes(term))) return null;
+    const words = raw.split(/\s+/);
+    if (words.length > 4 || words.some((word) => !/^\p{L}+(?:['-]\p{L}+)*$/u.test(word))) return null;
 
-    const words = raw.split(/\s+/).filter(Boolean);
-    if (words.length < 1 || words.length > 4) return null;
+    const firstName = words[0];
+    if (!SUPPORT_GIVEN_NAMES.has(normalize(firstName))) return null;
 
-    return words
-        .map(
-            (word) =>
-                word.charAt(0).toLocaleUpperCase("pt-BR") +
-                word.slice(1).toLocaleLowerCase("pt-BR")
-        )
-        .join(" ");
+    const normalizedWords = normalize(raw).split(" ");
+    if (normalizedWords.some((word) => SUPPORT_BUSINESS_NAME_TERMS.has(word))) return null;
+    if (SUPPORT_NAME_PARTICLES.has(normalizedWords[normalizedWords.length - 1])) return null;
+    if (!normalizedWords.slice(1).every((word) =>
+        SUPPORT_GIVEN_NAMES.has(word) || SUPPORT_FAMILY_NAMES.has(word) || SUPPORT_NAME_PARTICLES.has(word)
+    )) return null;
+
+    return firstName.charAt(0).toLocaleUpperCase("pt-BR") + firstName.slice(1).toLocaleLowerCase("pt-BR");
 }
 
 export async function sendTrackedSupportText(input: {
