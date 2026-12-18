@@ -591,6 +591,45 @@ it.each(["link", "files"] as const)("uses OpenAI directly by default even with G
     expect(params[17]).toEqual({ ...(inputType === "link" ? { link_read: expect.any(Number) } : {}), openai_generation: expect.any(Number) });
 });
 
+it.each(["choice", "more"] as const)("only follows a menu navigation candidate after finding products if it reveals more (%s)", async kind => {
+    delete process.env.MENU_SCAN_PROVIDER;
+    setExistingItems(0);
+    const item = { name: "Suco", price_cents: 900, category_name: "Bebidas" };
+    const nextItem = { name: "Água", price_cents: 500, category_name: "Bebidas" };
+    const click = jest.fn().mockResolvedValue({ text: "Água R$ 5", images: [] });
+    const close = jest.fn().mockResolvedValue(undefined);
+    (readPublicMenuLink as jest.Mock).mockResolvedValue({ text: "Suco R$ 9", images: [], candidates: [{ id: 1, label: "Ver mais produtos", kind }], click, close });
+    mockOpenAiCreate.mockResolvedValueOnce({ output_text: JSON.stringify({ items: [item], categories: [], click_id: 1 }) })
+        .mockResolvedValueOnce({ output_text: JSON.stringify({ items: [nextItem], categories: [] }) });
+    const response = await POST(submitLink());
+    expect(response.status).toBe(200);
+    expect((await response.json()).items).toHaveLength(kind === "more" ? 2 : 1);
+    expect(mockOpenAiCreate).toHaveBeenCalledTimes(kind === "more" ? 2 : 1);
+    expect(click).toHaveBeenCalledTimes(kind === "more" ? 1 : 0);
+    expect(close).toHaveBeenCalledTimes(1);
+});
+
+it("follows at most two clicks in an empty menu and records the resulting count", async () => {
+    delete process.env.MENU_SCAN_PROVIDER;
+    setExistingItems(0);
+    const close = jest.fn().mockResolvedValue(undefined);
+    const candidates = [{ id: 1, label: "Cardápio", kind: "menu" }];
+    const click = jest.fn();
+    click.mockResolvedValueOnce({ text: "Selecione a loja", images: [], candidates, click });
+    click.mockResolvedValueOnce({ text: "Suco R$ 9,00", images: [], candidates, click });
+    (readPublicMenuLink as jest.Mock).mockResolvedValue({ text: "Veja nosso menu", images: [], candidates, click, close });
+    mockOpenAiCreate.mockResolvedValueOnce({ output_text: JSON.stringify({ items: [], categories: [], click_id: 1 }) })
+        .mockResolvedValueOnce({ output_text: JSON.stringify({ items: [], categories: [], click_id: 1 }) })
+        .mockResolvedValueOnce({ output_text: JSON.stringify({ items: [{ name: "Suco", price_cents: 900, category_name: "Bebidas" }], categories: [], click_id: 1 }) });
+    const response = await POST(submitLink());
+    expect(response.status).toBe(200);
+    expect(click).toHaveBeenCalledTimes(2);
+    expect(mockOpenAiCreate).toHaveBeenCalledTimes(3);
+    expect(mockOpenAiCreate.mock.calls[2][0].text.format.schema.required).not.toContain("click_id");
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(diagnostics()[0][1][12]).toMatchObject({ navigationClicks: 2 });
+});
+
 it("records a Gemini rate-limit fallback without exposing the response body", async () => {
     setExistingItems(0);
     process.env.GEMINI_API_KEY = "test-gemini-key";

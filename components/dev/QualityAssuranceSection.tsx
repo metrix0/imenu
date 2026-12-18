@@ -60,6 +60,8 @@ type MenuScans = {
         provider: "Gemini" | "OpenAI" | null;
         reused: boolean;
         fallback: boolean;
+        navigation_clicks?: number;
+        reader_fallback?: boolean;
         analysis_elapsed_ms: number | null;
     }>;
 };
@@ -330,7 +332,11 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                                     onClick={event => { event.stopPropagation(); openRestaurant(row.restaurant_id, row.restaurant_name); }}>
                                     {row.restaurant_name}
                                 </button> },
-                                { key: "input", label: "Origem", render: row => row.input_type === "link" ? "Link" : "Foto / PDF" },
+                                { key: "input", label: "Origem", render: row => row.input_type === "link"
+                                    ? <span className="inline-flex flex-wrap items-center gap-1">Link
+                                        {!!row.navigation_clicks && <InfoTooltip text="Cliques de navegação solicitados pela IA."><Badge variant="info">{row.navigation_clicks} {row.navigation_clicks === 1 ? "clique" : "cliques"}</Badge></InfoTooltip>}
+                                        {row.reader_fallback && <InfoTooltip text="Leitura pública alternativa via Jina Reader."><Badge variant="warning">Jina</Badge></InfoTooltip>}
+                                    </span> : "Foto / PDF" },
                                 { key: "outcome", label: "Resultado", render: row => <Badge variant={scanOutcomes[row.outcome].variant}>{scanOutcomes[row.outcome].label}</Badge> },
                                 { key: "items", label: "Identificados", render: row => row.items == null ? "—" : formatCount(row.items) },
                                 { key: "provider", label: "IA", render: row => row.reused

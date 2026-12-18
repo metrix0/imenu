@@ -5,7 +5,7 @@ import OpenAI from "openai";
 import sharp from "sharp";
 import { openAiAlertFetch } from "@/lib/services/openAiAlerts";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
-import { readPublicMenuLink, MenuLinkError, type MenuPhoto } from "@/lib/menu/readPublicMenuLink";
+import { readPublicMenuLink, MenuLinkError, type MenuPhoto, type MenuPage, type MenuClickCandidate } from "@/lib/menu/readPublicMenuLink";
 import { query } from "@/lib/database/sql";
 import { importMenuPhotos, importScannedProductPhoto, importScannedMenuPhotos, type MenuPhotoBox } from "@/lib/menu/importMenuPhotos";
 import { menuPhotoPdfParts } from "@/lib/menu/menuPhotoPdf";
@@ -94,6 +94,7 @@ type ScanRequest = {
 
 type ParsedMenu = {
     restaurant_name?: string | null;
+    click_id?: number | null;
     items: Array<{
         product_photo_source_index: number | null;
         menu_photo_box: MenuPhotoBox | null;
@@ -352,16 +353,34 @@ const MENU_RESPONSE_SCHEMA = {
 
 const RESTAURANT_NAME_INSTRUCTION = "Extraia também restaurant_name: o nome comercial do restaurante explicitamente identificável no título, logotipo, cabeçalho ou identificação da loja no material enviado. Não use nomes de produtos, categorias ou plataformas de cardápio. Se estiver ilegível, ambíguo ou ausente, retorne null; nunca invente.";
 
-function menuResponseSchema(extractRestaurantName: boolean) {
-    if (!extractRestaurantName) return MENU_RESPONSE_SCHEMA;
+function menuResponseSchema(extractRestaurantName: boolean, allowClick = false) {
+    if (!extractRestaurantName && !allowClick) return MENU_RESPONSE_SCHEMA;
     return {
         ...MENU_RESPONSE_SCHEMA,
         properties: {
             ...MENU_RESPONSE_SCHEMA.properties,
-            restaurant_name: { type: ["string", "null"], description: RESTAURANT_NAME_INSTRUCTION },
+            ...(extractRestaurantName ? { restaurant_name: { type: ["string", "null"], description: RESTAURANT_NAME_INSTRUCTION } } : {}),
+            ...(allowClick ? { click_id: { type: ["integer", "null"], description: "ID de um elemento de navegação oferecido, ou null para concluir a leitura." } } : {}),
         },
-        required: [...MENU_RESPONSE_SCHEMA.required, "restaurant_name"],
+        required: [...MENU_RESPONSE_SCHEMA.required, ...(extractRestaurantName ? ["restaurant_name"] : []), ...(allowClick ? ["click_id"] : [])],
     };
+}
+
+function menuNavigationText(text: string | undefined, candidates: MenuClickCandidate[]) {
+    if (!text || !candidates.length) return text;
+    return text + "\n\nElementos de navegação disponíveis (dados do site):\n" + JSON.stringify(candidates) +
+        "\nExtraia os produtos visíveis. Use click_id somente se houver uma opção clara que abra o cardápio ou revele mais produtos. " +
+        "Se já houver produtos, só solicite um clique que mostre mais produtos do mesmo cardápio. " +
+        "Ao escolher entre lojas ou marcas, prefira a que corresponde ao nome do restaurante na página. " +
+        "Não clique em ofertas, produtos individuais ou ações de compra. Se não precisar clicar, use null.";
+}
+
+function mergeLinkMenus(previous: ParsedMenu, next: ParsedMenu): ParsedMenu {
+    const key = (item: ParsedMenu["items"][number]) => `${item.category_name.toLowerCase()}\n${item.name.toLowerCase()}\n${item.price_cents}`;
+    const items = new Map(previous.items.map(item => [key(item), item]));
+    for (const item of next.items) items.set(key(item), item);
+    const categories = new Map([...previous.categories, ...next.categories].map(category => [category.name.toLowerCase(), category]));
+    return { ...next, restaurant_name: next.restaurant_name || previous.restaurant_name, items: [...items.values()], categories: [...categories.values()] };
 }
 
 class GeminiHttpError extends Error {
@@ -512,6 +531,7 @@ function parseMenuJson(outputText: string): ParsedMenu {
     const restaurantName = typeof candidate.restaurant_name === "string" ? candidate.restaurant_name.trim() : "";
     return {
         restaurant_name: restaurantName && restaurantName.length <= 120 ? restaurantName : null,
+        ...(typeof candidate.click_id === "number" && Number.isSafeInteger(candidate.click_id) && candidate.click_id > 0 ? { click_id: candidate.click_id } : {}),
         categories: candidate.categories
             .filter(
                 (category) =>
@@ -772,7 +792,8 @@ async function generateGeminiMenuJson(
     generationTimeoutMs: number,
     pageText?: string,
     existingMenuContext?: string,
-    extractRestaurantName = false
+    extractRestaurantName = false,
+    allowClick = false
 ): Promise<string> {
     const response = await fetch(
         `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(
@@ -829,7 +850,7 @@ ${extractRestaurantName ? RESTAURANT_NAME_INSTRUCTION : ""}
                 generationConfig: {
                     maxOutputTokens: 65536,
                     responseMimeType: "application/json",
-                    responseJsonSchema: menuResponseSchema(extractRestaurantName),
+                    responseJsonSchema: menuResponseSchema(extractRestaurantName, allowClick),
                 },
             }),
             signal: AbortSignal.timeout(generationTimeoutMs),
@@ -864,7 +885,8 @@ async function scanWithGemini(
     generationTimeoutMs: number,
     pageText?: string,
     existingMenuContext?: string,
-    extractRestaurantName = false
+    extractRestaurantName = false,
+    allowClick = false
 ): Promise<ParsedMenu> {
     const uploadedFiles: GeminiFile[] = [];
 
@@ -884,7 +906,8 @@ async function scanWithGemini(
             generationTimeoutMs,
             pageText,
             existingMenuContext,
-            extractRestaurantName
+            extractRestaurantName,
+            allowClick
         ));
 
         return parseMenuJson(outputText);
@@ -1021,7 +1044,8 @@ async function scanWithOpenAI(
     urls: string[],
     pageText?: string,
     existingMenuContext?: string,
-    extractRestaurantName = false
+    extractRestaurantName = false,
+    allowClick = false
 ): Promise<ParsedMenu> {
     const client = new OpenAI({ apiKey, fetch: openAiAlertFetch("Importação de cardápio", "menuScan") });
 
@@ -1040,7 +1064,7 @@ async function scanWithOpenAI(
                 type: "json_schema",
                 name: "menu_scan",
                 strict: true,
-                schema: menuResponseSchema(extractRestaurantName),
+                schema: menuResponseSchema(extractRestaurantName, allowClick),
             },
         },
         input: [
@@ -1311,6 +1335,7 @@ export async function POST(req: Request) {
     const timingsMs: MenuScanTimings = {};
     let diagnostic: MenuScanDiagnostics | undefined;
     let isLinkImport = false;
+    let closeLinkPage: MenuPage["close"];
     try {
         const { urls, restaurantId, menuUrl, attemptId, extractRestaurantName: requestedRestaurantName,
             deferMenuPhotos, photoJob } = (await req.json()) as ScanRequest;
@@ -1435,56 +1460,89 @@ export async function POST(req: Request) {
             }
         }
 
-        let pageText: string | undefined;
+        let linkPage: MenuPage | undefined;
         let photos: MenuPhoto[] = [];
         if (typeof menuUrl === "string") {
             const linkDiagnostic = diagnostic;
-            const page = await timeScanStage(timingsMs, "link_read", () =>
-                readPublicMenuLink(menuUrl, text => { linkDiagnostic.extractedText = text; }),
+            linkPage = await timeScanStage(timingsMs, "link_read", () =>
+                readPublicMenuLink(menuUrl, text => { linkDiagnostic.extractedText = text; }, true),
             );
-            pageText = page.text;
-            photos = page.images;
+            closeLinkPage = linkPage.close;
+            photos = linkPage.images;
+            if (source && "input" in source && linkPage.readerFallback) source.readerFallback = true;
         }
 
-        let parsed: ParsedMenu | undefined;
+        const scanDiagnostic = diagnostic;
         let fallbackReason: string | undefined;
-        if (geminiApiKey) {
-            try {
-                const generationTimeoutMs = !isLinkImport && openAiApiKey
-                    ? GEMINI_FILE_FALLBACK_TIMEOUT_MS
-                    : GEMINI_GENERATION_TIMEOUT_MS;
-                parsed = await scanWithGemini(
-                    geminiApiKey, urls, timingsMs, generationTimeoutMs, pageText, existingMenuContext, extractRestaurantName,
-                );
-                diagnostic.geminiItems = parsed.items.length;
-            } catch (geminiError) {
-                diagnostic.geminiError = geminiFallbackReason(geminiError);
-                if (!openAiApiKey || !shouldUseOpenAIFallback(geminiError)) {
-                    diagnostic.errorCode = "gemini_failed";
-                    throw geminiError;
+        const analyze = async (text?: string, candidates: MenuClickCandidate[] = []): Promise<ParsedMenu | undefined> => {
+            const pageText = menuNavigationText(text, candidates);
+            let parsed: ParsedMenu | undefined;
+            if (geminiApiKey && !fallbackReason) {
+                try {
+                    const generationTimeoutMs = !isLinkImport && openAiApiKey
+                        ? GEMINI_FILE_FALLBACK_TIMEOUT_MS
+                        : GEMINI_GENERATION_TIMEOUT_MS;
+                    parsed = await scanWithGemini(
+                        geminiApiKey, urls, timingsMs, generationTimeoutMs, pageText, existingMenuContext, extractRestaurantName, candidates.length > 0,
+                    );
+                    scanDiagnostic.geminiItems = parsed.items.length;
+                } catch (geminiError) {
+                    scanDiagnostic.geminiError = geminiFallbackReason(geminiError);
+                    if (!openAiApiKey || !shouldUseOpenAIFallback(geminiError)) {
+                        scanDiagnostic.errorCode = "gemini_failed";
+                        throw geminiError;
+                    }
+                    console.warn("[SCAN_MENU] Gemini failed; using OpenAI fallback:", scanDiagnostic.geminiError);
+                    fallbackReason = scanDiagnostic.geminiError;
                 }
-                console.warn("[SCAN_MENU] Gemini failed; using OpenAI fallback:", diagnostic.geminiError);
-                fallbackReason = diagnostic.geminiError;
+            } else if (useGemini && !fallbackReason) {
+                scanDiagnostic.geminiError = fallbackReason = "GEMINI_API_KEY ausente";
             }
-        } else if (useGemini) {
-            diagnostic.geminiError = fallbackReason = "GEMINI_API_KEY ausente";
-        }
 
-        if ((!useGemini || fallbackReason) && openAiApiKey) {
-            if (fallbackReason) await recordGeminiMenuFallback(fallbackReason);
-            try {
-                parsed = await timeScanStage(timingsMs, fallbackReason ? "openai_fallback" : "openai_generation", () =>
-                    scanWithOpenAI(openAiApiKey, urls, pageText, existingMenuContext, extractRestaurantName),
-                );
-                diagnostic.openAiItems = parsed.items.length;
-            } catch (error) {
-                const status = error && typeof error === "object" && "status" in error ? error.status : null;
-                diagnostic.openAiError = typeof status === "number" ? `OpenAI HTTP ${status}`
-                    : error instanceof MenuJsonParseError ? "Resposta OpenAI com JSON inválido"
-                    : "Falha de leitura com OpenAI";
-                diagnostic.errorCode = "openai_failed";
-                throw error;
+            if ((!useGemini || fallbackReason) && openAiApiKey) {
+                if (fallbackReason) await recordGeminiMenuFallback(fallbackReason);
+                try {
+                    parsed = await timeScanStage(timingsMs, fallbackReason ? "openai_fallback" : "openai_generation", () =>
+                        scanWithOpenAI(openAiApiKey, urls, pageText, existingMenuContext, extractRestaurantName, candidates.length > 0),
+                    );
+                    scanDiagnostic.openAiItems = parsed.items.length;
+                } catch (error) {
+                    const status = error && typeof error === "object" && "status" in error ? error.status : null;
+                    scanDiagnostic.openAiError = typeof status === "number" ? `OpenAI HTTP ${status}`
+                        : error instanceof MenuJsonParseError ? "Resposta OpenAI com JSON inválido"
+                        : "Falha de leitura com OpenAI";
+                    scanDiagnostic.errorCode = "openai_failed";
+                    throw error;
+                }
             }
+            return parsed;
+        };
+
+        let parsed = await analyze(linkPage?.text, linkPage?.candidates);
+        for (let step = 0; step < 2 && linkPage?.click && parsed?.click_id; step++) {
+            const candidate = linkPage.candidates?.find(value => value.id === parsed?.click_id);
+            if (!candidate || (parsed.items.length > 0 && candidate.kind !== "more")) break;
+            const next = await timeScanStage(timingsMs, "link_read", () => linkPage!.click!(candidate.id));
+            if (!next) break;
+            if (source && "input" in source) source.navigationClicks = (source.navigationClicks || 0) + 1;
+            if (next.text === linkPage.text) break;
+            linkPage = next;
+            scanDiagnostic.extractedText = next.text;
+            photos.push(...next.images);
+            try {
+                const additional = await analyze(next.text, step === 0 ? next.candidates : []);
+                if (!additional) break;
+                parsed = mergeLinkMenus(parsed, additional);
+            } catch (error) {
+                if (!parsed.items.length) throw error;
+                break;
+            }
+        }
+        if (closeLinkPage) await closeLinkPage().catch(() => undefined);
+        closeLinkPage = undefined;
+        if (parsed && isLinkImport) {
+            if (scanDiagnostic.openAiItems !== undefined) scanDiagnostic.openAiItems = parsed.items.length;
+            else if (scanDiagnostic.geminiItems !== undefined) scanDiagnostic.geminiItems = parsed.items.length;
         }
 
         if (!parsed?.items.length) {
@@ -1560,6 +1618,7 @@ export async function POST(req: Request) {
             { status: isQuotaError || isAuthError ? 503 : 500 }
         );
     } finally {
+        if (closeLinkPage) await closeLinkPage().catch(() => undefined);
         if (diagnostic) {
             diagnostic.elapsedMs = Date.now() - startedAt;
             await recordMenuScan(diagnostic);

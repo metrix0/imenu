@@ -485,13 +485,14 @@ async function viacep(): Promise<ProbeResult> {
 }
 
 async function publicServices(): Promise<ProbeResult[]> {
-    const [nominatim, brasilapiResult, viacepResult] = await Promise.all([
+    const [nominatim, brasilapiResult, viacepResult, jinaResult] = await Promise.all([
         remote("nominatim", "Status público", "https://nominatim.openstreetmap.org/status",
             { "User-Agent": "iMenu-health/1.0 (https://www.imenuapp.com.br)" }),
         brasilapi(),
         viacep(),
+        remote("jina", "Leitura pública", "https://r.jina.ai/https://example.com/", { Accept: "text/plain" }),
     ]);
-    return [nominatim, brasilapiResult, viacepResult,
+    return [nominatim, brasilapiResult, viacepResult, jinaResult,
         missing("google", "Geocodificação", "Consulta de chave não executada para evitar cobrança.")];
 }
 

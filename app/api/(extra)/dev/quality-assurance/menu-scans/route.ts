@@ -14,7 +14,7 @@ const PAGE_SIZE = 10;
 const scansSql = `
     WITH recent AS (
         SELECT id, restaurant_id, created_at, input_type, attempt_id, gemini_items, gemini_error, openai_items, openai_error,
-            reused_from_attempt_id,
+            reused_from_attempt_id, source,
             CASE WHEN elapsed_ms > 0 AND (attempt_id IS NULL OR analysis_finished_at IS NOT NULL)
                 AND (gemini_items IS NOT NULL OR gemini_error IS NOT NULL OR openai_items IS NOT NULL OR openai_error IS NOT NULL)
                 THEN elapsed_ms
@@ -57,6 +57,8 @@ const scansSql = `
                 (COALESCE(scan.gemini_error, original.gemini_error) IS NOT NULL AND
                     (COALESCE(scan.openai_items, original.openai_items) IS NOT NULL OR COALESCE(scan.openai_error, original.openai_error) IS NOT NULL)) AS fallback,
                 scan.reused_from_attempt_id IS NOT NULL AS reused,
+                COALESCE((scan.source->>'navigationClicks')::int, (original.source->>'navigationClicks')::int, 0) AS navigation_clicks,
+                COALESCE((scan.source->>'readerFallback')::boolean, (original.source->>'readerFallback')::boolean, false) AS reader_fallback,
                 scan.analysis_elapsed_ms
             FROM (
                 SELECT * FROM recent ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2
@@ -85,6 +87,8 @@ type ScanHistoryResult = {
         items: number | null;
         provider: string | null;
         reused: boolean;
+        navigation_clicks: number;
+        reader_fallback: boolean;
         fallback: boolean;
         analysis_elapsed_ms: number | null;
     }[];

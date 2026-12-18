@@ -41,7 +41,7 @@ export type MenuScanDiagnostics = {
     errorCode?: string;
     linkDomain?: string;
     extractedText?: string;
-    source?: { input: string; url?: string } | { files: string[]; totalBytes?: number };
+    source?: { input: string; url?: string; navigationClicks?: number; readerFallback?: boolean } | { files: string[]; totalBytes?: number };
     elapsedMs: number;
     timingsMs: MenuScanTimings;
     retryDraft?: { fingerprint: string; result: object };
