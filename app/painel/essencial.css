@@ -368,7 +368,7 @@ html:has(.panel-mobile-content[data-panel-path="/painel"]) { scrollbar-gutter: s
 @media (prefers-reduced-motion: reduce) {
   .panel-essencial.panel-dropdown-portal, .panel-essencial [data-ui="dropdown-trigger"] svg { transition: none; }
 }
-.panel-essencial .panel-history-filters { display:grid; grid-template-columns:minmax(220px,1.3fr) minmax(180px,.8fr) minmax(250px,1fr); gap:16px; align-items:end; }
+.panel-essencial .panel-history-filters { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto; gap:16px; align-items:end; }
 .panel-essencial .panel-period-bar { width:100%; max-width:360px; margin-left:auto; }
 .panel-essencial.panel-date-picker { z-index:110; overflow-y:auto; border:1px solid #e2e5e9; border-radius:12px; background:#fff; box-shadow:0 12px 36px #1d1d1d18; font-size:13px; animation:panel-calendar-enter 160ms ease-out; }
 .panel-date-picker:where(.panel-essencial) .calendar-nav { display:flex; align-items:center; justify-content:center; width:32px; height:32px; border-radius:6px; cursor:pointer; }
@@ -436,9 +436,9 @@ html:has(.panel-mobile-content[data-panel-path="/painel"]) { scrollbar-gutter: s
 .panel-essencial .panel-sidebar-toggle { width:48px; height:36px; }
 .panel-essencial .panel-sidebar[data-expanded="true"] .panel-sidebar-toggle { width:36px; }
 @keyframes panel-calendar-enter { from { opacity:0; transform:translateY(-5px); } to { opacity:1; transform:translateY(0); } }
-@media (max-width:1023px) { .panel-essencial .panel-history-filters { grid-template-columns:1fr 1fr; } :where(.panel-essencial) .panel-history-filters > :first-child { grid-column:1/-1; } }
+@media (max-width:1023px) { .panel-essencial .panel-history-filters { grid-template-columns:minmax(0,1fr) auto; } :where(.panel-essencial) .panel-history-filters > :first-child { grid-column:1/-1; } }
 @media (max-width:767px) {
-  .panel-essencial .panel-history-filters { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .panel-essencial .panel-history-filters { gap:12px; }
   .panel-essencial .panel-history-filters [data-ui="dropdown-trigger"] { gap:6px; padding-inline:8px; }
   .panel-essencial .panel-period-bar { max-width:none; }
   .panel-essencial .panel-menu-row { flex-wrap:wrap; gap:12px; padding:16px; }

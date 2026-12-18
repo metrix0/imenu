@@ -13,9 +13,10 @@ import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import TextButton from "@/components/ui/TextButton";
 import Input from "@/components/ui/Input";
-import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
+import { useCollapsible } from "@/components/ui/CollapsibleSection";
+import { FilterButton, FilterPanel } from "@/components/ui/FilterControls";
 import { PanelIcon } from "@/components/ui/PanelIcon";
-import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2, Filter as LucideFilter, Search, X as LucideX } from "lucide-react";
+import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2, Search, X as LucideX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { hasOwnerPushSubscription } from "@/lib/push/client";
 
@@ -132,7 +133,7 @@ export default function PainelPedidosAtivosPage() {
         setSearchOpen(false);
         requestAnimationFrame(() => searchToggleRef.current?.querySelector<HTMLButtonElement>('[aria-controls="desktop-order-search"]')?.focus({ preventScroll: true }));
     };
-    const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+    const mobileFilters = useCollapsible();
     const [ordersLoadStatus, setOrdersLoadStatus] = useState<"pending" | "loaded" | "failed">("pending");
     const [courierError, setCourierError] = useState<{ id: number; message: string } | null>(null);
     const showCourierError = useCallback((message: string) => setCourierError({ id: Date.now(), message }), []);
@@ -377,13 +378,12 @@ export default function PainelPedidosAtivosPage() {
         const count = orders.filter(order => matchesOrderFilter(order, value)).length;
         return { value, label: `${label} (${count})`, name: label, badge, count };
     });
-    const activeFilterLabel = filterOptions.filter(option => orderFilters.includes(option.value)).map(option => option.name).join(", ");
     const hasOrderFilters = orderFilters.length > 0;
-    const clearFilterControl = (mobile = false) => (
+    const clearFilterControl = () => (
         <div
             aria-hidden={!hasOrderFilters}
             inert={!hasOrderFilters}
-            className={`absolute z-10 flex items-center whitespace-nowrap transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.2,0.75,0.25,1)] motion-reduce:transition-none ${mobile ? "left-0 top-full h-5" : "right-full mr-3 h-10 top-0"} ${hasOrderFilters ? "opacity-100 translate-x-0 translate-y-0" : `opacity-0 pointer-events-none ${mobile ? "-translate-y-0.5" : "translate-x-1"}`}`}
+            className={`absolute z-10 flex items-center whitespace-nowrap transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.2,0.75,0.25,1)] motion-reduce:transition-none right-full mr-3 h-10 top-0 ${hasOrderFilters ? "opacity-100 translate-x-0 translate-y-0" : "opacity-0 pointer-events-none translate-x-1"}`}
         >
             <TextButton className="whitespace-nowrap text-xs panel-type-xs font-medium"
                 onClick={clearOrderFilters}>Limpar filtros</TextButton>
@@ -512,7 +512,7 @@ export default function PainelPedidosAtivosPage() {
                                             aria-controls="desktop-order-search"
                                             onClick={() => {
                                                 clearOrderFilters();
-                                                setMobileFiltersOpen(false);
+                                                mobileFilters.setExpanded(false);
                                                 setSearchOpen(true);
                                             }}
                                             leftIcon={<PanelIcon icon={Search} />}
@@ -563,16 +563,12 @@ export default function PainelPedidosAtivosPage() {
                         leftIcon={<PanelIcon icon={LucideShare2} />}
                     />
                     {!ordersLoading && ordersLoadStatus === "loaded" && (
-                        <Button
-                            type="button"
+                        <FilterButton
+                            disclosure={mobileFilters}
+                            count={orderFilters.length}
                             className={searchOpen ? "@min-[700px]/orders:hidden" : "@min-[1080px]/orders:hidden"}
-                            variant="secondary"
                             iconOnly
-                            aria-label={!orderFilters.length ? "Filtrar pedidos" : `Filtrar pedidos: ${activeFilterLabel}`}
-                            aria-expanded={mobileFiltersOpen}
-                            aria-controls="mobile-order-filters"
-                            onClick={() => setMobileFiltersOpen(open => !open)}
-                            leftIcon={<PanelIcon icon={LucideFilter} />}
+                            label="Filtrar pedidos"
                         />
                     )}
                     {pushEnabled === false && (
@@ -590,17 +586,12 @@ export default function PainelPedidosAtivosPage() {
                     )}
                 </>}>
                 {!ordersLoading && ordersLoadStatus === "loaded" && (
-                    <CollapsibleContent id="mobile-order-filters" expanded={mobileFiltersOpen} className="@min-[1080px]/orders:hidden">
-                        <div className="space-y-2 pb-5">
-                            <div className="@min-[700px]/orders:hidden">{searchField(true)}</div>
-                            <div role="group" aria-label="Situação dos pedidos" className="relative">
-                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0">
-                                    {filterControls(true)}
-                                </div>
-                                {clearFilterControl(true)}
-                            </div>
+                    <FilterPanel disclosure={mobileFilters} count={orderFilters.length} onClear={clearOrderFilters} className="@min-[1080px]/orders:hidden" contentClassName="space-y-2 pb-2">
+                        <div className="@min-[700px]/orders:hidden">{searchField(true)}</div>
+                        <div role="group" aria-label="Situação dos pedidos" className="flex flex-wrap items-center gap-x-2.5 gap-y-0">
+                            {filterControls(true)}
                         </div>
-                    </CollapsibleContent>
+                    </FilterPanel>
                 )}
             </PageHeader>
             {/* Grid de Pedidos */}
