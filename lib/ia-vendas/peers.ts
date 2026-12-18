@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { query } from "@/lib/database/sql";
 import { metrics, window28 } from "./data";
-import { SalesError, type Data } from "./types";
+import { ANALYSIS_PROJECTION_MIN_ORDERS, SalesError, type Data } from "./types";
 import { cartAddOnCandidates, isSellableItem, presentationItemIds } from "./products";
 export function cosine(a: number[], b: number[]) {
   const aa = Math.sqrt(a.reduce((s, x) => s + x * x, 0)),
@@ -126,7 +126,7 @@ export async function benchmark(restaurant: string, ai: OpenAI) {
 }
 export function potential(sales: Data, input: Data, items?: Data[]) {
   const days = input.days === undefined ? 28 : Number(input.days);
-  if (sales.orders < 10)
+  if (sales.orders < ANALYSIS_PROJECTION_MIN_ORDERS)
     return {
       available: false,
       reason:
@@ -378,7 +378,7 @@ export function estimateAnalysisFromRecommendations(ctx: Data, report: Data, req
  */
 export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days = 28, reviews?: Data[]): Data {
   const sales = ctx.sales || {};
-  if (Number.isFinite(sales.orders) && sales.orders < 10)
+  if (Number.isFinite(sales.orders) && sales.orders < ANALYSIS_PROJECTION_MIN_ORDERS)
     return potential(sales, { days });
   if (!Number.isFinite(sales.orders) || !Number.isFinite(sales.revenue_cents) ||
       sales.revenue_cents <= 0 || !Number.isFinite(sales.days) || sales.days <= 0)

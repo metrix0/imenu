@@ -124,18 +124,35 @@ test("free restaurant without analysis explains the analysis and iMenu Plus imme
   expect(html).toContain("Inteligência Artificial e melhorias em 1 clique");
   expect(html).toContain("PlusCombinationMarkLogo_Brand.png");
   expect(html).toContain("Começar análise agora");
-  expect(html).toContain("A análise profunda costuma levar de 1 a 5 minutos.");
+  expect(html).toContain("Sua análise ficará pronta em 1-5 minutos.");
   expect(html).toContain("49,99");
 });
 
 test("Plus without ten completed orders can request an analysis", () => {
-  const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} requestable onRequest={jest.fn()} />);
-  expect(html).toContain("Solicitar análise");
-  expect(html).toContain("Analise seu restaurante");
-  expect(html).toContain("Solicite sua análise agora");
-  expect(html).toContain("Aplica melhorias automaticamente");
-  expect(html).toContain("Encontra o que vale priorizar");
+  const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} requestable readiness={{ has_available_items: true, completed_orders: 0, can_request: true }} onRequest={jest.fn()} />);
+  expect(html).toContain("Requisitar mesmo assim");
+  expect(html).toContain("Aumente o faturamento em 1 clique");
+  expect(html).toContain("Solicite sua análise agora! Ela ficará pronta em 1-5 minutos.");
+  expect(html).toContain("0/10");
+  expect(html).toContain("Pedidos concluídos nos últimos 28 dias");
+  expect(html).toContain("Revise e aplique melhorias em 1 clique");
   expect(html).not.toContain("Preparando sua análise");
+});
+
+test("an empty restaurant gets a menu CTA instead of a paid analysis request", () => {
+  const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} readiness={{ has_available_items: false, completed_orders: 0, can_request: false }} onOpenMenu={jest.fn()} />);
+  expect(html).toContain("Cadastrar produtos");
+  expect(html).toContain("0/10");
+  expect(html).not.toContain("Requisitar mesmo assim");
+  expect(html).not.toContain("Solicitar análise");
+  expect(html).not.toContain("Preparando sua análise");
+});
+
+test("ten completed orders unlock the regular first analysis invitation", () => {
+  const html = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} requestable readiness={{ has_available_items: true, completed_orders: 10, can_request: true }} />);
+  expect(html).toContain("Solicitar análise");
+  expect(html).not.toContain("Requisitar mesmo assim");
+  expect(html).not.toContain("orderProgress");
 });
 
 test("eligible Plus keeps the preparing state, including manual requests", () => {
@@ -144,7 +161,7 @@ test("eligible Plus keeps the preparing state, including manual requests", () =>
   expect(html).not.toContain("Solicitar análise");
   const requested = renderToStaticMarkup(<AnalysisReport {...props} analyses={[]} selected={undefined} requestedAt="2026-11-28T12:00:00Z" />);
   expect(requested).toContain("Preparando sua análise");
-  expect(requested).toContain("1 a 5 minutos");
+  expect(requested).toContain("1-5 minutos");
 });
 
 test("completed report shows its original order count and allows a new request after seven days", () => {

@@ -24,17 +24,19 @@ const report = { headline: "Mais vendas", summary: "Resumo gratuito", opportunit
   { id: "two", title: "OPORTUNIDADE PRIVADA", action_ids: [second] },
 ], review_items: [{ title: "REVISÃO PRIVADA" }], sales_snapshot: { private: true } };
 let plus = false, analysis = true, used = false;
+let readiness = { has_available_items: true, completed_orders: 0 };
 beforeEach(() => {
   jest.clearAllMocks();
   plus = false;
   analysis = true;
   used = false;
+  readiness = { has_available_items: true, completed_orders: 0 };
   (apply as jest.Mock).mockReset().mockImplementation(async (_restaurant, id) => {
     used = true;
     return { id, status: "applied" };
   });
   (query as jest.Mock).mockImplementation(async (sql: string, params: any[] = []) => ({
-    rows: sql.includes("SELECT EXISTS") ? [{ used }]
+    rows: sql.includes("AS has_available_items") ? [readiness] : sql.includes("SELECT EXISTS") ? [{ used }]
       : sql.startsWith("SELECT kind") ? [{ kind: analysis ? "analysis" : "chat" }]
       : sql.includes("restaurant_addons") ? (plus ? [{ status: "active" }] : [])
       : sql.includes("FILTER (WHERE kind='chat')") ? [{ tokens: 0, images: 0 }]
@@ -63,6 +65,19 @@ test("Plus returns the complete report and proposals", async () => {
   expect(data.analyses[0].result.report.opportunities).toHaveLength(2);
   expect(data.actions).toHaveLength(2);
   expect(data.messages).toHaveLength(1);
+});
+test("Plus analysis readiness distinguishes catalog-only requests from empty restaurants", async () => {
+  plus = true;
+  let data = await (await GET(new Request("https://example.test/api/ia-vendas?surface=analysis"))).json();
+  expect(data.analysis_readiness).toEqual({ has_available_items: true, completed_orders: 0, can_request: true });
+  expect(data.analysis_requestable).toBe(true);
+  readiness = { has_available_items: false, completed_orders: 0 };
+  data = await (await GET(new Request("https://example.test/api/ia-vendas?surface=analysis"))).json();
+  expect(data.analysis_readiness.can_request).toBe(false);
+  expect(data.analysis_requestable).toBe(false);
+  readiness = { has_available_items: false, completed_orders: 3 };
+  data = await (await GET(new Request("https://example.test/api/ia-vendas?surface=analysis"))).json();
+  expect(data.analysis_requestable).toBe(true);
 });
 test.each(["request_analysis", "start_analysis"])("free account cannot start a paid API analysis (%s)", async command => {
   const response = await POST(new Request("https://example.test/api/ia-vendas", {

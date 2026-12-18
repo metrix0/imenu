@@ -10,7 +10,7 @@ import Loader from "@/components/ui/Loader";
 import Dropdown from "@/components/ui/Dropdown";
 import SalesMarkdown from "./SalesMarkdown";
 import { ActionCard, DataCard, SalesDisclosure } from "./SalesWidgets";
-import { ANALYSIS_REQUEST_COOLDOWN_DAYS, type Action, type Data } from "@/lib/ia-vendas/types";
+import { ANALYSIS_PROJECTION_MIN_ORDERS, ANALYSIS_REQUEST_COOLDOWN_DAYS, type Action, type AnalysisReadiness, type Data } from "@/lib/ia-vendas/types";
 import styles from "./AnalysisReport.module.css";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
@@ -30,10 +30,11 @@ function analysisLabel(analysis: Data) {
 export default function AnalysisReport({
   analyses, selected, actions, refs, disabled, loading, generating, locked = false, onUpgrade,
   activeOpportunityId, onSelect, onDiscuss, onChat, onHistory, onAction, onBatch,
-  requestable = false, requestedAt, latestFinishedAt, onRequest,
+  requestable = false, requestedAt, latestFinishedAt, onRequest, readiness, onOpenMenu,
 }: {
   locked?: boolean; onUpgrade?: (ids?: string[]) => void;
   requestable?: boolean; requestedAt?: string | null; latestFinishedAt?: string | null; onRequest?: () => void;
+  readiness?: AnalysisReadiness | null; onOpenMenu?: () => void;
   analyses: Data[]; selected?: Data; actions: Action[]; refs: Record<string, string>;
   disabled: boolean; loading: boolean; generating: boolean;
   activeOpportunityId?: string;
@@ -48,6 +49,8 @@ export default function AnalysisReport({
   const coolingDown = now < cooldownUntil;
   const remainingDays = Math.max(0, Math.ceil((cooldownUntil - now) / 86400000));
   const pendingAnalysis = generating || !!requestedAt;
+  const needsMoreOrders = !!readiness && readiness.completed_orders < ANALYSIS_PROJECTION_MIN_ORDERS;
+  const needsMenu = readiness?.can_request === false;
   useEffect(() => {
     if (!coolingDown) return;
     const nextChange = cooldownUntil - (remainingDays - 1) * 86400000;
@@ -151,7 +154,7 @@ export default function AnalysisReport({
                   <p><strong>{IA_PLUS_PRICE_LABEL}</strong><span>/mês</span></p>
                   <Button type="button" onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Começar análise agora</Button>
                   <small>Cartão ou Pix · cancele quando quiser</small>
-                  <p className={styles.upgradeTiming}>A análise profunda costuma levar de 1 a 5 minutos.</p>
+                  <p className={styles.upgradeTiming}>Sua análise ficará pronta em 1-5 minutos.</p>
                 </div>
               </div>
             </div>
@@ -174,25 +177,56 @@ export default function AnalysisReport({
 
             <div className={styles.freeReleaseNote}>
               <strong>Sua análise ainda não foi liberada</strong>
-              <p><span className="font-medium">Como funciona o acesso gratuito:</span> liberamos análises gratuitas para alguns restaurantes por vez. Quando o seu for selecionado, a análise aparecerá aqui automaticamente. Com o iMenu Plus, ela começa automaticamente a partir de 10 pedidos concluídos ou pode ser solicitada antes.</p>
+              <p><span className="font-medium">Como funciona o acesso gratuito:</span> liberamos análises gratuitas para alguns restaurantes por vez. Quando o seu for selecionado, a análise aparecerá aqui automaticamente. Com o iMenu Plus, você pode solicitar uma análise diretamente pelo painel.</p>
             </div>
           </section>
-        ) : requestable && !pendingAnalysis ? (
-          <section className={styles.noAnalysisState}>
-            <div className={styles.stateIcon}><PanelIcon icon={Rocket} iconSize={24} aria-hidden="true" /></div>
-            <div className={styles.noAnalysisIntro}>
-              <h2>Analise seu restaurante</h2>
-              <p>O Vendas IA usa os dados disponíveis do seu cardápio e dos seus pedidos para identificar oportunidades de aumentar suas vendas.</p>
+        ) : !pendingAnalysis && (requestable || needsMenu) ? (
+          <section className={styles.conversionState} aria-label="Conheça o Vendas IA">
+            <div className={styles.upgradeState}>
+              <div className={styles.upgradeMain}>
+                <h2>Aumente o faturamento em 1 clique</h2>
+                <p>A IA analisa seu restaurante, compara com dados reais de outros restaurantes e prepara as melhorias com maior impacto nas suas vendas.</p>
+                <ul className={styles.upgradeBenefits}>
+                  <li>Descubra oportunidades no cardápio e nas vendas</li>
+                  <li>Entenda o que vale priorizar com dados reais</li>
+                  <li>Revise e aplique melhorias em 1 clique</li>
+                </ul>
+              </div>
+              <div className={styles.requestAction}>
+                {needsMoreOrders && readiness && (
+                  <div className={styles.orderProgress}>
+                    <div className={styles.orderProgressHeading}>
+                      <span>Pedidos concluídos nos últimos 28 dias</span>
+                      <strong>{readiness.completed_orders}/{ANALYSIS_PROJECTION_MIN_ORDERS}</strong>
+                    </div>
+                    <progress aria-label="Pedidos concluídos nos últimos 28 dias" value={readiness.completed_orders} max={ANALYSIS_PROJECTION_MIN_ORDERS} />
+                    <p>Com {ANALYSIS_PROJECTION_MIN_ORDERS} pedidos, a IA pode estimar seu potencial de faturamento.</p>
+                  </div>
+                )}
+                {needsMenu ? (
+                  <>
+                    <p>Cadastre um produto disponível no cardápio para começar sua análise.</p>
+                    <Button type="button" onClick={onOpenMenu} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Cadastrar produtos</Button>
+                  </>
+                ) : (
+                  <>
+                    {needsMoreOrders && <p>{readiness?.has_available_items
+                      ? "Mesmo com poucos pedidos, a IA pode identificar melhorias no seu cardápio."
+                      : "A IA pode avaliar os pedidos que você já recebeu."}</p>}
+                    <p className={styles.requestTiming}>Solicite sua análise agora! Ela ficará pronta em 1-5 minutos.</p>
+                    <Button type="button" disabled={disabled} onClick={onRequest} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>
+                      {needsMoreOrders ? "Requisitar mesmo assim" : "Solicitar análise"}
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
-            {analysisSteps}
-            <p>Solicite sua análise agora. O relatório costuma ficar pronto em 1 a 5 minutos.</p>
-            <Button disabled={disabled} onClick={onRequest}>Solicitar análise</Button>
           </section>
         ) : (
           <section className={styles.noAnalysisState} role="status" aria-live="polite" aria-busy={pendingAnalysis}>
             <div className={styles.preparingIcon}><Loader /></div>
             <h2>Preparando sua análise</h2>
-            <p>A IA está analisando seus pedidos, cardápio e oportunidades de venda. O relatório costuma levar de 1 a 5 minutos e aparecerá aqui assim que estiver pronto.</p>
+            <p>A IA está analisando os dados disponíveis e as oportunidades de venda. Sua análise ficará pronta em 1-5 minutos e aparecerá aqui.</p>
           </section>
         )}
       </div>
@@ -285,7 +319,7 @@ export default function AnalysisReport({
           <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
         </div>
         <div className="flex w-full min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center xl:w-auto xl:shrink-0">
-          {!locked && <Tooltip text={!pendingAnalysis && coolingDown ? `Disponível em ${remainingDays} ${remainingDays === 1 ? "dia" : "dias"} (a cada 7 dias)` : ""} showOnClick parentClassName="shrink-0">
+          {!locked && <Tooltip text={!pendingAnalysis && coolingDown ? `Disponível em ${remainingDays} ${remainingDays === 1 ? "dia" : "dias"} (a cada 7 dias)` : needsMenu ? "Cadastre produtos ou conclua pedidos para solicitar uma análise." : ""} showOnClick parentClassName="shrink-0">
             <Button variant="secondary" size="field" type="button" className="whitespace-nowrap" disabled={disabled || !requestable || coolingDown || pendingAnalysis}
               leftIcon={<PanelIcon icon={RefreshCw} aria-hidden="true" />} onClick={() => setRequestConfirmationOpen(true)}>
               {pendingAnalysis ? "Análise em andamento..." : "Solicitar nova análise"}
@@ -313,8 +347,10 @@ export default function AnalysisReport({
         }}
         title="Solicitar nova análise?"
         icon={RefreshCw}
-        description="O Vendas IA vai analisar os dados disponíveis agora. O novo relatório costuma ficar pronto em 1 a 5 minutos."
-        confirmLabel="Solicitar análise"
+        description={needsMoreOrders
+          ? `Com menos de ${ANALYSIS_PROJECTION_MIN_ORDERS} pedidos concluídos nos últimos 28 dias, a IA vai analisar os dados disponíveis do seu restaurante. Sua análise ficará pronta em 1-5 minutos.`
+          : "O Vendas IA vai analisar os dados disponíveis agora. Sua análise ficará pronta em 1-5 minutos."}
+        confirmLabel={needsMoreOrders ? "Requisitar mesmo assim" : "Solicitar análise"}
         confirmDisabled={disabled || locked || !requestable || coolingDown || pendingAnalysis}
         variant="primary"
       />

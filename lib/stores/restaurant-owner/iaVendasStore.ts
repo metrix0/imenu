@@ -4,7 +4,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "./creationStore";
 import { readPanelHours, updatePanelHours } from "./panelHoursCache";
 import type { aiAccess } from "@/lib/ia-vendas/access";
-import type { Action, Message, Data } from "@/lib/ia-vendas/types";
+import type { Action, Message, Data, AnalysisReadiness } from "@/lib/ia-vendas/types";
 async function headers(json = true) {
   const { data } = await supabase.auth.getSession();
   if (!data.session) throw new Error("Sua sessão expirou. Entre novamente.");
@@ -49,6 +49,7 @@ type State = {
   instructions: string;
   analysis_available_at: string | null;
   analysis_requestable: boolean | null;
+  analysis_readiness: AnalysisReadiness | null;
   analysis_requested_at: string | null;
   running: Data | null;
   references: Record<string, string>;
@@ -121,6 +122,7 @@ export const useSalesStore = create<State>((set, get) => ({
   instructions: "",
   analysis_available_at: null,
   analysis_requestable: null,
+  analysis_readiness: null,
   analysis_requested_at: null,
   running: null,
   references: {},
@@ -146,6 +148,7 @@ export const useSalesStore = create<State>((set, get) => ({
             messages: [],
             analyses: [],
             analysis_requestable: null,
+            analysis_readiness: null,
             analysis_requested_at: null,
             actions: [],
             conversations: [],

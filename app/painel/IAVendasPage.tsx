@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Sparkles,
   Crown,
@@ -89,6 +89,7 @@ function splitMessageParts(content: string): MessagePart[] {
 }
 
 export default function SalesPage() {
+  const router = useRouter();
   const sales = useSalesStore(),
     pathname = usePathname(),
     isAnalysisRoute = pathname === "/painel/vendas-ia",
@@ -1107,6 +1108,8 @@ export default function SalesPage() {
                     generating={analysisRunning || requestingAnalysis}
                     latestFinishedAt={sales.analysisSnapshot?.restaurantId === restaurant ? sales.analysisSnapshot?.finishedAt : null}
                     requestable={sales.analysis_requestable === true}
+                    readiness={sales.analysis_readiness}
+                    onOpenMenu={() => router.push("/painel/cardapio")}
                     requestedAt={sales.analysis_requested_at}
                     onRequest={() => {
                       if (requestingAnalysis) return;
