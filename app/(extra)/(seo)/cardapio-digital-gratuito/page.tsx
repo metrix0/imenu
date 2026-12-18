@@ -93,24 +93,24 @@ export default function Page() {
                                 Abrir cardápio de exemplo
                             </Link>
                         </div>
-                        <div className="mt-5 flex items-center justify-center gap-1.5 text-[#c43700] md:pointer-events-none md:absolute md:-right-5 md:top-full md:mt-2 md:block md:w-[58%] lg:-right-12 lg:-mt-3">
+                        <div className="mt-5 flex items-center justify-center gap-1.5 text-[#c43700] md:pointer-events-none md:absolute md:-right-5 md:top-full md:mt-1 md:items-end md:gap-2 lg:-right-12 lg:-mt-3 lg:gap-3">
                             <p
                                 id="free-menu-demo-hint"
-                                className="text-sm font-semibold whitespace-nowrap md:absolute md:left-[44%] md:top-[32%] md:-translate-x-1/2 md:-translate-y-1/2 lg:top-[44%] lg:text-base"
+                                className="whitespace-nowrap text-sm font-medium md:pb-1 lg:text-base"
                             >
                                 Pode clicar e testar!
                             </p>
                             <ChevronDown aria-hidden="true" size={16} className="md:hidden" />
                             <svg
                                 aria-hidden="true"
-                                viewBox="0 0 280 80"
+                                viewBox="0 0 112 52"
                                 fill="none"
-                                className="hidden h-auto w-full text-[#d93d00] md:block"
+                                className="hidden h-10 w-20 shrink-0 text-[#d93d00] md:block lg:h-12 lg:w-28"
                             >
                                 <path
-                                    d="M8 36C57 75 155 76 214 45C236 33 256 20 272 8M247 10Q259 11 272 8Q265 23 255 32"
+                                    d="M5 42C37 43 74 28 105 7M83 8Q95 10 105 7Q100 18 96 29"
                                     stroke="currentColor"
-                                    strokeWidth="5"
+                                    strokeWidth="3.7"
                                     strokeLinecap="round"
                                     strokeLinejoin="round"
                                 />
