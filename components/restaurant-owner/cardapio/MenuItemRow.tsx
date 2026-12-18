@@ -366,18 +366,18 @@ export default function MenuItemRow({
         />
     );
 
-    const renderStockQuantity = (mobile = false) => {
+    const renderStockQuantity = (compact = false) => {
         if (!item.stock_enabled || isNew) return null;
 
         const quantity = Number(stockInput || 0).toLocaleString("pt-BR");
 
-        if (mobile) {
+        if (compact) {
             const StockLabel = isEditing ? "label" : "span";
             return (
                 <StockLabel className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary tabular-nums">
                     <span className="relative inline-grid min-w-[1ch]">
                         <span className={isEditing ? "invisible" : undefined}>{quantity}</span>
-                        {isEditing && renderStockInput("panel-menu-stock-input absolute inset-0 h-full w-full")}
+                        {isEditing && renderStockInput("panel-menu-stock-input absolute inset-0 h-full w-full text-xs panel-type-xs leading-4")}
                     </span>
                     <span>un.</span>
                 </StockLabel>
@@ -385,7 +385,7 @@ export default function MenuItemRow({
         }
 
         return (
-            <div className="hidden w-20 shrink-0 items-center justify-end md:flex">
+            <div className={`hidden w-20 shrink-0 items-center justify-end ${desktopInlineEdit ? "lg:flex" : "md:flex"}`}>
                 <div className={`${isEditing ? editFieldClassName : "panel-menu-stock-value flex h-10 shrink-0 items-center border border-transparent px-2"} w-full gap-1 whitespace-nowrap text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary tabular-nums`}>
                     {isEditing ? renderStockInput("min-w-0 flex-1") : (
                         <span className="min-w-0 flex-1 text-right">{quantity}</span>
@@ -396,8 +396,8 @@ export default function MenuItemRow({
         );
     };
 
-    const renderMobilePriceAndStock = () => (
-        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 md:hidden">
+    const renderCompactPriceAndStock = () => (
+        <div className={`mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 ${desktopInlineEdit ? "lg:hidden" : "md:hidden"}`}>
             <span className="relative inline-flex shrink-0 whitespace-nowrap font-medium text-gray-900 panel-text-primary tabular-nums">
                 <span className={isEditing ? "invisible" : undefined}>
                     {(priceCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
@@ -632,15 +632,15 @@ export default function MenuItemRow({
                                     Sem descrição...
                                 </span>
                             )}
-                            {renderMobilePriceAndStock()}
+                            {renderCompactPriceAndStock()}
                         </div>
                         {renderStockQuantity()}
                     </div>
 
                     <div className={`flex items-center gap-4 2xl:gap-6 pl-4 2xl:text-lg ${compactDuplicate ? "max-[375px]:!gap-1.5" : ""} ${desktopInlineEdit ? "md:max-lg:ml-auto md:max-lg:max-w-full lg:max-xl:min-w-0 lg:max-xl:!flex-nowrap" : ""}`}>
-                        <AvailabilityScheduleLabel schedule={item.availability_schedule} className="hidden md:inline-flex" />
+                        <AvailabilityScheduleLabel schedule={item.availability_schedule} className={`hidden ${desktopInlineEdit ? "lg:inline-flex" : "md:inline-flex"}`} />
                         <div className={desktopActionClassName}>
-                            <span className="hidden shrink-0 font-medium text-gray-900 panel-text-primary whitespace-nowrap md:inline">
+                            <span className={`hidden shrink-0 font-medium text-gray-900 panel-text-primary whitespace-nowrap ${desktopInlineEdit ? "lg:inline" : "md:inline"}`}>
                                 {(priceCents / 100).toLocaleString("pt-BR", {
                                     style: "currency",
                                     currency: "BRL",
@@ -731,7 +731,7 @@ export default function MenuItemRow({
                         />
                     </div>
 
-                    {renderMobilePriceAndStock()}
+                    {renderCompactPriceAndStock()}
                 </div>
 
                 {renderStockQuantity()}
@@ -776,7 +776,7 @@ export default function MenuItemRow({
                     <>
                         <AvailabilityScheduleLabel schedule={item.availability_schedule} className="hidden lg:max-xl:inline-flex" />
                         <div className={desktopActionClassName}>
-                            <div className="hidden shrink-0 md:block xl:hidden">{renderDesktopPriceField()}</div>
+                            <div className="hidden shrink-0 lg:block xl:hidden">{renderDesktopPriceField()}</div>
                             {renderEditActions("shrink-0 xl:hidden")}
                         </div>
                     </>
