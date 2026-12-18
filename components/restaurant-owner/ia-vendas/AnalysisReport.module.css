@@ -288,6 +288,7 @@
 }
 .overviewGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px; align-items: start; }
 .estimate { min-width: 0; padding: 4px 0; }
+.estimateHeading { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .structuredContent .hero:has(.estimate[data-estimate-available="true"]) { border-top: 3px solid var(--panel-brand); }
 .estimate[data-estimate-available="true"] {
   padding: 18px;
@@ -339,6 +340,8 @@
 .structuredContent .reviewEntry { gap: 16px; padding-top: 16px; }
 @container (min-width: 760px) {
   .overviewGrid { grid-template-columns: minmax(0, 1fr) minmax(300px, 32%); column-gap: 24px; }
+  .estimateHeading { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .estimate[data-estimate-available="true"] .estimateHeading h2:has(+ span) { font-size: 18px; }
   .structuredContent .heroActions { grid-column: 2; grid-row: 1 / 3; align-self: start; }
   .structuredContent .summary { grid-column: 1; grid-row: 2; }
 }

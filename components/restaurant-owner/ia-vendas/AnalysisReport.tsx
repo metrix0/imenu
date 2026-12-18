@@ -368,12 +368,12 @@ export default function AnalysisReport({
           <section aria-label="Potencial estimado" className={styles.hero}>
             <div className={styles.overviewGrid}>
               <div className={styles.estimate} data-estimate-available={report?.potential_estimate?.available === true}>
-                <h2>O que seu restaurante pode ganhar em 4 semanas</h2>
-                {fewAnalysisOrders && <div className="mt-2">
-                  <Badge variant="danger" className="max-w-full" infoText="Com mais pedidos, a IA consegue identificar padrões de vendas e gerar recomendações mais precisas para o seu restaurante." infoLabel="Sobre análises com poucos pedidos" infoPortal>
+                <div className={styles.estimateHeading}>
+                  <h2>O que seu restaurante pode ganhar em 4 semanas</h2>
+                  {fewAnalysisOrders && <Badge variant="danger" className="max-w-full" infoText="Com mais pedidos, a IA consegue identificar padrões de vendas e gerar recomendações mais precisas para o seu restaurante." infoLabel="Sobre análises com poucos pedidos" infoPortal>
                     Análise baseada em poucos pedidos
-                  </Badge>
-                </div>}
+                  </Badge>}
+                </div>
                 {report ? <DataCard card={{ ...report.potential_estimate, hide_period_label: true, type: "potential" }} presentation="report" /> : <div className={styles.potential}>
                   <p className={styles.gain}>A descobrir</p>
                   <p className={styles.comparisonNote}>Uma estimativa baseada nas oportunidades e nos pedidos do seu restaurante.</p>
