@@ -28,12 +28,21 @@ import type { WhatsAppInboxContact, WhatsAppInboxMessage } from "@/lib/services/
 
 const ENDPOINT = "/api/whatsapp/inbox";
 const CONVERSATIONS_PER_PAGE = 40;
+const INSTAGRAM_RELEASE_AT = Date.parse("2027-01-10T00:00:00-03:00");
 const emojiOptions = ["😊", "😂", "❤️", "👍", "🙏", "👋", "😉", "😍", "🎉", "🍔", "🍕", "😋", "✅", "📍", "🛵", "⏱️"];
 const formatTime = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const formatDate = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" });
 const formatDay = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" });
 const contactName = (contact: WhatsAppInboxContact) => contact.name || (contact.phone ? formatPhone(contact.phone) : "Cliente");
 const previewText = (contact: WhatsAppInboxContact) => contact.last_message || (contact.has_media ? "Anexo" : "Sem mensagens registradas");
+
+function instagramReleaseLabel(now = Date.now()) {
+    const days = Math.ceil((INSTAGRAM_RELEASE_AT - now) / 86_400_000);
+    if (days > 1) return `Em breve (${days} dias)`;
+    if (days === 1) return "Em breve (amanhã)";
+    if (days === 0) return "Em breve (hoje)";
+    return "Em breve";
+}
 
 type LocalInboxMessage = Omit<WhatsAppInboxMessage, "send_status"> & { send_status: WhatsAppInboxMessage["send_status"] | "pending"; afterId?: string | null };
 
@@ -133,6 +142,20 @@ function DisconnectedBanner({ onConnect }: { onConnect: () => void }) {
 }
 
 function InboxConnectors({ connected, onConnect, onBlacklist }: { connected: boolean | null; onConnect: () => void; onBlacklist: () => void }) {
+    const [instagramLabel, setInstagramLabel] = useState(instagramReleaseLabel);
+    useEffect(() => {
+        const refresh = () => setInstagramLabel(instagramReleaseLabel());
+        refresh();
+        const timer = window.setInterval(refresh, 60_000);
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", refresh);
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refresh);
+            document.removeEventListener("visibilitychange", refresh);
+        };
+    }, []);
+
     return (
         <div aria-label="Status dos canais" className="shrink-0 space-y-2 border-t border-[#e2e5e9] panel-border-standard px-4 py-3 text-xs panel-type-xs">
             <button type="button" onClick={onConnect} aria-label="Gerenciar conexão do WhatsApp"
@@ -150,7 +173,7 @@ function InboxConnectors({ connected, onConnect, onBlacklist }: { connected: boo
             </button>
             <div className="flex items-center justify-between gap-2 panel-text-secondary">
                 <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} className="text-[15px]" /></span>Instagram</span>
-                <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
+                <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />{instagramLabel}</span>
             </div>
             <div className="flex items-center justify-between gap-2 panel-text-secondary">
                 <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faFacebookMessenger} className="text-[15px]" /></span>Messenger</span>
