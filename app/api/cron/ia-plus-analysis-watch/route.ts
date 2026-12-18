@@ -14,10 +14,9 @@ type Candidate = {
     restaurant_name: string;
     owner_email: string | null;
     activated_at: string | Date;
-    eligible_at: string | Date;
+    requested_at: string | Date;
     delay_hours: number | string;
-    latest_status: string | null;
-    latest_created_at: string | Date | null;
+    latest_status: string;
     latest_error: string | null;
     latest_report_status: string | null;
 };
@@ -61,29 +60,16 @@ function formatDate(value: string | Date): string {
 }
 
 function buildMessage(row: Candidate, delayHours: number): string {
-    const latest = row.latest_status
-        ? [
-              `Última análise: ${row.latest_status}`,
-              row.latest_report_status
-                  ? `Status do relatório: ${row.latest_report_status}`
-                  : null,
-              row.latest_created_at
-                  ? `Iniciada em: ${formatDate(row.latest_created_at)}`
-                  : null,
-              row.latest_error
-                  ? `Erro: ${row.latest_error.slice(0, 500)}`
-                  : null,
-          ].filter(Boolean)
-        : ["Última análise: nenhuma"];
-
     return [
-        `iMenu Plus elegível para análise há ${delayHours}h e ainda sem análise concluída nos últimos 28 dias.`,
+        `Análise solicitada há ${delayHours}h e ainda sem relatório concluído.`,
         `Restaurante: ${row.restaurant_name}`,
         row.owner_email ? `E-mail: ${row.owner_email}` : null,
         `Restaurante ID: ${row.restaurant_id}`,
         `Ativado em: ${formatDate(row.activated_at)}`,
-        `Elegível para análise em: ${formatDate(row.eligible_at)}`,
-        ...latest,
+        `Solicitada em: ${formatDate(row.requested_at)}`,
+        `Última análise: ${row.latest_status}`,
+        row.latest_report_status ? `Status do relatório: ${row.latest_report_status}` : null,
+        row.latest_error ? `Erro: ${row.latest_error.slice(0, 500)}` : null,
     ]
         .filter(Boolean)
         .join("\n");
@@ -102,10 +88,9 @@ export async function GET(request: Request) {
             restaurant.name AS restaurant_name,
             owner.email AS owner_email,
             addon.activated_at,
-            eligibility.eligible_at,
-            FLOOR(EXTRACT(EPOCH FROM (NOW() - eligibility.eligible_at)) / 3600)::int AS delay_hours,
+            latest.created_at AS requested_at,
+            FLOOR(EXTRACT(EPOCH FROM (NOW() - latest.created_at)) / 3600)::int AS delay_hours,
             latest.status AS latest_status,
-            latest.created_at AS latest_created_at,
             latest.error AS latest_error,
             latest.report_status AS latest_report_status
         FROM public.restaurant_addons addon
@@ -113,28 +98,7 @@ export async function GET(request: Request) {
           ON restaurant.id = addon.restaurant_id
         LEFT JOIN auth.users owner
           ON owner.id = restaurant.user_id
-        LEFT JOIN LATERAL (
-            SELECT GREATEST(o.created_at, o.updated_at AT TIME ZONE 'UTC') AS completed_at
-            FROM public.orders o
-            WHERE o.restaurant_id = addon.restaurant_id AND o.status = 'done'
-            ORDER BY GREATEST(o.created_at, o.updated_at AT TIME ZONE 'UTC'), o.id
-            OFFSET 9 LIMIT 1
-        ) tenth ON TRUE
-        LEFT JOIN LATERAL (
-            SELECT min(m.created_at) AS requested_at
-            FROM public.ia_vendas_conversations c
-            JOIN public.ia_vendas_messages m ON m.conversation_id=c.id AND m.restaurant_id=c.restaurant_id
-            WHERE c.restaurant_id=addon.restaurant_id AND c.kind='analysis'
-              AND m.role='user' AND m.cards @> '[{"type":"analysis_request"}]'::jsonb
-              AND m.created_at>=addon.activated_at
-        ) requested ON TRUE
-        CROSS JOIN LATERAL (
-            SELECT LEAST(
-                CASE WHEN tenth.completed_at IS NOT NULL THEN GREATEST(addon.activated_at, tenth.completed_at) END,
-                requested.requested_at
-            ) AS eligible_at
-        ) eligibility
-        LEFT JOIN LATERAL (
+        JOIN LATERAL (
             SELECT
                 run.status,
                 run.created_at,
@@ -143,13 +107,15 @@ export async function GET(request: Request) {
             FROM public.ia_vendas_runs run
             WHERE run.restaurant_id = addon.restaurant_id
               AND run.kind = 'analysis'
+              AND run.result->>'owner_requested' = 'true'
+              AND run.created_at >= addon.activated_at
             ORDER BY run.created_at DESC
             LIMIT 1
         ) latest ON TRUE
         WHERE addon.product_key = 'ia_plus'
           AND addon.activated_at IS NOT NULL
-          AND eligibility.eligible_at <= NOW() - INTERVAL '2 hours'
-          AND eligibility.eligible_at > NOW() - INTERVAL '14 hours'
+          AND latest.created_at <= NOW() - INTERVAL '2 hours'
+          AND latest.created_at > NOW() - INTERVAL '14 hours'
           AND (
               addon.status = 'active'
               OR (
@@ -157,17 +123,11 @@ export async function GET(request: Request) {
                   AND addon.current_period_ends_at > NOW()
               )
           )
-          AND NOT EXISTS (
-              SELECT 1
-              FROM public.ia_vendas_runs completed
-              WHERE completed.restaurant_id = addon.restaurant_id
-                AND completed.kind = 'analysis'
-                AND completed.status = 'completed'
-                AND completed.result->>'detached_at' IS NULL
-                AND completed.result->'report'->>'status' = 'complete'
-                AND completed.created_at >= NOW() - INTERVAL '28 days'
+          AND (
+              latest.status IN ('failed', 'running')
+              OR (latest.status = 'completed' AND latest.report_status IS DISTINCT FROM 'complete')
           )
-        ORDER BY eligibility.eligible_at ASC
+        ORDER BY latest.created_at ASC
         LIMIT 100
         `
     );
@@ -195,7 +155,7 @@ export async function GET(request: Request) {
             WHERE ia_plus_analysis_alerts.sent_at < $3::timestamptz
             RETURNING addon_id
             `,
-            [candidate.addon_id, delayHours, candidate.eligible_at]
+            [candidate.addon_id, delayHours, candidate.requested_at]
         );
 
         if (claim.rowCount === 0) {
@@ -205,8 +165,8 @@ export async function GET(request: Request) {
 
         try {
             await sendNtfyNotification({
-            source: "cron/ia-plus-analysis-watch",
-                title: `ALARM TRIGGER - iMenu Plus sem análise recente (${delayHours}h)`,
+                source: "cron/ia-plus-analysis-watch",
+                title: `ALARM TRIGGER - Análise Vendas IA não concluída (${delayHours}h)`,
                 message: buildMessage(candidate, delayHours),
             });
             sent += 1;

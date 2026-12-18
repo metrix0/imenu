@@ -33,17 +33,6 @@ type Analysis = {
     snapshotGmvCents: number | null;
     snapshotDays: number | null;
 };
-type Missing = {
-    addonId: string;
-    restaurantId: string;
-    restaurantName: string;
-    activatedAt: string;
-    waitingSeconds: number;
-    latestAttemptAt: string | null;
-    latestAttemptStatus: string | null;
-    alertCount: number;
-    latestAlarmAt: string | null;
-};
 type MenuScans = {
     restaurantsTried: number;
     restaurantsTracked: number;
@@ -149,7 +138,6 @@ type QualityAssurance = {
         measuredActivations: number;
     };
     analyses: PageData<Analysis>;
-    missing: Missing[];
 };
 
 function duration(minutes: number | null) {
@@ -161,14 +149,9 @@ function duration(minutes: number | null) {
     if (hours < 24) return String(hours) + "h " + String(rest) + "min";
     return String(Math.floor(hours / 24)) + "d " + String(hours % 24) + "h";
 }
-const attemptLabel: Record<string, string> = {
-    completed: "Sem relatório válido", running: "Em andamento", failed: "Falhou", pending: "Pendente",
-};
-
 export default function QualityAssuranceSection({ range }: { range: DateRange }) {
     const rangeQuery = new URLSearchParams(range).toString();
     const [page, setPage] = useState(0);
-    const [missingPage, setMissingPage] = useState(0);
     const [scanPage, setScanPage] = useState(0);
     const [scans, setScans] = useState<MenuScans | null>(null);
     const [scanLoading, setScanLoading] = useState(true);
@@ -270,25 +253,6 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                             { key: "window", label: "Período GMV", className: "whitespace-nowrap", render: row => row.snapshotDays === null ? "—" : String(row.snapshotDays) + " dias" },
                             { key: "activated", label: "Plus ativado em", className: "whitespace-nowrap", render: row => formatDateTime(row.activatedAt) },
                             { key: "elapsed", label: "Tempo após Plus", className: "whitespace-nowrap", render: row => row.activatedAt ? duration((new Date(row.finishedAt).getTime() - new Date(row.activatedAt).getTime()) / 60000) : "—" },
-                        ]} />
-                </div>
-            </section>
-            <section className={`${styles.tableSection} ${styles.fitTable}`}>
-                <h2>Restaurantes Plus sem análise <span className="font-normal text-gray-500 panel-text-secondary">({data.missing.length})</span></h2>
-                <div>
-                    <PagedTable data={{ rows: data.missing.slice(missingPage * 10, (missingPage + 1) * 10), total: data.missing.length, page: missingPage, pageCount: Math.max(1, Math.ceil(data.missing.length / 10)) }}
-                        rowKey={row => row.addonId}
-                        onPage={setMissingPage}
-                        onRowClick={row => openRestaurant(row.restaurantId, row.restaurantName)}
-                        columns={[
-                            { key: "restaurant", label: "Restaurante", render: row => <span title={row.restaurantName} className="block max-w-64 truncate whitespace-nowrap font-medium">{row.restaurantName}</span> },
-                            { key: "activated", label: "Plus ativado em", className: "whitespace-nowrap", render: row => formatDateTime(row.activatedAt) },
-                            { key: "waiting", label: "Aguardando há", className: "whitespace-nowrap", render: row => duration(row.waitingSeconds / 60) },
-                            { key: "lastAttempt", label: "Última tentativa", className: "whitespace-nowrap", render: row => formatDateTime(row.latestAttemptAt) },
-                            { key: "status", label: "Status", className: "whitespace-nowrap", render: row => row.latestAttemptStatus ? (attemptLabel[row.latestAttemptStatus] || row.latestAttemptStatus) : "Sem tentativa" },
-                            { key: "alarm", label: "Alarme disparado", className: "whitespace-nowrap", render: row => <Badge variant={row.alertCount > 0 ? "danger" : "neutral"}>{row.alertCount > 0 ? "Sim" : "Não"}</Badge> },
-                            { key: "alarmCount", label: "Disparos", className: "whitespace-nowrap", render: row => formatCount(row.alertCount) },
-                            { key: "lastAlarm", label: "Último alarme", className: "whitespace-nowrap", render: row => formatDateTime(row.latestAlarmAt) },
                         ]} />
                 </div>
             </section>
