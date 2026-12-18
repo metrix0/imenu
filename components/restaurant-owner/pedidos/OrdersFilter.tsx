@@ -36,9 +36,9 @@ export default function OrdersFilter({ search, onSearchChange, range, onRangeCha
         <div className="panel-history-filters">
             <Input label="Buscar pedido" placeholder="Número, cliente ou endereço" icon={<PanelIcon icon={Search} />} value={search} onChange={event => onSearchChange(event.target.value)} />
             <DateRangePicker value={range} onChange={onRangeChange} presets={HISTORY_DATE_PRESETS} allowClear />
-            <FilterButton disclosure={disclosure} count={count} className="px-2 sm:px-3.5" />
+            <FilterButton disclosure={disclosure} count={count} onClear={() => onFiltersChange(EMPTY_HISTORY_FILTERS)} />
         </div>
-        <FilterPanel disclosure={disclosure} count={count} onClear={() => onFiltersChange(EMPTY_HISTORY_FILTERS)} contentClassName="pt-3">
+        <FilterPanel disclosure={disclosure} contentClassName="pt-3">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                 <div className="col-span-2 min-w-0 sm:col-span-1">
                     <Dropdown label="Situação" value={filters.status} onChange={event => onFiltersChange({ ...filters, status: event.target.value })} options={[
