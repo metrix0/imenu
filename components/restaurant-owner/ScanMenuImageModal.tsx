@@ -135,6 +135,65 @@ function getBlockedMenuLinkProvider(value: string): "iFood" | "Claude" | "ChatGP
 
 export type ScanMenuSource = { files?: File[]; menuUrl?: string };
 
+function ReviewTextField({
+    value,
+    placeholder,
+    label,
+    editLabel,
+    doneLabel,
+    editing,
+    disabled,
+    invalid = false,
+    className = "",
+    onToggle,
+    onChange,
+}: {
+    value: string;
+    placeholder: string;
+    label: string;
+    editLabel: string;
+    doneLabel: string;
+    editing: boolean;
+    disabled: boolean;
+    invalid?: boolean;
+    className?: string;
+    onToggle: () => void;
+    onChange: (value: string) => void;
+}) {
+    return (
+        <div className={`grid w-fit max-w-full grid-cols-[minmax(0,1fr)_1.5rem] items-start gap-1 ${className}`}>
+            <div className="relative min-w-0">
+                {/* The text keeps the same wrapping and height while the editor overlays it. */}
+                <div aria-hidden={editing || undefined} className={`min-h-6 whitespace-pre-wrap [overflow-wrap:anywhere] py-0.5 leading-5 ${editing ? "invisible" : ""}`}>
+                    {value.trim() ? value : placeholder}{value.endsWith("\n") ? "\u200b" : ""}
+                </div>
+                {editing && (
+                    <Textarea
+                        aria-label={label}
+                        aria-invalid={invalid || undefined}
+                        placeholder={placeholder}
+                        value={value}
+                        disabled={disabled}
+                        autoFocus
+                        rows={1}
+                        onChange={event => onChange(event.target.value)}
+                        className="absolute inset-0 h-full w-full resize-none overflow-hidden rounded-sm border-0 bg-transparent px-0 py-0.5 [font:inherit] leading-5 [overflow-wrap:anywhere] outline outline-1 outline-offset-2 outline-brand aria-[invalid=true]:!outline-red-600"
+                    />
+                )}
+            </div>
+            <TextButton
+                iconOnly
+                className="!size-6"
+                aria-label={editing ? doneLabel : editLabel}
+                title={editing ? doneLabel : editLabel}
+                disabled={disabled || (editing && invalid)}
+                onClick={onToggle}
+                leftIcon={<PanelIcon icon={editing ? LucideCheck : LucidePencil} />}
+            />
+        </div>
+    );
+}
+
 export default function ScanMenuModal({
     open,
     onClose,
@@ -354,13 +413,6 @@ function ScanModal({
     function selectedAction(item: ScannedItem, categoryName: string): "add" | "skip" {
         const index = scanResult?.items.indexOf(item) ?? -1;
         return itemActions[index] ?? (findExistingItem(item, categoryName) ? "skip" : "add");
-    }
-
-    function splitReviewText(value: string): [string, string] {
-        const lastSpace = value.lastIndexOf(" ");
-        return lastSpace < 0 || value.length - lastSpace > 18
-            ? [value, ""]
-            : [value.slice(0, lastSpace + 1), value.slice(lastSpace + 1)];
     }
 
     function editedItem(item: ScannedItem): ScannedItem {
@@ -1259,8 +1311,6 @@ function ScanModal({
                                                 const action = selectedAction(item, categoryName);
                                                 const edit = itemEdits[index];
                                                 const current = editedItem(item);
-                                                const [nameLead, nameTail] = splitReviewText(current.name || "Sem nome");
-                                                const [descriptionLead, descriptionTail] = splitReviewText(current.description?.trim() || "Sem descrição");
                                                 const editingName = editingField?.index === index && editingField.field === "name";
                                                 const editingDescription = editingField?.index === index && editingField.field === "description";
                                                 const editingPrice = editingField?.index === index && editingField.field === "price";
@@ -1273,8 +1323,8 @@ function ScanModal({
                                                 const chooseAction = (next: "add" | "skip") =>
                                                     setItemActions(previous => ({ ...previous, [index]: next }));
                                                 return (
-                                                    <div key={index} className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4" data-scan-review-item={index}>
-                                                        <div className={`size-16 sm:size-20 shrink-0 overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft transition-opacity ${ignored ? "opacity-50" : ""}`}>
+                                                    <div key={index} className="grid grid-cols-[4rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2 p-3 text-sm panel-type-sm sm:grid-cols-[5rem_minmax(0,1fr)_8.5rem] sm:gap-x-4 sm:gap-y-0 sm:p-4" data-scan-review-item={index}>
+                                                        <div className={`col-start-1 row-start-1 size-16 sm:row-span-2 sm:size-20 overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft transition-opacity ${ignored ? "opacity-50" : ""}`}>
                                                             {photoPending ? (
                                                                 <div className="flex size-full items-center justify-center" role="status" aria-label="Carregando foto">
                                                                     <Loader className="!size-5 !border-2" />
@@ -1288,43 +1338,56 @@ function ScanModal({
                                                                 />
                                                             )}
                                                         </div>
-                                                        <div className="min-w-0 flex-1 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-                                                            <div className={`min-w-0 flex-1 space-y-1 text-sm panel-type-sm transition-opacity ${ignored ? "opacity-60" : ""}`}>
-                                                                {editingName ? (
-                                                                    <div className="flex items-center gap-1">
-                                                                        <div className="min-w-0 flex-1">
-                                                                            <Input aria-label="Nome" value={edit?.name ?? item.name} aria-invalid={!current.name} disabled={isSaving} autoFocus onChange={event => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], name: event.target.value } }))} />
-                                                                        </div>
-                                                                        <TextButton iconOnly className="!size-8" aria-label="Concluir edição do nome" disabled={isSaving || !current.name} onClick={() => setEditingField(null)} leftIcon={<PanelIcon icon={LucideCheck} />} />
-                                                                    </div>
-                                                                ) : (
-                                                                    <div className="font-medium break-words">
-                                                                        {nameLead}<span className="inline-block whitespace-nowrap">{nameTail}<TextButton iconOnly className="!size-6 ml-1 align-middle" aria-label={`Editar nome de ${item.name}`} disabled={isSaving} onClick={() => setEditingField({ index, field: "name" })} leftIcon={<PanelIcon icon={LucidePencil} />} /></span>
-                                                                    </div>
-                                                                )}
-                                                                {editingDescription ? (
-                                                                    <div className="flex items-start gap-1">
-                                                                        <Textarea aria-label="Descrição" rows={2} autoFocus className="min-w-0 flex-1 rounded-lg border panel-control-border border-gray-200 bg-white p-2 text-sm panel-type-sm" value={edit?.description ?? item.description ?? ""} disabled={isSaving} onChange={event => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], description: event.target.value } }))} />
-                                                                        <TextButton iconOnly className="!size-8" aria-label="Concluir edição da descrição" disabled={isSaving} onClick={() => setEditingField(null)} leftIcon={<PanelIcon icon={LucideCheck} />} />
-                                                                    </div>
-                                                                ) : (
-                                                                    <div className="panel-text-secondary break-words">
-                                                                        {descriptionLead}<span className="inline-block whitespace-nowrap">{descriptionTail}<TextButton iconOnly className="!size-6 ml-1 align-middle" aria-label={`Editar descrição de ${item.name}`} title="Editar descrição" disabled={isSaving} onClick={() => setEditingField({ index, field: "description" })} leftIcon={<PanelIcon icon={LucidePencil} />} /></span>
-                                                                    </div>
-                                                                )}
+                                                        <div className="col-start-2 row-start-1 min-w-0 sm:contents">
+                                                            <div className={`mb-1 justify-end sm:col-start-3 sm:row-start-1 sm:mb-0 sm:flex sm:min-h-6 sm:items-start ${duplicate ? "flex" : "hidden"}`}>
+                                                                {duplicate && <Badge variant="warning">Produto duplicado</Badge>}
+                                                            </div>
+                                                            <div className="min-w-0 space-y-1 sm:col-start-2 sm:row-start-1 sm:row-span-2">
+                                                                <ReviewTextField
+                                                                    value={edit?.name ?? item.name}
+                                                                    placeholder="Sem nome"
+                                                                    label="Nome"
+                                                                    editLabel={`Editar nome de ${item.name}`}
+                                                                    doneLabel="Concluir edição do nome"
+                                                                    editing={editingName}
+                                                                    disabled={isSaving}
+                                                                    invalid={!current.name}
+                                                                    className={`font-medium transition-opacity ${ignored && !editingName ? "opacity-60" : ""}`}
+                                                                    onToggle={() => setEditingField(editingName ? null : { index, field: "name" })}
+                                                                    onChange={name => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], name: name.replace(/[\r\n]+/g, " ") } }))}
+                                                                />
+                                                                <ReviewTextField
+                                                                    value={edit?.description ?? item.description ?? ""}
+                                                                    placeholder="Sem descrição"
+                                                                    label="Descrição"
+                                                                    editLabel={`Editar descrição de ${item.name}`}
+                                                                    doneLabel="Concluir edição da descrição"
+                                                                    editing={editingDescription}
+                                                                    disabled={isSaving}
+                                                                    className={`panel-text-secondary transition-opacity ${ignored && !editingDescription ? "opacity-60" : ""}`}
+                                                                    onToggle={() => setEditingField(editingDescription ? null : { index, field: "description" })}
+                                                                    onChange={description => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], description } }))}
+                                                                />
                                                                 {item.is_pizza_flavor && (
-                                                                    <div className="panel-text-secondary">
+                                                                    <div className={`panel-text-secondary ${ignored ? "opacity-60" : ""}`}>
                                                                         Sabor de pizza
                                                                         {item.pizza_sizes?.length ? ` · Tamanhos: ${item.pizza_sizes.map(size => size.name).join(", ")}` : ""}
                                                                         {item.pizza_crusts?.length ? ` · Bordas: ${item.pizza_crusts.map(crust => crust.name).join(", ")}` : ""}
                                                                     </div>
                                                                 )}
-                                                                {editingPrice ? (
-                                                                    <div className="flex items-center gap-1">
-                                                                        <div className="w-32 min-w-0">
-                                                                            <Input
+                                                            </div>
+                                                        </div>
+                                                        <div className="col-span-2 row-start-2 flex items-center justify-between gap-2 sm:col-span-1 sm:col-start-3 sm:row-start-2 sm:flex-col sm:items-end sm:gap-1">
+                                                            <div className={`flex h-6 w-[7.5rem] min-w-0 items-center gap-1 tabular-nums transition-opacity sm:w-[8.5rem] ${ignored && !editingPrice ? "opacity-60" : ""}`}>
+                                                                <div className="relative min-w-0 flex-1 sm:text-right">
+                                                                    <div aria-hidden={editingPrice || undefined} className={`whitespace-nowrap leading-6 ${price === null ? "panel-text-secondary" : "font-medium"} ${editingPrice ? "invisible" : ""}`}>
+                                                                        {price === null ? "Sem preço" : `R$ ${priceLabel}`}
+                                                                    </div>
+                                                                    {editingPrice && (
+                                                                        <div className="absolute inset-0 flex items-center gap-1 rounded-sm font-medium outline outline-2 outline-offset-2 outline-[var(--panel-action,#d93d00)]">
+                                                                            <span>R$</span>
+                                                                            <input
                                                                                 aria-label="Preço"
-                                                                                icon="R$"
                                                                                 inputMode="decimal"
                                                                                 placeholder="0,00"
                                                                                 value={edit?.price ?? priceLabel}
@@ -1337,30 +1400,33 @@ function ScanModal({
                                                                                         setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: value } }));
                                                                                     }
                                                                                 }}
+                                                                                onKeyDown={event => { if (event.key === "Enter") setEditingField(null); }}
+                                                                                className="min-w-0 flex-1 bg-transparent text-right outline-none focus-visible:!outline-none focus-visible:!shadow-none"
                                                                             />
                                                                         </div>
-                                                                        <TextButton iconOnly className="!size-8" aria-label="Concluir edição do preço" disabled={isSaving} onClick={() => setEditingField(null)} leftIcon={<PanelIcon icon={LucideCheck} />} />
-                                                                    </div>
-                                                                ) : (
-                                                                    <div className={price === null ? "panel-text-secondary" : "font-medium"}>
-                                                                        {price === null ? "Sem preço" : `R$ ${priceLabel}`}<TextButton iconOnly className="!size-6 ml-1 align-middle" aria-label={`Editar preço de ${item.name}`} title="Editar preço" disabled={isSaving} onClick={() => setEditingField({ index, field: "price" })} leftIcon={<PanelIcon icon={LucidePencil} />} />
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                            <div className="flex flex-wrap items-center gap-x-2 sm:shrink-0 sm:flex-col sm:items-start sm:gap-1">
-                                                                {duplicate && <Badge variant="warning">Produto duplicado</Badge>}
+                                                                    )}
+                                                                </div>
                                                                 <TextButton
-                                                                    className="min-h-9 shrink-0 self-start whitespace-nowrap text-sm panel-type-sm sm:self-center"
+                                                                    iconOnly
+                                                                    className="!size-6"
+                                                                    aria-label={editingPrice ? "Concluir edição do preço" : `Editar preço de ${item.name}`}
+                                                                    title={editingPrice ? "Concluir edição do preço" : "Editar preço"}
                                                                     disabled={isSaving}
-                                                                    onClick={() => chooseAction(ignored ? "add" : "skip")}
-                                                                    leftIcon={<PanelIcon icon={ignored ? LucideCheck : LucideX} />}
-                                                                >
-                                                                    <span className="grid justify-items-start">
-                                                                        <span className="invisible col-start-1 row-start-1" aria-hidden="true">Não adicionar</span>
-                                                                        <span className="col-start-1 row-start-1">{ignored ? "Adicionar" : "Não adicionar"}</span>
-                                                                    </span>
-                                                                </TextButton>
+                                                                    onClick={() => setEditingField(editingPrice ? null : { index, field: "price" })}
+                                                                    leftIcon={<PanelIcon icon={editingPrice ? LucideCheck : LucidePencil} />}
+                                                                />
                                                             </div>
+                                                            <TextButton
+                                                                className="min-h-8 shrink-0 whitespace-nowrap text-sm panel-type-sm"
+                                                                disabled={isSaving}
+                                                                onClick={() => chooseAction(ignored ? "add" : "skip")}
+                                                                leftIcon={<PanelIcon icon={ignored ? LucideCheck : LucideX} />}
+                                                            >
+                                                                <span className="grid justify-items-start">
+                                                                    <span className="invisible col-start-1 row-start-1" aria-hidden="true">Não adicionar</span>
+                                                                    <span className="col-start-1 row-start-1">{ignored ? "Adicionar" : "Não adicionar"}</span>
+                                                                </span>
+                                                            </TextButton>
                                                         </div>
                                                     </div>
                                                 );
