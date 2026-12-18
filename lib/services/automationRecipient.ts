@@ -21,16 +21,17 @@ export function normalizeAutomationPhone(value: unknown): string | null {
 
 export type AutomationContact = { owner_phone?: string | null; store_phone?: string | null };
 
-export function automationPhones(contact: AutomationContact | null | undefined): string[] {
+export function automationPhones(contact: AutomationContact | null | undefined, coolingDown?: ReadonlySet<string>): string[] {
     return [...new Set([contact?.owner_phone, contact?.store_phone]
-        .map(normalizeAutomationPhone).filter((phone): phone is string => phone !== null))];
+        .map(normalizeAutomationPhone).filter((phone): phone is string => phone !== null && !coolingDown?.has(phone)))];
 }
 
 // A negative existence result is the only reason to try another valid number.
 // Transport errors and blacklist exclusions are not permission to bypass the owner.
-export async function resolveAutomationRecipient(session: string, contact: AutomationContact) {
+export async function resolveAutomationRecipient(session: string, contact: AutomationContact, coolingDown?: ReadonlySet<string>) {
     for (const phone of automationPhones(contact)) {
         if (await isSupportContactExcluded({ phone })) throw new Error("Contato bloqueado.");
+        if (coolingDown?.has(phone)) continue;
         const result = await checkWahaPhoneExists(session, phone);
         if (!result.numberExists) continue;
         const chatId = result.chatId || phone + "@c.us";

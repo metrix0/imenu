@@ -630,8 +630,11 @@ export async function checkWahaPhoneExists(
         WAHA_SEND_TIMEOUT_MS
     );
 
+    if (typeof result?.numberExists !== "boolean") {
+        throw new Error("Não foi possível verificar se o número existe no WhatsApp.");
+    }
     return {
-        numberExists: result?.numberExists === true,
+        numberExists: result.numberExists,
         chatId:
             typeof result?.chatId === "string" && result.chatId.trim()
                 ? result.chatId.trim()

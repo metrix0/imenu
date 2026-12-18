@@ -4,6 +4,7 @@ import { CHURN_BLAST_AUTOMATIONS, ABANDONED_BLAST_MESSAGE, PLUS_ABANDONED_BLAST_
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE, PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "@/lib/dev/plusFeedbackBlast";
 import { query } from "@/lib/database/sql";
 import { automationPhones } from "@/lib/services/automationRecipient";
+import { getRecentInvalidBlastPhones } from "@/lib/services/supportBlastCooldown";
 import { getPlusChurnRecoveryCandidates, RECOVERY_CUTOFF } from "./plusChurn";
 
 type NewlyAbandoned = {
@@ -95,9 +96,10 @@ export async function getFirstMonthFeedbackRecipients(day: string) {
     // The daily campaign ID is immutable; retries must not recreate its recipients.
     if (Number(prior.rows[0]?.total || 0) > 0 || !candidates.rows.length) return [];
 
+    const coolingDown = await getRecentInvalidBlastPhones();
     const unique = new Set<string>();
     const eligible = candidates.rows.flatMap(row => {
-        const phone = automationPhones(row)[0];
+        const phone = automationPhones(row, coolingDown)[0];
         if (!phone || unique.has(phone)) return [];
         unique.add(phone);
         return [{ phone, phones: automationPhones(row), accountId: row.account_id, message: PLUS_FIRST_MONTH_FEEDBACK_MESSAGE.replaceAll("{{Nome Restaurante}}", row.restaurant_name) }];
@@ -260,8 +262,9 @@ ORDER BY COALESCE(r.user_id, r.id), r.onboarding_completed_at DESC`),
     );
     const seenAccounts = new Set<string>();
     const uniquePhones = new Set<string>();
+    const coolingDown = await getRecentInvalidBlastPhones();
     const recipients = ranked.flatMap(row => {
-        const phone = automationPhones(row)[0];
+        const phone = automationPhones(row, coolingDown)[0];
         const group = row.kind === "abandoned_plus" ? "plus-lifecycle" : "recovery";
         const accountKey = group + ":" + row.account_id;
         const phoneKey = group + ":" + phone;

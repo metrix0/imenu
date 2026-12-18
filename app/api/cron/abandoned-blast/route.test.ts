@@ -63,6 +63,33 @@ test("recovery checks the 60-day cooldown in both history sources only within th
     expect(eligibilitySql).toContain("o.created_at >= clock.as_of - INTERVAL '30 days'");
 });
 
+test("invalid-number cooldown follows the phone across campaigns before allocating recovery slots", async () => {
+    let ownerPhone = phone;
+    mockQuery.mockImplementation(async (sql: string) => {
+        if (sql.includes("SELECT DISTINCT recipient.phone") && sql.includes("recipient.attempted_at")) {
+            return { rows: [{ phone: "(11) 99999-9999" }] };
+        }
+        if (sql.includes("AS total FROM support_blast_recipients")) return { rows: [{ total: 0 }] };
+        if (sql.includes("per_restaurant AS (")) {
+            return { rows: [{ account_id: "account-1", restaurant_name: "Loja", owner_phone: ownerPhone }] };
+        }
+        return { rows: [] };
+    });
+
+    expect(await (await GET(request())).json()).toMatchObject({ eligible: 1, queued: 0 });
+    expect(mockBlast).not.toHaveBeenCalled();
+    const [sql, params] = mockQuery.mock.calls.find(([sql]) => String(sql).includes("recipient.attempted_at"))!;
+    expect(sql).toContain("recipient.status = 'failed' AND recipient.error = $1");
+    expect(sql).toContain("recipient.attempted_at >= NOW() - ($2::int * INTERVAL '1 day')");
+    expect(params).toEqual(["Número não existe no WhatsApp.", 15]);
+
+    ownerPhone = "5511988888888";
+    expect(await (await GET(request())).json()).toMatchObject({ eligible: 1, queued: 1 });
+    expect(mockBlast).toHaveBeenCalledWith(expect.objectContaining({
+        recipients: [{ phone: ownerPhone, message: expect.stringContaining("Loja") }],
+    }));
+});
+
 test.each([
     ["single_day", SINGLE_ORDER_DAY_RECOVERY_MESSAGE, "per_restaurant AS ("],
     ["no_first_order", NO_FIRST_ORDER_RECOVERY_MESSAGE, "r.onboarding_completed_at >= clock.as_of"],
@@ -254,7 +281,7 @@ test("feedback excludes previous contacts without a daily cap", async () => {
             addon_id: `addon-${i}`, account_id: `acc-${i}`,
             restaurant_name: `Restaurante ${i}`, owner_phone: `551196666${String(i).padStart(4, "0")}`, pix_first: true,
         })) };
-        if (sql.includes("SELECT DISTINCT recipient.phone")) return { rows: [{ phone: "5511966660000" }] };
+        if (sql.includes("SELECT DISTINCT recipient.phone, NULL::text AS account_id")) return { rows: [{ phone: "5511966660000" }] };
         return { rows: [] };
     });
     const body = await (await GET(request())).json();
@@ -289,7 +316,7 @@ test("a skipped recent contact can re-enter the feedback queue before expiry", a
             expect(sql).toContain("::date + 7");
             return { rows: [{ account_id: "eligible", restaurant_name: "Loja", owner_phone: phone }] };
         }
-        if (sql.includes("SELECT DISTINCT recipient.phone")) {
+        if (sql.includes("SELECT DISTINCT recipient.phone, NULL::text AS account_id")) {
             expect(sql).toContain("recipient.status NOT IN ('failed','skipped_recent','pending','processing')");
             expect(sql).toContain("outbound.status IN ('sending','sent')");
         }

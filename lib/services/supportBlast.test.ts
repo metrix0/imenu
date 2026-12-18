@@ -7,6 +7,7 @@ import { PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_
 import { ANALYSIS_OUTREACH_MESSAGE, SALES_POTENTIAL_BLAST_MESSAGE } from '@/lib/dev/analysisOutreach';
 import { PLUS_CHECKOUT_RECOVERY_MESSAGE } from '@/lib/dev/plusCheckoutRecovery';
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES, PLUS_CONVERSION_MESSAGE_COOLDOWN_DAYS } from "@/lib/dev/plusFeedbackBlast";
+import { PLUS_ACTIVATION_MESSAGE } from "@/lib/dev/plusActivationBlast";
 
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
@@ -34,6 +35,36 @@ async function runMockedQueue() {
         jest.useRealTimers();
     }
 }
+
+test("daily Plus activation queues a corrected number and skips the previous invalid number", async () => {
+    const invalid = "5511999999999";
+    const corrected = "5511988888888";
+    const candidate = {
+        account_id: "account", restaurant_id: "restaurant", campaign_id: "campaign",
+        owner_phone: invalid, store_phone: null, best_day_gmv: 0, total_gmv: 0,
+    };
+    const write = jest.fn().mockResolvedValue({ rowCount: 1 });
+    (withTransaction as jest.Mock).mockImplementation(async fn => fn({ query: write }));
+    (query as jest.Mock).mockImplementation(async (sql: string) => {
+        if (sql.includes("WITH first_paid AS (")) return { rows: [candidate] };
+        if (sql.includes("recipient.attempted_at")) return { rows: [{ phone: invalid }] };
+        if (sql.includes("FROM support_whatsapp_connection")) return { rows: [{ desired_state: "connected", status: "WORKING" }] };
+        return { rows: [], rowCount: 0 };
+    });
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-18T21:00:00Z"));
+    try {
+        await processSupportBlastQueue();
+        expect(write).not.toHaveBeenCalled();
+        candidate.owner_phone = corrected;
+        await processSupportBlastQueue();
+        expect(write).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO support_blast_campaigns"),
+            expect.arrayContaining([PLUS_ACTIVATION_MESSAGE]));
+        const recipients = write.mock.calls.find(([sql]) => String(sql).includes("INSERT INTO support_blast_recipients"));
+        expect(JSON.parse(recipients![1][1])).toEqual([expect.objectContaining({ phone: corrected })]);
+    } finally {
+        jest.useRealTimers();
+    }
+});
 
 test("dispatch applies the 60-day cooldown only within recovery", async () => {
     let claimCount = 0;
@@ -117,7 +148,13 @@ test("manual cooldown excludes both automated outreach groups", async () => {
     expect(sql).toContain("THEN campaign_id NOT IN (SELECT id FROM group_campaigns)");
 });
 
-test.each([{eligible:true,fallback:false},{eligible:false,fallback:false},{eligible:true,fallback:true}])("D+3 Plus recovery rechecks eligibility and fallback ($eligible, $fallback)", async ({eligible,fallback}) => {
+test.each([
+    {eligible:true,fallback:false,cooldown:false},
+    {eligible:false,fallback:false,cooldown:false},
+    {eligible:true,fallback:true,cooldown:false},
+    {eligible:true,fallback:true,cooldown:true},
+    {eligible:false,fallback:false,cooldown:true},
+])("D+3 Plus recovery rechecks eligibility and fallback ($eligible, $fallback, $cooldown)", async ({eligible,fallback,cooldown}) => {
     let claimed = false;
     const candidate = { id: "restaurant", account_id: "account", restaurant_name: "Loja", owner_phone: "5511999999999", store_phone: "5511988888888", marketing: 0, assistant: 0 };
     const { buildPlusChurnRecoveryMessage } = await import("@/lib/dev/plusChurn");
@@ -132,12 +169,16 @@ test.each([{eligible:true,fallback:false},{eligible:false,fallback:false},{eligi
         }
         if (sql.includes("FROM support_whatsapp_connection")) return { rows: [{ session_name: "imenu-blast", status: "WORKING", desired_state: "connected" }], rowCount: 1 };
         if (sql.includes("SELECT DISTINCT r.id AS restaurant_id")) return { rows: [{ restaurant_id: "restaurant", account_id: "account", owner_phone: "5511999999999", store_phone: "5511988888888" }], rowCount: 1 };
-        if (sql.includes("WITH churn_bounds AS")) return { rows: eligible ? [candidate] : [], rowCount: Number(eligible) };
+        if (sql.includes("WITH churn_bounds AS")) return { rows: eligible || cooldown ? [candidate] : [], rowCount: Number(eligible || cooldown) };
+        if (sql.includes("recipient.attempted_at")) return { rows: cooldown ? [{ phone: candidate.owner_phone }, ...(!eligible ? [{ phone: candidate.store_phone }] : [])] : [] };
         if (sql.includes("SELECT 1 FROM whatsapp_outbound_messages")) return { rows: [], rowCount: 0 };
         return { rows: [], rowCount: 1 };
     });
     (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: true, chatId: candidate.owner_phone + "@c.us" });
-    if (fallback) (checkWahaPhoneExists as jest.Mock).mockResolvedValueOnce({ numberExists: false, chatId: null }).mockResolvedValueOnce({ numberExists: true, chatId: "store@lid" });
+    if (fallback) {
+        if (!cooldown) (checkWahaPhoneExists as jest.Mock).mockResolvedValueOnce({ numberExists: false, chatId: null });
+        (checkWahaPhoneExists as jest.Mock).mockResolvedValueOnce({ numberExists: true, chatId: "store@lid" });
+    }
     (sendWahaText as jest.Mock).mockResolvedValue(undefined);
     const result = await runMockedQueue();
     expect(result).toMatchObject({ sent: Number(eligible), skipped: Number(!eligible) });
@@ -145,6 +186,10 @@ test.each([{eligible:true,fallback:false},{eligible:false,fallback:false},{eligi
     if (fallback) {
         expect(sendWahaText).toHaveBeenCalledWith("imenu-blast", "store@lid", message);
         expect(query).toHaveBeenCalledWith(expect.stringContaining("SET phone=$2"), [7, candidate.store_phone]);
+    }
+    if (cooldown) {
+        expect(checkWahaPhoneExists).not.toHaveBeenCalledWith("imenu-blast", candidate.owner_phone);
+        expect(checkWahaPhoneExists).toHaveBeenCalledTimes(Number(eligible));
     }
 });
 
