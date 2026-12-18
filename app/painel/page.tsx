@@ -400,7 +400,7 @@ export default function PainelPedidosAtivosPage() {
                         onClick={() => toggleOrderFilter(value)}
                         className={`group inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45 ${mobile ? "min-h-10" : "min-h-[26px]"}`}
                     >
-                        <Badge variant={badge} className={`relative h-[26px] ${mobile ? "!px-2 max-[350px]:!px-1" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:outline-2 after:outline-offset-2 ${selectionRing} after:transition-opacity after:duration-200 after:ease-out motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
+                        <Badge variant={badge} className={`relative h-[26px] ${mobile ? "!px-2 max-[350px]:[&&]:text-[11px]!" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:outline-2 after:outline-offset-2 ${selectionRing} after:transition-opacity after:duration-200 after:ease-out motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
                             <span>{name}</span>
                             <span aria-hidden="true" className="size-[3px] shrink-0 rounded-full bg-current" />
                             <span>{count ?? "–"}</span>
@@ -571,7 +571,7 @@ export default function PainelPedidosAtivosPage() {
                 </>}>
                 <FilterPanel disclosure={mobileFilters} className="@min-[1080px]/orders:hidden" contentClassName="space-y-2 pb-2">
                     <div className="@min-[700px]/orders:hidden">{searchField(true)}</div>
-                    <div role="group" aria-label="Situação dos pedidos" className="flex flex-wrap items-center gap-x-2.5 gap-y-0 px-1">
+                    <div role="group" aria-label="Situação dos pedidos" className="flex flex-wrap items-center gap-x-2.5 gap-y-0 px-1 max-[350px]:gap-x-2">
                         {filterControls(true)}
                     </div>
                 </FilterPanel>
