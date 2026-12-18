@@ -1373,10 +1373,18 @@ function ScanModal({
                                                                     onChange={description => setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], description } }))}
                                                                 />
                                                                 {item.is_pizza_flavor && (
-                                                                    <div className={`panel-text-secondary ${ignored ? "opacity-60" : ""}`}>
-                                                                        Sabor de pizza
-                                                                        {item.pizza_sizes?.length ? ` · Tamanhos: ${item.pizza_sizes.map(size => size.name).join(", ")}` : ""}
-                                                                        {item.pizza_crusts?.length ? ` · Bordas: ${item.pizza_crusts.map(crust => crust.name).join(", ")}` : ""}
+                                                                    <div className={`flex flex-wrap items-center gap-1 ${ignored ? "opacity-60" : ""}`}>
+                                                                        <Badge variant="neutral">Sabor de pizza</Badge>
+                                                                        {!!item.pizza_sizes?.length && (
+                                                                            <Badge variant="neutral" className="max-w-full !leading-tight [overflow-wrap:anywhere]">
+                                                                                Tamanhos: {item.pizza_sizes.map(size => size.name).join(", ")}
+                                                                            </Badge>
+                                                                        )}
+                                                                        {!!item.pizza_crusts?.length && (
+                                                                            <Badge variant="neutral" className="max-w-full !leading-tight [overflow-wrap:anywhere]">
+                                                                                Bordas: {item.pizza_crusts.map(crust => crust.name).join(", ")}
+                                                                            </Badge>
+                                                                        )}
                                                                     </div>
                                                                 )}
                                                                 <div className="w-36 max-w-full pt-1">
