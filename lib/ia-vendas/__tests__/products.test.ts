@@ -39,6 +39,21 @@ test("focused context preserves the full recipe and ranks available products by 
   expect(ctx.product_review.targets).toEqual(targets);
 });
 
+test("large settings and recipes are bounded in the prompt while the full snapshot stays intact", () => {
+  const ctx = fixture();
+  ctx.restaurant = { delivery_neighborhood_fee_json: Array.from({ length: 162 }, () => ({ fee: 500 })) };
+  const compact = analysisModelContext(ctx);
+  expect(compact.restaurant).toEqual({ delivery_neighborhood_count: 162 });
+  expect(JSON.stringify(compact).match(/"gross_cents":500000/g)).toHaveLength(1);
+  ctx.entities.items.rows[0].description = "a".repeat(150000);
+  const bounded = analysisModelContext(ctx);
+  expect(JSON.stringify(bounded).length).toBeLessThan(48000);
+  expect(bounded.truncated).toBe(true);
+  expect(bounded.catalog.product_review).toHaveLength(3);
+  expect(ctx.product_review.targets[0].description).toHaveLength(150000);
+  expect(ctx.restaurant.delivery_neighborhood_fee_json).toHaveLength(162);
+});
+
 test("reviews every leading product up to the configured limit", () => {
   const ctx = fixture();
   ctx.entities.items.rows = Array.from({ length: 15 }, (_, i) => ({ id: `p-${i}`, name: `Produto ${i}` }));

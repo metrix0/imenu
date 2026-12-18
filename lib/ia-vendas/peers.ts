@@ -326,7 +326,7 @@ export function potential(sales: Data, input: Data, items?: Data[]) {
  * Complete a skipped estimate using the same scenario calculator as the model's
  * tool, restricted to measurable changes in the frozen analysis snapshot.
  */
-export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days = 28): Data {
+export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days = 28, reviews?: Data[]): Data {
   const sales = ctx.sales || {};
   if (Number.isFinite(sales.orders) && sales.orders < 10)
     return potential(sales, { days });
@@ -396,9 +396,20 @@ export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days =
     })
     .sort((a, b) => Number(sold.get(b)?.gross_cents) - Number(sold.get(a)?.gross_cents));
   const directProducts = observedProducts(direct);
+  let products = directProducts.length ? directProducts : observedProducts(movedCategories);
+  // The final structured reviews arrive after tool use. Only count confirmed
+  // presentation improvements on reviewed products with real sales.
+  if (!products.length && reviews) {
+    const reviewed = new Set<string>((ctx.product_review?.targets || []).map((target: Data) => target.item_id));
+    const improvements = reviews.filter(review => reviewed.has(review.item_id) && (
+      ["name", "description", "position"].some(field => review[field]?.status === "improve") ||
+      (review.image_status === "loaded" && review.image?.status === "improve")
+    ));
+    products = observedProducts(new Set(improvements.map(review => review.item_id)));
+  }
   const itemIds: string[] = [];
   let gross = 0;
-  for (const id of directProducts.length ? directProducts : observedProducts(movedCategories)) {
+  for (const id of products) {
     const cents = Number(sold.get(id)?.gross_cents);
     // The existing calculator cannot use a gross cohort exceeding observed
     // net sales; leave such sales out instead of fabricating a revenue base.
@@ -411,7 +422,9 @@ export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days =
     opportunities.push({
       label: "Clareza e visibilidade do cardápio", kind: "menu_clarity", item_ids: itemIds, overlap_group,
     });
-    assumptions.push("Melhora hipotética de 2%–5% nas vendas observadas dos produtos afetados.");
+    assumptions.push(reviews
+      ? "Se as melhorias de apresentação indicadas na avaliação dos produtos forem feitas, consideramos um aumento hipotético de 2%–5% nas vendas desses produtos."
+      : "Melhora hipotética de 2%–5% nas vendas observadas dos produtos afetados.");
   }
 
   const marketing = ctx.growth_settings?.marketing;
@@ -428,6 +441,16 @@ export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days =
     }
     if (opportunities.some(op => op.kind.startsWith("marketing_")))
       assumptions.push("Estimativa de retorno das automações propostas com base no público elegível e no ticket observado.");
+  }
+  if (!opportunities.length && reviews) {
+    // An empty set of measurable improvements contributes zero. Applying the
+    // commercial minimum here would manufacture a positive return.
+    return {
+      available: true, days, floor_applied: false,
+      cents: 0, min_cents: 0, max_cents: 0, percent: 0, min_percent: 0, max_percent: 0,
+      breakdown: [],
+      note: "Nenhuma melhoria identificada teve vendas elegíveis para quantificar um ganho. O cálculo considera apenas ganhos mensuráveis.",
+    };
   }
   if (!opportunities.length)
     return { available: false, reason: "As melhorias identificadas não têm uma base de vendas suficiente para estimar um ganho responsável." };
