@@ -24,6 +24,7 @@ type BadgeProps = React.HTMLAttributes<HTMLSpanElement> & {
     icon?: PanelIconSource;
     infoText?: string;
     infoLabel?: string;
+    infoPortal?: boolean;
     variant?: BadgeVariant;
     mode?: BadgeMode;
     uppercase?: boolean;
@@ -54,6 +55,7 @@ export default function Badge({
     icon,
     infoText,
     infoLabel = "Mais informações",
+    infoPortal = false,
     variant = "brand",
     mode = "default",
     uppercase,
@@ -75,7 +77,7 @@ export default function Badge({
                 <span style={{top: 1}} className="relative ![font-size:inherit]">{children}</span>
             ) : children}
             {infoText && (
-                <Tooltip text={infoText} size="medium" showOnClick parentClassName="inline-flex shrink-0 items-center leading-none">
+                <Tooltip text={infoText} size="medium" showOnClick portal={infoPortal} parentClassName="inline-flex shrink-0 items-center leading-none">
                     <button type="button" aria-label={infoLabel} className="relative inline-flex h-[1em] w-[1em] items-center justify-center text-inherit after:absolute after:-inset-1 after:content-['']">
                         <PanelIcon icon={LucideInfo} aria-hidden="true" />
                     </button>

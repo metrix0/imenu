@@ -87,6 +87,12 @@ const scanOutcomes = {
     unconfirmed: { label: "Sem confirmação", variant: "neutral" },
 } as const;
 
+function linkScanFailureMessage(errorCode: string | null | undefined): string | undefined {
+    if (errorCode === "link_http_422") return "Falha na leitura do link. O motivo específico não foi registrado.";
+    if (errorCode === "link_http_400") return "O endereço informado foi rejeitado.";
+    return getMenuLinkError(errorCode)?.message ?? errorCode ?? undefined;
+}
+
 const interruptionStages = {
     analysis: "Antes de visualizar o resultado",
     review: "Na revisão dos produtos",
@@ -305,13 +311,16 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                                         {row.reader_fallback && <InfoTooltip text="Leitura pública alternativa via Jina Reader."><Badge variant="warning">Jina</Badge></InfoTooltip>}
                                     </span> : "Foto / PDF" },
                                 { key: "outcome", label: "Resultado", render: row => {
-                                    const linkError = row.input_type === "link" && getMenuLinkError(row.error_code);
-                                    const reason = linkError ? linkError.title : row.error_code === "link_http_422" ? "Falha na leitura do link" : null;
-                                    return <div className="space-y-1">
-                                        <Badge variant={scanOutcomes[row.outcome].variant}>{scanOutcomes[row.outcome].label}</Badge>
-                                        {reason && <p className="text-xs text-gray-500 panel-text-secondary">{reason}</p>}
-                                        {row.reused && !row.provider && <Badge variant="info">Reutilizado</Badge>}
-                                    </div>;
+                                    const reason = row.input_type === "link" ? linkScanFailureMessage(row.error_code) : undefined;
+                                    const reused = row.reused && !row.provider ? "Resultado reaproveitado de uma tentativa anterior." : undefined;
+                                    const infoText = [reason, reused].filter(Boolean).join(" ");
+                                    return <Badge variant={scanOutcomes[row.outcome].variant}
+                                        infoText={infoText || undefined} infoLabel="Detalhes do resultado" infoPortal
+                                        onClick={event => {
+                                            if (event.target instanceof Element && event.target.closest("button")) event.stopPropagation();
+                                        }}>
+                                        {scanOutcomes[row.outcome].label}
+                                    </Badge>;
                                 } },
                                 { key: "items", label: "Identificados", render: row => row.items == null ? "—" : formatCount(row.items) },
                                 { key: "provider", label: "IA", render: row => row.reused && row.provider
@@ -496,11 +505,7 @@ function MenuScanDialog({ scan, onClose, rangeQuery }: { scan: MenuScanRow; onCl
     }, [scan.id, rangeQuery]);
 
     const sourceText = details?.sourceInput ?? details?.sourceUrl;
-    const linkFailure = scan.input_type === "link" && details?.errorCode
-        ? getMenuLinkError(details.errorCode)?.message ?? (details.errorCode === "link_http_422"
-            ? "Falha na leitura do link. O motivo específico não foi registrado."
-            : details.errorCode === "link_http_400" ? "O endereço informado foi rejeitado." : details.errorCode)
-        : null;
+    const linkFailure = scan.input_type === "link" ? linkScanFailureMessage(details?.errorCode) : undefined;
 
     return <DevDialog open onClose={onClose} title="Detalhes do scan"
         description={scan.restaurant_name + " · " + formatDateTime(scan.created_at)}>
