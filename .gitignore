@@ -25,3 +25,6 @@ out
 
 # TypeScript incremental build cache (created by local worktree tests).
 *.tsbuildinfo
+
+# Next.js generates this file during dev, build, and typegen.
+/next-env.d.ts
