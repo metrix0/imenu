@@ -1343,7 +1343,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
         {card.available ? <>
           <p className={`${styles.gain} ${hasRange ? styles.range : ""}`}><span>+{money(minCents)}</span>{hasRange && <span className={styles.rangeEnd}><span className={styles.rangeSeparator}>a</span><span>{money(maxCents)}</span></span>}</p>
           {Number.isFinite(minPercent) && Number.isFinite(maxPercent) && <p className={styles.growth}>
-            <strong><PanelIcon icon={TrendingUp} iconSize={14} aria-hidden="true" />+{minPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}{maxPercent > minPercent ? ` a ${maxPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : ""}</strong><span>de receita estimada</span>
+            <Badge variant="success" icon={TrendingUp}>+{minPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}{maxPercent > minPercent ? ` a ${maxPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : ""}</Badge><span>de receita estimada</span>
           </p>}
           {card.floor_applied && <p className={styles.comparisonNote}>Piso de estimativa aplicado.</p>}
           <SalesDisclosure label="Como estimamos">

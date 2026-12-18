@@ -65,7 +65,6 @@
 .rangeSeparator { color: inherit; font-size: .7em; font-weight: 400; }
 .range { font-size: clamp(30px, 4cqi, 44px); }
 .growth { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; color: var(--panel-muted); font-size: 13px; }
-.growth strong { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--color-green) 10%, transparent); color: var(--color-green); font-weight: 500; }
 .disclosure { margin-top: 14px; color: var(--panel-muted); font-size: 13px; line-height: 1.6; }
 .disclosureTrigger { display: flex; width: fit-content; min-height: 28px; align-items: center; gap: 6px; cursor: pointer; text-align: left; }
 .disclosureTrigger:hover { color: var(--panel-text); }
@@ -308,7 +307,7 @@
 .actionOverview h3 { font-size: 15px; font-weight: 500; line-height: 1.4; }
 .actionOverview p { color: var(--panel-muted); font-size: 12px; line-height: 1.5; }
 .structuredContent .heroActions button { min-height: 40px; white-space: normal; }
-.structuredContent .summary { gap: 8px; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--panel-border); min-width: 0; }
+.structuredContent .summary { gap: 8px; margin: 0; padding: 0; min-width: 0; }
 .structuredContent .summary .eyebrow { font-size: 15px; font-weight: 500; }
 .structuredContent .summary .eyebrow svg { color: var(--panel-accent-text); }
 .structuredContent .summaryCopy { max-width: none; }
@@ -349,11 +348,19 @@
 }
 @media (max-width: 600px) {
   .structuredContent { gap: 16px; }
-  .overviewGrid { padding: 18px; gap: 16px; }
-  .structuredContent .summary { padding: 14px 0 0; }
+  .overviewGrid { padding: 12px; gap: 16px; }
+  .estimate[data-estimate-available="true"] { padding: 12px; }
+  .estimate[data-estimate-available="true"] h2 { font-size: 17px; line-height: 1.35; }
+  .structuredContent .potential { margin-top: 10px; }
+  .estimate[data-estimate-available="true"] .gain.range { font-size: clamp(22px, 7cqi, 30px); letter-spacing: -.5px; gap: 4px 8px; }
+  .structuredContent .rangeEnd { gap: 6px; }
+  .structuredContent .growth { margin-top: 8px; }
   .structuredContent .opportunity, .structuredContent .comparison, .structuredContent .review { padding: 16px; }
   .structuredContent .heroActions button { min-height: 44px; }
   .structuredContent .heroActions { padding: 12px; }
   .structuredContent .comparisonMetrics { gap: 14px; }
   .structuredContent .comparisonMetrics dd { font-size: 20px; }
+}
+@container (max-width: 300px) {
+  .overviewGrid, .estimate[data-estimate-available="true"] { padding: 10px; }
 }

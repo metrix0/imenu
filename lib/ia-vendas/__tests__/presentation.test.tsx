@@ -94,6 +94,7 @@ test("report leads with potential actions, then summary, opportunities, comparis
   expect(html).toContain('aria-label="Prioridades" class="opportunitiesCard"');
   expect(html).toContain("1 proposta pendente");
   expect(html).toContain('data-estimate-available="true"');
+  expect(html).toContain('data-ui="badge" data-variant="success"');
   expect(html).toContain("Revisar e aplicar tudo");
   expect(html).toContain("Rejeitar todos");
   expect(html).toContain('data-ia-apply-ids="proposal"');
@@ -104,6 +105,21 @@ test("report leads with potential actions, then summary, opportunities, comparis
   expect(html).not.toContain('<summary class="reviewSummary">');
   expect(html).toContain("Confirme o frete");
   expect(html).not.toContain("<p>Confirme o frete</p>");
+});
+
+test("few-order warning follows the selected report's order count", () => {
+  function renderWithOrders(orders?: number) {
+    const selected = { ...props.selected, result: { report: { ...props.selected.result.report, sales_snapshot: { orders } } } };
+    return renderToStaticMarkup(<AnalysisReport {...props} selected={selected} readiness={{ completed_orders: 80, has_available_items: true, can_request: true }} />);
+  }
+  const warning = "Análise baseada em poucos pedidos";
+  const html = renderWithOrders(9);
+  expect(html).toContain(warning);
+  expect(html).toContain('data-ui="badge" data-variant="danger"');
+  expect(html).toContain('aria-label="Sobre análises com poucos pedidos"');
+  expect(renderWithOrders(0)).toContain(warning);
+  expect(renderWithOrders(10)).not.toContain(warning);
+  expect(renderWithOrders()).not.toContain(warning);
 });
 
 test("completed report without opportunities keeps chat and does not offer unavailable bulk actions", () => {

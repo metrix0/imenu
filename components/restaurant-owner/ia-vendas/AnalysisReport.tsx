@@ -5,6 +5,7 @@ import { ArrowRight, CircleHelp, ClipboardList, History, MessageSquare, RefreshC
 import Tooltip from "@/components/ui/Tooltip";
 import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Loader from "@/components/ui/Loader";
 import Dropdown from "@/components/ui/Dropdown";
@@ -42,6 +43,8 @@ export default function AnalysisReport({
   onHistory: () => void; onAction: (command: string, ids: string[], operationIndex?: number) => void; onBatch: (ids: string[]) => void;
 }) {
   const report = selected?.result?.report, legacy = selected && !report;
+  const analysisOrders = report?.sales_snapshot?.orders;
+  const fewAnalysisOrders = typeof analysisOrders === "number" && analysisOrders < ANALYSIS_PROJECTION_MIN_ORDERS;
   const [now, setNow] = useState(() => Date.now());
   const [requestConfirmationOpen, setRequestConfirmationOpen] = useState(false);
   const lastFinished = Math.max(0, ...[latestFinishedAt, ...analyses.map(a => a.finished_at || a.created_at), selected?.finished_at || selected?.created_at].map(value => value ? Date.parse(value) || 0 : 0));
@@ -366,6 +369,11 @@ export default function AnalysisReport({
             <div className={styles.overviewGrid}>
               <div className={styles.estimate} data-estimate-available={report?.potential_estimate?.available === true}>
                 <h2>O que seu restaurante pode ganhar em 4 semanas</h2>
+                {fewAnalysisOrders && <div className="mt-2">
+                  <Badge variant="danger" className="max-w-full" infoText="Com mais pedidos, a IA consegue identificar padrões de vendas e gerar recomendações mais precisas para o seu restaurante." infoLabel="Sobre análises com poucos pedidos" infoPortal>
+                    Análise baseada em poucos pedidos
+                  </Badge>
+                </div>}
                 {report ? <DataCard card={{ ...report.potential_estimate, hide_period_label: true, type: "potential" }} presentation="report" /> : <div className={styles.potential}>
                   <p className={styles.gain}>A descobrir</p>
                   <p className={styles.comparisonNote}>Uma estimativa baseada nas oportunidades e nos pedidos do seu restaurante.</p>
