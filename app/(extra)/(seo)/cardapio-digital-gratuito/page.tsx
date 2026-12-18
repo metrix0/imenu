@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Script from "next/script";
 import {
-    ArrowRight, ChevronDown, ClipboardCheck, FileUp, Link2, QrCode, ShoppingBag,
+    ArrowRight, ChevronDown, ClipboardCheck, FileUp, Link2, MousePointerClick, QrCode, ShoppingBag,
 } from "lucide-react";
 import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
 import { IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
@@ -77,7 +77,7 @@ export default function Page() {
         <div className="bg-white text-[#1d1d1d]">
             <section className="bg-[#fff4ed]">
                 <div className="relative mx-auto grid max-w-6xl items-center gap-5 px-5 pt-6 pb-8 sm:px-8 md:grid-cols-2 md:gap-8 lg:gap-16">
-                    <div className="relative min-w-0">
+                    <div className="min-w-0">
                         <h1 className="max-w-2xl text-balance text-[clamp(2.25rem,5vw,4rem)] font-extrabold leading-[1.04] tracking-[-0.045em]">
                             Crie seu cardápio digital <span className="text-[#c43700]">grátis</span>
                         </h1>
@@ -93,37 +93,23 @@ export default function Page() {
                                 Abrir cardápio de exemplo
                             </Link>
                         </div>
-                        <div className="mt-5 flex items-center justify-center gap-1.5 text-[#c43700] md:pointer-events-none md:absolute md:-right-5 md:top-full md:mt-1 md:items-end md:gap-2 lg:-right-12 lg:-mt-3 lg:gap-3">
-                            <p
-                                id="free-menu-demo-hint"
-                                className="whitespace-nowrap text-sm font-medium md:pb-1 lg:text-base"
-                            >
-                                Pode clicar e testar!
-                            </p>
-                            <ChevronDown aria-hidden="true" size={16} className="md:hidden" />
-                            <svg
-                                aria-hidden="true"
-                                viewBox="0 0 112 52"
-                                fill="none"
-                                className="hidden h-10 w-20 shrink-0 text-[#d93d00] md:block lg:h-12 lg:w-28"
-                            >
-                                <path
-                                    d="M5 42C37 43 74 28 105 7M83 8Q95 10 105 7Q100 18 96 29"
-                                    stroke="currentColor"
-                                    strokeWidth="3.7"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                />
-                            </svg>
-                        </div>
                     </div>
-                    <iframe
-                        id="free-menu-demo"
-                        src={exampleMenu}
-                        title="Cardápio da Pizzaria La Grucia"
-                        aria-describedby="free-menu-demo-hint"
-                        className="block mx-auto h-[30rem] w-full min-w-0 max-w-[28rem] md:mx-0 rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
-                    />
+                    <figure className="mx-auto w-full min-w-0 max-w-[28rem] md:mx-0">
+                        <figcaption
+                            id="free-menu-demo-hint"
+                            className="mb-3 flex items-center justify-center gap-2 font-bold text-[#c43700]"
+                        >
+                            <MousePointerClick aria-hidden="true" size={20} />
+                            Pode clicar e testar!
+                        </figcaption>
+                        <iframe
+                            id="free-menu-demo"
+                            src={exampleMenu}
+                            title="Cardápio da Pizzaria La Grucia"
+                            aria-describedby="free-menu-demo-hint"
+                            className="block h-[30rem] w-full rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
+                        />
+                    </figure>
                     <Script id="free-menu-demo-scrollbar" strategy="afterInteractive">{`
                         (() => {
                             const reserveScrollbar = (frame) => {
