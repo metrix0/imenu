@@ -555,13 +555,6 @@ html:has(.panel-mobile-content[data-panel-path="/painel"]) { scrollbar-gutter: s
         font-size: 14px !important;
         line-height: 20px !important;
     }
-    .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input[aria-label^="Estoque de "] {
-        font-size: 16px !important;
-        transform: scale(0.875);
-        transform-origin: right center;
-        width: calc(3rem / 0.875);
-        margin-left: calc(3rem - (3rem / 0.875));
-    }
     .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input[placeholder="Adicionar uma descrição..."] {
         font-size: 12px !important;
         line-height: 16px !important;
@@ -570,10 +563,6 @@ html:has(.panel-mobile-content[data-panel-path="/painel"]) { scrollbar-gutter: s
     .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input[placeholder="Adicionar uma descrição..."] {
         min-width: 0 !important;
         max-width: calc(100% - 20px) !important;
-    }
-    .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor div:has(> input[type="number"]) {
-        min-width: 72px;
-        justify-content: flex-end;
     }
     .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor > div:last-child {
         width: 100%;
