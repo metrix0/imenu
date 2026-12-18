@@ -820,7 +820,7 @@ Regras:
 - Todo item deve pertencer a uma categoria.
 - Quando a categoria não estiver explícita, infira uma categoria coerente.
 - Não invente itens, descrições ou preços que não estejam visíveis no cardápio.
-- Quando um preço não estiver legível com segurança, use null.
+- Extraia produtos mesmo sem preço informado. Quando o preço estiver ausente ou ilegível, use null.
 - image_path deve ser sempre null.
 - ${PIZZA_SCAN_INSTRUCTIONS}
 - Não combine itens diferentes.
@@ -1104,7 +1104,8 @@ Regras:
 - Quando a categoria não estiver explícita, infira uma categoria coerente.
 - Não inclua markdown, comentários, explicações ou blocos de código.
 - Extraia todos os itens visíveis, sem resumir nem omitir itens sem foto, adicionais ou complementos vendidos com preço.
-- Não invente itens que não estejam visíveis no cardápio.
+- Não invente itens, descrições ou preços que não estejam visíveis no cardápio.
+- Extraia produtos mesmo sem preço informado. Quando o preço estiver ausente ou ilegível, use null.
 - image_path deve ser sempre null.
 - ${PIZZA_SCAN_INSTRUCTIONS}
 - ${PRODUCT_PHOTO_INSTRUCTIONS}

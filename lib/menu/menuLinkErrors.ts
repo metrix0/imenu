@@ -71,7 +71,7 @@ export const menuLinkErrors = {
     },
     link_reader_no_products: {
         title: "Nenhum produto encontrado",
-        message: "A página que recebemos do site não continha uma lista legível de produtos com preços. Abra o cardápio e envie capturas de tela ou PDF.",
+        message: "A página que recebemos do site não continha uma lista legível de produtos. Abra o cardápio e envie capturas de tela ou PDF.",
         status: 422,
     },
     link_anota_unreadable: {
@@ -81,17 +81,17 @@ export const menuLinkErrors = {
     },
     link_anota_no_products: {
         title: "Nenhum produto encontrado",
-        message: "Ao abrir o link, recebemos uma página do Anota AI sem uma lista de produtos com preços. Abra o cardápio e envie capturas de tela ou PDF.",
+        message: "Ao abrir o link, recebemos uma página do Anota AI sem uma lista de produtos. Abra o cardápio e envie capturas de tela ou PDF.",
         status: 422,
     },
     link_no_content: {
         title: "Página sem conteúdo de cardápio",
-        message: "A página abriu, mas recebemos pouco ou nenhum texto para identificar produtos e preços. Abra o cardápio e envie capturas de tela ou PDF.",
+        message: "A página abriu, mas recebemos pouco ou nenhum texto para identificar produtos. Abra o cardápio e envie capturas de tela ou PDF.",
         status: 422,
     },
     no_products: {
         title: "Nenhum produto encontrado",
-        message: "A página foi lida, mas a análise não encontrou produtos com preços para importar. Confira se o link abre o cardápio completo ou envie fotos ou PDF.",
+        message: "A página foi lida, mas a análise não encontrou produtos para importar. Confira se o link abre o cardápio completo ou envie fotos ou PDF.",
         status: 422,
     },
 } as const;

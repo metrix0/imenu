@@ -149,6 +149,17 @@ describe("shortened menu URLs", () => {
         ]);
     });
 
+    it("reads products with no advertised prices from an Anota menu", async () => {
+        const menuWithoutPrices = readerMenu.replace(/^R\$.*$/gm, "");
+        mockLinkResponses([{ status: 403 }, { status: 200, body: menuWithoutPrices }]);
+        mockShortLinkBrowser(shortUrl);
+
+        await expect(readPublicMenuLink(shortUrl)).resolves.toMatchObject({
+            text: expect.stringContaining("Shake Morango Supremo"),
+            readerFallback: true,
+        });
+    });
+
     it("rejects empty reader output rather than returning a successful empty scan", async () => {
         mockLinkResponses([{ status: 403 }, { status: 200, body: "Markdown Content:\nLoja fechada\nPedido mín. R$10,00" }]);
         mockShortLinkBrowser(shortUrl);

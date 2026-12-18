@@ -536,6 +536,21 @@ it("does not treat link imports as standalone product photos", async () => {
     expect(importScannedProductPhoto).not.toHaveBeenCalled();
 });
 
+it("returns link products with no price for review", async () => {
+    setExistingItems(0);
+    (readPublicMenuLink as jest.Mock).mockResolvedValue({ text: "Suco natural de laranja", images: [] });
+    mockOpenAiCreate.mockResolvedValue({ output_text: JSON.stringify({
+        items: [{ name: "Suco natural", price_cents: null, category_name: "Bebidas" }],
+        categories: [{ name: "Bebidas" }],
+    }) });
+
+    const response = await POST(submitLink());
+    expect(response.status).toBe(200);
+    expect((await response.json()).items).toEqual([
+        expect.objectContaining({ name: "Suco natural", price_cents: null }),
+    ]);
+});
+
 it("keeps a one-item menu on the regular review path", async () => {
     setExistingItems(0);
     mockOpenAiCreate.mockResolvedValue({ output_text: JSON.stringify({

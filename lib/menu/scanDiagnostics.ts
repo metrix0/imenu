@@ -99,7 +99,7 @@ export function menuScanLinkFingerprint(raw: string, existingMenuContext: string
 
     // Keep the full link, including the query and fragment, since either can select a different menu.
     return createHash("sha256")
-        .update(JSON.stringify(["menu-link-v1", link, existingMenuContext ?? "", extractRestaurantName]))
+        .update(JSON.stringify(["menu-link-v2", link, existingMenuContext ?? "", extractRestaurantName]))
         .digest("hex");
 }
 
