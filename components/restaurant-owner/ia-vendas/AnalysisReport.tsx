@@ -151,7 +151,7 @@ export default function AnalysisReport({
                   <p><strong>{IA_PLUS_PRICE_LABEL}</strong><span>/mês</span></p>
                   <Button type="button" onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Começar análise agora</Button>
                   <small>Cartão ou Pix · cancele quando quiser</small>
-                  <p className={styles.upgradeTiming}>A análise profunda pode levar alguns minutos para ser concluída.</p>
+                  <p className={styles.upgradeTiming}>A análise profunda costuma levar de 1 a 5 minutos.</p>
                 </div>
               </div>
             </div>
@@ -185,14 +185,14 @@ export default function AnalysisReport({
               <p>O Vendas IA usa os dados disponíveis do seu cardápio e dos seus pedidos para identificar oportunidades de aumentar suas vendas.</p>
             </div>
             {analysisSteps}
-            <p>Solicite sua análise agora. O relatório pode levar alguns minutos para ficar pronto.</p>
+            <p>Solicite sua análise agora. O relatório costuma ficar pronto em 1 a 5 minutos.</p>
             <Button disabled={disabled} onClick={onRequest}>Solicitar análise</Button>
           </section>
         ) : (
           <section className={styles.noAnalysisState} role="status" aria-live="polite" aria-busy={pendingAnalysis}>
             <div className={styles.preparingIcon}><Loader /></div>
             <h2>Preparando sua análise</h2>
-            <p>A IA está analisando seus pedidos, cardápio e oportunidades de venda. O relatório pode levar alguns minutos e aparecerá aqui assim que estiver pronto.</p>
+            <p>A IA está analisando seus pedidos, cardápio e oportunidades de venda. O relatório costuma levar de 1 a 5 minutos e aparecerá aqui assim que estiver pronto.</p>
           </section>
         )}
       </div>
@@ -313,7 +313,7 @@ export default function AnalysisReport({
         }}
         title="Solicitar nova análise?"
         icon={RefreshCw}
-        description="O Vendas IA vai analisar os dados disponíveis agora. O novo relatório pode levar alguns minutos para ficar pronto."
+        description="O Vendas IA vai analisar os dados disponíveis agora. O novo relatório costuma ficar pronto em 1 a 5 minutos."
         confirmLabel="Solicitar análise"
         confirmDisabled={disabled || locked || !requestable || coolingDown || pendingAnalysis}
         variant="primary"
