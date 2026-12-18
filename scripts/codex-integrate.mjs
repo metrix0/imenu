@@ -80,6 +80,26 @@ function assertOwnedCandidate(source) {
     return state;
 }
 
+function affectsMenuEditor(base, integrated) {
+    const files = git(primary, 'diff', '--name-only', base, integrated).split(/\r?\n/);
+    const paths = [
+        'components/restaurant-owner/cardapio/', 'components/ui/', 'components/common/PanelNavigation.',
+        'app/painel/cardapio/', 'app/painel/layout.', 'app/painel/PanelLayoutBase.', 'app/painel/essencial.css',
+        'app/globals.css', 'lib/menu/', 'lib/stores/restaurant-owner/creationStore.', 'tailwind.config.',
+        'package.json', 'package-lock.json', 'tests/e2e/menu-editor-layout.cjs', 'scripts/codex-integrate.mjs',
+    ];
+    return files.some(file => paths.some(prefix => file.startsWith(prefix)));
+}
+
+function checkMenuEditorLayout() {
+    console.log('Running mandatory menu editor layout regression on local preview.');
+    const check = spawnSync(process.execPath, [path.join(primary, 'tests/e2e/menu-editor-layout.cjs')], {
+        cwd: primary, stdio: 'inherit', windowsHide: true, timeout: 240000,
+    });
+    if (check.error) fail('Menu editor layout regression could not run: ' + check.error.message);
+    if (check.status !== 0) fail('Menu editor layout regression failed; acceptance/publication blocked. Resolve the failure and retry.');
+}
+
 let operationClaimed = false;
 try {
     if (action !== 'status') {
@@ -132,6 +152,10 @@ try {
         const source = sha(input);
         if (!fs.existsSync(lock)) fail('No integration lease exists.');
         const state = assertOwnedCandidate(source);
+        if (affectsMenuEditor(state.base, state.integrated)) {
+            checkMenuEditorLayout();
+            assertOwnedCandidate(source);
+        }
         // Required QA must have passed before this command; automation cannot certify visual quality.
         release();
         console.log('ACCEPTED LOCALLY ' + state.integrated + '; no remote push.');
@@ -153,7 +177,14 @@ try {
             writeState({ phase: 'publishing', base: head(), startedAt: new Date().toISOString() });
             git(primary, 'fetch', '--no-tags', 'origin', '+refs/heads/preview:refs/remotes/origin/preview');
             assertClean();
-            if (!ancestor(git(primary, 'rev-parse', 'refs/remotes/origin/preview'), head())) fail('Remote preview has advanced or been resynchronized. Reconcile; never force-push.');
+            const remote = git(primary, 'rev-parse', 'refs/remotes/origin/preview');
+            const publishingHead = head();
+            if (!ancestor(remote, publishingHead)) fail('Remote preview has advanced or been resynchronized. Reconcile; never force-push.');
+            if (remote !== publishingHead) {
+                checkMenuEditorLayout();
+                assertClean();
+                if (head() !== publishingHead) fail('Preview HEAD changed during the menu editor check; retry publication.');
+            }
             git(primary, 'push', 'origin', 'HEAD:refs/heads/preview');
             console.log('PUBLISHED ' + head() + ' to origin/preview.');
         } finally {

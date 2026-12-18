@@ -7,6 +7,7 @@ const { spawn } = require("node:child_process");
 const puppeteer = require("puppeteer");
 const fs = require("node:fs");
 const path = require("node:path");
+const { menuFixtureRows, verifyMenuEditorLayout } = require("./menu-editor-layout.cjs");
 const screenshotDir = process.env.E2E_SCREENSHOT_DIR;
 if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
 async function screenshot(page,name) {
@@ -424,7 +425,7 @@ async function cachedPanelSession(browser) {
     }
 }
 
-async function panelOrders(browser) {
+async function ownerPanelPage(browser) {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     await page.setViewport({ width: 1280, height: 900 });
@@ -443,7 +444,11 @@ async function panelOrders(browser) {
         sessionStorage.setItem("imenu-creation-complete:" + user.id, "true");
         localStorage.setItem("imenu:application-promo-dismissed-at:v1", String(Date.now()));
     }, { user, token, restaurantId, authStorageKey: process.env.NEXT_PUBLIC_SUPABASE_AUTH_STORAGE_KEY || "sb-127-auth-token" });
+    return { context, page, token };
+}
 
+async function panelOrders(browser) {
+    const { context, page, token } = await ownerPanelPage(browser);
     const submitted = [];
     await page.setRequestInterception(true);
     page.on("request", request => {
@@ -511,6 +516,27 @@ async function panelOrders(browser) {
         })), "requests:", submitted.length);
         if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, "panel-order-failure.png") });
         throw error;
+    } finally {
+        await context.close();
+    }
+}
+
+async function menuEditorLayout(browser) {
+    const { context, page } = await ownerPanelPage(browser);
+    await page.setRequestInterception(true);
+    page.on("request", request => {
+        const url = new URL(request.url());
+        const rows = url.port === String(SUPABASE_PORT) ? menuFixtureRows(url) : null;
+        if (rows && request.method() !== "OPTIONS") {
+            if (request.method() !== "GET") return request.abort();
+            return request.respond({ status: 200, contentType: "application/json",
+                headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(rows) });
+        }
+        return request.continue();
+    });
+    try {
+        await page.goto(BASE + "/painel/cardapio", { waitUntil: "networkidle2" });
+        await verifyMenuEditorLayout(page, width => page.setViewport({ width, height: 900 }));
     } finally {
         await context.close();
     }
@@ -696,6 +722,7 @@ async function run() {
                 () => cachedPanelSession(browser),
                 () => flow(browser, "dinheiro"),
                 () => panelOrders(browser),
+                () => menuEditorLayout(browser),
             ],
             [
                 () => signup(browser),
