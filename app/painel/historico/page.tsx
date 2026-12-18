@@ -154,6 +154,8 @@ export default function HistoricoPage() {
     const mobilePrint = useMobilePrintSettings(restaurantId);
     const [isLoading, setIsLoading] = useState(true);
     const [orders, setOrders] = useState<Order[]>([]);
+    const [ordersRestaurantId, setOrdersRestaurantId] = useState<string | null>(null);
+    const [shownRestaurantId, setShownRestaurantId] = useState<string | null>(null);
 
     // Paginação
     const [page, setPage] = useState(0);
@@ -163,6 +165,13 @@ export default function HistoricoPage() {
     const [focusFiscal, setFocusFiscal] = useState(false);
     const fiscal = useNfceHistory(restaurantId, orders, nfceRefresh, isLoading);
     const fiscalIds = new Set(fiscal.notes.filter(note => Boolean(note.access_key)).map(note => note.order_id));
+    const tableBusy = !restaurantId || ordersRestaurantId !== restaurantId || isLoading || (orders.length > 0 && !fiscal.ready);
+    const tableHasLoaded = Boolean(restaurantId && ordersRestaurantId === restaurantId && shownRestaurantId === restaurantId);
+
+    useEffect(() => {
+        if (!tableBusy && restaurantId) setShownRestaurantId(restaurantId);
+    }, [tableBusy, restaurantId]);
+
     const requestId = useRef(0);
     const historyTitleRef = useRef<HTMLHeadingElement>(null);
     const fullTitleRef = useRef<HTMLSpanElement>(null);
@@ -232,6 +241,12 @@ export default function HistoricoPage() {
     const fetchOrders = async (restId: string) => {
         const currentRequest = ++requestId.current;
         setIsLoading(true);
+        if (ordersRestaurantId && ordersRestaurantId !== restId) {
+            setOrdersRestaurantId(null);
+            setShownRestaurantId(null);
+            setOrders([]);
+            setTotalCount(0);
+        }
         try {
             let query = supabase
                 .from("orders")
@@ -261,7 +276,10 @@ export default function HistoricoPage() {
         } catch (err) {
             console.error("Erro ao buscar pedidos:", err);
         } finally {
-            if (currentRequest === requestId.current) setIsLoading(false);
+            if (currentRequest === requestId.current) {
+                setOrdersRestaurantId(restId);
+                setIsLoading(false);
+            }
         }
     };
 
@@ -345,7 +363,8 @@ export default function HistoricoPage() {
 
             <OrdersTable
                 orders={orders}
-                isLoading={isLoading || (orders.length > 0 && !fiscal.ready)}
+                isLoading={tableBusy && !tableHasLoaded}
+                isRefreshing={tableBusy && tableHasLoaded}
                 reserveFiscalSpace={fiscal.archive || (fiscal.plus === true && fiscal.enabled && orders.some(order => isFiscalChannelEnabled(fiscal.channels, order.is_delivery)))}
                 onViewOrder={handleViewOrder}
                 onViewProfile={setProfileOrder}

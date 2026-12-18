@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { PhysicalPaymentMethod } from "@/lib/payments/deliveryMethods";
 import { PanelIcon, iconVariants } from "@/components/ui/PanelIcon";
 import { faChair, faEye, faPenToSquare, faTrash, faStore, faBagShopping, faPersonBiking } from "@fortawesome/free-solid-svg-icons";
@@ -7,6 +8,7 @@ import { FileBadge, Eye as LucideEye, Pencil as LucidePencil, Trash2 as LucideTr
 import DataTable, { DataTableEmptyState } from "@/components/ui/DataTable";
 import Card from "@/components/ui/Card";
 import ListLoader from "@/components/ui/ListLoader";
+import Loader from "@/components/ui/Loader";
 import type { OrderStatus } from "../OrderCard";
 import OrderBadge from "./OrderBadge";
 import { NfceUpgradeButton } from "./NfceHistory";
@@ -30,6 +32,7 @@ export type Order = {
 interface OrdersTableProps {
     orders: Order[];
     isLoading: boolean;
+    isRefreshing?: boolean;
     onViewOrder?: (order: Order) => void;
     onViewProfile?: (order: Order) => void;
     onEditOrder?: (order: Order) => void;
@@ -43,7 +46,18 @@ interface OrdersTableProps {
     onDeleteOrder?: (order: Order) => void;
 }
 
-export default function OrdersTable({ orders, isLoading, onViewOrder, onViewProfile, onEditOrder, onDeleteOrder, showFiscalActions, reserveFiscalSpace, fiscalIds, fiscalPlus, restaurantId, onPaid, onViewFiscal }: OrdersTableProps) {
+export default function OrdersTable({ orders, isLoading, isRefreshing = false, onViewOrder, onViewProfile, onEditOrder, onDeleteOrder, showFiscalActions, reserveFiscalSpace, fiscalIds, fiscalPlus, restaurantId, onPaid, onViewFiscal }: OrdersTableProps) {
+    const [refreshDelayElapsed, setRefreshDelayElapsed] = useState(false);
+    useEffect(() => {
+        if (!isRefreshing) {
+            setRefreshDelayElapsed(false);
+            return;
+        }
+        const timer = window.setTimeout(() => setRefreshDelayElapsed(true), 240);
+        return () => window.clearTimeout(timer);
+    }, [isRefreshing]);
+    const showRefresh = isRefreshing && refreshDelayElapsed;
+    const refreshClassName = `transition-opacity duration-150 motion-reduce:transition-none ${showRefresh ? "opacity-50" : "opacity-100"}`;
 
     const fmtMoney = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     const fmtDate = (dateStr: string) => new Date(dateStr).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -110,8 +124,8 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onViewProf
     );
 
     return (
-        <Card className="panel-history-table p-0 overflow-hidden border panel-control-border border-gray-200 panel-border-standard">
-            <div className="md:hidden">
+        <Card className="panel-history-table relative p-0 overflow-hidden border panel-control-border border-gray-200 panel-border-standard" aria-busy={isLoading || isRefreshing}>
+            <div inert={isRefreshing} className={`md:hidden ${refreshClassName}`}>
                 {isLoading ? (
                     <div className="p-6">
                         <ListLoader lines={6} />
@@ -171,7 +185,7 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onViewProf
                 )}
             </div>
 
-            <div className="hidden md:block">
+            <div inert={isRefreshing} className={`hidden md:block ${refreshClassName}`}>
                 <DataTable rows={orders} rowKey={order => order.id} loading={isLoading} onRowClick={onViewOrder}
                     emptyMessage="Nenhum pedido encontrado com estes filtros." columns={[
                         { key: "number", label: "Pedido", render: order => <span className="font-semibold panel-weight-medium">
@@ -184,6 +198,10 @@ export default function OrdersTable({ orders, isLoading, onViewOrder, onViewProf
                         { key: "status", label: "Situação", render: order => statusBadge(order) },
                         { key: "action", label: "", render: order => actionButtons(order) },
                     ]} />
+            </div>
+            <div role={showRefresh ? "status" : undefined} aria-label={showRefresh ? "Atualizando pedidos" : undefined} aria-hidden={!showRefresh}
+                className={`pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity duration-150 motion-reduce:transition-none ${showRefresh ? "opacity-100" : "opacity-0"}`}>
+                {isRefreshing && <Loader className="!h-6 !w-6 !border-[3px]" />}
             </div>
         </Card>
     );
