@@ -2,7 +2,7 @@
 
 Deep analysis uses immediate OpenAI Responses API inference with `IA_VENDAS_ANALYSIS_MODEL` (default `gpt-6.2-sol`). The normal customer chat endpoint continues to reject deep analysis. Reports use the existing restaurant snapshot, verification tools, structured report format and proposal review.
 
-Before final synthesis, if the model has skipped the joint revenue estimate, the server runs the existing projection calculator against measurable, pending proposals from this run and the frozen sales snapshot. The final report includes the projection or an explicit reason why there is insufficient evidence, with no extra model round.
+The first tool round gathers evidence. The second is reserved for proposals, the joint revenue estimate and finishing verification. Before synthesis the server checks measurable pending proposals against frozen sales if the model skipped the estimate. If that yields no estimate, the server checks the completed product reviews for presentation improvements on available products with observed sales. An empty set of measurable gains contributes zero without applying the commercial floor. Insufficient order history or invalid sales data retains an explicit reason. All paths use at most three model rounds.
 
 ## Owner requests
 
@@ -40,4 +40,4 @@ Each model round is a separate Batch request to `/v1/responses` with a 24-hour c
 
 `ia_vendas_runs.result.batch` stores private snapshots, input, provider IDs, completed responses and tool results until synthesis. The customer API returns only Batch status/round. Cross-process locks prevent concurrent replay, stable action IDs prevent duplicate proposals, and model usage is recorded once per response. On completion, private processing checkpoints are removed; the structured report, coverage, selected evidence, action links, snapshots and token-cycle diagnostics remain. On provider failure or expiry without usable output, the partial report and prepared proposals remain available.
 
-No schema changes or monthly analysis token quota were added. The immediate analysis has a 120,000 input and 16,000 output token budget per run, including verification and final synthesis. Image generation is excluded from analysis tools. Apply/reject/undo retain their existing behavior and conflict checks.
+No schema changes or monthly analysis token quota were added. The immediate analysis has a 200,000 input and 16,000 output token budget per run, including verification and final synthesis. Image generation is excluded from analysis tools. Apply/reject/undo retain their existing behavior and conflict checks.

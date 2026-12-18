@@ -233,6 +233,24 @@ describe("automatic analysis projection", () => {
     expect(result.breakdown).toHaveLength(1);
   });
 
+  test("the final calculation excludes unverified items, pricing, unseen photos and empty gains", () => {
+    const reviewContext = { ...ctx, product_review: { targets: [{ item_id: "promoted" }] } };
+    const improve = { status: "improve" };
+    const reviews = [
+      { item_id: "promoted", pricing: improve, image: improve, image_status: "missing" },
+      { item_id: "demoted", position: improve },
+    ];
+    expect(estimateAnalysisFromProposals(reviewContext, [], 28, reviews)).toMatchObject({
+      available: true, min_cents: 0, max_cents: 0, floor_applied: false,
+    });
+    const loaded = [{ ...reviews[0], image_status: "loaded" }];
+    expect(estimateAnalysisFromProposals(reviewContext, [], 28, loaded)).toMatchObject({
+      min_cents: 16_000, max_cents: 40_000,
+    });
+    expect(estimateAnalysisFromProposals({ ...reviewContext, sales: { ...sales, orders: 9 } }, [], 28, loaded))
+      .toMatchObject({ available: false, reason: expect.stringContaining("pedidos suficientes") });
+  });
+
   test("marketing projections require a new activation, Plus, connection and observed eligibility", () => {
     const action = { operations: [{
       entity: "whatsapp_bot_settings", kind: "update", values: { automations: { cart: { enabled: true } } },

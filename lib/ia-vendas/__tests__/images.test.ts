@@ -61,6 +61,16 @@ test("samples the product review photos by observed revenue as low-detail visual
   expect(actual.height).toBe(427);
   expect(items[0].id).toBe("item-0");
 });
+test("shared catalog photos use one input while retaining every reviewed product", async () => {
+  const ctx = context(["a", "b"].map(id => ({ id, name: id, image_path: "shared.jpg" })));
+  const parts = await analysisPhotos(ctx);
+  expect(download).toHaveBeenCalledTimes(1);
+  expect(parts).toHaveLength(2);
+  expect(parts[0].text).toContain('"item_id":"a"');
+  expect(parts[0].text).toContain('"item_id":"b"');
+  expect(ctx.image_review).toMatchObject({ loaded: 2, inputs: 1, unavailable: 0 });
+  expect(ctx.image_review.photos.map((photo: Data) => photo.status)).toEqual(["loaded", "loaded"]);
+});
 test("unavailable and out-of-stock products do not displace the leading available photos", async () => {
   const ctx = context([
     { id: "hidden", name: "Oculto", image_path: "owner/hidden.png", is_available: false },

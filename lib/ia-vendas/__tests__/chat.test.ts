@@ -812,10 +812,11 @@ test("failed product projection can be corrected after a real proposal without c
   const corrected = call("estimate_revenue", { opportunities: [{ kind: "menu_clarity", item_ids: ["first"], eligible_revenue_cents: 599999 }] }, "valid");
   create
     .mockResolvedValueOnce({ status: "completed", output: [first], usage: { input_tokens: 1000, output_tokens: 100 } })
-    .mockResolvedValueOnce({ status: "completed", output: [call("propose_action", {}, "proposal-call"), corrected], usage: { input_tokens: 1000, output_tokens: 100 } })
+    .mockResolvedValueOnce({ status: "completed", output: [corrected, call("propose_action", {}, "proposal-call")], usage: { input_tokens: 1000, output_tokens: 100 } })
     .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(namedResult()), usage: { input_tokens: 1000, output_tokens: 1000 } });
   await runChat(args);
   expect(potential).toHaveBeenCalledTimes(1);
+  expect((propose as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan((potential as jest.Mock).mock.invocationCallOrder[0]);
   const report = (finishRun as jest.Mock).mock.calls.at(-1)[2].report;
   expect(report.status).toBe("complete");
   expect(report.potential_estimate).toMatchObject({ min_cents: 15000, max_cents: 25000, floor_applied: true });
@@ -869,6 +870,52 @@ test("a completed analysis calculates a revenue projection even when Sol only pr
   }));
 });
 
+test("read-only rounds still produce one sales-backed card from completed reviews", async () => {
+  (context as jest.Mock).mockResolvedValue(namedContext());
+  const final = namedResult();
+  Object.assign(final.product_reviews[0], {
+    name: { status: "improve", note: "Destacar a porção." },
+    description: { status: "improve", note: "Esclarecer o recheio." },
+    action_ids: [],
+  });
+  const research = (name: string, input_tokens: number) => ({
+    status: "completed", output: [{ type: "function_call", name, call_id: name, arguments: "{}" }],
+    usage: { input_tokens, output_tokens: 100 },
+  });
+  create.mockResolvedValueOnce(research("measure_actions", 44433))
+    .mockResolvedValueOnce(research("finish_verification", 49185))
+    .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(final), usage: { input_tokens: 56133, output_tokens: 5375 } });
+  const write = jest.fn().mockResolvedValue({ rows: [{ status: "running" }] });
+  (withTransaction as jest.Mock).mockImplementation(fn => fn({ query: write }));
+  await runChat({ ...args, text: "Analise para 7 dias" });
+  expect(LIMITS.analysisInput).toBe(200_000);
+  expect(create).toHaveBeenCalledTimes(3);
+  expect(propose).not.toHaveBeenCalled();
+  const report = (finishRun as jest.Mock).mock.calls.at(-1)[2].report;
+  expect(report.potential_estimate).toMatchObject({ available: true, days: 7, min_cents: 3750, max_cents: 6250 });
+  const saved = write.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO public.ia_vendas_messages"));
+  expect(JSON.parse(saved![1][4]).filter((card: any) => card.type === "potential")).toEqual([report.potential_estimate]);
+});
+
+test("multiple large reads leave space for synthesis and retain the calls' output IDs", async () => {
+  const rows = [{ id: "first", description: "a".repeat(11000) }];
+  (readData as jest.Mock).mockResolvedValue({ rows });
+  const reads = Array.from({ length: 20 }, (_, i) => ({
+    type: "function_call", name: "read_data", call_id: String(i),
+    arguments: JSON.stringify({ entity: "items", offset: 50 * i }),
+  }));
+  create.mockResolvedValueOnce({ status: "completed", output: reads, usage: { input_tokens: 44000, output_tokens: 1100 } })
+    .mockResolvedValueOnce({ status: "completed", output: [{ type: "function_call", name: "finish_verification", arguments: "{}", call_id: "finish" }], usage: { input_tokens: 55000, output_tokens: 50 } })
+    .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(result()), usage: { input_tokens: 57000, output_tokens: 700 } });
+  await runChat(args);
+  expect(create).toHaveBeenCalledTimes(3);
+  const outputs = create.mock.calls[1][0].input.filter((entry: any) => entry.type === "function_call_output");
+  expect(outputs.map((entry: any) => entry.call_id)).toEqual(reads.map(call => call.call_id));
+  expect(JSON.parse(outputs[0].output).rows).toEqual(rows);
+  expect(JSON.parse(outputs.at(-1).output).error).toContain("omitida");
+  expect((finishRun as jest.Mock).mock.calls.at(-1)[2].report.status).toBe("complete");
+});
+
 test("deep analyst requires research before final synthesis and persists only the final report", async () => {
   const toolRound = (callId: string, inputTokens: number) => ({
     status: "completed",
@@ -903,7 +950,10 @@ test("deep analyst requires research before final synthesis and persists only th
   expect(research.input[1].content).not.toContain("OLD TRANSCRIPT");
   expect(research.text.format.strict).toBe(true);
   expect(research.tool_choice).toBe("required");
-  expect(secondResearch.tool_choice).toBe("required");
+  expect(secondResearch.tool_choice).toEqual({
+    type: "allowed_tools", mode: "required",
+    tools: ["propose_action", "estimate_revenue", "finish_verification"].map(name => ({ type: "function", name })),
+  });
   expect(synthesis.tool_choice).toBe("none");
   expect(
     (query as jest.Mock).mock.calls.some(
@@ -984,7 +1034,7 @@ test("budget pressure fails instead of publishing an early second-round synthesi
   await runChat(args);
   expect(create).toHaveBeenCalledTimes(2);
   expect(create.mock.calls[0][0].tool_choice).toBe("required");
-  expect(create.mock.calls[1][0].tool_choice).toBe("required");
+  expect(create.mock.calls[1][0].tool_choice.mode).toBe("required");
   const finished = (finishRun as jest.Mock).mock.calls.at(-1);
   expect(finished[2].report.status).toBe("partial");
   expect(finished[3]).toContain("orçamento máximo");
@@ -1092,6 +1142,27 @@ test("deep analysis never makes more than three model rounds", async () => {
   await runChat(args);
   expect(create).toHaveBeenCalledTimes(3);
   expect(create.mock.calls[2][0].tool_choice).toBe("none");
+});
+
+test("synthesis under pressure omits old lookups and retains proposal confirmations", async () => {
+  const confirmation = JSON.stringify({ id: "proposal", status: "pending" });
+  create.mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(result()), usage: { input_tokens: 9000, output_tokens: 1000 } });
+  await runChat({ ...args, resume: {
+    ctx: { sales: {}, coverage: {} }, cards: [], userMessageId: "user",
+    inputTokens: LIMITS.analysisInput - 12000, outputTokens: 500,
+    example: false, estimated: false, round: 2,
+    input: [
+      { type: "function_call", name: "read_data", call_id: "read" },
+      { type: "function_call_output", call_id: "read", output: JSON.stringify({ rows: ["a".repeat(11000)] }) },
+      { type: "function_call", name: "propose_action", call_id: "proposal" },
+      { type: "function_call_output", call_id: "proposal", output: confirmation },
+    ],
+  } });
+  expect(create).toHaveBeenCalledTimes(1);
+  const request = create.mock.calls[0][0];
+  expect(request.input[1].output).toContain("omitted");
+  expect(request.input[3].output).toBe(confirmation);
+  expect(request.tool_choice).toBe("none");
 });
 
 test("deep analysis refuses another request once the whole-run input budget is exhausted", async () => {

@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { query, withTransaction } from "@/lib/database/sql";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { FIELDS } from "./fields";
+import { LIMITS } from "./config";
 import { fields, isUuid, key, scope } from "./catalog";
 import { SalesError, type Data } from "./types";
 import { productReviewTargets } from "./products";
@@ -310,20 +311,30 @@ export function analysisModelContext(ctx: Data): Data {
     })),
   });
   const imageReview = ctx.image_review || {};
-  return {
-    restaurant: ctx.restaurant,
+  const targetIds = new Set(targets.map(target => target.item_id));
+  const focusIds = new Set(focusItems.map(item => item.id));
+  const restaurant = { ...ctx.restaurant };
+  const fees = restaurant.delivery_neighborhood_fee_json;
+  if (Array.isArray(fees) && fees.length > 10) {
+    delete restaurant.delivery_neighborhood_fee_json;
+    restaurant.delivery_neighborhood_count = fees.length;
+  }
+  const compact: Data = {
+    restaurant,
     growth_settings: ctx.growth_settings,
     coverage: ctx.coverage,
-    sales: { ...ctx.sales, products: products.slice(0, 30) },
+    // Each product's sales appear once, alongside its catalog data when available.
+    sales: { ...ctx.sales, products: undefined,
+      other_products: products.slice(0, 30).filter(p => !focusIds.has(p.item_id) && !targetIds.has(p.item_id)) },
     catalog: {
       product_review: targets,
       entity_counts: Object.fromEntries(
         Object.keys(entities).map((entity) => [entity, rows(entity).length]),
       ),
       categories: trimRows("categories", 30),
-      focus_items: {
-        total: items.length,
-        rows: focusItems.map((item) => ({
+      other_items: {
+        total: items.length - targetIds.size,
+        rows: focusItems.filter(item => !targetIds.has(item.id)).map((item) => ({
           id: item.id,
           category_id: item.category_id,
           name: item.name,
@@ -334,18 +345,18 @@ export function analysisModelContext(ctx: Data): Data {
           position: item.position,
           sales: sold.get(item.id) || null,
         })),
-        truncated: items.length > focusItems.length,
+        truncated: items.length > new Set([...focusIds, ...targetIds]).size,
       },
       missing_images: items
-        .filter((item) => !item.image_path)
+        .filter((item) => !focusIds.has(item.id) && !targetIds.has(item.id) && !item.image_path)
         .slice(0, 20)
         .map((item) => ({ id: item.id, name: item.name, sales: sold.get(item.id) || null })),
       missing_descriptions: items
-        .filter((item) => !shortText(item.description))
+        .filter((item) => !focusIds.has(item.id) && !targetIds.has(item.id) && !shortText(item.description))
         .slice(0, 20)
         .map((item) => ({ id: item.id, name: item.name, sales: sold.get(item.id) || null })),
       duplicate_names: duplicates,
-      selection_rules: trimRows("item_subcategories", 60, (row) => ({
+      selection_rules: trimRows("item_subcategories", 30, (row) => ({
         id: row.id,
         item_id: row.item_id,
         name: row.name,
@@ -354,7 +365,7 @@ export function analysisModelContext(ctx: Data): Data {
         max_select: row.max_select,
         allow_multiple_units: row.allow_multiple_units,
       })),
-      subitems: trimRows("subitems", 60, (row) => ({
+      subitems: trimRows("subitems", 30, (row) => ({
         id: row.id,
         item_subcategory_id: row.item_subcategory_id,
         name: row.name,
@@ -389,10 +400,43 @@ export function analysisModelContext(ctx: Data): Data {
       missing: imageReview.missing || 0,
       not_reviewed: imageReview.not_reviewed || 0,
       photos: (imageReview.photos || [])
-        .filter((photo: Data) => photo.status === "loaded" || photo.status === "unavailable")
+        .filter((photo: Data) => photo.status === "unavailable")
         .slice(0, 8),
     },
   };
+  // The snapshot is replayed in every request. Drop optional samples before
+  // sacrificing reviewed items, never mutate the underlying sales or catalog.
+  const catalog = compact.catalog;
+  for (const key of ["subitems", "selection_rules", "other_items", "promotions", "coupons", "categories"]) {
+    if (JSON.stringify(compact).length <= LIMITS.analysisSnapshotChars) return compact;
+    const sample = catalog[key];
+    if (sample.rows.length) catalog[key] = { total: sample.total, rows: [], truncated: true };
+  }
+  if (JSON.stringify(compact).length > LIMITS.analysisSnapshotChars) {
+    // Exceptional settings, histories or recipes can each exceed the prompt
+    // budget. Keep all review IDs, flag omissions and require exact reads.
+    return {
+      truncated: true,
+      instructions: shortText(ctx.instructions, 1500),
+      restaurant: { name: shortText(restaurant.name), url_slug: restaurant.url_slug },
+      coverage: ctx.coverage,
+      sales: { ...compact.sales, other_products: undefined },
+      growth_settings: {
+        upsell_automatico: ctx.growth_settings?.upsell_automatico,
+        marketing: { ...ctx.growth_settings?.marketing, settings: undefined },
+      },
+      catalog: {
+        product_review: targets.map(target => ({
+          ...target, name: shortText(target.name), category_name: shortText(target.category_name),
+          description: shortText(target.description, 600), selections: undefined,
+          sales: target.sales && { ...target.sales, name: undefined },
+        })),
+        entity_counts: catalog.entity_counts,
+      },
+      image_review: { ...compact.image_review, photos: undefined },
+    };
+  }
+  return compact;
 }
 
 /** One consistent, tenant-scoped snapshot; no model-driven pagination or row caps. */
