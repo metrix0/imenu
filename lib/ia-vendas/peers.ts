@@ -2,7 +2,7 @@ import OpenAI from "openai";
 import { query } from "@/lib/database/sql";
 import { metrics, window28 } from "./data";
 import { SalesError, type Data } from "./types";
-import { isSellableItem } from "./products";
+import { isSellableItem, presentationItemIds } from "./products";
 export function cosine(a: number[], b: number[]) {
   const aa = Math.sqrt(a.reduce((s, x) => s + x * x, 0)),
     bb = Math.sqrt(b.reduce((s, x) => s + x * x, 0));
@@ -320,4 +320,121 @@ export function potential(sales: Data, input: Data, items?: Data[]) {
     assumptions: String(input.assumptions || "").slice(0, 2000),
     note: "Base do cálculo: pedidos concluídos e vendas observadas dos produtos envolvidos; oportunidades sem dados suficientes não são somadas." + floorNote(Math.round(rawMin), Math.round(Math.max(rawMax, rawMin)), days),
   };
+}
+
+/**
+ * Complete a skipped estimate using the same scenario calculator as the model's
+ * tool, restricted to measurable changes in the frozen analysis snapshot.
+ */
+export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days = 28): Data {
+  const sales = ctx.sales || {};
+  if (Number.isFinite(sales.orders) && sales.orders < 10)
+    return potential(sales, { days });
+  if (!Number.isFinite(sales.orders) || !Number.isFinite(sales.revenue_cents) ||
+      sales.revenue_cents <= 0 || !Number.isFinite(sales.days) || sales.days <= 0)
+    return { available: false, reason: "Os dados de vendas não permitem estimar o potencial." };
+
+  const items: Data[] = ctx.entities?.items?.rows || ctx.items?.rows || [];
+  const categories: Data[] = ctx.entities?.categories?.rows || ctx.categories?.rows || [];
+  const menu = new Map(items.filter(isSellableItem).map(item => [item.id, item]));
+  const sold = new Map<string, Data>((sales.products || []).map((product: Data) => [product.item_id, product]));
+  const categoryNames = new Map(categories.map(category => [category.id, category.name]));
+  const operations = actions.flatMap(action => action.operations || []);
+  const opportunities: Data[] = [];
+  const overlap_group = "vendas";
+  const assumptions: string[] = [];
+
+  // A proposed suggestion must be new, sellable and have observed demand.
+  // For beverages, use only orders that did not already include a beverage.
+  const existingUpsells = new Set((ctx.entities?.upsell?.rows || []).map((row: Data) => row.item_id));
+  const candidates = operations
+    .filter(op => op.entity === "upsell" && ["create", "update"].includes(op.kind))
+    .map(op => menu.get(op.values?.item_id))
+    .filter((item): item is Data => !!item && !existingUpsells.has(item.id))
+    .map(item => {
+      const observedOrders = Number(sold.get(item.id)?.orders);
+      const beverage = /bebida|refrigerante|suco|cerveja|água|agua|coca|guaran[aá]|drink/i
+        .test(String(categoryNames.get(item.category_id) || "") + " " + item.name);
+      const alreadyIncluded = beverage ? Number(sales.beverage_orders) : observedOrders;
+      const eligibleOrders = Number(sales.orders) - alreadyIncluded;
+      return { item, observedOrders, alreadyIncluded, eligibleOrders };
+    })
+    .filter(({ item, observedOrders, alreadyIncluded, eligibleOrders }) =>
+      Number.isInteger(observedOrders) && observedOrders > 0 && observedOrders <= sales.orders &&
+      Number.isInteger(alreadyIncluded) && alreadyIncluded >= observedOrders && eligibleOrders > 0 &&
+      Number.isFinite(Number(item.price_cents)) && Number(item.price_cents) > 0 &&
+      Number.isFinite(sales.ticket_cents) &&
+      Number(item.price_cents) <= Number(sales.ticket_cents))
+    .sort((a, b) => b.observedOrders - a.observedOrders);
+  if (candidates.length) {
+    const { item, eligibleOrders } = candidates[0];
+    opportunities.push({
+      label: `${item.name} no carrinho`, kind: "cart_addon", overlap_group,
+      eligible_orders: eligibleOrders, extra_cents: Number(item.price_cents),
+    });
+    assumptions.push("Adesão de 10%–20% dos pedidos elegíveis à nova sugestão no carrinho.");
+  }
+
+  // Prefer directly improved products to a wider category-wide assumption.
+  // A position promoted towards the top is eligible; a displacement down
+  // caused by moving another product does not independently earn a lift.
+  const movedUp = (op: Data) => Number.isFinite(op.before?.position) &&
+    Number.isFinite(op.values?.position) && op.values.position < op.before.position;
+  const direct = presentationItemIds(ctx, actions.map(action => ({
+    ...action, operations: (action.operations || []).filter((op: Data) =>
+      op.entity === "items" && (movedUp(op) || ["name", "description", "image_path"].some(field =>
+        Object.hasOwn(op.values || {}, field) && op.values[field] !== op.before?.[field])),
+    ),
+  })));
+  const movedCategories = presentationItemIds(ctx, [{
+    operations: operations.filter(op => op.entity === "categories" && movedUp(op)),
+  }]);
+  const observedProducts = (ids: Set<string>) => [...ids]
+    .filter(id => {
+      const cents = Number(sold.get(id)?.gross_cents);
+      return menu.has(id) && Number.isFinite(cents) && cents > 0 && cents <= sales.revenue_cents;
+    })
+    .sort((a, b) => Number(sold.get(b)?.gross_cents) - Number(sold.get(a)?.gross_cents));
+  const directProducts = observedProducts(direct);
+  const itemIds: string[] = [];
+  let gross = 0;
+  for (const id of directProducts.length ? directProducts : observedProducts(movedCategories)) {
+    const cents = Number(sold.get(id)?.gross_cents);
+    // The existing calculator cannot use a gross cohort exceeding observed
+    // net sales; leave such sales out instead of fabricating a revenue base.
+    if (Number.isFinite(cents) && gross + cents <= sales.revenue_cents && itemIds.length < 100) {
+      itemIds.push(id);
+      gross += cents;
+    }
+  }
+  if (itemIds.length) {
+    opportunities.push({
+      label: "Clareza e visibilidade do cardápio", kind: "menu_clarity", item_ids: itemIds, overlap_group,
+    });
+    assumptions.push("Melhora hipotética de 2%–5% nas vendas observadas dos produtos afetados.");
+  }
+
+  const marketing = ctx.growth_settings?.marketing;
+  if (marketing?.plus === true && marketing.whatsapp_connected === true &&
+      Number.isFinite(sales.ticket_cents) && sales.ticket_cents > 0) {
+    for (const kind of ["cart", "reactivation", "habit"] as const) {
+      if (marketing.settings?.[kind]?.enabled === true ||
+          !Number.isInteger(sales.marketing?.[kind]) || sales.marketing[kind] <= 0 ||
+          !operations.some(op => op.entity === "whatsapp_bot_settings" &&
+            ["create", "update"].includes(op.kind) && op.values?.automations?.[kind]?.enabled === true)) continue;
+      opportunities.push({ label: {
+        cart: "Recuperação de carrinhos", reactivation: "Reativação de clientes", habit: "Hábitos de compra",
+      }[kind], kind: `marketing_${kind}`, overlap_group });
+    }
+    if (opportunities.some(op => op.kind.startsWith("marketing_")))
+      assumptions.push("Estimativa de retorno das automações propostas com base no público elegível e no ticket observado.");
+  }
+  if (!opportunities.length)
+    return { available: false, reason: "As melhorias identificadas não têm uma base de vendas suficiente para estimar um ganho responsável." };
+
+  return potential(sales, {
+    days,
+    opportunities,
+    assumptions: assumptions.join(" ") + " Ganhos que podem ocorrer na mesma venda não foram somados; outras melhorias ficam fora da estimativa.",
+  }, items);
 }

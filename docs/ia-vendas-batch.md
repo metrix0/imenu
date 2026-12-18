@@ -2,6 +2,8 @@
 
 Deep analysis uses immediate OpenAI Responses API inference with `IA_VENDAS_ANALYSIS_MODEL` (default `gpt-6.2-sol`). The normal customer chat endpoint continues to reject deep analysis. Reports use the existing restaurant snapshot, verification tools, structured report format and proposal review.
 
+Before final synthesis, if the model has skipped the joint revenue estimate, the server runs the existing projection calculator against measurable, pending proposals from this run and the frozen sales snapshot. The final report includes the projection or an explicit reason why there is insufficient evidence, with no extra model round.
+
 ## Owner requests
 
 `POST /api/ia-vendas` with `command: "request_analysis"` (legacy alias `"start_analysis"`) reserves the run immediately for an authenticated restaurant owner with active iMenu Plus. It returns HTTP 202 and starts synchronous model inference through Next's `after()` callback. The workspace polls the persisted run. A restaurant-scoped run lock serializes requests and returns an existing running or recently completed report. A new owner-requested report is available seven days after the last completed analysis. The previous report stays visible while a new one runs.

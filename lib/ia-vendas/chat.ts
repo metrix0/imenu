@@ -26,7 +26,7 @@ import { previewImage, analysisPhotos } from "./images";
 import { requestedImageStyle } from "./imagePolicy";
 export { requestedImageStyle } from "./imagePolicy";
 import { attachment, download } from "./files";
-import { benchmark, potential } from "./peers";
+import { benchmark, estimateAnalysisFromProposals, potential } from "./peers";
 import { beginRun, recordTokens, finishRun } from "./runs";
 import { LIMITS, MODELS } from "./config";
 import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError, type Data } from "./types";
@@ -872,6 +872,25 @@ export async function runChat(args: {
     const dataOutputs = new Map<string, { callId: string; output: string }>();
 
     while (!reply && round++ < maxRounds && Date.now() < deadline) {
+      if (deep && round === maxRounds && !estimated) {
+        const pending = (await query(
+          "SELECT operations,image_jobs FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND run_id=$2 AND status='pending'",
+          [restaurant, run],
+        )).rows;
+        const days = /\b(?:7|sete)\s+dias\b/i.test(message) && !/\b(?:28|vinte e oito)\s+dias\b/i.test(message) ? 7 : 28;
+        const projection = estimateAnalysisFromProposals(ctx, pending, days);
+        cards.push({ type: "potential", ...projection });
+        estimated = true;
+        await recordTokens(restaurant, run, 0, 0, {
+          round, phase: "projection_fallback", status: "completed", available: projection.available,
+        });
+        input.push({
+          role: "developer",
+          content: "A projeção já foi processada pelo servidor usando as propostas verificadas. " +
+            "A interface apresenta esta faixa e suas hipóteses; não diga que a projeção foi omitida nem repita seus valores. " +
+            "Se estiver indisponível, respeite o motivo informado. Resultado: " + JSON.stringify(projection),
+        });
+      }
       // Ciphertext is not tokenized as prompt text. Reserve prior output tokens
       // for the replayed reasoning while accounting for the rest of the context.
       const estimatedContext = estimateInputTokens(deep ? input.map((item) =>
