@@ -111,6 +111,12 @@ export default function MenuItemRow({
     const restaurantId = useCreationStore((state) => state.restaurantId);
     const compactDuplicate = usePathname() === "/painel/cardapio";
     const desktopInlineEdit = compactDuplicate && !isNew;
+    const desktopInfoClassName = desktopInlineEdit
+        ? `md:max-lg:basis-full ${item.stock_enabled ? "lg:max-xl:min-w-[300px]" : "lg:max-xl:min-w-[220px]"}`
+        : "";
+    const desktopActionClassName = desktopInlineEdit
+        ? "contents lg:max-xl:flex lg:max-xl:w-[352px] lg:max-xl:shrink-0 lg:max-xl:items-center lg:max-xl:justify-start lg:max-xl:gap-2"
+        : "contents";
 
     const [isEditing, setIsEditing] = useState(isNew);
     const [isLoading, setIsLoading] = useState(false);
@@ -344,15 +350,86 @@ export default function MenuItemRow({
         }
     };
 
-    const renderStockQuantity = () => {
+    const renderStockInput = (className: string) => (
+        <input
+            aria-label={`Estoque de ${name}`}
+            type="number"
+            min={0}
+            step={1}
+            inputMode="numeric"
+            value={stockInput}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setStockInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className={`bg-transparent p-0 text-right outline-none ring-0 focus:outline-none focus:ring-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${className}`}
+            disabled={isLoading}
+        />
+    );
+
+    const renderStockQuantity = (mobile = false) => {
         if (!item.stock_enabled || isNew) return null;
 
+        const quantity = Number(stockInput || 0).toLocaleString("pt-BR");
+
+        if (mobile) {
+            const StockLabel = isEditing ? "label" : "span";
+            return (
+                <StockLabel className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary tabular-nums">
+                    <span className="relative inline-grid min-w-[1ch]">
+                        <span className={isEditing ? "invisible" : undefined}>{quantity}</span>
+                        {isEditing && renderStockInput("panel-menu-stock-input absolute inset-0 h-full w-full")}
+                    </span>
+                    <span>un.</span>
+                </StockLabel>
+            );
+        }
+
         return (
-            <span className="panel-menu-stock-value shrink-0 whitespace-nowrap text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary tabular-nums">
-                {Number(stockInput || 0).toLocaleString("pt-BR")} un.
-            </span>
+            <div className="hidden w-20 shrink-0 items-center justify-end md:flex">
+                {isEditing ? (
+                    <div className={`${editFieldClassName} w-full gap-1 tabular-nums`}>
+                        {renderStockInput("min-w-0 flex-1")}
+                        <span className="shrink-0">un.</span>
+                    </div>
+                ) : (
+                    <span className="panel-menu-stock-value w-full whitespace-nowrap px-2 text-right text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary tabular-nums">
+                        {quantity} un.
+                    </span>
+                )}
+            </div>
         );
     };
+
+    const renderMobilePriceAndStock = () => (
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 md:hidden">
+            <span className="relative inline-flex shrink-0 whitespace-nowrap font-medium text-gray-900 panel-text-primary tabular-nums">
+                <span className={isEditing ? "invisible" : undefined}>
+                    {(priceCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                </span>
+                {isEditing && (
+                    <span className="absolute inset-0 flex items-center">
+                        <span>R$&nbsp;</span>
+                        <input
+                            aria-label="Preço do item"
+                            value={priceInput}
+                            inputMode="decimal"
+                            onFocus={(e) => e.currentTarget.select()}
+                            onChange={(e) => {
+                                const nextValue = sanitizePriceInput(e.target.value);
+                                setPriceInput(nextValue);
+                                setPriceCents(priceInputToCents(nextValue));
+                            }}
+                            onKeyDown={handleKeyDown}
+                            className="min-w-0 flex-1 bg-transparent p-0 outline-none ring-0 focus:outline-none focus:ring-0"
+                            disabled={isLoading}
+                        />
+                    </span>
+                )}
+            </span>
+            {renderStockQuantity(true)}
+            <AvailabilityScheduleLabel schedule={item.availability_schedule} iconOnly className="inline-flex shrink-0" />
+        </div>
+    );
 
     const renderDragHandle = () =>
         dragHandle ? (
@@ -421,7 +498,7 @@ export default function MenuItemRow({
                         title="Editar item"
                      leftIcon={<PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />}>
 
-                        <span className="hidden sm:inline">Editar</span>
+                        <span className={`hidden sm:inline ${desktopInlineEdit ? "md:max-xl:hidden" : ""}`}>Editar</span>
                     </Button>
 
                     <Button
@@ -434,7 +511,7 @@ export default function MenuItemRow({
                         title="Gerenciar complementos e opções"
                      leftIcon={<PanelIcon icon={iconVariants(LucideLayers, faLayerGroup)} />}>
 
-                        <span className="hidden sm:inline">
+                        <span className={`hidden sm:inline ${desktopInlineEdit ? "md:max-xl:hidden" : ""}`}>
                             Complementos
                         </span>
                     </Button>
@@ -497,24 +574,6 @@ export default function MenuItemRow({
              leftIcon={<PanelIcon icon={iconVariants(LucideCheck, icons.faCheck)} />}>
                 {isLoading ? "..." : "Salvar"}
             </Button>
-            {item.stock_enabled && !isNew && (
-                <div className={`${editFieldClassName} w-24 gap-1 ${className}`}>
-                    <input
-                        aria-label={`Estoque de ${name}`}
-                        type="number"
-                        min={0}
-                        step={1}
-                        inputMode="numeric"
-                        value={stockInput}
-                        onFocus={(e) => e.currentTarget.select()}
-                        onChange={(e) => setStockInput(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                        className="min-w-0 flex-1 bg-transparent p-0 text-left outline-none ring-0 focus:outline-none focus:ring-0"
-                        disabled={isLoading}
-                    />
-                    <span className="shrink-0">un.</span>
-                </div>
-            )}
         </>
     );
 
@@ -543,7 +602,7 @@ export default function MenuItemRow({
         return (
             <>
                 <div
-                    className={`panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard hover:bg-gray-50 transition-all cursor-pointer ${
+                    className={`panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard hover:bg-gray-50 transition-all cursor-pointer ${desktopInlineEdit ? "md:max-lg:flex-wrap" : ""} ${
                         (!isAvailable || categoryPaused) ? "opacity-60 bg-gray-50 panel-bg-canvas" : ""
                     }`}
                     onClick={() => {
@@ -551,7 +610,7 @@ export default function MenuItemRow({
                         onEditingChange?.(true);
                     }}
                 >
-                    <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden max-md:max-w-full 2xl:gap-4">
+                    <div className={`flex min-w-0 flex-1 items-center gap-3 overflow-hidden max-md:max-w-full 2xl:gap-4 ${desktopInfoClassName}`}>
                         {renderDragHandle()}
 
                         {renderImageArea()}
@@ -578,26 +637,23 @@ export default function MenuItemRow({
                                     Sem descrição...
                                 </span>
                             )}
-                            <div className="mt-1 flex min-w-0 items-center gap-2 md:hidden">
-                                <span className="shrink-0 whitespace-nowrap font-medium text-gray-900 panel-text-primary tabular-nums">
-                                    {(priceCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-                                </span>
-                                <AvailabilityScheduleLabel schedule={item.availability_schedule} iconOnly className="inline-flex shrink-0" />
-                            </div>
+                            {renderMobilePriceAndStock()}
                         </div>
                         {renderStockQuantity()}
                     </div>
 
-                    <div className={`flex items-center gap-4 2xl:gap-6 pl-4 2xl:text-lg ${compactDuplicate ? "max-[375px]:!gap-1.5" : ""}`}>
+                    <div className={`flex items-center gap-4 2xl:gap-6 pl-4 2xl:text-lg ${compactDuplicate ? "max-[375px]:!gap-1.5" : ""} ${desktopInlineEdit ? "md:max-lg:ml-auto md:max-lg:max-w-full lg:max-xl:min-w-0 lg:max-xl:!flex-nowrap" : ""}`}>
                         <AvailabilityScheduleLabel schedule={item.availability_schedule} className="hidden md:inline-flex" />
-                        <span className="hidden font-medium text-gray-900 panel-text-primary whitespace-nowrap md:inline">
-                            {(priceCents / 100).toLocaleString("pt-BR", {
-                                style: "currency",
-                                currency: "BRL",
-                            })}
-                        </span>
+                        <div className={desktopActionClassName}>
+                            <span className="hidden shrink-0 font-medium text-gray-900 panel-text-primary whitespace-nowrap md:inline">
+                                {(priceCents / 100).toLocaleString("pt-BR", {
+                                    style: "currency",
+                                    currency: "BRL",
+                                })}
+                            </span>
 
-                        {renderViewActions()}
+                            {renderViewActions()}
+                        </div>
                     </div>
                 </div>
 
@@ -641,7 +697,7 @@ export default function MenuItemRow({
             }`}
             onClick={(e) => e.stopPropagation()}
         >
-            <div className={`flex min-w-0 flex-1 items-center gap-3 overflow-hidden 2xl:gap-4 ${desktopInlineEdit ? "md:max-lg:basis-full lg:max-xl:min-w-[220px]" : ""}`}>
+            <div className={`flex min-w-0 flex-1 items-center gap-3 overflow-hidden 2xl:gap-4 ${desktopInfoClassName}`}>
                 {renderDragHandle()}
 
                 {renderImageArea()}
@@ -680,23 +736,10 @@ export default function MenuItemRow({
                         />
                     </div>
 
-                    <div className="mt-1 flex items-center gap-1 font-medium text-gray-900 panel-text-primary tabular-nums md:hidden">
-                        <span>R$</span>
-                        <input
-                            value={priceInput}
-                            inputMode="decimal"
-                            onFocus={(e) => e.currentTarget.select()}
-                            onChange={(e) => {
-                                const nextValue = sanitizePriceInput(e.target.value);
-                                setPriceInput(nextValue);
-                                setPriceCents(priceInputToCents(nextValue));
-                            }}
-                            onKeyDown={handleKeyDown}
-                            className="w-16 bg-transparent p-0 outline-none ring-0 focus:outline-none focus:ring-0"
-                            disabled={isLoading}
-                        />
-                    </div>
+                    {renderMobilePriceAndStock()}
                 </div>
+
+                {renderStockQuantity()}
             </div>
 
             <div className={`flex shrink-0 items-center gap-3 pl-4 2xl:text-lg ${desktopInlineEdit ? "md:max-lg:ml-auto lg:relative lg:shrink lg:gap-4 lg:max-xl:min-w-0 lg:max-xl:!flex-nowrap 2xl:gap-6" : "2xl:gap-4"}`}>
@@ -737,10 +780,13 @@ export default function MenuItemRow({
                 {desktopInlineEdit && (
                     <>
                         <AvailabilityScheduleLabel schedule={item.availability_schedule} className="hidden lg:max-xl:inline-flex" />
-                        <div className="hidden shrink-0 md:block xl:hidden">{renderDesktopPriceField()}</div>
+                        <div className={desktopActionClassName}>
+                            <div className="hidden shrink-0 md:block xl:hidden">{renderDesktopPriceField()}</div>
+                            {renderEditActions("shrink-0 xl:hidden")}
+                        </div>
                     </>
                 )}
-                {renderEditActions(desktopInlineEdit ? "shrink-0 xl:hidden" : "")}
+                {!desktopInlineEdit && renderEditActions()}
             </div>
         </div>
     );

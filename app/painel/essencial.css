@@ -559,6 +559,10 @@ html:has(.panel-mobile-content[data-panel-path="/painel"]) { scrollbar-gutter: s
         font-size: 12px !important;
         line-height: 16px !important;
     }
+    .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input.panel-menu-stock-input {
+        font-size: 12px !important;
+        line-height: 16px !important;
+    }
     .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input[placeholder="Nome do item"],
     .panel-essencial :is([data-panel-path="/painel/cardapio"], [data-creation-path="/restaurante/criar/cardapio"]) .panel-menu-editor input[placeholder="Adicionar uma descrição..."] {
         min-width: 0 !important;
