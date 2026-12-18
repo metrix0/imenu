@@ -16,7 +16,7 @@ import { BatchPending, batchResponse, readBatch, saveToolResult, actionId, type 
 import { randomUUID } from "crypto";
 import { query, withTransaction } from "@/lib/database/sql";
 import { makeReport, productReportFormat, REPORT_INSTRUCTIONS } from "./report";
-import { validateProductEstimate } from "./products";
+import { cartAddOnCandidates, validateProductEstimate } from "./products";
 import { FIELDS } from "./fields";
 import { actionValuesSchema, key, isUuid } from "./catalog";
 import { analysisModelContext, context, readData, metrics, measure, VISIBLE_PROPOSAL_RUN } from "./data";
@@ -26,7 +26,7 @@ import { previewImage, analysisPhotos } from "./images";
 import { requestedImageStyle } from "./imagePolicy";
 export { requestedImageStyle } from "./imagePolicy";
 import { attachment, download } from "./files";
-import { benchmark, estimateAnalysisFromProposals, potential } from "./peers";
+import { benchmark, estimateAnalysisFromProposals, estimateAnalysisFromRecommendations, potential } from "./peers";
 import { beginRun, recordTokens, finishRun } from "./runs";
 import { LIMITS, MODELS } from "./config";
 import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError, type Data } from "./types";
@@ -135,6 +135,7 @@ const tools = [
               ],
             },
             eligible_orders: num,
+            item_id: text,
             item_ids: { type: "array", items: text, maxItems: 100 },
             eligible_revenue_cents: num,
             extra_cents: num,
@@ -163,6 +164,10 @@ const analysisDecisions = {
   type: "allowed_tools" as const,
   mode: "required" as const,
   tools: ["propose_action", "estimate_revenue", "finish_verification"].map(name => ({ type: "function", name })),
+};
+const analysisProposalDecisions = {
+  ...analysisDecisions,
+  tools: analysisDecisions.tools.filter(tool => tool.name !== "estimate_revenue"),
 };
 
 const assistantTools = [
@@ -961,8 +966,9 @@ export async function runChat(args: {
           input: [...input],
           tools: isChatConversation && finalRound ? [] : chatTools,
           tool_choice:
-            finalRound ? "none" : deep && round === maxRounds - 1 ? analysisDecisions :
-              (deep || (retryingMissingProposal && !correctingProposalReply)) ? "required" : "auto",
+            finalRound ? "none" : deep && round === maxRounds - 1
+              ? cards.some(card => card.type === "action") ? analysisDecisions : analysisProposalDecisions
+              : (deep || (retryingMissingProposal && !correctingProposalReply)) ? "required" : "auto",
           parallel_tool_calls: true,
           max_output_tokens: deep
             ? finalRound
@@ -1037,7 +1043,15 @@ export async function runChat(args: {
           ).rows;
           report = makeReport(ctx, cards, actions, run, result);
           if (!report.potential_estimate.available) {
-            const projection = estimateAnalysisFromProposals(ctx, [], projectionDays, report.product_reviews || []);
+            const requested = input.filter(item => item.type === "function_call" && item.name === "estimate_revenue").reverse();
+            let projection: Data | null = null;
+            for (const call of requested) {
+              let request: Data;
+              try { request = JSON.parse(call.arguments); } catch { continue; }
+              projection = estimateAnalysisFromRecommendations(ctx, report, request, projectionDays);
+              if (projection) break;
+            }
+            projection ??= estimateAnalysisFromProposals(ctx, [], projectionDays, report.product_reviews || []);
             const card = { type: "potential", ...projection };
             const index = cards.findIndex(entry => entry.type === "potential");
             if (index === -1) cards.push(card);
@@ -1219,14 +1233,34 @@ export async function runChat(args: {
               case "estimate_revenue": {
                 if (estimated)
                   throw new SalesError("Uma projeção conjunta por análise.");
-                if (deep && ctx.product_review?.targets?.length && Array.isArray(p.opportunities)) {
-                  const hasProducts = p.opportunities.some((o: Data) => ["menu_clarity", "proven_combo_visibility"].includes(o.kind));
-                  if (hasProducts) {
+                if (deep && Array.isArray(p.opportunities)) {
+                  const hasProducts = ctx.product_review?.targets?.length &&
+                    p.opportunities.some((o: Data) => ["menu_clarity", "proven_combo_visibility"].includes(o.kind));
+                  const hasCart = ctx.sales.cart_cohorts && p.opportunities.some((o: Data) => o.kind === "cart_addon");
+                  if (hasProducts || hasCart) {
                     const pending = (await query(
                       "SELECT operations,image_jobs FROM public.ia_vendas_actions a WHERE a.restaurant_id=$1 AND a.status='pending' AND (a.run_id=$2 OR NOT EXISTS(SELECT 1 FROM public.ia_vendas_runs r WHERE r.restaurant_id=$1 AND r.id=a.run_id AND (r.result->>'detached_at' IS NOT NULL OR (r.kind='analysis' AND (r.status<>'completed' OR r.result->'report'->>'status' IS DISTINCT FROM 'complete')))))",
                       [restaurant, run],
                     )).rows;
-                    validateProductEstimate(ctx, p, pending);
+                    if (hasProducts) validateProductEstimate(ctx, p, pending);
+                    if (hasCart) {
+                      const candidates = cartAddOnCandidates(ctx);
+                      const proposed = new Set(pending.flatMap(action => action.operations || [])
+                        .filter(op => op.entity === "upsell" && ["create", "update"].includes(op.kind))
+                        .map(op => op.values?.item_id));
+                      for (const opportunity of p.opportunities.filter((o: Data) => o.kind === "cart_addon")) {
+                        const candidate = candidates.find(item => item.item_id === opportunity.item_id && proposed.has(item.item_id));
+                        if (!candidate) throw new SalesError("Use o item_id de um adicional novo, com proposta e público elegível observado.");
+                        opportunity.eligible_orders = candidate.eligible_orders;
+                        opportunity.extra_cents = candidate.extra_cents;
+                        opportunity.overlap_group = "cart";
+                      }
+                      const cartItems = new Set(p.opportunities.filter((o: Data) => o.kind === "cart_addon").map((o: Data) => o.item_id));
+                      if (p.opportunities.some((o: Data) =>
+                        ["menu_clarity", "proven_combo_visibility"].includes(o.kind) &&
+                        o.item_ids?.some((id: string) => cartItems.has(id))))
+                        throw new SalesError("Não conte o mesmo adicional no ganho do carrinho e da apresentação.");
+                    }
                   }
                 }
                 if (deep) p.days = projectionDays;

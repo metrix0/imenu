@@ -10,6 +10,43 @@ export function isSellableItem(item: Data) {
     (!item.stock_enabled || Number(item.stock_quantity) > 0);
 }
 
+// Keep order classification and suggestion selection on the same vocabulary.
+export const BEVERAGE_PATTERN = "bebida|refrigerante|suco|cerveja|água|agua|coca|guaran[aá]|drink|chopp|chope|caipirinha|coquetel|heineken|brahma|energ[eé]tico";
+export const SIDE_PATTERN = "fritas|batata|por[cç][aã]o|por[cç][oõ]es|petisco|acompanhamento|entrada";
+export const COMBO_PATTERN = "combo|combinado|kit |barca|promo.*chopp";
+
+export function cartAddOnCandidates(ctx: Data): Data[] {
+  const sales = ctx.sales || {};
+  const items: Data[] = ctx.entities?.items?.rows || ctx.items?.rows || [];
+  const categories = new Map<string, string>((ctx.entities?.categories?.rows || ctx.categories?.rows || [])
+    .map((category: Data) => [category.id, category.name]));
+  const sold = new Map<string, Data>((sales.products || []).map((product: Data) => [product.item_id, product]));
+  const existing = new Set((ctx.entities?.upsell?.rows || []).map((row: Data) => row.item_id));
+  const candidates: Data[] = [];
+  for (const item of items) {
+    if (!isSellableItem(item) || existing.has(item.id)) continue;
+    const categoryAndName = `${categories.get(item.category_id) || ""} ${item.name}`;
+    const beverage = new RegExp(BEVERAGE_PATTERN, "i").test(categoryAndName);
+    const side = new RegExp(SIDE_PATTERN, "i").test(categoryAndName);
+    if (beverage === side || new RegExp(COMBO_PATTERN, "i").test(categoryAndName)) continue;
+    const observedOrders = Number(sold.get(item.id)?.orders);
+    const price = Number(item.price_cents);
+    const cohort = beverage ? "beverage" : "side";
+    const eligibleOrders = Number(sales.cart_cohorts?.[cohort] ??
+      (beverage ? Number(sales.orders) - Number(sales.beverage_orders) : NaN));
+    if (!Number.isInteger(observedOrders) || observedOrders <= 0 ||
+        !Number.isInteger(eligibleOrders) || eligibleOrders <= 0 ||
+        eligibleOrders + observedOrders > sales.orders ||
+        !Number.isFinite(price) || price <= 0 || !Number.isFinite(sales.ticket_cents) || price > sales.ticket_cents) continue;
+    candidates.push({
+      item_id: item.id, name: item.name, cohort, observed_orders: observedOrders,
+      eligible_orders: eligibleOrders, extra_cents: price,
+    });
+  }
+  return candidates.sort((a, b) => b.eligible_orders * b.extra_cents - a.eligible_orders * a.extra_cents ||
+    b.observed_orders - a.observed_orders);
+}
+
 // The same frozen targets feed the prompt, report coverage and Batch checkpoints.
 export function productReviewTargets(ctx: Data): Data[] {
   const items: Data[] = ctx.entities?.items?.rows || ctx.items?.rows || [];
@@ -68,11 +105,11 @@ export function presentationItemIds(ctx: Data, actions: Data[]): Set<string> {
   for (const action of actions) {
     for (const op of action.operations || []) {
       if (op.kind !== "update") continue;
-      if (op.entity === "items" && ["name", "description", "position", "image_path"].some((k) =>
-        Object.hasOwn(op.values || {}, k) && op.values[k] !== op.before?.[k],
-      )) affected.add(op.id);
-      if (op.entity === "categories" && Object.hasOwn(op.values || {}, "position") &&
-          op.values.position !== op.before?.position)
+      const movedUp = Number.isFinite(op.before?.position) && Number.isFinite(op.values?.position) &&
+        op.values.position < op.before.position;
+      const changed = (field: string) => Object.hasOwn(op.values || {}, field) && op.values[field] !== op.before?.[field];
+      if (op.entity === "items" && (movedUp || ["name", "description", "image_path"].some(changed))) affected.add(op.id);
+      if (op.entity === "categories" && (movedUp || changed("name")))
         items.filter((i) => i.category_id === op.id).forEach((i) => affected.add(i.id));
     }
     for (const job of action.image_jobs || [])

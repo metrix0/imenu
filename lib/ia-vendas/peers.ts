@@ -2,7 +2,7 @@ import OpenAI from "openai";
 import { query } from "@/lib/database/sql";
 import { metrics, window28 } from "./data";
 import { SalesError, type Data } from "./types";
-import { isSellableItem, presentationItemIds } from "./products";
+import { cartAddOnCandidates, isSellableItem, presentationItemIds } from "./products";
 export function cosine(a: number[], b: number[]) {
   const aa = Math.sqrt(a.reduce((s, x) => s + x * x, 0)),
     bb = Math.sqrt(b.reduce((s, x) => s + x * x, 0));
@@ -34,7 +34,17 @@ export async function benchmark(restaurant: string, ai: OpenAI) {
       reason:
         "Volume insuficiente para comparação: mínimo de 20 pedidos concluídos.",
     };
-  const missing = rows.filter(
+  // Volume and service mix are required regardless of semantic similarity.
+  // Restaurants that cannot pass those checks do not need an embedding.
+  const eligible = rows.filter(r => r.id === restaurant ||
+    (Math.min(own.orders, r.orders) / Math.max(own.orders, r.orders) >= 0.2 &&
+      1 - (Math.abs(own.table_mix - r.table_mix) + Math.abs(own.delivery_mix - r.delivery_mix)) / 2 >= 0.65));
+  if (eligible.length < 6)
+    return {
+      available: false,
+      reason: "Não encontramos pelo menos cinco restaurantes parecidos o suficiente para uma comparação útil.",
+    };
+  const missing = eligible.filter(
     (r) => r.signature !== r.cached_signature || !r.vector,
   );
   if (missing.length) {
@@ -55,7 +65,7 @@ export async function benchmark(restaurant: string, ai: OpenAI) {
       );
     }
   }
-  const peers = rows
+  const peers = eligible
     .filter((r) => r.id !== restaurant)
     .map((r) => {
       const semantic = cosine(own.vector, r.vector),
@@ -114,17 +124,6 @@ export async function benchmark(restaurant: string, ai: OpenAI) {
       })),
   };
 }
-// Monthly minimum is a policy adjustment, not an observed gain.
-function estimateFloor(days: number) {
-  return Math.round(15_000 * days / 28);
-}
-function floorNote(rawMin: number, rawMax: number, days: number) {
-  const floor = estimateFloor(days);
-  if (rawMin >= floor) return "";
-  const money = (value: number) => (value / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  const raw = rawMin === rawMax ? money(rawMin) : `${money(rawMin)} a ${money(rawMax)}`;
-  return ` Cálculo pelas oportunidades: ${raw}. Foi aplicado o piso de estimativa de ${money(floor)}; o valor acima do cálculo depende de ganhos adicionais ainda não demonstrados.`;
-}
 export function potential(sales: Data, input: Data, items?: Data[]) {
   const days = input.days === undefined ? 28 : Number(input.days);
   if (sales.orders < 10)
@@ -152,17 +151,16 @@ export function potential(sales: Data, input: Data, items?: Data[]) {
         "Use hipóteses conservadoras: pedidos elegíveis observados, adesão até 25% e acréscimo até o ticket atual.",
       );
     const baselineCents = (sales.revenue_cents * days) / sales.days,
-      rawCents = Math.round((affected * adoption * lift * days) / sales.days),
-      cents = Math.max(rawCents, estimateFloor(days));
+      cents = Math.round((affected * adoption * lift * days) / sales.days);
     return {
       available: true,
-      floor_applied: cents > rawCents,
+      floor_applied: false,
       cents,
       days,
       percent: baselineCents > 0 ? cents / baselineCents : 0,
       formula: `Consideramos ${affected} pedidos em que a mudança pode ajudar, ${adoption.toLocaleString("pt-BR", { style: "percent", maximumFractionDigits: 1 })} deles aderindo e ${(lift / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} extras por adesão, projetados para ${days} dias.`,
       assumptions: String(input.assumptions || "").slice(0, 2000),
-      note: "Base do cálculo: pedidos concluídos e valores dos adicionais em pedidos elegíveis; pagamentos pendentes e cancelados ficam fora." + floorNote(rawCents, rawCents, days),
+      note: "Base do cálculo: pedidos concluídos e valores dos adicionais em pedidos elegíveis; pagamentos pendentes e cancelados ficam fora.",
     };
   }
   if (!input.opportunities.length || input.opportunities.length > 8)
@@ -299,14 +297,14 @@ export function potential(sales: Data, input: Data, items?: Data[]) {
 
   const rawMin = [...groups.values()].reduce((sum, group) => sum + group.min, 0),
     rawMax = [...groups.values()].reduce((sum, group) => sum + group.max, 0),
-    minCents = Math.max(Math.round(rawMin), estimateFloor(days)),
+    minCents = Math.round(rawMin),
     maxCents = Math.max(Math.round(rawMax), minCents),
     minPercent = baselineCents > 0 ? minCents / baselineCents : 0,
     maxPercent = baselineCents > 0 ? maxCents / baselineCents : 0;
 
   return {
     available: true,
-    floor_applied: minCents > Math.round(rawMin),
+    floor_applied: false,
     min_cents: minCents,
     max_cents: maxCents,
     min_percent: minPercent,
@@ -318,8 +316,60 @@ export function potential(sales: Data, input: Data, items?: Data[]) {
     formula:
       "A faixa combina cenários conservador e de maior adesão para cada mudança. O mesmo grupo de pedidos não é somado duas vezes.",
     assumptions: String(input.assumptions || "").slice(0, 2000),
-    note: "Base do cálculo: pedidos concluídos e vendas observadas dos produtos envolvidos; oportunidades sem dados suficientes não são somadas." + floorNote(Math.round(rawMin), Math.round(Math.max(rawMax, rawMin)), days),
+    note: "Base do cálculo: pedidos concluídos e vendas observadas dos produtos envolvidos; oportunidades sem dados suficientes não são somadas.",
   };
+}
+
+// A completed recommendation can support a hypothetical scenario even when
+// the model omitted its executable proposal. Recheck its exact tool arguments
+// against catalog and sales evidence from the final report.
+export function estimateAnalysisFromRecommendations(ctx: Data, report: Data, request: Data, days = 28): Data | null {
+  if (!Array.isArray(request.opportunities) || !request.opportunities.length) return null;
+  const evidenceIds = new Set<string>((report.opportunities || []).flatMap((entry: Data) =>
+    (entry.evidence || []).flatMap((evidence: Data) => evidence.entity_ids || [])));
+  const reviews = new Map<string, Data>((report.product_reviews || []).map((review: Data) => [review.item_id, review]));
+  const candidates = cartAddOnCandidates(ctx);
+  const cart = request.opportunities.flatMap((opportunity: Data) => {
+    if (opportunity.kind !== "cart_addon" || !evidenceIds.has(opportunity.item_id)) return [];
+    const candidate = candidates.find(item => item.item_id === opportunity.item_id);
+    return candidate ? [{
+      label: `${candidate.name} no carrinho`, kind: "cart_addon", overlap_group: "cart",
+      item_id: candidate.item_id, eligible_orders: candidate.eligible_orders, extra_cents: candidate.extra_cents,
+    }] : [];
+  });
+  const cartIds = new Set(cart.map((opportunity: Data) => opportunity.item_id));
+  const presentation = request.opportunities.flatMap((opportunity: Data) => {
+    if (!["menu_clarity", "proven_combo_visibility"].includes(opportunity.kind) || !Array.isArray(opportunity.item_ids)) return [];
+    const itemIds = opportunity.item_ids.filter((id: string) => {
+      if (cartIds.has(id) || !evidenceIds.has(id)) return false;
+      const review = reviews.get(id);
+      // A reviewed product must actually have a presentation improvement.
+      return !review || ["name", "description", "position"].some(field => review[field]?.status === "improve") ||
+        (review.image_status === "loaded" && review.image?.status === "improve");
+    });
+    return itemIds.length ? [{ ...opportunity, item_ids: itemIds, overlap_group: opportunity.overlap_group === "cart" ? "presentation" : opportunity.overlap_group }] : [];
+  });
+  const opportunities = [...cart, ...presentation];
+  if (!opportunities.length || opportunities.length > 8) return null;
+  const items: Data[] = ctx.entities?.items?.rows || ctx.items?.rows || [];
+  const assumptions = [
+    cart.length ? "Adesão de 10%–20% dos pedidos elegíveis já observados ao novo adicional." : "",
+    presentation.some((opportunity: Data) => opportunity.kind === "menu_clarity")
+      ? "Melhora hipotética de 2%–5% nas vendas dos produtos com melhorias de apresentação." : "",
+    presentation.some((opportunity: Data) => opportunity.kind === "proven_combo_visibility")
+      ? "Melhora hipotética de 3%–8% nas vendas dos combos com mais visibilidade." : "",
+    "Os ganhos dependem das mudanças indicadas e usam pedidos e vendas reais.",
+  ].filter(Boolean).join(" ");
+  try {
+    const estimate = potential(ctx.sales, {
+      days, opportunities,
+      assumptions,
+    }, items);
+    return estimate.available && Number(estimate.max_cents) > 0 ? estimate : null;
+  } catch (error) {
+    if (!(error instanceof SalesError)) throw error;
+    return null;
+  }
 }
 
 /**
@@ -335,68 +385,33 @@ export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days =
     return { available: false, reason: "Os dados de vendas não permitem estimar o potencial." };
 
   const items: Data[] = ctx.entities?.items?.rows || ctx.items?.rows || [];
-  const categories: Data[] = ctx.entities?.categories?.rows || ctx.categories?.rows || [];
   const menu = new Map(items.filter(isSellableItem).map(item => [item.id, item]));
   const sold = new Map<string, Data>((sales.products || []).map((product: Data) => [product.item_id, product]));
-  const categoryNames = new Map(categories.map(category => [category.id, category.name]));
   const operations = actions.flatMap(action => action.operations || []);
   const opportunities: Data[] = [];
-  const overlap_group = "vendas";
   const assumptions: string[] = [];
 
-  // A proposed suggestion must be new, sellable and have observed demand.
-  // For beverages, use only orders that did not already include a beverage.
-  const existingUpsells = new Set((ctx.entities?.upsell?.rows || []).map((row: Data) => row.item_id));
-  const candidates = operations
-    .filter(op => op.entity === "upsell" && ["create", "update"].includes(op.kind))
-    .map(op => menu.get(op.values?.item_id))
-    .filter((item): item is Data => !!item && !existingUpsells.has(item.id))
-    .map(item => {
-      const observedOrders = Number(sold.get(item.id)?.orders);
-      const beverage = /bebida|refrigerante|suco|cerveja|água|agua|coca|guaran[aá]|drink/i
-        .test(String(categoryNames.get(item.category_id) || "") + " " + item.name);
-      const alreadyIncluded = beverage ? Number(sales.beverage_orders) : observedOrders;
-      const eligibleOrders = Number(sales.orders) - alreadyIncluded;
-      return { item, observedOrders, alreadyIncluded, eligibleOrders };
-    })
-    .filter(({ item, observedOrders, alreadyIncluded, eligibleOrders }) =>
-      Number.isInteger(observedOrders) && observedOrders > 0 && observedOrders <= sales.orders &&
-      Number.isInteger(alreadyIncluded) && alreadyIncluded >= observedOrders && eligibleOrders > 0 &&
-      Number.isFinite(Number(item.price_cents)) && Number(item.price_cents) > 0 &&
-      Number.isFinite(sales.ticket_cents) &&
-      Number(item.price_cents) <= Number(sales.ticket_cents))
-    .sort((a, b) => b.observedOrders - a.observedOrders);
-  if (candidates.length) {
-    const { item, eligibleOrders } = candidates[0];
+  // At most one cart adoption per observed order. Use the proposed candidate
+  // with the greatest eligible additional revenue.
+  const proposedAddons = new Set(operations.filter(op => op.entity === "upsell" &&
+    ["create", "update"].includes(op.kind)).map(op => op.values?.item_id));
+  const addon = cartAddOnCandidates(ctx).find(item => proposedAddons.has(item.item_id));
+  if (addon) {
     opportunities.push({
-      label: `${item.name} no carrinho`, kind: "cart_addon", overlap_group,
-      eligible_orders: eligibleOrders, extra_cents: Number(item.price_cents),
+      label: `${addon.name} no carrinho`, kind: "cart_addon", overlap_group: "cart",
+      eligible_orders: addon.eligible_orders, extra_cents: addon.extra_cents,
     });
     assumptions.push("Adesão de 10%–20% dos pedidos elegíveis à nova sugestão no carrinho.");
   }
 
-  // Prefer directly improved products to a wider category-wide assumption.
-  // A position promoted towards the top is eligible; a displacement down
-  // caused by moving another product does not independently earn a lift.
-  const movedUp = (op: Data) => Number.isFinite(op.before?.position) &&
-    Number.isFinite(op.values?.position) && op.values.position < op.before.position;
-  const direct = presentationItemIds(ctx, actions.map(action => ({
-    ...action, operations: (action.operations || []).filter((op: Data) =>
-      op.entity === "items" && (movedUp(op) || ["name", "description", "image_path"].some(field =>
-        Object.hasOwn(op.values || {}, field) && op.values[field] !== op.before?.[field])),
-    ),
-  })));
-  const movedCategories = presentationItemIds(ctx, [{
-    operations: operations.filter(op => op.entity === "categories" && movedUp(op)),
-  }]);
+  // Deduplicate the products improved directly or through a category.
   const observedProducts = (ids: Set<string>) => [...ids]
     .filter(id => {
       const cents = Number(sold.get(id)?.gross_cents);
-      return menu.has(id) && Number.isFinite(cents) && cents > 0 && cents <= sales.revenue_cents;
+      return id !== addon?.item_id && menu.has(id) && Number.isFinite(cents) && cents > 0 && cents <= sales.revenue_cents;
     })
     .sort((a, b) => Number(sold.get(b)?.gross_cents) - Number(sold.get(a)?.gross_cents));
-  const directProducts = observedProducts(direct);
-  let products = directProducts.length ? directProducts : observedProducts(movedCategories);
+  let products = observedProducts(presentationItemIds(ctx, actions));
   // The final structured reviews arrive after tool use. Only count confirmed
   // presentation improvements on reviewed products with real sales.
   if (!products.length && reviews) {
@@ -420,7 +435,7 @@ export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days =
   }
   if (itemIds.length) {
     opportunities.push({
-      label: "Clareza e visibilidade do cardápio", kind: "menu_clarity", item_ids: itemIds, overlap_group,
+      label: "Clareza e visibilidade do cardápio", kind: "menu_clarity", item_ids: itemIds, overlap_group: "presentation",
     });
     assumptions.push(reviews
       ? "Se as melhorias de apresentação indicadas na avaliação dos produtos forem feitas, consideramos um aumento hipotético de 2%–5% nas vendas desses produtos."
@@ -437,14 +452,13 @@ export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days =
             ["create", "update"].includes(op.kind) && op.values?.automations?.[kind]?.enabled === true)) continue;
       opportunities.push({ label: {
         cart: "Recuperação de carrinhos", reactivation: "Reativação de clientes", habit: "Hábitos de compra",
-      }[kind], kind: `marketing_${kind}`, overlap_group });
+      }[kind], kind: `marketing_${kind}`, overlap_group: "marketing" });
     }
     if (opportunities.some(op => op.kind.startsWith("marketing_")))
       assumptions.push("Estimativa de retorno das automações propostas com base no público elegível e no ticket observado.");
   }
   if (!opportunities.length && reviews) {
-    // An empty set of measurable improvements contributes zero. Applying the
-    // commercial minimum here would manufacture a positive return.
+    // An empty set of measurable improvements contributes zero.
     return {
       available: true, days, floor_applied: false,
       cents: 0, min_cents: 0, max_cents: 0, percent: 0, min_percent: 0, max_percent: 0,
@@ -458,6 +472,6 @@ export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days =
   return potential(sales, {
     days,
     opportunities,
-    assumptions: assumptions.join(" ") + " Ganhos que podem ocorrer na mesma venda não foram somados; outras melhorias ficam fora da estimativa.",
+    assumptions: assumptions.join(" ") + " O adicional é estimado apenas nos pedidos já observados. A apresentação considera outros produtos com vendas reais; nenhuma venda incremental recebe outro adicional hipotético. Públicos de Marketing podem se sobrepor e são tratados de forma conservadora.",
   }, items);
 }

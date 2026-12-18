@@ -6,7 +6,7 @@ import { FIELDS } from "./fields";
 import { LIMITS } from "./config";
 import { fields, isUuid, key, scope } from "./catalog";
 import { SalesError, type Data } from "./types";
-import { productReviewTargets } from "./products";
+import { BEVERAGE_PATTERN, SIDE_PATTERN, COMBO_PATTERN, cartAddOnCandidates, productReviewTargets } from "./products";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { readAutomationSettings } from "@/lib/services/crmRules";
 export function imageUrl(path: string | null, bucket = "menu-images") {
@@ -138,15 +138,19 @@ export async function metrics(
     `WITH selected AS (
     SELECT id,greatest(total_cents-delivery_cents,0) revenue,customer_phone,is_delivery,table_id FROM public.orders WHERE restaurant_id=$1 AND status='done' AND created_at >= $2 AND created_at < $3
   ), lines AS (
-    SELECT oi.*, (coalesce(c.name,'')||' '||oi.name ~* 'bebida|refrigerante|suco|cerveja|água|agua|coca|guaran[aá]|drink') beverage,
-      (coalesce(c.name,'')||' '||oi.name ~* 'combo|combinado|kit |barca') combo
+    SELECT oi.*, (coalesce(c.name,'')||' '||oi.name ~* '${BEVERAGE_PATTERN}') beverage,
+      (coalesce(c.name,'')||' '||oi.name ~* '${SIDE_PATTERN}') side,
+      (coalesce(c.name,'')||' '||oi.name ~* '${COMBO_PATTERN}') combo
     FROM public.order_items oi JOIN selected s ON s.id=oi.order_id LEFT JOIN public.items i ON i.id=oi.item_id LEFT JOIN public.categories c ON c.id=i.category_id
+  ), baskets AS (
+    SELECT order_id,bool_or(beverage) has_beverage,bool_or(side) has_side FROM lines GROUP BY order_id
   ), customers AS (SELECT count(*) n FROM selected WHERE nullif(customer_phone,'') IS NOT NULL GROUP BY customer_phone)
   SELECT (SELECT count(*)::int FROM selected) orders,
     (SELECT coalesce(sum(revenue),0)::float FROM selected) revenue_cents,
     (SELECT coalesce(sum(quantity),0)::int FROM lines) units,
     (SELECT count(DISTINCT order_id)::int FROM lines WHERE beverage) beverage_orders,
     (SELECT count(DISTINCT order_id)::int FROM lines WHERE combo) combo_orders,
+    (SELECT jsonb_build_object('beverage',count(*) FILTER(WHERE NOT has_beverage),'side',count(*) FILTER(WHERE NOT has_side)) FROM baskets) cart_cohorts,
     (SELECT count(*)::int FROM customers) identified_customers,
     (SELECT count(*)::int FROM customers WHERE n>=2) repeat_customers,
     (SELECT count(*)::int FROM selected WHERE table_id IS NOT NULL) table_orders,
@@ -168,7 +172,7 @@ export async function metrics(
       ? r.repeat_customers / r.identified_customers
       : 0,
     method:
-      "Pedidos concluídos; receita líquida de entrega após descontos. Produtos: receita bruta. Bebidas/combos classificados por nomes; conferir ambiguidades. Retenção entre clientes identificados no período.",
+      "Pedidos concluídos; receita líquida de entrega após descontos. Produtos: receita bruta. Bebidas, acompanhamentos e combos classificados por nomes; conferir ambiguidades. Públicos do carrinho: pedidos com produtos e sem a classe do adicional. Retenção entre clientes identificados no período.",
   };
 }
 export const VISIBLE_PROPOSAL_RUN = `NOT EXISTS (
@@ -325,7 +329,8 @@ export function analysisModelContext(ctx: Data): Data {
     coverage: ctx.coverage,
     // Each product's sales appear once, alongside its catalog data when available.
     sales: { ...ctx.sales, products: undefined,
-      other_products: products.slice(0, 30).filter(p => !focusIds.has(p.item_id) && !targetIds.has(p.item_id)) },
+      other_products: products.slice(0, 30).filter(p => !focusIds.has(p.item_id) && !targetIds.has(p.item_id)),
+      cart_addon_candidates: cartAddOnCandidates(ctx).slice(0, 10) },
     catalog: {
       product_review: targets,
       entity_counts: Object.fromEntries(
