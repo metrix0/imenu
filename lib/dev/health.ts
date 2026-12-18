@@ -12,6 +12,7 @@ export const INTEGRATIONS = [
     { id: "waha_webhooks", name: "WAHA / Entrega de webhooks", priority: 2 },
     { id: "openai", name: "OpenAI", priority: 2 },
     { id: "gemini", name: "Google Gemini (Importação de Cardápio)", priority: 2 },
+    { id: "jina", name: "Jina Reader", priority: 2 },
     { id: "posthog", name: "PostHog", priority: 2 },
     { id: "google", name: "Google Geocoding", priority: 3 },
     { id: "tomtom", name: "TomTom", priority: 3 },
@@ -417,7 +418,7 @@ export async function recordIntegrationProbe(result: ProbeResult) {
             catch { console.error("[AI_FUNCTIONAL_HEALTH] Falha ao consultar incidentes."); }
         }
         // Start the one-hour timer at the first failed probe, even while degraded.
-        const delayedNotification = result.id === "posthog" || result.id === "brasilapi" || result.id === "viacep";
+        const delayedNotification = result.id === "posthog" || result.id === "brasilapi" || result.id === "viacep" || result.id === "jina";
         if ((state === "failed" || (delayedNotification && result.state === "failed")) && !functionalOutage) {
             await recordDevAlert({
                 source: result.id,

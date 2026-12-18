@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Script from "next/script";
 import {
-    ArrowRight, ChevronDown, ClipboardCheck, FileUp, Link2, QrCode, ShoppingBag,
+    ArrowRight, ChevronDown, ClipboardCheck, FileUp, Link2, MousePointerClick, QrCode, ShoppingBag,
 } from "lucide-react";
 import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
 import { IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
@@ -94,12 +94,22 @@ export default function Page() {
                             </Link>
                         </div>
                     </div>
-                    <iframe
-                        id="free-menu-demo"
-                        src={exampleMenu}
-                        title="Cardápio da Pizzaria La Grucia"
-                        className="block mx-auto h-[30rem] w-full min-w-0 max-w-[28rem] md:mx-0 rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
-                    />
+                    <figure className="mx-auto w-full min-w-0 max-w-[28rem] md:mx-0">
+                        <figcaption
+                            id="free-menu-demo-hint"
+                            className="mb-3 flex items-center justify-center gap-2 font-bold text-[#c43700]"
+                        >
+                            <MousePointerClick aria-hidden="true" size={20} />
+                            Pode clicar e testar!
+                        </figcaption>
+                        <iframe
+                            id="free-menu-demo"
+                            src={exampleMenu}
+                            title="Cardápio da Pizzaria La Grucia"
+                            aria-describedby="free-menu-demo-hint"
+                            className="block h-[30rem] w-full rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
+                        />
+                    </figure>
                     <Script id="free-menu-demo-scrollbar" strategy="afterInteractive">{`
                         (() => {
                             const reserveScrollbar = (frame) => {

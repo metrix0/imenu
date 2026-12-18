@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { query, withTransaction } from "@/lib/database/sql";
+import { reusableMenuLinkErrors } from "./menuLinkErrors";
 
 export const MENU_SCAN_BUCKET = "full-menu-images-ai";
 export const MENU_SCAN_BUCKET_PATH = "/storage/v1/object/public/" + MENU_SCAN_BUCKET + "/";
@@ -41,7 +42,7 @@ export type MenuScanDiagnostics = {
     errorCode?: string;
     linkDomain?: string;
     extractedText?: string;
-    source?: { input: string; url?: string } | { files: string[]; totalBytes?: number };
+    source?: { input: string; url?: string; navigationClicks?: number; readerFallback?: boolean } | { files: string[]; totalBytes?: number };
     elapsedMs: number;
     timingsMs: MenuScanTimings;
     retryDraft?: { fingerprint: string; result: object };
@@ -92,7 +93,17 @@ type PriorMenuScan<Result> = MenuScanResult<Result> & {
     already_claimed: boolean;
 };
 
-export async function claimMenuScanFileAnalysis<Result>(
+export function menuScanLinkFingerprint(raw: string, existingMenuContext: string | undefined, extractRestaurantName: boolean): string | undefined {
+    const link = raw.trim();
+    if (!link || link.length > 2048) return undefined;
+
+    // Keep the full link, including the query and fragment, since either can select a different menu.
+    return createHash("sha256")
+        .update(JSON.stringify(["menu-link-v2", link, existingMenuContext ?? "", extractRestaurantName]))
+        .digest("hex");
+}
+
+export async function claimMenuScanAnalysis<Result>(
     restaurantId: string, attemptId: string, fingerprint: string,
 ): Promise<PriorMenuScan<Result> | null | undefined> {
     return withTransaction(async client => {
@@ -110,6 +121,11 @@ export async function claimMenuScanFileAnalysis<Result>(
                  source.attempt_id = COALESCE(request.reused_from_attempt_id, request.attempt_id)
                  OR (source.analysis_finished_at IS NULL AND source.created_at > NOW() - $4::interval)
                  OR (
+                   source.input_type = 'link' AND source.outcome IN ('failed', 'empty')
+                   AND source.analysis_finished_at > NOW() - $4::interval
+                   AND source.error_code = ANY($5::text[])
+                 )
+                 OR (
                    source.analysis_finished_at > NOW() - $4::interval
                    AND source.retry_result IS NOT NULL AND source.interruption_stage = 'analysis'
                    AND source.interruption_reason IN ('modal', 'page') AND source.viewed_at IS NULL
@@ -123,7 +139,7 @@ export async function claimMenuScanFileAnalysis<Result>(
              ORDER BY already_claimed DESC, (source.analysis_finished_at IS NULL) DESC,
                       source.analysis_finished_at DESC, source.id DESC
              LIMIT 1`,
-            [restaurantId, attemptId, fingerprint, RETRY_DRAFT_TTL],
+            [restaurantId, attemptId, fingerprint, RETRY_DRAFT_TTL, reusableMenuLinkErrors],
         );
         if (!prior?.already_claimed) {
             const { rowCount } = await client.query(

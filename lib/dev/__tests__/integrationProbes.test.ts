@@ -154,6 +154,12 @@ test("scheduled integration checks include the local CNEFE failure", async () =>
     });
 });
 
+test("checks Jina using one small public reader request", async () => {
+    await runIntegrationChecks();
+    expect(observed("jina")).toMatchObject({ state: "connected", status: 200 });
+    expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).startsWith("https://r.jina.ai/"))).toHaveLength(1);
+});
+
 
 test("checks dedicated OpenAI keys and shared fallback once each, reporting failed feature keys", async () => {
     process.env.OPENAI_API_KEY = "shared-key";

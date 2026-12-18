@@ -72,6 +72,9 @@ function mockLinkResponses(responses: MockLinkResponse[]) {
 
 function mockShortLinkBrowser(destination: string) {
     const page = {
+        setUserAgent: jest.fn(),
+        setExtraHTTPHeaders: jest.fn(),
+        setViewport: jest.fn(),
         createCDPSession: jest.fn(async () => ({ send: jest.fn() })),
         setBypassServiceWorker: jest.fn(async () => undefined),
         setRequestInterception: jest.fn(async () => undefined),
@@ -83,6 +86,7 @@ function mockShortLinkBrowser(destination: string) {
     const close = jest.fn(async () => undefined);
     (puppeteer.launch as jest.Mock).mockResolvedValue({
         newPage: jest.fn(async () => page),
+        userAgent: jest.fn(async () => "Mozilla/5.0 HeadlessChrome/140.0.0.0"),
         close,
     });
     (startPublicMenuBrowserNetwork as jest.Mock).mockResolvedValue({
@@ -116,6 +120,7 @@ describe("shortened menu URLs", () => {
 
     it("reads real product-like markdown from a blocked Anota shortlink", async () => {
         mockLinkResponses([{ status: 403 }, { status: 200, body: readerMenu }]);
+        const { page } = mockShortLinkBrowser(shortUrl);
         const extracted = jest.fn();
         await expect(readPublicMenuLink(shortUrl, extracted)).resolves.toEqual(expect.objectContaining({
             text: expect.stringContaining("Shake Morango Supremo"),
@@ -124,7 +129,8 @@ describe("shortened menu URLs", () => {
         expect((get as jest.Mock).mock.calls.map(([url]) => String(url))).toEqual([
             shortUrl, "https://r.jina.ai/" + shortUrl,
         ]);
-        expect(puppeteer.launch).not.toHaveBeenCalled();
+        expect(puppeteer.launch).toHaveBeenCalledTimes(1);
+        expect(page.setUserAgent).toHaveBeenCalledWith("Mozilla/5.0 Chrome/140.0.0.0");
     });
 
     it("uses the reader if Anota's HTML loads but the browser gets Cloudflare 403", async () => {
@@ -143,16 +149,32 @@ describe("shortened menu URLs", () => {
         ]);
     });
 
-    it("rejects empty reader output rather than returning a successful empty scan", async () => {
-        mockLinkResponses([{ status: 403 }, { status: 200, body: "Markdown Content:\nLoja fechada\nPedido mín. R$10,00" }]);
-        await expect(readPublicMenuLink(shortUrl)).rejects.toThrow("não retornou produtos");
+    it("reads products with no advertised prices from an Anota menu", async () => {
+        const menuWithoutPrices = readerMenu.replace(/^R\$.*$/gm, "");
+        mockLinkResponses([{ status: 403 }, { status: 200, body: menuWithoutPrices }]);
+        mockShortLinkBrowser(shortUrl);
+
+        await expect(readPublicMenuLink(shortUrl)).resolves.toMatchObject({
+            text: expect.stringContaining("Shake Morango Supremo"),
+            readerFallback: true,
+        });
     });
 
-    it("does not send non-Anota blocked links to the reader", async () => {
-        mockLinkResponses([{ status: 403 }]);
-        await expect(readPublicMenuLink("https://example.test/menu")).rejects.toThrow("bloqueia a leitura automática");
-        expect(get).toHaveBeenCalledTimes(1);
-        expect(puppeteer.launch).not.toHaveBeenCalled();
+    it("rejects empty reader output rather than returning a successful empty scan", async () => {
+        mockLinkResponses([{ status: 403 }, { status: 200, body: "Markdown Content:\nLoja fechada\nPedido mín. R$10,00" }]);
+        mockShortLinkBrowser(shortUrl);
+        await expect(readPublicMenuLink(shortUrl)).rejects.toMatchObject({ code: "link_anota_no_products", status: 422 });
+    });
+
+    it("tries the browser first and falls back to the reader for a blocked public menu", async () => {
+        mockLinkResponses([{ status: 403 }, { status: 200, body: readerMenu }]);
+        const { page, close } = mockShortLinkBrowser("https://example.test/menu");
+        page.goto.mockResolvedValue({ status: () => 403 } as never);
+        await expect(readPublicMenuLink("https://example.test/menu?private=value")).resolves.toMatchObject({ readerFallback: true });
+        expect((get as jest.Mock).mock.calls.map(([url]) => String(url))).toEqual([
+            "https://example.test/menu?private=value", "https://r.jina.ai/https://example.test/menu",
+        ]);
+        expect(close).toHaveBeenCalledTimes(1);
     });
     it("follows normal HTTP redirects without starting a browser", async () => {
         mockLinkResponses([{ status: 302, location: destination }, { status: 200, body: menu }]);
@@ -177,7 +199,7 @@ describe("shortened menu URLs", () => {
     it("rejects a blocked shortlink when the browser cannot leave the shortener", async () => {
         mockLinkResponses([{ status: 403 }]);
         mockShortLinkBrowser("https://bit.ly/generic-menu");
-        await expect(readPublicMenuLink("https://bit.ly/generic-menu")).rejects.toThrow("encurtador bloqueou");
+        await expect(readPublicMenuLink("https://bit.ly/generic-menu")).rejects.toMatchObject({ code: "link_shortener_failed", status: 422 });
     });
 
     it("rejects browser-resolved destinations pointing to private addresses", async () => {

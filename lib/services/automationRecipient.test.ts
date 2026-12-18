@@ -22,6 +22,19 @@ test("valid owner does not check store", async () => {
     expect(await resolveAutomationRecipient("support", contact)).toEqual({ phone: owner, chatId: owner + "@c.us" });
     expect(checkWahaPhoneExists).toHaveBeenCalledTimes(1);
 });
+test("cooling-down phone is skipped while the other current number remains eligible", async () => {
+    const coolingDown = new Set([owner]);
+    expect(automationPhones(contact, coolingDown)).toEqual([store]);
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: true });
+    expect(await resolveAutomationRecipient("support", contact, coolingDown)).toEqual({ phone: store, chatId: store + "@c.us" });
+    expect(checkWahaPhoneExists).toHaveBeenCalledTimes(1);
+    expect(checkWahaPhoneExists).toHaveBeenCalledWith("support", store);
+
+    // A previous failure must never override an owner's contact exclusion.
+    (isSupportContactExcluded as jest.Mock).mockResolvedValueOnce(true);
+    await expect(resolveAutomationRecipient("support", contact, coolingDown)).rejects.toThrow("Contato bloqueado.");
+    expect(checkWahaPhoneExists).toHaveBeenCalledTimes(1);
+});
 test("missing, invalid, duplicate and local DDD 55", () => {
     expect(automationPhones({ owner_phone: "123", store_phone: store })).toEqual([store]);
     expect(automationPhones({ owner_phone: null, store_phone: store })).toEqual([store]);

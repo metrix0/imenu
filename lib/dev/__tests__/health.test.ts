@@ -285,6 +285,7 @@ describe.each([
     { id: "posthog", name: "PostHog", operation: "Consulta de dados", status: null, detail: "Timeout" },
     { id: "brasilapi", name: "BrasilAPI / CEP", operation: "Consulta CEP pública", status: 404, detail: "HTTP 404" },
     { id: "viacep", name: "ViaCEP / CEP", operation: "Consulta CEP pública", status: 200, detail: "Resposta CEP inválida" },
+    { id: "jina", name: "Jina Reader", operation: "Leitura pública", status: 503, detail: "HTTP 503" },
 ])("$name delayed outage notifications", ({id,name,operation,status,detail}) => {
     const failure = { id, state: "failed" as const, operation, status, detail };
     const key = "integration:" + id;

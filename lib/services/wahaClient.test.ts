@@ -1,6 +1,6 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import sharp from "sharp";
-import { findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage } from "./wahaClient";
+import { checkWahaPhoneExists, findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage } from "./wahaClient";
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
 jest.mock("@/lib/services/wahaAlerts", () => ({
   ...jest.requireActual("@/lib/services/wahaAlerts"),
@@ -10,6 +10,15 @@ const originalFetch = global.fetch;
 beforeEach(() => { (isSupportContactExcluded as jest.Mock).mockResolvedValue(false); });
 afterEach(() => {
   global.fetch = originalFetch;
+});
+test("a malformed WAHA lookup result is not an invalid-number confirmation", async () => {
+  process.env.WAHA_API_URL = "http://waha.test";
+  process.env.WAHA_API_KEY = "test-only";
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    .mockResolvedValueOnce(new Response('{"numberExists":false}', { status: 200 }));
+  await expect(checkWahaPhoneExists("session", "5511999999999")).rejects.toThrow("Não foi possível verificar");
+  await expect(checkWahaPhoneExists("session", "5511999999999")).resolves.toEqual({ numberExists: false, chatId: null });
 });
 test("cart images are bounded and converted to WAHA JPEG attachments", async () => {
   process.env.WAHA_API_URL = "http://waha.test";

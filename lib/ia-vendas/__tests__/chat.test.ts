@@ -59,6 +59,7 @@ jest.mock("../images", () => ({
 }));
 jest.mock("../files", () => ({ attachment: jest.fn(), download: jest.fn() }));
 jest.mock("../peers", () => ({
+  ...jest.requireActual("../peers"),
   benchmark: jest.fn().mockResolvedValue({ available: false }),
   potential: jest.fn(),
 }));
@@ -778,8 +779,11 @@ test.each([true, false])("every leading product is required through immediate an
   const request = immediate ? create.mock.calls[0][0] : (batchResponse as jest.Mock).mock.calls[0][3];
   expect(request.text.format.schema.required).toContain("product_reviews");
   expect(request.text.format.schema.properties.product_reviews.items.properties.item_id.enum).toEqual(["first", "second"]);
-  expect(request.input[0].content).toContain(namedContext().items.rows[0].description);
-  expect(request.input[0].content).toContain('"candidate_cents":2499');
+  expect(request.input[1].content).toContain(namedContext().items.rows[0].description);
+  expect(request.input[1].content).toContain('"candidate_cents":2499');
+  expect(request.input[0].content).not.toContain(namedContext().items.rows[0].description);
+  expect(request.model).toBe("gpt-6.2-sol");
+  expect(request.tools.map((definition: any) => definition.name)).not.toContain("image_example");
   if (!immediate) {
     let checkpoint = structuredClone((batchResponse as jest.Mock).mock.calls.at(-1)[4]);
     expect(checkpoint.ctx.product_review.targets.map((t: any) => t.item_id)).toEqual(["first", "second"]);
@@ -818,6 +822,53 @@ test("failed product projection can be corrected after a real proposal without c
   expect(create.mock.calls[1][0].input.find((i: any) => i.type === "function_call_output" && i.call_id === "invalid").output).toContain("quais produtos");
 });
 
+test("a completed analysis calculates a revenue projection even when Sol only proposes actions", async () => {
+  const fixture = namedContext();
+  const beverage = { id: "drink", category_id: "drinks", name: "Refrigerante 2 L", price_cents: 1500, position: 0 };
+  fixture.items.rows.push({ ...beverage, description: "2 litros" });
+  fixture.entities.categories.rows.push({ id: "drinks", name: "Bebidas" });
+  Object.assign(fixture.sales, {
+    orders: 100, revenue_cents: 953100, ticket_cents: 9531, beverage_orders: 28,
+    products: [
+      { item_id: "first", gross_cents: 764000, units: 70, orders: 58 },
+      { item_id: "drink", gross_cents: 28500, units: 19, orders: 18 },
+    ],
+  });
+  (context as jest.Mock).mockResolvedValue(fixture);
+  const operations = [
+    { entity: "items", kind: "update", id: "first", before: { description: "Carne" }, values: { description: "Carne 180g" } },
+    { entity: "upsell", kind: "create", id: "suggestion", before: null, values: { item_id: "drink", position: 0 } },
+  ];
+  const originalQuery = (query as jest.Mock).getMockImplementation()!;
+  (query as jest.Mock).mockImplementation((sql: string, ...params: any[]) =>
+    sql.includes("SELECT operations,image_jobs") ? Promise.resolve({ rows: [{ operations }] }) : originalQuery(sql, ...params));
+  (propose as jest.Mock).mockResolvedValue({ id: "proposal", operations });
+  const tool = (name: string, call_id: string) => ({
+    status: "completed", output: [{ type: "function_call", name, arguments: "{}", call_id }],
+    usage: { input_tokens: 1000, output_tokens: 100 },
+  });
+  const final = namedResult();
+  final.product_reviews.push({ ...final.product_reviews[0], item_id: "drink", action_ids: [] });
+  create.mockResolvedValueOnce(tool("measure_actions", "read"))
+    .mockResolvedValueOnce(tool("propose_action", "proposal-call"))
+    .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(final), usage: { input_tokens: 1000, output_tokens: 100 } });
+  await runChat(args);
+  const report = (finishRun as jest.Mock).mock.calls.at(-1)[2].report;
+  expect(report.status).toBe("complete");
+  expect(report.potential_estimate).toMatchObject({ min_cents: 15280, max_cents: 38200, available: true });
+  expect(report.potential_estimate.breakdown).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: "cart_addon", min_cents: 10800, max_cents: 21600 }),
+    expect.objectContaining({ kind: "menu_clarity", min_cents: 15280, max_cents: 38200 }),
+  ]));
+  expect(create).toHaveBeenCalledTimes(3);
+  expect(create.mock.calls[2][0].input).toEqual(expect.arrayContaining([
+    expect.objectContaining({ role: "developer", content: expect.stringContaining('"min_cents":15280') }),
+  ]));
+  expect(recordTokens).toHaveBeenCalledWith("owner", "run", 0, 0, expect.objectContaining({
+    phase: "projection_fallback", available: true,
+  }));
+});
+
 test("deep analyst requires research before final synthesis and persists only the final report", async () => {
   const toolRound = (callId: string, inputTokens: number) => ({
     status: "completed",
@@ -844,12 +895,12 @@ test("deep analyst requires research before final synthesis and persists only th
   const research = create.mock.calls[0][0],
     secondResearch = create.mock.calls[1][0],
     synthesis = create.mock.calls[2][0];
-  expect(research.input[0].content).toContain("item-0");
-  expect(research.input[0].content).not.toContain("item-96");
-  expect(research.input[0].content).toContain('"loaded":97');
-  expect(research.input[0].content).toContain("measured-action");
-  expect(research.input[0].content).toContain("previous structured");
-  expect(research.input[0].content).not.toContain("OLD TRANSCRIPT");
+  expect(research.input[1].content).toContain("item-0");
+  expect(research.input[1].content).not.toContain("item-96");
+  expect(research.input[1].content).toContain('"loaded":97');
+  expect(research.input[1].content).toContain("measured-action");
+  expect(research.input[1].content).toContain("previous structured");
+  expect(research.input[1].content).not.toContain("OLD TRANSCRIPT");
   expect(research.text.format.strict).toBe(true);
   expect(research.tool_choice).toBe("required");
   expect(secondResearch.tool_choice).toBe("required");
@@ -872,6 +923,23 @@ test("deep analyst requires research before final synthesis and persists only th
       expect.objectContaining({ round: 3, input_tokens: 22000, final_synthesis: true }),
     ]),
   );
+});
+test("a reserved on-demand analysis runs Sol without creating a second run", async () => {
+  (query as jest.Mock).mockResolvedValueOnce({ rows: [{ "?column?": 1 }], rowCount: 1 });
+  const verification = (call_id: string) => ({
+    status: "completed", output: [{ type: "function_call", name: "measure_actions", arguments: "{}", call_id }],
+    usage: { input_tokens: 1000, output_tokens: 100 },
+  });
+  create.mockResolvedValueOnce(verification("one")).mockResolvedValueOnce(verification("two"))
+    .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(result()), usage: { input_tokens: 1000, output_tokens: 100 } });
+  await runChat({ ...args, immediate: true, reservedRun: true });
+  expect(beginRun).not.toHaveBeenCalled();
+  expect(batchResponse).not.toHaveBeenCalled();
+  expect(create).toHaveBeenCalledTimes(3);
+  expect(create.mock.calls[0][0]).toMatchObject({ model: "gpt-6.2-sol", store: false });
+  expect(finishRun).toHaveBeenCalledWith("owner", "run", expect.objectContaining({
+    report: expect.objectContaining({ status: "complete" }),
+  }), undefined, expect.anything());
 });
 test("a first-round report without tool verification fails instead of being published", async () => {
   create.mockResolvedValueOnce({
@@ -1098,7 +1166,7 @@ test.each([true, false])("deep photo inputs reach the model and survive Batch re
       message.content.some((part: any) => part.type === "input_image" && part.image_url === photo.image_url),
     ),
   ).toBe(true);
-  expect(request.input[0].content).toContain('"image_review"');
+  expect(request.input[1].content).toContain('"image_review"');
   if (!immediate) {
     const firstCheckpoint = structuredClone((batchResponse as jest.Mock).mock.calls[0][4]);
     (batchResponse as jest.Mock)

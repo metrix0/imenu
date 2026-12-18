@@ -19,17 +19,6 @@ type AnalysisRow = {
     snapshot_days: string | number | null;
     total: string | number;
 };
-type MissingRow = {
-    addon_id: string;
-    restaurant_id: string;
-    restaurant_name: string;
-    activated_at: string;
-    waiting_seconds: string | number;
-    latest_attempt_at: string | null;
-    latest_attempt_status: string | null;
-    alert_count: string | number;
-    latest_alarm_at: string | null;
-};
 type SummaryRow = {
     average_potential_cents: string | number | null;
     restaurants_with_potential: string | number;
@@ -66,45 +55,6 @@ const analysesSql = `
         AND run.finished_at >= $3::timestamptz AND run.finished_at < $4::timestamptz
     ORDER BY run.finished_at DESC, run.id DESC
     LIMIT $1 OFFSET $2
-`;
-
-const missingSql = `
-    SELECT addon.id::text AS addon_id, addon.restaurant_id::text AS restaurant_id,
-        restaurant.name AS restaurant_name, addon.activated_at,
-        GREATEST(0, EXTRACT(EPOCH FROM NOW() - addon.activated_at))::bigint AS waiting_seconds,
-        attempt.created_at AS latest_attempt_at, attempt.status AS latest_attempt_status,
-        COALESCE(alarms.alert_count, 0)::int AS alert_count,
-        alarms.latest_alarm_at
-    FROM public.restaurant_addons addon
-    JOIN public.restaurants restaurant ON restaurant.id = addon.restaurant_id
-    LEFT JOIN LATERAL (
-        SELECT run.created_at, run.status
-        FROM public.ia_vendas_runs run
-        WHERE run.restaurant_id = addon.restaurant_id AND run.kind = 'analysis'
-            AND run.created_at >= addon.activated_at
-            AND (run.result->>'purchase_addon_id' IS NULL
-                OR run.result->>'purchase_addon_id' = addon.id::text)
-        ORDER BY run.created_at DESC LIMIT 1
-    ) attempt ON TRUE
-    LEFT JOIN LATERAL (
-        SELECT COUNT(*)::int AS alert_count, MAX(sent_at) AS latest_alarm_at
-        FROM public.ia_plus_analysis_alerts alert
-        WHERE alert.addon_id = addon.id
-    ) alarms ON TRUE
-    WHERE addon.product_key = 'ia_plus' AND addon.status IN ('active', 'past_due')
-        AND addon.activated_at IS NOT NULL
-        AND addon.activated_at >= $1::timestamptz AND addon.activated_at < $2::timestamptz
-        AND NOT EXISTS (
-            SELECT 1 FROM public.ia_vendas_runs run
-            WHERE run.restaurant_id = addon.restaurant_id AND run.kind = 'analysis'
-                AND run.status = 'completed'
-                AND run.result->'report'->>'status' = 'complete'
-                AND run.result->>'detached_at' IS NULL
-                AND run.finished_at >= addon.activated_at
-                AND (run.result->>'purchase_addon_id' IS NULL
-                    OR run.result->>'purchase_addon_id' = addon.id::text)
-        )
-    ORDER BY addon.activated_at ASC
 `;
 
 const summarySql = `
@@ -158,9 +108,8 @@ export async function GET(request: Request) {
             return NextResponse.json({ error: "Página inválida." }, { status: 400 });
         }
         const page = Number(pageParam);
-        const [analyses, missing, summary] = await Promise.all([
+        const [analyses, summary] = await Promise.all([
             query<AnalysisRow>(analysesSql, [PAGE_SIZE, page * PAGE_SIZE, range.startAt, range.endAt]),
-            query<MissingRow>(missingSql, [range.startAt, range.endAt]),
             query<SummaryRow>(summarySql, [range.startAt, range.endAt]),
         ]);
         const total = Number(analyses.rows[0]?.total || 0);
@@ -185,17 +134,6 @@ export async function GET(request: Request) {
                 })),
                 total, page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
             },
-            missing: missing.rows.map(row => ({
-                addonId: row.addon_id,
-                restaurantId: row.restaurant_id,
-                restaurantName: row.restaurant_name,
-                activatedAt: row.activated_at,
-                waitingSeconds: Number(row.waiting_seconds),
-                latestAttemptAt: row.latest_attempt_at,
-                latestAttemptStatus: row.latest_attempt_status,
-                alertCount: Number(row.alert_count),
-                latestAlarmAt: row.latest_alarm_at,
-            })),
         }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
         console.error("Quality assurance dashboard:", error);

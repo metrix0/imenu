@@ -11,6 +11,7 @@ import {
     useState,
 } from "react";
 import { usePathname } from "next/navigation";
+import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
@@ -20,6 +21,7 @@ import { supabase } from "@/lib/database/supabaseClient";
 import Modal from "@/components/ui/Modal";
 import Dropdown from "@/components/ui/Dropdown";
 import Toast from "@/components/ui/Toast";
+import { getMenuLinkError } from "@/lib/menu/menuLinkErrors";
 import WarningBox from "@/components/ui/WarningBox";
 import LoadingBar from "@/components/ui/LoadingBar";
 import { uploadFullMenuImageAI } from "@/lib/database/uploadFullMenuImageAI";
@@ -189,9 +191,11 @@ function ScanModal({
 
     const [uploads, setUploads] = useState<SelectedUpload[]>([]);
     const [menuUrl, setMenuUrl] = useState("");
+    const [linkError, setLinkError] = useState<{ url: string; title: string; message: string } | null>(null);
     const [showLinkField, setShowLinkField] = useState(false);
     const linkWarningId = useId();
     const blockedLinkProvider = showLinkField ? getBlockedMenuLinkProvider(menuUrl) : null;
+    const showLinkError = Boolean(linkError && linkError.url === menuUrl.trim() && !blockedLinkProvider);
     const [toast, setToast] = useState<{
         message: string;
         type: "success" | "error";
@@ -211,8 +215,8 @@ function ScanModal({
     const [accessError, setAccessError] = useState("");
     const [existingItems, setExistingItems] = useState<ExistingMenuItem[]>([]);
     const [itemActions, setItemActions] = useState<Record<number, "add" | "skip">>({});
-    const [itemEdits, setItemEdits] = useState<Record<number, { name?: string; description?: string }>>({});
-    const [editingField, setEditingField] = useState<{ index: number; field: "name" | "description" } | null>(null);
+    const [itemEdits, setItemEdits] = useState<Record<number, { name?: string; description?: string; price?: string }>>({});
+    const [editingField, setEditingField] = useState<{ index: number; field: "name" | "description" | "price" } | null>(null);
     const [isDraggingImage, setIsDraggingImage] = useState(false);
     const [categoryMap, setCategoryMap] = useState<
         Record<string, CategoryMapping>
@@ -334,12 +338,15 @@ function ScanModal({
     }
 
     function findExistingItem(item: ScannedItem, categoryName: string): ExistingMenuItem | undefined {
-        const mappedId = categoryMap[categoryName]?.mappedId;
+        const mapping = categoryMap[categoryName];
+        if (mapping?.createNew) return undefined;
+        const mappedId = mapping?.mappedId;
         const categoryIds = mappedId ? [mappedId] : existingCategories
             .filter(category => normalizeItemName(category.name) === normalizeItemName(categoryName))
             .map(category => category.id);
+        const name = normalizeItemName(editedItem(item).name);
         return existingItems.find(existing =>
-            normalizeItemName(existing.name) === normalizeItemName(item.name) &&
+            normalizeItemName(existing.name) === name &&
             categoryIds.includes(existing.category_id)
         );
     }
@@ -363,6 +370,18 @@ function ScanModal({
             name: edit?.name === undefined ? item.name : edit.name.trim(),
             description: edit?.description === undefined ? item.description : edit.description.trim(),
         };
+    }
+
+    function reviewPrice(item: ScannedItem, index: number, prepared = prepareScannedPizza(item)): number | null {
+        const edit = itemEdits[index]?.price;
+        const hasSizes = prepared.complements.some(group => group.name === "Tamanho");
+        if (edit !== undefined) {
+            const amount = Number.parseFloat(edit.replace(",", "."));
+            if (Number.isFinite(amount) && amount >= 0) return Math.round(amount * 100);
+            return hasSizes ? prepared.price_cents : null;
+        }
+        return (Number.isSafeInteger(item.price_cents) && Number(item.price_cents) >= 0) || hasSizes
+            ? prepared.price_cents : null;
     }
 
     function scheduleToastClear(delay = 3000) {
@@ -506,6 +525,7 @@ function ScanModal({
     async function runScan(urls: string[], pastedMenuUrl?: string) {
         if (isScanning || isSaving) return;
         interruptScan("retry");
+        setLinkError(null);
 
         const attempt: ScanAttempt = {
             id: crypto.randomUUID(),
@@ -540,7 +560,16 @@ function ScanModal({
             if (!response.ok) {
                 scanAttempt.current = null;
                 setIsScanning(false);
-                showScanError(json?.error || "O Scan com IA falhou");
+                if (pastedMenuUrl !== undefined) {
+                    const failure = getMenuLinkError(json?.errorCode);
+                    setLinkError({
+                        url: pastedMenuUrl.trim(),
+                        title: failure?.title ?? "Não foi possível importar o link",
+                        message: failure?.message ?? json?.error ?? "A análise do link não foi concluída. Tente novamente.",
+                    });
+                } else {
+                    showScanError(json?.error || "O Scan com IA falhou");
+                }
                 return;
             }
 
@@ -550,7 +579,15 @@ function ScanModal({
         } catch (error: unknown) {
             if (scanAttempt.current !== attempt) return;
             console.error(error);
-            showScanError("AI scan error: " + (error instanceof Error ? error.message : String(error)));
+            if (pastedMenuUrl !== undefined) {
+                setLinkError({
+                    url: pastedMenuUrl.trim(),
+                    title: "Não foi possível concluir a análise",
+                    message: "O scanner não recebeu uma resposta válida. Verifique sua conexão e tente novamente.",
+                });
+            } else {
+                showScanError("AI scan error: " + (error instanceof Error ? error.message : String(error)));
+            }
         } finally {
             if (scanAttempt.current === attempt) setIsScanning(false);
         }
@@ -792,9 +829,8 @@ function ScanModal({
                 const categoryId = resolvedCategoryIds.get(item.category_name ?? "");
                 if (!categoryId) throw new Error(`Categoria não encontrada para ${item.name}.`);
                 const prepared = prepareScannedPizza(item);
-                const hasPrice = (Number.isSafeInteger(item.price_cents) && Number(item.price_cents) >= 0) ||
-                    (item.is_pizza_flavor === true &&
-                        prepared.complements.some(group => group.name === "Tamanho"));
+                // Keep the detected size surcharges when the reviewed base price changes.
+                const price = reviewPrice(item, selectedIndices[index], prepared);
                 const response = await fetch("/api/items/create", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -803,9 +839,9 @@ function ScanModal({
                         category_id: categoryId,
                         name: item.name,
                         description: item.description,
-                        price_cents: prepared.price_cents,
+                        price_cents: price ?? 0,
                         image_path: completedPhotos[selectedIndices[index]] ?? item.image_path ?? null,
-                        is_available: Boolean(hasPrice),
+                        is_available: price !== null,
                         position: index,
                     }),
                 });
@@ -996,6 +1032,7 @@ function ScanModal({
                                         type="button"
                                         onClick={() => {
                                             setMenuUrl("");
+                                            setLinkError(null);
                                             setShowLinkField(false);
                                         }}
                                         className="mb-5 inline-flex cursor-pointer items-center gap-2 text-sm panel-type-sm font-medium text-brand panel-accent hover:underline"
@@ -1008,19 +1045,28 @@ function ScanModal({
                                         label="Link público do cardápio"
                                         placeholder="https://exemplo.com/cardapio"
                                         value={menuUrl}
-                                        onChange={(event) => setMenuUrl(event.target.value)}
+                                        onChange={(event) => {
+                                            setMenuUrl(event.target.value);
+                                            setLinkError(null);
+                                        }}
                                         maxLength={2048}
                                         autoFocus
-                                        aria-describedby={blockedLinkProvider ? linkWarningId : undefined}
+                                        aria-describedby={blockedLinkProvider || showLinkError ? linkWarningId : undefined}
                                     />
                                     <div
                                         key="link-warning"
-                                        aria-hidden={!blockedLinkProvider}
+                                        aria-hidden={!blockedLinkProvider && !showLinkError}
                                         className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ${
-                                            blockedLinkProvider ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                                            blockedLinkProvider || showLinkError ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
                                         }`}
                                     >
                                         <div className="min-h-0 overflow-hidden">
+                                            {showLinkError && linkError && (
+                                                <WarningBox id={linkWarningId} role="alert" icon={LucideTriangleAlert} className="mt-3">
+                                                    <strong className="block">{linkError.title}</strong>
+                                                    <p className="mt-1">{linkError.message}</p>
+                                                </WarningBox>
+                                            )}
                                             {blockedLinkProvider && (
                                                 <WarningBox id={linkWarningId} role="alert" icon={LucideTriangleAlert} className="mt-3">
                                                     {blockedLinkProvider === "iFood" ? (
@@ -1217,12 +1263,13 @@ function ScanModal({
                                                 const [descriptionLead, descriptionTail] = splitReviewText(current.description?.trim() || "Sem descrição");
                                                 const editingName = editingField?.index === index && editingField.field === "name";
                                                 const editingDescription = editingField?.index === index && editingField.field === "description";
+                                                const editingPrice = editingField?.index === index && editingField.field === "price";
+                                                const duplicate = Boolean(findExistingItem(item, categoryName));
                                                 const ignored = action === "skip";
                                                 const imagePath = photoPaths[index] ?? item.image_path;
                                                 const photoPending = pendingPhotoIndices.has(index) && !imagePath;
-                                                const prepared = prepareScannedPizza(item);
-                                                const hasPrice = (typeof item.price_cents === "number" ||
-                                                    (item.is_pizza_flavor && prepared.complements.some(group => group.name === "Tamanho"))) && prepared.price_cents >= 0;
+                                                const price = reviewPrice(item, index);
+                                                const priceLabel = price === null ? "" : (price / 100).toFixed(2).replace(".", ",");
                                                 const chooseAction = (next: "add" | "skip") =>
                                                     setItemActions(previous => ({ ...previous, [index]: next }));
                                                 return (
@@ -1272,19 +1319,48 @@ function ScanModal({
                                                                         {item.pizza_crusts?.length ? ` · Bordas: ${item.pizza_crusts.map(crust => crust.name).join(", ")}` : ""}
                                                                     </div>
                                                                 )}
-                                                                {hasPrice && <div className="font-medium">R$ {(prepared.price_cents / 100).toFixed(2).replace(".", ",")}</div>}
+                                                                {editingPrice ? (
+                                                                    <div className="flex items-center gap-1">
+                                                                        <div className="w-32 min-w-0">
+                                                                            <Input
+                                                                                aria-label="Preço"
+                                                                                icon="R$"
+                                                                                inputMode="decimal"
+                                                                                placeholder="0,00"
+                                                                                value={edit?.price ?? priceLabel}
+                                                                                disabled={isSaving}
+                                                                                autoFocus
+                                                                                onFocus={event => event.currentTarget.select()}
+                                                                                onChange={event => {
+                                                                                    const value = event.target.value.replace(".", ",");
+                                                                                    if (/^\d{0,9}(,\d{0,2})?$/.test(value)) {
+                                                                                        setItemEdits(previous => ({ ...previous, [index]: { ...previous[index], price: value } }));
+                                                                                    }
+                                                                                }}
+                                                                            />
+                                                                        </div>
+                                                                        <TextButton iconOnly className="!size-8" aria-label="Concluir edição do preço" disabled={isSaving} onClick={() => setEditingField(null)} leftIcon={<PanelIcon icon={LucideCheck} />} />
+                                                                    </div>
+                                                                ) : (
+                                                                    <div className={price === null ? "panel-text-secondary" : "font-medium"}>
+                                                                        {price === null ? "Sem preço" : `R$ ${priceLabel}`}<TextButton iconOnly className="!size-6 ml-1 align-middle" aria-label={`Editar preço de ${item.name}`} title="Editar preço" disabled={isSaving} onClick={() => setEditingField({ index, field: "price" })} leftIcon={<PanelIcon icon={LucidePencil} />} />
+                                                                    </div>
+                                                                )}
                                                             </div>
-                                                            <TextButton
-                                                                className="min-h-9 shrink-0 self-start whitespace-nowrap text-sm panel-type-sm sm:self-center"
-                                                                disabled={isSaving}
-                                                                onClick={() => chooseAction(ignored ? "add" : "skip")}
-                                                                leftIcon={<PanelIcon icon={ignored ? LucideCheck : LucideX} />}
-                                                            >
-                                                                <span className="grid justify-items-start">
-                                                                    <span className="invisible col-start-1 row-start-1" aria-hidden="true">Não adicionar</span>
-                                                                    <span className="col-start-1 row-start-1">{ignored ? "Adicionar" : "Não adicionar"}</span>
-                                                                </span>
-                                                            </TextButton>
+                                                            <div className="flex flex-wrap items-center gap-x-2 sm:shrink-0 sm:flex-col sm:items-start sm:gap-1">
+                                                                {duplicate && <Badge variant="warning">Produto duplicado</Badge>}
+                                                                <TextButton
+                                                                    className="min-h-9 shrink-0 self-start whitespace-nowrap text-sm panel-type-sm sm:self-center"
+                                                                    disabled={isSaving}
+                                                                    onClick={() => chooseAction(ignored ? "add" : "skip")}
+                                                                    leftIcon={<PanelIcon icon={ignored ? LucideCheck : LucideX} />}
+                                                                >
+                                                                    <span className="grid justify-items-start">
+                                                                        <span className="invisible col-start-1 row-start-1" aria-hidden="true">Não adicionar</span>
+                                                                        <span className="col-start-1 row-start-1">{ignored ? "Adicionar" : "Não adicionar"}</span>
+                                                                    </span>
+                                                                </TextButton>
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 );

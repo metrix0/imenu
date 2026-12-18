@@ -1,12 +1,13 @@
 // Server-only capacity budgets; free Assistant allowances are defined in access.ts.
 export const DEEP_ANALYSIS_MODEL =
-  process.env.IA_VENDAS_ANALYSIS_MODEL || "gpt-6.1-terra";
+  process.env.IA_VENDAS_ANALYSIS_MODEL?.trim() || "gpt-6.2-sol";
 
 export const MODELS = {
   chat: process.env.IA_VENDAS_CHAT_MODEL || "gpt-6-luna",
   analysis: DEEP_ANALYSIS_MODEL,
-  image: process.env.IA_VENDAS_IMAGE_MODEL || "gpt-image-2.5-flare",
+  image: process.env.IA_VENDAS_IMAGE_MODEL?.trim() || "gpt-image-2.6-sunburst",
 };
+export const ANALYSIS_REQUEST_CARD = JSON.stringify([{ type: "analysis_request" }]);
 export const LIMITS = {
   input: 1_850_000,
   output: 156_000,
@@ -21,7 +22,9 @@ export const LIMITS = {
   analysisPhotos: 10,
   analysisProductReviews: 10,
   chatOutput: 6_000,
-  analysisOutput: 10_000,
+  analysisOutput: 16_000,
+  analysisVerificationOutput: 3_000,
+  analysisSynthesisOutput: 10_000,
   attachments: 3,
   fileBytes: 8_388_608,
   monthlyFileBytes: 104_857_600,

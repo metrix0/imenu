@@ -1,4 +1,4 @@
-import { potential } from "../peers";
+import { estimateAnalysisFromProposals, potential } from "../peers";
 
 describe("potential", () => {
   const sales = {
@@ -185,5 +185,63 @@ describe("potential", () => {
       { item_id: "combo-cohort", gross_cents: combo },
     ] }, { opportunities });
     expect(result).toMatchObject({ min_cents: min, max_cents: max });
+  });
+});
+
+describe("automatic analysis projection", () => {
+  const sales = {
+    orders: 100, revenue_cents: 1_000_000, ticket_cents: 10_000, days: 28,
+    beverage_orders: 20,
+    products: [
+      { item_id: "promoted", gross_cents: 800_000, orders: 80 },
+      { item_id: "demoted", gross_cents: 200_000, orders: 20 },
+      { item_id: "drink", gross_cents: 30_000, orders: 20 },
+    ],
+    marketing: { cart: 40, reactivation: 0, habit: 0 },
+  };
+  const ctx = {
+    sales,
+    entities: {
+      items: { rows: [
+        { id: "promoted", name: "Pizza", category_id: "pizzas" },
+        { id: "demoted", name: "Bordas", category_id: "borders" },
+        { id: "drink", name: "Refrigerante", category_id: "drinks", price_cents: 1500 },
+      ] },
+      categories: { rows: [{ id: "drinks", name: "Bebidas" }] },
+      upsell: { rows: [{ item_id: "drink" }] },
+    },
+  };
+  test("reports a genuine lack of measurable proposals without inventing a minimum", () => {
+    const priceOnly = { operations: [{ entity: "items", kind: "update", id: "promoted", values: { price_cents: 9999 }, before: { price_cents: 10000 } }] };
+    const existingSuggestion = { operations: [{ entity: "upsell", kind: "create", values: { item_id: "drink" } }] };
+    expect(estimateAnalysisFromProposals(ctx, [priceOnly, existingSuggestion])).toMatchObject({
+      available: false, reason: expect.stringContaining("base de vendas suficiente"),
+    });
+    expect(estimateAnalysisFromProposals({ ...ctx, sales: { ...sales, orders: 9 } }, [priceOnly])).toMatchObject({
+      available: false, reason: expect.stringContaining("pedidos suficientes"),
+    });
+  });
+
+  test("a category-only change projects promoted products without crediting demoted ones", () => {
+    const result = estimateAnalysisFromProposals(ctx, [{
+      operations: [
+        { entity: "categories", kind: "update", id: "pizzas", before: { position: 2 }, values: { position: 1 } },
+        { entity: "categories", kind: "update", id: "borders", before: { position: 1 }, values: { position: 2 } },
+      ],
+    }]);
+    expect(result).toMatchObject({ min_cents: 16_000, max_cents: 40_000, available: true });
+    expect(result.breakdown).toHaveLength(1);
+  });
+
+  test("marketing projections require a new activation, Plus, connection and observed eligibility", () => {
+    const action = { operations: [{
+      entity: "whatsapp_bot_settings", kind: "update", values: { automations: { cart: { enabled: true } } },
+    }] };
+    const eligible = { ...ctx, growth_settings: { marketing: { plus: true, whatsapp_connected: true, settings: { cart: { enabled: false } } } } };
+    expect(estimateAnalysisFromProposals(eligible, [action])).toMatchObject({ available: true, min_cents: 20_000, max_cents: 40_000 });
+    expect(estimateAnalysisFromProposals(ctx, [action])).toMatchObject({ available: false });
+    expect(estimateAnalysisFromProposals({
+      ...eligible, growth_settings: { marketing: { ...eligible.growth_settings.marketing, settings: { cart: { enabled: true } } } },
+    }, [action])).toMatchObject({ available: false });
   });
 });

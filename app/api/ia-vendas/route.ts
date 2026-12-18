@@ -1,10 +1,10 @@
 import { randomUUID } from "crypto";
-import type { PoolClient } from "pg";
+import { after } from "next/server";
 import { analysisPreview } from "@/lib/ia-vendas/paywall";
 import { aiAccess, requireIaPlus, IaPlusRequired, IaImageLimitReached, saveImageLimitNotice } from "@/lib/ia-vendas/access";
-import { API_ANALYSIS_ENABLED, analysisConversation } from "@/lib/ia-vendas/analysis";
+import { analysisConversation } from "@/lib/ia-vendas/analysis";
 import { runChat } from "@/lib/ia-vendas/chat";
-import { assistantConversationLimit } from "@/lib/ia-vendas/runs";
+import { assistantConversationLimit, beginRun, finishRun } from "@/lib/ia-vendas/runs";
 import { query, withTransaction } from "@/lib/database/sql";
 import { authorize, failure } from "@/lib/ia-vendas/http";
 import { SalesError, supportsIndividualReview, type Action } from "@/lib/ia-vendas/types";
@@ -13,7 +13,7 @@ import { signedAttachment } from "@/lib/ia-vendas/files";
 import { execute, reviewOperation } from "@/lib/ia-vendas/actions";
 import { applyProposal } from "@/lib/ia-vendas/application";
 import { imageUrl } from "@/lib/ia-vendas/data";
-import { LIMITS } from "@/lib/ia-vendas/config";
+import { ANALYSIS_REQUEST_CARD, LIMITS } from "@/lib/ia-vendas/config";
 import { hasIMenuPlusAccess, readIMenuPlusAccess } from "@/lib/addons/access";
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -24,25 +24,6 @@ async function latestCompletedAnalysisAt(restaurant: string): Promise<string | n
   );
   return result.rows[0]?.finished_at || null;
 }
-const ANALYSIS_REQUEST_CARD = JSON.stringify([{ type: "analysis_request" }]);
-
-async function analysisRequestState(restaurant: string, conversation: string, client?: Pick<PoolClient, "query">) {
-  const sql = `WITH latest AS (
-    SELECT max(finished_at) AS finished_at FROM public.ia_vendas_runs
-    WHERE restaurant_id=$1 AND kind='analysis' AND status='completed' AND result->>'detached_at' IS NULL AND result->'report'->>'status'='complete'
-  ) SELECT latest.finished_at,
-    (SELECT count(*) FROM (SELECT 1 FROM public.orders WHERE restaurant_id=$1 AND status='done' LIMIT 10) completed_orders) < 10 AS below_threshold,
-    (SELECT max(m.created_at) FROM public.ia_vendas_messages m
-      JOIN public.restaurant_addons a ON a.restaurant_id=m.restaurant_id AND a.product_key='ia_plus'
-      WHERE m.restaurant_id=$1 AND m.conversation_id=$2 AND m.role='user'
-        AND m.cards @> $3::jsonb AND m.created_at>=coalesce(a.activated_at,a.created_at)
-        AND (latest.finished_at IS NULL OR m.created_at>latest.finished_at)) AS requested_at FROM latest`;
-  const params = [restaurant, conversation, ANALYSIS_REQUEST_CARD];
-  const result = client ? await client.query(sql, params) : await query(sql, params);
-  const row = result.rows[0];
-  return { below_threshold: row?.below_threshold === true, requested_at: row?.requested_at ?? null, finished_at: row?.finished_at ?? null };
-}
-
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url),
@@ -209,11 +190,19 @@ export async function GET(request: Request) {
     const plus = access?.plus ?? await hasIMenuPlusAccess(restaurant);
     const visibleAnalyses = plus ? hydratedAnalyses : hydratedAnalyses.map(analysisPreview);
     const latest_analysis_finished_at = await latestCompletedAnalysisAt(restaurant);
-    const requestState = analysisConversation && plus
-      ? await analysisRequestState(restaurant, id)
+    const activeAnalysis = running.rows.find((run) => run.kind === "analysis");
+    const analysis_requestable = !!(analysisConversation && plus && !activeAnalysis);
+    const analysisFailure = analysis_requestable && url.searchParams.get("surface") === "analysis"
+      ? (await query(
+          `SELECT coalesce(error,'O processamento da análise foi interrompido. Solicite uma nova análise.') AS error
+           FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND kind='analysis'
+             AND result->>'owner_requested'='true'
+             AND created_at>coalesce($2::timestamptz,'-infinity'::timestamptz)
+             AND (status='failed' OR (status='running' AND created_at<now()-interval '6 minutes'))
+           ORDER BY created_at DESC LIMIT 1`,
+          [restaurant, latest_analysis_finished_at],
+        )).rows[0]?.error
       : null;
-    const analysis_requestable = !!(requestState && (requestState.below_threshold || requestState.finished_at) && !requestState.requested_at &&
-      !running.rows.some((run) => run.kind === "analysis"));
     const visibleIds = new Set(visibleAnalyses.flatMap(a => [...(a.result?.report?.opportunities || []), ...(a.result?.report?.review_items || [])].flatMap(o => o.action_ids || [])));
     return Response.json(
       {
@@ -229,9 +218,10 @@ export async function GET(request: Request) {
         instructions: memory.rows[0]?.instructions || "",
         analysis_available_at: null,
         analysis_requestable,
-        analysis_requested_at: requestState?.requested_at ?? null,
+        analysis_requested_at: analysisConversation && plus ? activeAnalysis?.created_at ?? null : null,
+        ...(analysisFailure ? { error: analysisFailure } : {}),
         latest_analysis_finished_at,
-        running: running.rows[0] || null,
+        running: (analysisConversation ? activeAnalysis || running.rows[0] : running.rows[0]) || null,
         has_more: messages.rows.length > 50,
         references: Object.fromEntries(refs.rows.map((r) => [r.id, r.name])),
       },
@@ -261,74 +251,38 @@ export async function POST(request: Request) {
       );
       return Response.json({ ok: true });
     }
-    if (body.command === "request_analysis") {
+    if (body.command === "request_analysis" || body.command === "start_analysis") {
       await requireIaPlus(restaurant);
-      const conversation = await analysisConversation(restaurant);
-      const requested = await withTransaction(async (c) => {
-        // Serialize requests for the fixed conversation; this marker is not an analysis run.
-        await c.query("SELECT id FROM public.ia_vendas_conversations WHERE restaurant_id=$1 AND id=$2 FOR UPDATE", [restaurant, conversation]);
-        if (!(await hasIMenuPlusAccess(restaurant, c))) throw new IaPlusRequired();
-        const existing = await c.query(
-          "SELECT 1 FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND kind='analysis' AND status='running' LIMIT 1",
-          [restaurant],
-        );
-        if (existing.rowCount) return false;
-        const state = await analysisRequestState(restaurant, conversation, c);
-        if (state.requested_at) return true;
-        if (!state.below_threshold && !state.finished_at) return false;
-        await c.query(
-          "INSERT INTO public.ia_vendas_messages (restaurant_id,conversation_id,role,content,cards) VALUES ($1,$2,'user','Solicitar análise',$3::jsonb)",
-          [restaurant, conversation, ANALYSIS_REQUEST_CARD],
-        );
-        return true;
-      });
-      return Response.json({ requested });
-    }
-    if (body.command === "start_analysis") {
-      if (!API_ANALYSIS_ENABLED)
-        throw new SalesError("Análises via API desativadas. Use o ChatGPT.", 410);
-      await requireIaPlus(restaurant);
-      const existing = (
-        await query(
-          "SELECT id FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND kind='analysis' AND status='completed' AND result->>'detached_at' IS NULL AND result->'report'->>'status'='complete' ORDER BY created_at DESC LIMIT 1",
-          [restaurant],
-        )
-      ).rows[0];
-      if (existing)
-        return Response.json({ status: "completed", run_id: existing.id });
-
-      const running = (
-        await query(
-          "SELECT id FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND kind='analysis' AND status='running' ORDER BY created_at DESC LIMIT 1",
-          [restaurant],
-        )
-      ).rows[0];
-      if (running)
-        return Response.json({ status: "running", run_id: running.id });
-
       const conversation = await analysisConversation(restaurant);
       const run = randomUUID();
-      let analysisError: string | undefined;
-      let duplicateStatus: string | undefined;
-      await runChat({
-        restaurant,
-        conversation,
-        run,
-        text: "Analise meu restaurante e priorize as melhorias com maior impacto.",
-        attachments: [],
-        deep: true,
-        immediate: true,
-        send: (event, data) => {
-          if (event === "error") analysisError = data.message;
-          if (data.duplicate) duplicateStatus = data.status;
-        },
+      const existing = await beginRun(restaurant, conversation, run, "analysis", { owner_requested: true });
+      if (existing) return Response.json({
+        requested: true, status: existing.status, run_id: existing.id, conversation_id: conversation,
       });
-      if (analysisError) throw new SalesError(analysisError, 500);
+      // Persist the run before responding so reloads and concurrent requests see it.
+      // Inference starts with the normal Responses API after the short HTTP response.
+      try {
+        after(async () => {
+          try {
+            await runChat({
+              restaurant, conversation, run,
+              text: "Analise meu restaurante e priorize as melhorias com maior impacto.",
+              attachments: [], deep: true, immediate: true, reservedRun: true, send: () => {},
+            });
+          } catch {
+            await finishRun(restaurant, run, null, "Não foi possível concluir a análise. Solicite uma nova análise.");
+          }
+        });
+      } catch (error) {
+        await finishRun(restaurant, run, null, "Não foi possível iniciar a análise. Solicite uma nova análise.");
+        throw error;
+      }
       return Response.json({
-        status: duplicateStatus || "completed",
+        requested: true,
+        status: "running",
         run_id: run,
         conversation_id: conversation,
-      });
+      }, { status: 202 });
     }
     if (body.command === "create_conversation") {
       const row = (

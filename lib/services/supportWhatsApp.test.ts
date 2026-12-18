@@ -33,6 +33,72 @@ beforeEach(() => {
     (resolveWahaChatPhone as jest.Mock).mockResolvedValue("5511999999999");
 });
 
+describe("deterministic initial support greeting", () => {
+    const body = "Olá, preciso de ajuda com o iMenu!";
+    const generic = "Olá! Como podemos ajudar você hoje?";
+    const conversation = {
+        id: "conversation-greeting", chat_id: "5511999999999@c.us",
+        phone: "5511999999999", customer_name: null, restaurant_id: null,
+        mode: "ai", handoff_prompted_at: null,
+    };
+
+    test.each([
+        ["JOÃO SILVA", "Olá, João! Como podemos ajudar você hoje?"],
+        ["Maria Eduarda", "Olá, Maria! Como podemos ajudar você hoje?"],
+        ["Bárbara de Souza", "Olá, Bárbara! Como podemos ajudar você hoje?"],
+        ["Renata", "Olá, Renata! Como podemos ajudar você hoje?"],
+        ["Saborosas Massa", generic],
+        ["Pizzaria do João", generic],
+        ["Ana Doces", generic],
+        ["Maria Bonita", generic],
+        ["Carlos Sabores", generic],
+        ["Silva", generic],
+        ["Contato", generic],
+        ["João 123", generic],
+        ["Maria 😊", generic],
+        [null, generic],
+    ])("draft greeting for %s", async (customerName, expected) => {
+        (query as jest.Mock).mockImplementation(async (sql: string) => {
+            if (sql.startsWith("SELECT phone, chat_id")) return { rows: [conversation], rowCount: 1 };
+            if (sql.startsWith("SELECT m.id,m.body,c.customer_name")) {
+                return { rows: [{ id: "inbound", body, customer_name: customerName }], rowCount: 1 };
+            }
+            return { rows: [], rowCount: 0 };
+        });
+
+        const { generateSupportReplyDraft } = await import("./supportWhatsApp");
+        await expect(generateSupportReplyDraft(conversation.id)).resolves.toBe(expected);
+        expect(generateSupportReply).not.toHaveBeenCalled();
+        expect(sendWahaText).not.toHaveBeenCalled();
+    });
+
+    test("automatically sends a generic greeting for a restaurant profile without invoking AI", async () => {
+        const messageId = "provider-greeting";
+        (sendWahaText as jest.Mock).mockResolvedValue(undefined);
+        (query as jest.Mock).mockImplementation(async (sql: string) => {
+            if (sql.startsWith("SELECT phone FROM support_conversations")) return { rows: [{ phone: conversation.phone }], rowCount: 1 };
+            if (sql.includes("bool_or(blocked_handoff)")) return { rows: [{ blacklisted: false, blocked_handoff: false }], rowCount: 1 };
+            if (sql.includes("SELECT id, chat_id, phone") || sql.startsWith("UPDATE support_conversations SET phone")) return { rows: [conversation], rowCount: 1 };
+            if (sql.startsWith("SELECT mode, last_inbound_at")) return { rows: [conversation], rowCount: 1 };
+            if (sql.startsWith("SELECT provider_message_id FROM support_messages")) return { rows: [{ provider_message_id: messageId }], rowCount: 1 };
+            if (sql.startsWith("SELECT phone, chat_id")) return { rows: [conversation], rowCount: 1 };
+            if (sql.startsWith("INSERT INTO support_messages") && sql.includes("'outbound'")) return { rows: [{ id: "outbound" }], rowCount: 1 };
+            return { rows: [], rowCount: 0 };
+        });
+
+        const { processSupportIncomingWhatsAppMessage } = await import("./supportWhatsApp");
+        await processSupportIncomingWhatsAppMessage({
+            sessionName: "imenu-support", chatId: conversation.chat_id, body, hasMedia: false,
+            messageId, customerName: "Saborosas Massa", botEnabled: true,
+        });
+        expect(sendWahaText).toHaveBeenCalledWith("imenu-support", conversation.chat_id, generic);
+        expect(generateSupportReply).not.toHaveBeenCalled();
+        expect(classifySupportFollowup).not.toHaveBeenCalled();
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("'outbound'"),
+            [conversation.id, generic, `${messageId}:greeting`, null, null, null]);
+    });
+});
+
 describe("WhatsApp session alarms", () => {
     const url = process.env.IMENU_SUPPORT_PUBLIC_URL;
     const connection = {

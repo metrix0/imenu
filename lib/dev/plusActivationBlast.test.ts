@@ -1,4 +1,4 @@
-import { buildPlusActivationMessage, getPlusActivationCandidates, PLUS_ACTIVATION_MESSAGE, PLUS_LOW_GMV_MESSAGE, PLUS_NO_GMV_MESSAGE } from "./plusActivationBlast";
+import { buildPlusActivationMessage, getPlusActivationCandidates, getSentPlusActivationBlasts, PLUS_ACTIVATION_MESSAGE, PLUS_LOW_GMV_MESSAGE, PLUS_NO_GMV_MESSAGE } from "./plusActivationBlast";
 import { query } from "@/lib/database/sql";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES } from "@/lib/addons/products";
 
@@ -61,4 +61,24 @@ test("does not query feature adoption when every eligible candidate has low GMV"
     }] });
     expect(await getPlusActivationCandidates()).toEqual([expect.objectContaining({ message: PLUS_LOW_GMV_MESSAGE })]);
     expect(mockQuery).toHaveBeenCalledTimes(1);
+});
+
+test("reports the variant from recorded sent activation blasts and leaves restaurants without history absent", async () => {
+    const sentAt = "2026-12-08T21:10:00Z";
+    const mockQuery = query as jest.Mock;
+    mockQuery.mockResolvedValueOnce({ rows: [
+        { restaurant_id: "zero", message: PLUS_NO_GMV_MESSAGE, sent_at: sentAt },
+        { restaurant_id: "low", message: PLUS_LOW_GMV_MESSAGE, sent_at: sentAt },
+        { restaurant_id: "adoption", message: buildPlusActivationMessage(unused), sent_at: sentAt },
+        { restaurant_id: "missing-text", message: null, sent_at: sentAt },
+    ] });
+    const ids = ["zero", "low", "adoption", "missing-text", "unsent"];
+
+    expect(await getSentPlusActivationBlasts(ids)).toEqual(new Map([
+        ["zero", { label: "Sem GMV", sentAt }],
+        ["low", { label: "GMV baixo", sentAt }],
+        ["adoption", { label: "Baixa adoção", sentAt }],
+        ["missing-text", { label: "Ativação Plus", sentAt }],
+    ]));
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("w.status = 'sent'"), [ids, "support:plus-activation:%"]);
 });

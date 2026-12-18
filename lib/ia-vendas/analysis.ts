@@ -6,8 +6,8 @@ import { isUuid } from "./catalog";
 import { failure } from "./http";
 import { SalesError } from "./types";
 
-// Analyses are authored in ChatGPT; never initiate paid OpenAI API analyses.
-export const API_ANALYSIS_ENABLED = false;
+// New analyses run immediately. Do not resume old paid Batch jobs automatically.
+const API_ANALYSIS_BATCH_ENABLED = false;
 
 export function authorizeAnalysis(request: Request, cron = false) {
   const secret = (cron ? process.env.CRON_SECRET : process.env.IA_VENDAS_ANALYSIS_SECRET || process.env.CRON_SECRET)?.trim();
@@ -28,7 +28,7 @@ export async function analysisConversation(restaurant: string) {
 }
 
 export async function processAnalysisBatches() {
-  if (!API_ANALYSIS_ENABLED) return [];
+  if (!API_ANALYSIS_BATCH_ENABLED) return [];
   const jobs = (await query(
     "SELECT id,restaurant_id FROM public.ia_vendas_runs WHERE status='running' AND kind='analysis' AND result->'batch'->>'mode'='batch' ORDER BY coalesce(result->'batch'->>'polled_at',created_at::text) LIMIT 3",
   )).rows;
@@ -63,13 +63,10 @@ export async function processAnalysisBatches() {
   return processed;
 }
 
-// Internal/manual entry point. Analysis uses Batch unless explicitly invoked by
-// the separate immediate test route; the customer chat route remains unchanged.
-export async function startAnalysis(request: Request, immediate = false) {
+// Internal on-demand entry point. Both protected routes use immediate inference.
+export async function startAnalysis(request: Request) {
   try {
     authorizeAnalysis(request);
-    if (!API_ANALYSIS_ENABLED)
-      throw new SalesError("Análises via API desativadas. Use o ChatGPT.", 410);
     const body = await request.json();
     if (!isUuid(body.restaurant_id) || (body.run_id != null && !isUuid(body.run_id)) ||
         (body.text != null && (typeof body.text !== "string" || !body.text.trim() || body.text.length > 8000)))
@@ -78,18 +75,22 @@ export async function startAnalysis(request: Request, immediate = false) {
     const run = body.run_id || randomUUID();
     let error: string | undefined;
     let duplicateStatus: string | undefined;
+    let duplicateRun: string | undefined;
     await runChat({ restaurant: body.restaurant_id, conversation, run,
       text: body.text?.trim() || "Analise meu restaurante e priorize as melhorias com maior impacto.",
-      attachments: [], deep: true, immediate,
+      attachments: [], deep: true, immediate: true,
       send: (event, data) => {
         if (event === "error") error = data.message;
-        if (data.duplicate) duplicateStatus = data.status;
+        if (data.duplicate) {
+          duplicateStatus = data.status;
+          duplicateRun = data.run_id;
+        }
       },
     });
-    return Response.json({ run_id: run, conversation_id: conversation,
-      mode: immediate ? "immediate" : "batch",
-      status: error ? "failed" : duplicateStatus || (immediate ? "completed" : "queued"),
+    return Response.json({ run_id: duplicateRun || run, conversation_id: conversation,
+      mode: "immediate",
+      status: error ? "failed" : duplicateStatus || "completed",
       ...(error ? { error } : {}),
-    }, { status: error ? 500 : immediate || duplicateStatus ? 200 : 202 });
+    }, { status: error ? 500 : 200 });
   } catch (e) { return failure(e); }
 }

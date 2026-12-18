@@ -1,5 +1,6 @@
 "use client";
 
+import { getMenuLinkError } from "@/lib/menu/menuLinkErrors";
 import { useEffect, useState } from "react";
 import type { DateRange } from "@/lib/utils/dateRange";
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip } from "chart.js";
@@ -32,17 +33,6 @@ type Analysis = {
     snapshotGmvCents: number | null;
     snapshotDays: number | null;
 };
-type Missing = {
-    addonId: string;
-    restaurantId: string;
-    restaurantName: string;
-    activatedAt: string;
-    waitingSeconds: number;
-    latestAttemptAt: string | null;
-    latestAttemptStatus: string | null;
-    alertCount: number;
-    latestAlarmAt: string | null;
-};
 type MenuScans = {
     restaurantsTried: number;
     restaurantsTracked: number;
@@ -56,10 +46,13 @@ type MenuScans = {
         created_at: string;
         input_type: "link" | "files";
         outcome: keyof typeof scanOutcomes;
+        error_code: string | null;
         items: number | null;
         provider: "Gemini" | "OpenAI" | null;
         reused: boolean;
         fallback: boolean;
+        navigation_clicks?: number;
+        reader_fallback?: boolean;
         analysis_elapsed_ms: number | null;
     }>;
 };
@@ -69,6 +62,7 @@ type MenuScanDetails = {
     sourceUrl: string | null;
     sourceInput: string | null;
     linkDomain: string | null;
+    errorCode: string | null;
     files: { name: string; url: string | null }[];
     elapsedMs: number | null;
     viewedAt: string | null;
@@ -92,6 +86,12 @@ const scanOutcomes = {
     reviewed: { label: "Visualizado", variant: "neutral" },
     unconfirmed: { label: "Sem confirmação", variant: "neutral" },
 } as const;
+
+function linkScanFailureMessage(errorCode: string | null | undefined): string | undefined {
+    if (errorCode === "link_http_422") return "Falha na leitura do link. O motivo específico não foi registrado.";
+    if (errorCode === "link_http_400") return "O endereço informado foi rejeitado.";
+    return getMenuLinkError(errorCode)?.message ?? errorCode ?? undefined;
+}
 
 const interruptionStages = {
     analysis: "Antes de visualizar o resultado",
@@ -144,7 +144,6 @@ type QualityAssurance = {
         measuredActivations: number;
     };
     analyses: PageData<Analysis>;
-    missing: Missing[];
 };
 
 function duration(minutes: number | null) {
@@ -156,14 +155,9 @@ function duration(minutes: number | null) {
     if (hours < 24) return String(hours) + "h " + String(rest) + "min";
     return String(Math.floor(hours / 24)) + "d " + String(hours % 24) + "h";
 }
-const attemptLabel: Record<string, string> = {
-    completed: "Sem relatório válido", running: "Em andamento", failed: "Falhou", pending: "Pendente",
-};
-
 export default function QualityAssuranceSection({ range }: { range: DateRange }) {
     const rangeQuery = new URLSearchParams(range).toString();
     const [page, setPage] = useState(0);
-    const [missingPage, setMissingPage] = useState(0);
     const [scanPage, setScanPage] = useState(0);
     const [scans, setScans] = useState<MenuScans | null>(null);
     const [scanLoading, setScanLoading] = useState(true);
@@ -269,25 +263,6 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                 </div>
             </section>
             <section className={`${styles.tableSection} ${styles.fitTable}`}>
-                <h2>Restaurantes Plus sem análise <span className="font-normal text-gray-500 panel-text-secondary">({data.missing.length})</span></h2>
-                <div>
-                    <PagedTable data={{ rows: data.missing.slice(missingPage * 10, (missingPage + 1) * 10), total: data.missing.length, page: missingPage, pageCount: Math.max(1, Math.ceil(data.missing.length / 10)) }}
-                        rowKey={row => row.addonId}
-                        onPage={setMissingPage}
-                        onRowClick={row => openRestaurant(row.restaurantId, row.restaurantName)}
-                        columns={[
-                            { key: "restaurant", label: "Restaurante", render: row => <span title={row.restaurantName} className="block max-w-64 truncate whitespace-nowrap font-medium">{row.restaurantName}</span> },
-                            { key: "activated", label: "Plus ativado em", className: "whitespace-nowrap", render: row => formatDateTime(row.activatedAt) },
-                            { key: "waiting", label: "Aguardando há", className: "whitespace-nowrap", render: row => duration(row.waitingSeconds / 60) },
-                            { key: "lastAttempt", label: "Última tentativa", className: "whitespace-nowrap", render: row => formatDateTime(row.latestAttemptAt) },
-                            { key: "status", label: "Status", className: "whitespace-nowrap", render: row => row.latestAttemptStatus ? (attemptLabel[row.latestAttemptStatus] || row.latestAttemptStatus) : "Sem tentativa" },
-                            { key: "alarm", label: "Alarme disparado", className: "whitespace-nowrap", render: row => <Badge variant={row.alertCount > 0 ? "danger" : "neutral"}>{row.alertCount > 0 ? "Sim" : "Não"}</Badge> },
-                            { key: "alarmCount", label: "Disparos", className: "whitespace-nowrap", render: row => formatCount(row.alertCount) },
-                            { key: "lastAlarm", label: "Último alarme", className: "whitespace-nowrap", render: row => formatDateTime(row.latestAlarmAt) },
-                        ]} />
-                </div>
-            </section>
-            <section className={`${styles.tableSection} ${styles.fitTable}`}>
                 <h2>Scans de cardápio</h2>
                 {scanError ? <p role="alert" className="my-4 text-sm panel-type-sm text-red-700">Não foi possível carregar os scans.</p>
                     : scans === null ? <DevLoading /> : <>
@@ -330,10 +305,25 @@ export default function QualityAssuranceSection({ range }: { range: DateRange })
                                     onClick={event => { event.stopPropagation(); openRestaurant(row.restaurant_id, row.restaurant_name); }}>
                                     {row.restaurant_name}
                                 </button> },
-                                { key: "input", label: "Origem", render: row => row.input_type === "link" ? "Link" : "Foto / PDF" },
-                                { key: "outcome", label: "Resultado", render: row => <Badge variant={scanOutcomes[row.outcome].variant}>{scanOutcomes[row.outcome].label}</Badge> },
+                                { key: "input", label: "Origem", render: row => row.input_type === "link"
+                                    ? <span className="inline-flex flex-wrap items-center gap-1">Link
+                                        {!!row.navigation_clicks && <InfoTooltip text="Cliques de navegação solicitados pela IA."><Badge variant="info">{row.navigation_clicks} {row.navigation_clicks === 1 ? "clique" : "cliques"}</Badge></InfoTooltip>}
+                                        {row.reader_fallback && <InfoTooltip text="Leitura pública alternativa via Jina Reader."><Badge variant="warning">Jina</Badge></InfoTooltip>}
+                                    </span> : "Foto / PDF" },
+                                { key: "outcome", label: "Resultado", render: row => {
+                                    const reason = row.input_type === "link" ? linkScanFailureMessage(row.error_code) : undefined;
+                                    const reused = row.reused && !row.provider ? "Resultado reaproveitado de uma tentativa anterior." : undefined;
+                                    const infoText = [reason, reused].filter(Boolean).join(" ");
+                                    return <Badge variant={scanOutcomes[row.outcome].variant}
+                                        infoText={infoText || undefined} infoLabel="Detalhes do resultado" infoPortal
+                                        onClick={event => {
+                                            if (event.target instanceof Element && event.target.closest("button")) event.stopPropagation();
+                                        }}>
+                                        {scanOutcomes[row.outcome].label}
+                                    </Badge>;
+                                } },
                                 { key: "items", label: "Identificados", render: row => row.items == null ? "—" : formatCount(row.items) },
-                                { key: "provider", label: "IA", render: row => row.reused
+                                { key: "provider", label: "IA", render: row => row.reused && row.provider
                                     ? <InfoTooltip text={row.fallback ? "Resultado reaproveitado de uma análise que usou OpenAI como fallback do Gemini." : "Resultado reaproveitado de uma análise anterior."}>
                                         <Badge variant="info" className="gap-1">
                                             <PanelIcon icon={LucideCopy} className="h-3 w-3" aria-hidden="true" />
@@ -515,6 +505,7 @@ function MenuScanDialog({ scan, onClose, rangeQuery }: { scan: MenuScanRow; onCl
     }, [scan.id, rangeQuery]);
 
     const sourceText = details?.sourceInput ?? details?.sourceUrl;
+    const linkFailure = scan.input_type === "link" ? linkScanFailureMessage(details?.errorCode) : undefined;
 
     return <DevDialog open onClose={onClose} title="Detalhes do scan"
         description={scan.restaurant_name + " · " + formatDateTime(scan.created_at)}>
@@ -548,6 +539,10 @@ function MenuScanDialog({ scan, onClose, rangeQuery }: { scan: MenuScanRow; onCl
                                 </li>)}</ul>
                                 : <p className="text-gray-500 panel-text-secondary">Fonte original indisponível{details.linkDomain ? " · " + details.linkDomain : ""}.</p>}
                     </section>
+                    {linkFailure && <section className="space-y-1">
+                        <h3 className="font-semibold panel-weight-medium">Motivo da falha</h3>
+                        <p>{linkFailure}</p>
+                    </section>}
                     {details.geminiError && <p className="break-words"><strong>Gemini</strong> · {details.geminiError}</p>}
                     {details.openAiError && <p className="break-words"><strong>OpenAI</strong> · {details.openAiError}</p>}
                     {details.excerpt && <section className="space-y-2">

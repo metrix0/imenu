@@ -6,9 +6,10 @@ import {
 } from "./access";
 import type { PoolClient } from "pg";
 import { query, withTransaction } from "@/lib/database/sql";
-import { LIMITS, MODELS } from "./config";
+import { hasIMenuPlusAccess } from "@/lib/addons/access";
+import { ANALYSIS_REQUEST_CARD, LIMITS, MODELS } from "./config";
 import { monthlyAllowanceRemaining } from "./creditMath";
-import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError } from "./types";
+import { ANALYSIS_REQUEST_COOLDOWN_DAYS, ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError } from "./types";
 import { formatAiResetAt } from "./usageReset";
 export async function assistantConversationLimit(
   restaurant: string,
@@ -63,6 +64,20 @@ export async function beginRun(
           [restaurant, inputAdjustment, outputAdjustment],
         );
       }
+    }
+    const ownerRequested = kind === "analysis" && initialResult?.owner_requested === true;
+    if (ownerRequested) {
+      if (!(await hasIMenuPlusAccess(restaurant, c))) throw new IaPlusRequired();
+      const existingAnalysis = (await c.query(
+        `SELECT id,status FROM public.ia_vendas_runs
+         WHERE restaurant_id=$1 AND kind='analysis' AND (
+           status='running' OR (status='completed' AND result->>'detached_at' IS NULL
+             AND result->'report'->>'status'='complete'
+             AND coalesce(finished_at,created_at)>now()-($2::int * interval '24 hours')))
+         ORDER BY (status='running') DESC,created_at DESC LIMIT 1`,
+        [restaurant, ANALYSIS_REQUEST_COOLDOWN_DAYS],
+      )).rows[0];
+      if (existingAnalysis) return existingAnalysis;
     }
     if (
       (
@@ -124,7 +139,7 @@ export async function beginRun(
         );
       }
     }
-    if (kind !== "analysis" && usage.recent >= 5)
+    if ((kind !== "analysis" || ownerRequested) && usage.recent >= 5)
       throw new SalesError(
         "A IA atingiu a capacidade disponível. Tente novamente mais tarde. Caso precise de mais limite ou ajuda, entre em contato com o suporte.",
         429,
@@ -143,6 +158,13 @@ export async function beginRun(
         purchasedInput, purchasedOutput, includedInput, includedOutput,
       ],
     );
+    if (ownerRequested) {
+      // Retain the existing request marker for the analysis watchdog.
+      await c.query(
+        "INSERT INTO public.ia_vendas_messages (restaurant_id,conversation_id,role,content,cards) VALUES ($1,$2,'user','Solicitar análise',$3::jsonb)",
+        [restaurant, conversation, ANALYSIS_REQUEST_CARD],
+      );
+    }
     return null;
   });
 }

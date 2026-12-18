@@ -725,6 +725,8 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                 </div>
             </section>
 
+            <BestSellers />
+
             <section
                 id="recursos"
                 className="mx-0 px-4 pt-30 md:mx-24 md:px-8 md:pt-20 md:pb-8 min-[1400px]:mx-28 min-[1400px]:pt-24 min-[1400px]:pb-10 2xl:mx-38"
@@ -942,8 +944,6 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     </div>
                 </div>
             </section>
-
-            <BestSellers />
 
             <section className="relative mx-6 mt-20 md:mx-24 min-[1400px]:mx-28 min-[1400px]:mt-24 2xl:mx-38">
                 <div aria-hidden="true" className="absolute inset-x-10 -bottom-5 h-16 rounded-full bg-brand/30 blur-2xl" />

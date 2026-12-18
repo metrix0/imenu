@@ -14,14 +14,16 @@ const CHAT_RATES: Record<string, { input: number; output: number }> = {
   "gpt-5.6-sol": { input: 4.00, output: 20.00 },
 };
 
-// Estimate per 1024px low-quality output. Actual costs vary with dimensions,
+// Estimate per 1024px high-quality output. Actual costs vary with dimensions,
 // input images and prompt tokens (image edits may cost more).
 // https://developers.openai.com/api/docs/guides/image-generation
 const IMAGE_RATES: Record<string, number> = {
-  "gpt-image-2": 0.006,
-  "gpt-image-2-2026-04-21": 0.006,
-  "gpt-image-2.5-sunburst": 0.00588,
-  "gpt-image-2.5-flare": 0.00588,
+  "gpt-image-2": 0.21072,
+  "gpt-image-2-2026-04-21": 0.21072,
+  "gpt-image-2.5-sunburst": 0.05268,
+  "gpt-image-2.5-flare": 0.05268,
+  "gpt-image-2.6-sunburst": 0.05268,
+  "gpt-image-2.6-flare": 0.05268,
 };
 
 export function getCreditRates(): CreditRates | null {
