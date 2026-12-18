@@ -216,7 +216,6 @@ function MenuManagerContent() {
 
             <PageHeader
                 title="Cardápio"
-                description="Defina quais os itens seus clientes podem pedir."
                 actions={restaurantSlug && (
                     <Button
                         type="button"
