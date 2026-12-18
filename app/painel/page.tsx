@@ -29,12 +29,10 @@ import { useModalExitSnapshot } from "@/components/ui/Modal";
 import CustomerDetailsModal from "@/components/restaurant-owner/clientes/CustomerDetailsModal";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
 import MobilePrintButton, { useMobilePrintSettings } from "@/components/restaurant-owner/pedidos/MobilePrintButton";
+import { useActiveOrders } from "@/components/restaurant-owner/pedidos/ActiveOrdersProvider";
 import CreatePanelOrderModal from "@/components/restaurant-owner/CreatePanelOrderModal";
 import TablesOrdersModal from "@/components/restaurant-owner/mesas/TablesOrdersModal";
-import {
-    ORDER_REALTIME_EVENT,
-    useOrderSound,
-} from "@/components/restaurant-owner/OrderSoundProvider";
+import { useOrderSound } from "@/components/restaurant-owner/OrderSoundProvider";
 
 
 const ORDER_FILTERS = [
@@ -109,7 +107,7 @@ export default function PainelPedidosAtivosPage() {
     const conversationPlus = useRestaurantPlus(restaurantId);
     const modalCache = usePanelModalCache(restaurantId);
     const mobilePrint = useMobilePrintSettings(restaurantId);
-    const [orders, setOrders] = useState<OrderData[]>([]);
+    const { orders, status: ordersLoadStatus, refresh: fetchOrders } = useActiveOrders(restaurantId);
     const [orderFilters, setOrderFilters] = useState<OrderFilter[]>([]);
     const clearOrderFilters = () => setOrderFilters(current => current.length ? [] : current);
     const toggleOrderFilter = (value: OrderFilter) => setOrderFilters(current =>
@@ -134,7 +132,6 @@ export default function PainelPedidosAtivosPage() {
         requestAnimationFrame(() => searchToggleRef.current?.querySelector<HTMLButtonElement>('[aria-controls="desktop-order-search"]')?.focus({ preventScroll: true }));
     };
     const mobileFilters = useCollapsible();
-    const [ordersLoadStatus, setOrdersLoadStatus] = useState<"pending" | "loaded" | "failed">("pending");
     const [courierError, setCourierError] = useState<{ id: number; message: string } | null>(null);
     const showCourierError = useCallback((message: string) => setCourierError({ id: Date.now(), message }), []);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -165,49 +162,6 @@ export default function PainelPedidosAtivosPage() {
     }, [restaurantId]);
     const orderModalRef = useRef<PanelOrderModalHandle>(null);
 
-    // --- FETCH ORDERS ---
-    const fetchOrders = useCallback(async (restId: string) => {
-        const { data, error } = await supabase
-            .from("orders")
-            .select(`
-      *,
-      order_items (
-        id,
-        item_id,
-        pizza,
-        quantity,
-        price_cents,
-        name,
-        observation,
-        total_cents,
-        order_item_subitems (
-          id,
-          subitem_id,
-          name,
-          price_cents,
-          quantity
-        )
-      )
-    `)
-            .eq("restaurant_id", restId)
-            .in("status", [
-                "paid",
-                "pending_physical_payment",
-                "preparing",
-                "delivering",
-            ])
-            .order("created_at", { ascending: false });
-
-        if (error) {
-            console.error("Erro ao buscar pedidos:", error);
-            setOrdersLoadStatus(status => status === "loaded" ? status : "failed");
-            return;
-        }
-
-        setOrders((data as any[]) || []);
-        setOrdersLoadStatus("loaded");
-    }, []);
-
     const handleViewOrder = useCallback((order: OrderData) => {
         setSelectedOrder(order);
         setIsDetailsOpen(true);
@@ -215,11 +169,10 @@ export default function PainelPedidosAtivosPage() {
 
     // --- INIT ---
     useEffect(() => {
+        let active = true;
         const init = async () => {
             // CENÁRIO A: Já temos o ID no Zustand (Navegação interna)
             if (restaurantId) {
-                const ordersRequest = fetchOrders(restaurantId);
-
                 if (!useCreationStore.getState().restaurantSlug) {
                     const { data } = await supabase
                         .from("restaurants")
@@ -227,13 +180,12 @@ export default function PainelPedidosAtivosPage() {
                         .eq("id", restaurantId)
                         .single();
 
-                    if (data && useCreationStore.getState().restaurantId === restaurantId) {
+                    if (active && data && useCreationStore.getState().restaurantId === restaurantId) {
                         setRestaurantSlug(data.url_slug);
                     }
                 }
 
-                await ordersRequest;
-                setIsLoading(false);
+                if (active) setIsLoading(false);
                 return;
             }
 
@@ -242,7 +194,7 @@ export default function PainelPedidosAtivosPage() {
                 data: { session },
             } = await supabase.auth.getSession();
             if (!session) {
-                setIsLoading(false);
+                if (active) setIsLoading(false);
                 return;
             }
 
@@ -252,35 +204,18 @@ export default function PainelPedidosAtivosPage() {
                 .eq("user_id", session.user.id)
                 .single();
 
+            if (!active) return;
             if (restaurant) {
                 // Salva no Zustand
                 setRestaurantId(restaurant.id);
                 setRestaurantSlug(restaurant.url_slug);
-
-                await fetchOrders(restaurant.id);
-
             }
             setIsLoading(false);
         };
 
         init();
-    }, [restaurantId, setRestaurantId]);
-
-    useEffect(() => {
-        if (!restaurantId) return;
-
-        const handleRealtimeUpdate = () => {
-            void fetchOrders(restaurantId);
-        };
-
-        window.addEventListener(ORDER_REALTIME_EVENT, handleRealtimeUpdate);
-        return () => {
-            window.removeEventListener(
-                ORDER_REALTIME_EVENT,
-                handleRealtimeUpdate,
-            );
-        };
-    }, [fetchOrders, restaurantId]);
+        return () => { active = false; };
+    }, [restaurantId, setRestaurantId, setRestaurantSlug]);
 
     // Mobile bell reports push notifications, independently of panel audio.
     useEffect(() => {
@@ -336,7 +271,7 @@ export default function PainelPedidosAtivosPage() {
         <OrderCard
             key={order.id}
             order={order}
-            onStatusChange={() => { modalCache?.invalidateOrders(); return fetchOrders(restaurantId); }}
+            onStatusChange={() => { modalCache?.invalidateOrders(); return fetchOrders(); }}
             onViewOrder={handleViewOrder}
             onViewConversation={conversationPlus === true ? setConversationOrderId : undefined}
             onViewProfile={setProfileOrder}
@@ -402,8 +337,10 @@ export default function PainelPedidosAtivosPage() {
                     >
                         <Badge variant={badge} className={`relative h-[26px] ${mobile ? "!px-2 max-[350px]:[&&]:text-[11px]!" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:outline-2 after:outline-offset-2 ${selectionRing} after:transition-opacity after:duration-200 after:ease-out motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
                             <span>{name}</span>
-                            <span aria-hidden="true" className="size-[3px] shrink-0 rounded-full bg-current" />
-                            <span>{count ?? "–"}</span>
+                            {count !== null && <>
+                                <span aria-hidden="true" className="size-[3px] shrink-0 rounded-full bg-current" />
+                                <span>{count}</span>
+                            </>}
                         </Badge>
                     </TextButton>
                 );
@@ -637,7 +574,7 @@ export default function PainelPedidosAtivosPage() {
                     order={selectedOrder}
                     showStatusActions
                     mobilePrintAction={mobilePrint?.enabled && <MobilePrintButton restaurantId={restaurantId} orderId={selectedOrder.id} settings={mobilePrint} />}
-                    onOrderUpdate={() => { modalCache?.invalidateOrders(); void fetchOrders(restaurantId); }}
+                    onOrderUpdate={() => { modalCache?.invalidateOrders(); void fetchOrders(); }}
                     onCourierError={showCourierError}
                     onEditOrder={(order) => {
                         setIsDetailsOpen(false);
@@ -665,7 +602,7 @@ export default function PainelPedidosAtivosPage() {
             <PanelOrderModal
                 ref={orderModalRef}
                 restaurantId={restaurantId}
-                onCreated={() => { modalCache?.invalidateOrders(); return fetchOrders(restaurantId); }}
+                onCreated={() => { modalCache?.invalidateOrders(); return fetchOrders(); }}
             />
 
             <TablesOrdersModal

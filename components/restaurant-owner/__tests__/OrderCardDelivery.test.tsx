@@ -94,3 +94,14 @@ test("iFood uses the shared red badge and branded capitalization", () => {
     expect(cardHtml).toMatch(/data-variant="danger"[^>]*><span>iFood<\/span>/);
     expect(cardHtml).not.toContain(">ifood<");
 });
+
+test("the owner sees the scheduled date and time on the first render", () => {
+    const scheduled = new Date("2026-10-10T18:00:00Z");
+    const day = scheduled.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+    const time = scheduled.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    const scheduledOrder = { ...order("paid"), restaurant_id: "restaurant", scheduled_for: scheduled.toISOString() };
+    const html = renderToStaticMarkup(<OrderCard order={scheduledOrder} onStatusChange={noop} />);
+    expect(html).toContain(`Agendado para ${day} ${time}`);
+    const courierHtml = renderToStaticMarkup(<OrderCard order={scheduledOrder} deliveryOnly staffToken="staff" staffScheduling={false} onStatusChange={noop} />);
+    expect(courierHtml).toContain(`Agendado para ${time}`);
+});
