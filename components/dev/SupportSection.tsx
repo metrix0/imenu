@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 
@@ -327,7 +327,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
             throw new Error(payload.error || "Erro ao carregar suporte.");
         }
 
-        setData(current => live && current ? { ...current, ...payload } : payload);
+        if (live) startTransition(() => setData(current => current ? { ...current, ...payload } : payload));
+        else setData(payload);
         if (!live) setError("");
         setLoading(false);
     }, [getAccessToken, supportPage, handoffPage, possiblePage, knowledgePage]);
