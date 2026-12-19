@@ -112,7 +112,15 @@ function MenuDemo({ src }: { src: string }) {
         const check = window.setInterval(() => {
             const doc = frame.current?.contentDocument;
             if (!doc || doc.readyState === "loading" || doc.URL === "about:blank") return;
-            setStatus(doc.querySelector("[data-loyalty-history-enabled]") ? "ready" : "failed");
+            if (!doc.querySelector("[data-loyalty-history-enabled]")) {
+                setStatus("failed");
+                return;
+            }
+            // The item modal locks scrolling. Keep the embedded menu the same width in both states.
+            const style = doc.createElement("style");
+            style.textContent = "html { scrollbar-width: none } html::-webkit-scrollbar { display: none }";
+            doc.head.appendChild(style);
+            setStatus("ready");
         }, 200);
         const timer = window.setTimeout(() => setStatus("failed"), 15000);
         return () => { window.clearInterval(check); window.clearTimeout(timer); };
@@ -168,9 +176,8 @@ function Demos({ exampleMenu }: { exampleMenu: string }) {
             <article data-enter="" id="testar-cardapio" className="min-w-0 scroll-mt-5">
                 <div className={styles.demoTitle}>
                     <h3 className="flex items-center gap-2"><PanelIcon icon={ShoppingBag} iconSize={20} className="text-brand" />Cardápio digital</h3>
-                    <a href={exampleMenu} target="_blank" rel="noopener" aria-label="Abrir cardápio em outra aba"
-                        title="Abrir cardápio em outra aba" className="text-[color:var(--panel-muted)] hover:bg-white hover:text-[color:var(--panel-text)]">
-                        <PanelIcon icon={ExternalLink} iconSize={17} />
+                    <a href={exampleMenu} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--panel-border)] bg-white px-2.5 text-xs font-medium hover:text-[#c43700] sm:text-sm">
+                        Ver em outra aba <PanelIcon icon={ExternalLink} iconSize={14} />
                     </a>
                 </div>
                 <DemoSurface><MenuDemo src={exampleMenu} /></DemoSurface>

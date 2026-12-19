@@ -5,7 +5,6 @@ import Image from "next/image";
 import { ArrowRight, Check } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
-import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 
@@ -97,8 +96,8 @@ export default function LandingPlans({ revamp = false }: { revamp?: boolean }) {
                             <p className="mb-4 text-sm font-semibold text-[color:var(--panel-text)]">
                                 {revamp ? "Tudo do iMenu grátis e mais" : "Tudo do iMenu, mais:"}
                             </p>
-                            {revamp ? <PlanDetails items={IA_PLUS_BENEFITS} /> : <Benefits items={IA_PLUS_BENEFITS} />}
-                            <Bonuses expandable={revamp} />
+                            <Benefits items={IA_PLUS_BENEFITS} compact={revamp} />
+                            <Bonuses />
                         </div>
                     </Card>
                 </div>
@@ -107,13 +106,13 @@ export default function LandingPlans({ revamp = false }: { revamp?: boolean }) {
     );
 }
 
-function Benefits({ items }: { items: ReadonlyArray<(typeof IA_PLUS_BENEFITS)[number]> }) {
+function Benefits({ items, compact }: { compact: boolean; items: ReadonlyArray<(typeof IA_PLUS_BENEFITS)[number]> }) {
     return (
-        <ul className="grid gap-2.5">
+        <ul className={compact ? "grid gap-3" : "grid gap-2.5"}>
             {items.map((benefit) => {
                 const Icon = benefit.icon;
                 return (
-                    <li key={benefit.title} className="flex min-w-0 items-start gap-3 border-b border-[var(--panel-border)] pb-3 last:border-b-0 last:pb-0">
+                    <li key={benefit.title} className={`flex min-w-0 items-start gap-3 ${compact ? "" : "border-b border-[var(--panel-border)] pb-3 last:border-b-0 last:pb-0"}`}>
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-[#c43700]"><PanelIcon icon={Icon} iconSize={18} aria-hidden="true" /></span>
                         <div>
                             <strong className="text-sm font-semibold text-[color:var(--panel-text)]">{benefit.title}</strong>
@@ -126,26 +125,11 @@ function Benefits({ items }: { items: ReadonlyArray<(typeof IA_PLUS_BENEFITS)[nu
     );
 }
 
-type PlanItem = (typeof IA_PLUS_BENEFITS)[number] | (typeof IA_PLUS_BONUSES)[number];
-
-function PlanDetails({ items }: { items: readonly PlanItem[] }) {
-    return <div className="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2">
-        {items.map(item => (
-            <CollapsibleSection key={item.id} title={item.title} compactHeader chevronSize="sm"
-                icon={<PanelIcon icon={item.icon} iconSize={18} className="text-brand" />}
-                titleClassName="text-sm font-medium leading-5"
-                className="[&>div:first-child]:gap-1 [&_button]:gap-2 [&_button>span:first-child]:w-5">
-                <p className="pb-1 text-sm leading-5 text-[color:var(--panel-muted)] sm:-ml-6">{item.description}</p>
-            </CollapsibleSection>
-        ))}
-    </div>;
-}
-
-function Bonuses({ expandable = false }: { expandable?: boolean }) {
+function Bonuses() {
     return (
         <div className="mt-5 rounded-[10px] bg-[var(--panel-background)] p-4">
             <p className="mb-3 text-sm font-semibold text-[color:var(--panel-text)]">+{IA_PLUS_BONUSES.length} Bônus no Plus</p>
-            {expandable ? <PlanDetails items={IA_PLUS_BONUSES} /> : <ul className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+            <ul className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
                 {IA_PLUS_BONUSES.map((bonus) => {
                     const Icon = bonus.icon;
                     return (
@@ -155,7 +139,7 @@ function Bonuses({ expandable = false }: { expandable?: boolean }) {
                         </li>
                     );
                 })}
-            </ul>}
+            </ul>
         </div>
     );
 }

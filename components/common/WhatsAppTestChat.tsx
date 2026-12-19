@@ -113,9 +113,6 @@ export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = fal
             </div>
             {!messages.length && suggestions.length > 0 && (
                 <div className="my-auto flex shrink-0 flex-col items-start gap-2 py-1">
-                    <p className="mb-0.5 rounded-lg rounded-tl-none bg-white px-3 py-2.5 text-sm text-[#172321] shadow-sm">
-                        Escolha uma pergunta ou escreva a sua.
-                    </p>
                     {suggestions.map(suggestion => (
                         <button key={suggestion} type="button"
                             className="flex min-h-11 max-w-full cursor-pointer items-center gap-2 self-end rounded-xl rounded-br-sm bg-[#dcf8d6] px-3 py-2 text-left text-sm font-medium text-[#075e54] shadow-sm transition-colors hover:bg-[#c9f3c0] focus-visible:outline-2 focus-visible:outline-[#075e54]"

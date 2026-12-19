@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { Check, Pause, Play, Sparkles } from "lucide-react";
+import { Check, MousePointer2, Pause, Play, Plus, Sparkles } from "lucide-react";
 import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
 import { LANDING_AI_FEATURES } from "./LandingAiFeatures";
 import styles from "./LandingRevamp.module.css";
@@ -16,6 +16,14 @@ const stories = {
 
 function Pizza() {
     return <Image src="/images/menu-examples/pizza-de-exemplo.webp" width={128} height={128} alt="" className="size-16 rounded-lg object-cover" />;
+}
+
+function ApplyPreview({ result }: { result: string }) {
+    return <div className={styles.apply}>
+        <span>Aplicar</span>
+        <span><PanelIcon icon={Check} iconSize={17} />{result}</span>
+        <PanelIcon icon={MousePointer2} className={styles.cursor} iconSize={23} />
+    </div>;
 }
 
 function Scene({ id }: { id: string }) {
@@ -39,24 +47,34 @@ function Scene({ id }: { id: string }) {
             return <>
                 <div className={styles.prompt}>Melhore a descrição da Calabresa</div>
                 <div className={styles.product}>
-                    <strong className="flex items-center gap-2 text-brand"><PanelIcon icon={Sparkles} /> Assistente IA</strong>
-                    <div className={styles.line}><Pizza /><div><b>Pizza de Calabresa</b><br />R$ 52,90</div></div>
-                    <p className={styles.typed}>Massa crocante com molho de tomate, calabresa dourada e rodelas finas de cebola.</p>
+                    <div className="flex items-center gap-3">
+                        <Pizza />
+                        <div><b>Pizza de Calabresa</b><br />R$ 52,90</div>
+                    </div>
+                    <div className={styles.rewrite}>
+                        <p>Calabresa com cebola.</p>
+                        <p>{"Massa crocante, molho de tomate, calabresa dourada e rodelas finas de cebola.".split(" ").map((word, i) =>
+                            <span key={i} style={{ animationDelay: (1.2 + i * .105) + "s" }}>{word} </span>)}</p>
+                    </div>
+                    <ApplyPreview result="Descrição atualizada" />
                 </div>
             </>;
         case "sales":
             return <div className={styles.product}>
-                <strong>Vendas por dia da semana</strong>
-                <div className={styles.bars}>
-                    {[36, 55, 42, 64, 86, 100, 75].map((height, i) => <span key={i}>
-                        <i style={{ height: height + "%", animationDelay: (i * .12) + "s" }} />
-                        {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"][i]}
-                    </span>)}
+                <strong className="flex items-center gap-2 text-brand"><PanelIcon icon={Sparkles} /> Sugestão do Vendas IA</strong>
+                <div className={styles.bundle}>
+                    <div className={styles.pair}>
+                        <Pizza />
+                        <PanelIcon icon={Plus} iconSize={19} className="text-brand" />
+                        {drink}
+                    </div>
+                    <div className={styles.offer}>
+                        <span>Pizza de Calabresa <b>R$ 52,90</b></span>
+                        <span>Combo com refri <b>R$ 57,90</b></span>
+                    </div>
+                    <strong className={styles.gain}>+ R$ 5,00 por combo vendido</strong>
                 </div>
-                <div className={styles.line}>
-                    <span className="flex shrink-0 items-end"><Pizza />{drink}</span>
-                    <div><b className="text-brand">Sugestão da IA</b><br />Combo de pizza e refri no sábado</div>
-                </div>
+                <ApplyPreview result="Combo no cardápio" />
             </div>;
         case "whatsapp_ai":
             return <div className={styles.chat}>

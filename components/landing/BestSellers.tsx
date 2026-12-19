@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DollarSign, Store, Ticket } from "lucide-react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -27,6 +27,72 @@ const currencyFormatter = new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",
 });
+
+const short = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+
+function AnimatedStats({ stats }: { stats: LandingStats | null }) {
+    const ref = useRef<HTMLDListElement>(null);
+    const [progress, setProgress] = useState(0);
+
+    useEffect(() => {
+        const node = ref.current;
+        if (!node || !stats) return;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+            setProgress(1);
+            return;
+        }
+        let frame: number;
+        const observer = new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting) return;
+            observer.disconnect();
+            const start = performance.now();
+            function tick(now: number) {
+                const elapsed = Math.min(1, Math.max(0, now - start) / 1100);
+                setProgress(1 - (1 - elapsed) ** 3);
+                if (elapsed < 1) frame = requestAnimationFrame(tick);
+            }
+            frame = requestAnimationFrame(tick);
+        }, { threshold: 0.2 });
+        observer.observe(node);
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+        };
+    }, [stats]);
+
+    const sales = Math.round((stats?.annualized_gmv_cents ?? 0) / 100);
+    const metrics = [
+        { icon: DollarSign, target: sales, label: "Vendas por ano", detail: "Estimativa com base nas vendas dos últimos 30 dias × 12" },
+        { icon: Ticket, target: stats?.total_orders ?? 0, label: "Pedidos" },
+        { icon: Store, target: stats?.total_restaurants ?? 0, label: "Restaurantes" },
+    ];
+    return (
+        <dl ref={ref} className="mx-auto grid max-w-6xl grid-cols-[1.1fr_1fr_1.1fr] gap-x-2 px-3 py-7 sm:grid-cols-[1.35fr_1fr_1fr] sm:divide-x sm:divide-[var(--panel-border)] sm:py-10">
+            {metrics.map(({ target, label, icon, detail }) => {
+                const value = Math.round(target * progress);
+                const prefix = detail ? "R$ " : "";
+                return (
+                    <div key={label} title={detail} className="flex flex-col items-center gap-2 text-center md:flex-row md:justify-center md:gap-4 md:text-left">
+                        <dt className="contents">
+                            <span className="grid size-9 place-items-center rounded-[10px] bg-[#fff1ea] text-brand md:size-12">
+                                <PanelIcon icon={icon} iconSize={22} aria-hidden="true" />
+                            </span>
+                            <span className="sr-only">{label} {detail}</span>
+                        </dt>
+                        <dd>
+                            <span className="sr-only">{prefix}{numberFormatter.format(target)}</span>
+                            <strong aria-hidden="true" className="block whitespace-nowrap text-[clamp(1rem,4.7vw,2.25rem)] leading-tight font-extrabold tracking-tight tabular-nums">
+                                <span className="hidden lg:inline">{prefix}{numberFormatter.format(value)}</span>
+                                <span className="lg:hidden">{prefix}{detail ? short.format(value) : numberFormatter.format(value)}</span>
+                            </strong>
+                            <span aria-hidden="true" className="mt-1 block text-xs leading-snug text-balance text-[color:var(--panel-muted)] sm:text-sm lg:text-base">{label}</span>
+                        </dd>
+                    </div>
+                );
+            })}
+        </dl>
+    );
+}
 
 export default function BestSellers({ compact = false }: { compact?: boolean }) {
     const router = useRouter();
@@ -57,43 +123,7 @@ export default function BestSellers({ compact = false }: { compact?: boolean }) 
         };
     }, []);
 
-    if (compact) {
-        const short = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
-        const sales = Math.round((stats?.annualized_gmv_cents || 0) / 100);
-        const metrics = stats && stats.total_restaurants > 0 && stats.total_orders > 0 && sales > 0
-            ? [
-                { icon: DollarSign, value: "R$ " + numberFormatter.format(sales), small: "R$ " + short.format(sales),
-                    label: "Vendas por ano", detail: "Estimativa com base nas vendas dos últimos 30 dias × 12" },
-                { icon: Ticket, value: numberFormatter.format(stats.total_orders), label: "Pedidos" },
-                { icon: Store, value: numberFormatter.format(stats.total_restaurants), label: "Restaurantes" },
-            ]
-            : [
-                { icon: DollarSign, value: "R$ 0", label: "Mensalidade" },
-                { icon: Ticket, value: "Ilimitados", label: "Pedidos" },
-                { icon: Store, value: "0%", label: "Comissão" },
-            ];
-        return (
-            <dl className="mx-auto grid max-w-6xl grid-cols-[1.1fr_1fr_1.1fr] gap-x-2 px-3 py-7 sm:grid-cols-[1.35fr_1fr_1fr] sm:divide-x sm:divide-[var(--panel-border)] sm:py-10">
-                {metrics.map(({ value, small, label, icon, detail }) => (
-                    <div key={label} title={detail} className="flex flex-col items-center justify-start gap-2 text-center md:flex-row md:justify-center md:gap-4 md:text-left">
-                        <dt className="contents">
-                            <span className="grid size-9 place-items-center rounded-[10px] bg-[#fff1ea] text-brand md:size-12">
-                                <PanelIcon icon={icon} iconSize={22} aria-hidden="true" />
-                            </span>
-                            <span className="sr-only">{label} {detail}</span>
-                        </dt>
-                        <dd>
-                            <strong className="block whitespace-nowrap text-[clamp(1rem,4.7vw,2.25rem)] leading-tight font-extrabold tracking-tight">
-                                <span className="hidden lg:inline">{value}</span>
-                                <span className="lg:hidden">{small ?? value}</span>
-                            </strong>
-                            <span aria-hidden="true" className="mt-1 block text-xs leading-snug text-balance text-[color:var(--panel-muted)] sm:text-sm lg:text-base">{label}</span>
-                        </dd>
-                    </div>
-                ))}
-            </dl>
-        );
-    }
+    if (compact) return <AnimatedStats stats={stats} />;
 
     if (restaurants.length === 0) return null;
 
