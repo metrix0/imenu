@@ -895,21 +895,9 @@ export async function runChat(args: {
 
     while (!reply && round++ < maxRounds && Date.now() < deadline) {
       if (deep && round === maxRounds && !estimated) {
-        const pending = (await query(
-          "SELECT operations,image_jobs FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND (run_id=$2 OR id=ANY($3::uuid[])) AND status='pending'",
-          [restaurant, run, cards.filter(card => card.type === "action" && isUuid(card.id)).map(card => card.id)],
-        )).rows;
-        const projection = estimateAnalysisFromProposals(ctx, pending, projectionDays);
-        cards.push({ type: "potential", ...projection });
-        estimated = true;
-        await recordTokens(restaurant, run, 0, 0, {
-          round, phase: "projection_fallback", status: "completed", available: projection.available,
-        });
         input.push({
           role: "developer",
-          content: projection.available
-            ? "A interface apresenta a projeção calculada pelo servidor. Não repita os valores. Resultado: " + JSON.stringify(projection)
-            : "O servidor calculará o potencial após a avaliação dos produtos. Não antecipe o resultado nem invente melhorias.",
+          content: "O servidor calculará o potencial após a avaliação dos produtos e das propostas vinculadas ao relatório. Não antecipe o resultado nem invente melhorias.",
         });
       }
       if (deep && round === maxRounds && !input.some(m => m.role === "developer" && m.content === finalInstructions))
@@ -1047,22 +1035,38 @@ export async function runChat(args: {
           ).rows;
           report = makeReport(ctx, cards, actions, run, result);
           if (!report.potential_estimate.available) {
-            const requested = input.filter(item => item.type === "function_call" && item.name === "estimate_revenue").reverse();
-            let projection: Data | null = null;
-            for (const call of requested) {
-              let request: Data;
-              try { request = JSON.parse(call.arguments); } catch { continue; }
-              projection = estimateAnalysisFromRecommendations(ctx, report, request, projectionDays);
-              if (projection) break;
+            const actionIds = [...new Set<string>([
+              ...report.opportunities, ...report.review_items, ...(report.product_reviews || []),
+            ].flatMap(entry => entry.action_ids || []))];
+            // The final report may reuse pending proposals from previous analyses.
+            // Project only the proposals actually referenced by this report.
+            const pending = actionIds.length ? (await query(
+              `SELECT operations,image_jobs FROM public.ia_vendas_actions
+               WHERE restaurant_id=$1 AND conversation_id=$2 AND id=ANY($3::uuid[]) AND status='pending'
+                 AND (run_id=$4 OR ${VISIBLE_PROPOSAL_RUN})`,
+              [restaurant, conversation, actionIds, run],
+            )).rows : [];
+            let projection = estimateAnalysisFromProposals(ctx, pending, projectionDays);
+            let phase = "projection_fallback";
+            if (!projection.available) {
+              phase = "projection_reviews";
+              const requested = input.filter(item => item.type === "function_call" && item.name === "estimate_revenue").reverse();
+              let recovered: Data | null = null;
+              for (const call of requested) {
+                let request: Data;
+                try { request = JSON.parse(call.arguments); } catch { continue; }
+                recovered = estimateAnalysisFromRecommendations(ctx, report, request, projectionDays);
+                if (recovered) break;
+              }
+              projection = recovered ?? estimateAnalysisFromProposals(ctx, pending, projectionDays, report.product_reviews || []);
             }
-            projection ??= estimateAnalysisFromProposals(ctx, [], projectionDays, report.product_reviews || []);
             const card = { type: "potential", ...projection };
             const index = cards.findIndex(entry => entry.type === "potential");
             if (index === -1) cards.push(card);
             else cards[index] = card;
             report.potential_estimate = card;
             if (projection.available) await recordTokens(restaurant, run, 0, 0, {
-              round, phase: "projection_reviews", status: "completed", available: true,
+              round, phase, status: "completed", available: true,
             });
           }
           reply = report.summary;

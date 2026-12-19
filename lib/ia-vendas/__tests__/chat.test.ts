@@ -893,11 +893,65 @@ test("a completed analysis calculates a revenue projection even when Sol only pr
   ]));
   expect(create).toHaveBeenCalledTimes(3);
   expect(create.mock.calls[2][0].input).toEqual(expect.arrayContaining([
-    expect.objectContaining({ role: "developer", content: expect.stringContaining('"min_cents":26080') }),
+    expect.objectContaining({ role: "developer", content: expect.stringContaining("propostas vinculadas ao relatório") }),
   ]));
   expect(recordTokens).toHaveBeenCalledWith("owner", "run", 0, 0, expect.objectContaining({
     phase: "projection_fallback", available: true,
   }));
+});
+
+test("the final fallback includes referenced previous proposals without double counting products", async () => {
+  (context as jest.Mock).mockResolvedValue(namedContext());
+  const newAction = {
+    id: "proposal", run_id: "run", title: "Esclarecer o segundo produto", reason: "Melhorar a descrição",
+    operations: [{ entity: "items", kind: "update", id: "second", before: { description: "Carne 360g" }, values: { description: "Carne 360g e acompanhamentos" } }],
+  };
+  const reusedAction = {
+    id: "previous", run_id: "previous-run", title: "Destacar a categoria", reason: "Melhorar a visibilidade",
+    operations: [
+      { entity: "categories", kind: "update", id: "cat", before: { position: 3 }, values: { position: 0 } },
+      { entity: "items", kind: "update", id: "first", before: { position: 5 }, values: { position: 0 } },
+    ],
+  };
+  const unrelatedAction = { id: "unrelated", run_id: "previous-run", title: "Outra proposta", reason: "Não vinculada", operations: [] };
+  const originalQuery = (query as jest.Mock).getMockImplementation()!;
+  (query as jest.Mock).mockImplementation((sql: string, params: any[]) => {
+    if (sql.includes("SELECT id,run_id,title,reason"))
+      return Promise.resolve({ rows: sql.includes("conversation_id=$2") ? [newAction, reusedAction, unrelatedAction] : [newAction] });
+    if (sql.includes("SELECT operations,image_jobs")) {
+      const ids = params[2];
+      return Promise.resolve({ rows: [newAction, reusedAction, unrelatedAction].filter(action => ids.includes(action.id)) });
+    }
+    return originalQuery(sql, params);
+  });
+  (propose as jest.Mock).mockResolvedValue(newAction);
+  const final = namedResult();
+  (final.opportunities as any[]).push({
+    title: reusedAction.title, explanation: reusedAction.reason, impact: "high", confidence: "medium", effort: "low", risk: "low",
+    evidence: [{ source: "sales", detail: "Vendas observadas", entity_ids: ["first", "second"] }], action_ids: [reusedAction.id],
+  });
+  final.product_reviews[0].action_ids = [reusedAction.id];
+  final.product_reviews[1].action_ids = [newAction.id];
+  const tool = (name: string, call_id: string) => ({
+    status: "completed", output: [{ type: "function_call", name, arguments: "{}", call_id }], usage: { input_tokens: 1000, output_tokens: 100 },
+  });
+  create.mockResolvedValueOnce(tool("measure_actions", "read"))
+    .mockResolvedValueOnce(tool("propose_action", "proposal-call"))
+    .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(final), usage: { input_tokens: 1000, output_tokens: 100 } });
+  const write = jest.fn().mockResolvedValue({ rows: [{ status: "running" }] });
+  (withTransaction as jest.Mock).mockImplementation(fn => fn({ query: write }));
+
+  await runChat(args);
+
+  expect(create).toHaveBeenCalledTimes(3);
+  const projectionQuery = (query as jest.Mock).mock.calls.filter(([sql]) => sql.includes("SELECT operations,image_jobs"));
+  expect(projectionQuery).toHaveLength(1);
+  expect(projectionQuery[0][1]).toEqual(["owner", "conversation", ["previous", "proposal"], "run"]);
+  expect(projectionQuery[0][0]).toContain("status='pending'");
+  const report = (finishRun as jest.Mock).mock.calls.at(-1)[2].report;
+  expect(report.potential_estimate).toMatchObject({ available: true, min_cents: 12000, max_cents: 30000 });
+  const saved = write.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO public.ia_vendas_messages"));
+  expect(JSON.parse(saved![1][4]).filter((card: any) => card.type === "potential")).toEqual([report.potential_estimate]);
 });
 
 test("the model cannot overstate the price or audience of a proposed cart addition", async () => {
