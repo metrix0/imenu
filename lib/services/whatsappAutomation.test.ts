@@ -5,6 +5,7 @@ import { getCrmReply } from "@/lib/services/crmAutomations";
 import { sendWahaText, sendWahaList, startWahaTyping, stopWahaTyping, resolveWahaChatPhone } from "@/lib/services/wahaClient";
 import { buildDeliveryDetails, DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, getRestaurantTemplateData, getWhatsAppBotSettings } from "@/lib/services/whatsappMessageTemplates";
 import { sendOwnerPush } from "@/lib/push/server";
+import { recordAiRequestFailure } from "@/lib/dev/health";
 import { isRecentWahaMessage, processIncomingWhatsAppMessage, simulateWhatsAppBotMessage, type WhatsAppDemoState } from "./whatsappAutomation";
 
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
@@ -14,6 +15,7 @@ jest.mock("@/lib/services/whatsappAi", () => ({ getWhatsAppAiReply: jest.fn() })
 jest.mock("@/lib/services/crmAutomations", () => ({ getCrmReply: jest.fn() }));
 jest.mock("@/lib/services/whatsappNotification", () => ({ handleOrderNotificationReply: jest.fn().mockResolvedValue(false) }));
 jest.mock("@/lib/push/server", () => ({ sendOwnerPush: jest.fn() }));
+jest.mock("@/lib/dev/health", () => ({ recordAiRequestFailure: jest.fn().mockResolvedValue(undefined) }));
 jest.mock("@/lib/services/wahaClient", () => ({ sendWahaText: jest.fn(), sendWahaList: jest.fn(), isWahaHttpErrorStatus: (error: { status?: number }, status: number) => error?.status === status, startWahaTyping: jest.fn(), stopWahaTyping: jest.fn(), resolveWahaChatPhone: jest.fn() }));
 jest.mock("@/lib/services/whatsappMessageTemplates", () => {
     const actual = jest.requireActual("@/lib/services/whatsappMessageTemplates");
@@ -51,6 +53,28 @@ beforeEach(() => {
 test.each(["menu", "cardapio", "onde esta meu pedido", "entrega", "pagamento", "atendente"])("lets AI interpret '%s' before keyword routing", async (body) => {
     await processIncomingWhatsAppMessage({ ...input, body });
     expect(getWhatsAppAiReply).toHaveBeenCalledTimes(1);
+});
+
+test.each([false, true])("retries the local guard before sending the completed AI reply (exhausted=%s)", async exhausted => {
+    let answered = false;
+    let checks = 0;
+    (getWhatsAppAiReply as jest.Mock).mockImplementation(async () => {
+        answered = true;
+        return { text: "Temos pizza!" };
+    });
+    const original = (query as jest.Mock).getMockImplementation()!;
+    (query as jest.Mock).mockImplementation(async (sql: string, args: unknown[]) => {
+        if (answered && sql.startsWith("SELECT provider_message_id FROM whatsapp_messages")) {
+            checks++;
+            if (checks === 1 || exhausted) throw new Error("temporary error");
+        }
+        return original(sql, args);
+    });
+    await processIncomingWhatsAppMessage(input);
+    expect(checks).toBe(2);
+    expect(getWhatsAppAiReply).toHaveBeenCalledTimes(1);
+    expect(sendWahaText).toHaveBeenCalledTimes(exhausted ? 0 : 1);
+    expect(recordAiRequestFailure).toHaveBeenCalledTimes(exhausted ? 1 : 0);
 });
 test("keeps CRM and human/storm suppression ahead of AI", async () => {
     for (mode of ["human", "storm"]) await processIncomingWhatsAppMessage(input);

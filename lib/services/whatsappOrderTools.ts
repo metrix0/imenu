@@ -9,6 +9,7 @@ import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { parsePizzaSettings, isPizzaItem, PizzaPricingError } from "@/lib/pizza/pricing";
 import { PromotionPricingError } from "@/lib/promotions/orderPricing";
 import { isUuid } from "@/lib/promotions/automatic";
+import { retryWhatsAppInternalStep, WhatsAppInternalStepError } from "./whatsappAiRuntime";
 import {
     bindWhatsAppOrder, readWhatsAppOrderDraft, saveWhatsAppOrderDraft, WhatsAppOrderError, WHATSAPP_DRAFT_TTL,
     type DraftAddress, type DraftLine, type WhatsAppOrderChat, type WhatsAppOrderDraft,
@@ -316,7 +317,15 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
         }
     }
 
-    return { instructions: ORDER_INSTRUCTIONS, draftForModel, execute, confirm };
+    const executeWithRetry = (name: string, args: Record<string, unknown>) => {
+        const initialState = state;
+        return retryWhatsAppInternalStep("executar ferramenta do pedido", () => {
+            // A successful draft mutation may not be replayed if preparing its result fails.
+            if (state !== initialState) throw new WhatsAppInternalStepError("preparar resultado do pedido", new Error("Draft changed"));
+            return execute(name, args);
+        });
+    };
+    return { instructions: ORDER_INSTRUCTIONS, draftForModel, execute: executeWithRetry, confirm };
 }
 
 function cleanText(value: unknown, length = 120) {

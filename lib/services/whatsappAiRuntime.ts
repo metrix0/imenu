@@ -4,6 +4,29 @@ import type { ResponseInput } from "openai/resources/responses/responses";
 
 const AI_RETRY_DELAYS_MS = [500, 1_500] as const;
 
+export class WhatsAppInternalStepError extends Error {
+    constructor(readonly step: string, cause: unknown) {
+        super(`Falha no processamento iMenu (${step})`, { cause });
+    }
+}
+
+// Retry the failed local step in place. Completed model calls and tools must
+// never be replayed when a later step fails.
+export async function retryWhatsAppInternalStep<T>(step: string, operation: () => T | Promise<T>): Promise<T> {
+    try {
+        return await operation();
+    } catch (error) {
+        if (error instanceof WhatsAppInternalStepError) throw error;
+        console.warn("[WHATSAPP_AI] internal retry", { step, error: describeOpenAiFailure(error) });
+    }
+    try {
+        return await operation();
+    } catch (error) {
+        if (error instanceof WhatsAppInternalStepError) throw error;
+        throw new WhatsAppInternalStepError(step, error);
+    }
+}
+
 export function isRetryableWhatsAppAiError(error: unknown): boolean {
     const value = error as {
         status?: unknown;

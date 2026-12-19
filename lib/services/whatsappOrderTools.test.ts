@@ -138,6 +138,24 @@ const add = {
     line_id: null, item_ids: [productId], quantity: 2, options: [{ id: optionId, quantity: 1 }], observation: "Sem cebola",
 };
 
+test("recovers a committed cart update whose database response was lost without adding it twice", async () => {
+    const checkout = await loadWhatsAppOrderTools(context);
+    const original = (query as jest.Mock).getMockImplementation()!;
+    const revisions: string[] = [];
+    (query as jest.Mock).mockImplementation(async (sql: string, args: unknown[]) => {
+        const result = await original(sql, args);
+        if (sql.includes("UPDATE whatsapp_conversations SET order_draft")) {
+            revisions.push(JSON.parse(args[3] as string).revision);
+            if (revisions.length === 1) throw new Error("connection lost after commit");
+        }
+        return result;
+    });
+    expect(await checkout.execute("order_set_item", add)).toMatchObject({ output: { draft: { items: [{ quantity: 2 }] } } });
+    expect(draft?.items).toHaveLength(1);
+    expect(revisions).toHaveLength(2);
+    expect(revisions[0]).toBe(revisions[1]);
+});
+
 async function prepare(payment = "pix", destination = "retirada") {
     const checkout = await loadWhatsAppOrderTools(context);
     await checkout.execute("order_set_item", add);

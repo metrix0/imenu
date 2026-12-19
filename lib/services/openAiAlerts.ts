@@ -67,6 +67,16 @@ type OperationTelemetry = {
 };
 const operationTelemetry = new AsyncLocalStorage<OperationTelemetry>();
 
+// Local processing can exhaust its retries even after a successful HTTP call,
+// or before the first model request. Preserve the sanitized terminal reason.
+export function noteOpenAiInternalFailure(feature: OpenAIFeature, detail: string): void {
+    const scope = operationTelemetry.getStore();
+    if (scope?.feature === feature) {
+        scope.attempted = true;
+        scope.lastFailure = { detail, status: null };
+    }
+}
+
 // Wrap the complete logical operation (including SDK and application retries).
 // Request attempts stay diagnostic; only an unsuccessful final outcome counts.
 export async function trackOpenAiOperation<T>(
