@@ -325,6 +325,8 @@ describe("automatic analysis projection", () => {
       conditional_marketing: { min_cents: 55_200, max_cents: 138_000, requirements: "conectar o WhatsApp e ativar o iMenu Plus" },
     });
     expect(result.projection.breakdown).toHaveLength(4);
+    expect(result.projection.breakdown.map((entry: any) => entry.label)).toContain("Reativação de clientes");
+    expect(result.projection.breakdown.map((entry: any) => entry.label).join(" ")).not.toContain("(condicional)");
     expect(result.opportunity).toMatchObject({ action_ids: [], impact: "high" });
     expect(result.opportunity.explanation).toContain("276 clientes");
     expect(result.opportunity.title).toContain("Conecte o WhatsApp e ative o iMenu Plus");

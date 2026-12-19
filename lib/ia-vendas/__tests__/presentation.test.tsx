@@ -659,6 +659,8 @@ test("Marketing is included in one total with its prerequisites in the normal ca
     expect(html).toContain("945,38");
     expect(html).not.toContain("230,02");
     expect(html).not.toContain("575,06");
+    expect(html).toContain("Reativação de clientes:");
+    expect(html).not.toContain("(condicional)");
     expect(html).toContain("conectar o WhatsApp e ativar o iMenu Plus");
     expect(html.indexOf("conectar o WhatsApp")).toBeGreaterThan(html.indexOf("Como estimamos"));
   }

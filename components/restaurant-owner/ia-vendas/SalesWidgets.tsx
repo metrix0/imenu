@@ -1338,6 +1338,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
         Number.isFinite(minCents) &&
         Number.isFinite(maxCents) &&
         maxCents > minCents;
+    const breakdownLabel = (item: Data) => String(item.label ?? "").replace(/ \(condicional\)$/i, "");
     if (presentation === "report") return (
       <div className={styles.potential}>
         {card.available ? <>
@@ -1348,7 +1349,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
           {card.floor_applied && <p className={styles.comparisonNote}>Piso de estimativa aplicado.</p>}
           <SalesDisclosure label="Como estimamos">
             <div className={styles.calculation}>
-              {!!card.breakdown?.length && <ul>{card.breakdown.map((item: Data, index: number) => <li key={index}><strong>{item.label}:</strong> {item.basis}</li>)}</ul>}
+              {!!card.breakdown?.length && <ul>{card.breakdown.map((item: Data, index: number) => <li key={index}><strong>{breakdownLabel(item)}:</strong> {item.basis}</li>)}</ul>}
               <p>{[card.assumptions || card.formula, card.note].filter(Boolean).join(" ")}</p>
             </div>
           </SalesDisclosure>
@@ -1384,7 +1385,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
                 <ul className="mt-2 space-y-1">
                   {card.breakdown.map((item: Data, i: number) => (
                     <li key={i}>
-                      <strong>{item.label}:</strong> {item.basis}
+                      <strong>{breakdownLabel(item)}:</strong> {item.basis}
                     </li>
                   ))}
                 </ul>

@@ -425,7 +425,7 @@ export function conditionalMarketingEstimate(ctx: Data, base: Data, days: number
   const conditional: Data = potential(sales, {
     days,
     opportunities: audiences.map(({ kind }) => ({
-      label: `${MARKETING_LABELS[kind]} (condicional)`, kind: `marketing_${kind}`, overlap_group: "marketing",
+      label: MARKETING_LABELS[kind], kind: `marketing_${kind}`, overlap_group: "marketing",
     })),
     assumptions: `O ganho com Marketing depende de ${requirements}, habilitar ou retomar as automações e respeitar os descadastros. Como os públicos podem se sobrepor, considera-se apenas o maior ganho desse grupo.`,
   });
