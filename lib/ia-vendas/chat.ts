@@ -12,6 +12,7 @@ import { loadPostHogConsumerMetrics } from "@/lib/analytics/posthogConsumer";
 import OpenAI from "openai";
 import { cacheDeveloperInstructions, explicitPromptCache, supportsExplicitPromptCache } from "@/lib/api/openAiPromptCache";
 import { openAiAlertFetch, notifyOpenAiLimit } from "@/lib/services/openAiAlerts";
+import { AI_FUNCTIONAL_LABELS } from "@/lib/dev/health";
 import { BatchPending, batchResponse, readBatch, saveToolResult, actionId, type BatchSnapshot, type AnalysisRequest } from "./batch";
 import { randomUUID } from "crypto";
 import { query, withTransaction } from "@/lib/database/sql";
@@ -88,7 +89,7 @@ const tools = [
       reason: text,
       operations: {
         type: "array",
-        maxItems: 20,
+        maxItems: LIMITS.operations,
         items: {
           type: "object",
           properties: {
@@ -889,6 +890,8 @@ export async function runChat(args: {
     let retriedMissingProposal = false;
     let retryingMissingProposal = false;
     let correctingProposalReply = false;
+    let pendingToolRetries = new Set<string>();
+    let assistantRetryFailed = false;
     const finalInstructions = "Finalize agora o relatório estruturado com o que foi verificado. Não crie mais ferramentas. Informe dados indisponíveis sem inventar.";
     const dataOutputs = new Map<string, { callId: string; output: string }>();
     const projectionDays = /\b(?:7|sete)\s+dias\b/i.test(message) && !/\b(?:28|vinte e oito)\s+dias\b/i.test(message) ? 7 : 28;
@@ -910,11 +913,15 @@ export async function runChat(args: {
       const estimatedContext = estimateContext();
       const remainingInput = LIMITS.runInput - inputTokens;
       const remainingOutput = maxOutput - outputTokens;
+      const replyReserve = pendingToolRetries.size ? 500 : chatResponseTokens;
       // Allow tools only if a subsequent answer with the same context can fit.
       const finalRound = round === maxRounds || (isChatConversation && (
         estimatedContext * 2 + chatToolTokens > remainingInput ||
-        remainingOutput < chatResponseTokens + 500
+        remainingOutput < replyReserve + 500
       ));
+      // Consume the recovery request once. A failed recovery can only be followed by synthesis.
+      const retryTools = finalRound ? new Set<string>() : pendingToolRetries;
+      pendingToolRetries = new Set();
       const overhead = deep
         ? LIMITS.analysisRequestOverhead + Number(ctx.image_review?.inputs ?? ctx.image_review?.loaded ?? 0) * 2000
         : finalRound ? 0 : chatToolTokens;
@@ -958,7 +965,10 @@ export async function runChat(args: {
           input: [...input],
           tools: isChatConversation && finalRound ? [] : chatTools,
           tool_choice:
-            finalRound ? "none" : deep && round === maxRounds - 1
+            finalRound ? "none" : retryTools.size ? {
+              type: "allowed_tools", mode: "required",
+              tools: [...retryTools].map(name => ({ type: "function", name })),
+            } : deep && round === maxRounds - 1
               ? maxRounds > LIMITS.analysisRounds || cards.some(card => card.type === "action") ? analysisDecisions : analysisProposalDecisions
               : (deep || (retryingMissingProposal && !correctingProposalReply)) ? "required" : "auto",
           parallel_tool_calls: true,
@@ -967,7 +977,7 @@ export async function runChat(args: {
               ? Math.min(LIMITS.analysisSynthesisOutput, remainingOutput)
               : Math.min(LIMITS.analysisVerificationOutput, remainingOutput - LIMITS.analysisSynthesisOutput)
             : Math.min(chatResponseTokens, remainingOutput -
-                (isChatConversation && !finalRound ? chatResponseTokens : 0)),
+                (isChatConversation && !finalRound ? replyReserve : 0)),
           reasoning: { effort: deep ? "medium" : "low" },
           text: { format: deep ? productReportFormat(ctx) : { type: "json_object" } },
           store: false,
@@ -1014,6 +1024,14 @@ export async function runChat(args: {
       });
       input.push(...response.output);
       const calls = response.output.filter((o) => o.type === "function_call");
+      for (const name of retryTools) {
+        if (calls.some(call => call.name === name)) continue;
+        assistantRetryFailed = true;
+        await recordTokens(restaurant, run, 0, 0, {
+          round, phase: "tool", name, status: "retry_failed",
+          error: "A tentativa de correção não retornou uma chamada da ferramenta.",
+        });
+      }
       if (!calls.length) {
         if (deep && !finalRound)
           throw new SalesError(
@@ -1084,7 +1102,7 @@ export async function runChat(args: {
         } else {
           const validated = await proposalReply(String(result.reply || ""), cards, restaurant, conversation);
           if (isChatConversation && validated === MISSING_PROPOSAL_CARD_REPLY &&
-              !retriedMissingProposal && !imageLimitNotice && Date.now() < deadline) {
+              !retriedMissingProposal && !assistantRetryFailed && !imageLimitNotice && Date.now() < deadline) {
             const correction = {
               role: "developer" as const,
               content: "A resposta anterior afirmou ter uma proposta ou prévia pronta, mas a validação não encontrou um cartão válido nesta conversa. Corrija a resposta: reutilize apenas uma proposta válida desta conversa, ou use as ferramentas disponíveis para preparar a alteração solicitada, lendo os dados necessários. Não invente IDs, não repita propostas já criadas nem aplique mudanças sem aprovação. Se não for possível ou necessário criar uma proposta, responda diretamente sem afirmar que ela existe.",
@@ -1107,6 +1125,7 @@ export async function runChat(args: {
       }
       let repairInstruction: string | null = null;
       let failedAnalysisProposal = false;
+      const failedAssistantTools = new Set<string>();
       // Reads are replayed in every remaining round. Reserve room for the
       // verification output and the final report before accepting more pages.
       const remainingRounds = Math.max(1, maxRounds - round);
@@ -1393,28 +1412,36 @@ export async function runChat(args: {
             if (attemptedRecovery)
               maxRounds = Math.min(maxRounds, round + 1);
             else if (call.name === "propose_action" && !deep &&
-              !retriedMissingProposal && e instanceof SalesError &&
+              !retriedMissingProposal && !retryTools.has(call.name) && e instanceof SalesError &&
               e.message === "Registro não encontrado.") {
               try {
                 const missing = await missingProposalRecords(
                   restaurant, JSON.parse(call.arguments).operations,
                 );
                 if (missing.length) {
-                  retriedMissingProposal = true;
-                  retryingMissingProposal = true;
-                  maxRounds = Math.max(maxRounds, round + 3);
                   result.invalid_records = missing;
-                  repairInstruction = "Uma proposta falhou porque os registros em invalid_records não existem mais. " +
-                    "Os demais IDs da proposta foram revalidados no banco. " +
-                    "Faça uma única nova tentativa com propose_action usando só registros existentes; " +
-                    "se necessário consulte read_data para encontrar substitutos reais. " +
-                    "Nunca reutilize IDs inválidos ou invente substitutos. " +
-                    "Se não for possível corrigir com segurança, explique o impedimento.";
+                  if (!isChatConversation) {
+                    retriedMissingProposal = true;
+                    retryingMissingProposal = true;
+                    maxRounds = Math.max(maxRounds, round + 3);
+                    repairInstruction = "Uma proposta falhou porque os registros em invalid_records não existem mais. " +
+                      "Os demais IDs da proposta foram revalidados no banco. " +
+                      "Faça uma única nova tentativa com propose_action usando só registros existentes; " +
+                      "se necessário consulte read_data para encontrar substitutos reais. " +
+                      "Nunca reutilize IDs inválidos ou invente substitutos. " +
+                      "Se não for possível corrigir com segurança, explique o impedimento.";
+                  }
                 }
               } catch {
                 // Preserve the original error if the recovery lookup fails.
               }
             }
+          }
+          const assistantToolFailure = isChatConversation && result?.error &&
+            Object.hasOwn(AI_FUNCTIONAL_LABELS, `tool:${call.name}`);
+          if (assistantToolFailure) {
+            if (retryTools.has(call.name)) assistantRetryFailed = true;
+            else failedAssistantTools.add(call.name);
           }
           if (batched) await saveToolResult(restaurant, run, call.call_id, { result, cards: cards.slice(cardStart), example, estimated });
           await recordTokens(restaurant, run, 0, 0, {
@@ -1423,7 +1450,9 @@ export async function runChat(args: {
             name: call.name,
             call_id: call.call_id,
             duration_ms: Date.now() - toolStarted,
-            status: result?.error ? "failed" : "completed",
+            status: assistantToolFailure
+              ? retryTools.has(call.name) ? "retry_failed" : "retry_pending"
+              : result?.error ? "failed" : "completed",
             ...(result?.error
               ? {
                   error:
@@ -1466,6 +1495,19 @@ export async function runChat(args: {
         });
       }
       if (repairInstruction) input.push({ role: "developer", content: repairInstruction });
+      if (assistantRetryFailed) {
+        maxRounds = round + 1;
+        input.push({ role: "developer", content: "A única nova tentativa falhou. Finalize a resposta com o que foi concluído, explique o impedimento e preserve as propostas já registradas." });
+      } else if (failedAssistantTools.size && !retryTools.size && !finalRound) {
+        pendingToolRetries = failedAssistantTools;
+        maxRounds = Math.max(maxRounds, round + 2);
+        if (failedAssistantTools.has("propose_action")) retriedMissingProposal = true;
+        input.push({ role: "developer", content:
+          "Faça uma única nova tentativa das ferramentas que falharam: " + [...failedAssistantTools].join(", ") + ". " +
+          "Corrija os argumentos usando os erros retornados e os dados já verificados. Nunca repita chamadas bem-sucedidas nem invente registros. " +
+          `Em propose_action, use até ${LIMITS.operations} operações por proposta. Divida alterações independentes em propostas menores, preservando as dependências atômicas e excluindo invalid_records.`,
+        });
+      }
       if (deep && failedAnalysisProposal && round < LIMITS.analysisRounds - 1) {
         input.push({ role: "developer", content: "Uma ou mais propostas falharam. Na próxima verificação, corrija apenas os registros que falharam usando os erros e dados verificados, sem repetir propostas confirmadas." });
       }

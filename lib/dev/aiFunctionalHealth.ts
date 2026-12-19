@@ -30,13 +30,13 @@ const failureEvents = `WITH bounds AS (
     WHERE cycle.value->>'phase' = 'tool'
       AND cycle.value->>'name' IN ('read_report', 'read_data', 'read_proposals', 'propose_action',
         'sales_metrics', 'measure_actions', 'search_imenu_knowledge', 'estimate_revenue')
-    ORDER BY r.id, cycle.value->>'name', cycle.ordinality DESC
+    ORDER BY r.id, cycle.value->>'name', (cycle.value->>'status' = 'retry_failed') DESC NULLS LAST, cycle.ordinality DESC
 ), failures AS (
     SELECT * FROM recent_events
     UNION ALL
     SELECT 'tool:' || id::text || ':' || (value->>'name'), 'tool:' || (value->>'name'),
            finished_at, NULL::text, NULL::integer
-    FROM last_tool WHERE value->>'status' = 'failed'
+    FROM last_tool WHERE value->>'status' IN ('failed', 'retry_failed')
     UNION ALL
     SELECT 'run:' || id::text, CASE WHEN kind = 'analysis' THEN 'analysis'
                 WHEN conversation_kind = 'analysis' OR result->>'report_id' IS NOT NULL THEN 'salesChat'
