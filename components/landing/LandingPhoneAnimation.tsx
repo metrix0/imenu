@@ -19,13 +19,16 @@ export default function LandingPhoneAnimation({ hd = false }: { hd?: boolean } =
     const media = hd ? highDefinition : standard;
     const containerRef = useRef<HTMLDivElement>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
-    const [status, setStatus] = useState<"loading" | "playing" | "fallback">("loading");
+    const [status, setStatus] = useState<"loading" | "playing" | "fallback" | "still">("loading");
 
     useEffect(() => {
         const container = containerRef.current;
         const video = videoRef.current;
         if (!container || !video) return;
-        if (hd && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        if (hd && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            setStatus("still");
+            return;
+        }
 
         let inView = false;
         let failed = false;
@@ -67,7 +70,7 @@ export default function LandingPhoneAnimation({ hd = false }: { hd?: boolean } =
             if (!video.getAttribute("src")) video.src = media.video;
             // Some browsers leave play() pending instead of rejecting autoplay.
             timer = window.setTimeout(() => {
-                // Keep the poster while HD buffers on slower connections. Avoid a second large download.
+                // Avoid downloading the animated fallback while HD is still buffering.
                 if (active() && id === attempt && (!hd || video.paused)) fallback();
             }, 4000);
             void video.play().then(() => {
@@ -113,8 +116,8 @@ export default function LandingPhoneAnimation({ hd = false }: { hd?: boolean } =
 
     return (
         <div ref={containerRef} className="pointer-events-none absolute inset-0" aria-hidden="true">
-            {status !== "playing" && (
-                <Image src={media.poster} alt="" fill priority={hd} unoptimized sizes="100vw" className="object-cover" />
+            {(hd ? status === "still" : status !== "playing") && (
+                <Image src={media.poster} alt="" fill unoptimized sizes="100vw" className="object-cover" />
             )}
             {status === "fallback" ? (
                 <Image src={media.fallback} alt="" fill unoptimized sizes="100vw" className="object-cover" />

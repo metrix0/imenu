@@ -65,7 +65,7 @@ export default function LandingPlans({ revamp = false }: { revamp?: boolean }) {
                         </div>
                         <div className="p-5 sm:p-6 lg:self-start lg:rounded-b-[10px] lg:border lg:border-t-0 lg:border-[#e2e5e9] lg:bg-white">
                             <p className="mb-4 text-sm font-semibold text-[color:var(--panel-text)]">Incluído no iMenu</p>
-                            <ul className={revamp ? "grid gap-3" : "grid gap-x-5 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"}>
+                            <ul className={revamp ? "grid gap-x-5 gap-y-3 sm:grid-cols-2" : "grid gap-x-5 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"}>
                                 {FREE_PLAN_FEATURES.map((title) => (
                                     <li key={title} className="flex items-start gap-2 text-sm leading-5 text-[color:var(--panel-text)]">
                                         <PanelIcon icon={Check} aria-hidden="true" className="mt-1 shrink-0 text-brand" />
@@ -97,14 +97,19 @@ export default function LandingPlans({ revamp = false }: { revamp?: boolean }) {
                             <p className="mb-4 text-sm font-semibold text-[color:var(--panel-text)]">
                                 {revamp ? "Tudo do iMenu grátis e mais" : "Tudo do iMenu, mais:"}
                             </p>
-                            <Benefits items={revamp ? IA_PLUS_BENEFITS.slice(0, 3) : IA_PLUS_BENEFITS} />
                             {revamp ? (
-                                <CollapsibleSection className="mt-4 border-t border-[var(--panel-border)] pt-3" compactHeader chevronSize="md"
-                                    titleClassName="text-sm font-semibold" title={`Mais ${IA_PLUS_BENEFITS.length - 3} recursos e ${IA_PLUS_BONUSES.length} bônus`}>
-                                    <Benefits items={IA_PLUS_BENEFITS.slice(3)} />
-                                    <Bonuses />
-                                </CollapsibleSection>
-                            ) : <Bonuses />}
+                                <div className="grid gap-x-5 sm:grid-cols-2">
+                                    {[...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES].map(item => (
+                                        <CollapsibleSection key={item.id} title={item.title} compactHeader chevronSize="sm"
+                                            titleClassName="text-sm font-medium" className="border-b border-[var(--panel-border)] py-1">
+                                            <p className="pb-2 text-sm leading-5 text-[color:var(--panel-muted)]">{item.description}</p>
+                                        </CollapsibleSection>
+                                    ))}
+                                </div>
+                            ) : <>
+                                <Benefits items={IA_PLUS_BENEFITS} />
+                                <Bonuses />
+                            </>}
                         </div>
                     </Card>
                 </div>

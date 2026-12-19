@@ -1,0 +1,118 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { Check, Pause, Play, Sparkles } from "lucide-react";
+import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
+import { LANDING_AI_FEATURES } from "./LandingAiFeatures";
+import styles from "./LandingRevamp.module.css";
+
+const stories = {
+    scan: ["Scan", "Da foto ao cardápio digital", "Envie uma foto, um PDF ou um link. A IA organiza os produtos, preços e categorias para você revisar e publicar."],
+    assistant: ["Assistente", "Dê água na boca com cada descrição", "Peça ao Assistente IA para melhorar o texto de um prato, criar uma foto ou atualizar o cardápio."],
+    sales: ["Vendas", "Descubra o que vender junto", "A IA analisa seus pedidos e sugere mudanças no cardápio, como criar um combo. Aplique a sugestão com um clique."],
+    whatsapp_ai: ["WhatsApp", "Do primeiro “oi” ao pedido confirmado", "O robô tira dúvidas sobre o cardápio, combina os detalhes da entrega e finaliza o pedido pelo WhatsApp."],
+};
+
+function Pizza() {
+    return <Image src="/images/menu-examples/pizza-de-exemplo.webp" width={128} height={128} alt="" className="size-16 rounded-lg object-cover" />;
+}
+
+function Scene({ id }: { id: string }) {
+    const drink = <Image src="/images/menu-examples/coca-cola-350ml.webp" width={96} height={96} alt="" className="size-14 rounded-lg object-contain" />;
+    switch (id) {
+        case "scan":
+            return <>
+                <div className={styles.paper}>
+                    <strong>La Grucia</strong>
+                    <span>Margherita ····· 49,90</span>
+                    <span>Calabresa ······ 52,90</span>
+                    <span>Refrigerante ··· 6,00</span>
+                </div>
+                <div className={styles.product}>
+                    <strong className="flex items-center gap-2 text-green"><PanelIcon icon={Check} /> Cardápio importado</strong>
+                    <div className={styles.line}><Pizza /><div><b>Calabresa</b><br />R$ 52,90</div></div>
+                    <div className={styles.line}>{drink}<div><b>Refrigerante</b><br />R$ 6,00</div></div>
+                </div>
+            </>;
+        case "assistant":
+            return <>
+                <div className={styles.prompt}>Melhore a descrição da Calabresa</div>
+                <div className={styles.product}>
+                    <strong className="flex items-center gap-2 text-brand"><PanelIcon icon={Sparkles} /> Assistente IA</strong>
+                    <div className={styles.line}><Pizza /><div><b>Pizza de Calabresa</b><br />R$ 52,90</div></div>
+                    <p className={styles.typed}>Massa crocante com molho de tomate, calabresa dourada e rodelas finas de cebola.</p>
+                </div>
+            </>;
+        case "sales":
+            return <div className={styles.product}>
+                <strong>Vendas por dia da semana</strong>
+                <div className={styles.bars}>
+                    {[36, 55, 42, 64, 86, 100, 75].map((height, i) => <span key={i}>
+                        <i style={{ height: height + "%", animationDelay: (i * .12) + "s" }} />
+                        {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"][i]}
+                    </span>)}
+                </div>
+                <div className={styles.line}>
+                    <span className="flex shrink-0 items-end"><Pizza />{drink}</span>
+                    <div><b className="text-brand">Sugestão da IA</b><br />Combo de pizza e refri no sábado</div>
+                </div>
+            </div>;
+        case "whatsapp_ai":
+            return <div className={styles.chat}>
+                <p>Tem pizza de calabresa?</p>
+                <p>Tem sim! A grande sai por R$ 52,90. Quer pedir?</p>
+                <p>Quero uma pra retirar, por favor!</p>
+                <p><PanelIcon icon={WhatsApp} className="mr-1 inline text-[#008069]" /> Pedido confirmado!</p>
+            </div>;
+    }
+}
+
+export default function LandingAiShowcase() {
+    const ref = useRef<HTMLDivElement>(null);
+    const [active, setActive] = useState(0);
+    const [visible, setVisible] = useState(false);
+    const [paused, setPaused] = useState(false);
+    const feature = LANDING_AI_FEATURES[active];
+    const [, headline, description] = stories[feature.id];
+
+    useEffect(() => {
+        const node = ref.current;
+        if (!node) return;
+        if (!("IntersectionObserver" in window)) {
+            setVisible(true);
+            return;
+        }
+        const observer = new IntersectionObserver(([entry]) => setVisible(entry.intersectionRatio >= .35), { threshold: .35 });
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, []);
+
+    return <div ref={ref} data-enter="" className={styles.tour} data-running={visible && !paused}>
+        <div role="group" aria-label="Recursos com inteligência artificial" className={styles.choices}>
+            {LANDING_AI_FEATURES.map(({ id, title, icon }, index) => (
+                <button key={id} type="button" aria-pressed={index === active} aria-controls="ia-example"
+                    onClick={() => setActive(index)}>
+                    <PanelIcon icon={icon} iconSize={21} aria-hidden="true" />
+                    <span className="hidden md:inline">{title.split(":")[0]}</span>
+                    <span className="md:hidden">{stories[id][0]}</span>
+                    {index === active && <span aria-hidden="true" className={styles.progress}
+                        onAnimationEnd={() => setActive(current => (current + 1) % LANDING_AI_FEATURES.length)} />}
+                </button>
+            ))}
+        </div>
+        <div id="ia-example" className={styles.example}>
+            <div key={feature.id} className={styles.story}>
+                <h3>{headline}</h3>
+                <p>{description}</p>
+            </div>
+            <div className={styles.scene} aria-hidden="true" key={"scene-" + active}>
+                <Scene id={feature.id} />
+            </div>
+            <button type="button" className={styles.pause} onClick={() => setPaused(!paused)}
+                aria-label={paused ? "Continuar apresentação" : "Pausar apresentação"}>
+                <PanelIcon icon={paused ? Play : Pause} iconSize={16} />
+            </button>
+        </div>
+    </div>;
+}

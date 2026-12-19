@@ -28,11 +28,18 @@ export async function GET() {
                 LIMIT 3
             `),
             query(`
+                WITH period AS (
+                    SELECT date_trunc('month', NOW() AT TIME ZONE 'America/Sao_Paulo') AS month_start
+                )
                 SELECT
                     (SELECT COUNT(*)::bigint FROM public.restaurants) AS total_restaurants,
                     COUNT(*)::bigint AS total_orders,
-                    COALESCE(SUM(total_cents), 0)::bigint AS total_gmv_cents
-                FROM public.orders
+                    COALESCE(SUM(total_cents), 0)::bigint AS total_gmv_cents,
+                    COALESCE(SUM(total_cents) FILTER (
+                        WHERE created_at >= ((month_start - INTERVAL '1 month') AT TIME ZONE 'America/Sao_Paulo')
+                          AND created_at < (month_start AT TIME ZONE 'America/Sao_Paulo')
+                    ), 0)::bigint AS last_month_gmv_cents
+                FROM public.orders CROSS JOIN period
                 WHERE status IN ('paid', 'preparing', 'delivering', 'done')
             `),
         ]);
@@ -56,6 +63,7 @@ export async function GET() {
             stats: {
                 total_restaurants: Number(statsRow.total_restaurants || 0),
                 total_orders: Number(statsRow.total_orders || 0),
+                annualized_gmv_cents: Number(statsRow.last_month_gmv_cents || 0) * 12,
                 total_gmv_cents: Number(statsRow.total_gmv_cents || 0),
             },
         });

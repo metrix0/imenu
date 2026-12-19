@@ -19,6 +19,7 @@ type LandingStats = {
     total_restaurants: number;
     total_orders: number;
     total_gmv_cents: number;
+    annualized_gmv_cents: number;
 };
 
 const numberFormatter = new Intl.NumberFormat("pt-BR");
@@ -57,20 +58,37 @@ export default function BestSellers({ compact = false }: { compact?: boolean }) 
     }, []);
 
     if (compact) {
-        const count = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
-        const metrics = stats && stats.total_restaurants > 0 && stats.total_orders > 0 && stats.total_gmv_cents > 0
+        const short = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+        const sales = Math.round((stats?.annualized_gmv_cents || 0) / 100);
+        const metrics = stats && stats.total_restaurants > 0 && stats.total_orders > 0 && sales > 0
             ? [
-                [numberFormatter.format(stats.total_restaurants), "restaurantes"],
-                [count.format(stats.total_orders), "pedidos"],
-                ["R$ " + count.format(stats.total_gmv_cents / 100), "em vendas"],
+                { icon: DollarSign, value: "R$ " + numberFormatter.format(sales), small: "R$ " + short.format(sales),
+                    label: "Vendas anuais estimadas", detail: "Vendas do mês anterior × 12" },
+                { icon: Ticket, value: numberFormatter.format(stats.total_orders), label: "Pedidos" },
+                { icon: Store, value: numberFormatter.format(stats.total_restaurants), label: "Restaurantes" },
             ]
-            : [["R$ 0", "mensalidade"], ["Ilimitados", "pedidos"], ["0%", "comissão"]];
+            : [
+                { icon: DollarSign, value: "R$ 0", label: "Mensalidade" },
+                { icon: Ticket, value: "Ilimitados", label: "Pedidos" },
+                { icon: Store, value: "0%", label: "Comissão" },
+            ];
         return (
-            <dl className="mx-auto grid max-w-5xl grid-cols-3 divide-x divide-[var(--panel-border)] py-6 text-center md:py-8">
-                {metrics.map(([value, label]) => (
-                    <div key={label} className="flex flex-col-reverse gap-1">
-                        <dt className="text-xs text-[color:var(--panel-muted)] sm:text-sm">{label}</dt>
-                        <dd className="text-[clamp(1rem,4.6vw,2rem)] leading-tight font-bold tracking-tight">{value}</dd>
+            <dl className="mx-auto grid max-w-6xl grid-cols-[1.35fr_1fr_1fr] divide-x divide-[var(--panel-border)] py-7 sm:py-10">
+                {metrics.map(({ value, small, label, icon, detail }) => (
+                    <div key={label} title={detail} className="flex flex-col items-center justify-start gap-2 text-center md:flex-row md:justify-center md:gap-4 md:text-left">
+                        <dt className="contents">
+                            <span className="grid size-9 place-items-center rounded-[10px] bg-[#fff1ea] text-brand md:size-12">
+                                <PanelIcon icon={icon} iconSize={22} aria-hidden="true" />
+                            </span>
+                            <span className="sr-only">{label} {detail}</span>
+                        </dt>
+                        <dd>
+                            <strong className="block whitespace-nowrap text-[clamp(1rem,4.7vw,2.25rem)] leading-tight font-extrabold tracking-tight">
+                                <span className="hidden lg:inline">{value}</span>
+                                <span className="lg:hidden">{small ?? value}</span>
+                            </strong>
+                            <span aria-hidden="true" className="mt-1 block text-xs leading-tight text-balance text-[color:var(--panel-muted)] sm:text-sm lg:text-base">{label}</span>
+                        </dd>
                     </div>
                 ))}
             </dl>
