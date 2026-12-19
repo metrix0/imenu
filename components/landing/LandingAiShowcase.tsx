@@ -8,10 +8,10 @@ import { LANDING_AI_FEATURES } from "./LandingAiFeatures";
 import styles from "./LandingRevamp.module.css";
 
 const stories = {
-    scan: ["Scan", "Da foto ao cardápio digital", "Envie uma foto, um PDF ou um link. A IA organiza os produtos, preços e categorias para você revisar e publicar."],
-    assistant: ["Assistente", "Dê água na boca com cada descrição", "Peça ao Assistente IA para melhorar o texto de um prato, criar uma foto ou atualizar o cardápio."],
-    sales: ["Vendas", "Descubra o que vender junto", "A IA analisa seus pedidos e sugere mudanças no cardápio, como criar um combo. Aplique a sugestão com um clique."],
-    whatsapp_ai: ["WhatsApp", "Do primeiro “oi” ao pedido confirmado", "O robô tira dúvidas sobre o cardápio, combina os detalhes da entrega e finaliza o pedido pelo WhatsApp."],
+    scan: ["Scan", "Crie seu cardápio em segundos", "Envie uma foto, um PDF ou um link. A IA organiza os produtos, preços e categorias para você revisar e publicar."],
+    assistant: ["Assistente", "Atualize seu cardápio por mensagem", "Peça ao Assistente IA para criar fotos, melhorar descrições ou alterar preços. Revise e aplique as mudanças em 1 clique."],
+    sales: ["Vendas", "Aumente seu faturamento em 1 clique", "A IA compara suas vendas com as de mais de 4 mil restaurantes e sugere melhorias no seu cardápio."],
+    whatsapp_ai: ["WhatsApp", "Automatize os pedidos pelo WhatsApp", "O robô tira dúvidas sobre o cardápio, combina os detalhes da entrega e finaliza o pedido pelo WhatsApp."],
 };
 
 function Pizza() {

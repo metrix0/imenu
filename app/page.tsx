@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ v
     return <>
         {assignment && <LandingExposure assignment={assignment} />}
         {(preview ?? assignment?.variant) === "B"
-            ? <LandingRevamp exampleMenu={"/" + PUBLIC_DEMO_RESTAURANT.slug + "?origem=exemplo"} />
+            ? <LandingRevamp exampleMenu={"/" + PUBLIC_DEMO_RESTAURANT.slug} />
             : <LandingPage />}
     </>;
 }

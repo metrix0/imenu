@@ -63,7 +63,7 @@ export default function BestSellers({ compact = false }: { compact?: boolean }) 
         const metrics = stats && stats.total_restaurants > 0 && stats.total_orders > 0 && sales > 0
             ? [
                 { icon: DollarSign, value: "R$ " + numberFormatter.format(sales), small: "R$ " + short.format(sales),
-                    label: "Vendas anuais estimadas", detail: "Vendas do mês anterior × 12" },
+                    label: "Vendas por ano", detail: "Estimativa com base nas vendas dos últimos 30 dias × 12" },
                 { icon: Ticket, value: numberFormatter.format(stats.total_orders), label: "Pedidos" },
                 { icon: Store, value: numberFormatter.format(stats.total_restaurants), label: "Restaurantes" },
             ]
@@ -73,7 +73,7 @@ export default function BestSellers({ compact = false }: { compact?: boolean }) 
                 { icon: Store, value: "0%", label: "Comissão" },
             ];
         return (
-            <dl className="mx-auto grid max-w-6xl grid-cols-[1.35fr_1fr_1fr] divide-x divide-[var(--panel-border)] py-7 sm:py-10">
+            <dl className="mx-auto grid max-w-6xl grid-cols-[1.1fr_1fr_1.1fr] gap-x-2 px-3 py-7 sm:grid-cols-[1.35fr_1fr_1fr] sm:divide-x sm:divide-[var(--panel-border)] sm:py-10">
                 {metrics.map(({ value, small, label, icon, detail }) => (
                     <div key={label} title={detail} className="flex flex-col items-center justify-start gap-2 text-center md:flex-row md:justify-center md:gap-4 md:text-left">
                         <dt className="contents">
@@ -87,7 +87,7 @@ export default function BestSellers({ compact = false }: { compact?: boolean }) 
                                 <span className="hidden lg:inline">{value}</span>
                                 <span className="lg:hidden">{small ?? value}</span>
                             </strong>
-                            <span aria-hidden="true" className="mt-1 block text-xs leading-tight text-balance text-[color:var(--panel-muted)] sm:text-sm lg:text-base">{label}</span>
+                            <span aria-hidden="true" className="mt-1 block text-xs leading-snug text-balance text-[color:var(--panel-muted)] sm:text-sm lg:text-base">{label}</span>
                         </dd>
                     </div>
                 ))}

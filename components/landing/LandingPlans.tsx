@@ -84,7 +84,7 @@ export default function LandingPlans({ revamp = false }: { revamp?: boolean }) {
                             </h3>
                         </div>
                         <p className="mt-3 !text-lg font-semibold !leading-6 text-[color:var(--panel-text)] sm:!text-xl lg:min-h-12 xl:min-h-6">
-                            {revamp ? "Restaurantes Plus venderam, em média, " : "Restaurantes iMenu Plus vendem "}<strong className="font-bold text-[#c43700]"><span className="whitespace-nowrap">3 vezes</span> mais</strong>.
+                            {revamp ? "Restaurantes Plus vendem, em média, " : "Restaurantes iMenu Plus vendem "}<strong className="font-bold text-[#c43700]"><span className="whitespace-nowrap">3 vezes</span> mais</strong>.
                         </p>
                         <p className="mt-2 !text-sm !leading-5 text-[color:var(--panel-muted)] lg:min-h-15 xl:min-h-10">Venda mais, conquiste clientes que voltam a comprar e economize tempo com automações e inteligência artificial.</p>
                         <div className="mt-auto flex items-baseline gap-2 pt-4">
@@ -97,19 +97,8 @@ export default function LandingPlans({ revamp = false }: { revamp?: boolean }) {
                             <p className="mb-4 text-sm font-semibold text-[color:var(--panel-text)]">
                                 {revamp ? "Tudo do iMenu grátis e mais" : "Tudo do iMenu, mais:"}
                             </p>
-                            {revamp ? (
-                                <div className="grid gap-x-5 sm:grid-cols-2">
-                                    {[...IA_PLUS_BENEFITS, ...IA_PLUS_BONUSES].map(item => (
-                                        <CollapsibleSection key={item.id} title={item.title} compactHeader chevronSize="sm"
-                                            titleClassName="text-sm font-medium" className="border-b border-[var(--panel-border)] py-1">
-                                            <p className="pb-2 text-sm leading-5 text-[color:var(--panel-muted)]">{item.description}</p>
-                                        </CollapsibleSection>
-                                    ))}
-                                </div>
-                            ) : <>
-                                <Benefits items={IA_PLUS_BENEFITS} />
-                                <Bonuses />
-                            </>}
+                            {revamp ? <PlanDetails items={IA_PLUS_BENEFITS} /> : <Benefits items={IA_PLUS_BENEFITS} />}
+                            <Bonuses expandable={revamp} />
                         </div>
                     </Card>
                 </div>
@@ -137,11 +126,26 @@ function Benefits({ items }: { items: ReadonlyArray<(typeof IA_PLUS_BENEFITS)[nu
     );
 }
 
-function Bonuses() {
+type PlanItem = (typeof IA_PLUS_BENEFITS)[number] | (typeof IA_PLUS_BONUSES)[number];
+
+function PlanDetails({ items }: { items: readonly PlanItem[] }) {
+    return <div className="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2">
+        {items.map(item => (
+            <CollapsibleSection key={item.id} title={item.title} compactHeader chevronSize="sm"
+                icon={<PanelIcon icon={item.icon} iconSize={18} className="text-brand" />}
+                titleClassName="text-sm font-medium leading-5"
+                className="[&>div:first-child]:gap-1 [&_button]:gap-2 [&_button>span:first-child]:w-5">
+                <p className="pb-1 text-sm leading-5 text-[color:var(--panel-muted)] sm:-ml-6">{item.description}</p>
+            </CollapsibleSection>
+        ))}
+    </div>;
+}
+
+function Bonuses({ expandable = false }: { expandable?: boolean }) {
     return (
         <div className="mt-5 rounded-[10px] bg-[var(--panel-background)] p-4">
             <p className="mb-3 text-sm font-semibold text-[color:var(--panel-text)]">+{IA_PLUS_BONUSES.length} Bônus no Plus</p>
-            <ul className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+            {expandable ? <PlanDetails items={IA_PLUS_BONUSES} /> : <ul className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
                 {IA_PLUS_BONUSES.map((bonus) => {
                     const Icon = bonus.icon;
                     return (
@@ -151,7 +155,7 @@ function Bonuses() {
                         </li>
                     );
                 })}
-            </ul>
+            </ul>}
         </div>
     );
 }

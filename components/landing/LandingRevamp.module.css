@@ -220,10 +220,12 @@
     .chat { gap: .625rem; }
 }
 
+@media (max-width: 374px) { .story { min-height: 13rem; } }
+
 @media (prefers-reduced-motion: no-preference) {
-    .progress { animation: fillTrack 7s linear; }
-    .story, .product, .prompt, .chat p { animation: arrive .5s var(--ease-out) backwards; }
-    .paper { animation: scan 2s var(--ease-out) backwards; }
+    .progress { animation: fillTrack 5.6s linear; }
+    .story, .product, .prompt, .chat p { animation: sceneIn .4s var(--ease-out) backwards; }
+    .paper { animation: scan 1.6s var(--ease-out) backwards; }
     .paper::after {
         content: "";
         position: absolute;
@@ -231,23 +233,25 @@
         height: 3px;
         background: var(--color-brand);
         box-shadow: 0 0 10px #f14400;
-        animation: sweep 1.25s ease-in-out both;
+        animation: sweep 1s ease-in-out both;
     }
-    .paper + .product { animation-delay: 1.35s; }
-    .product .line { animation: arrive .4s 1.9s var(--ease-out) backwards; }
-    .paper + .product .line:last-child { animation-delay: 2.35s; }
-    .prompt + .product { animation-delay: .65s; }
-    .prompt + .product .line { animation-delay: .9s; }
-    .typed { animation: arrive .6s 1.35s var(--ease-out) backwards; }
+    .paper + .product { animation-delay: 1.08s; }
+    .product .line { animation: arrive .32s 1.52s var(--ease-out) backwards; }
+    .paper + .product .line:last-child { animation-delay: 1.88s; }
+    .prompt + .product { animation-delay: .52s; }
+    .prompt + .product .line { animation-delay: .72s; }
+    .typed { animation: arrive .48s 1.08s var(--ease-out) backwards; }
     .bars i { animation: grow .65s var(--ease-out) backwards; }
-    .chat p:nth-child(2) { animation-delay: 1.1s; }
+    .chat p:nth-child(2) { animation-delay: .88s; }
     .chat p:nth-child(3) { animation-delay: 2.35s; }
-    .chat p:nth-child(4) { animation-delay: 3.6s; }
+    .chat p:nth-child(4) { animation-delay: 2.88s; }
     .tour[data-running=false] .progress { animation-play-state: paused; }
     .tour[data-running=false] .example * { animation: none; }
     .tour[data-running=false] .paper::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .pause { display: none; } }
+/* Keep the scene's horizontal and vertical offsets throughout the entrance. */
+@keyframes sceneIn { from { opacity: 0; transform: translateY(14px); } }
 @keyframes fillTrack { from { transform: scaleX(0); } }
 @keyframes grow { from { transform: scaleY(0); } }
 @keyframes scan { 0%, 60% { translate: 0; rotate: -4deg; } }
@@ -261,12 +265,15 @@
 .demoTitle {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    position: relative;
+    justify-content: center;
+    gap: .625rem;
     min-height: 2.5rem;
+    font-size: 1.125rem;
     font-weight: 600;
     margin-bottom: .375rem;
 }
-.demoTitle a { min-height: 2.5rem; }
+.demoTitle a { position: absolute; right: 0; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 8px; }
 
 .surface {
     display: flex;
@@ -275,7 +282,7 @@
     height: clamp(27rem, 90svh - 7.5rem, 38rem);
     border-radius: 10px;
     background: white;
-    box-shadow: 0 14px 32px -22px #1d1d1d47;
+    box-shadow: 0 16px 36px -18px #1d1d1d38, 0 2px 5px #1d1d1d08;
 }
 
 /* Reserve the expanded row even when all three disclosures are closed. */
@@ -295,12 +302,15 @@
 }
 
 .preview {
+    grid-area: 1 / 1;
     width: 100%;
     height: 100%;
     position: relative;
     display: grid;
     place-items: center;
 }
+
+.preview[aria-hidden=true] { visibility: hidden; }
 
 .preview img:not(:only-child) {
     position: absolute;
@@ -401,9 +411,8 @@
     .page dl > div { animation: arrive .55s var(--ease-out) backwards; }
     .page dl > div:nth-child(2) { animation-delay: .1s; }
     .page dl > div:nth-child(3) { animation-delay: .2s; }
-    .preview, .surface iframe:not(:global(.invisible)) { animation: arrive .45s var(--ease-out); }
-    .showcase:not(.waiting) .preview img:not(:only-child) { animation: fan .7s var(--ease-out); }
-    .surface [role="log"] > div:not(:first-child) { animation: arrive .32s var(--ease-out); }
+    .preview[aria-hidden=false], .surface iframe:not(:global(.invisible)) { animation: arrive .45s var(--ease-out); }
+    .showcase:not(.waiting) .preview[aria-hidden=false] img:not(:only-child) { animation: fan .7s var(--ease-out); }
 }
 
 @media (prefers-reduced-motion: reduce) {

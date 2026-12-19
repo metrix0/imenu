@@ -11,7 +11,7 @@ import SupportButton from "@/components/common/SupportButton";
 import Button from "@/components/ui/Button";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { PageLoader } from "@/components/ui/Loader";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
 import PanelShortcutPrompt from "@/components/ui/PanelShortcutPrompt";
 import LandingPlans from "./LandingPlans";
 import styles from "./LandingRevamp.module.css";
@@ -167,16 +167,16 @@ function Demos({ exampleMenu }: { exampleMenu: string }) {
         <div className="mx-auto mt-6 grid max-w-[50rem] gap-10 md:grid-cols-2 md:gap-6 lg:gap-12">
             <article data-enter="" id="testar-cardapio" className="min-w-0 scroll-mt-5">
                 <div className={styles.demoTitle}>
-                    <h3>Cardápio digital</h3>
+                    <h3 className="flex items-center gap-2"><PanelIcon icon={ShoppingBag} iconSize={20} className="text-brand" />Cardápio digital</h3>
                     <a href={exampleMenu} target="_blank" rel="noopener" aria-label="Abrir cardápio em outra aba"
-                        className="flex items-center gap-1.5 text-sm font-medium text-[color:var(--panel-muted)] hover:text-[color:var(--panel-text)]">
-                        Abrir em outra aba <PanelIcon icon={ExternalLink} iconSize={15} />
+                        title="Abrir cardápio em outra aba" className="text-[color:var(--panel-muted)] hover:bg-white hover:text-[color:var(--panel-text)]">
+                        <PanelIcon icon={ExternalLink} iconSize={17} />
                     </a>
                 </div>
                 <DemoSurface><MenuDemo src={exampleMenu} /></DemoSurface>
             </article>
             <article data-enter="" id="testar-robo" className="min-w-0 scroll-mt-5">
-                <h3 className={styles.demoTitle}>Atendimento pelo WhatsApp</h3>
+                <h3 className={styles.demoTitle}><PanelIcon icon={WhatsApp} iconSize={20} className="text-[#008069]" />Atendimento pelo WhatsApp</h3>
                 <DemoSurface><PublicWhatsAppDemo suggestMessages /></DemoSurface>
             </article>
         </div>
@@ -184,20 +184,28 @@ function Demos({ exampleMenu }: { exampleMenu: string }) {
 }
 
 const examples = [
-    { icon: ShoppingBag, title: "Cardápio online e WhatsApp", image: "/images/Menu_Mockup_3.png",
+    { icon: ShoppingBag, title: "Cardápio online e WhatsApp", images: [1, 2, 3].map(index => `/images/Menu_Mockup_${index}.png`),
         alt: "Cardápio digital de uma hamburgueria com fotos, preços e adicionais",
         text: "Venda pelo cardápio digital e pelo WhatsApp de graça, sem comissão. Receba pedidos para entrega, retirada ou encomenda." },
-    { icon: QrCode, title: "QR Code nas mesas", image: "/images/QRCodeMesa.png",
+    { icon: QrCode, title: "QR Code nas mesas", images: ["/images/QRCodeMesa.png"],
         alt: "Cliente abrindo o cardápio pelo QR Code da mesa",
         text: "O cliente aponta a câmera e faz o pedido pelo navegador. Sua equipe também pode lançar os pedidos pelo painel do garçom." },
-    { icon: ChartNoAxesCombined, title: "Gestão de pedidos e vendas com IA", image: "/images/MonitorGraph.png",
+    { icon: ChartNoAxesCombined, title: "Gestão de pedidos e vendas com IA", images: ["/images/MonitorGraph.png"],
         alt: "Painel de pedidos e gráfico de faturamento do restaurante",
         text: "Gerencie pedidos e acompanhe o faturamento grátis. Com o plano Plus, a IA também sugere como vender mais." },
 ];
 function FreeFeatures() {
     const [selected, setSelected] = useState(0);
     const [open, setOpen] = useState(true);
-    const example = examples[selected];
+    // Next Image calls onLoad after decoding. Keep the current preview until the next one is ready.
+    const [loaded, setLoaded] = useState<Set<string>>(() => new Set());
+    const [shown, setShown] = useState<number | null>(null);
+    function markLoaded(src: string) {
+        setLoaded(previous => new Set(previous).add(src));
+    }
+    useEffect(() => {
+        if (examples[selected].images.every(src => loaded.has(src))) setShown(selected);
+    }, [loaded, selected]);
     return <section id="recursos" className={container + " grid items-center gap-6 [overflow-anchor:none] py-12 sm:py-16 md:grid-cols-2 md:gap-12 lg:py-24"}>
         <div data-enter="">
             <h2 className={title}>Do primeiro pedido ao fechamento do caixa. <span className="text-brand">Comece grátis.</span></h2>
@@ -211,11 +219,17 @@ function FreeFeatures() {
             </div>
         </div>
         <div data-enter="" className={styles.showcase}>
-            <div key={selected} className={styles.preview}>
-                {selected === 0 ? [1, 2, 3].map(index => <Image key={index} src={`/images/Menu_Mockup_${index}.png`}
-                    width={270} height={570} sizes="(max-width: 767px) 32vw, 220px" alt={index === 3 ? example.alt : ""} />)
-                    : <Image src={example.image} alt={example.alt} fill sizes="(max-width: 767px) 85vw, 500px" className="object-contain" />}
-            </div>
+            {examples.map(({ title, images, alt }, i) => (
+                <div key={title} className={styles.preview} aria-hidden={shown !== i}>
+                    {images.map((src, index) => (
+                        <Image key={src} src={src} loading="lazy" onLoad={() => markLoaded(src)}
+                            alt={index === images.length - 1 ? alt : ""}
+                            {...(images.length === 1
+                                ? { fill: true, sizes: "(max-width: 767px) 85vw, 500px", className: "object-contain" }
+                                : { width: 270, height: 570, sizes: "(max-width: 767px) 32vw, 220px" })} />
+                    ))}
+                </div>
+            ))}
         </div>
     </section>;
 }
@@ -271,7 +285,7 @@ export default function LandingRevamp({ exampleMenu }: { exampleMenu: string }) 
                 <BestSellers compact />
             </div>
             <section id="ia" className={container + " py-12 sm:py-16 lg:py-20"}>
-                <h2 data-enter="" className={title + " mb-8 text-center lg:mb-12"}>O poder da <span className="text-brand">IA</span> no seu restaurante</h2>
+                <h2 data-enter="" className={title + " mb-8 text-center lg:mb-12"}>Venda mais com a <span className="text-brand">IA do iMenu</span></h2>
                 <LandingAiShowcase />
             </section>
             <Demos exampleMenu={exampleMenu} />
