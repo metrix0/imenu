@@ -1,4 +1,4 @@
-import { propose, execute, apply, reviewOperation } from "../actions";
+import { propose, proposeSplit, execute, apply, reviewOperation } from "../actions";
 import { supportsIndividualReview } from "../types";
 import { query, withTransaction } from "@/lib/database/sql";
 import { metrics } from "../data";
@@ -25,12 +25,14 @@ const c = {
         rows: current ? [structuredClone(current)] : [],
         rowCount: current ? 1 : 0,
       };
+    if (sql.includes("SELECT * FROM public.ia_vendas_actions") && sql.includes("id=ANY"))
+      return { rows: [] };
     if (sql.includes("SELECT * FROM public.ia_vendas_actions"))
       return { rows: [{ ...structuredClone(action), id: params[1] }] };
     if (sql.includes("count(*) n")) return { rows: [{ n: 0 }] };
     if (sql.includes("INSERT INTO public.ia_vendas_actions"))
       return {
-        rows: [{ operations: JSON.parse(params[5]), status: "pending" }],
+        rows: [{ id: params[6], title: params[3], operations: JSON.parse(params[5]), status: "pending" }],
       };
     if (sql.includes("UPDATE public.restaurants"))
       return { rows: [{ ...current, dark_menu_enabled: params[2], menu_brand_color: params[3] }] };
@@ -504,6 +506,80 @@ const linkedDraft = () => ({
     { entity: "item_subcategories", kind: "create", create_ref: "bebida", parent_ref: "combo", values: { name: "Bebida", min_select: 0, max_select: 1 } },
     { entity: "subitems", kind: "create", parent_ref: "bebida", values: { name: "Suco", price_cents: 0 } },
   ],
+});
+
+const splitId = (index: number) => `33333333-3333-4333-8333-${String(index).padStart(12, "0")}`;
+const descriptionEdits = (count: number) => Array.from({ length: count }, (_, index) => ({
+  entity: "items", kind: "update", id: `44444444-4444-4444-8444-${String(index).padStart(12, "0")}`,
+  values: { description: `Descrição ${index}` },
+}));
+
+test("oversized independent edits produce 20, 20 and 5 pending operations in one transaction", async () => {
+  const operations = descriptionEdits(45);
+  const draft = { title: "Melhorar descrições", reason: "Clareza", operations };
+  await expect(propose(restaurant, id, id, draft)).rejects.toThrow("Proposta inválida");
+  const proposals = await proposeSplit(restaurant, id, id, draft, splitId);
+  expect(proposals.map(p => p.operations.length)).toEqual([20, 20, 5]);
+  expect(proposals.map(p => p.title)).toEqual(["Melhorar descrições (1/3)", "Melhorar descrições (2/3)", "Melhorar descrições (3/3)"]);
+  expect(proposals.flatMap(p => p.operations.map(o => o.id))).toEqual(operations.map(o => o.id));
+  expect(proposals.every(p => p.status === "pending")).toBe(true);
+  expect(withTransaction).toHaveBeenCalledTimes(1);
+  expect(calls.filter(x => x.sql.startsWith("INSERT INTO public.ia_vendas_actions"))).toHaveLength(3);
+  expect(calls.some(x => /^(UPDATE|INSERT INTO|DELETE FROM) public.items/.test(x.sql))).toBe(false);
+});
+
+test("linked product, group and option stay in the same proposal when they cross a split boundary", async () => {
+  const draft = { ...linkedDraft(), operations: [...descriptionEdits(19), ...linkedDraft().operations] };
+  const proposals = await proposeSplit(restaurant, id, id, draft, splitId);
+  expect(proposals.map(p => p.operations.length)).toEqual([19, 3]);
+  const [product, group, option] = proposals[1].operations;
+  expect(group.values.item_id).toBe(product.id);
+  expect(option.values.item_subcategory_id).toBe(group.id);
+  expect(supportsIndividualReview(proposals[1])).toBe(false);
+});
+
+test("a linked creation exceeding the per-proposal limit is rejected without any proposal inserts", async () => {
+  const draft = linkedDraft();
+  draft.operations.push(...Array.from({ length: 18 }, (_, index) => ({
+    entity: "subitems", kind: "create", parent_ref: "bebida", values: { name: `Opção ${index}`, price_cents: 0 },
+  })));
+  await expect(proposeSplit(restaurant, id, id, draft, splitId)).rejects.toThrow("máximo de 20 operações");
+  expect(calls.some(x => x.sql.includes("INSERT INTO public.ia_vendas_actions"))).toBe(false);
+});
+
+test("a validation failure in a later batch leaves no earlier proposal saved", async () => {
+  const operations = descriptionEdits(45);
+  operations[44].values = { description: "x".repeat(100_000) };
+  await expect(proposeSplit(restaurant, id, id, { title: "Descrições", reason: "Clareza", operations }, splitId)).rejects.toThrow();
+  expect(calls.some(x => x.sql.includes("INSERT INTO public.ia_vendas_actions"))).toBe(false);
+});
+
+test("split proposals respect the existing action allowance before inserting any batch", async () => {
+  const originalQuery = c.query.getMockImplementation()!;
+  await c.query.withImplementation(async (sql, params = []) => {
+    if (sql.includes("count(*) n")) return { rows: [{ n: 14 }] };
+    return originalQuery(sql, params);
+  }, async () => {
+    await expect(proposeSplit(restaurant, id, id, { title: "Descrições", reason: "Clareza", operations: descriptionEdits(45) }, splitId)).rejects.toThrow("Revise as propostas");
+    expect(calls.some(x => x.sql.includes("INSERT INTO public.ia_vendas_actions"))).toBe(false);
+  });
+});
+
+test("replaying a split proposal returns the original cards in order without duplicates", async () => {
+  const originalQuery = c.query.getMockImplementation()!;
+  const saved: any[] = [];
+  await c.query.withImplementation(async (sql, params = []) => {
+    if (sql.includes("SELECT * FROM public.ia_vendas_actions") && sql.includes("id=ANY")) return { rows: [...saved].reverse() };
+    const result = await originalQuery(sql, params);
+    if (sql.includes("INSERT INTO public.ia_vendas_actions")) saved.push(result.rows[0]);
+    return result;
+  }, async () => {
+    const draft = { title: "Descrições", reason: "Clareza", operations: descriptionEdits(45) };
+    const first = await proposeSplit(restaurant, id, id, draft, splitId);
+    const replay = await proposeSplit(restaurant, id, id, draft, splitId);
+    expect(replay).toEqual(first);
+    expect(saved).toHaveLength(3);
+  });
 });
 
 test("linked product, group and option are resolved, approved and undone in dependency order", async () => {

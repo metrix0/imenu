@@ -24,7 +24,7 @@ import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError } from "../types";
 import { query, withTransaction } from "@/lib/database/sql";
 import { context, measure, readData } from "../data";
 import { beginRun, recordTokens, finishRun } from "../runs";
-import { propose } from "../actions";
+import { propose, proposeSplit } from "../actions";
 import { applyProposal } from "../application";
 import { analysisPhotos, previewImage } from "../images";
 import OpenAI from "openai";
@@ -51,7 +51,7 @@ jest.mock("../runs", () => ({
   recordTokens: jest.fn(),
   finishRun: jest.fn(),
 }));
-jest.mock("../actions", () => ({ propose: jest.fn() }));
+jest.mock("../actions", () => ({ propose: jest.fn(), proposeSplit: jest.fn() }));
 jest.mock("../application", () => ({ applyProposal: jest.fn() }));
 jest.mock("../images", () => ({
   previewImage: jest.fn(),
@@ -1555,7 +1555,7 @@ test.each([false, true])("assistant proposal recovery makes one attempt and reco
   const retryCalls = retryFails ? [call("retry", operations.slice(0, 20))] : [
     call("retry-1", operations.slice(0, 20)), call("retry-2", operations.slice(20, 40)), call("retry-3", operations.slice(40)),
   ];
-  (propose as jest.Mock).mockRejectedValueOnce(new SalesError("Proposta inválida."));
+  (proposeSplit as jest.Mock).mockRejectedValueOnce(new SalesError("Proposta inválida."));
   if (retryFails) (propose as jest.Mock).mockRejectedValueOnce(new SalesError("Proposta inválida."));
   else for (const [index, changes] of [operations.slice(0, 20), operations.slice(20, 40), operations.slice(40)].entries())
     (propose as jest.Mock).mockResolvedValueOnce({ id: `proposal-${index}`, operations: changes });
@@ -1575,12 +1575,43 @@ test.each([false, true])("assistant proposal recovery makes one attempt and reco
     input: expect.arrayContaining([expect.objectContaining({ role: "developer", content: expect.stringContaining("até 20 operações") })]),
   });
   if (retryFails) expect(create.mock.calls[2][0]).toMatchObject({ tool_choice: "none", tools: [] });
-  expect(propose).toHaveBeenCalledTimes(retryFails ? 2 : 4);
+  expect(proposeSplit).toHaveBeenCalledTimes(1);
+  expect(propose).toHaveBeenCalledTimes(retryFails ? 1 : 3);
   const cycles = (recordTokens as jest.Mock).mock.calls.map(([, , , , cycle]) => cycle)
     .filter(cycle => cycle?.phase === "tool" && cycle.name === "propose_action");
   expect(cycles.map(cycle => cycle.status)).toEqual(retryFails
     ? ["retry_pending", "retry_failed"] : ["retry_pending", "completed", "completed", "completed"]);
   expect(applyProposal).not.toHaveBeenCalled();
+});
+
+test("assistant displays all split proposals from one oversized tool call without a retry", async () => {
+  mockAssistantHistory("");
+  const operations = Array.from({ length: 45 }, (_, i) => ({
+    entity: "items", kind: "update", id: `item-${i}`, values: { description: `Descrição ${i}` },
+  }));
+  const proposals = [operations.slice(0, 20), operations.slice(20, 40), operations.slice(40)]
+    .map((batch, index) => ({ id: `proposal-${index}`, operations: batch }));
+  (proposeSplit as jest.Mock).mockResolvedValueOnce(proposals);
+  create.mockResolvedValueOnce({
+    status: "completed", output: [{ type: "function_call", name: "propose_action", call_id: "oversized", arguments: JSON.stringify({ title: "Melhorar descrições", reason: "Clareza", operations }) }],
+    usage: { input_tokens: 1000, output_tokens: 2395 },
+  }).mockResolvedValueOnce({
+    status: "completed", output: [], output_text: JSON.stringify({ reply: "Preparei as três propostas.", summary: "" }),
+    usage: { input_tokens: 1000, output_tokens: 100 },
+  });
+
+  await runChat({ ...args, deep: false, text: "Melhore estas descrições." });
+
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(proposeSplit).toHaveBeenCalledTimes(1);
+  expect(propose).not.toHaveBeenCalled();
+  expect(applyProposal).not.toHaveBeenCalled();
+  const output = create.mock.calls[1][0].input.find((entry: any) => entry.type === "function_call_output" && entry.call_id === "oversized");
+  expect(JSON.parse(output.output)).toMatchObject({ status: "pending", proposals: proposals.map(p => ({ id: p.id, operations_count: p.operations.length })) });
+  expect(recordTokens).toHaveBeenCalledWith("owner", "run", 0, 0, expect.objectContaining({ name: "propose_action", status: "completed" }));
+  const [, , finished, , client] = (finishRun as jest.Mock).mock.calls.at(-1);
+  expect(client.query).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.ia_vendas_messages"),
+    [finished.message_id, "owner", "conversation", finished.reply, JSON.stringify(proposals.map(p => ({ type: "action", id: p.id })))]);
 });
 
 test("assistant retries a failed data read and can continue with its original request", async () => {

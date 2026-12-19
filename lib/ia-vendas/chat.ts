@@ -21,7 +21,7 @@ import { cartAddOnCandidates, validateProductEstimate } from "./products";
 import { FIELDS } from "./fields";
 import { actionValuesSchema, key, isUuid } from "./catalog";
 import { analysisModelContext, context, readData, metrics, measure, VISIBLE_PROPOSAL_RUN } from "./data";
-import { propose } from "./actions";
+import { propose, proposeSplit } from "./actions";
 import { applyProposal } from "./application";
 import { previewImage, analysisPhotos } from "./images";
 import { requestedImageStyle } from "./imagePolicy";
@@ -1257,12 +1257,17 @@ export async function runChat(args: {
                     break;
                   }
                 }
-                const a = await propose(restaurant, conversation, run, p, batched ? actionId(run, call.call_id) : undefined);
-                cards.push({ type: "action", id: a.id });
+                const proposals = isChatConversation && Array.isArray(p.operations) && p.operations.length > LIMITS.operations
+                  ? await proposeSplit(restaurant, conversation, run, p, index => actionId(run, `${call.call_id}:split:${index}`))
+                  : [await propose(restaurant, conversation, run, p, batched ? actionId(run, call.call_id) : undefined)];
+                cards.push(...proposals.map(action => ({ type: "action", id: action.id })));
                 result = {
-                  id: a.id,
+                  ...(proposals.length === 1 ? { id: proposals[0].id } : {
+                    proposals: proposals.map(action => ({ id: action.id, operations_count: action.operations.length })),
+                    message: "As alterações foram divididas em propostas independentes. Mostre um cartão para cada id retornado, na ordem das propostas.",
+                  }),
                   status: "pending",
-                  created_ids: a.operations.filter((op: Data) => op.kind === "create").map((op: Data) => op.id),
+                  created_ids: proposals.flatMap(action => action.operations.filter(op => op.kind === "create").map(op => op.id)),
                 };
                 break;
               }
