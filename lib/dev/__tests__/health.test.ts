@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { onRequestError } from "../../../instrumentation";
 import { query } from "@/lib/database/sql";
 import { SCAN_REPORTING_EXCLUDED_RESTAURANTS } from "../scanReporting";
+import { checkAiFunctionalFailureAlarms } from "../aiFunctionalHealth";
 import { checkMenuScanSuccessRate, recordDevAlert, recordGeminiMenuFallback, recordImageGenerationFailure, recordAiRequestFailure, recordIntegrationProbe, resolveDevIncident, IMAGE_GENERATION_FAILURE_OPERATION } from "../health";
 
 jest.mock("@/lib/database/sql", () => ({
@@ -45,6 +46,7 @@ test.each([
     await expect(recordDevAlert(alert)).resolves.toEqual({ phoneNotified: false, deliveryError: null });
     await resolveDevIncident("integration:waha");
     await recordGeminiMenuFallback("Gemini HTTP 429");
+    await checkAiFunctionalFailureAlarms();
     await expect(recordIntegrationProbe(probe)).resolves.toEqual(probe);
 
     expect(mockQuery).not.toHaveBeenCalled();
@@ -87,7 +89,6 @@ test("repeated incident increments occurrence without sending another notificati
 test.each([
     ["waha", "waha:session:imenu-support"],
     ["waha", "waha:client-outdated:2026-12-19"],
-    ["openai", "integration:openai:feature:support"],
     ["openai", "openai:daily-cost:2026-12-19"],
     ["menu-scan", "menu-scan:success-rate"],
     ["ibge", "integration:ibge"],
@@ -189,60 +190,16 @@ test("CNEFE recovery closes the critical incident", async () => {
     expect(global.fetch).not.toHaveBeenCalled();
 });
 
-function imageMonitoringQueries(total: number, plus: boolean, suppressAlarm = false) {
-    mockQuery.mockImplementation(async (sql: string, params: unknown[]) => {
-        if (sql.includes("COUNT(*)::int AS total")) return { rows: [{ total }] };
-        if (sql.includes("FROM public.restaurant_addons")) return { rows: plus ? [{ status: "active" }] : [] };
-        if (suppressAlarm && sql.includes("INSERT INTO public.dev_alerts") && params[4] === "alarm") return { rows: [] };
-        return { rows: [{ id: "unit-alert" }], rowCount: 1 };
-    });
-}
-
-test("first free image failure is recorded without ringing", async () => {
-    imageMonitoringQueries(1, false);
+test("each image failure raises one immediate alarm regardless of prior failures", async () => {
     await recordImageGenerationFailure("free-restaurant", new Error("HTTP 400 unsupported input_fidelity"));
+    await recordImageGenerationFailure("plus-restaurant", new Error("HTTP 400"));
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"),
-        expect.arrayContaining(["openai", "info", "none", IMAGE_GENERATION_FAILURE_OPERATION]));
-    expect(global.fetch).not.toHaveBeenCalled();
-});
-
-test("third failure across restaurants raises a platform alarm", async () => {
-    imageMonitoringQueries(3, false);
-    await recordImageGenerationFailure("free-restaurant", new Error("HTTP 400"));
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INTERVAL '1 hour'"), [IMAGE_GENERATION_FAILURE_OPERATION]);
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    expect((global.fetch as jest.Mock).mock.calls[0][1]).toMatchObject({
-        headers: { Priority: "5", Title: expect.stringContaining("ALARM TRIGGER") },
-        body: expect.stringContaining("3 falhas"),
-    });
-});
-
-test("first Plus image failure raises a restaurant-specific alarm", async () => {
-    imageMonitoringQueries(1, true);
-    await recordImageGenerationFailure("plus-restaurant", new Error("HTTP 400"));
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    expect((global.fetch as jest.Mock).mock.calls[0][1]).toMatchObject({
-        headers: { Priority: "5", Title: expect.stringContaining("iMenu Plus") },
-        body: expect.stringContaining("plus-restaurant"),
-    });
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT DO NOTHING"),
-        expect.arrayContaining([expect.stringMatching(/^openai:image:plus:plus-restaurant:/)]));
-});
-
-test("Plus and aggregate image alarms ring again within the same hour while retaining independent history keys", async () => {
-    imageMonitoringQueries(3, true);
-    await recordImageGenerationFailure("plus-restaurant", new Error("HTTP 400"));
+        expect.arrayContaining(["openai", "critical", "alarm", IMAGE_GENERATION_FAILURE_OPERATION]));
     expect(global.fetch).toHaveBeenCalledTimes(2);
     const keys = mockQuery.mock.calls.filter(([sql, params]) =>
         sql.includes("INSERT INTO public.dev_alerts") && params[4] === "alarm").map(([, params]) => params[8]);
-    expect(keys).toEqual(expect.arrayContaining([
-        expect.stringMatching(/^openai:image:plus:plus-restaurant:/),
-        expect.stringMatching(/^openai:image:aggregate:/),
-    ]));
-    imageMonitoringQueries(4, true, true);
-    (global.fetch as jest.Mock).mockClear();
-    await recordImageGenerationFailure("plus-restaurant", new Error("HTTP 400"));
-    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(new Set(keys).size).toBe(2);
+    expect(keys.every(key => key.startsWith("openai:final-failure:direct:"))).toBe(true);
 });
 
 test("preview image failures do not touch production alert state or send alarms", async () => {
@@ -252,67 +209,91 @@ test("preview image failures do not touch production alert state or send alarms"
     expect(global.fetch).not.toHaveBeenCalled();
 });
 
-test("failure to look up Plus entitlement does not prevent the accumulated alarm", async () => {
-    imageMonitoringQueries(3, false);
-    const implementation = mockQuery.getMockImplementation()!;
-    mockQuery.mockImplementation((sql: string, params: unknown[]) => sql.includes("FROM public.restaurant_addons")
-        ? Promise.reject(new Error("DB lookup unavailable")) : implementation(sql, params));
-    await recordImageGenerationFailure("restaurant", new Error("HTTP 400"));
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    expect((global.fetch as jest.Mock).mock.calls[0][1].body).toContain("3 falhas");
-});
-
-
 test("provider failure telemetry records events without ringing", async () => {
     await recordAiRequestFailure("supportAudio", "HTTP 400", 400);
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"),
         expect.arrayContaining(["openai", "info", "none", "OpenAI: falha funcional:supportAudio", 400]));
     expect(global.fetch).not.toHaveBeenCalled();
 });
-test("functional outage immediately sets unhealthy and triggers a feature alarm", async () => {
-    mockQuery.mockImplementation(async (sql: string) =>
-        sql.includes("SELECT state,check_kind") ? { rows: [{ state: "connected", check_kind: "probe" }] } :
-        sql.includes("SELECT incident_key,fingerprint") ? { rows: [] } : { rows: [{ id: "unit-alert" }], rowCount: 1 });
+test("every terminal WhatsApp failure rings once with a separate delivery key", async () => {
+    await recordAiRequestFailure("whatsapp", "Operação de IA não concluída.", null, true);
+    await recordAiRequestFailure("whatsapp", "HTTP 503", 503, true);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    const keys = mockQuery.mock.calls.filter(([sql]) => sql.includes("INSERT INTO public.dev_alerts")).map(([, params]) => params[8]);
+    expect(new Set(keys).size).toBe(2);
+    expect(keys.every(key => key.startsWith("openai:final-failure:direct:"))).toBe(true);
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (fingerprint)"),
+        expect.arrayContaining(["openai", "critical", "alarm", "OpenAI: falha final:whatsapp"]));
+});
+
+test("a delivered failure key does not ring on retry", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+    await recordDevAlert({ source: "openai", title: "Failure", message: "Final", trigger: "alarm",
+        repeatAlarm: false, deliveryKey: "openai:final-failure:direct:existing" });
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("WHERE NOT dev_alerts.phone_notified"),
+        expect.arrayContaining(["openai:final-failure:direct:existing"]));
+    expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test("historical functional counts do not trigger an integration alarm", async () => {
     const result = await recordIntegrationProbe({
-        id: "openai", state: "failed", operation: "Modelos e funcionalidades", status: null,
+        id: "openai", state: "connected", operation: "Modelos e funcionalidades", status: 200,
         detail: "Leitura de relatório: 3 falhas/1h",
         functionalFailures: [{ feature: "tool:read_report", label: "Leitura de relatório", lastHour: 3, lastDay: 3 }],
     });
-    expect(result.state).toBe("failed");
+    expect(result.state).toBe("connected");
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_integration_status"),
-        expect.arrayContaining(["openai", false, null, "failed"]));
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    expect((global.fetch as jest.Mock).mock.calls[0][1].headers).toMatchObject({ Priority: "5", Title: expect.stringContaining("ALARM TRIGGER") });
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"),
-        expect.arrayContaining(["integration:openai:feature:tool:read_report"]));
+        expect.arrayContaining(["openai", true, 200, "connected"]));
+    expect(global.fetch).not.toHaveBeenCalled();
 });
-test("functional incidents retain the delivery key and resolve only recovered features", async () => {
-    const key = "integration:openai:feature:support", fingerprint = key + ":123";
-    mockQuery.mockImplementation(async (sql: string, params: unknown[]) => {
-        if (sql.includes("SELECT state,check_kind")) return { rows: [{ state: "failed", check_kind: "probe" }] };
-        if (sql.includes("SELECT incident_key,fingerprint")) return { rows: [
-            { incident_key: key, fingerprint }, { incident_key: "integration:openai:feature:supportAudio", fingerprint: "audio" },
-        ] };
-        if (sql.includes("INSERT INTO public.dev_alerts") && params[8] === fingerprint) return { rows: [] };
+
+const failureCursor = { since: "2026-12-19 14:32:00+00", through: "2026-12-19 14:47:00+00" };
+const storedRunFailure = {
+    failure_id: "run:123", feature: "assistant", failed_at: "2026-12-19 14:40:00+00",
+    detail: null, http_status: null,
+};
+
+function failureMonitorQueries(failures: Record<string, unknown>[]) {
+    mockQuery.mockImplementation(async (sql: string) => {
+        if (sql.includes("SELECT GREATEST(checked_at")) return { rows: [failureCursor] };
+        if (sql.includes("SELECT failure_id, feature")) return { rows: failures };
         return { rows: [{ id: "unit-alert" }], rowCount: 1 };
     });
-    await recordIntegrationProbe({
-        id: "openai", state: "failed", operation: "Modelos e funcionalidades", status: null, detail: "Suporte IA",
-        functionalFailures: [{ feature: "support", label: "Suporte IA", lastHour: 3, lastDay: 4 }],
-    });
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT DO NOTHING"), expect.arrayContaining([fingerprint]));
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("resolved_at=NOW()"), ["integration:openai:feature:supportAudio"]);
+}
+
+test("monitor rings for the first stored failure and excludes already notified events on subsequent checks", async () => {
+    failureMonitorQueries([storedRunFailure]);
+    await checkAiFunctionalFailureAlarms();
     expect(global.fetch).toHaveBeenCalledTimes(1);
-});
-test("functional image alarm reuses the immediate aggregate image alarm key", async () => {
-    mockQuery.mockImplementation(async (sql: string) =>
-        sql.includes("SELECT") ? { rows: [] } : { rows: [{ id: "unit-alert" }], rowCount: 1 });
-    await recordIntegrationProbe({
-        id: "openai", state: "failed", operation: "Modelos e funcionalidades", status: null, detail: "Geração de imagens",
-        functionalFailures: [{ feature: "images", label: "Geração de imagens", lastHour: 3, lastDay: 3 }],
-    });
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"),
-        expect.arrayContaining([expect.stringMatching(/^openai:image:aggregate:/)]));
+        expect.arrayContaining(["openai:final-failure:run:123"]));
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("a.fingerprint = $5 || f.failure_id AND a.phone_notified"),
+        expect.arrayContaining([failureCursor.since, failureCursor.through]));
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("WHERE source='openai'), now()) AS baseline"),
+        ["openai:functional-failure-alarms"]);
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("UPDATE public.dev_integration_status SET checked_at"),
+        ["openai:functional-failure-alarms", failureCursor.through]);
+    failureMonitorQueries([]);
+    await checkAiFunctionalFailureAlarms();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    failureMonitorQueries([{ ...storedRunFailure, failure_id: "run:456" }]);
+    await checkAiFunctionalFailureAlarms();
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"),
+        expect.arrayContaining(["openai:final-failure:run:456"]));
+});
+
+test("monitor retries an undelivered alarm with the same key and preserves its cursor", async () => {
+    failureMonitorQueries([storedRunFailure]);
+    (global.fetch as jest.Mock).mockResolvedValueOnce(new Response("", { status: 503 }));
+    await checkAiFunctionalFailureAlarms();
+    expect(mockQuery).not.toHaveBeenCalledWith(expect.stringContaining("UPDATE public.dev_integration_status SET checked_at"), expect.anything());
+    await checkAiFunctionalFailureAlarms();
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    const keys = mockQuery.mock.calls.filter(([sql]) => sql.includes("INSERT INTO public.dev_alerts")).map(([, params]) => params[8]);
+    expect(keys).toEqual(["openai:final-failure:run:123", "openai:final-failure:run:123"]);
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("UPDATE public.dev_integration_status SET checked_at"),
+        ["openai:functional-failure-alarms", failureCursor.through]);
 });
 
 describe.each([

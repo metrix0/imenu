@@ -1,8 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { query } from "@/lib/database/sql";
 import { SCAN_REPORTING_EXCLUDED_RESTAURANTS } from "@/lib/dev/scanReporting";
-import { hasIMenuPlusAccess } from "@/lib/addons/access";
 
 export const INTEGRATIONS = [
     { id: "asaas", name: "Asaas", priority: 1 },
@@ -36,6 +35,7 @@ export type DevAlertInput = {
     httpStatus?: number | null;
     incidentKey?: string;
     deliveryKey?: string;
+    repeatAlarm?: boolean;
     notificationDelayMinutes?: number;
 };
 
@@ -108,10 +108,9 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
             : null);
     const delayedNotification = trigger === "notification" && Boolean(incidentKey) &&
         input.notificationDelayMinutes !== undefined;
-    // These alarms must ring on every qualifying detection. Keep existing
-    // incident/fingerprint grouping for history and recovery, without using it
-    // to suppress delivery. Scheduled business alarms retain their own rules.
-    const repeatedAlarm = trigger === "alarm" && ["waha", "openai", "menu-scan", "ibge"].includes(source);
+    // Repeated monitoring alarms ring on each qualifying detection. Individual
+    // AI failures opt out and use an event-specific delivery key instead.
+    const repeatedAlarm = input.repeatAlarm !== false && trigger === "alarm" && ["waha", "openai", "menu-scan", "ibge"].includes(source);
     let alertId: string | undefined;
     let storageFailed = false;
     try {
@@ -225,11 +224,45 @@ export async function resolveDevIncident(incidentKey: string) {
 // The legacy prefix identifies individual request attempts, including historical telemetry.
 export const AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX = "OpenAI: falha funcional:";
 export const AI_FINAL_FAILURE_OPERATION_PREFIX = "OpenAI: falha final:";
+export const AI_FAILURE_DELIVERY_PREFIX = "openai:final-failure:";
+export const AI_FUNCTIONAL_LABELS: Record<string, string> = {
+    assistant: "Chat do assistente",
+    salesChat: "Chat da análise",
+    analysis: "Análise de vendas",
+    images: "Geração de imagens",
+    menuScan: "Importação de cardápio",
+    support: "Suporte IA",
+    supportFollowup: "Acompanhamento do suporte",
+    supportAudio: "Transcrição de áudio",
+    whatsapp: "Robô WhatsApp",
+    "tool:read_report": "Leitura de relatório",
+    "tool:read_data": "Consulta de dados",
+    "tool:read_proposals": "Leitura de propostas",
+    "tool:propose_action": "Criação de propostas",
+    "tool:sales_metrics": "Consulta de vendas",
+    "tool:measure_actions": "Medição de ações",
+    "tool:search_imenu_knowledge": "Consulta de ajuda",
+    "tool:estimate_revenue": "Estimativa de receita",
+};
+
+async function recordFinalAiFailure(feature: string, detail: string, status: number | null, operation: string) {
+    const label = AI_FUNCTIONAL_LABELS[feature];
+    await recordDevAlert({
+        source: "openai", title: `ALARM TRIGGER - IA: falha em ${label}`,
+        message: detail, severity: "critical", trigger: "alarm",
+        operation, httpStatus: status, repeatAlarm: false,
+        deliveryKey: AI_FAILURE_DELIVERY_PREFIX + "direct:" + randomUUID(),
+    });
+}
 
 // Record failures only; never persist prompts, response bodies or credentials.
 export async function recordAiRequestFailure(feature: string, detail: string, status: number | null, terminal = false): Promise<void> {
     if (!isProductionAlertRuntime()) return;
     try {
+        if (terminal && Object.hasOwn(AI_FUNCTIONAL_LABELS, feature)) {
+            await recordFinalAiFailure(feature, detail, status, AI_FINAL_FAILURE_OPERATION_PREFIX + feature);
+            return;
+        }
         await recordDevAlert({
             source: "openai", title: terminal ? "Falha final de IA" : "Falha de tentativa de IA", message: detail,
             severity: "info", trigger: "none",
@@ -282,87 +315,15 @@ export async function checkMenuScanSuccessRate(now = new Date()): Promise<void> 
 
 export type AiFunctionalFailure = { feature: string; label: string; lastHour: number; lastDay: number };
 
-async function syncAiFunctionalIncidents(failures: AiFunctionalFailure[]): Promise<void> {
-    const prefix = "integration:openai:feature:";
-    const previous = await query<{ incident_key: string; fingerprint: string | null }>(
-        "SELECT incident_key,fingerprint FROM public.dev_alerts WHERE source='openai' AND incident_key LIKE $1 AND resolved_at IS NULL",
-        [prefix + "%"]
-    );
-    const keys = new Set(failures.map(failure => prefix + failure.feature));
-    const results = await Promise.allSettled([
-        ...failures.map(async failure => {
-            const key = prefix + failure.feature;
-            const existing = previous.rows.find(row => row.incident_key === key);
-            // Reuse the immediate aggregate image alarm key to avoid a duplicate.
-            const deliveryKey = existing?.fingerprint || (failure.feature === "images"
-                ? `openai:image:aggregate:${Math.floor(Date.now() / 3_600_000)}`
-                : `${key}:${Date.now()}`);
-            await recordDevAlert({
-                source: "openai",
-                title: `ALARM TRIGGER - IA: ${failure.label} indisponível`,
-                message: `${failure.label}: ${failure.lastHour} falhas na última hora, ${failure.lastDay} nas últimas 24 horas. Consulte /dev/health.`,
-                operation: failure.label, severity: "critical", trigger: "alarm",
-                incidentKey: key, deliveryKey,
-            });
-        }),
-        ...previous.rows.filter(row => !keys.has(row.incident_key)).map(row => resolveDevIncident(row.incident_key)),
-    ]);
-    if (results.some(result => result.status === "rejected"))
-        console.error("[AI_FUNCTIONAL_HEALTH] Falha ao atualizar incidentes.");
-}
-
 export const IMAGE_GENERATION_FAILURE_OPERATION = "Vendas IA: falha na geração de imagem";
-export const IMAGE_GENERATION_FAILURE_THRESHOLD = 3;
 
-// Record every real generation failure, including failures in otherwise successful chats.
-// Plus alarms are per restaurant; platform alarms count all failures over a rolling hour.
+// Each real generation failure has its own alarm and historical record.
 export async function recordImageGenerationFailure(restaurant: string, error: unknown): Promise<void> {
     if (!isProductionAlertRuntime()) return;
     try {
         const reason = (error instanceof Error ? error.message : String(error)).slice(0, 500);
         const detail = `Restaurante ID: ${restaurant}\nErro: ${reason}`;
-        const hour = Math.floor(Date.now() / 3_600_000);
-        await recordDevAlert({
-            source: "openai",
-            title: "Falha na geração de imagem",
-            message: detail,
-            severity: "info",
-            trigger: "none",
-            operation: IMAGE_GENERATION_FAILURE_OPERATION,
-        });
-        const results = await Promise.allSettled([
-            (async () => {
-                if (!await hasIMenuPlusAccess(restaurant)) return;
-                await recordDevAlert({
-                    source: "openai",
-                    title: "ALARM TRIGGER - iMenu Plus: falha na geração de imagem",
-                    message: detail,
-                    severity: "critical",
-                    trigger: "alarm",
-                    operation: "Vendas IA: imagem Plus",
-                    deliveryKey: `openai:image:plus:${restaurant}:${hour}`,
-                });
-            })(),
-            (async () => {
-                const result = await query<{ total: number }>(
-                    "SELECT COUNT(*)::int AS total FROM public.dev_alerts WHERE source='openai' AND operation=$1 AND severity='info' AND created_at >= NOW() - INTERVAL '1 hour'",
-                    [IMAGE_GENERATION_FAILURE_OPERATION]
-                );
-                const total = Number(result.rows[0]?.total || 0);
-                if (total < IMAGE_GENERATION_FAILURE_THRESHOLD) return;
-                await recordDevAlert({
-                    source: "openai",
-                    title: "ALARM TRIGGER - iMenu: falhas recorrentes na geração de imagens",
-                    message: `${total} falhas na geração de imagens na última hora.\n${detail}`,
-                    severity: "critical",
-                    trigger: "alarm",
-                    operation: "Vendas IA: falhas acumuladas de imagem",
-                    deliveryKey: `openai:image:aggregate:${hour}`,
-                });
-            })(),
-        ]);
-        if (results.some(result => result.status === "rejected"))
-            console.error("[IMAGE_GENERATION_MONITOR] Falha ao verificar alarmes.");
+        await recordFinalAiFailure("images", detail, null, IMAGE_GENERATION_FAILURE_OPERATION);
     } catch {
         console.error("[IMAGE_GENERATION_MONITOR] Não foi possível registrar a falha.");
     }
@@ -412,7 +373,7 @@ export type ProbeResult = {
     operation: string;
     detail: string;
     status: number | null;
-    // Undefined means telemetry was unavailable; [] means no threshold exceeded.
+    // Undefined means telemetry was unavailable; [] means no failures in the diagnostic window.
     functionalFailures?: AiFunctionalFailure[];
 };
 
@@ -424,8 +385,7 @@ export async function recordIntegrationProbe(result: ProbeResult) {
         );
         const last = previous.rows[0];
         // A single failing check is degraded; only repeated full failures become an outage.
-        const functionalOutage = Boolean(result.functionalFailures?.length);
-        const state = !functionalOutage && result.id !== "ibge" && result.state === "failed" && !(last?.check_kind === "probe" && ["degraded", "failed"].includes(last.state || ""))
+        const state = result.id !== "ibge" && result.state === "failed" && !(last?.check_kind === "probe" && ["degraded", "failed"].includes(last.state || ""))
             ? "degraded" : result.state;
         await query(
             `INSERT INTO public.dev_integration_status(source,ok,http_status,checked_at,check_kind,state,operation,detail)
@@ -436,13 +396,9 @@ export async function recordIntegrationProbe(result: ProbeResult) {
             [result.id, state === "connected", result.status, state, result.operation, result.detail.slice(0, 250)]
         );
         const key = `integration:${result.id}`;
-        if (result.functionalFailures !== undefined) {
-            try { await syncAiFunctionalIncidents(result.functionalFailures); }
-            catch { console.error("[AI_FUNCTIONAL_HEALTH] Falha ao consultar incidentes."); }
-        }
         // Start the one-hour timer at the first failed probe, even while degraded.
         const delayedNotification = result.id === "posthog" || result.id === "brasilapi" || result.id === "viacep" || result.id === "jina";
-        if ((state === "failed" || (delayedNotification && result.state === "failed")) && !functionalOutage) {
+        if (state === "failed" || (delayedNotification && result.state === "failed")) {
             await recordDevAlert({
                 source: result.id,
                 operation: result.operation,
