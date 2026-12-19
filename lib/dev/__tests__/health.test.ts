@@ -84,6 +84,40 @@ test("repeated incident increments occurrence without sending another notificati
     expect(global.fetch).not.toHaveBeenCalled();
 });
 
+test.each([
+    ["waha", "waha:session:imenu-support"],
+    ["waha", "waha:client-outdated:2026-12-19"],
+    ["openai", "integration:openai:feature:support"],
+    ["openai", "openai:daily-cost:2026-12-19"],
+    ["menu-scan", "menu-scan:success-rate"],
+    ["ibge", "integration:ibge"],
+])("%s rings again for the already-open alarm %s", async (source, incidentKey) => {
+    mockQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ id: "unit-alert" }] });
+    await expect(recordDevAlert({ source, title: "Failure", message: "Still failing", trigger: "alarm", incidentKey }))
+        .resolves.toMatchObject({ phoneNotified: true });
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("occurrences=occurrences+1"),
+        [incidentKey, "Still failing", null, null]);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect((global.fetch as jest.Mock).mock.calls[0][1].headers.Priority).toBe("5");
+});
+
+test("a resolved hourly fingerprint does not mute a new alarm incident", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ id: "new-alert" }] });
+    await recordDevAlert({ source: "menu-scan", title: "Failure", message: "Still failing", trigger: "alarm",
+        incidentKey: "menu-scan:success-rate", deliveryKey: "previous-hour-key" });
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("UPDATE public.dev_alerts SET phone_notified"),
+        ["new-alert", true, true, null]);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+test("payout alarm remains grouped and delivered once per run", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ id: "unit-alert" }] });
+    await recordDevAlert({ source: "payouts", title: "Failure", message: "Still failing", trigger: "alarm", incidentKey: "payout:unnotified:run1" });
+    expect(global.fetch).not.toHaveBeenCalled();
+});
+
 test("first failed probe becomes degraded and never sends a notification",async()=>{
     mockQuery.mockResolvedValueOnce({rows:[]});
     const result=await recordIntegrationProbe({id:"waha",state:"failed",operation:"Listar sessões",status:500,detail:"HTTP 500"});
@@ -191,11 +225,11 @@ test("first Plus image failure raises a restaurant-specific alarm", async () => 
         headers: { Priority: "5", Title: expect.stringContaining("iMenu Plus") },
         body: expect.stringContaining("plus-restaurant"),
     });
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (fingerprint)"),
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT DO NOTHING"),
         expect.arrayContaining([expect.stringMatching(/^openai:image:plus:plus-restaurant:/)]));
 });
 
-test("Plus and aggregate image alarms have independent persistent deduplication keys", async () => {
+test("Plus and aggregate image alarms ring again within the same hour while retaining independent history keys", async () => {
     imageMonitoringQueries(3, true);
     await recordImageGenerationFailure("plus-restaurant", new Error("HTTP 400"));
     expect(global.fetch).toHaveBeenCalledTimes(2);
@@ -208,7 +242,7 @@ test("Plus and aggregate image alarms have independent persistent deduplication 
     imageMonitoringQueries(4, true, true);
     (global.fetch as jest.Mock).mockClear();
     await recordImageGenerationFailure("plus-restaurant", new Error("HTTP 400"));
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(global.fetch).toHaveBeenCalledTimes(2);
 });
 
 test("preview image failures do not touch production alert state or send alarms", async () => {
@@ -266,9 +300,9 @@ test("functional incidents retain the delivery key and resolve only recovered fe
         id: "openai", state: "failed", operation: "Modelos e funcionalidades", status: null, detail: "Suporte IA",
         functionalFailures: [{ feature: "support", label: "Suporte IA", lastHour: 3, lastDay: 4 }],
     });
-    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (fingerprint)"), expect.arrayContaining([fingerprint]));
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT DO NOTHING"), expect.arrayContaining([fingerprint]));
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("resolved_at=NOW()"), ["integration:openai:feature:supportAudio"]);
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
 });
 test("functional image alarm reuses the immediate aggregate image alarm key", async () => {
     mockQuery.mockImplementation(async (sql: string) =>

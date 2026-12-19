@@ -89,7 +89,9 @@ class PrinterAlertTests(unittest.TestCase):
                 notify.return_value = True
                 notify.reset_mock()
                 module.inspect(root, [waha.removeprefix("host:"), other.removeprefix("host:")])
-                notify.assert_called_once_with(root, "TRIGGER ALARM · iMenu: critical alert", "TRIGGER ALARM\n" + waha + " (1)")
+                self.assertEqual(notify.call_count, 2)
+                notify.assert_any_call(root, "TRIGGER ALARM · iMenu: critical alert", "TRIGGER ALARM\n" + waha + " (1)")
+                notify.assert_any_call(root, "TRIGGER ALARM · iMenu: critical alert", "TRIGGER ALARM\n" + other + " (1)")
                 self.assertTrue(json.loads(state_path.read_text())["entries"][waha]["notified"])
 
 

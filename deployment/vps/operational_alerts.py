@@ -390,18 +390,17 @@ def inspect(root, host_alerts, dry_run=False):
     notification_error = None
     if not dry_run:
         try:
-            current = list(confirmed_waha_alarms(read_waha_logs("6m")))
-            sent = set(state.get("waha_alarms_seen", []))
-            confirmed = set()
-            for title, message, operation, code, key in current:
-                if key in sent or notify(root, title, message, source="waha", operation=operation,
-                                         http_status=code, incident_key=key) is not False:
-                    confirmed.add(key)
-                state["waha_alarms_seen"] = sorted(sent | confirmed)
-            state["waha_alarms_seen"] = sorted(confirmed)
+            for title, message, operation, code, key in confirmed_waha_alarms(read_waha_logs("6m")):
+                notify(root, title, message, source="waha", operation=operation,
+                       http_status=code, incident_key=key)
+            state.pop("waha_alarms_seen", None)
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
             print("IMENU_WAHA_ALARM_CHECK_FAILED", type(error).__name__)
-        critical_alarms = [key for key in new_alarms if is_critical(key)]
+        # Critical conditions ring on every actual sample. A deep operational
+        # check is sampled every 15 minutes, host checks every five minutes.
+        critical_alarms = [key for key, value in entries.items()
+                           if is_critical(key) and value["streak"] >= (1 if resource_alert(key) else 2)
+                           and (key in keys or not value["notified"])]
         webhook_key = "operation:wa_delivery_failures"
         local_printer_key = "operation:printer_local_failures"
         normal_alarms = [key for key in new_alarms if not is_critical(key)

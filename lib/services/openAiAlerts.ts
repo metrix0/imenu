@@ -20,27 +20,20 @@ export function classifyOpenAiLimit(error: unknown): OpenAiLimit | null {
     return null;
 }
 
-let lastAlertAt = 0;
-let sending: Promise<void> | null = null;
-
 // Error-path only: no polling, database queries, or network calls on successful requests.
 export async function notifyOpenAiLimit(error: unknown, source: string): Promise<void> {
     const limit = classifyOpenAiLimit(error);
-    if (!limit || sending || Date.now() - lastAlertAt < 60 * 60 * 1000) return;
-
-    lastAlertAt = Date.now();
+    if (!limit) return;
     const reason = limit === "credits" ? "Créditos/cota da API esgotados"
         : limit === "analysis_budget" ? "Limite interno de tokens da análise atingido"
         : "Limite de tokens/contexto da OpenAI atingido";
-    sending = sendNtfyNotification({
+    await sendNtfyNotification({
         source,
         title: "ALARM TRIGGER - iMenu OpenAI",
         message: `ALARM TRIGGER\n${reason}\nOrigem: ${source}`,
     }).catch((failure: unknown) => {
-        lastAlertAt = 0; // A later error can retry a failed notification.
         console.error("[OPENAI_LIMIT_ALERT] Falha ao enviar alarme", failure instanceof Error ? failure.name : "UnknownError");
-    }).finally(() => { sending = null; });
-    await sending;
+    });
 }
 
 // Only retain known transport diagnostics; arbitrary error text can contain
