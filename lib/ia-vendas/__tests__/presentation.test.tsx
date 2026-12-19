@@ -623,14 +623,15 @@ test("generated image previews show one review surface instead of duplicating th
   expect(html).not.toContain("Ver alterações");
 });
 
-test("potential uses Brazilian numbers and one explanation without repeating the formula", () => {
+test("potential uses Brazilian numbers and omits empty calculation disclosures", () => {
   const html = renderToStaticMarkup(<DataCard card={{ ...potential, type: "potential" }} />);
   expect(html).toContain("+0,6%");
   expect(html).toContain("28,80");
   expect(html).toContain("próximas 4 semanas");
-  expect(html).toContain(potential.assumptions);
+  expect(html).not.toContain(potential.assumptions);
   expect(html).not.toContain(potential.formula);
-  expect(html).not.toMatch(/<details[^>]*open/);
+  expect(html).not.toContain(potential.note);
+  expect(html).not.toContain("Como estimamos");
 
   const range = renderToStaticMarkup(<DataCard presentation="report" card={{
     ...potential,
@@ -643,9 +644,10 @@ test("potential uses Brazilian numbers and one explanation without repeating the
   expect(range).toContain(">a</span><span>R$");
   expect(range).toContain("+0,6% a 1,2%");
   expect(range).not.toContain("–");
+  expect(range).not.toContain("Como estimamos");
 });
 
-test("Marketing is included in one total with its prerequisites in the normal calculation disclosure", () => {
+test("Marketing is included in one total with only the calculation topics in the disclosure", () => {
   const card = {
     ...potential, type: "potential", min_cents: 37_815, max_cents: 94_538,
     conditional_marketing: { min_cents: 23_002, max_cents: 57_506, requirements: "conectar o WhatsApp e ativar o iMenu Plus" },
@@ -660,9 +662,12 @@ test("Marketing is included in one total with its prerequisites in the normal ca
     expect(html).not.toContain("230,02");
     expect(html).not.toContain("575,06");
     expect(html).toContain("Reativação de clientes:");
+    expect(html).toContain("276 clientes elegíveis.");
     expect(html).not.toContain("(condicional)");
-    expect(html).toContain("conectar o WhatsApp e ativar o iMenu Plus");
-    expect(html.indexOf("conectar o WhatsApp")).toBeGreaterThan(html.indexOf("Como estimamos"));
+    expect(html).toContain("Como estimamos");
+    expect(html).not.toContain(card.assumptions);
+    expect(html).not.toContain(card.note);
+    expect(html).not.toContain(card.formula);
   }
 });
 

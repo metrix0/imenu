@@ -1339,6 +1339,7 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
         Number.isFinite(maxCents) &&
         maxCents > minCents;
     const breakdownLabel = (item: Data) => String(item.label ?? "").replace(/ \(condicional\)$/i, "");
+    const breakdown: Data[] = Array.isArray(card.breakdown) ? card.breakdown : [];
     if (presentation === "report") return (
       <div className={styles.potential}>
         {card.available ? <>
@@ -1347,12 +1348,11 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
             <Badge variant="success" icon={TrendingUp}>+{minPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}{maxPercent > minPercent ? ` a ${maxPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : ""}</Badge><span>de receita estimada</span>
           </p>}
           {card.floor_applied && <p className={styles.comparisonNote}>Piso de estimativa aplicado.</p>}
-          <SalesDisclosure label="Como estimamos">
+          {!!breakdown.length && <SalesDisclosure label="Como estimamos">
             <div className={styles.calculation}>
-              {!!card.breakdown?.length && <ul>{card.breakdown.map((item: Data, index: number) => <li key={index}><strong>{breakdownLabel(item)}:</strong> {item.basis}</li>)}</ul>}
-              <p>{[card.assumptions || card.formula, card.note].filter(Boolean).join(" ")}</p>
+              <ul>{breakdown.map((item, index) => <li key={index}><strong>{breakdownLabel(item)}:</strong> {item.basis}</li>)}</ul>
             </div>
-          </SalesDisclosure>
+          </SalesDisclosure>}
         </> : <><p className={styles.gain}>Ainda sem estimativa</p><p className={styles.comparisonNote}>{card.reason || "Faltam dados para estimar o ganho com segurança."}</p></>}
       </div>
     );
@@ -1379,19 +1379,16 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
               </p>
             )}
             {card.floor_applied && <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">Piso de estimativa aplicado.</p>}
-            <details className="mt-2 text-xs panel-type-xs text-gray-600 panel-text-secondary">
+            {!!breakdown.length && <details className="mt-2 text-xs panel-type-xs text-gray-600 panel-text-secondary">
               <summary className="cursor-pointer">Como estimamos</summary>
-              {Array.isArray(card.breakdown) && card.breakdown.length > 0 && (
-                <ul className="mt-2 space-y-1">
-                  {card.breakdown.map((item: Data, i: number) => (
-                    <li key={i}>
-                      <strong>{breakdownLabel(item)}:</strong> {item.basis}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="mt-2">{[card.assumptions || card.formula, card.note].filter(Boolean).join(" ")}</p>
-            </details>
+              <ul className="mt-2 space-y-1">
+                {breakdown.map((item, i) => (
+                  <li key={i}>
+                    <strong>{breakdownLabel(item)}:</strong> {item.basis}
+                  </li>
+                ))}
+              </ul>
+            </details>}
           </>
         ) : (
           <p className="text-sm panel-type-sm">{card.reason}</p>
