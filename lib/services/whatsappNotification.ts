@@ -1,7 +1,7 @@
 import { isRestaurantContactExcluded, restaurantChatBlacklistSql } from "@/lib/services/whatsappBlacklist";
 import { query } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
-import { getWahaPhoneLid, sendWahaOrderOptions, sendWahaText } from "@/lib/services/wahaClient";
+import { checkWahaPhoneExists, sendWahaOrderOptions, sendWahaText } from "@/lib/services/wahaClient";
 import { buildRestaurantTemplateVariables, getRestaurantTemplateData, getWhatsAppTemplates, renderWhatsAppTemplate } from "@/lib/services/whatsappMessageTemplates";
 
 export class OrderNotificationError extends Error {
@@ -47,9 +47,16 @@ export async function getOrderNotificationContext(id: string, kind?: Notificatio
         return { ...order, plus, phone, connected, recent: false, chatId: null, arrivalStatus: null };
     }
     const chats = phone ? [phone + "@c.us", phone + "@s.whatsapp.net"] : [];
+    let verifiedChatId: string | null = null;
     if (phone && connected) {
-        const lid = await getWahaPhoneLid(order.session_name!, phone);
-        if (lid) chats.unshift(lid);
+        // WAHA's contact lookup resolves Brazilian numbers with or without the ninth digit.
+        const contact = await checkWahaPhoneExists(order.session_name!, phone);
+        if (contact.numberExists) {
+            verifiedChatId = contact.chatId || phone + "@c.us";
+            chats.unshift(verifiedChatId);
+            const verifiedPhone = verifiedChatId.match(/^(\d+)@(?:c\.us|s\.whatsapp\.net)$/)?.[1];
+            if (verifiedPhone) chats.push(verifiedPhone + "@c.us", verifiedPhone + "@s.whatsapp.net");
+        }
     }
     const { rows: [conversation] } = await query<{ chat_id: string }>(
         `SELECT chat_id FROM whatsapp_conversations WHERE restaurant_id=$1 AND chat_id=ANY($2::text[])
@@ -58,7 +65,7 @@ export async function getOrderNotificationContext(id: string, kind?: Notificatio
     const { rows: [existing] } = await query<{ status: string }>(
         "SELECT status FROM whatsapp_outbound_messages WHERE dedupe_key=$1", [notificationKey(id, "arrival")]);
     return { ...order, plus, phone, connected, recent: !!conversation,
-        chatId: conversation?.chat_id || (phone ? phone + "@c.us" : null), arrivalStatus: existing?.status || null };
+        chatId: verifiedChatId && (conversation?.chat_id || verifiedChatId), arrivalStatus: existing?.status || null };
 }
 
 // A permanent unique claim is made before contacting WAHA. Even ambiguous failures are never resent automatically.
