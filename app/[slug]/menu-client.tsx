@@ -271,6 +271,7 @@ export default function MenuClientPage({
         return () => window.clearTimeout(timer);
     }, [restaurant.manual_open_until]);
     const [searchText, setSearchText] = useState("");
+    const desktopSearchInput = useRef<HTMLInputElement>(null);
     const [searchOpen, setSearchOpen] = useState(false);
     const [showMobileSearch, setShowMobileSearch] = useState(false);
     const [activeTab, setActiveTab] = useState(categories[0]?.name ?? "");
@@ -1308,16 +1309,6 @@ export default function MenuClientPage({
 
             <div ref={menuCards} className="mt-8 px-4 md:mx-44 space-y-12 pb-20 2xl:mx-80 2xl:mt-12 relative">
                 <div className="absolute top-0 right-4 hidden md:flex justify-end gap-[8px]!">
-                    <button
-                        className={`text-sm 2xl:text-base text-[var(--im-menu-link,#f14400)] mt-1 transition-opacity duration-200 ${
-                            searchText.length > 0 ? "opacity-100 pointer-events-auto cursor-pointer" : "opacity-0 pointer-events-none"
-                        }`}
-                        onClick={() => {
-                            setSearchText("");
-                        }}
-                    >
-                        Cancelar
-                    </button>
                     {!readOnly && !isTableOrder && loyaltyOffer && (
                         <Button
                             type="button"
@@ -1330,13 +1321,32 @@ export default function MenuClientPage({
                             <FontAwesomeIcon icon={faGift} className="text-[var(--im-menu-muted,#6b7280)]" />
                         </Button>
                     )}
-                    <Input
-                        icon={<FontAwesomeIcon icon={icons.faMagnifyingGlass} />}
-                        placeholder="Buscar..."
-                        value={searchText}
-                        onChange={(e) => setSearchText(e.target.value)}
-                        className={"!py-2"}
-                    />
+                    <div className="relative">
+                        <Input
+                            ref={desktopSearchInput}
+                            icon={<FontAwesomeIcon icon={icons.faMagnifyingGlass} />}
+                            placeholder="Buscar..."
+                            value={searchText}
+                            onChange={(e) => setSearchText(e.target.value)}
+                            className="!py-2 pr-10"
+                        />
+                        <button
+                            type="button"
+                            aria-label="Limpar busca"
+                            aria-hidden={!searchText}
+                            disabled={!searchText}
+                            className={`absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-[var(--im-menu-muted,#6b7280)] transition-[opacity,scale,color] duration-200 ease-out hover:text-[var(--im-menu-link,#f14400)] focus-visible:outline-2 focus-visible:outline-[var(--im-menu-link,#f14400)] motion-reduce:transition-none ${
+                                searchText ? "cursor-pointer opacity-100 scale-100" : "pointer-events-none opacity-0 scale-75"
+                            }`}
+                            onPointerDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                                setSearchText("");
+                                desktopSearchInput.current?.focus();
+                            }}
+                        >
+                            <FontAwesomeIcon icon={icons.faTimes} aria-hidden="true" />
+                        </button>
+                    </div>
                 </div>
 
 
