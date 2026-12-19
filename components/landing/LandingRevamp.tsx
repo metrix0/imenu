@@ -1,39 +1,31 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronDown, ExternalLink, MessageCircle, QrCode, ReceiptText, ShoppingBag, Sparkles, Store, TicketPercent } from "lucide-react";
+import { ArrowRight, ChartNoAxesCombined, Check, ExternalLink, MousePointerClick, QrCode, ShoppingBag } from "lucide-react";
 import SignupConfirmationHandler from "@/components/auth/SignupConfirmationHandler";
 import Footer from "@/components/common/Footer";
 import SupportButton from "@/components/common/SupportButton";
 import Button from "@/components/ui/Button";
-import Card from "@/components/ui/Card";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { PageLoader } from "@/components/ui/Loader";
-import Modal from "@/components/ui/Modal";
-import { PanelIcon, WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
 import PanelShortcutPrompt from "@/components/ui/PanelShortcutPrompt";
-import { IA_PLUS, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
+import LandingPlans from "./LandingPlans";
+import styles from "./LandingRevamp.module.css";
 import BestSellers from "./BestSellers";
-import { LANDING_AI_FEATURES, LandingAiIllustration } from "./LandingAiFeatures";
+import { LANDING_AI_FEATURES } from "./LandingAiFeatures";
 import LandingPhoneAnimation from "./LandingPhoneAnimation";
 import useLandingPanel from "./useLandingPanel";
 
 const PublicWhatsAppDemo = dynamic(() => import("./PublicWhatsAppDemo"), { loading: () => <PageLoader /> });
-const container = "mx-auto w-full max-w-[1240px] px-5 sm:px-8 lg:px-12";
-const title = "text-balance text-[1.75rem] font-extrabold leading-[1.12] tracking-[-0.035em] sm:text-4xl lg:text-[2.625rem]";
+const container = "mx-auto w-full max-w-[1376px] px-5 sm:px-8 lg:px-14";
+const title = "text-balance text-[1.75rem] font-extrabold leading-[1.12] tracking-[-0.035em] sm:text-4xl lg:text-[2.75rem]";
 const muted = "text-[color:var(--panel-muted)]";
 const action = "inline-flex items-center justify-center gap-2 rounded-lg bg-[#d93d00] font-semibold text-white transition-colors hover:bg-[#c43700] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d93d00]";
 const signup = "/restaurante/registrar";
-const benefits = [
-    { icon: Store, title: "Cardápio online", text: "Organize categorias, fotos, preços e adicionais. Compartilhe um único link nas redes sociais." },
-    { icon: ShoppingBag, title: "Delivery e retirada", text: "Defina áreas de entrega, receba encomendas e acompanhe cada pedido no painel." },
-    { icon: QrCode, title: "QR Code na mesa", text: "Deixe o cliente pedir pelo celular ou registre o pedido pelo painel do garçom." },
-    { icon: MessageCircle, title: "WhatsApp", text: "Use o robô básico para enviar o link do cardápio e as informações da sua loja." },
-    { icon: TicketPercent, title: "Cupons e fidelidade", text: "Ofereça descontos e recompense quem volta a comprar." },
-    { icon: ReceiptText, title: "Gestão de vendas", text: "Imprima pedidos, acompanhe o faturamento e faça o fechamento do caixa." },
-];
 const questions = [
     ["O cardápio digital é grátis mesmo?", "Sim. O plano grátis não tem prazo de validade, mensalidade ou comissão do iMenu por pedido. Você pode continuar nele mesmo quando suas vendas crescerem."],
     ["Já tenho um cardápio em PDF. Preciso cadastrar tudo de novo?", "Não. Envie seu PDF, fotos ou o link do cardápio. O Scan com IA importa os itens para você revisar os preços e publicar."],
@@ -51,9 +43,10 @@ function Header() {
     const { showPanelShortcutPrompt, handlePanelLogin, handleEnablePanelShortcut, handleDismissPanelShortcut } = useLandingPanel();
     return <header className={container + " flex items-center justify-between py-4 sm:py-5"}>
         <Image src="/logos/CombinationMarkLogo_Brand.png" alt="iMenu" width={200} height={42} priority className="h-6 w-auto sm:h-7" />
-        <nav aria-label="Página inicial" className={"hidden gap-7 text-sm font-medium lg:flex " + muted}>
-            <a className="hover:text-brand" href="#recursos">Recursos</a>
+        <nav aria-label="Página inicial" className={"hidden gap-5 whitespace-nowrap text-sm font-medium lg:flex xl:gap-7 xl:text-[15px] " + muted}>
+            <a className="hidden hover:text-brand xl:inline" href="#ia">Inteligência Artificial</a>
             <a className="hover:text-brand" href="#demo">Demonstração</a>
+            <a className="hover:text-brand" href="#recursos">Recursos</a>
             <a className="hover:text-brand" href="#planos">Planos</a>
             <a className="hover:text-brand" href="#duvidas">Dúvidas</a>
         </nav>
@@ -71,63 +64,68 @@ function Header() {
 }
 
 function Hero() {
-    return <section className={container + " grid items-center gap-7 pt-6 pb-8 md:grid-cols-[1.18fr_1fr] md:gap-0 md:py-10 lg:py-14"}>
-        <div className="relative z-10 mx-auto max-w-xl text-center md:mx-0 md:max-w-none md:text-left">
-            <h1 className="text-[clamp(1.7rem,9.15vw,3.25rem)] leading-[1.08] font-extrabold tracking-[-0.05em] md:text-[clamp(2rem,4.9vw,3.85rem)]">
-                Cardápio Digital<br /> Grátis com<br /> <span className="text-brand">Inteligência Artificial</span>
+    return <section className={container + " " + styles.hero}>
+        <div className={styles.copy}>
+            <h1>
+                Cardápio Digital Grátis{" "}
+                <span className="block text-brand">com Inteligência <span className="relative">Artificial
+                    <svg aria-hidden="true" viewBox="0 0 210 18" fill="none" className="absolute -bottom-[0.13em] left-0 w-full overflow-visible">
+                        <path d="M2 15Q96 -4 208 9" stroke="currentColor" pathLength="1" strokeWidth="5" strokeLinecap="round" />
+                    </svg>
+                </span></span>
             </h1>
-            <p className={muted + " mx-auto mt-4 max-w-[29rem] text-base leading-relaxed text-pretty md:mx-0 lg:mt-6 lg:text-xl"}>
-                Compartilhe seu link ou QR Code e receba pedidos ilimitados no delivery e nas mesas, sem pagar comissão.
+            <p className={muted + " mx-auto mt-6 max-w-[28em] text-base leading-relaxed text-pretty md:mx-0 lg:mt-8 lg:text-xl"}>
+                Envie uma foto do seu cardápio e a IA monta sua loja online. Receba pedidos por link, WhatsApp e QR Code na mesa.
             </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-4 md:justify-start lg:mt-8">
+            <ul className={styles.promises}>
+                {["Grátis para sempre", "Sem limites", "Sem taxas"].map(label => <li key={label}>
+                    <PanelIcon icon={Check} iconSize="1.2em" style={{ strokeWidth: 2.75 }} className="text-green" />{label}
+                </li>)}
+            </ul>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3 md:justify-start lg:mt-8">
                 <SignupLink />
-                <a href="#demo" className="hidden items-center gap-2 font-semibold hover:text-brand lg:inline-flex">
-                    Ver demonstração <PanelIcon icon={ChevronDown} iconSize={17} />
+                <a href="#demo" className="hidden min-h-[52px] items-center gap-2 rounded-lg border border-[var(--panel-border)] bg-white px-5 font-semibold transition-colors hover:bg-[var(--panel-background)] lg:inline-flex">
+                    <PanelIcon icon={MousePointerClick} iconSize={19} /> Testar agora
                 </a>
             </div>
-            <div className={muted + " mt-3 flex justify-center gap-4 text-xs sm:text-sm md:justify-start"}>
-                {["Sem cartão", "Grátis para sempre"].map(label => <span key={label} className="inline-flex items-center gap-1">
-                    <PanelIcon icon={Check} iconSize={16} className="text-green" /> {label}
-                </span>)}
-            </div>
         </div>
-        <a href="#demo" aria-label="Ver demonstrações do cardápio e do robô" className="relative isolate mx-auto aspect-square w-full max-w-[21rem] md:max-w-[31rem]">
-            <div className="absolute inset-[6%] rounded-full bg-gradient-to-tr from-[#ff8b45] via-[#ffba87] to-[#fff2e5] ring-1 ring-[#ffe3d1] ring-offset-[12px]" />
-            <div className="absolute inset-y-0 left-1/2 w-[47%] -translate-x-1/2 drop-shadow-[0_18px_16px_rgba(83,36,12,0.2)]">
-                <div className="absolute -inset-x-[10%] -top-[12.5%] h-[119%] [clip-path:inset(8%_5%_4%_6%_round_15%/7%)]">
-                    <LandingPhoneAnimation menuLoop />
-                </div>
-            </div>
-            <PanelIcon icon={Sparkles} iconSize={40} className="absolute top-[9%] right-[8%] rotate-12 fill-white text-brand" />
-            <div className="absolute bottom-[17%] left-0 flex items-center gap-2 rounded-xl border border-black/5 bg-white p-2 pr-3 shadow-[0_10px_30px_-8px_rgba(83,36,12,0.24)] lg:gap-3 lg:p-3 lg:pr-5">
-                <Image src="/images/menu-examples/pizza-de-exemplo.webp" alt="" width={56} height={56} className="size-9 rounded-lg object-cover lg:size-12" />
-                <div className="text-xs lg:text-base">
-                    <div className="flex items-center gap-1 font-bold"><PanelIcon icon={Check} className="text-green" iconSize={16} /> Pedido recebido</div>
-                    <div className={muted + " mt-0.5 text-[11px] lg:text-sm"}>1× Pizza 4 Queijos</div>
-                </div>
-            </div>
-        </a>
+        <div className={styles.stage} aria-hidden="true">
+            <div className={styles.phone}><LandingPhoneAnimation hd /></div>
+            <svg viewBox="0 0 480 540" fill="none" className="pointer-events-none absolute inset-0 size-full text-brand">
+                <g stroke="currentColor" strokeLinecap="round" strokeWidth="3.5">
+                    <path d="M107 142l-32 -4m36 -13L82 105m40 9L107 81" />
+                    <path d="M382 365q42 -20 50 3c8 27 -35 32 -22 4s38 1 43 30" strokeDasharray="5 9" strokeWidth="2.5"/>
+                </g>
+            </svg>
+            <span className={styles.bag}><PanelIcon icon={ShoppingBag} iconSize="1em" /></span>
+            <span className={styles.qr}><PanelIcon icon={QrCode} iconSize="1em" /></span>
+        </div>
     </section>;
 }
 
 function AiFeatures() {
-    return <section id="recursos" className={container + " py-12 sm:py-20"}>
-        <h2 className={title + " text-center"}>Do cardápio ao pedido, com IA</h2>
-        <div className="mt-7 grid gap-5 sm:mt-10 sm:grid-cols-2 lg:grid-cols-4">
-            {LANDING_AI_FEATURES.map(feature => <article key={feature.id} className="flex gap-3 sm:block">
-                <div className="hidden sm:block"><LandingAiIllustration feature={feature.id} /></div>
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand sm:hidden">
-                    <PanelIcon icon={feature.icon} iconSize={20} />
-                </span>
-                <div>
-                    <h3 className="text-lg font-bold tracking-tight sm:mt-5">{feature.title.split(":")[0]}</h3>
-                    <p className={muted + " mt-1 text-sm leading-relaxed sm:text-base"}>{feature.description}</p>
-                </div>
-            </article>)}
+    return <section id="ia" className={container + " grid items-center gap-6 py-12 sm:py-16 lg:grid-cols-[0.95fr_1.2fr] lg:gap-10 lg:py-24"}>
+        <div data-enter="">
+            <h2 className={title + " text-center"}>O poder da <span className="text-brand">IA</span><br /> no seu restaurante</h2>
+            <Image src="/images/ia-assistant-mascot.webp" alt="" width={640} height={480} sizes="(max-width: 1023px) 280px, 480px"
+                className="mx-auto w-full max-w-[16rem] sm:max-w-xs lg:max-w-lg" />
         </div>
-        <p className={muted + " mt-6 text-sm text-pretty sm:mt-8 sm:text-center"}>
-            O Scan é grátis e o Assistente tem uso gratuito limitado. Vendas IA e o robô com IA fazem parte do <a href="#planos" className="underline underline-offset-2">plano pago</a>.
-        </p>
+        <div>
+            <div className="grid gap-x-7 gap-y-5 sm:grid-cols-2 sm:gap-y-9">
+                {LANDING_AI_FEATURES.map(feature => <article key={feature.id} data-enter="" className="flex gap-3 sm:block">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-[#fff1ea] text-brand">
+                        <PanelIcon icon={feature.icon} iconSize={23} />
+                    </span>
+                    <div>
+                        <h3 className="text-lg leading-snug font-bold tracking-tight sm:mt-4">{feature.title.split(":")[0]}</h3>
+                        <p className={muted + " mt-1.5 text-sm leading-relaxed sm:text-base"}>{feature.description}</p>
+                    </div>
+                </article>)}
+            </div>
+            <p data-enter="" className={muted + " mt-6 border-t border-[var(--panel-border)] pt-5 text-sm leading-relaxed text-pretty sm:mt-8"}>
+                O Scan é grátis e o Assistente tem uso gratuito limitado. Vendas IA e o robô com IA fazem parte do <a href="#planos" className="font-medium underline underline-offset-2">plano pago</a>.
+            </p>
+        </div>
     </section>;
 }
 
@@ -145,7 +143,7 @@ function MenuDemo({ src }: { src: string }) {
         const timer = window.setTimeout(() => setStatus("failed"), 15000);
         return () => { window.clearInterval(check); window.clearTimeout(timer); };
     }, [status]);
-    return <>
+    return (
         <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg border border-[var(--panel-border)]">
             {status === "failed" ? <div className="space-y-4 p-4 text-center">
                 <p>Não foi possível abrir o cardápio aqui.</p>
@@ -158,126 +156,162 @@ function MenuDemo({ src }: { src: string }) {
                     onLoad={event => { if (!event.currentTarget.contentDocument) setStatus("failed"); }} />
             </>}
         </div>
-        <a href={src} target="_blank" rel="noopener" className="flex items-center justify-center gap-2 text-sm font-semibold text-[#c43700]">
-            Abrir cardápio em outra aba <PanelIcon icon={ExternalLink} iconSize={16} />
-        </a>
-    </>;
+    );
+}
+
+function DemoSurface({ children }: { children: ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const [ready, setReady] = useState(false);
+    useEffect(() => {
+        if (!ref.current || !("IntersectionObserver" in window)) {
+            setReady(true);
+            return;
+        }
+        const observer = new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting) return;
+            setReady(true);
+            observer.disconnect();
+        }, { rootMargin: "360px" });
+        observer.observe(ref.current);
+        return () => observer.disconnect();
+    }, []);
+    return <div ref={ref} className={styles.surface}>
+        {ready ? children : <PageLoader />}
+    </div>;
 }
 
 function Demos({ exampleMenu }: { exampleMenu: string }) {
-    const [demo, setDemo] = useState<"menu" | "robot" | null>(null);
     useEffect(() => {
-        if (new URLSearchParams(window.location.search).get("testar-robo") !== "1") return;
-        document.getElementById("testar-robo")?.scrollIntoView({ block: "center", behavior: "instant" });
-        setDemo("robot");
-    }, []);
-    function close() {
-        setDemo(null);
-        const url = new URL(window.location.href);
-        if (url.searchParams.has("testar-robo")) {
-            url.searchParams.delete("testar-robo");
-            window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+        if (new URLSearchParams(window.location.search).get("testar-robo") === "1") {
+            document.getElementById("testar-robo")?.scrollIntoView({ block: "start", behavior: "instant" });
         }
-    }
-    return <section id="demo" className="bg-[#fff5ef]">
-        <div className={container + " grid items-center gap-6 py-10 md:grid-cols-[1fr_1.35fr] md:py-14"}>
-            <div>
-                <h2 className={title}>Teste como cliente</h2>
-                <p className={muted + " mt-3"}>Explore uma pizzaria de exemplo, sem criar uma conta.</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-                <Button variant="secondary" onClick={() => setDemo("menu")} className="!min-h-14 !text-base"
-                    leftIcon={<PanelIcon icon={ShoppingBag} iconSize={20} className="text-brand" />}>Testar cardápio</Button>
-                <Button id="testar-robo" variant="secondary" onClick={() => setDemo("robot")} className="!min-h-14 !text-base"
-                    leftIcon={<WhatsAppButtonIcon />}>Testar robô WhatsApp</Button>
-            </div>
+    }, []);
+    return <section id="demo" className="bg-[var(--panel-background)] px-4 py-12 sm:px-8 sm:py-16 lg:py-20">
+        <div data-enter="" className="text-center">
+            <h2 className={title}>Experimente <span className="text-brand">como cliente</span></h2>
+            <p className={muted + " mx-auto mt-3 max-w-lg text-balance leading-relaxed"}>Explore o cardápio da Pizzaria La Grucia e converse com o robô, sem precisar de cadastro.</p>
         </div>
-        <Modal open={demo !== null} onClose={close} height={680} fixedHeight showCloseButton className="!max-w-lg" bodyClassName="flex min-h-0 flex-1 flex-col">
-            <div className="flex h-full min-h-0 flex-col gap-4 p-4 sm:p-5">
-                <h2 className="pr-10 text-lg font-semibold sm:text-xl">{demo === "menu" ? "Testar cardápio" : "Testar robô WhatsApp"}</h2>
-                {demo === "menu" && <MenuDemo src={exampleMenu} />}
-                {demo === "robot" && <PublicWhatsAppDemo />}
-            </div>
-        </Modal>
+        <div className="mx-auto mt-8 grid max-w-5xl gap-10 md:grid-cols-2 md:gap-6 lg:mt-12 lg:gap-12">
+            <article data-enter="" id="testar-cardapio" className="min-w-0 scroll-mt-5">
+                <h3 className={styles.demoTitle}><PanelIcon icon={MousePointerClick} className="text-brand" iconSize={23} /> Testar cardápio</h3>
+                <DemoSurface><MenuDemo src={exampleMenu} /></DemoSurface>
+                <a href={exampleMenu} target="_blank" rel="noopener" className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-[#c43700] hover:underline">
+                    Abrir cardápio em outra aba <PanelIcon icon={ExternalLink} iconSize={16} />
+                </a>
+            </article>
+            <article data-enter="" id="testar-robo" className="min-w-0 scroll-mt-5">
+                <h3 className={styles.demoTitle}><PanelIcon icon={WhatsApp} className="text-[#008069]" iconSize={23} /> Testar robô WhatsApp</h3>
+                <DemoSurface><PublicWhatsAppDemo suggestMessages /></DemoSurface>
+            </article>
+        </div>
     </section>;
 }
 
-function FreePlan() {
-    return <section className={container + " py-12 sm:py-20"}>
-        <h2 className={title + " text-center"}>O que você recebe de graça</h2>
-        <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:mt-12 lg:grid-cols-3 lg:gap-10">
-            {benefits.map(({ icon, title, text }) => <li key={title} className="flex gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand">
-                    <PanelIcon icon={icon} iconSize={21} />
-                </span>
-                <div>
-                    <h3 className="text-lg font-bold tracking-tight">{title}</h3>
-                    <p className={muted + " mt-1 text-sm leading-relaxed sm:text-base"}>{text}</p>
-                </div>
-            </li>)}
-        </ul>
-        <Card id="planos" className="mt-10 grid gap-6 sm:mt-14 sm:!p-8 md:grid-cols-2 md:gap-10">
-            <div className="flex flex-col items-start justify-center">
-                <h3 className="text-2xl font-bold tracking-tight">iMenu Grátis</h3>
-                <p className="my-4 text-4xl font-extrabold tracking-tight">R$ 0 <span className={muted + " text-base font-medium tracking-normal"}>/ mês</span></p>
-                <p className={muted + " mb-6"}>Todos os recursos acima, sem limite de pedidos e sem comissão por venda.</p>
-                <SignupLink />
+const examples = [
+    { icon: ShoppingBag, title: "Cardápio online e delivery", image: "/images/Menu_Mockup_3.png",
+        alt: "Cardápio digital de uma hamburgueria com fotos, preços e adicionais",
+        text: "Monte categorias, cadastre adicionais e defina as áreas de entrega. Divulgue um único link para delivery, retirada ou encomendas." },
+    { icon: QrCode, title: "QR Code nas mesas", image: "/images/QRCodeMesa.png",
+        alt: "Cliente abrindo o cardápio pelo QR Code da mesa",
+        text: "O cliente aponta a câmera e faz o pedido pelo navegador. Sua equipe também pode lançar os pedidos pelo painel do garçom." },
+    { icon: ChartNoAxesCombined, title: "Gestão de pedidos e vendas", image: "/images/MonitorGraph.png",
+        alt: "Painel de pedidos e gráfico de faturamento do restaurante",
+        text: "Acompanhe os pedidos do balcão e do delivery, imprima comandas e veja o faturamento antes de fechar o caixa." },
+];
+function FreeFeatures() {
+    const [selected, setSelected] = useState(0);
+    const [open, setOpen] = useState(true);
+    const example = examples[selected];
+    return <section id="recursos" className={container + " grid items-center gap-6 py-12 sm:py-16 md:grid-cols-2 md:gap-12 lg:py-24"}>
+        <div data-enter="">
+            <h2 className={title}>Do primeiro pedido ao fechamento do caixa. <span className="text-brand">Tudo grátis.</span></h2>
+            <div className="mt-6 divide-y divide-[var(--panel-border)]">
+                {examples.map(({ title, icon, text }, i) => <CollapsibleSection key={title} title={title}
+                    titleClassName="text-base font-semibold sm:text-lg" compactHeader chevronSize="md" className="py-3"
+                    icon={<PanelIcon icon={icon} iconSize={21} className={open && selected === i ? "text-brand" : muted} />}
+                    open={open && selected === i} onOpenChange={expanded => { setSelected(i); setOpen(expanded); }}>
+                    <p className={muted + " leading-relaxed"}>{text}</p>
+                </CollapsibleSection>)}
             </div>
-            <div className="border-t border-[var(--panel-border)] pt-6 md:border-t-0 md:border-l md:pt-0 md:pl-10">
-                <h3 className="text-lg font-bold">{IA_PLUS.name} <span className={muted + " text-sm font-normal"}>· opcional</span></h3>
-                <p className="mt-2 font-semibold">{IA_PLUS_PRICE_LABEL} / mês</p>
-                <p className={muted + " mt-2 text-sm leading-relaxed"}>Tudo do grátis, mais automações de marketing, personalização de cores e recursos avançados de IA.</p>
-                <details className="group mt-2 text-sm">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-3 font-semibold">
-                        Comparar planos <PanelIcon icon={ChevronDown} iconSize={17} className="group-open:rotate-180" />
-                    </summary>
-                    <table className="w-full text-left text-xs sm:text-sm">
-                        <thead><tr><th className="py-2">Recurso</th><th>Grátis</th><th>Plus</th></tr></thead>
-                        <tbody>{[
-                            ["Pedidos", "Ilimitados", "Ilimitados"],
-                            ["Scan com IA", "Sim", "Sim"],
-                            ["Mídia por item", "1 foto", "Até 3 mídias"],
-                            ["Robô WhatsApp", "Básico", "Com IA"],
-                            ["Vendas IA", "Não", "Sim"],
-                            ["Cores da loja", "Padrão", "Editáveis"],
-                        ].map(([name, free, paid]) => <tr key={name} className="border-t border-[var(--panel-border)]">
-                            <th className="py-3 pr-1 font-medium">{name}</th><td className="pr-1">{free}</td><td>{paid}</td>
-                        </tr>)}</tbody>
-                    </table>
-                    <Link href="/painel/planos?plus=1" className="mt-3 inline-block font-semibold underline underline-offset-4">Ver todos os benefícios</Link>
-                </details>
+        </div>
+        <div data-enter="" className={styles.showcase}>
+            <div key={selected} className={styles.preview}>
+                {selected === 0 ? [1, 2, 3].map(index => <Image key={index} src={`/images/Menu_Mockup_${index}.png`}
+                    width={270} height={570} sizes="(max-width: 767px) 32vw, 220px" alt={index === 3 ? example.alt : ""} />)
+                    : <Image src={example.image} alt={example.alt} fill sizes="(max-width: 767px) 85vw, 500px" className="object-contain" />}
             </div>
-        </Card>
+        </div>
     </section>;
 }
 
 export default function LandingRevamp({ exampleMenu }: { exampleMenu: string }) {
-    return <div className="isolate bg-white text-[color:var(--panel-text)]">
+    const main = useRef<HTMLElement>(null);
+    const [showSupport, setShowSupport] = useState(true);
+    useEffect(() => {
+        const demo = document.getElementById("demo");
+        if (!demo || !("IntersectionObserver" in window)) return;
+        // Leave both demo surfaces unobstructed where the support shortcut would overlay them.
+        const narrow = window.matchMedia("(max-width: 1160px)");
+        let inView = false;
+        const update = () => setShowSupport(!narrow.matches || !inView);
+        const observer = new IntersectionObserver(([entry]) => {
+            inView = entry.isIntersecting;
+            update();
+        });
+        narrow.addEventListener("change", update);
+        observer.observe(demo);
+        return () => { observer.disconnect(); narrow.removeEventListener("change", update); };
+    }, []);
+
+    useEffect(() => {
+        if (!main.current || !("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        // Observe only offscreen sections. Content stays visible without hydration.
+        const observer = new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                entry.target.classList.remove(styles.waiting);
+                observer.unobserve(entry.target);
+            }
+        }, { rootMargin: "0px 0px -4% 0px" });
+        const items = main.current.querySelectorAll("[data-enter]");
+        for (const el of items) {
+            if (el.getBoundingClientRect().top < window.innerHeight) continue;
+            el.classList.add(styles.waiting);
+            observer.observe(el);
+        }
+        return () => {
+            observer.disconnect();
+            items.forEach(el => el.classList.remove(styles.waiting));
+        };
+    }, []);
+    return <div className={styles.page + " isolate bg-white text-[color:var(--panel-text)]"}>
         <SignupConfirmationHandler />
         <Header />
-        <main>
+        <main ref={main}>
             <Hero />
             <div className="border-y border-[var(--panel-border)] bg-[var(--panel-background)]">
                 <BestSellers compact />
             </div>
             <AiFeatures />
             <Demos exampleMenu={exampleMenu} />
-            <FreePlan />
-            <section id="duvidas" className="mx-auto max-w-3xl px-5 pb-12 sm:pb-20">
+            <FreeFeatures />
+            <LandingPlans revamp />
+            <section data-enter="" id="duvidas" className="mx-auto max-w-3xl px-5 py-12 sm:py-20">
                 <h2 className={title + " mb-6 text-center"}>Dúvidas frequentes</h2>
-                {questions.map(([question, answer]) => <details key={question} className="group border-b border-[var(--panel-border)]">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold">
-                        {question} <PanelIcon icon={ChevronDown} iconSize={18} className="shrink-0 group-open:rotate-180" />
-                    </summary>
-                    <p className={muted + " pb-5 leading-relaxed"}>{answer}</p>
-                </details>)}
+                {questions.map(([question, answer]) => <CollapsibleSection key={question} title={question} compactHeader
+                    titleClassName="text-base font-semibold" chevronSize="md" className="border-b border-[var(--panel-border)] py-3">
+                    <p className={muted + " pb-2 leading-relaxed"}>{answer}</p>
+                </CollapsibleSection>)}
             </section>
-            <section className="bg-[#fff5ef] px-5 py-12 text-center sm:py-16">
-                <h2 className={title + " mb-6"}>Crie seu cardápio digital hoje</h2>
-                <SignupLink />
+            <section data-enter="" className={container}>
+                <div className={styles.closing}>
+                    <h2 className={title}>Seu cardápio pronto em minutos</h2>
+                    <p className="mt-3 mb-6 text-balance text-base sm:text-lg">Comece com uma foto, um PDF ou o link do seu cardápio.</p>
+                    <SignupLink />
+                </div>
             </section>
         </main>
         <Footer compactDesktop />
-        <SupportButton floatingClassName="!z-40" bottomClassName="bottom-6" />
+        <SupportButton showFloating={showSupport} floatingClassName="!z-40" bottomClassName="bottom-6" />
     </div>;
 }

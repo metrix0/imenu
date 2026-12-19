@@ -17,6 +17,7 @@ type Props = {
     logoUrl?: string | null;
     initialAiEnabled?: boolean;
     showAiToggle?: boolean;
+    suggestions?: string[];
     sendMessage: (input: { sessionId: string; text: string; aiEnabled: boolean }) => Promise<Reply>;
 };
 
@@ -33,7 +34,7 @@ function renderChatText(text: string) {
     });
 }
 
-export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = false, showAiToggle = true, sendMessage }: Props) {
+export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = false, showAiToggle = true, suggestions, sendMessage }: Props) {
     const [failedLogo, setFailedLogo] = useState<string | null>(null);
     const [aiEnabled, setAiEnabled] = useState(initialAiEnabled);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -43,11 +44,12 @@ export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = fal
     const [error, setError] = useState("");
     const sessionId = useRef("");
     const inFlight = useRef(false);
+    const field = useRef<HTMLInputElement>(null);
     const scroll = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-    }, [messages, pending]);
+        if (scroll.current && (!suggestions || messages.length)) scroll.current.scrollTop = scroll.current.scrollHeight;
+    }, [messages, pending, suggestions]);
 
     async function send(value: string) {
         const trimmed = value.trim();
@@ -101,6 +103,14 @@ export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = fal
             style={{ backgroundImage: "radial-gradient(#dcd6ca 0.8px, transparent 0.8px)", backgroundSize: "16px 16px" }}>
             <div className="mx-auto mb-4 w-fit max-w-full rounded-lg bg-[#fff4ce] px-3 py-2 text-center text-xs text-[#615738]">Ambiente de teste. Nenhum pedido ou mensagem real será enviado.</div>
             {!messages.length && <p className="pt-5 text-center text-sm text-[#625f58]">Envie uma mensagem para iniciar a conversa.</p>}
+            {suggestions && !messages.length && <div className="flex flex-col items-center gap-2">
+                {suggestions.map(suggestion => <button key={suggestion} type="button"
+                    className="cursor-pointer rounded-lg border border-[#d6ded9] bg-white px-3 py-2 text-sm font-medium text-[#075e54] transition-colors hover:bg-[#f0f9f5]"
+                    onClick={() => {
+                        setText(suggestion);
+                        field.current?.focus();
+                    }}>{suggestion}</button>)}
+            </div>}
             {messages.map((message, index) => <div key={index} className={`flex ${message.incoming ? "justify-start" : "justify-end"}`}>
                 <div className={`max-w-[88%] overflow-hidden rounded-lg px-3 py-2 text-sm text-[#172321] shadow-sm ${message.incoming ? "rounded-tl-none bg-white" : "rounded-tr-none bg-[#d9fdd3]"}`}>
                     <p className="whitespace-pre-wrap break-words !text-[#172321]">{renderChatText(message.text)}</p>
@@ -116,7 +126,7 @@ export default function WhatsAppTestChat({ name, logoUrl, initialAiEnabled = fal
         </div>
         {error && <p role="alert" className="bg-white px-4 py-2 text-xs text-red-600">{error}</p>}
         <form className="flex shrink-0 items-center gap-2 bg-[#f0f2f5] p-3" onSubmit={event => { event.preventDefault(); void send(text); }}>
-            <div className="min-w-0 flex-1"><Input aria-label="Mensagem" placeholder="Digite uma mensagem" className="!rounded-full !bg-white" value={text} maxLength={2000}
+            <div className="min-w-0 flex-1"><Input ref={field} aria-label="Mensagem" placeholder="Digite uma mensagem" className="!rounded-full !bg-white" value={text} maxLength={2000}
                 disabled={pending || handedOff} onChange={event => setText(event.target.value)} /></div>
             <Button type="submit" aria-label="Enviar mensagem" iconOnly leftIcon={<Send size={18} />} disabled={pending || handedOff || !text.trim()} className="!rounded-full !bg-[#008069] hover:!bg-[#006f5b]" />
         </form>
