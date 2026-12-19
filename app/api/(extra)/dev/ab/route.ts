@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { runPostHogQuery } from "@/lib/analytics/posthogQuery";
 import { LANDING_EXPERIMENT, landingExperimentEnvironment, type LandingExperimentResult } from "@/lib/analytics/landingExperiment";
+import { AB_TEST_HISTORY } from "@/lib/dev/abTestHistory";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -9,6 +10,9 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
     const denied = await authorize(request);
     if (denied) return denied;
+    if (new URL(request.url).searchParams.get("view") === "history") {
+        return NextResponse.json({ experiments: AB_TEST_HISTORY }, { headers: { "Cache-Control": "no-store" } });
+    }
     const host = (request.headers.get("host") || "").split(":")[0].toLowerCase();
     const environment = landingExperimentEnvironment(host) === "production" ? "production" : "preview";
     const { id, exposureEvent, registrationEvent, windowDays } = LANDING_EXPERIMENT;
