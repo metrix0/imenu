@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Individual provider attempts are diagnostic events, not alerts.
-// Both attempt and terminal events are diagnostic; only terminal events feed recurrence thresholds.
+// Historical diagnostic rows stay hidden; terminal failures delivered as alarms remain visible.
 const VISIBLE_ALERT_FILTER = `(source IS DISTINCT FROM 'gemini' OR operation IS DISTINCT FROM 'Importação de cardápio: fallback OpenAI' OR severity IS DISTINCT FROM 'info' OR trigger_type IS DISTINCT FROM 'none')
     AND (source IS DISTINCT FROM 'openai' OR NOT COALESCE(operation LIKE '${AI_FUNCTIONAL_FAILURE_OPERATION_PREFIX}%' OR operation LIKE '${AI_FINAL_FAILURE_OPERATION_PREFIX}%', false) OR severity IS DISTINCT FROM 'info' OR trigger_type IS DISTINCT FROM 'none')`;
 const RECOVERY_FILTER = "(source = 'vps-monitor' AND title = 'iMenu: recovered')";

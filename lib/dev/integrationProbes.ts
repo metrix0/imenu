@@ -1,6 +1,6 @@
 import { OPENAI_FEATURES, openAiFeatureKey, type OpenAIFeature } from "@/lib/api/openAiFeatureKeys";
 import { loadFeatureKeys } from "@/lib/api/openAiCostKeys";
-import { readAiFunctionalFailures } from "@/lib/dev/aiFunctionalHealth";
+import { checkAiFunctionalFailureAlarms, readAiFunctionalFailures } from "@/lib/dev/aiFunctionalHealth";
 import { query } from "@/lib/database/sql";
 import { checkCnefe } from "@/lib/delivery/cnefe";
 import { getPostHogConfig, postHogApiHost } from "@/lib/analytics/posthogQuery";
@@ -170,16 +170,14 @@ async function openai(): Promise<ProbeResult> {
         ...(functionalFailures === null ? ["Falhas funcionais não verificadas"] :
             functionalFailures.length ? functionalFailures.map(failure =>
                 `${failure.label}: ${failure.lastHour} falhas/1h, ${failure.lastDay}/24h`) :
-                ["Sem falhas funcionais recorrentes"]),
+                ["Sem falhas funcionais nas últimas 24h"]),
         ...failures.map(check => `${check.names.join(",")}: ${check.detail}`),
         ...(absent.length ? [`Sem chave: ${absent.join(",")}`] : []),
         `${checks.length - failures.length}/${checks.length} chaves verificadas`,
     ].join(" · ");
-    // Functional failures are already debounced by the rolling counts.
-    const functionalOutage = Boolean(functionalFailures?.length);
     return { id: "openai", operation: "Modelos e funcionalidades",
-        state: failures.length || absent.length || functionalOutage ? "failed" : functionalFailures === null ? "unverified" : "connected",
-        status: failures[0]?.status ?? (absent.length || functionalOutage || functionalFailures === null ? null : 200), detail,
+        state: failures.length || absent.length ? "failed" : functionalFailures === null ? "unverified" : "connected",
+        status: failures[0]?.status ?? (absent.length || functionalFailures === null ? null : 200), detail,
         ...(functionalFailures !== null ? { functionalFailures } : {}),
     };
 }
@@ -498,9 +496,12 @@ async function publicServices(): Promise<ProbeResult[]> {
 
 export async function runIntegrationChecks(): Promise<ProbeResult[]> {
     // All checks are bounded; TomTom/ArcGIS use at most one geocode request each per 24h.
+    const alarmCheck = checkAiFunctionalFailureAlarms().catch(() =>
+        console.error("[AI_FUNCTIONAL_HEALTH] Falha ao verificar alarmes."));
     const tasks = [asaas(), mercadopago(), supabase(), waha(), openai(), process.env.MENU_SCAN_PROVIDER === "gemini" ? gemini() : Promise.resolve(null), posthog(), ntfy(), tomtom(), arcgis(), publicServices(),
         checkCnefe().then(({ state, operation, detail, status }) => ({ id: "ibge", state, operation, detail, status }))];
     const completed = await Promise.allSettled(tasks);
+    await alarmCheck;
     const results: ProbeResult[] = [];
     for (let index = 0; index < completed.length; index++) {
         const item = completed[index];

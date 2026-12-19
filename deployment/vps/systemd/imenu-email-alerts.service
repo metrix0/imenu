@@ -1,0 +1,9 @@
+[Unit]
+Description=Monitor iMenu signup email delivery and Resend quota
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/imenu-migration/ops/email_alerts.py
+TimeoutStartSec=90
+UMask=0077
