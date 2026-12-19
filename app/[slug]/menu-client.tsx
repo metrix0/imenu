@@ -41,6 +41,7 @@ import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
 import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
 import { hasOrderHours } from "@/lib/menu/orderAvailability";
+import { createMenuSearch } from "@/lib/menu/search";
 
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
 import { useMenuBackNavigation } from "@/lib/menu/useMenuBackNavigation";
@@ -601,16 +602,13 @@ export default function MenuClientPage({
     };
 
 
+    const searchMenu = useMemo(() => createMenuSearch(categories.map(category => ({
+        category, items: itemsByCategory[category.id] ?? [],
+    }))), [categories, itemsByCategory]);
+    const matchingGroups = useMemo(() => searchMenu(query), [searchMenu, query]);
     const filteredItemsByCat = useMemo(() => Object.fromEntries(
-        Object.entries(itemsByCategory).map(([catId, arr]) => [
-            catId,
-            query
-                ? arr.filter(i =>
-                    i.name.toLowerCase().includes(query.toLowerCase())
-                )
-                : arr,
-        ])
-    ), [itemsByCategory, query]);
+        matchingGroups.map(({ category, items }) => [category.id, items]),
+    ), [matchingGroups]);
     const taxText = () => {
         if (!deliveryTax) return null;
 
@@ -937,7 +935,7 @@ export default function MenuClientPage({
 
     const infoPaymentMethods = normalizeAllowedPaymentMethods(restaurant.allowed_payment_methods);
 
-    const catalog = useMemo(() => categories.filter(cat => filteredItemsByCat[cat.id]?.length > 0).map((cat) => (
+    const catalog = useMemo(() => matchingGroups.filter(({ items }) => items.length > 0).map(({ category: cat, items }) => (
             <div key={cat.id}>
             {cat.position === 1
                 ?
@@ -948,7 +946,7 @@ export default function MenuClientPage({
                         {cat.name}
                     </h2>
                     <div data-menu-featured-grid className="grid grid-cols-3 md:grid-cols-4 gap-[4dvw] w-full relative ">
-                        {filteredItemsByCat[cat.id]?.map((item) => (
+                        {items.map((item) => (
                             <button
                                 key={item.id}
                                 onPointerEnter={event => { if (event.pointerType === "mouse") void preloadMenuDetailImage(item.image_public_url); }}
@@ -985,7 +983,7 @@ export default function MenuClientPage({
                     </h2>
 
                     <div className="space-y-6 md:space-y-0 w-full md:grid md:grid-cols-2 md:gap-x-[4dvw] md:gap-y-[2dvw]">
-                        {filteredItemsByCat[cat.id]?.map((item) => (
+                        {items.map((item) => (
                             <button
                                 key={item.id}
                                 onPointerEnter={event => { if (event.pointerType === "mouse") void preloadMenuDetailImage(item.image_public_url); }}
@@ -1019,7 +1017,7 @@ export default function MenuClientPage({
                 </div>
             }
             </div>
-    )), [categories, filteredItemsByCat, handleItemClick, loyaltyOffer]);
+    )), [matchingGroups, handleItemClick, loyaltyOffer]);
 
     const backLayers: MenuBackLayer[] = [];
     if (openedItem) {
