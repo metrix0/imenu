@@ -376,23 +376,89 @@ export function estimateAnalysisFromRecommendations(ctx: Data, report: Data, req
   }
 }
 
+const MARKETING_LABELS = {
+  cart: "Recuperação de carrinhos", reactivation: "Reativação de clientes",
+  habit: "Hábitos de compra", loyalty: "Lembretes de fidelidade",
+};
+
 export function proposedMarketingOpportunities(ctx: Data, actions: Data[], days: number): Data[] {
   const marketing = ctx.growth_settings?.marketing, sales = ctx.sales || {};
   if (marketing?.plus !== true || marketing.whatsapp_connected !== true ||
       !Number.isFinite(sales.ticket_cents) || sales.ticket_cents <= 0) return [];
   const operations = actions.flatMap(action => action.operations || []);
-  const labels = {
-    cart: "Recuperação de carrinhos", reactivation: "Reativação de clientes",
-    habit: "Hábitos de compra", loyalty: "Lembretes de fidelidade",
-  };
-  return (Object.keys(labels) as (keyof typeof labels)[]).flatMap(kind => {
+  return (Object.keys(MARKETING_LABELS) as (keyof typeof MARKETING_LABELS)[]).flatMap(kind => {
     const cohort = kind === "loyalty" ? (days === 7 ? "loyalty_paid_7d" : "loyalty_paid") : kind;
     if (marketing.settings?.[kind]?.enabled === true ||
         !Number.isInteger(sales.marketing?.[cohort]) || sales.marketing[cohort] <= 0 ||
         !operations.some(op => op.entity === "whatsapp_bot_settings" &&
           ["create", "update"].includes(op.kind) && op.values?.automations?.[kind]?.enabled === true)) return [];
-    return [{ label: labels[kind], kind: `marketing_${kind}`, overlap_group: "marketing" }];
+    return [{ label: MARKETING_LABELS[kind], kind: `marketing_${kind}`, overlap_group: "marketing" }];
   });
+}
+
+/** Estimate the opportunity blocked by Marketing prerequisites without creating an executable proposal. */
+export function conditionalMarketingEstimate(ctx: Data, base: Data, days: number) {
+  const marketing = ctx.growth_settings?.marketing, sales = ctx.sales || {};
+  if (typeof marketing?.plus !== "boolean" || typeof marketing.whatsapp_connected !== "boolean" ||
+      (marketing.plus && marketing.whatsapp_connected) ||
+      !Number.isFinite(sales.orders) || sales.orders < ANALYSIS_PROJECTION_MIN_ORDERS ||
+      !Number.isFinite(sales.revenue_cents) || sales.revenue_cents <= 0 ||
+      !Number.isFinite(sales.days) || sales.days <= 0 ||
+      !Number.isFinite(sales.ticket_cents) || sales.ticket_cents <= 0 ||
+      base.breakdown?.some((entry: Data) => entry.kind?.startsWith("marketing_"))) return null;
+
+  const audienceLabels = {
+    cart: "clientes com carrinho abandonado", reactivation: "clientes inativos",
+    habit: "clientes com hábitos de compra identificados", loyalty: "clientes com selos a vencer que ainda precisam comprar",
+  };
+  const audiences = (Object.keys(MARKETING_LABELS) as (keyof typeof MARKETING_LABELS)[]).flatMap(kind => {
+    const cohort = kind === "loyalty" ? (days === 7 ? "loyalty_paid_7d" : "loyalty_paid") : kind;
+    const count = sales.marketing?.[cohort];
+    return Number.isInteger(count) && count > 0 ? [{ kind, count }] : [];
+  });
+  if (!audiences.length) return null;
+
+  const requirements = [
+    !marketing.whatsapp_connected ? "conectar o WhatsApp" : "",
+    !marketing.plus ? "ativar o iMenu Plus" : "",
+  ].filter(Boolean).join(" e ");
+  const conditional: Data = potential(sales, {
+    days,
+    opportunities: audiences.map(({ kind }) => ({
+      label: `${MARKETING_LABELS[kind]} (condicional)`, kind: `marketing_${kind}`, overlap_group: "marketing",
+    })),
+    assumptions: `O ganho com Marketing depende de ${requirements}, habilitar ou retomar as automações e respeitar os descadastros. Como os públicos podem se sobrepor, considera-se apenas o maior ganho desse grupo.`,
+  });
+  if (!conditional.available || conditional.max_cents <= 0) return null;
+
+  const baseMin = base.available ? Number(base.min_cents ?? base.cents) : 0,
+    baseMax = base.available ? Number(base.max_cents ?? base.cents) : 0;
+  if (![baseMin, baseMax].every(Number.isFinite) || baseMin < 0 || baseMax < baseMin) return null;
+  const minCents = baseMin + conditional.min_cents, maxCents = baseMax + conditional.max_cents;
+  const baseline = sales.revenue_cents * days / sales.days;
+  const strongest = conditional.breakdown.reduce((best: Data, entry: Data) => entry.max_cents > best.max_cents ? entry : best);
+  const audience = audiences.find(({ kind }) => strongest.kind === `marketing_${kind}`)!;
+  const audienceDescription = audience.count === 1 ? "um cliente elegível" : `${audience.count} ${audienceLabels[audience.kind]}`;
+  const impact = conditional.min_cents >= baseMin ? "high" : "medium";
+  const title = !marketing.whatsapp_connected
+    ? `Conecte o WhatsApp${!marketing.plus ? " e ative o iMenu Plus" : ""}`
+    : "Ative o iMenu Plus para usar o Marketing WhatsApp";
+
+  return {
+    projection: {
+      ...(base.available ? base : conditional),
+      available: true, days, cents: minCents, min_cents: minCents, max_cents: maxCents,
+      percent: minCents / baseline, min_percent: minCents / baseline, max_percent: maxCents / baseline,
+      breakdown: [...(base.available ? base.breakdown || [] : []), ...conditional.breakdown],
+      assumptions: [base.available ? base.assumptions || base.formula : "", conditional.assumptions].filter(Boolean).join(" "),
+      conditional_marketing: { min_cents: conditional.min_cents, max_cents: conditional.max_cents, requirements },
+    },
+    opportunity: {
+      title, impact, confidence: "medium", effort: "medium", risk: "low", action_ids: [],
+      explanation: `Há ${audienceDescription} com potencial de retorno pelo Marketing. Após ${requirements}, habilite ou retome as automações para alcançar esse público.`,
+      evidence: [{ source: "marketing", detail: audiences.map(({ kind, count }) => `${count} ${count === 1 ? "cliente elegível" : "clientes elegíveis"} para ${MARKETING_LABELS[kind].toLowerCase()}`).join(". ") + ".", entity_ids: [] }],
+    },
+  };
 }
 
 /** Complete a skipped estimate from measurable changes in the frozen snapshot. */

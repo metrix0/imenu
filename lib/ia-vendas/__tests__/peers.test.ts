@@ -1,4 +1,4 @@
-import { benchmark, estimateAnalysisFromProposals, potential } from "../peers";
+import { benchmark, conditionalMarketingEstimate, estimateAnalysisFromProposals, potential } from "../peers";
 import { query } from "@/lib/database/sql";
 import type OpenAI from "openai";
 
@@ -310,5 +310,44 @@ describe("automatic analysis projection", () => {
     expect(estimateAnalysisFromProposals({
       ...eligible, growth_settings: { marketing: { ...eligible.growth_settings.marketing, settings: { cart: { enabled: true } } } },
     }, [action])).toMatchObject({ available: false });
+  });
+
+  test("blocked Marketing adds a conditional, non-overlapping projection to existing improvements", () => {
+    const blocked = {
+      ...ctx,
+      sales: { ...sales, marketing: { cart: 9, reactivation: 276, habit: 3 } },
+      growth_settings: { marketing: { plus: false, whatsapp_connected: false } },
+    };
+    const base = potential(sales, { opportunities: [{ kind: "menu_clarity", eligible_revenue_cents: 500_000 }] });
+    const result = conditionalMarketingEstimate(blocked, base, 28)!;
+    expect(result.projection).toMatchObject({
+      available: true, min_cents: 65_200, max_cents: 163_000,
+      conditional_marketing: { min_cents: 55_200, max_cents: 138_000, requirements: "conectar o WhatsApp e ativar o iMenu Plus" },
+    });
+    expect(result.projection.breakdown).toHaveLength(4);
+    expect(result.opportunity).toMatchObject({ action_ids: [], impact: "high" });
+    expect(result.opportunity.explanation).toContain("276 clientes");
+    expect(result.opportunity.title).toContain("Conecte o WhatsApp e ative o iMenu Plus");
+  });
+
+  test.each([
+    [true, false, "conectar o WhatsApp"],
+    [false, true, "ativar o iMenu Plus"],
+  ])("mentions only missing Marketing prerequisites (Plus=%s, WhatsApp=%s)", (plus, whatsapp_connected, requirements) => {
+    const blocked = { ...ctx, growth_settings: { marketing: { plus, whatsapp_connected } } };
+    const result = conditionalMarketingEstimate(blocked, { available: false }, 28)!;
+    expect(result.projection).toMatchObject({
+      available: true, min_cents: 20_000, max_cents: 40_000,
+      conditional_marketing: { requirements },
+    });
+  });
+
+  test("conditional Marketing requires unmet prerequisites, sufficient sales and an observed audience", () => {
+    const blocked = { ...ctx, growth_settings: { marketing: { plus: false, whatsapp_connected: false } } };
+    const base = { available: false };
+    expect(conditionalMarketingEstimate({ ...blocked, growth_settings: { marketing: { plus: true, whatsapp_connected: true } } }, base, 28)).toBeNull();
+    expect(conditionalMarketingEstimate({ ...blocked, sales: { ...sales, orders: 9 } }, base, 28)).toBeNull();
+    expect(conditionalMarketingEstimate({ ...blocked, sales: { ...sales, marketing: { cart: 0, reactivation: 0, habit: 0 } } }, base, 28)).toBeNull();
+    expect(conditionalMarketingEstimate(blocked, { available: true, breakdown: [{ kind: "marketing_cart" }] }, 28)).toBeNull();
   });
 });

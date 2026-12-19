@@ -954,6 +954,41 @@ test("the final fallback includes referenced previous proposals without double c
   expect(JSON.parse(saved![1][4]).filter((card: any) => card.type === "potential")).toEqual([report.potential_estimate]);
 });
 
+test("a disconnected free restaurant gets a conditional Marketing opportunity without an executable proposal or extra model calls", async () => {
+  const fixture = namedContext();
+  Object.assign(fixture.sales, { marketing: { cart: 9, reactivation: 276, habit: 3 } });
+  (context as jest.Mock).mockResolvedValue({
+    ...fixture, growth_settings: { marketing: { plus: false, whatsapp_connected: false } },
+  });
+  const originalQuery = (query as jest.Mock).getMockImplementation()!;
+  (query as jest.Mock).mockImplementation((sql: string, params: any[]) =>
+    sql.includes("SELECT id,run_id,title,reason") ? Promise.resolve({ rows: [] }) : originalQuery(sql, params));
+  const final = namedResult();
+  final.product_reviews.forEach(review => { review.action_ids = []; });
+  const tool = (name: string, call_id: string) => ({
+    status: "completed", output: [{ type: "function_call", name, arguments: "{}", call_id }], usage: { input_tokens: 1000, output_tokens: 100 },
+  });
+  create.mockResolvedValueOnce(tool("measure_actions", "read"))
+    .mockResolvedValueOnce(tool("finish_verification", "finish"))
+    .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(final), usage: { input_tokens: 1000, output_tokens: 100 } });
+  const write = jest.fn().mockResolvedValue({ rows: [{ status: "running" }] });
+  (withTransaction as jest.Mock).mockImplementation(fn => fn({ query: write }));
+
+  await runChat(args);
+
+  expect(create).toHaveBeenCalledTimes(3);
+  expect(propose).not.toHaveBeenCalled();
+  const report = (finishRun as jest.Mock).mock.calls.at(-1)[2].report;
+  expect(report.opportunities).toHaveLength(1);
+  expect(report.opportunities[0]).toMatchObject({ title: "Conecte o WhatsApp e ative o iMenu Plus", action_ids: [] });
+  expect(report.potential_estimate).toMatchObject({
+    available: true, min_cents: 16_560, max_cents: 41_400,
+    conditional_marketing: { min_cents: 16_560, max_cents: 41_400, requirements: "conectar o WhatsApp e ativar o iMenu Plus" },
+  });
+  const saved = write.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO public.ia_vendas_messages"));
+  expect(JSON.parse(saved![1][4]).filter((card: any) => card.type === "potential")).toEqual([report.potential_estimate]);
+});
+
 test("the model cannot overstate the price or audience of a proposed cart addition", async () => {
   const fixture = namedContext();
   fixture.items.rows.push({ id: "fries", name: "Batata frita", description: "Porção", price_cents: 1800, category_id: "cat", position: 2 });

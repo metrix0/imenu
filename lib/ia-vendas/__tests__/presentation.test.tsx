@@ -645,6 +645,20 @@ test("potential uses Brazilian numbers and one explanation without repeating the
   expect(range).not.toContain("–");
 });
 
+test("conditional Marketing revenue and its requirements are visible before the calculation disclosure", () => {
+  const card = { ...potential, type: "potential", conditional_marketing: {
+    min_cents: 23_000, max_cents: 57_500, requirements: "conectar o WhatsApp e ativar o iMenu Plus",
+  } };
+  const report = renderToStaticMarkup(<DataCard presentation="report" card={card} />);
+  const chat = renderToStaticMarkup(<DataCard card={card} />);
+  for (const html of [report, chat]) {
+    expect(html).toContain("230,00");
+    expect(html).toContain("575,00");
+    expect(html).toContain("conectar o WhatsApp e ativar o iMenu Plus");
+    expect(html.indexOf("Inclui")).toBeLessThan(html.indexOf("Como estimamos"));
+  }
+});
+
 test("proposal states preserve undo and prevent applying discarded or conflicting actions", () => {
   const render = (status: Action["status"]) => renderToStaticMarkup(<ActionCard action={{ ...action, status }} refs={{}} disabled={false} onAction={jest.fn()} compact />);
   expect(render("applied")).toContain(">Desfazer<");
