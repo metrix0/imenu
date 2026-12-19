@@ -16,7 +16,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
 import { faChair, faChevronRight, faGift, faStar } from "@fortawesome/free-solid-svg-icons";
 import RestaurantWhatsappBadge from "@/components/costumer/RestaurantWhatsappBadge";
-import RewardBadge from "@/components/common/RewardBadge";
 import { supabase } from "@/lib/database/supabaseClient";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
@@ -954,10 +953,7 @@ export default function MenuClientPage({
                                 onClick={() => handleItemClick(item)}
                                 className="text-left cursor-pointer"
                             >
-                                <div className="relative">
-                                    <MenuCardMedia item={item} className="w-full aspect-square rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm" />
-                                    {loyaltyOffer && !loyaltyOffer.closing && loyaltyOffer.rewards.some(reward => reward.id === item.id) && <RewardBadge className="absolute left-2 top-2" title="Disponível como prêmio no programa de fidelidade" />}
-                                </div>
+                                <MenuCardMedia item={item} className="w-full aspect-square rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm" />
 
                                 <div className="mt-3 flex flex-col h-[55px] justify-start ">
                                     <p className="font-semibold text-sm 2xl:text-lg">
@@ -1007,17 +1003,14 @@ export default function MenuClientPage({
                                     </p>
                                 </div>
 
-                                <div className="relative shrink-0">
-                                    <MenuCardMedia item={item} className="w-[22vw] h-[22vw] md:w-[10vw] md:h-[10vw] rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm flex-shrink-0" />
-                                    {loyaltyOffer && !loyaltyOffer.closing && loyaltyOffer.rewards.some(reward => reward.id === item.id) && <RewardBadge className="absolute left-1 top-1" title="Disponível como prêmio no programa de fidelidade" />}
-                                </div>
+                                <MenuCardMedia item={item} className="w-[22vw] h-[22vw] md:w-[10vw] md:h-[10vw] rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm flex-shrink-0" />
                             </button>
                         ))}
                     </div>
                 </div>
             }
             </div>
-    )), [matchingGroups, handleItemClick, loyaltyOffer]);
+    )), [matchingGroups, handleItemClick]);
 
     const backLayers: MenuBackLayer[] = [];
     if (openedItem) {
