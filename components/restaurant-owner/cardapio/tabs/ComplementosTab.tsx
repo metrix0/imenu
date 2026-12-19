@@ -214,6 +214,7 @@ export default function ComplementosTab({
         useState<SharedComplementGroup | null>(null);
     const [groupToDelete, setGroupToDelete] =
         useState<SharedComplementGroup | null>(null);
+    const deleteProductsCount = groupToDelete?.itemIds.length ?? 0;
     const [isDeleting, setIsDeleting] = useState(false);
     const [toast, setToast] = useState<{
         id: number;
@@ -497,15 +498,15 @@ export default function ComplementosTab({
                     if (!isDeleting) setGroupToDelete(null);
                 }}
                 onConfirm={() => void handleDeleteGroup()}
-                title="Apagar grupo"
+                title={deleteProductsCount > 1 ? "Excluir de todos os produtos?" : "Excluir grupo?"}
                 description={
                     groupToDelete
-                        ? groupToDelete.itemIds.length > 1
-                            ? `Este grupo e todas as opções serão removidos dos ${groupToDelete.itemIds.length} produtos em que são usados.`
-                            : "Este grupo e todas as opções serão removidos do produto."
+                        ? deleteProductsCount > 1
+                            ? `O grupo ${groupToDelete.name} e suas opções serão excluídos dos ${deleteProductsCount} produtos que o utilizam.`
+                            : `O grupo ${groupToDelete.name} e suas opções serão excluídos de ${groupToDelete.itemNames[0]}.`
                         : undefined
                 }
-                confirmLabel="Apagar"
+                confirmLabel={deleteProductsCount > 1 ? `Excluir dos ${deleteProductsCount} produtos` : "Excluir do produto"}
                 isLoading={isDeleting}
                 variant="danger"
             />
