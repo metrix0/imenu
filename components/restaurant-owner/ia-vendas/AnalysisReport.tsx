@@ -282,6 +282,15 @@ export default function AnalysisReport({
     <PanelIcon icon={MessageSquare} iconSize={14} aria-hidden="true" />Conversar sobre isso
   </button>);
 
+  const upgradeBanner = locked && (
+    <section className={styles.reportUpgrade} aria-label="Desbloquear com iMenu Plus">
+      <div className={styles.paywallImage}><Image src="/logos/PlusCombinationMarkLogo_Brand.png" alt="iMenu Plus" fill sizes="126px" className="object-contain object-left" /></div>
+      <h3>Transforme seu potencial em vendas</h3>
+      <p>{pending.length > 0 ? `${pending.length} ${pending.length === 1 ? "proposta pronta" : "propostas prontas"} para revisar e aplicar em poucos cliques.` : "Converse com a IA e aproveite as oportunidades identificadas na sua análise."}</p>
+      <Button type="button" onClick={() => onUpgrade?.()} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Desbloquear com iMenu Plus</Button>
+    </section>
+  );
+
   const lockedOffer = locked ? (
     <div className={styles.paywallCard}>
       <div className={styles.paywallHero}>
@@ -316,7 +325,7 @@ export default function AnalysisReport({
       const applyIds = rawIds.split(",").filter(Boolean);
       onUpgrade?.(applyIds.length ? applyIds : undefined);
     } : undefined}>
-      <header className="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-8">
+      <header className="panel-page-heading flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 mb-5 sm:gap-4 sm:mb-8">
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-4xl">Análise de vendas</h1>
           <p className="text-gray-500 panel-text-secondary mt-1 2xl:text-lg 2xl:mt-2">Encontre oportunidades para vender e aplique automaticamente com IA.</p>
@@ -379,20 +388,20 @@ export default function AnalysisReport({
                   <p className={styles.comparisonNote}>Uma estimativa baseada nas oportunidades e nos pedidos do seu restaurante.</p>
                 </div>}
               </div>
-              <div className={styles.heroActions}>
+              {upgradeBanner}
+              <section aria-label="Resumo da IA" className={styles.summary}>
+                <h3 className={styles.eyebrow}><PanelIcon icon={Sparkles} aria-hidden="true" />Resumo da IA</h3>
+                <div className={styles.summaryCopy}>{report ? <SalesMarkdown content={report.summary} /> : <p>A análise prioriza melhorias nas vendas e traz mudanças prontas para você revisar.</p>}</div>
+              </section>
+              {!locked && <div className={styles.heroActions}>
                 <div className={styles.actionOverview}>
                   <h3>{pending.length ? `${pending.length} ${pending.length === 1 ? "proposta pendente" : "propostas pendentes"}` : "Propostas da análise"}</h3>
-                  <p>{pending.length || locked ? "Você revisa cada mudança antes de confirmar." : "Nenhuma proposta aguardando aprovação."}</p>
+                  <p>{pending.length ? "Você revisa cada mudança antes de confirmar." : "Nenhuma proposta aguardando aprovação."}</p>
                 </div>
-                {(locked || pending.length > 0) && gate(<Button disabled={!locked && (disabled || !pending.length)} data-ia-apply-ids={pending.join(",")} onClick={() => onBatch(pending)}>Revisar e aplicar tudo</Button>)}
-                {gate(<Button variant="secondary" disabled={!locked && disabled} onClick={onChat} leftIcon={<PanelIcon icon={MessageSquare} aria-hidden="true" />}>Conversar com Assistente de IA</Button>)}
-                {(locked || rejectable.length > 0) && gate(<Button variant="secondary" disabled={!locked && (disabled || !rejectable.length)} onClick={() => onAction("reject", rejectable)}>Rejeitar todos</Button>)}
-              </div>
-
-              <section aria-label="Resumo da IA" className={styles.summary}>
-              <h3 className={styles.eyebrow}><PanelIcon icon={Sparkles} aria-hidden="true" />Resumo da IA</h3>
-              <div className={styles.summaryCopy}>{report ? <SalesMarkdown content={report.summary} /> : <p>A análise prioriza melhorias nas vendas e traz mudanças prontas para você revisar.</p>}</div>
-              </section>
+                {pending.length > 0 && <Button disabled={disabled} data-ia-apply-ids={pending.join(",")} onClick={() => onBatch(pending)}>Revisar e aplicar tudo</Button>}
+                <Button variant="secondary" disabled={disabled} onClick={onChat} leftIcon={<PanelIcon icon={MessageSquare} aria-hidden="true" />}>Conversar sobre a análise</Button>
+                {rejectable.length > 0 && <Button variant="secondary" disabled={disabled} onClick={() => onAction("reject", rejectable)}>Rejeitar todos</Button>}
+              </div>}
             </div>
           </section>
 
@@ -437,6 +446,7 @@ export default function AnalysisReport({
           </div>
           {locked && report && <div className={`${styles.paywall} ${styles.structuredPaywall}`}>{lockedOffer}</div>}
         </>}
+        {legacy && upgradeBanner}
         {legacy && <div className={locked ? styles.preview : undefined}><div ref={reportContentRef} className={locked ? styles.previewContent : undefined}><section className={styles.legacy}>
           <p className={styles.eyebrow}>Relatório anterior ao formato estruturado.</p>
           <SalesMarkdown content={String(selected.result.reply || "").replace(/\[\[(?:action:[^\]]+|card:[^\]]+)\]\]/g, "")} />

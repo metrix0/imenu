@@ -100,6 +100,13 @@ describe("potential", () => {
     ] })).toThrow("clientes de Marketing");
   });
 
+  test("loyalty estimates only customers who still need a purchase, in the selected expiry horizon", () => {
+    const marketing = { loyalty: 70, loyalty_paid: 30, loyalty_paid_7d: 12 };
+    const opportunities = [{ kind: "marketing_loyalty", label: "Fidelidade", overlap_group: "marketing" }];
+    expect(potential({ ...sales, marketing }, { days: 28, opportunities })).toMatchObject({ min_cents: 6000, max_cents: 15000 });
+    expect(potential({ ...sales, marketing }, { days: 7, opportunities })).toMatchObject({ min_cents: 2400, max_cents: 6000 });
+  });
+
   test("does not cap the combined upside at 15% of revenue", () => {
     const result = potential(sales, {
       days: 28,

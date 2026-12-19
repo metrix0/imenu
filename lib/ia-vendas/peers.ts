@@ -180,6 +180,7 @@ export function potential(sales: Data, input: Data, items?: Data[]) {
       marketing_cart: { low: 0.05, high: 0.1, basis: "marketing" },
       marketing_reactivation: { low: 0.02, high: 0.05, basis: "marketing" },
       marketing_habit: { low: 0.02, high: 0.05, basis: "marketing" },
+      marketing_loyalty: { low: 0.02, high: 0.05, basis: "marketing" },
     },
     scale = days / Number(sales.days || 0),
     baselineCents = Number(sales.revenue_cents) * scale;
@@ -233,14 +234,17 @@ export function potential(sales: Data, input: Data, items?: Data[]) {
 
     if (profile.basis === "marketing") {
       const segment = kind.slice("marketing_".length);
-      const eligibleCustomers = Number(sales.marketing?.[segment]);
+      const loyalty = segment === "loyalty";
+      const eligibleCustomers = Number(sales.marketing?.[loyalty ? (days === 7 ? "loyalty_paid_7d" : "loyalty_paid") : segment]);
       const ticket = Number(sales.ticket_cents);
       if (!Number.isInteger(eligibleCustomers) || eligibleCustomers < 0 ||
           !Number.isFinite(ticket) || ticket <= 0)
         throw new SalesError("Não há dados suficientes de clientes de Marketing para esta projeção.");
-      min = eligibleCustomers * profile.low * ticket * scale;
-      max = eligibleCustomers * profile.high * ticket * scale;
-      basis = `${eligibleCustomers} clientes com potencial para esta automação, com retorno estimado de ${(profile.low * 100).toFixed(0)}%–${(profile.high * 100).toFixed(0)}% e ticket médio de ${(ticket / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}.`;
+      // Loyalty uses the actual upcoming deadline cohort for each horizon.
+      // Customers who can already redeem a free prize are excluded from paid revenue.
+      min = eligibleCustomers * profile.low * ticket * (loyalty ? 1 : scale);
+      max = eligibleCustomers * profile.high * ticket * (loyalty ? 1 : scale);
+      basis = `${eligibleCustomers} ${loyalty ? "clientes com selos a vencer que ainda precisam comprar" : "clientes com potencial para esta automação"}, com hipótese de ${(profile.low * 100).toFixed(0)}%–${(profile.high * 100).toFixed(0)}% de retorno em compras e ticket médio de ${(ticket / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}.`;
     } else if (profile.basis === "orders") {
       const eligibleOrders = Number(opportunity.eligible_orders),
         extraCents = Number(opportunity.extra_cents);
@@ -372,10 +376,26 @@ export function estimateAnalysisFromRecommendations(ctx: Data, report: Data, req
   }
 }
 
-/**
- * Complete a skipped estimate using the same scenario calculator as the model's
- * tool, restricted to measurable changes in the frozen analysis snapshot.
- */
+export function proposedMarketingOpportunities(ctx: Data, actions: Data[], days: number): Data[] {
+  const marketing = ctx.growth_settings?.marketing, sales = ctx.sales || {};
+  if (marketing?.plus !== true || marketing.whatsapp_connected !== true ||
+      !Number.isFinite(sales.ticket_cents) || sales.ticket_cents <= 0) return [];
+  const operations = actions.flatMap(action => action.operations || []);
+  const labels = {
+    cart: "Recuperação de carrinhos", reactivation: "Reativação de clientes",
+    habit: "Hábitos de compra", loyalty: "Lembretes de fidelidade",
+  };
+  return (Object.keys(labels) as (keyof typeof labels)[]).flatMap(kind => {
+    const cohort = kind === "loyalty" ? (days === 7 ? "loyalty_paid_7d" : "loyalty_paid") : kind;
+    if (marketing.settings?.[kind]?.enabled === true ||
+        !Number.isInteger(sales.marketing?.[cohort]) || sales.marketing[cohort] <= 0 ||
+        !operations.some(op => op.entity === "whatsapp_bot_settings" &&
+          ["create", "update"].includes(op.kind) && op.values?.automations?.[kind]?.enabled === true)) return [];
+    return [{ label: labels[kind], kind: `marketing_${kind}`, overlap_group: "marketing" }];
+  });
+}
+
+/** Complete a skipped estimate from measurable changes in the frozen snapshot. */
 export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days = 28, reviews?: Data[]): Data {
   const sales = ctx.sales || {};
   if (Number.isFinite(sales.orders) && sales.orders < ANALYSIS_PROJECTION_MIN_ORDERS)
@@ -442,20 +462,10 @@ export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days =
       : "Melhora hipotética de 2%–5% nas vendas observadas dos produtos afetados.");
   }
 
-  const marketing = ctx.growth_settings?.marketing;
-  if (marketing?.plus === true && marketing.whatsapp_connected === true &&
-      Number.isFinite(sales.ticket_cents) && sales.ticket_cents > 0) {
-    for (const kind of ["cart", "reactivation", "habit"] as const) {
-      if (marketing.settings?.[kind]?.enabled === true ||
-          !Number.isInteger(sales.marketing?.[kind]) || sales.marketing[kind] <= 0 ||
-          !operations.some(op => op.entity === "whatsapp_bot_settings" &&
-            ["create", "update"].includes(op.kind) && op.values?.automations?.[kind]?.enabled === true)) continue;
-      opportunities.push({ label: {
-        cart: "Recuperação de carrinhos", reactivation: "Reativação de clientes", habit: "Hábitos de compra",
-      }[kind], kind: `marketing_${kind}`, overlap_group: "marketing" });
-    }
-    if (opportunities.some(op => op.kind.startsWith("marketing_")))
-      assumptions.push("Estimativa de retorno das automações propostas com base no público elegível e no ticket observado.");
+  const marketing = proposedMarketingOpportunities(ctx, actions, days);
+  if (marketing.length) {
+    opportunities.push(...marketing);
+    assumptions.push("Estimativa de retorno das automações propostas com base no público elegível e no ticket observado.");
   }
   if (!opportunities.length && reviews) {
     // An empty set of measurable improvements contributes zero.

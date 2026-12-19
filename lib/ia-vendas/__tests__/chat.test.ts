@@ -20,7 +20,7 @@ import { DIMENSIONS } from "../report";
 import { PRODUCT_DIMENSIONS } from "../products";
 import { potential } from "../peers";
 import { LIMITS } from "../config";
-import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE } from "../types";
+import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError } from "../types";
 import { query, withTransaction } from "@/lib/database/sql";
 import { context, measure, readData } from "../data";
 import { beginRun, recordTokens, finishRun } from "../runs";
@@ -1172,7 +1172,7 @@ test("failed tool calls persist the exact error and arguments in run cycles", as
   });
 });
 
-test("deep analysis never makes more than three model rounds", async () => {
+test("deep analysis without proposal failures uses only three model rounds", async () => {
   const toolResponse = (call: string) => ({
     status: "completed",
     output: [
@@ -1197,6 +1197,45 @@ test("deep analysis never makes more than three model rounds", async () => {
   await runChat(args);
   expect(create).toHaveBeenCalledTimes(3);
   expect(create.mock.calls[2][0].tool_choice).toBe("none");
+});
+
+test.each([true, false])("failed deep proposals get one corrective round before synthesis (immediate=%s)", async (immediate) => {
+  const call = (id: string, value: string) => ({ type: "function_call", name: "propose_action", call_id: id,
+    arguments: JSON.stringify({ title: value, reason: "Melhoria", operations: [{ entity: "items", kind: "update", id: value, values: { name: value } }] }) });
+  const response = (...output: any[]) => ({ status: "completed", output, usage: { input_tokens: 1000, output_tokens: 100 } });
+  const first = response({ type: "function_call", name: "measure_actions", call_id: "measure", arguments: "{}" });
+  const second = response(call("valid", "valid"), call("invalid", "invalid"));
+  const repair = response(call("duplicate", "valid"), call("fixed", "fixed"));
+  const synthesis = { ...response(), output_text: JSON.stringify(result()) };
+  (propose as jest.Mock).mockResolvedValueOnce({ id: "proposal", operations: [] })
+    .mockRejectedValueOnce(new SalesError("Campo inválido"))
+    .mockResolvedValueOnce({ id: "fixed", operations: [] });
+  let repairRequest: any, finalRequest: any;
+  if (immediate) {
+    create.mockResolvedValueOnce(first).mockResolvedValueOnce(second).mockResolvedValueOnce(repair).mockResolvedValueOnce(synthesis);
+    await runChat(args);
+    expect(create).toHaveBeenCalledTimes(4);
+    repairRequest = create.mock.calls[2][0];
+    finalRequest = create.mock.calls[3][0];
+  } else {
+    (batchResponse as jest.Mock).mockResolvedValueOnce(first).mockResolvedValueOnce(second).mockRejectedValueOnce(new BatchPending());
+    await runChat({ ...args, immediate });
+    const checkpoint = structuredClone((batchResponse as jest.Mock).mock.calls.at(-1)[4]);
+    expect(checkpoint.round).toBe(2);
+    repairRequest = (batchResponse as jest.Mock).mock.calls.at(-1)[3];
+    (batchResponse as jest.Mock).mockResolvedValueOnce(repair).mockResolvedValueOnce(synthesis);
+    await runChat({ ...args, immediate, resume: checkpoint });
+    finalRequest = (batchResponse as jest.Mock).mock.calls.at(-1)[3];
+  }
+  expect(repairRequest.tool_choice).not.toBe("none");
+  expect(repairRequest.input).toEqual(expect.arrayContaining([expect.objectContaining({
+    type: "function_call_output", call_id: "invalid", output: JSON.stringify({ error: "Campo inválido" }),
+  })]));
+  expect(finalRequest.tool_choice).toBe("none");
+  expect(propose).toHaveBeenCalledTimes(3);
+  expect(finalRequest.input).toEqual(expect.arrayContaining([expect.objectContaining({
+    type: "function_call_output", call_id: "duplicate", output: expect.stringContaining('"id":"proposal"'),
+  })]));
 });
 
 test("synthesis under pressure omits old lookups and retains proposal confirmations", async () => {

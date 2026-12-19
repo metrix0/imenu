@@ -948,18 +948,20 @@ export default function SalesPage() {
   );
   const contextualChat = (
     <div className="relative flex h-full min-h-0 flex-col" aria-label="Conversa sobre a análise">
-      <button
-        type="button"
-        aria-label="Fechar conversa da análise"
-        onClick={closeAnalysisChat}
-        className="absolute right-3 top-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--panel-surface)] text-[var(--panel-muted)] transition-colors hover:bg-[var(--panel-background)] hover:text-[var(--panel-text)] focus-visible:outline-2 focus-visible:outline-[var(--panel-action)]"
-      >
-        <PanelIcon icon={X} iconSize={18} />
-      </button>
-      <div ref={chatScroll} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pt-14" aria-label="Respostas contextuais">
+      <header className="flex shrink-0 items-start gap-3 border-b border-[var(--panel-border)] px-4 py-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-[8px] bg-[var(--panel-tint)] text-[var(--panel-accent-text)]"><PanelIcon icon={MessageSquare} iconSize={20} aria-hidden="true" /></span>
+        <div className="min-w-0 flex-1 self-center">
+          <h2 className="text-base font-medium text-[var(--panel-text)] !p-0">Conversar sobre a análise</h2>
+          <p className="mt-0.5 break-words text-xs text-[var(--panel-muted)]">{opportunity ? opportunity.title : "Pergunte sobre suas oportunidades de venda"}</p>
+        </div>
+        <button type="button" aria-label="Fechar conversa da análise" onClick={closeAnalysisChat}
+          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--panel-muted)] transition-colors hover:bg-[var(--panel-background)] hover:text-[var(--panel-text)] focus-visible:outline-2 focus-visible:outline-[var(--panel-action)]">
+          <PanelIcon icon={X} iconSize={18} />
+        </button>
+      </header>
+      <div ref={chatScroll} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4" aria-label="Respostas contextuais">
         {sales.has_more && <Button variant="secondary" disabled={sales.loading} onClick={() => void sales.load(restaurant, sales.conversation_id || undefined, true)}>Conversas anteriores</Button>}
         {!threadMessages.length && <div className="py-6">
-          <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-[10px] bg-[var(--panel-tint)] text-[var(--panel-accent-text)]"><PanelIcon icon={MessageSquare} iconSize={20} /></div>
           <h3 className="!text-sm">{opportunity ? "Vamos entender esta oportunidade" : "Converse sobre seu relatório"}</h3>
           <p className="mt-2 text-sm panel-type-sm leading-6 text-[var(--panel-muted)]">{opportunity ? "Tire dúvidas sobre as evidências ou as mudanças propostas." : "As respostas ficam aqui, junto da análise que você está consultando."}</p>
           <div className="mt-4 flex flex-col items-start gap-2">
@@ -1099,7 +1101,7 @@ export default function SalesPage() {
           {isAnalysis ? (
             <div className="relative flex min-h-0 flex-1 overflow-hidden" data-analysis-workspace>
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" inert={analysisChatOpen && !wideAnalysis}>
-                <div ref={analysisExposureRef} className="sales-analysis-default-shell min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[var(--panel-background)] px-7 pb-20 pt-7" aria-label="Relatório de análise">
+                <div ref={analysisExposureRef} className={`sales-analysis-default-shell min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[var(--panel-background)] pb-20 ${selectedReport ? "px-3 pt-4 sm:px-7 sm:pt-7" : "px-7 pt-7"}`} aria-label="Relatório de análise">
                   {!analysisChatOpen && notice}
                   <AnalysisReport
                     locked={locked}
@@ -1150,10 +1152,10 @@ export default function SalesPage() {
                 </div>
               </div>
               {wideAnalysis && <aside role="dialog" aria-label="Conversa sobre a análise" aria-hidden={!analysisChatOpen} inert={!analysisChatOpen}
-                className={`absolute inset-y-0 right-0 z-30 flex min-h-0 w-[360px] flex-col border-l border-[var(--panel-border)] bg-[var(--panel-surface)] shadow-[-8px_0_24px_rgba(29,29,29,0.08)] transition-transform duration-300 ease-out motion-reduce:transition-none 2xl:w-[380px] ${analysisChatOpen ? "translate-x-0" : "pointer-events-none translate-x-full"}`}>
-                {contextualChat}
+                className={`relative z-30 flex min-h-0 shrink-0 flex-col overflow-hidden bg-[var(--panel-surface)] transition-[width] duration-300 ease-out motion-reduce:transition-none ${analysisChatOpen ? "w-[360px] border-l border-[var(--panel-border)] 2xl:w-[380px]" : "pointer-events-none w-0"}`}>
+                <div className="flex h-full min-h-0 w-[360px] flex-col 2xl:w-[380px]">{contextualChat}</div>
               </aside>}
-              {!wideAnalysis && <Modal open={analysisChatOpen} onClose={closeAnalysisChat} height="85dvh" fixedHeight className="[&>.panel-modal-body]:!flex [&>.panel-modal-body]:!min-h-0 [&>.panel-modal-body]:!flex-1 [&>.panel-modal-body]:!p-0">
+              {!wideAnalysis && <Modal open={analysisChatOpen} onClose={closeAnalysisChat} height="85dvh" fixedHeight className="[&>[data-ui=modal-close]]:!hidden [&>.panel-modal-body]:!flex [&>.panel-modal-body]:!min-h-0 [&>.panel-modal-body]:!flex-1 [&>.panel-modal-body]:!p-0 max-sm:!fixed max-sm:!inset-0 max-sm:!h-dvh max-sm:!max-h-none max-sm:!rounded-none max-sm:!border-0 max-sm:!max-w-none">
                 {contextualChat}
               </Modal>}
             </div>

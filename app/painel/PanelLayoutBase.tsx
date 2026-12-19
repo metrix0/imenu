@@ -649,7 +649,7 @@ export default function PainelLayout({
                     </button>
                 }
                 overlay={
-                    <SupportButton ref={supportButtonRef} showFloating={!pathname?.startsWith("/painel/ia-vendas") && pathname !== "/painel/conversas"}
+                    <SupportButton ref={supportButtonRef} showFloating={!pathname?.startsWith("/painel/ia-vendas") && pathname !== "/painel/vendas-ia" && pathname !== "/painel/conversas"}
                         floatingClassName={pathname?.startsWith("/painel/assistente-ia") ? "hidden md:flex" : ""} />
                 }
             >

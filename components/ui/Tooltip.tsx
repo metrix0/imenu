@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, useRef, HTMLAttributes } from "react";
+import { useCallback, useEffect, useState, useRef, HTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import { usePanelAppearance } from "./PanelAppearance";
 
 type TooltipPosition = "top" | "bottom" | "left" | "right";
 type TooltipSize = "line" | "medium";
+
+let dismissActiveTooltip: (() => void) | null = null;
 
 type TooltipProps = {
     children: React.ReactNode;
@@ -57,6 +59,20 @@ export default function Tooltip({
     const delayShowRef = useRef<NodeJS.Timeout | null>(null);
     const visibilityTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+    const dismiss = useCallback(() => {
+        clearTimeout(timeoutRef.current!);
+        clearTimeout(delayShowRef.current!);
+        clearTimeout(visibilityTimeoutRef.current!);
+        if (dismissActiveTooltip === dismiss) dismissActiveTooltip = null;
+        setShow(false);
+        setVisible(false);
+    }, []);
+
+    const hideAfterTransition = () => {
+        setShow(false);
+        visibilityTimeoutRef.current = setTimeout(dismiss, 150);
+    };
+
     const safeShow = () => {
         if (disabled) return;
 
@@ -99,6 +115,8 @@ export default function Tooltip({
         }
 
         delayShowRef.current = setTimeout(() => {
+            if (dismissActiveTooltip !== dismiss) dismissActiveTooltip?.();
+            dismissActiveTooltip = dismiss;
             setShow(true);
             setVisible(true);
         }, delayShow);
@@ -109,13 +127,7 @@ export default function Tooltip({
         clearTimeout(delayShowRef.current!);
         clearTimeout(visibilityTimeoutRef.current!);
 
-        timeoutRef.current = setTimeout(() => {
-            setShow(false);
-            visibilityTimeoutRef.current = setTimeout(
-                () => setVisible(false),
-                150
-            );
-        }, delayHide);
+        timeoutRef.current = setTimeout(hideAfterTransition, delayHide);
     };
 
     const showForClick = () => {
@@ -123,13 +135,7 @@ export default function Tooltip({
 
         safeShow();
         clearTimeout(timeoutRef.current!);
-        timeoutRef.current = setTimeout(() => {
-            setShow(false);
-            visibilityTimeoutRef.current = setTimeout(
-                () => setVisible(false),
-                150
-            );
-        }, 1800);
+        timeoutRef.current = setTimeout(hideAfterTransition, 1800);
     };
 
     useEffect(
@@ -137,9 +143,13 @@ export default function Tooltip({
             clearTimeout(timeoutRef.current!);
             clearTimeout(delayShowRef.current!);
             clearTimeout(visibilityTimeoutRef.current!);
+            if (dismissActiveTooltip === dismiss) dismissActiveTooltip = null;
         },
-        []
+        [dismiss]
     );
+    useEffect(() => {
+        if (disabled) dismiss();
+    }, [disabled, dismiss]);
 
     let positionClasses = "";
     let showClasses = "";
@@ -208,8 +218,8 @@ export default function Tooltip({
                     visibility: visible ? "visible" : "hidden",
                     ...(portal ? portalPosition : {}),
                 }}
-                onMouseEnter={safeShow}
-                onMouseLeave={safeHide}
+                onPointerEnter={event => { if (event.pointerType !== "touch") safeShow(); }}
+                onPointerLeave={event => { if (event.pointerType !== "touch") safeHide(); }}
                 {...rest}
             >
                 {!portal && (
@@ -226,8 +236,8 @@ export default function Tooltip({
         <div
             ref={triggerRef}
             className={`relative inline-block ${parentClassName}`}
-            onMouseEnter={safeShow}
-            onMouseLeave={safeHide}
+            onPointerEnter={event => { if (event.pointerType !== "touch") safeShow(); }}
+            onPointerLeave={event => { if (event.pointerType !== "touch") safeHide(); }}
             onClick={showForClick}
         >
             {children}

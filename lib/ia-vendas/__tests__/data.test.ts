@@ -1,4 +1,5 @@
-import { context, readData } from "../data";
+import { context, marketingCohorts, readData } from "../data";
+import { DEFAULT_AUTOMATIONS } from "@/lib/services/crmRules";
 import { FIELDS } from "../fields";
 import { query, withTransaction } from "@/lib/database/sql";
 jest.mock("@/lib/database/sql", () => ({
@@ -74,8 +75,23 @@ test("growth settings are included in complete tenant-scoped analysis snapshots"
   expect(sql.some(statement => statement.includes("FROM public.whatsapp_bot_settings t WHERE t.restaurant_id=$1"))).toBe(true);
   expect(ctx.growth_settings.upsell_automatico.enabled).toBe(false);
   expect(ctx.growth_settings.marketing.settings.cart.enabled).toBe(false);
-  expect(ctx.sales.marketing).toEqual({ cart: 0, reactivation: 0, habit: 0 });
-  expect(sql.some(statement => statement.includes("FROM public.checkout_sessions s") && statement.includes("habit_customers"))).toBe(true);
+  expect(ctx.sales.marketing).toEqual({ cart: 0, reactivation: 0, habit: 0, habit_product: 0, loyalty: 0, loyalty_paid: 0, loyalty_paid_7d: 0 });
+  expect(sql.some(statement => statement.includes("FROM public.checkout_sessions s") && statement.includes("loyalty_customers") && statement.includes("s.expires_at>s.updated_at+interval '30 minutes'"))).toBe(true);
+  expect(sql.some(statement => statement.includes("AS purchases") && statement.includes("oi.item_id"))).toBe(true);
+});
+
+test("marketing counts a repeated product on different days even without a matching weekday or hour", async () => {
+  const purchases = [
+    { created_at: "2026-12-03T11:00:00Z", products: [{ id: "product", name: "Pizza" }] },
+    { created_at: "2026-12-11T23:00:00Z", products: [{ id: "product", name: "Pizza" }] },
+  ];
+  c.query.mockResolvedValueOnce({ rows: [{ cart: 5, reactivation: 2, loyalty: 9, loyalty_paid: 6, loyalty_paid_7d: 3 }] });
+  c.query.mockResolvedValueOnce({ rows: [{ purchases }, { purchases: [purchases[0]] }] });
+  expect(await marketingCohorts("restaurant", c as any, DEFAULT_AUTOMATIONS)).toEqual({
+    cart: 5, reactivation: 2, habit: 1, habit_product: 1, loyalty: 9, loyalty_paid: 6, loyalty_paid_7d: 3,
+  });
+  expect(c.query.mock.calls[0][0]).toContain("whatsapp_blacklist");
+  expect(c.query.mock.calls[0][0]).toContain("cycle.expires_at<=now()+interval '28 days'");
 });
 
 test("normal reads retain 50-row pagination", async () => {

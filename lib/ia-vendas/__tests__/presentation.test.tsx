@@ -99,7 +99,7 @@ test("report leads with potential actions, then summary, opportunities, comparis
   expect(html).toContain("Rejeitar todos");
   expect(html).toContain('data-ia-apply-ids="proposal"');
   expect(html).toContain('data-ia-apply-id="proposal"');
-  expect(html).toContain("Conversar com Assistente de IA");
+  expect(html).toContain("Conversar sobre a análise");
   expect(html).not.toContain("Potencial nas próximas 4 semanas");
   expect(html).toContain('aria-label="Pontos rápidos para revisão" class="review"');
   expect(html).not.toContain('<summary class="reviewSummary">');
@@ -128,7 +128,7 @@ test("completed report without opportunities keeps chat and does not offer unava
   expect(html).toContain('data-estimate-available="false"');
   expect(html).toContain("Ainda sem estimativa");
   expect(html).toContain("Nenhuma proposta aguardando aprovação.");
-  expect(html).toContain("Conversar com Assistente de IA");
+  expect(html).toContain("Conversar sobre a análise");
   expect(html).not.toContain("Revisar e aplicar tudo");
   expect(html).not.toContain("Rejeitar todos");
 });
@@ -274,6 +274,10 @@ test("locked analysis keeps the full report in flow and offers an upgrade near i
   expect(html).not.toContain('hidden="" aria-label="Comparações"');
   expect(html.indexOf('aria-label="Comparações"')).toBeLessThan(html.indexOf("Transforme sua análise em faturamento"));
   expect(html).toContain("paywall structuredPaywall");
+  expect(html.indexOf("Desbloquear com iMenu Plus")).toBeLessThan(html.indexOf('aria-label="Prioridades"'));
+  expect(html).not.toContain("Revisar e aplicar tudo");
+  expect(html).not.toContain("Rejeitar todos");
+  expect(html).not.toContain("Conversar sobre a análise");
   expect(html).toContain("Transforme sua análise em faturamento");
   expect(html).toContain("Desbloquear análise");
   expect(html).toContain("Aplique melhorias em 1 clique");
