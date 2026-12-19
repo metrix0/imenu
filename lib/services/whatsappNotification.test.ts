@@ -1,11 +1,11 @@
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query } from "@/lib/database/sql";
-import { getWahaPhoneLid, sendWahaOrderOptions, sendWahaText } from "@/lib/services/wahaClient";
+import { checkWahaPhoneExists, sendWahaOrderOptions, sendWahaText } from "@/lib/services/wahaClient";
 import { getRestaurantTemplateData, getWhatsAppTemplates, buildRestaurantTemplateVariables, renderWhatsAppTemplate } from "@/lib/services/whatsappMessageTemplates";
 import { sendOrderNotification, notifyOrderStatusUpdate, handleOrderNotificationReply, normalizeNotificationPhone } from "./whatsappNotification";
 jest.mock("@/lib/addons/access",()=>({hasIMenuPlusAccess:jest.fn()}));
 jest.mock("@/lib/database/sql",()=>({query:jest.fn()}));
-jest.mock("@/lib/services/wahaClient",()=>({getWahaPhoneLid:jest.fn(),sendWahaOrderOptions:jest.fn(),sendWahaText:jest.fn()}));
+jest.mock("@/lib/services/wahaClient",()=>({checkWahaPhoneExists:jest.fn(),sendWahaOrderOptions:jest.fn(),sendWahaText:jest.fn()}));
 jest.mock("@/lib/services/whatsappMessageTemplates",()=>({getRestaurantTemplateData:jest.fn(),getWhatsAppTemplates:jest.fn(),buildRestaurantTemplateVariables:jest.fn(),renderWhatsAppTemplate:jest.fn()}));
 const id="12345678-1234-1234-1234-123456789abc";
 let order:any, recent:boolean, claims:Set<string>, sentRow:any;
@@ -15,7 +15,7 @@ beforeEach(()=>{
         status:"delivering",total_cents:4000,session_name:"session",connection_status:"WORKING",desired_state:"connected",
         addon_status:"active",current_period_ends_at:null,enabled:true};
     (hasIMenuPlusAccess as jest.Mock).mockImplementation(async()=>order.addon_status==="active");
-    (getWahaPhoneLid as jest.Mock).mockResolvedValue("123@lid");
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: true, chatId: "123@lid" });
     (getRestaurantTemplateData as jest.Mock).mockResolvedValue({name:"Loja"});
     (getWhatsAppTemplates as jest.Mock).mockResolvedValue({status_notification:"template"});
     (buildRestaurantTemplateVariables as jest.Mock).mockImplementation((_,extra)=>extra);
@@ -25,7 +25,7 @@ beforeEach(()=>{
     (query as jest.Mock).mockImplementation(async(sql:string,params:any[])=>{
         if(sql.includes("FROM orders o"))return {rows:[order]};
         if(sql.includes("AS excluded"))return {rows:[{excluded:false}]};
-        if(sql.includes("SELECT chat_id FROM whatsapp_conversations"))return {rows:recent?[{chat_id:"123@lid"}]:[]};
+        if(sql.includes("SELECT chat_id FROM whatsapp_conversations"))return {rows:recent && params[1].includes("123@lid") ? [{chat_id:"123@lid"}] : []};
         if(sql.includes("SELECT status FROM whatsapp_outbound"))return {rows:[]};
         if(sql.includes("FROM order_items"))return {rows:[{name:"Pizza",quantity:2}]};
         if(sql.includes("JOIN orders o"))return {rows:sentRow?[sentRow]:[]};
@@ -39,6 +39,36 @@ beforeEach(()=>{
 test("normalizes local and international Brazilian phones",()=>{
     expect(normalizeNotificationPhone("(19) 99999-9999")).toBe("5519999999999");
     expect(normalizeNotificationPhone("invalid")).toBeNull();
+});
+test.each(["5511987654321", "551187654321"])("finds the same recent customer with or without the ninth digit (%s)", async (phone) => {
+    order.customer_phone = phone;
+    order.status = "preparing";
+    order.accepted_enabled = true;
+
+    expect(await sendOrderNotification(id, "accepted")).toMatchObject({ sent: true });
+    expect(checkWahaPhoneExists).toHaveBeenCalledWith("session", phone);
+    expect(sendWahaText).toHaveBeenCalledWith("session", "123@lid", expect.any(String));
+});
+test("finds a recent conversation using the verified phone chat's other domain", async () => {
+    const verifiedPhone = "551187654321";
+    order.customer_phone = "5511987654321";
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: true, chatId: verifiedPhone + "@s.whatsapp.net" });
+    const original = (query as jest.Mock).getMockImplementation()!;
+    (query as jest.Mock).mockImplementation((sql: string, params: any[]) =>
+        sql.includes("SELECT chat_id FROM whatsapp_conversations")
+            ? Promise.resolve({ rows: params[1].includes(verifiedPhone + "@c.us") ? [{ chat_id: verifiedPhone + "@c.us" }] : [] })
+            : original(sql, params));
+
+    expect(await sendOrderNotification(id, "ready")).toMatchObject({ sent: true });
+    expect(sendWahaOrderOptions).toHaveBeenCalledWith("session", verifiedPhone + "@c.us", expect.any(String), expect.any(Array));
+});
+test("does not send to an unregistered number even if protection is disabled", async () => {
+    order.without_recent_interaction = true;
+    (checkWahaPhoneExists as jest.Mock).mockResolvedValue({ numberExists: false, chatId: null });
+
+    await expect(sendOrderNotification(id, "ready")).rejects.toMatchObject({ status: 409 });
+    expect(sendWahaOrderOptions).not.toHaveBeenCalled();
+    expect(claims.size).toBe(0);
 });
 test.each(["done","canceled"])("does not automatically notify status %s",async(status)=>{
     await notifyOrderStatusUpdate(id,status);expect(query).not.toHaveBeenCalled();
@@ -111,7 +141,7 @@ test.each(["entrega", "balcao"])("sends automatic %s notification without recent
     order.without_recent_interaction = true;
     expect(await sendOrderNotification(id, "ready")).toMatchObject({ sent: true });
     expect(sendWahaOrderOptions).toHaveBeenCalledTimes(1);
-    expect((sendWahaOrderOptions as jest.Mock).mock.calls[0][1]).toBe("5519999999999@c.us");
+    expect((sendWahaOrderOptions as jest.Mock).mock.calls[0][1]).toBe("123@lid");
     expect(await sendOrderNotification(id, "ready")).toMatchObject({ duplicate: true });
 });
 
@@ -127,7 +157,7 @@ test("the restriction override does not enable automatic notifications or bypass
 test("preserves existing default: acceptance off and dispatch on", async () => {
     order.status = "preparing";
     await notifyOrderStatusUpdate(id, "preparing");
-    expect(getWahaPhoneLid).not.toHaveBeenCalled();
+    expect(checkWahaPhoneExists).not.toHaveBeenCalled();
     expect(sendWahaText).not.toHaveBeenCalled();
     order.status = "delivering";
     await notifyOrderStatusUpdate(id, "delivering");

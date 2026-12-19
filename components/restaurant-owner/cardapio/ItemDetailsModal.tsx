@@ -253,6 +253,7 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
 
     // 2. ESTADO PARA CONTROLAR A EXCLUSÃO
     const [groupToDelete, setGroupToDelete] = useState<string | null>(null);
+    const selectedGroupToDelete = groups.find(group => group.id === groupToDelete);
 
     useEffect(() => {
         let clearGroupsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -950,9 +951,11 @@ export default function ItemDetailsModal({ isOpen, onClose, item, restaurantId, 
             open={!!groupToDelete}
             onClose={() => setGroupToDelete(null)}
             onConfirm={confirmDeleteGroup}
-            title="Apagar Grupo"
-            description="Tem certeza que deseja apagar este grupo? Todas as opções dentro dele serão removidas."
-            confirmLabel="Apagar"
+            title="Remover deste produto?"
+            description={selectedGroupToDelete && item
+                ? `O grupo ${selectedGroupToDelete.name} e suas opções serão removidos apenas de ${item.name}. Os demais produtos manterão seus complementos.`
+                : undefined}
+            confirmLabel="Remover deste produto"
             variant="danger"
         />
         </>

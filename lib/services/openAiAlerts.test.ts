@@ -30,7 +30,10 @@ test("sends an ALARM TRIGGER for OpenAI quota exhaustion without changing the re
             message: expect.stringContaining("Robô WhatsApp"),
         }));
         await notifyOpenAiLimit({ code: "insufficient_quota" }, "Suporte IA");
-        expect(sendNtfyNotification).toHaveBeenCalledTimes(1);
+        expect(sendNtfyNotification).toHaveBeenCalledTimes(2);
+        expect(sendNtfyNotification).toHaveBeenLastCalledWith(expect.objectContaining({
+            message: expect.stringContaining("Suporte IA"),
+        }));
     } finally {
         global.fetch = original;
     }

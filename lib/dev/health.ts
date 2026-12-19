@@ -108,10 +108,13 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
             : null);
     const delayedNotification = trigger === "notification" && Boolean(incidentKey) &&
         input.notificationDelayMinutes !== undefined;
+    // These alarms must ring on every qualifying detection. Keep existing
+    // incident/fingerprint grouping for history and recovery, without using it
+    // to suppress delivery. Scheduled business alarms retain their own rules.
+    const repeatedAlarm = trigger === "alarm" && ["waha", "openai", "menu-scan", "ibge"].includes(source);
     let alertId: string | undefined;
     let storageFailed = false;
     try {
-        // A keyed alarm can be retried after failed delivery or an interrupted attempt.
         // Record the first failure silently; atomically claim the same incident
         // once the delay expires, without creating duplicate notifications.
         const conflict = delayedNotification ? `ON CONFLICT (incident_key) WHERE incident_key IS NOT NULL AND resolved_at IS NULL DO UPDATE SET
@@ -122,25 +125,45 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
               AND (dev_alerts.trigger_type IS DISTINCT FROM 'notification'
                    OR dev_alerts.delivery_error IS NOT NULL
                    OR dev_alerts.last_seen_at < NOW() - INTERVAL '2 minutes')`
-            : input.deliveryKey ? `ON CONFLICT (fingerprint) DO UPDATE SET
+            : input.deliveryKey && !repeatedAlarm ? `ON CONFLICT (fingerprint) DO UPDATE SET
                 delivery_error=NULL, last_seen_at=NOW(), occurrences=dev_alerts.occurrences+1
             WHERE NOT dev_alerts.phone_notified
               AND (dev_alerts.delivery_error IS NOT NULL OR dev_alerts.last_seen_at < NOW() - INTERVAL '2 minutes')`
             : "ON CONFLICT DO NOTHING";
-        const claimed = await query<{ id: string; trigger_type?: AlertTrigger }>(
-            `INSERT INTO public.dev_alerts
+        const insert = `INSERT INTO public.dev_alerts
               (source,title,message,severity,fingerprint,phone_notified,alarm_triggered,trigger_type,operation,http_status,incident_key,last_seen_at)
-             VALUES ($1,$2,$3,$4,$9,false,false,$5,$6,$7,$8,NOW())
-             ${conflict} RETURNING id,trigger_type`,
-            [source, title.slice(0, 200), input.message.slice(0, 4000), severity, delayedNotification ? "none" : trigger,
-                input.operation?.slice(0, 150) || null, input.httpStatus ?? null, incidentKey, input.deliveryKey ?? null,
-                ...(delayedNotification ? [input.notificationDelayMinutes] : [])]
-        );
+             VALUES ($1,$2,$3,$4,$9,false,false,$5,$6,$7,$8,NOW())`;
+        const params = [source, title.slice(0, 200), input.message.slice(0, 4000), severity, delayedNotification ? "none" : trigger,
+            input.operation?.slice(0, 150) || null, input.httpStatus ?? null, incidentKey, input.deliveryKey ?? null,
+            ...(delayedNotification ? [input.notificationDelayMinutes] : [])];
+        const claimed = await query<{ id: string; trigger_type?: AlertTrigger }>(`${insert} ${conflict} RETURNING id,trigger_type`, params);
         alertId = claimed.rows[0]?.id;
         if (delayedNotification && alertId && claimed.rows[0]?.trigger_type !== "notification") {
             return { phoneNotified: false, deliveryError: null };
         }
-        if (!alertId && incidentKey) {
+        if (!alertId && repeatedAlarm) {
+            const existing = await query<{ id: string }>(
+                `UPDATE public.dev_alerts SET occurrences=occurrences+1,last_seen_at=NOW(),message=$2,http_status=$3,
+                    incident_key=COALESCE(incident_key,$1)
+                 WHERE resolved_at IS NULL AND id=(SELECT id FROM public.dev_alerts WHERE resolved_at IS NULL
+                   AND (incident_key=$1 OR fingerprint=$4)
+                   ORDER BY (incident_key IS NOT DISTINCT FROM $1) DESC,id DESC LIMIT 1)
+                 RETURNING id`,
+                [incidentKey, input.message.slice(0, 4000), input.httpStatus ?? null, input.deliveryKey ?? null]
+            );
+            alertId = existing.rows[0]?.id;
+            // A resolved incident can share the old hourly fingerprint. Allow a
+            // new incident in the same hour, using its active incident key.
+            if (!alertId && incidentKey) {
+                const reopened = await query<{ id: string }>(
+                    `${insert} ON CONFLICT (incident_key) WHERE incident_key IS NOT NULL AND resolved_at IS NULL
+                     DO UPDATE SET occurrences=dev_alerts.occurrences+1,last_seen_at=NOW(),message=excluded.message,http_status=excluded.http_status
+                     RETURNING id`,
+                    [...params.slice(0, 8), null]
+                );
+                alertId = reopened.rows[0]?.id;
+            }
+        } else if (!alertId && incidentKey) {
             await query(
                 `UPDATE public.dev_alerts SET occurrences=occurrences+1,last_seen_at=NOW(),message=$2,http_status=$3
                  WHERE incident_key=$1 AND resolved_at IS NULL`,
@@ -149,14 +172,14 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
             return { phoneNotified: false, deliveryError: null };
         }
     } catch (error) {
-        if (input.deliveryKey) throw error;
+        if (input.deliveryKey && !repeatedAlarm) throw error;
         // Without persistent evidence of the delay, do not notify early.
         if (delayedNotification) return { phoneNotified: false, deliveryError: null };
         // If PostgreSQL is unavailable, still attempt the urgent notification.
         storageFailed = true;
         console.error("[DEV_HEALTH] Não foi possível registrar alerta:", error instanceof Error ? error.name : "unknown");
     }
-    if (!alertId && !storageFailed) return { phoneNotified: false, deliveryError: null };
+    if (!alertId && !storageFailed && !repeatedAlarm) return { phoneNotified: false, deliveryError: null };
 
     let phoneNotified = false;
     let deliveryError: string | null = null;
