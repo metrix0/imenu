@@ -645,17 +645,22 @@ test("potential uses Brazilian numbers and one explanation without repeating the
   expect(range).not.toContain("–");
 });
 
-test("conditional Marketing revenue and its requirements are visible before the calculation disclosure", () => {
-  const card = { ...potential, type: "potential", conditional_marketing: {
-    min_cents: 23_000, max_cents: 57_500, requirements: "conectar o WhatsApp e ativar o iMenu Plus",
-  } };
+test("Marketing is included in one total with its prerequisites in the normal calculation disclosure", () => {
+  const card = {
+    ...potential, type: "potential", min_cents: 37_815, max_cents: 94_538,
+    conditional_marketing: { min_cents: 23_002, max_cents: 57_506, requirements: "conectar o WhatsApp e ativar o iMenu Plus" },
+    assumptions: "O ganho com Marketing depende de conectar o WhatsApp e ativar o iMenu Plus.",
+    breakdown: [{ label: "Reativação de clientes (condicional)", basis: "276 clientes elegíveis." }],
+  };
   const report = renderToStaticMarkup(<DataCard presentation="report" card={card} />);
   const chat = renderToStaticMarkup(<DataCard card={card} />);
   for (const html of [report, chat]) {
-    expect(html).toContain("230,00");
-    expect(html).toContain("575,00");
+    expect(html).toContain("378,15");
+    expect(html).toContain("945,38");
+    expect(html).not.toContain("230,02");
+    expect(html).not.toContain("575,06");
     expect(html).toContain("conectar o WhatsApp e ativar o iMenu Plus");
-    expect(html.indexOf("Inclui")).toBeLessThan(html.indexOf("Como estimamos"));
+    expect(html.indexOf("conectar o WhatsApp")).toBeGreaterThan(html.indexOf("Como estimamos"));
   }
 });
 

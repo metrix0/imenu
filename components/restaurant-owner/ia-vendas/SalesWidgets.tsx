@@ -1338,10 +1338,6 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
         Number.isFinite(minCents) &&
         Number.isFinite(maxCents) &&
         maxCents > minCents;
-    const conditional = card.conditional_marketing;
-    const conditionalNote = conditional?.requirements && Number.isFinite(conditional.min_cents) && Number.isFinite(conditional.max_cents)
-      ? `Inclui ${money(conditional.min_cents)}${conditional.max_cents > conditional.min_cents ? ` a ${money(conditional.max_cents)}` : ""} em Marketing WhatsApp após ${conditional.requirements} e configurar as automações.`
-      : null;
     if (presentation === "report") return (
       <div className={styles.potential}>
         {card.available ? <>
@@ -1349,7 +1345,6 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
           {Number.isFinite(minPercent) && Number.isFinite(maxPercent) && <p className={styles.growth}>
             <Badge variant="success" icon={TrendingUp}>+{minPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}{maxPercent > minPercent ? ` a ${maxPercent.toLocaleString("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : ""}</Badge><span>de receita estimada</span>
           </p>}
-          {conditionalNote && <p className={styles.comparisonNote}>{conditionalNote}</p>}
           {card.floor_applied && <p className={styles.comparisonNote}>Piso de estimativa aplicado.</p>}
           <SalesDisclosure label="Como estimamos">
             <div className={styles.calculation}>
@@ -1382,7 +1377,6 @@ export function DataCard({ card, expanded = false, presentation = "chat" }: { ca
                 de receita estimada
               </p>
             )}
-            {conditionalNote && <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">{conditionalNote}</p>}
             {card.floor_applied && <p className="text-sm panel-type-sm text-gray-600 panel-text-secondary">Piso de estimativa aplicado.</p>}
             <details className="mt-2 text-xs panel-type-xs text-gray-600 panel-text-secondary">
               <summary className="cursor-pointer">Como estimamos</summary>
