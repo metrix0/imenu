@@ -24,11 +24,6 @@ export function landingExperimentEnvironment(host: string): LandingEnvironment |
     return null;
 }
 
-// Production activation requires NEXT_PUBLIC_LANDING_AB_ENABLED=true at build time.
-export function landingExperimentEnabled(environment: LandingEnvironment) {
-    return environment !== "production" || process.env.NEXT_PUBLIC_LANDING_AB_ENABLED === "true";
-}
-
 export function landingAssignment(id: string): LandingAssignment | null {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) return null;
     return { id, variant: parseInt(id.slice(-1), 16) % 2 === 0 ? "A" : "B" };
@@ -53,13 +48,6 @@ export function readLandingAssignment(cookies: string): LandingAssignment | null
     const prefix = LANDING_EXPERIMENT.cookie + "=";
     const cookie = cookies.split(/;\s*/).find(value => value.startsWith(prefix));
     return cookie ? landingAssignment(cookie.slice(prefix.length)) : null;
-}
-
-// Resolve before rendering, retaining the same UUID and variant for returning visitors.
-export function resolveLandingAssignment(host: string, cookies: string, createId: () => string): LandingAssignment | null {
-    const environment = landingExperimentEnvironment(host);
-    if (!environment || !landingExperimentEnabled(environment) || isLandingExperimentExcluded(cookies)) return null;
-    return readLandingAssignment(cookies) ?? landingAssignment(createId());
 }
 
 export function landingExperimentProperties(assignment: LandingAssignment, environment: LandingEnvironment) {

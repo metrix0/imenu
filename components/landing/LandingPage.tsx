@@ -21,8 +21,6 @@ import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
 import Modal from "@/components/ui/Modal";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import SignupConfirmationHandler from "@/components/auth/SignupConfirmationHandler";
-import { useLandingExperiment } from "@/lib/analytics/useLandingExperiment";
-import { LANDING_EXPERIMENT, type LandingAssignment } from "@/lib/analytics/landingExperiment";
 import "@/app/reveal.css";
 
 const LOGOS = [
@@ -211,9 +209,9 @@ const FREE_PLAN_FEATURES = [
 ] as const;
 
 const LANDING_HERO_PRIMARY_BUTTON =
-    "!min-h-12 !rounded-lg !border !border-[#d93d00] !bg-[#d93d00] !px-6 !py-[13px] !text-base !leading-5 !font-medium !whitespace-nowrap !text-white !shadow-none hover:!border-[#c43700] hover:!bg-[#c43700] focus:!ring-[#d93d00]";
+    "!min-h-12 !rounded-lg !border !border-[#d93d00] !bg-[#d93d00] !px-3 lg:!px-6 !py-[13px] !text-base !leading-5 !font-medium !whitespace-nowrap !text-white !shadow-none hover:!border-[#c43700] hover:!bg-[#c43700] focus:!ring-[#d93d00]";
 const LANDING_HERO_SECONDARY_BUTTON =
-    "!min-h-12 !rounded-lg !border !border-[#e2e5e9] !bg-white !px-6 !py-[13px] !text-base !leading-5 !font-medium !whitespace-nowrap !text-[#1d1d1d] !shadow-none hover:!bg-[#f1f3f5] focus:!ring-[#d93d00]";
+    "!min-h-12 !rounded-lg !border !border-[#e2e5e9] !bg-white !px-3 lg:!px-6 !py-[13px] !text-base !leading-5 !font-medium !whitespace-nowrap !text-[#1d1d1d] !shadow-none hover:!bg-[#f1f3f5] focus:!ring-[#d93d00]";
 const PANEL_LOGIN_CLICK_COUNT_KEY = "imenu:landing-panel-login-clicks";
 const PANEL_AUTO_REDIRECT_KEY = "imenu:landing-panel-auto-redirect";
 const PANEL_PROMPT_DISMISSED_KEY = "imenu:landing-panel-prompt-dismissed";
@@ -280,10 +278,9 @@ function ResourceCompetitorValue({ value }: { value?: string }) {
     return value ?? null;
 }
 
-export default function LandingPage({ assignment }: { assignment: LandingAssignment | null }) {
+export default function LandingPage() {
     const router = useRouter();
     const supportBtnRef = useRef<SupportButtonRef>(null);
-    const { variant: heroVariant, attach: heroExperimentRef } = useLandingExperiment(assignment);
     const [selected, setSelected] = useState(1);
     const [autoRotate, setAutoRotate] = useState(true);
     const [loading, setLoading] = useState(true);
@@ -417,7 +414,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
     return (
         <div className="isolate w-full max-w-screen overflow-x-clip">
             <SignupConfirmationHandler />
-            <header className={`flex w-full flex-col items-center justify-between gap-4 border-[var(--panel-border)] bg-white px-8 py-7 md:flex-row md:gap-0 md:py-5 min-[1400px]:px-12 min-[1400px]:py-6 2xl:px-16 2xl:py-8 ${heroVariant === "A" ? "max-[359px]:pb-0" : ""}`}>
+            <header className="flex w-full flex-col items-center justify-between gap-4 border-[var(--panel-border)] bg-white px-8 py-7 md:flex-row md:gap-0 md:py-5 min-[1400px]:px-12 min-[1400px]:py-6 2xl:px-16 2xl:py-8">
                 <div className="flex items-center gap-2 text-xl font-bold text-brand">
                     <Image
                         src="/logos/CombinationMarkLogo_Brand.png"
@@ -470,7 +467,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                         <Button
                             onClick={() => router.push("/restaurante/registrar")}
                         >
-                            {LANDING_EXPERIMENT.variants[heroVariant]}
+                            Criar Cardápio Grátis
                         </Button>
                     </div>
                 </nav>
@@ -479,25 +476,17 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
             <section className="relative mx-auto grid h-full grid-cols-1 gap-0 px-6 pb-6 md:gap-10 text-center md:h-[89svh] md:grid-cols-2 md:px-15 md:py-20 md:text-left min-[1400px]:gap-14 min-[1400px]:px-20 2xl:max-w-[1920px] 2xl:px-24">
                 <div className="flex min-w-0 flex-col justify-start md:justify-center">
                     <div className="flex items-center justify-center md:hidden">
-                        <div className={`relative top-0 z-1 h-[min(48svh,400px)] w-full max-w-[400px] overflow-hidden ${heroVariant === "A" ? "max-[359px]:h-[min(44svh,320px)]" : ""}`}>
+                        <div className="relative top-0 z-1 h-[min(48svh,400px)] w-full max-w-[400px] overflow-hidden">
                             <LandingPhoneAnimation />
                         </div>
                     </div>
 
-                    {heroVariant === "B" ? (
-                    <h1 ref={heroExperimentRef} className="mt-4 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]" style={{ containerType: "inline-size" }}>
-                        {LANDING_EXPERIMENT.headlines.B[0]}
+                    <h1 className="mt-4 mb-2 text-2xl leading-tight font-extrabold text-text md:-mt-4 md:text-5xl min-[1400px]:text-[3.5rem] 2xl:text-[4rem]" style={{ containerType: "inline-size" }}>
+                        Cardápio Digital Grátis
                         <br />
-                        <span className="text-brand" style={{ fontSize: "min(0.85em, 7.5cqw)" }}>{LANDING_EXPERIMENT.headlines.B[1]}</span>
+                        <span className="text-brand" style={{ fontSize: "min(0.85em, 7.5cqw)" }}>com Inteligência Artificial</span>
                     </h1>
-                    ) : (
-                    <h1 ref={heroExperimentRef} className="mt-4 mb-2 text-[clamp(1.25rem,6.25vw,1.5rem)] leading-tight font-extrabold text-text md:-mt-4 md:text-[clamp(1.5rem,3.375vw,3rem)] min-[1400px]:text-[3.5rem] 2xl:text-[4rem]">
-                        O novo Cardápio Digital
-                        <br />
-                        <span className="text-brand">100% Gratuito</span>
-                    </h1>
-                    )}
-                    <h2 className={`mt-2 leading-normal text-[color:var(--panel-muted)] md:mt-0 md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem] ${heroVariant === "A" ? "max-[359px]:text-sm" : ""}`}>
+                    <h2 className="mt-2 leading-normal text-[color:var(--panel-muted)] md:mt-0 md:leading-7 min-[1400px]:text-lg min-[1400px]:leading-8 2xl:text-[1.4rem]">
                         Cardápio digital para Restaurantes e Delivery. Pronto em 3
                         minutos com{" "}
                         <Tooltip
@@ -520,21 +509,21 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                     </div>
 
                     <div className="mt-5 flex flex-col items-center md:mt-6 md:items-start min-[1400px]:mt-8 2xl:mt-9">
-                        <div className={`flex w-full flex-row flex-nowrap items-center justify-center md:w-auto md:justify-start min-[1400px]:gap-5 2xl:gap-6 ${heroVariant === "B" ? "gap-2 lg:gap-4" : "gap-2 md:gap-4"}`}>
+                        <div className="flex w-full flex-row flex-nowrap items-center justify-center md:w-auto md:justify-start min-[1400px]:gap-5 2xl:gap-6 gap-2 lg:gap-4">
                             <Button
                                 onClick={() => router.push("/restaurante/registrar")}
-                                className={`${heroVariant === "B" ? LANDING_HERO_PRIMARY_BUTTON.replace("!px-6", "!px-3 lg:!px-6") : LANDING_HERO_PRIMARY_BUTTON} max-md:!px-3 max-md:!text-sm`}
+                                className={`${LANDING_HERO_PRIMARY_BUTTON} max-md:!px-3 max-md:!text-sm`}
                             >
-                                {LANDING_EXPERIMENT.variants[heroVariant]}
+                                Criar Cardápio Grátis
                             </Button>
                             <div className="relative">
                                 <Button
                                     variant="secondary"
                                     onClick={handlePanelLogin}
-                                    className={`${heroVariant === "B" ? LANDING_HERO_SECONDARY_BUTTON.replace("!px-6", "!px-3 lg:!px-6") : LANDING_HERO_SECONDARY_BUTTON} max-md:!px-3 max-md:!text-sm`}
+                                    className={`${LANDING_HERO_SECONDARY_BUTTON} max-md:!px-3 max-md:!text-sm`}
                                     aria-label="Entrar no Painel"
                                 >
-                                    {heroVariant === "B" ? <><span className="lg:hidden">Entrar</span><span className="hidden lg:inline">Entrar no Painel</span></> : "Entrar no Painel"}
+                                    <span className="lg:hidden">Entrar</span><span className="hidden lg:inline">Entrar no Painel</span>
                                 </Button>
                                 <PanelShortcutPrompt
                                     open={showPanelShortcutPrompt}
@@ -565,30 +554,28 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                 </div>
             </section>
 
-            {heroVariant === "B" && (
-                <section aria-labelledby="landing-ai-heading" className="bg-[var(--panel-background)] px-6 py-14 md:px-20 md:py-16 min-[1400px]:px-24 2xl:px-32">
-                    <div className="mx-auto max-w-6xl min-[1400px]:max-w-7xl">
-                        <h2 id="landing-ai-heading" className="mb-8 text-center text-3xl font-bold text-brand md:mb-10 md:text-4xl min-[1400px]:text-[2.75rem] 2xl:text-[3.2rem]">
-                            O poder da IA <span className="text-text">no seu restaurante</span>
-                        </h2>
-                        <div className="grid gap-4 sm:grid-cols-2 min-[1400px]:gap-5">
-                            {LANDING_AI_FEATURES.map(feature => {
-                                const Icon = feature.icon;
-                                return (
-                                    <Card key={feature.id} role="article" className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-center">
-                                        <LandingAiIllustration feature={feature.id} />
-                                        <div className="min-w-0 px-1 pb-1 xl:px-0">
-                                            <PanelIcon icon={Icon} iconSize={24} aria-hidden="true" className="mb-3 text-brand" />
-                                            <h3 className="text-lg leading-tight font-bold text-[color:var(--panel-text)] min-[1400px]:text-xl">{feature.title}</h3>
-                                            <p className="mt-2 text-sm leading-6 text-[color:var(--panel-muted)]">{feature.description}</p>
-                                        </div>
-                                    </Card>
-                                );
-                            })}
-                        </div>
+            <section aria-labelledby="landing-ai-heading" className="bg-[var(--panel-background)] px-6 py-14 md:px-20 md:py-16 min-[1400px]:px-24 2xl:px-32">
+                <div className="mx-auto max-w-6xl min-[1400px]:max-w-7xl">
+                    <h2 id="landing-ai-heading" className="mb-8 text-center text-3xl font-bold text-brand md:mb-10 md:text-4xl min-[1400px]:text-[2.75rem] 2xl:text-[3.2rem]">
+                        O poder da IA <span className="text-text">no seu restaurante</span>
+                    </h2>
+                    <div className="grid gap-4 sm:grid-cols-2 min-[1400px]:gap-5">
+                        {LANDING_AI_FEATURES.map(feature => {
+                            const Icon = feature.icon;
+                            return (
+                                <Card key={feature.id} role="article" className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-center">
+                                    <LandingAiIllustration feature={feature.id} />
+                                    <div className="min-w-0 px-1 pb-1 xl:px-0">
+                                        <PanelIcon icon={Icon} iconSize={24} aria-hidden="true" className="mb-3 text-brand" />
+                                        <h3 className="text-lg leading-tight font-bold text-[color:var(--panel-text)] min-[1400px]:text-xl">{feature.title}</h3>
+                                        <p className="mt-2 text-sm leading-6 text-[color:var(--panel-muted)]">{feature.description}</p>
+                                    </div>
+                                </Card>
+                            );
+                        })}
                     </div>
-                </section>
-            )}
+                </div>
+            </section>
 
             <section className="mx-auto h-auto max-w-[1920px] px-8 py-16 md:min-h-[100vh] min-[1400px]:py-20 2xl:py-26">
                 <h2 className="reveal fade-up mb-4 text-center text-3xl font-bold text-brand max-[359px]:text-2xl md:mb-13 md:text-4xl min-[1400px]:mb-16 min-[1400px]:!text-[40px] min-[1400px]:leading-[44.4px] 2xl:mb-20">
@@ -704,7 +691,7 @@ export default function LandingPage({ assignment }: { assignment: LandingAssignm
                                         onClick={() => router.push("/restaurante/registrar")}
                                         className="mb-3 whitespace-nowrap min-[1400px]:!min-h-11 min-[1400px]:!text-sm"
                                     >
-                                        {LANDING_EXPERIMENT.variants[heroVariant]}
+                                        Criar Cardápio Grátis
                                     </Button>
                                 </div>
                             </div>

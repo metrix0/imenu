@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { runPostHogQuery } from "@/lib/analytics/posthogQuery";
-import { LANDING_EXPERIMENT, landingExperimentEnvironment, landingExperimentEnabled, type LandingExperimentResult } from "@/lib/analytics/landingExperiment";
+import { LANDING_EXPERIMENT, landingExperimentEnvironment, type LandingExperimentResult } from "@/lib/analytics/landingExperiment";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
             return { variant, visitors: Number(row?.[1]) || 0, registrations: Number(row?.[2]) || 0,
                 matureVisitors: Number(row?.[3]) || 0, matureRegistrations: Number(row?.[4]) || 0 };
         });
-        return NextResponse.json({ rows, environment, enabled: landingExperimentEnabled(environment) },
+        return NextResponse.json({ rows, environment, enabled: false },
             { headers: { "Cache-Control": "no-store" } });
     } catch {
         return NextResponse.json({ error: "Não foi possível carregar os resultados do experimento." }, { status: 502 });

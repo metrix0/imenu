@@ -1,7 +1,7 @@
 import { readAffiliateCookie } from "@/lib/analytics/affiliateCode";
 import { rememberAffiliateReferral } from "@/lib/analytics/affiliateAttribution";
 import { readSignupOrigin } from "@/lib/analytics/signupOrigin";
-import { readLandingAssignment, landingExperimentEnvironment, landingExperimentEnabled } from "@/lib/analytics/landingExperiment";
+import { readLandingAssignment, landingExperimentEnvironment } from "@/lib/analytics/landingExperiment";
 import { recordLandingRegistration } from "@/lib/analytics/landingExperimentServer";
 import { getAuthenticatedUser } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
@@ -19,7 +19,8 @@ export async function POST(request: Request) {
         const host = (request.headers.get("host") ?? "").split(":")[0].toLowerCase();
         const origin = readSignupOrigin(request, host);
         const experimentEnv = landingExperimentEnvironment(host);
-        const assignment = experimentEnv && experimentEnv !== "local" && landingExperimentEnabled(experimentEnv)
+        // Existing experiment cohorts can still complete their registration window.
+        const assignment = experimentEnv && experimentEnv !== "local"
             ? readLandingAssignment(request.headers.get("cookie") || "") : null;
         const signupUser = (referral || origin || assignment) && request.headers.has("authorization")
             ? await getAuthenticatedUser(request).catch(() => null)

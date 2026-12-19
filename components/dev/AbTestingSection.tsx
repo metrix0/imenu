@@ -34,7 +34,7 @@ export default function AbTestingSection() {
         <section className={styles.section}>
             <header className={styles.sectionHeader}>
                 <div><h2>Landing page — Título, botões e recursos de IA</h2><p>Divisão 50/50 · Cadastro confirmado em até {LANDING_EXPERIMENT.windowDays} dias</p></div>
-                {data && data.environment !== "preview" && <Badge variant={data.enabled ? "success" : "neutral"}>{data.enabled ? "Ativo" : "Inativo"}</Badge>}
+                {data && <Badge variant="neutral">Encerrado · B adotada</Badge>}
             </header>
             {error ? <p role="alert" className="p-5 text-sm text-red-700">{error}</p> : !data ? <DevLoading /> : <>
                 <DataTable rows={data.rows} rowKey={row => row.variant} columns={[
