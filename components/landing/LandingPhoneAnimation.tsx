@@ -8,7 +8,7 @@ const POSTER = "/images/CellphonePoster.jpg";
 const FALLBACK = "/images/CellphoneAnimation.webp";
 
 /** Decorative hero loop: keep video controls out of the page even when autoplay is denied. */
-export default function LandingPhoneAnimation() {
+export default function LandingPhoneAnimation({ menuLoop = false }: { menuLoop?: boolean } = {}) {
     const containerRef = useRef<HTMLDivElement>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
     const [status, setStatus] = useState<"loading" | "playing" | "fallback">("loading");
@@ -17,6 +17,12 @@ export default function LandingPhoneAnimation() {
         const container = containerRef.current;
         const video = videoRef.current;
         if (!container || !video) return;
+        if (menuLoop && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+        // The circular hero frames just the front-facing menu in this recording.
+        const restartMenu = () => {
+            if (video.currentTime >= 4 || video.currentTime < 1) video.currentTime = 1.05;
+        };
 
         let inView = false;
         let failed = false;
@@ -55,7 +61,7 @@ export default function LandingPhoneAnimation() {
             const id = ++attempt;
             video.defaultMuted = true;
             video.muted = true;
-            if (!video.getAttribute("src")) video.src = VIDEO;
+            if (!video.getAttribute("src")) video.src = menuLoop ? VIDEO + "#t=1.05" : VIDEO;
             // Some browsers leave play() pending instead of rejecting autoplay.
             timer = window.setTimeout(() => {
                 if (active() && id === attempt) fallback();
@@ -83,6 +89,7 @@ export default function LandingPhoneAnimation() {
             inView = entry.isIntersecting && entry.intersectionRatio > 0;
             update();
         });
+        if (menuLoop) video.addEventListener("timeupdate", restartMenu);
         video.addEventListener("playing", playing);
         video.addEventListener("pause", paused);
         video.addEventListener("error", fallback);
@@ -94,19 +101,20 @@ export default function LandingPhoneAnimation() {
             clearAttempt();
             observer.disconnect();
             document.removeEventListener("visibilitychange", update);
+            video.removeEventListener("timeupdate", restartMenu);
             video.removeEventListener("playing", playing);
             video.removeEventListener("pause", paused);
             video.removeEventListener("error", fallback);
             video.pause();
         };
-    }, []);
+    }, [menuLoop]);
 
     return (
         <div ref={containerRef} className="pointer-events-none absolute inset-0" aria-hidden="true">
             {status !== "playing" && (
-                <Image src={POSTER} alt="" fill unoptimized sizes="100vw" className="object-cover" />
+                <Image src={POSTER} alt="" fill loading={menuLoop ? "eager" : undefined} unoptimized sizes="100vw" className="object-cover" />
             )}
-            {status === "fallback" ? (
+            {!menuLoop && status === "fallback" ? (
                 <Image src={FALLBACK} alt="" fill unoptimized sizes="100vw" className="object-cover" />
             ) : (
                 <video

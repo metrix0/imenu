@@ -1,7 +1,7 @@
 import { readAffiliateCookie } from "@/lib/analytics/affiliateCode";
 import { rememberAffiliateReferral } from "@/lib/analytics/affiliateAttribution";
 import { readSignupOrigin } from "@/lib/analytics/signupOrigin";
-import { readLandingAssignment, landingExperimentEnvironment } from "@/lib/analytics/landingExperiment";
+import { landingRegistrations, landingExperimentEnvironment } from "@/lib/analytics/landingExperiment";
 import { recordLandingRegistration } from "@/lib/analytics/landingExperimentServer";
 import { getAuthenticatedUser } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
@@ -20,9 +20,9 @@ export async function POST(request: Request) {
         const origin = readSignupOrigin(request, host);
         const experimentEnv = landingExperimentEnvironment(host);
         // Existing experiment cohorts can still complete their registration window.
-        const assignment = experimentEnv && experimentEnv !== "local"
-            ? readLandingAssignment(request.headers.get("cookie") || "") : null;
-        const signupUser = (referral || origin || assignment) && request.headers.has("authorization")
+        const assignments = experimentEnv && experimentEnv !== "local"
+            ? landingRegistrations(request.headers.get("cookie") || "") : [];
+        const signupUser = (referral || origin || assignments.length) && request.headers.has("authorization")
             ? await getAuthenticatedUser(request).catch(() => null)
             : null;
         const result = await query(
@@ -38,8 +38,8 @@ export async function POST(request: Request) {
         if (!id) throw new Error("Falha ao criar restaurante.");
         await query("INSERT INTO public.menu (restaurant_id, name, is_active, created_at, updated_at) VALUES ($1, 'Cardápio Principal', TRUE, NOW(), NOW())", [id]);
         if (signupUser?.id === userId) {
-            if (assignment && experimentEnv && experimentEnv !== "local") {
-                after(() => recordLandingRegistration(assignment, experimentEnv));
+            if (assignments.length && experimentEnv && experimentEnv !== "local") {
+                for (const assignment of assignments) after(() => recordLandingRegistration(assignment, experimentEnv));
             }
             if (referral) await rememberAffiliateReferral(request, userId);
             if (origin) {

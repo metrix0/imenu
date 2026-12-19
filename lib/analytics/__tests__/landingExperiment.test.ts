@@ -1,4 +1,5 @@
-import { landingAssignment, readLandingAssignment, landingExperimentEnvironment, isLandingExperimentExcluded, conversionRate, LANDING_EXPERIMENT } from "../landingExperiment";
+import { resolveLandingAssignment } from "../landingExperimentServer";
+import { LANDING_REVAMP, landingRegistrations, landingExperimentProperties, landingAssignment, readLandingAssignment, landingExperimentEnvironment, isLandingExperimentExcluded, conversionRate, LANDING_EXPERIMENT } from "../landingExperiment";
 
 test("historical assignments retain their original variant", () => {
     const a = "00000000-0000-4000-8000-000000000000";
@@ -31,4 +32,21 @@ test("internal browsers cannot attribute registrations to an existing assignment
 test("a visitor without a legacy assignment is not attributed to the experiment", () => {
     expect(readLandingAssignment("")).toBeNull();
     expect(readLandingAssignment("other=1")).toBeNull();
+});
+
+test("the revamp has an independent, sticky split and separate attribution", () => {
+    const a = "00000000-0000-4000-8000-000000000000";
+    const b = "00000000-0000-4000-8000-000000000001";
+    const legacy = LANDING_EXPERIMENT.cookie + "=" + a;
+    const both = legacy + "; " + LANDING_REVAMP.cookie + "=" + b;
+    expect(resolveLandingAssignment("preview", legacy, () => b)).toEqual(landingAssignment(b));
+    expect(resolveLandingAssignment("preview", both, () => a)).toEqual(landingAssignment(b));
+    expect(resolveLandingAssignment(null, both, () => a)).toBeNull();
+    const excluded = both + "; " + LANDING_EXPERIMENT.exclusionCookie + "=1";
+    expect(resolveLandingAssignment("preview", excluded, () => a)).toBeNull();
+    expect(landingRegistrations(excluded)).toEqual([]);
+    expect(landingRegistrations(both).map(item => landingExperimentProperties(item, "preview"))).toMatchObject([
+        { experiment_id: LANDING_EXPERIMENT.id, assignment_id: a, variant: "A" },
+        { experiment_id: LANDING_REVAMP.id, assignment_id: b, variant: "B" },
+    ]);
 });

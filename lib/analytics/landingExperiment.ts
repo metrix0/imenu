@@ -9,6 +9,11 @@ export const LANDING_EXPERIMENT = {
     headlines: { A: ["O novo Cardápio Digital", "100% Gratuito"], B: ["Cardápio Digital Grátis", "com Inteligência Artificial"] },
 } as const;
 
+export const LANDING_REVAMP = {
+    id: "landing-revamp-v1",
+    cookie: "imenu_landing_revamp_v1",
+} as const;
+
 export type LandingVariant = keyof typeof LANDING_EXPERIMENT.variants;
 export type LandingAssignment = { id: string; variant: LandingVariant };
 export type LandingEnvironment = "production" | "preview" | "local";
@@ -43,16 +48,23 @@ export function excludeInternalLandingTraffic(): void {
         domain + (window.location.protocol === "https:" ? "; Secure" : "");
 }
 
-export function readLandingAssignment(cookies: string): LandingAssignment | null {
+export function readLandingAssignment(cookies: string, cookieName: string = LANDING_EXPERIMENT.cookie): LandingAssignment | null {
     if (isLandingExperimentExcluded(cookies)) return null;
-    const prefix = LANDING_EXPERIMENT.cookie + "=";
+    const prefix = cookieName + "=";
     const cookie = cookies.split(/;\s*/).find(value => value.startsWith(prefix));
     return cookie ? landingAssignment(cookie.slice(prefix.length)) : null;
 }
 
-export function landingExperimentProperties(assignment: LandingAssignment, environment: LandingEnvironment) {
+export function landingRegistrations(cookies: string) {
+    return [LANDING_EXPERIMENT, LANDING_REVAMP].flatMap(experiment => {
+        const assignment = readLandingAssignment(cookies, experiment.cookie);
+        return assignment ? [{ ...assignment, experimentId: experiment.id }] : [];
+    });
+}
+
+export function landingExperimentProperties(assignment: LandingAssignment & { experimentId: string }, environment: LandingEnvironment) {
     return {
-        experiment_id: LANDING_EXPERIMENT.id, assignment_id: assignment.id,
+        experiment_id: assignment.experimentId, assignment_id: assignment.id,
         variant: assignment.variant, environment, $process_person_profile: false,
     };
 }

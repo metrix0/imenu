@@ -27,7 +27,7 @@ const currencyFormatter = new Intl.NumberFormat("pt-BR", {
     currency: "BRL",
 });
 
-export default function BestSellers() {
+export default function BestSellers({ compact = false }: { compact?: boolean }) {
     const router = useRouter();
     const [restaurants, setRestaurants] = useState<BestSeller[]>([]);
     const [stats, setStats] = useState<LandingStats | null>(null);
@@ -55,6 +55,27 @@ export default function BestSellers() {
             active = false;
         };
     }, []);
+
+    if (compact) {
+        const count = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+        const metrics = stats && stats.total_restaurants > 0 && stats.total_orders > 0 && stats.total_gmv_cents > 0
+            ? [
+                [numberFormatter.format(stats.total_restaurants), "restaurantes"],
+                [count.format(stats.total_orders), "pedidos"],
+                ["R$ " + count.format(stats.total_gmv_cents / 100), "em vendas"],
+            ]
+            : [["R$ 0", "mensalidade"], ["Ilimitados", "pedidos"], ["0%", "comissão"]];
+        return (
+            <dl className="mx-auto grid max-w-5xl grid-cols-3 divide-x divide-[var(--panel-border)] py-6 text-center md:py-8">
+                {metrics.map(([value, label]) => (
+                    <div key={label} className="flex flex-col-reverse gap-1">
+                        <dt className="text-xs text-[color:var(--panel-muted)] sm:text-sm">{label}</dt>
+                        <dd className="text-[clamp(1rem,4.6vw,2rem)] leading-tight font-bold tracking-tight">{value}</dd>
+                    </div>
+                ))}
+            </dl>
+        );
+    }
 
     if (restaurants.length === 0) return null;
 

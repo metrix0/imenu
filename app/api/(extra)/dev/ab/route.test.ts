@@ -32,3 +32,17 @@ test("archive remains restricted to authorized users", async () => {
     expect(await response.json()).toEqual({ error: "Acesso negado." });
     expect(runPostHogQuery).not.toHaveBeenCalled();
 });
+
+test("the revamp dashboard uses only the new cohort and selected environment", async () => {
+    jest.mocked(authorize).mockResolvedValue(null);
+    jest.mocked(runPostHogQuery).mockResolvedValue([["B", 25, 4, 10, 2]]);
+    const response = await GET(new Request("https://preview.imenuapp.com.br/api/dev/ab?experiment=revamp", {
+        headers: { host: "preview.imenuapp.com.br" },
+    }));
+    expect(runPostHogQuery).toHaveBeenCalledWith(expect.stringContaining("properties.experiment_id = 'landing-revamp-v1'"));
+    expect(runPostHogQuery).toHaveBeenCalledWith(expect.stringContaining("properties.environment = 'preview'"));
+    expect(await response.json()).toMatchObject({ enabled: true, rows: [
+        { variant: "A", visitors: 0 },
+        { variant: "B", visitors: 25, registrations: 4, matureVisitors: 10, matureRegistrations: 2 },
+    ] });
+});

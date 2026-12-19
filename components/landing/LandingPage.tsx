@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ArrowRight, Check, ChevronDown, Clock, Crown, ExternalLink, FileText, Image as ImageIcon, Info, Link2, ScanLine, ShoppingBag, Sparkles, WandSparkles, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Clock, Crown, ExternalLink, Info, WandSparkles, X } from "lucide-react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Card from "@/components/ui/Card";
 import DataTable from "@/components/ui/DataTable";
@@ -21,6 +21,8 @@ import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
 import Modal from "@/components/ui/Modal";
 import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
 import SignupConfirmationHandler from "@/components/auth/SignupConfirmationHandler";
+import { LANDING_AI_FEATURES, LandingAiIllustration } from "./LandingAiFeatures";
+import useLandingPanel from "./useLandingPanel";
 import "@/app/reveal.css";
 
 const LOGOS = [
@@ -128,62 +130,6 @@ const RESOURCE_SECTIONS: readonly { title: string; imenu?: string; competitor?: 
     },
 ];
 
-const LANDING_AI_FEATURES = [
-    { id: "scan", title: "Scan de Cardápio com IA", description: "Transforme fotos, PDFs e links no seu cardápio digital em segundos.", icon: ScanLine },
-    ...IA_PLUS_BENEFITS.filter(benefit => benefit.id === "assistant" || benefit.id === "sales" || benefit.id === "whatsapp_ai").map(benefit => ({
-        ...benefit,
-        description: benefit.id === "assistant"
-            ? "Crie fotos, melhore descrições e organize qualquer configuração com IA."
-            : benefit.id === "sales"
-                ? "Analise suas vendas e receba recomendações com aplicação automática."
-                : "Responda dúvidas e finalize pedidos automaticamente pelo WhatsApp com IA.",
-    })),
-] as const;
-
-function LandingAiIllustration({ feature }: { feature: string }) {
-    const tile = "flex size-9 items-center justify-center rounded-lg border border-white/90 bg-white text-brand shadow-sm";
-    const panel = "rounded-xl border border-[#eadfd9] bg-white p-3 shadow-[0_8px_22px_-12px_rgba(100,45,20,0.28)]";
-    return (
-        <div aria-hidden="true" className="relative flex h-44 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#fff0e7] via-[#fff8f4] to-[#ffe1cf] px-3">
-            {feature === "scan" ? (
-                <div className="flex w-full max-w-64 items-center justify-center gap-3">
-                    <div className="grid shrink-0 grid-cols-1 gap-1.5">
-                        <span className={tile}><PanelIcon icon={ImageIcon} iconSize={18} /></span>
-                        <span className={tile}><PanelIcon icon={FileText} iconSize={18} /></span>
-                        <span className={tile}><PanelIcon icon={Link2} iconSize={18} /></span>
-                    </div>
-                    <PanelIcon icon={ArrowRight} iconSize={21} className="shrink-0 text-brand" />
-                    <div className={panel + " w-36 min-w-0"}>
-                        <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[color:var(--panel-text)]"><PanelIcon icon={Check} iconSize={13} className="text-green" /> Cardápio</div>
-                        {[0, 1, 2].map(i => <div key={i} className="mb-1.5 flex items-center gap-1.5 last:mb-0"><span className="size-5 shrink-0 rounded bg-[#ffe2d2]" /><span className="h-1.5 flex-1 rounded-full bg-[var(--panel-border)]" /><span className="h-1.5 w-4 rounded-full bg-brand/40" /></div>)}
-                    </div>
-                </div>
-            ) : feature === "assistant" ? (
-                <div className="w-full max-w-60 space-y-2">
-                    <div className="ml-5 rounded-xl rounded-br-sm bg-brand px-3 py-2 text-xs leading-4 font-medium text-white">Melhore a descrição da pizza</div>
-                    <div className={panel + " mr-4 flex items-center gap-2"}>
-                        <Image src="/images/menu-examples/pizza-de-exemplo.webp" alt="" width={48} height={48} className="size-12 shrink-0 rounded-lg object-cover" />
-                        <div className="min-w-0"><div className="mb-1 flex items-center gap-1 text-xs font-bold text-brand"><PanelIcon icon={Sparkles} iconSize={13} /> Sugestão IA</div><p className="text-[11px] leading-4 text-[color:var(--panel-text)]">Massa crocante e queijo derretido...</p></div>
-                    </div>
-                </div>
-            ) : feature === "sales" ? (
-                <div className={panel + " w-full max-w-52"}>
-                    <div className="mb-2 flex items-center gap-2 text-xs font-bold text-[color:var(--panel-text)]"><span className="text-brand"><PanelIcon icon={Sparkles} iconSize={15} /></span> Oportunidades de venda</div>
-                    <div className="space-y-2">
-                        {["Melhorar fotos", "Criar combos", "Revisar preços"].map((label, i) => <div key={label} className="flex items-center gap-2 rounded-md bg-[#fff6f0] px-2 py-1.5"><span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-bold text-brand">{i + 1}</span><span className="text-xs font-medium text-[color:var(--panel-text)]">{label}</span></div>)}
-                    </div>
-                </div>
-            ) : (
-                <div className="w-full max-w-60 space-y-2">
-                    <div className="mr-5 rounded-xl rounded-bl-sm bg-white px-3 py-2 text-xs text-[color:var(--panel-text)] shadow-sm">Quero uma pizza de calabresa!</div>
-                    <div className="ml-6 rounded-xl rounded-br-sm bg-[#dcfce7] px-3 py-2 text-xs leading-4 text-[#166534]">Claro! Qual tamanho você prefere?</div>
-                    <div className={panel + " mx-auto flex w-fit items-center gap-2 !px-3 !py-2 text-xs font-semibold text-[color:var(--panel-text)]"}><PanelIcon icon={ShoppingBag} iconSize={16} className="text-green" /> Pedido pelo WhatsApp <PanelIcon icon={Check} iconSize={13} className="text-green" /></div>
-                </div>
-            )}
-        </div>
-    );
-}
-
 const FREE_PLAN_HIGHLIGHTS = [
     "Cardápio digital completo",
     "Pedidos ilimitados, sem taxas",
@@ -212,11 +158,6 @@ const LANDING_HERO_PRIMARY_BUTTON =
     "!min-h-12 !rounded-lg !border !border-[#d93d00] !bg-[#d93d00] !px-3 lg:!px-6 !py-[13px] !text-base !leading-5 !font-medium !whitespace-nowrap !text-white !shadow-none hover:!border-[#c43700] hover:!bg-[#c43700] focus:!ring-[#d93d00]";
 const LANDING_HERO_SECONDARY_BUTTON =
     "!min-h-12 !rounded-lg !border !border-[#e2e5e9] !bg-white !px-3 lg:!px-6 !py-[13px] !text-base !leading-5 !font-medium !whitespace-nowrap !text-[#1d1d1d] !shadow-none hover:!bg-[#f1f3f5] focus:!ring-[#d93d00]";
-const PANEL_LOGIN_CLICK_COUNT_KEY = "imenu:landing-panel-login-clicks";
-const PANEL_AUTO_REDIRECT_KEY = "imenu:landing-panel-auto-redirect";
-const PANEL_PROMPT_DISMISSED_KEY = "imenu:landing-panel-prompt-dismissed";
-const PANEL_PROMPT_CLICK_THRESHOLD = 2;
-
 function ResourceAvailabilityLabel({ kind, label }: { kind: "free" | "limited" | "taxed"; label?: string }) {
     const free = kind === "free";
 
@@ -284,69 +225,8 @@ export default function LandingPage() {
     const [selected, setSelected] = useState(1);
     const [autoRotate, setAutoRotate] = useState(true);
     const [loading, setLoading] = useState(true);
-    const [showPanelShortcutPrompt, setShowPanelShortcutPrompt] = useState(false);
+    const { showPanelShortcutPrompt, handlePanelLogin, handleEnablePanelShortcut, handleDismissPanelShortcut } = useLandingPanel();
     const [testOpen, setTestOpen] = useState(false);
-
-    useEffect(() => {
-        try {
-            if (new URLSearchParams(window.location.search).get("testar-robo") === "1") return;
-            if (window.localStorage.getItem(PANEL_AUTO_REDIRECT_KEY) === "true") {
-                router.replace("/painel");
-                return;
-            }
-
-            const clickCount = Number.parseInt(
-                window.localStorage.getItem(PANEL_LOGIN_CLICK_COUNT_KEY) || "0",
-                10
-            );
-            const dismissed =
-                window.localStorage.getItem(PANEL_PROMPT_DISMISSED_KEY) === "true";
-
-            if (clickCount >= PANEL_PROMPT_CLICK_THRESHOLD && !dismissed) {
-                setShowPanelShortcutPrompt(true);
-            }
-        } catch {
-            // Browser storage can be unavailable; normal landing behavior still works.
-        }
-    }, [router]);
-
-    const handlePanelLogin = () => {
-        try {
-            const currentCount = Number.parseInt(
-                window.localStorage.getItem(PANEL_LOGIN_CLICK_COUNT_KEY) || "0",
-                10
-            );
-            window.localStorage.setItem(
-                PANEL_LOGIN_CLICK_COUNT_KEY,
-                String(Number.isFinite(currentCount) ? currentCount + 1 : 1)
-            );
-        } catch {
-            // Browser storage can be unavailable; navigation should still work.
-        }
-
-        router.push("/painel");
-    };
-
-    const handleEnablePanelShortcut = () => {
-        try {
-            window.localStorage.setItem(PANEL_AUTO_REDIRECT_KEY, "true");
-        } catch {
-            // Browser storage can be unavailable; continue to the panel anyway.
-        }
-
-        setShowPanelShortcutPrompt(false);
-        router.push("/painel");
-    };
-
-    const handleDismissPanelShortcut = () => {
-        try {
-            window.localStorage.setItem(PANEL_PROMPT_DISMISSED_KEY, "true");
-        } catch {
-            // Browser storage can be unavailable; closing the prompt still works.
-        }
-
-        setShowPanelShortcutPrompt(false);
-    };
 
     useEffect(() => {
         const timer = window.setTimeout(() => setLoading(false), 1000);
@@ -368,10 +248,6 @@ export default function LandingPage() {
             window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
         }
     }
-
-    useEffect(() => {
-        document.title = "iMenu - Cardápio Digital";
-    }, []);
 
     useEffect(() => {
         const elements = document.querySelectorAll(".reveal");

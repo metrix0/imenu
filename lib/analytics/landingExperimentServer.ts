@@ -1,6 +1,15 @@
-import { LANDING_EXPERIMENT, landingExperimentProperties, type LandingAssignment, type LandingEnvironment } from "./landingExperiment";
+import { LANDING_REVAMP, landingAssignment, isLandingExperimentExcluded, readLandingAssignment, LANDING_EXPERIMENT, landingExperimentProperties, type LandingAssignment, type LandingEnvironment } from "./landingExperiment";
 
-export async function recordLandingRegistration(assignment: LandingAssignment, environment: Exclude<LandingEnvironment, "local">) {
+export function revampEnabled(environment: LandingEnvironment) {
+    return environment !== "production" || process.env.LANDING_REVAMP_AB_ENABLED === "true";
+}
+
+export function resolveLandingAssignment(environment: LandingEnvironment | null, cookies: string, createId: () => string) {
+    if (!environment || !revampEnabled(environment) || isLandingExperimentExcluded(cookies)) return null;
+    return readLandingAssignment(cookies, LANDING_REVAMP.cookie) ?? landingAssignment(createId());
+}
+
+export async function recordLandingRegistration(assignment: LandingAssignment & { experimentId: string }, environment: Exclude<LandingEnvironment, "local">) {
     const host = process.env.NEXT_PUBLIC_POSTHOG_HOST?.trim().replace(/\/+$/, "");
     const key = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
     if (!host || !key) return;
