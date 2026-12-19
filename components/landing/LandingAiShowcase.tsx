@@ -92,7 +92,6 @@ export default function LandingAiShowcase() {
     const [visible, setVisible] = useState(false);
     const [paused, setPaused] = useState(false);
     const feature = LANDING_AI_FEATURES[active];
-    const [, headline, description] = stories[feature.id];
 
     useEffect(() => {
         const node = ref.current;
@@ -120,10 +119,13 @@ export default function LandingAiShowcase() {
             ))}
         </div>
         <div id="ia-example" className={styles.example}>
-            <div key={feature.id} className={styles.story}>
-                <h3>{headline}</h3>
-                <p>{description}</p>
-            </div>
+            {LANDING_AI_FEATURES.map(({ id }, index) => {
+                const [, headline, description] = stories[id];
+                return <div key={id} className={styles.story} hidden={index !== active}>
+                    <h3>{headline}</h3>
+                    <p>{description}</p>
+                </div>;
+            })}
             <div className={styles.scene} aria-hidden="true" key={"scene-" + active}>
                 <Scene id={feature.id} />
             </div>

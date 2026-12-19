@@ -1,0 +1,228 @@
+"use client";
+
+import { Check, Clock, Crown, ExternalLink, Info, X } from "lucide-react";
+import { PanelIcon } from "@/components/ui/PanelIcon";
+import Badge from "@/components/ui/Badge";
+import DataTable from "@/components/ui/DataTable";
+import Tooltip from "@/components/ui/Tooltip";
+
+type ResourceRow = readonly [string, string, string];
+const RESOURCE_SECTIONS: readonly { title: string; imenu?: string; competitor?: string; rows: readonly ResourceRow[] }[] = [
+    {
+        title: "Cardápio Digital Ilimitado",
+        imenu: "check",
+        competitor: "limited",
+        rows: [
+            ["Pedidos ilimitados", "checkOnly", "limited"],
+            ["Zero Taxas", "zeroFees", "taxed"],
+            ["Scanear cardápio com IA", "Grátis", "limited"],
+            ["Fotos em Alta qualidade", "check", "limited"],
+            ["Vídeos e múltiplas fotos por item no cardápio", "iMenu Plus", "limited"],
+            ["Horários de exibição por item do cardápio", "check", "limited"],
+            ["Cardápio com Tema Escuro", "iMenu Plus", "limited"],
+            ["Cores do cardápio", "iMenu Plus", "-"],
+            ["Aplicativo para celular", "check", "limited"],
+            ["Impressão dos pedidos", "check", "limited"],
+            ["Seu domínio customizado", "check", "limited"],
+            ["SEO (automático, mais vendas)", "check", "limited"],
+            ["Identidade visual personalizada", "check", "limited"],
+            ["Sem marca d'água", "check", "limited"],
+            ["Painel para Garçom e Motoboy", "check", "limited"],
+            ["Download Cardápio em PDF", "iMenu Plus", "limited"],
+        ],
+    },
+    {
+        title: "Pedidos e Delivery",
+        rows: [
+            ["Robô WhatsApp", "check", "limited"],
+            ["Robô WhatsApp mais inteligênte com IA", "iMenu Plus", "limited"],
+            ["Alta conversão", "check", "limited"],
+            ["Cliente acompanha pedido", "tracking", "limited"],
+            ["Agendamento de pedido", "check", "limited"],
+            ['Modo "Só trabalho com Encomendas"', "check", "limited"],
+            ["Recomendação de Produtos no carrinho (Manual)", "check", "limited"],
+            ["Notificações de pedidos", "notification", "limited"],
+            ["Atualizar cliente sobre status do pedido via WhatsApp Automaticamente", "plusLink", "limited"],
+            ["Recomendação de Produtos no carrinho (Automática)", "iMenu Plus", "limited"],
+        ],
+    },
+    {
+        title: "Operação e CRM",
+        rows: [
+            ["CRM", "check", "limited"],
+            ["Inbox Omnichannel: Central de Conversas com IA", "iMenu Plus", "limited"],
+            ["Rastreio de hábitos de consumo com IA", "iMenu Plus", "limited"],
+            ["Gestor de pedidos (balcão)", "check", "limited"],
+            ["Suporte humanizado", "support", "limited"],
+            ["Painel Financeiro", "check", "limited"],
+            ["Notas Fiscais Ilimitadas", "iMenu Plus", "limited"],
+            ["Fechamento de Caixa (entradas e retiradas)", "check", "limited"],
+            ["QR Code na mesa", "Grátis", "limited"],
+            ["Painel do Garçom", "Grátis", "limited"],
+            ["Bugs Corrigidos em 1 dia útil", "check", "limited"],
+            ["Modo Vitrine (cardápio sem pedidos)", "check", "limited"],
+            ["Dividir Pizza em vários sabores", "check", "limited"],
+            ["Solicitação de integrações e funcionalidades", "iMenu Plus", "limited"],
+            ["API Aberta", "development", "-"],
+        ],
+    },
+    {
+        title: "Marketing e Analytics",
+        rows: [
+            ["Promoções Avançadas", "check", "limited"],
+            ["Cupons de desconto", "check", "limited"],
+            ["Fidelidade", "check", "limited"],
+            ["Google Analytics Integrado", "check", "limited"],
+            ["Pixel Meta (Facebook/Instagram) Integrado", "check", "limited"],
+            ["Relatórios e Analytics", "analyticsDetails", "limited"],
+            ["Link para WhatsApp e redes", "check", "limited"],
+            ["Mensagens de Marketing Automáticas", "iMenu Plus", "limited"],
+            ["Planilha de pedidos", "iMenu Plus", "-"],
+        ],
+    },
+    {
+        title: "Inteligência Artificial",
+        rows: [
+            ["Assistente IA: para Melhorar o Cardápio", "assistantLimited", "limited"],
+            ["Análise avançada com IA", "iMenu Plus", "limited"],
+            ["Geração de imagens com IA", "assistantLimited", "limited"],
+        ],
+    },
+];
+
+function ResourceAvailabilityLabel({ kind, label }: { kind: "free" | "limited" | "taxed"; label?: string }) {
+    const free = kind === "free";
+
+    return (
+        <Badge variant={free ? "success" : "danger"} icon={free ? Check : X} className="max-w-full whitespace-normal text-center">
+            {label ?? (free ? "Grátis" : kind === "taxed" ? "Pago ou taxado" : "Pago ou limitado")}
+        </Badge>
+    );
+}
+
+function ResourceImenuValue({ value }: { value?: string }) {
+    if (!value) return null;
+
+    if (value === "check" || value === "checkOnly" || value === "Grátis") {
+        return <ResourceAvailabilityLabel kind="free" />;
+    }
+    if (value === "zeroFees") {
+        return (
+            <Tooltip text="Sem taxa por transação. O Pix Online tem taxa de 0,99% por pedido." showOnClick>
+                <button type="button" aria-label="Detalhes da taxa do Pix Online" className="cursor-help">
+                    <Badge variant="success" icon={Check}>
+                        Grátis
+                        <PanelIcon icon={Info} iconSize={13} className="shrink-0" aria-hidden="true" />
+                    </Badge>
+                </button>
+            </Tooltip>
+        );
+    }
+    if (value === "tracking") return <ResourceAvailabilityLabel kind="free" label="Grátis (Página e WhatsApp)" />;
+    if (value === "notification") return <ResourceAvailabilityLabel kind="free" label="No seu e do cliente (WhatsApp/Painel)" />;
+    if (value === "support") return <ResourceAvailabilityLabel kind="free" label="Todos os dias" />;
+    if (value === "analyticsDetails") return <ResourceAvailabilityLabel kind="free" label="Cliques, visualizações do cardápio, valor médio do carrinho e origem dos acessos" />;
+    if (value === "assistantLimited") return <ResourceAvailabilityLabel kind="free" label="Grátis, com limites" />;
+    if (value === "plusLink" || value === "iMenu Plus") {
+        return (
+            <a href="#planos" className="inline-flex rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" aria-label="Conhecer o iMenu Plus">
+                <Badge variant="brand" icon={Crown}>
+                    iMenu Plus
+                    <PanelIcon icon={ExternalLink} iconSize={12} aria-hidden="true" />
+                </Badge>
+            </a>
+        );
+    }
+    if (value === "development") {
+        return (
+            <Tooltip text="Funcionalidade em desenvolvimento." color="bg-orange" showOnClick>
+                <span role="img" aria-label="Em desenvolvimento" className="inline-flex cursor-help items-center justify-center">
+                    <PanelIcon icon={Clock} className="text-orange" aria-hidden="true" />
+                </span>
+            </Tooltip>
+        );
+    }
+    return value;
+}
+
+function ResourceCompetitorValue({ value }: { value?: string }) {
+    if (value === "limited") return <ResourceAvailabilityLabel kind="limited" />;
+    if (value === "taxed") return <ResourceAvailabilityLabel kind="taxed" />;
+    return value ?? null;
+}
+
+export function LandingResourceComparisonList() {
+    return (
+        <div className="space-y-5 border-t border-[var(--panel-border)] px-4 py-5">
+            {RESOURCE_SECTIONS.map((section) => (
+                <section key={section.title}>
+                    <h4 className="text-sm font-semibold text-[color:var(--panel-text)]">{section.title}</h4>
+                    {(section.imenu || section.competitor) && (
+                        <div className="mt-2 grid grid-cols-2 gap-3 rounded-lg bg-[var(--panel-background)] p-3">
+                            <div className="min-w-0">
+                                <p className="mb-1 text-xs text-[color:var(--panel-muted)]">iMenu</p>
+                                <ResourceImenuValue value={section.imenu} />
+                            </div>
+                            <div className="min-w-0">
+                                <p className="mb-1 text-xs text-[color:var(--panel-muted)]">Concorrentes</p>
+                                <ResourceCompetitorValue value={section.competitor} />
+                            </div>
+                        </div>
+                    )}
+                    <ul className="mt-2 divide-y divide-[var(--panel-border)]">
+                        {section.rows.map(([feature, imenu, competitor]) => (
+                            <li key={feature} className="py-3">
+                                <p className="text-sm font-medium leading-5 text-[color:var(--panel-text)]">{feature}</p>
+                                <div className="mt-2 grid grid-cols-2 gap-3">
+                                    <div className="min-w-0">
+                                        <p className="mb-1 text-xs text-[color:var(--panel-muted)]">iMenu</p>
+                                        <ResourceImenuValue value={imenu} />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="mb-1 text-xs text-[color:var(--panel-muted)]">Concorrentes</p>
+                                        <ResourceCompetitorValue value={competitor} />
+                                    </div>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            ))}
+        </div>
+    );
+}
+
+export function LandingResourceComparisonTable() {
+    return (
+        <DataTable
+            rows={RESOURCE_SECTIONS.flatMap((section) => [
+                { key: section.title, title: section.title, imenu: section.imenu, competitor: section.competitor, section: true },
+                ...section.rows.map(([title, imenu, competitor]) => ({ key: section.title + ":" + title, title, imenu, competitor, section: false })),
+            ])}
+            rowKey={(row) => row.key}
+            rowVariant={(row) => row.section ? "section" : "default"}
+            columns={[
+                {
+                    key: "feature",
+                    label: "Recursos",
+                    rowHeader: true,
+                    className: "w-[30%]",
+                    render: (row) => <span data-resource-section={row.section || undefined} className={row.section ? "font-semibold" : "block pl-4 font-normal"}>{row.title}</span>,
+                },
+                {
+                    key: "imenu",
+                    label: "iMenu",
+                    header: <img src="/logos/CombinationMarkLogo_Black.png" alt="iMenu" className="w-18 opacity-70 min-[1400px]:w-20 2xl:w-24" />,
+                    className: "w-[33%] text-center",
+                    render: (row) => <ResourceImenuValue value={row.imenu} />,
+                },
+                {
+                    key: "competitor",
+                    label: "Concorrentes",
+                    className: "w-[37%] text-center",
+                    render: (row) => <ResourceCompetitorValue value={row.competitor} />,
+                },
+            ]}
+        />
+    );
+}

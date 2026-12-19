@@ -14,6 +14,7 @@ import { PageLoader } from "@/components/ui/Loader";
 import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
 import PanelShortcutPrompt from "@/components/ui/PanelShortcutPrompt";
 import LandingPlans from "./LandingPlans";
+import { LandingResourceComparisonTable } from "./LandingResourceComparison";
 import styles from "./LandingRevamp.module.css";
 import BestSellers from "./BestSellers";
 import LandingAiShowcase from "./LandingAiShowcase";
@@ -304,6 +305,12 @@ export default function LandingRevamp({ exampleMenu }: { exampleMenu: string }) 
                     titleClassName="text-base font-semibold" chevronSize="md" className="border-b border-[var(--panel-border)] py-3">
                     <p className={muted + " pb-2 leading-relaxed"}>{answer}</p>
                 </CollapsibleSection>)}
+                <CollapsibleSection title="Como o iMenu se compara a outros cardápios digitais?" compactHeader
+                    titleClassName="text-base font-semibold" chevronSize="md" className="border-b border-[var(--panel-border)] py-3">
+                    <div className="landing-resource-table min-w-0 py-2">
+                        <LandingResourceComparisonTable />
+                    </div>
+                </CollapsibleSection>
             </section>
             <section data-enter="" className={container}>
                 <div className={styles.closing}>
