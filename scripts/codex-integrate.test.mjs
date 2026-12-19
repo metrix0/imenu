@@ -14,6 +14,11 @@ function git(cwd, ...args) {
     return result.stdout.trim();
 }
 
+function integrate(cwd, ...args) {
+    const result = spawnSync(process.execPath, [helper, ...args], { cwd, encoding: 'utf8' });
+    return { status: result.status, output: result.stdout + result.stderr };
+}
+
 function fixture(t) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-preview-test-'));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -27,7 +32,7 @@ function fixture(t) {
     git(repo, 'remote', 'add', 'origin', remote);
     fs.mkdirSync(path.join(repo, 'tests', 'e2e'), { recursive: true });
     fs.writeFileSync(path.join(repo, 'tests', 'e2e', 'menu-editor-layout.cjs'),
-        "console.log('Fixture QA ran'); if (process.env.FIXTURE_QA_FAIL) process.exit(1);\n");
+        "console.log('Fixture QA ran'); process.exit(1);\n");
 
     function commit(contents, message) {
         fs.writeFileSync(path.join(repo, 'app.txt'), contents);
@@ -50,11 +55,8 @@ function fixture(t) {
         replaceRemote(revision);
         return revision;
     }
-    function publish(env = {}) {
-        const result = spawnSync(process.execPath, [helper, 'publish'], {
-            cwd: repo, encoding: 'utf8', env: { ...process.env, ...env },
-        });
-        return { status: result.status, output: result.stdout + result.stderr };
+    function publish() {
+        return integrate(repo, 'publish');
     }
     function assertCleanAndUnlocked() {
         assert.equal(git(repo, 'status', '--porcelain'), '');
@@ -73,7 +75,7 @@ test('publishes after a squash reset, preserving the accepted tree and both hist
     const result = f.publish();
     assert.equal(result.status, 0, result.output);
     assert.match(result.output, /RECONCILED/);
-    assert.match(result.output, /Fixture QA ran/);
+    assert.doesNotMatch(result.output, /Fixture QA ran/);
     const head = git(f.repo, 'rev-parse', 'HEAD');
     assert.equal(git(f.repo, 'show', '-s', '--format=%P', head), `${f.local} ${remoteSnapshot}`);
     assert.equal(git(f.repo, 'rev-parse', 'HEAD^{tree}'), git(f.repo, 'rev-parse', f.local + '^{tree}'));
@@ -105,20 +107,30 @@ test('blocks ordinary remote advancement even when its tree is unchanged', t => 
     f.assertCleanAndUnlocked();
 });
 
-test('the mandatory QA still prevents publication and retry reuses the reconciliation', t => {
+test('publishes ordinary local changes without running the menu editor regression', t => {
     const f = fixture(t);
-    const remoteSnapshot = f.snapshot();
-    const failed = f.publish({ FIXTURE_QA_FAIL: '1' });
-    assert.equal(failed.status, 1, failed.output);
-    assert.match(failed.output, /regression failed/);
-    const reconciled = git(f.repo, 'rev-parse', 'HEAD');
-    assert.equal(git(f.repo, 'rev-parse', 'HEAD^{tree}'), git(f.repo, 'rev-parse', f.local + '^{tree}'));
-    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/preview'), remoteSnapshot);
+    const result = f.publish();
+    assert.equal(result.status, 0, result.output);
+    assert.doesNotMatch(result.output, /Fixture QA ran|RECONCILED/);
+    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/preview'), f.local);
     f.assertCleanAndUnlocked();
+});
 
-    const retry = f.publish();
-    assert.equal(retry.status, 0, retry.output);
-    assert.doesNotMatch(retry.output, /RECONCILED/);
-    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/preview'), reconciled);
+test('accepts menu-related changes locally without running the menu editor regression', t => {
+    const f = fixture(t);
+    const task = path.join(path.dirname(f.repo), 'task');
+    git(f.repo, 'worktree', 'add', '--detach', task, f.local);
+    fs.writeFileSync(path.join(task, 'package.json'), '{}\n');
+    git(task, 'add', 'package.json');
+    git(task, 'commit', '-m', 'Menu-related change');
+    const source = git(task, 'rev-parse', 'HEAD');
+    const begun = integrate(task, 'begin', source);
+    assert.equal(begun.status, 0, begun.output);
+    const integrated = git(f.repo, 'rev-parse', 'HEAD');
+    const accepted = integrate(task, 'accept', source);
+    assert.equal(accepted.status, 0, accepted.output);
+    assert.doesNotMatch(accepted.output, /Fixture QA ran/);
+    assert.equal(git(f.repo, 'rev-parse', 'HEAD'), integrated);
+    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/preview'), f.published);
     f.assertCleanAndUnlocked();
 });
