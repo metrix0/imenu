@@ -134,3 +134,94 @@ test('accepts menu-related changes locally without running the menu editor regre
     assert.equal(git(f.remote, 'rev-parse', 'refs/heads/preview'), f.published);
     f.assertCleanAndUnlocked();
 });
+
+import { cleanupAcceptedWorktrees } from './codex-cleanup.mjs';
+
+function acceptedWorktree(f, name) {
+    const task = path.join(path.dirname(f.repo), name);
+    git(f.repo, 'worktree', 'add', '--detach', task, 'preview');
+    fs.writeFileSync(path.join(task, name + '.txt'), 'candidate\n');
+    git(task, 'add', name + '.txt');
+    git(task, 'commit', '-m', name);
+    const source = git(task, 'rev-parse', 'HEAD');
+    const begun = integrate(task, 'begin', source);
+    assert.equal(begun.status, 0, begun.output);
+    const accepted = integrate(task, 'accept', source);
+    assert.equal(accepted.status, 0, accepted.output);
+    assert.match(accepted.output, /queued for delayed safe cleanup/);
+    return { task, source };
+}
+
+function cleanupFixture(f, extra = {}) {
+    return cleanupAcceptedWorktrees({
+        primary: f.repo, common: path.join(f.repo, '.git'),
+        archiveRoot: path.join(path.dirname(f.repo), 'archive'),
+        graceMs: 0, inUse: () => false, ...extra
+    });
+}
+
+test('accepted worktree is cleaned only after grace period and commit is recoverable', t => {
+    const f = fixture(t);
+    const {task, source} = acceptedWorktree(f, 'cleanup-task');
+    assert.deepEqual(cleanupFixture(f, { graceMs: 30 * 60 * 1000 }), []);
+    assert.equal(fs.existsSync(task), true);
+    const results = cleanupFixture(f);
+    assert.match(results.join(' '), /Removed clean accepted worktree/);
+    assert.equal(fs.existsSync(task), false);
+    assert.equal(git(f.repo, 'rev-parse', 'refs/codex/accepted/' + source), source);
+    f.assertCleanAndUnlocked();
+});
+
+test('cleanup preserves dirty worktrees and defers active or changed tasks', t => {
+    const f = fixture(t);
+    const {task} = acceptedWorktree(f, 'cleanup-dirty');
+    assert.deepEqual(cleanupFixture(f, { inUse: () => true }), []);
+    fs.writeFileSync(path.join(task, 'uncommitted.txt'), 'preserve me');
+    assert.deepEqual(cleanupFixture(f), []);
+    assert.equal(fs.readFileSync(path.join(task, 'uncommitted.txt'), 'utf8'), 'preserve me');
+    git(task, 'add', 'uncommitted.txt');
+    git(task, 'commit', '-m', 'new work after acceptance');
+    assert.deepEqual(cleanupFixture(f), []);
+    assert.equal(fs.existsSync(task), true);
+});
+
+test('cleanup removes an ignored dependency junction without touching its target', t => {
+    const f = fixture(t);
+    fs.appendFileSync(path.join(f.repo, '.git', 'info', 'exclude'), '\nnode_modules\n.next\n');
+    const shared = path.join(path.dirname(f.repo), 'shared-dependencies');
+    fs.mkdirSync(shared);
+    fs.writeFileSync(path.join(shared, 'sentinel.txt'), 'preserve me');
+    const {task} = acceptedWorktree(f, 'cleanup-junction');
+    fs.symlinkSync(shared, path.join(task, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
+    fs.mkdirSync(path.join(task, '.next'));
+    fs.writeFileSync(path.join(task, '.next', 'cache'), 'generated');
+    const results = cleanupFixture(f);
+    assert.match(results.join(' '), /Removed clean accepted worktree/);
+    assert.equal(fs.existsSync(task), false);
+    assert.equal(fs.readFileSync(path.join(shared, 'sentinel.txt'), 'utf8'), 'preserve me');
+});
+
+test('cleanup archives unknown ignored material instead of deleting it', t => {
+    const f = fixture(t);
+    fs.appendFileSync(path.join(f.repo, '.git', 'info', 'exclude'), '\nprivate.local\n');
+    const {task, source} = acceptedWorktree(f, 'cleanup-ignored');
+    fs.writeFileSync(path.join(task, 'private.local'), 'preserve me');
+    const results = cleanupFixture(f);
+    assert.match(results.join(' '), /Preserved ignored files/);
+    assert.equal(fs.existsSync(task), false);
+    assert.equal(fs.readFileSync(path.join(path.dirname(f.repo), 'archive', 'cleanup-ignored-' + source.slice(0, 12), 'private.local'), 'utf8'), 'preserve me');
+});
+
+test('rejected worktrees are never queued', t => {
+    const f = fixture(t);
+    const task = path.join(path.dirname(f.repo), 'rejected-task');
+    git(f.repo, 'worktree', 'add', '--detach', task, 'preview');
+    fs.writeFileSync(path.join(task, 'reject.txt'), 'candidate');
+    git(task, 'add', 'reject.txt');
+    git(task, 'commit', '-m', 'rejected');
+    const source = git(task, 'rev-parse', 'HEAD');
+    assert.equal(integrate(task, 'begin', source).status, 0);
+    assert.equal(integrate(task, 'reject', source).status, 0);
+    assert.deepEqual(cleanupFixture(f), []);
+    assert.equal(fs.existsSync(task), true);
+});
