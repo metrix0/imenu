@@ -1,6 +1,6 @@
 import { runIntegrationChecks } from "../integrationProbes";
 import { query } from "@/lib/database/sql";
-import { recordIntegrationProbe } from "../health";
+import { recordDevAlert, recordIntegrationProbe, resolveDevIncident } from "../health";
 import { checkCnefe } from "@/lib/delivery/cnefe";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
@@ -30,13 +30,14 @@ const mockQuery = query as jest.Mock;
 const mockProbe = recordIntegrationProbe as jest.Mock;
 const mockCnefe = checkCnefe as jest.Mock;
 const originalFetch = global.fetch;
-const keys = ["NEXT_PUBLIC_TOMTOM_API_KEY", "NEXT_PUBLIC_ARCGIS_API_KEY", "NTFY_TOPIC", "OPENAI_API_KEY", "OPENAI_ASSISTANT_API_KEY", "OPENAI_SUPPORT_API_KEY"] as const;
+const keys = ["NEXT_PUBLIC_TOMTOM_API_KEY", "NEXT_PUBLIC_ARCGIS_API_KEY", "NTFY_TOPIC", "OPENAI_API_KEY", "OPENAI_ASSISTANT_API_KEY", "OPENAI_SUPPORT_API_KEY", "JINA_API_KEY"] as const;
 const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
 let previousCheck: string | null = null;
 let lastDeliveryError: string | null = null;
 let posthogStatus = 200;
 let functionalRows: { feature: string; last_hour: number; last_day: number }[] = [];
 let functionalQueryFails = false;
+let jinaBalance: number | null = null;
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -44,11 +45,13 @@ beforeEach(() => {
     process.env.NEXT_PUBLIC_TOMTOM_API_KEY = "tomtom-key";
     process.env.NEXT_PUBLIC_ARCGIS_API_KEY = "arcgis-key";
     process.env.NTFY_TOPIC = "test-topic";
+    delete process.env.JINA_API_KEY;
     previousCheck = null;
     lastDeliveryError = null;
     posthogStatus = 200;
     functionalRows = [];
     functionalQueryFails = false;
+    jinaBalance = null;
 
     mockQuery.mockImplementation(async (sql: string, params?: unknown[]) => {
         if (sql.includes("FROM failures GROUP BY feature")) {
@@ -70,6 +73,8 @@ beforeEach(() => {
 
     global.fetch = jest.fn(async (url: string | URL) => {
         const address = String(url);
+        if (address === "https://billing.jina.ai/api/v1/api_keys/lookup")
+            return new Response(JSON.stringify({ data: [jinaBalance === null ? null : { wallet: { total_balance: jinaBalance } }] }), { status: 200 });
         if (address.includes("/api/projects/1/query/"))
             return new Response(
                 posthogStatus === 200 ? JSON.stringify({ results: [[1]] }) : "Forbidden",
@@ -161,6 +166,35 @@ test("checks Jina using one small public reader request", async () => {
     await runIntegrationChecks();
     expect(observed("jina")).toMatchObject({ state: "connected", status: 200 });
     expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).startsWith("https://r.jina.ai/"))).toHaveLength(1);
+    expect((global.fetch as jest.Mock).mock.calls.some(([url]) => String(url).includes("billing.jina.ai"))).toBe(false);
+});
+
+test.each([1_000_000, 999_999, 0])("notifies at or below the Jina 90%% usage threshold (%i tokens remaining)", async balance => {
+    process.env.JINA_API_KEY = "test-reader-key";
+    jinaBalance = balance;
+    await runIntegrationChecks();
+    const lookup = (global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url) === "https://billing.jina.ai/api/v1/api_keys/lookup");
+    expect(lookup).toHaveLength(1);
+    expect(lookup[0][1]).toMatchObject({ method: "POST", body: JSON.stringify({ api_keys: ["test-reader-key"] }), redirect: "error" });
+    expect(recordDevAlert).toHaveBeenCalledWith(expect.objectContaining({
+        source: "jina", trigger: "notification", incidentKey: "integration:jina:token-balance",
+        message: expect.stringContaining(balance.toLocaleString("pt-BR")),
+    }));
+});
+
+test("resolves a Jina balance alert when tokens have been replenished", async () => {
+    process.env.JINA_API_KEY = "test-reader-key";
+    jinaBalance = 1_000_001;
+    await runIntegrationChecks();
+    expect(resolveDevIncident).toHaveBeenCalledWith("integration:jina:token-balance");
+    expect(recordDevAlert).not.toHaveBeenCalledWith(expect.objectContaining({ source: "jina", operation: "Saldo de tokens Jina" }));
+});
+
+test("does not report a low Jina balance when the key could not be looked up", async () => {
+    process.env.JINA_API_KEY = "test-reader-key";
+    await runIntegrationChecks();
+    expect(recordDevAlert).not.toHaveBeenCalledWith(expect.objectContaining({ source: "jina", operation: "Saldo de tokens Jina" }));
+    expect(resolveDevIncident).not.toHaveBeenCalledWith("integration:jina:token-balance");
 });
 
 

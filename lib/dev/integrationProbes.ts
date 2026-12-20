@@ -489,9 +489,54 @@ async function publicServices(): Promise<ProbeResult[]> {
         brasilapi(),
         viacep(),
         remote("jina", "Leitura pública", "https://r.jina.ai/https://example.com/", { Accept: "text/plain" }),
+        checkJinaTokenBalance(),
     ]);
     return [nominatim, brasilapiResult, viacepResult, jinaResult,
         missing("google", "Geocodificação", "Consulta de chave não executada para evitar cobrança.")];
+}
+
+const JINA_LOW_BALANCE_TOKENS = 1_000_000; // 10% of Jina's initial 10M-token allowance.
+const JINA_BALANCE_INCIDENT = "integration:jina:token-balance";
+
+async function checkJinaTokenBalance(): Promise<void> {
+    const key = configured("JINA_API_KEY");
+    if (!key) return;
+
+    try {
+        // Use the billing endpoint used by Jina's own dashboard. The key is
+        // submitted in the request body, never in the URL or diagnostic logs.
+        const response = await fetch("https://billing.jina.ai/api/v1/api_keys/lookup", {
+            method: "POST",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({ api_keys: [key] }),
+            cache: "no-store",
+            redirect: "error",
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+        if (!response.ok) {
+            await response.body?.cancel();
+            throw new Error("Saldo indisponível.");
+        }
+        const payload = await response.json() as { data?: ({ wallet?: { total_balance?: number } } | null)[] };
+        const balance = payload.data?.[0]?.wallet?.total_balance;
+        if (typeof balance !== "number" || !Number.isFinite(balance)) throw new Error("Saldo inválido.");
+
+        if (balance > JINA_LOW_BALANCE_TOKENS) {
+            await resolveDevIncident(JINA_BALANCE_INCIDENT);
+            return;
+        }
+        await recordDevAlert({
+            source: "jina",
+            title: "Jina Reader: saldo de tokens baixo",
+            message: `Restam ${Math.max(0, balance).toLocaleString("pt-BR")} tokens. Limite de alerta: 1.000.000 de tokens (10% da franquia inicial).`,
+            operation: "Saldo de tokens Jina",
+            severity: "warning",
+            trigger: "notification",
+            incidentKey: JINA_BALANCE_INCIDENT,
+        });
+    } catch {
+        console.warn("[JINA_TOKEN_BALANCE] Não foi possível verificar o saldo.");
+    }
 }
 
 export async function runIntegrationChecks(): Promise<ProbeResult[]> {
