@@ -121,7 +121,7 @@ function ToastCard({ message, type = "info", action, dismiss, visible, onDismiss
         finally { onDismiss(); }
     };
     const actionStyle = "shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-1.5 text-xs panel-type-xs font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-2.5";
-    const messageStyle = "min-w-0 flex-auto line-clamp-2 break-words";
+    const messageStyle = "min-w-0 flex-auto line-clamp-2 break-words font-normal";
     return (
         <div data-ui="toast" data-type={type} role="status" aria-live="polite" aria-hidden={!visible}
             className={`${fixed ? "fixed left-1/2 top-4 z-[5000] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 sm:left-4 sm:w-auto" : "w-full max-w-full sm:w-fit"} rounded-lg panel-radius-card text-center text-sm panel-type-sm font-medium text-white shadow-xl transition-all duration-300 ${colors[type]} ${visible ? "pointer-events-auto translate-y-0 opacity-100 sm:translate-x-0" : "pointer-events-none -translate-y-3 opacity-0 sm:-translate-x-full sm:translate-y-0"}`}>
