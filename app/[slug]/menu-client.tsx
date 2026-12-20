@@ -260,16 +260,15 @@ export default function MenuClientPage({
     }, [restaurant.manual_open_until]);
     const [searchText, setSearchText] = useState("");
     const desktopSearchInput = useRef<HTMLInputElement>(null);
+    const mobileSearchInput = useRef<HTMLInputElement>(null);
+    const mobileSearchHeader = useRef<HTMLDivElement>(null);
     const [searchOpen, setSearchOpen] = useState(false);
     const [showMobileSearch, setShowMobileSearch] = useState(false);
+    const [mobileSearchFocused, setMobileSearchFocused] = useState(false);
     const [activeTab, setActiveTab] = useState(categories[0]?.name ?? "");
-    useEffect(() => {
-        if (!categories.some(category => category.name === activeTab)) {
-            setActiveTab(categories[0]?.name ?? "");
-        }
-    }, [categories, activeTab]);
     const [manualScrollLock, setManualScrollLock] = useState(false);
     const query = searchText.trim();
+    const mobileSearchVisible = showMobileSearch || mobileSearchFocused || Boolean(query);
     const [couponUsed, setCouponUsed] = useState("");
     const menuCards = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -594,9 +593,27 @@ export default function MenuClientPage({
         category, items: itemsByCategory[category.id] ?? [],
     }))), [categories, itemsByCategory]);
     const matchingGroups = useMemo(() => searchMenu(query), [searchMenu, query]);
+    useEffect(() => {
+        if (!matchingGroups.some(({ category }) => category.name === activeTab)) {
+            setActiveTab(matchingGroups[0]?.category.name ?? "");
+        }
+    }, [matchingGroups, activeTab]);
     const filteredItemsByCat = useMemo(() => Object.fromEntries(
         matchingGroups.map(({ category, items }) => [category.id, items]),
     ), [matchingGroups]);
+    useEffect(() => {
+        if (document.activeElement !== mobileSearchInput.current) return;
+        const menu = menuCards.current;
+        const header = mobileSearchHeader.current;
+        if (!menu || !header) return;
+
+        setActiveTab(matchingGroups[0]?.category.name ?? "");
+        const top = Math.max(0, window.scrollY + menu.getBoundingClientRect().top - header.offsetHeight - 16);
+        window.scrollTo({
+            top,
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        });
+    }, [searchText, matchingGroups]);
     const taxText = () => {
         if (!deliveryTax) return null;
 
@@ -853,7 +870,7 @@ export default function MenuClientPage({
             }
         );
 
-        categories.forEach((cat) => {
+        matchingGroups.forEach(({ category: cat }) => {
             const el = document.getElementById(`cat-${cat.id}`);
             if (el) {
                 el.setAttribute("data-cat", cat.id.toString());
@@ -862,7 +879,7 @@ export default function MenuClientPage({
         });
 
         return () => observer.disconnect();
-    }, [categories, manualScrollLock]);
+    }, [categories, matchingGroups, manualScrollLock]);
 
     const canScheduleToday = (() => {
         if (!nextOpening || closedForToday || manuallyOpen) return false;
@@ -1130,7 +1147,7 @@ export default function MenuClientPage({
                 className={`
         top-7 right-5 fixed flex gap-4 md:hidden
         transition-all duration-300 ease-out
-        ${showMobileSearch
+        ${mobileSearchVisible
                     ? "opacity-0 translate-y-2 pointer-events-none"
                     : "opacity-100 translate-y-0"}
     `}
@@ -1153,39 +1170,50 @@ export default function MenuClientPage({
 
 
             <div
+                ref={mobileSearchHeader}
+                inert={!mobileSearchVisible}
                 className={`
         md:hidden fixed w-full top-0 bg-[var(--im-menu-surface,#fff)] z-[40] border-b border-[var(--im-menu-border,#f3f4f6)]
         transition-all duration-300 ease-out
-        ${showMobileSearch
+        ${mobileSearchVisible
                     ? "opacity-100 translate-y-0"
                     : "opacity-0 -translate-y-2 pointer-events-none"}
     `}
             >
                 <div className="px-4 py-2 shadow-sm flex items-center gap-3">
-                    <button
-                        onClick={() => setSearchOpen(true)}
-                        className="flex-1 focus:outline-none"
-                        onFocus={(e) => e.preventDefault()}
-                    >
+                    <div className="flex-1 min-w-0">
                         <Input
+                            ref={mobileSearchInput}
                             icon={<FontAwesomeIcon icon={icons.faMagnifyingGlass} />}
                             placeholder="Buscar no cardápio..."
-                            readOnly
+                            aria-label="Buscar no cardápio"
+                            inputMode="search"
+                            enterKeyHint="search"
+                            value={searchText}
                             className="focus:outline-none focus:border-[var(--im-menu-border,#d1d5db)]"
-                            onFocus={(e) => e.preventDefault()}
+                            onFocus={() => setMobileSearchFocused(true)}
+                            onBlur={() => setMobileSearchFocused(false)}
+                            onChange={(event) => setSearchText(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+                            }}
+                            onClear={() => {
+                                setSearchText("");
+                                mobileSearchInput.current?.focus({ preventScroll: true });
+                            }}
                         />
-                    </button>
+                    </div>
                 </div>
 
-                <div className="hidden-x-scroll mt-1 px-2 overflow-x-auto">
+                {matchingGroups.length > 0 && <div className="hidden-x-scroll mt-1 px-2 overflow-x-auto">
                     <Tabs
-                        tabs={categories.map((c) => c.name)}
+                        tabs={matchingGroups.map(({ category }) => category.name)}
                         active={activeTab}
                         onChange={handleTabChange}
                         className="border-none"
                         childClassName="whitespace-nowrap"
                     />
-                </div>
+                </div>}
             </div>
 
 
@@ -1195,7 +1223,7 @@ export default function MenuClientPage({
                 </div>
             )}
 
-            <div ref={menuCards} className="mt-8 px-4 md:mx-44 space-y-12 pb-20 2xl:mx-80 2xl:mt-12 relative">
+            <div ref={menuCards} className={`mt-8 px-4 md:mx-44 space-y-12 pb-20 2xl:mx-80 2xl:mt-12 relative ${query ? "min-h-[calc(100svh-7rem)] md:min-h-0" : ""}`}>
                 <div className="absolute top-0 right-4 hidden md:flex justify-end gap-[8px]!">
                     {!readOnly && !isTableOrder && loyaltyOffer && (
                         <Button
