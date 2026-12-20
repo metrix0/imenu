@@ -66,7 +66,8 @@ export function ScrollLoadTrigger({ onLoadMore, rootRef }: { onLoadMore: () => v
         };
     }, [onLoadMore, rootRef]);
 
-    return <div ref={sentinel} data-ui="scroll-loading" className="col-span-full min-h-px">
+    // Anchor the absolutely positioned fallback inside the scrolling container.
+    return <div ref={sentinel} data-ui="scroll-loading" className="relative col-span-full min-h-px">
         <button type="button" onClick={onLoadMore} className={observerUnavailable ? "w-full cursor-pointer py-2 text-center text-sm panel-type-sm text-brand panel-accent" : "sr-only focus:not-sr-only focus:w-full focus:py-2 focus:text-sm focus:text-brand"}>
             Carregar mais
         </button>
