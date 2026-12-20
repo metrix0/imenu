@@ -6,6 +6,7 @@ import {
     useCartStore,
 } from "@/lib/stores/costumer/cartStore";
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import Tooltip from "@/components/ui/Tooltip";
 import HybridModal from "@/components/ui/HybridModal";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
@@ -707,9 +708,9 @@ export default function CartBar({
                 {promotionResult?.promotion && (
                     <div className="mb-2 flex flex-wrap gap-1.5 md:hidden" aria-live="polite">
                         {promotionResult.promotion.benefits.map((benefit, index) => (
-                            <span key={index} className="rounded-full bg-[var(--im-menu-success-bg,#f0fdf4)] px-2.5 py-1 text-xs font-semibold text-[var(--im-menu-success-text,#15803d)]">
-                                PROMOÇÃO: {benefit.label}
-                            </span>
+                            <Badge key={index} variant="success">
+                                Promoção: {benefit.label}
+                            </Badge>
                         ))}
                     </div>
                 )}
@@ -724,9 +725,9 @@ export default function CartBar({
                             {promotionResult?.promotion && (
                                 <span className="ml-2 hidden md:inline-flex items-center gap-1.5 whitespace-nowrap align-middle" aria-live="polite">
                                     {promotionResult.promotion.benefits.map((benefit, index) => (
-                                        <span key={index} className="rounded-full bg-[var(--im-menu-success-bg,#f0fdf4)] px-2.5 py-1 text-xs font-semibold text-[var(--im-menu-success-text,#15803d)]">
-                                            PROMOÇÃO: {benefit.label}
-                                        </span>
+                                        <Badge key={index} variant="success">
+                                            Promoção: {benefit.label}
+                                        </Badge>
                                     ))}
                                 </span>
                             )}
