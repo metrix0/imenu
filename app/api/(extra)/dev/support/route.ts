@@ -1,6 +1,7 @@
 import { SUPPORT_CONVERSATION_BLACKLISTED_SQL, getSupportBlacklist, addSupportBlacklistPhone, removeSupportBlacklistPhone, normalizeSupportBlacklistPhone, isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { devPage } from "@/lib/dev/pagination";
 import { getBlastHistory, getDailyBlastSends } from "@/lib/dev/blastHistory";
+import { SUPPORT_HANDOFF_PROMPT_MESSAGES } from "@/lib/services/supportHandoff";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
@@ -156,7 +157,7 @@ async function getDashboardData(params = new URLSearchParams()) {
                     c.human_started_at, c.last_human_reply_at, c.ai_paused_until, COALESCE(last_msg.direction='outbound' AND last_msg.model IS NULL AND (last_msg.dedupe_key IS NULL OR last_msg.dedupe_key LIKE 'support:human:%' OR last_msg.dedupe_key LIKE 'support:draft:%'),false) AS attended, last_msg.body AS last_message FROM support_conversations c LEFT JOIN restaurants r ON r.id = c.restaurant_id LEFT JOIN auth.users u ON u.id=r.user_id LEFT JOIN LATERAL (SELECT body,direction,model,dedupe_key FROM support_messages sm WHERE sm.conversation_id=c.id AND (sm.direction='inbound' OR sm.send_status='sent') ORDER BY sm.created_at DESC,sm.id DESC LIMIT 1) last_msg ON TRUE`;
     const possibleHandoffCte = `WITH offered AS (
                 SELECT conversation_id, MAX(created_at) AS prompted_at FROM support_messages
-                WHERE direction='outbound' AND send_status='sent' AND body=$2 GROUP BY conversation_id
+                WHERE direction='outbound' AND send_status='sent' AND body=ANY($2::text[]) GROUP BY conversation_id
             ), latest_candidates AS (
                 SELECT DISTINCT ON (${contactKey("c")}) c.id, offered.prompted_at
                 FROM offered JOIN support_conversations c ON c.id=offered.conversation_id
@@ -241,7 +242,7 @@ async function getDashboardData(params = new URLSearchParams()) {
                     ORDER BY plus DESC, p.prompted_at DESC, c.id DESC
                     LIMIT 25 OFFSET ${possiblePage * 25}
                 ) page), '[]'::json) AS rows`,
-            [BLAST_WAHA_SESSION_NAME + ":", "O suporte técnico especial pode levar algumas horas. Gostaria de continuar?"]
+            [BLAST_WAHA_SESSION_NAME + ":", SUPPORT_HANDOFF_PROMPT_MESSAGES]
         ),
     ]);
 
