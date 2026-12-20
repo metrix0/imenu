@@ -2,6 +2,11 @@ export const ASSISTANT_CONVERSATION_LIMIT_MESSAGE =
   "Esta conversa ficou extensa. Abra uma nova conversa; suas propostas já foram salvas.";
 export const ANALYSIS_REQUEST_COOLDOWN_DAYS = 7;
 export const ANALYSIS_PROJECTION_MIN_ORDERS = 10;
+export const AI_REVENUE_EFFECTS = ["cart", "conversion", "customer"] as const;
+export const AI_REVENUE_BASES = [
+  "orders", "identified_customers", "repeat_customers", "revenue_cents",
+  "orders_without_beverage", "orders_without_side", "menu_views", "cart_additions", "payment_starts",
+] as const;
 export type AnalysisReadiness = {
   has_available_items: boolean;
   completed_orders: number;

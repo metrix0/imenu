@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { query } from "@/lib/database/sql";
 import { metrics, window28 } from "./data";
-import { ANALYSIS_PROJECTION_MIN_ORDERS, SalesError, type Data } from "./types";
+import { AI_REVENUE_EFFECTS, ANALYSIS_PROJECTION_MIN_ORDERS, SalesError, type Data } from "./types";
 import { cartAddOnCandidates, comboVisibilityItemIds, isSellableItem, presentationItemIds } from "./products";
 import { CART_ADDON_ADOPTION } from "./config";
 export function cosine(a: number[], b: number[]) {
@@ -286,6 +286,7 @@ export function potential(sales: Data, input: Data, items?: Data[]) {
     breakdown.push({
       label,
       kind,
+      overlap_group: overlapGroup,
       min_cents: Math.round(min),
       max_cents: Math.round(max),
       basis,
@@ -560,4 +561,119 @@ export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days =
     opportunities,
     assumptions: assumptions.join(" ") + " O adicional é estimado apenas nos pedidos já observados. A apresentação considera outros produtos com vendas reais; nenhuma venda incremental recebe outro adicional hipotético. Públicos de Marketing podem se sobrepor e são tratados de forma conservadora.",
   }, items);
+}
+
+/** Add model scenarios for linked pending proposals that have no dedicated calculation. */
+export function mergeAiRevenueEstimates(ctx: Data, base: Data, actions: Data[], estimates: Data[], days: number): Data | null {
+  const sales = ctx.sales || {};
+  if (!Array.isArray(estimates) || !estimates.length || ![7, 28].includes(days) ||
+      !Number.isInteger(sales.orders) || sales.orders < ANALYSIS_PROJECTION_MIN_ORDERS ||
+      !Number.isFinite(sales.days) || sales.days <= 0 ||
+      !Number.isFinite(sales.revenue_cents) || sales.revenue_cents <= 0 ||
+      !Number.isFinite(sales.ticket_cents) || sales.ticket_cents <= 0) return null;
+
+  const scale = days / sales.days;
+  const baseline = sales.revenue_cents * scale;
+  const baseMin = base.available ? Number(base.min_cents ?? base.cents) : 0;
+  const baseMax = base.available ? Number(base.max_cents ?? base.cents) : 0;
+  if (![baseMin, baseMax].every(Number.isFinite) || baseMin < 0 || baseMax < baseMin) return null;
+  // A positive legacy estimate without a breakdown cannot be classified for overlap.
+  if (baseMax > 0 && !base.breakdown?.length) return null;
+
+  const observed: Data = {
+    orders: sales.orders,
+    identified_customers: sales.identified_customers,
+    repeat_customers: sales.repeat_customers,
+    revenue_cents: sales.revenue_cents,
+    orders_without_beverage: sales.cart_cohorts?.beverage,
+    orders_without_side: sales.cart_cohorts?.side,
+    menu_views: ctx.traffic?.available === true ? ctx.traffic.menuViews : undefined,
+    cart_additions: ctx.traffic?.available === true ? ctx.traffic.addedToCart : undefined,
+    payment_starts: ctx.traffic?.available === true ? ctx.traffic.paymentStarted : undefined,
+  };
+  const pending = new Map(actions.map(action => [action.id, action]));
+  const items: Data[] = ctx.entities?.items?.rows || ctx.items?.rows || [];
+  const menu = new Map(items.filter(isSellableItem).map(item => [item.id, item]));
+  const selected = new Map<string, Data>();
+  for (const estimate of estimates) {
+    const action = pending.get(estimate.action_id);
+    const operations: Data[] = action?.operations || [];
+    if (!action || selected.has(estimate.action_id) || !operations.length ||
+        !AI_REVENUE_EFFECTS.includes(estimate.effect) || !Object.hasOwn(observed, estimate.basis_metric) ||
+        !Number.isSafeInteger(estimate.basis_value) || estimate.basis_value <= 0 || observed[estimate.basis_metric] !== estimate.basis_value ||
+        !Number.isSafeInteger(estimate.min_cents) || !Number.isSafeInteger(estimate.max_cents) ||
+        estimate.min_cents < 0 || estimate.max_cents <= 0 || estimate.max_cents < estimate.min_cents ||
+        typeof estimate.assumptions !== "string" || !estimate.assumptions.trim()) continue;
+
+    // Preserve the explicit exclusion of penny-pricing gains and unavailable automation audiences.
+    const pennyPricing = operations.every(op => op.entity === "items" && op.kind === "update" &&
+      Object.keys(op.values || {}).length === 1 && Number(op.before?.price_cents) - Number(op.values?.price_cents) === 1);
+    if (pennyPricing || operations.some(op => op.entity === "whatsapp_bot_settings" && Object.hasOwn(op.values || {}, "automations"))) continue;
+    const dedicated = estimateAnalysisFromProposals(ctx, [action], days);
+    if (dedicated.available && Number(dedicated.max_cents ?? dedicated.cents) > 0) continue;
+
+    const cartOperations = operations.filter(op => op.entity === "upsell" || op.entity === "automatic_upsell");
+    const loyalty = operations.some(op => op.entity === "loyalty_programs");
+    if (cartOperations.length && loyalty) continue; // Independent changes must be proposed separately.
+    let effect = estimate.effect;
+    if (cartOperations.length) effect = "cart";
+    if (loyalty) effect = "customer";
+    let monetaryBasis = estimate.basis_metric === "revenue_cents" ? estimate.basis_value : estimate.basis_value * sales.ticket_cents;
+    const suggestedIds = cartOperations.flatMap(op => op.values?.item_id ? [op.values.item_id] : []);
+    if (suggestedIds.length) {
+      if (!["orders", "orders_without_beverage", "orders_without_side"].includes(estimate.basis_metric) || estimate.basis_value > sales.orders) continue;
+      const prices = suggestedIds.map(id => Number(menu.get(id)?.price_cents));
+      if (prices.some(price => !Number.isFinite(price) || price <= 0 || price > sales.ticket_cents)) continue;
+      monetaryBasis = estimate.basis_value * Math.max(...prices);
+    }
+    // Apply the existing conservative adoption ceiling to the real commercial exposure.
+    const ceiling = Math.round(Math.min(monetaryBasis, sales.revenue_cents) * scale * 0.25);
+    if (estimate.max_cents > ceiling) continue;
+    selected.set(estimate.action_id, {
+      kind: "ai_estimate", overlap_group: effect, action_id: estimate.action_id,
+      label: String(action.title || "Melhoria proposta").slice(0, 120),
+      basis: estimate.assumptions.trim().slice(0, 300), basis_metric: estimate.basis_metric, basis_value: estimate.basis_value,
+      min_cents: estimate.min_cents, max_cents: estimate.max_cents,
+    });
+  }
+  if (!selected.size) return null;
+
+  // The established profiles can already share a group. Count each calculated group
+  // once before comparing it with model estimates for the same commercial effect.
+  const calculated = new Map<string, { min: number; max: number; effects: Set<string> }>();
+  for (const entry of base.available ? base.breakdown || [] : []) {
+    const effect = entry.kind === "cart_addon" ? "cart" : String(entry.kind).startsWith("marketing_") ? "customer" : "conversion";
+    const key = String(entry.overlap_group || effect);
+    const group = calculated.get(key) || { min: 0, max: 0, effects: new Set<string>() };
+    group.min = Math.max(group.min, Number(entry.min_cents) || 0);
+    group.max = Math.max(group.max, Number(entry.max_cents) || 0);
+    group.effects.add(effect);
+    calculated.set(key, group);
+  }
+  let minCents = baseMin, maxCents = baseMax;
+  const breakdown = [...(base.available ? base.breakdown || [] : [])];
+  for (const effect of AI_REVENUE_EFFECTS) {
+    const alternatives = [...selected.values()].filter(entry => entry.overlap_group === effect);
+    if (!alternatives.length) continue;
+    const overlapping = [...calculated.values()].filter(group => group.effects.has(effect));
+    if (overlapping.some(group => group.effects.size > 1)) continue;
+    const currentMin = Math.min(baseMin, overlapping.reduce((sum, group) => sum + group.min, 0));
+    const currentMax = Math.min(baseMax, overlapping.reduce((sum, group) => sum + group.max, 0));
+    const nextMin = Math.max(currentMin, ...alternatives.map(entry => entry.min_cents));
+    const nextMax = Math.max(currentMax, ...alternatives.map(entry => entry.max_cents));
+    minCents += nextMin - currentMin;
+    maxCents += nextMax - currentMax;
+    breakdown.push(...alternatives.filter(entry =>
+      (entry.min_cents === nextMin && nextMin > currentMin) || (entry.max_cents === nextMax && nextMax > currentMax)));
+  }
+  if (minCents === baseMin && maxCents === baseMax) return null;
+  maxCents = Math.max(minCents, maxCents);
+  return {
+    ...(base.available ? base : {}), available: true, days, floor_applied: false,
+    cents: minCents, min_cents: minCents, max_cents: maxCents, percent: minCents / baseline,
+    min_percent: minCents / baseline, max_percent: maxCents / baseline, breakdown,
+    formula: "A faixa combina cenários de ganho com as propostas e os dados observados, sem somar novamente oportunidades que podem gerar a mesma venda.",
+    assumptions: [base.available ? base.assumptions : "", "As melhorias sem fórmula específica usam hipóteses conservadoras estimadas a partir dos dados do restaurante."].filter(Boolean).join(" "),
+    note: base.available ? base.note || "Estimativa hipotética baseada em oportunidades observadas." : "Estimativa hipotética baseada em oportunidades observadas.",
+  };
 }

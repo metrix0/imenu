@@ -27,7 +27,7 @@ import { previewImage, analysisPhotos } from "./images";
 import { requestedImageStyle } from "./imagePolicy";
 export { requestedImageStyle } from "./imagePolicy";
 import { attachment, download } from "./files";
-import { benchmark, conditionalMarketingEstimate, estimateAnalysisFromProposals, estimateAnalysisFromRecommendations, potential, proposedMarketingOpportunities } from "./peers";
+import { benchmark, conditionalMarketingEstimate, estimateAnalysisFromProposals, estimateAnalysisFromRecommendations, mergeAiRevenueEstimates, potential, proposedMarketingOpportunities } from "./peers";
 import { beginRun, recordTokens, finishRun } from "./runs";
 import { LIMITS, MODELS } from "./config";
 import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError, stable, type Data } from "./types";
@@ -911,12 +911,12 @@ export async function runChat(args: {
     while (!reply && round++ < maxRounds && Date.now() < deadline) {
       if (deep && round === 2) input.push({
         role: "developer",
-        content: "Etapa de decisão comercial: revise a ordem das oportunidades com as consultas retornadas. Priorize o maior ganho plausível e trate os candidatos de carrinho mais valiosos quando fizerem sentido para a compra. Transforme as melhorias verificadas em propostas, reutilize as pendentes válidas e envie na mesma resposta uma estimativa conjunta após as propostas. As chamadas de proposta serão processadas antes da estimativa. Se não houver oportunidade mensurável, conclua a verificação. Não escolha ajustes de baixo impacto no lugar de oportunidades comerciais sustentadas pelos dados.",
+        content: "Etapa de decisão comercial: revise a ordem das oportunidades com as consultas retornadas. Priorize o maior ganho plausível e trate os candidatos de carrinho mais valiosos quando fizerem sentido para a compra. Transforme as melhorias verificadas em propostas, inclusive as que ainda não têm uma fórmula de receita específica, e reutilize as pendentes válidas. Envie uma estimativa conjunta das oportunidades com fórmula específica na mesma resposta; as chamadas de proposta serão processadas antes da estimativa. As demais propostas relevantes terão uma faixa estimada na síntese. Se não houver oportunidade comercial sustentada, conclua a verificação.",
       });
       if (deep && round === maxRounds && !estimated) {
         input.push({
           role: "developer",
-          content: "O servidor calculará o potencial após a avaliação dos produtos e das propostas vinculadas ao relatório. Não antecipe o resultado nem invente melhorias.",
+          content: "O servidor calculará o potencial das propostas vinculadas ao relatório com fórmula específica. Para propostas relevantes sem essa fórmula, estime a faixa em ai_revenue_estimates usando os dados observados e hipóteses conservadoras. Não antecipe o total nem invente melhorias ou dados.",
         });
       }
       if (deep && round === maxRounds && !input.some(m => m.role === "developer" && m.content === finalInstructions))
@@ -1069,18 +1069,22 @@ export async function runChat(args: {
           ).rows;
           report = makeReport(ctx, cards, actions, run, result);
           let projectionChanged = false;
-          if (!report.potential_estimate.available) {
+          const aiEstimates: Data[] = result.ai_revenue_estimates || [];
+          let pending: Data[] = [];
+          if (!report.potential_estimate.available || aiEstimates.length) {
             const actionIds = [...new Set<string>([
               ...report.opportunities, ...report.review_items, ...(report.product_reviews || []),
             ].flatMap(entry => entry.action_ids || []))];
             // The final report may reuse pending proposals from previous analyses.
             // Project only the proposals actually referenced by this report.
-            const pending = actionIds.length ? (await query(
-              `SELECT operations,image_jobs FROM public.ia_vendas_actions
+            pending = actionIds.length ? (await query(
+              `SELECT operations,image_jobs,id,title FROM public.ia_vendas_actions
                WHERE restaurant_id=$1 AND conversation_id=$2 AND id=ANY($3::uuid[]) AND status='pending'
                  AND (run_id=$4 OR ${VISIBLE_PROPOSAL_RUN})`,
               [restaurant, conversation, actionIds, run],
             )).rows : [];
+          }
+          if (!report.potential_estimate.available) {
             let projection = estimateAnalysisFromProposals(ctx, pending, projectionDays);
             let phase = "projection_fallback";
             if (!projection.available) {
@@ -1108,6 +1112,12 @@ export async function runChat(args: {
             const opportunity = { ...conditional.opportunity, id: `${run}:marketing-conditional` };
             if (opportunity.impact === "high") report.opportunities.unshift(opportunity);
             else report.opportunities.push(opportunity);
+          }
+          const aiProjection = mergeAiRevenueEstimates(ctx, report.potential_estimate, pending, aiEstimates, projectionDays);
+          if (aiProjection) {
+            report.potential_estimate = { ...aiProjection, type: "potential" };
+            projectionChanged = true;
+            await recordTokens(restaurant, run, 0, 0, { round, phase: "projection_ai_estimates", status: "completed", available: true });
           }
           if (projectionChanged) {
             const index = cards.findIndex(entry => entry.type === "potential");

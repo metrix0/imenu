@@ -20,7 +20,7 @@ import { DIMENSIONS } from "../report";
 import { PRODUCT_DIMENSIONS } from "../products";
 import { potential } from "../peers";
 import { LIMITS } from "../config";
-import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError } from "../types";
+import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError, type Data } from "../types";
 import { query, withTransaction } from "@/lib/database/sql";
 import { context, measure, readData } from "../data";
 import { beginRun, recordTokens, finishRun } from "../runs";
@@ -898,6 +898,42 @@ test("a completed analysis calculates a revenue projection even when Sol only pr
   expect(recordTokens).toHaveBeenCalledWith("owner", "run", 0, 0, expect.objectContaining({
     phase: "projection_fallback", available: true,
   }));
+});
+
+test("the final synthesis estimates an otherwise unquantified proposal in the same three requests", async () => {
+  const fixture = namedContext();
+  fixture.items.rows.push({ id: "brotinho", name: "Brotinho", description: "Pizza individual", category_id: "cat", price_cents: 1590, position: 2 });
+  (context as jest.Mock).mockResolvedValue(fixture);
+  const action = { id: "proposal", title: "Sugerir brotinho", operations: [
+    { entity: "upsell", kind: "create", values: { item_id: "brotinho" } },
+  ] };
+  const originalQuery = (query as jest.Mock).getMockImplementation()!;
+  (query as jest.Mock).mockImplementation((sql: string, ...params: any[]) =>
+    sql.includes("SELECT operations,image_jobs") ? Promise.resolve({ rows: [action] }) : originalQuery(sql, ...params));
+  (propose as jest.Mock).mockResolvedValue(action);
+  const final = { ...namedResult(), ai_revenue_estimates: [{
+    action_id: "proposal", effect: "cart", basis_metric: "orders", basis_value: 200,
+    min_cents: 15900, max_cents: 31800, assumptions: "Hipótese de adesão de 5%–10% dos 200 pedidos ao brotinho de R$ 15,90.",
+  }] };
+  final.product_reviews.push({ ...final.product_reviews[0], item_id: "brotinho", action_ids: [] });
+  const toolResponse = (name: string, call_id: string, args: Data) => ({ status: "completed", output: [{
+    type: "function_call", name, arguments: JSON.stringify(args), call_id,
+  }], usage: { input_tokens: 1000, output_tokens: 100 } });
+  create.mockResolvedValueOnce(toolResponse("diagnose_revenue", "diagnosis", { opportunities: [], reads: [] }))
+    .mockResolvedValueOnce(toolResponse("propose_action", "proposal-call", {}))
+    .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(final), usage: { input_tokens: 1000, output_tokens: 100 } });
+  const write = jest.fn().mockResolvedValue({ rows: [{ status: "running" }] });
+  (withTransaction as jest.Mock).mockImplementation(fn => fn({ query: write }));
+  await runChat(args);
+  expect(create).toHaveBeenCalledTimes(3);
+  expect(create.mock.calls[2][0].text.format.schema.required).toContain("ai_revenue_estimates");
+  const report = (finishRun as jest.Mock).mock.calls.at(-1)[2].report;
+  expect(report.potential_estimate).toMatchObject({
+    available: true, min_cents: 15900, max_cents: 31800,
+    breakdown: [expect.objectContaining({ kind: "ai_estimate", action_id: "proposal" })],
+  });
+  const saved = write.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO public.ia_vendas_messages"));
+  expect(JSON.parse(saved![1][4]).filter((card: any) => card.type === "potential")).toEqual([report.potential_estimate]);
 });
 
 test("the final fallback includes referenced previous proposals without double counting products", async () => {
