@@ -894,6 +894,9 @@ export default function MenuClientPage({
     })();
 
     const nextStoreOpening = getNextStoreOpening(restaurant, now);
+    const vacationReturn = onVacation && restaurant.preorder_only
+        ? getNextStoreOpening({ ...restaurant, availability_json: restaurant.preorder_availability_json }, now)
+        : nextStoreOpening;
     const warningOpening = closedForToday ? nextStoreOpening : nextOpening ?? nextStoreOpening;
     const hasOpeningHours = hasOrderHours(restaurant.availability_json);
     const canScheduleFuture = vacation && vacation.endDate >= getOrderScheduleDate(now)
@@ -1137,13 +1140,15 @@ export default function MenuClientPage({
 
             {showClosedStatus && (
                 <div role="status" data-menu-closed-status className="mt-6 mx-5 md:mx-48 2xl:mx-80 flex items-start gap-3 rounded-2xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] px-4 py-3.5">
-                    <span aria-hidden="true" className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${onVacation ? "bg-pink-500" : "bg-[var(--im-menu-muted,#6b7280)]"}`} />
+                    <span aria-hidden="true" className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-[var(--im-menu-muted,#6b7280)]" />
                     <div className="min-w-0 space-y-0.5 text-sm 2xl:text-base leading-snug">
                         <p className="font-semibold text-[var(--im-menu-text,#111827)]">
-                            {onVacation ? "Restaurante em férias" : closedThroughToday ? "Restaurante fechado hoje" : "Restaurante fechado"}
+                            {onVacation ? "Atendimento em recesso" : closedThroughToday ? "Restaurante fechado hoje" : "Restaurante fechado"}
                         </p>
                         {onVacation && vacation && (
-                            <p className="text-[var(--im-menu-muted,#4b5563)]">Estaremos fechados até {formatVacationDate(vacation.endDate)}.</p>
+                            <p className="text-[var(--im-menu-muted,#4b5563)]">{vacationReturn
+                                ? `Voltaremos a atender em ${formatVacationDate(getOrderScheduleDate(vacationReturn))}.`
+                                : `Atendimento suspenso até ${formatVacationDate(vacation.endDate)}.`}</p>
                         )}
                         {!onVacation && nextStoreOpening && (
                             <p className="text-[var(--im-menu-muted,#4b5563)]">{formatStoreReopening(nextStoreOpening, now)}</p>

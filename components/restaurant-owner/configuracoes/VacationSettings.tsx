@@ -60,7 +60,7 @@ export default function VacationSettings({ restaurantId, period, onChange }: {
                 <ConfigurationCard embedded title={active ? "Em férias" : current ? "Férias programadas" : "Tirar férias"}
                     description={current
                         ? `De ${formatVacationDate(current.startDate)} a ${formatVacationDate(current.endDate)}. A loja reabre automaticamente após o período.`
-                        : "Programe o fechamento temporário da loja. Seu cardápio e seus dados serão preservados."} />
+                        : "Programe o fechamento temporário da loja. Seu cardápio continuará visível, exibindo a data de retorno."} />
                 <Button variant="secondary" className="shrink-0 !border-pink-200 bg-white text-pink-700 hover:bg-pink-50 hover:!border-pink-300 sm:min-w-36"
                     leftIcon={<PanelIcon icon={Palmtree} />} onClick={() => { setDraft(current ?? EMPTY_PERIOD); setModalOpen(true); }}>
                     {current ? "Gerenciar férias" : "Tirar férias"}
