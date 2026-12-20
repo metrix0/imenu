@@ -244,9 +244,9 @@ function InboxEmpty({ list = false, filtered = false, onConnect, onInstagram, wa
                 <p className="text-xs leading-5 panel-text-secondary">Receba e responda mensagens dos seus clientes por aqui.</p>
                 <div className="grid gap-2">
                     <Button type="button" leftIcon={<WhatsAppButtonIcon />} onClick={onConnect}>Conectar WhatsApp</Button>
-                    <Button type="button" variant="secondary" leftIcon={<PanelIcon icon={faInstagram} iconSize={16} />} disabled={!onInstagram} title={onInstagram ? undefined : "Em breve"} onClick={onInstagram}>
+                    {onInstagram && <Button type="button" variant="secondary" leftIcon={<PanelIcon icon={faInstagram} iconSize={16} />} onClick={onInstagram}>
                         Conectar Instagram
-                    </Button>
+                    </Button>}
                 </div>
             </div>}
         </div>
