@@ -33,15 +33,15 @@ function PaymentMethods({ restaurant, tableOrder }: { restaurant: Restaurant; ta
         { title: "Outros", methods: other },
     ];
 
-    return <section className="space-y-2" aria-label="Formas de pagamento">
+    return <section className="space-y-3" aria-label="Formas de pagamento">
         <h3 className="text-base font-semibold 2xl:text-lg">Formas de pagamento</h3>
-        <div className="space-y-2">
+        <div className="space-y-2.5">
             {groups.filter(group => group.methods.length).map(group => <div key={group.title} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-1.5">
-                <p className="py-1 text-xs font-medium text-[var(--im-menu-muted,#6b7280)]">{group.title}</p>
-                <div className="flex min-w-0 flex-wrap gap-1">
+                <p className="py-1.5 text-xs font-medium text-[var(--im-menu-muted,#6b7280)]">{group.title}</p>
+                <div className="flex min-w-0 flex-wrap gap-1.5">
                     {group.methods.map(method => {
                         const payment = paymentMethods[method as keyof typeof paymentMethods];
-                        return <span key={method} className="inline-flex items-center gap-1 rounded-md border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] px-1.5 py-1 text-xs font-medium text-[var(--im-menu-text-soft,#374151)]">
+                        return <span key={method} className="inline-flex items-center gap-1.5 rounded-md border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] px-2 py-1.5 text-xs font-medium text-[var(--im-menu-text-soft,#374151)]">
                             {payment && <FontAwesomeIcon icon={payment.icon} className="text-[var(--im-menu-muted,#6b7280)]" aria-hidden="true" />}
                             {payment?.label ?? method}
                         </span>;
@@ -67,10 +67,10 @@ export default function RestaurantInfoSheet({ open, onClose, restaurant, now, is
     const today = new Date(getOrderScheduleDate(now) + "T12:00:00Z").getUTCDay();
 
     return <ModalMobile open={open} onClose={onClose} height={0.93} handle xPadding={false}
-        className="!h-auto max-h-[93dvh] flex flex-col md:!max-w-lg md:!max-h-[86dvh]"
-        contentClassName="!h-auto min-h-0 !pb-0">
-        <div className="space-y-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 md:space-y-4 md:px-6 md:pb-6 md:pt-6">
-            <header className="flex items-center gap-3 border-b border-[var(--im-menu-border,#e5e7eb)] pb-3 md:pr-8">
+        className="flex flex-col md:!h-auto md:!max-w-lg md:!max-h-[86dvh]"
+        contentClassName="!h-auto flex-1 min-h-0 !pb-0">
+        <div className="space-y-6 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 md:px-6 md:pb-6 md:pt-10">
+            <header className="flex items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f5f5f5)] p-4">
                 {restaurant.logo_url && <Image src={restaurant.logo_url} alt="" width={48} height={48}
                     className="size-12 shrink-0 rounded-full border border-[var(--im-menu-border,#e5e7eb)] object-cover" />}
                 <div className="min-w-0 flex-1">
@@ -86,13 +86,13 @@ export default function RestaurantInfoSheet({ open, onClose, restaurant, now, is
 
             {showOrders && <RestaurantOrderHistory restaurantId={restaurant.id} onOpenHistory={onOpenHistory} />}
 
-            <section className="space-y-2" aria-label="Horários de atendimento">
+            <section className="space-y-3" aria-label="Horários de atendimento">
                 <h3 className="text-base font-semibold 2xl:text-lg">Horários de atendimento</h3>
                 <div className="divide-y divide-[var(--im-menu-border,#e5e7eb)] overflow-hidden rounded-lg border border-[var(--im-menu-border,#e5e7eb)]">
                     {[1, 2, 3, 4, 5, 6, 0].map(day => {
                         const slots: { open: string; close: string }[] = Array.isArray(restaurant.availability_json?.[day]) ? restaurant.availability_json[day] : [];
                         return <div key={day} aria-current={day === today ? "date" : undefined}
-                            className={`flex items-start justify-between gap-2 px-3 py-1 text-[13px] leading-5 ${day === today ? "bg-[var(--im-menu-soft,#f1f3f5)] font-semibold" : ""}`}>
+                            className={`flex items-start justify-between gap-2 px-3 py-2 text-[13px] leading-5 ${day === today ? "bg-[var(--im-menu-soft,#f1f3f5)] font-semibold" : ""}`}>
                             <span className="shrink-0 text-[var(--im-menu-text-soft,#374151)]">{days[day]}{day === today && <span className="ml-1.5 text-[11px] font-medium text-[var(--im-menu-muted,#6b7280)]">Hoje</span>}</span>
                             <span className="min-w-0 text-right tabular-nums text-[var(--im-menu-muted,#4b5563)]">
                                 {slots.length ? slots.map((slot, index) => <span key={index} className="inline-block whitespace-nowrap">{index > 0 && <span aria-hidden="true"> · </span>}{slot.open} - {slot.close}</span>) : "Fechado"}

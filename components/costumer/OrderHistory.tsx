@@ -95,7 +95,7 @@ export default function RestaurantOrderHistory({ restaurantId, onOpenHistory }: 
     const { restaurantId: loadedRestaurantId, step, loading, orders, reset } = useHistoryStore();
     const identified = loadedRestaurantId === restaurantId && step === "view_history";
 
-    return <section className="space-y-2" aria-label="Histórico de pedidos">
+    return <section className="space-y-3" aria-label="Histórico de pedidos">
         <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-semibold 2xl:text-lg">Seus pedidos</h3>
             {identified && <button type="button" className="cursor-pointer text-xs font-medium text-[var(--im-menu-link,#f14400)]" onClick={reset}>Trocar número</button>}
