@@ -1,4 +1,4 @@
-import { LIMITS } from "./config";
+import { CART_ADDON_ADOPTION, LIMITS } from "./config";
 import { SalesError, type Data } from "./types";
 
 export const PRODUCT_DIMENSIONS = [
@@ -41,6 +41,8 @@ export function cartAddOnCandidates(ctx: Data): Data[] {
     candidates.push({
       item_id: item.id, name: item.name, cohort, observed_orders: observedOrders,
       eligible_orders: eligibleOrders, extra_cents: price,
+      potential_min_cents: Math.round(eligibleOrders * price * CART_ADDON_ADOPTION.low),
+      potential_max_cents: Math.round(eligibleOrders * price * CART_ADDON_ADOPTION.high),
     });
   }
   return candidates.sort((a, b) => b.eligible_orders * b.extra_cents - a.eligible_orders * a.extra_cents ||
@@ -99,7 +101,7 @@ export function productReviewTargets(ctx: Data): Data[] {
   });
 }
 
-export function presentationItemIds(ctx: Data, actions: Data[]): Set<string> {
+export function presentationItemIds(ctx: Data, actions: Data[], positionOnly = false): Set<string> {
   const affected = new Set<string>();
   const items: Data[] = ctx.entities?.items?.rows || [];
   for (const action of actions) {
@@ -108,11 +110,11 @@ export function presentationItemIds(ctx: Data, actions: Data[]): Set<string> {
       const movedUp = Number.isFinite(op.before?.position) && Number.isFinite(op.values?.position) &&
         op.values.position < op.before.position;
       const changed = (field: string) => Object.hasOwn(op.values || {}, field) && op.values[field] !== op.before?.[field];
-      if (op.entity === "items" && (movedUp || ["name", "description", "image_path"].some(changed))) affected.add(op.id);
-      if (op.entity === "categories" && (movedUp || changed("name")))
+      if (op.entity === "items" && (movedUp || (!positionOnly && ["name", "description", "image_path"].some(changed)))) affected.add(op.id);
+      if (op.entity === "categories" && (movedUp || (!positionOnly && changed("name"))))
         items.filter((i) => i.category_id === op.id).forEach((i) => affected.add(i.id));
     }
-    for (const job of action.image_jobs || [])
+    for (const job of positionOnly ? [] : action.image_jobs || [])
       if (job.target === "item" && ctx.image_review?.photos?.some((p: Data) =>
         p.item_id === job.item_id && p.status === "loaded",
       )) affected.add(job.item_id);
@@ -120,13 +122,25 @@ export function presentationItemIds(ctx: Data, actions: Data[]): Set<string> {
   return affected;
 }
 
+export function comboVisibilityItemIds(ctx: Data, actions: Data[]): Set<string> {
+  const moved = presentationItemIds(ctx, actions, true);
+  const categories = new Map((ctx.entities?.categories?.rows || []).map((category: Data) => [category.id, category.name]));
+  const pattern = new RegExp(COMBO_PATTERN, "i");
+  return new Set<string>((ctx.entities?.items?.rows || []).filter((item: Data) =>
+    moved.has(item.id) && pattern.test(`${categories.get(item.category_id) || ""} ${item.name}`),
+  ).map((item: Data) => item.id));
+}
+
 export function validateProductEstimate(ctx: Data, input: Data, actions: Data[]) {
   const affected = presentationItemIds(ctx, actions);
+  const visibleCombos = comboVisibilityItemIds(ctx, actions);
   for (const opportunity of input.opportunities || []) {
     if (!["menu_clarity", "proven_combo_visibility"].includes(opportunity.kind)) continue;
     if (!Array.isArray(opportunity.item_ids) || !opportunity.item_ids.length)
       throw new SalesError("Informe quais produtos entram na melhoria de apresentação ou dos combos.");
     if (opportunity.item_ids.some((id: string) => !affected.has(id)))
       throw new SalesError("Estime somente produtos com propostas de nome, descrição, foto ou posição. Preços ,99 não têm ganho separado.");
+    if (opportunity.kind === "proven_combo_visibility" && opportunity.item_ids.some((id: string) => !visibleCombos.has(id)))
+      throw new SalesError("Use a projeção de combos somente para combos com proposta de ganhar visibilidade pela posição.");
   }
 }

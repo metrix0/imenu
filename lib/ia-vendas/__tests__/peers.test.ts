@@ -257,6 +257,30 @@ describe("automatic analysis projection", () => {
     expect(result.breakdown).toHaveLength(1);
   });
 
+  test("a verified combo visibility change uses its existing range without duplicating clarity", () => {
+    const restaurant = {
+      ...ctx,
+      entities: { ...ctx.entities, items: { rows: ctx.entities.items.rows.map(item =>
+        item.id === "promoted" ? { ...item, name: "Combo de 20 marmitas" } : item) } },
+    };
+    const actions = [{ operations: [
+      { entity: "categories", kind: "update", id: "pizzas", before: { position: 3 }, values: { position: 0 } },
+      { entity: "items", kind: "update", id: "promoted", before: { name: "Combo" }, values: { name: "Combo de 20 marmitas" } },
+      { entity: "items", kind: "update", id: "demoted", before: { name: "Bordas" }, values: { name: "Bordas recheadas" } },
+    ] }];
+    expect(estimateAnalysisFromProposals(restaurant, actions)).toMatchObject({
+      min_cents: 28_000, max_cents: 74_000,
+      breakdown: [
+        expect.objectContaining({ kind: "proven_combo_visibility", min_cents: 24_000, max_cents: 64_000 }),
+        expect.objectContaining({ kind: "menu_clarity", min_cents: 4_000, max_cents: 10_000 }),
+      ],
+    });
+    expect(estimateAnalysisFromProposals(restaurant, [{ operations: actions[0].operations.slice(1, 2) }])).toMatchObject({
+      min_cents: 16_000, max_cents: 40_000,
+      breakdown: [expect.objectContaining({ kind: "menu_clarity" })],
+    });
+  });
+
   test("ranks proven complementary items by eligible revenue and combines independent gains", () => {
     const restaurant = {
       ...ctx,

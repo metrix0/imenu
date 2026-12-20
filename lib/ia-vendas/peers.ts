@@ -2,7 +2,8 @@ import OpenAI from "openai";
 import { query } from "@/lib/database/sql";
 import { metrics, window28 } from "./data";
 import { ANALYSIS_PROJECTION_MIN_ORDERS, SalesError, type Data } from "./types";
-import { cartAddOnCandidates, isSellableItem, presentationItemIds } from "./products";
+import { cartAddOnCandidates, comboVisibilityItemIds, isSellableItem, presentationItemIds } from "./products";
+import { CART_ADDON_ADOPTION } from "./config";
 export function cosine(a: number[], b: number[]) {
   const aa = Math.sqrt(a.reduce((s, x) => s + x * x, 0)),
     bb = Math.sqrt(b.reduce((s, x) => s + x * x, 0));
@@ -170,7 +171,7 @@ export function potential(sales: Data, input: Data, items?: Data[]) {
       string,
       { low: number; high: number; basis: "orders" | "revenue" | "marketing" }
     > = {
-      cart_addon: { low: 0.1, high: 0.2, basis: "orders" },
+      cart_addon: { ...CART_ADDON_ADOPTION, basis: "orders" },
       menu_clarity: { low: 0.02, high: 0.05, basis: "revenue" },
       proven_combo_visibility: {
         low: 0.03,
@@ -519,9 +520,18 @@ export function estimateAnalysisFromProposals(ctx: Data, actions: Data[], days =
       gross += cents;
     }
   }
-  if (itemIds.length) {
+  const visibleCombos = comboVisibilityItemIds(ctx, actions);
+  const comboIds = itemIds.filter(id => visibleCombos.has(id));
+  const clarityIds = itemIds.filter(id => !visibleCombos.has(id));
+  if (comboIds.length) {
     opportunities.push({
-      label: "Clareza e visibilidade do cardápio", kind: "menu_clarity", item_ids: itemIds, overlap_group: "presentation",
+      label: "Visibilidade de combos com vendas", kind: "proven_combo_visibility", item_ids: comboIds, overlap_group: "combo_visibility",
+    });
+    assumptions.push("Melhora hipotética de 3%–8% nas vendas dos combos destacados.");
+  }
+  if (clarityIds.length) {
+    opportunities.push({
+      label: "Clareza e visibilidade do cardápio", kind: "menu_clarity", item_ids: clarityIds, overlap_group: "presentation",
     });
     assumptions.push(reviews
       ? "Se as melhorias de apresentação indicadas na avaliação dos produtos forem feitas, consideramos um aumento hipotético de 2%–5% nas vendas desses produtos."

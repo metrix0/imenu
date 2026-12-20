@@ -8,6 +8,7 @@ export const MODELS = {
   image: process.env.IA_VENDAS_IMAGE_MODEL?.trim() || "gpt-image-2.6-sunburst",
 };
 export const ANALYSIS_REQUEST_CARD = JSON.stringify([{ type: "analysis_request" }]);
+export const CART_ADDON_ADOPTION = { low: 0.1, high: 0.2 };
 export const LIMITS = {
   input: 1_850_000,
   output: 156_000,
