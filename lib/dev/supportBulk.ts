@@ -1,5 +1,19 @@
 export const MANUAL_BLAST_COOLDOWN_DAYS = 7;
 
+export const BLAST_MEDIA_ACCEPT = "image/jpeg,image/png,image/webp,video/mp4";
+
+export function getBlastMediaError(file: { type: string; size: number }): string | null {
+    if (file.type === "video/mp4") {
+        return file.size > 0 && file.size <= 16 * 1024 * 1024
+            ? null : "Escolha um vídeo MP4 de até 16 MB.";
+    }
+    if (["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        return file.size > 0 && file.size <= 8 * 1024 * 1024
+            ? null : "Escolha uma imagem JPG, PNG ou WebP de até 8 MB.";
+    }
+    return "Escolha uma imagem JPG, PNG ou WebP ou um vídeo MP4.";
+}
+
 export type BulkInputRecipient = {
     phone: string;
     values: Record<string, string>;

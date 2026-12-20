@@ -1,6 +1,6 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import sharp from "sharp";
-import { checkWahaPhoneExists, findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage } from "./wahaClient";
+import { checkWahaPhoneExists, findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage, sendWahaVideo } from "./wahaClient";
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
 jest.mock("@/lib/services/wahaAlerts", () => ({
   ...jest.requireActual("@/lib/services/wahaAlerts"),
@@ -53,6 +53,21 @@ test("cart images are bounded and converted to WAHA JPEG attachments", async () 
     (await sharp(Buffer.from(payload.file.data, "base64")).metadata()).format,
   ).toBe("jpeg");
   expect(payload.caption).toBe("Seu pedido");
+});
+
+test("MP4 blast sends a video with the signed URL and caption", async () => {
+  process.env.WAHA_API_URL = "http://waha.test";
+  process.env.WAHA_API_KEY = "test-only";
+  const url = "https://storage.test/signed.mp4";
+  const fetchMock = jest.fn().mockResolvedValue(new Response('{"id":"test"}', { status: 200 }));
+  global.fetch = fetchMock;
+  await sendWahaVideo("test-session", "5511999991234@c.us", url, "Feliz Natal!");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock.mock.calls[0][0]).toBe("http://waha.test/api/sendVideo");
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+    session: "test-session", chatId: "5511999991234@c.us", caption: "Feliz Natal!",
+    file: { mimetype: "video/mp4", filename: "video.mp4", url }, convert: false,
+  });
 });
 
 test("WAHA confirmation matches only a recent outgoing message with the exact text", async () => {

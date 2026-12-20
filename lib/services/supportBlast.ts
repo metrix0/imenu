@@ -17,6 +17,7 @@ import {
     isWahaHttpErrorStatus,
     sendWahaText,
     sendWahaImage,
+    sendWahaVideo,
 } from "@/lib/services/wahaClient";
 
 export type BlastRecipientInput = { phone: string; message: string };
@@ -95,6 +96,7 @@ export async function createSupportBlast(input: {
     skipRecent: boolean;
     recipients: BlastRecipientInput[];
     campaignId?: string;
+    // Legacy column name; the stored path may refer to a JPEG or MP4.
     imagePath?: string | null;
     initialDelaySeconds?: number;
 }): Promise<string> {
@@ -624,9 +626,11 @@ LIMIT 1`, [accountIds]);
             (matched.rows[0]?.account_id || "phone:" + phone)
         : "support:bulk:" + item.sender + ":" + item.campaign_id +
             ":" + (restaurantId || "phone:" + phone);
+    const isVideo = item.campaign_image_path?.endsWith(".mp4");
+    const messageType = isVideo ? "video" : item.campaign_image_path ? "image" : "text";
     const outbound = await query(
         "INSERT INTO whatsapp_outbound_messages (dedupe_key, restaurant_id, chat_id, message_type, status, updated_at, context) VALUES ($1,$2,$3,$4,'sending',NOW(),$5::jsonb) ON CONFLICT (dedupe_key) DO NOTHING RETURNING dedupe_key",
-        [dedupeKey, restaurantId, chatId, item.campaign_image_path ? "image" : "text", JSON.stringify(analysisOutreachCreditRunId ? { analysis_outreach_credit_run_id: analysisOutreachCreditRunId } : {})]
+        [dedupeKey, restaurantId, chatId, messageType, JSON.stringify(analysisOutreachCreditRunId ? { analysis_outreach_credit_run_id: analysisOutreachCreditRunId } : {})]
     );
     if (!outbound.rowCount) {
         await finishRecipient(item.id, "skipped_recent", isAbandonedBlast
@@ -684,10 +688,12 @@ LIMIT 1`, [accountIds]);
                 .from("support-blast-media")
                 .createSignedUrl(item.campaign_image_path, 120);
             if (error || !data?.signedUrl) {
-                throw new Error("Não foi possível acessar a imagem do envio.");
+                throw new Error("Não foi possível acessar o anexo do envio.");
             }
-            // One attempt only: ambiguous WAHA errors must not duplicate image sends.
-            await sendWahaImage(session.session_name, resolvedChatId, data.signedUrl, item.message);
+            // One attempt only: ambiguous WAHA errors must not duplicate media sends.
+            dispatchStarted = true;
+            const sendMedia = isVideo ? sendWahaVideo : sendWahaImage;
+            await sendMedia(session.session_name, resolvedChatId, data.signedUrl, item.message);
         } else {
             try {
                 dispatchStarted = true;

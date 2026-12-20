@@ -1,7 +1,7 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { createSupportBlast, processSupportBlastQueue, hasRecentGroupBlast } from "./supportBlast";
 import { query, withTransaction } from "@/lib/database/sql";
-import { checkWahaPhoneExists, sendWahaImage, sendWahaText } from "@/lib/services/wahaClient";
+import { checkWahaPhoneExists, sendWahaImage, sendWahaText, sendWahaVideo } from "@/lib/services/wahaClient";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { PLUS_ABANDONED_BLAST_MESSAGE, PLUS_EXPIRY_BLAST_MESSAGES, SINGLE_ORDER_DAY_RECOVERY_MESSAGE, NO_FIRST_ORDER_RECOVERY_MESSAGE, RECOVERY_MESSAGES } from "@/lib/dev/abandonedBlast";
 import { ANALYSIS_OUTREACH_MESSAGE, SALES_POTENTIAL_BLAST_MESSAGE } from '@/lib/dev/analysisOutreach';
@@ -16,6 +16,7 @@ jest.mock("@/lib/database/supabaseServerClient", () => ({ createSupabaseServerCl
 jest.mock("@/lib/services/wahaClient", () => ({
     sendWahaText: jest.fn(),
     sendWahaImage: jest.fn(),
+    sendWahaVideo: jest.fn(),
     checkWahaPhoneExists: jest.fn(),
     isWahaHttpErrorStatus: jest.fn(),
 }));
@@ -248,7 +249,11 @@ test("paces up to three sends 3–5 seconds apart in one worker run", async () =
     }
 });
 
-test("image blast sends once with caption and uses a signed private URL", async () => {
+test.each([
+    { type: "image", extension: "jpg", send: sendWahaImage, other: sendWahaVideo },
+    { type: "video", extension: "mp4", send: sendWahaVideo, other: sendWahaImage },
+])("$type blast sends once with caption and uses a signed private URL", async ({ type, extension, send, other }) => {
+    const path = `campaigns/campaign-15.${extension}`;
     let claims = 0;
     (query as jest.Mock).mockImplementation(async (sql: string) => {
         if (sql.includes("WITH claimed AS")) {
@@ -257,7 +262,7 @@ test("image blast sends once with caption and uses a signed private URL", async 
                 id: 15, campaign_id: "campaign-15", phone: "5511999999999",
                 message: "Oi, Maria!", sender: "blast", skip_recent: false,
                 campaign_message: "Oi, {{Nome}}!",
-                campaign_image_path: "campaigns/campaign-15.jpg",
+                campaign_image_path: path,
             }], rowCount: 1 };
         }
         if (sql.includes("FROM support_whatsapp_connection")) {
@@ -278,16 +283,17 @@ test("image blast sends once with caption and uses a signed private URL", async 
 
     const result = await runMockedQueue();
     expect(result).toEqual({ sent: 1, failed: 0, skipped: 0, disconnected: false });
-    expect(sendWahaImage).toHaveBeenCalledTimes(1);
-    expect(sendWahaImage).toHaveBeenCalledWith(
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(
         "imenu-blast", "5511999999999@c.us", "https://storage.example.com/signed-photo", "Oi, Maria!"
     );
     expect(sendWahaText).not.toHaveBeenCalled();
-    expect(createSignedUrl).toHaveBeenCalledWith("campaigns/campaign-15.jpg", 120);
+    expect(other).not.toHaveBeenCalled();
+    expect(createSignedUrl).toHaveBeenCalledWith(path, 120);
     const outboundClaim = (query as jest.Mock).mock.calls.find(([sql]) =>
         String(sql).includes("INSERT INTO whatsapp_outbound_messages")
     );
-    expect(outboundClaim?.[1]?.[3]).toBe("image");
+    expect(outboundClaim?.[1]?.[3]).toBe(type);
 });
 
 test("recovery ignores stale and out-of-hours campaigns even when daily_limit is NULL", async () => {

@@ -31,7 +31,7 @@ import {
     DID_NOT_ACTIVATE_BLAST_PREFILL_STORAGE_KEY,
 } from "@/lib/dev/didNotActivateBlast";
 import { supabase } from "@/lib/database/supabaseClient";
-import { parseBulkPhones, parseBulkRecipients, renderBulkMessage, type BulkInputRecipient } from "@/lib/dev/supportBulk";
+import { BLAST_MEDIA_ACCEPT, getBlastMediaError, parseBulkPhones, parseBulkRecipients, renderBulkMessage, type BulkInputRecipient } from "@/lib/dev/supportBulk";
 import type { AccessState, BlastCampaign, BlastRecipient, Connection, Stats, KnowledgeEntry, DashboardData } from "@/lib/dev/supportTypes";
 import { formatPhone, getWhatsappUrl, statusPresentation } from "@/lib/dev/supportView";
 
@@ -224,8 +224,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
     const [composeOpen,setComposeOpen] = useState(false);
     const [bulkPhones, setBulkPhones] = useState("");
     const [bulkMessage, setBulkMessage] = useState("");
-    const [bulkImage, setBulkImage] = useState<File | null>(null);
-    const [bulkImageUrl, setBulkImageUrl] = useState("");
+    const [bulkMedia, setBulkMedia] = useState<File | null>(null);
+    const [bulkMediaUrl, setBulkMediaUrl] = useState("");
     const [bulkSending, setBulkSending] = useState(false);
     const [bulkPreview, setBulkPreview] = useState<Array<{ phone: string; message: string }> | null>(null);
     const [bulkStatus, setBulkStatus] = useState("");
@@ -241,14 +241,14 @@ export default function SupportSection({ section = "support" }: { section?: "sup
     const [blastAction, setBlastAction] = useState("");
 
     useEffect(() => {
-        if (!bulkImage) {
-            setBulkImageUrl("");
+        if (!bulkMedia) {
+            setBulkMediaUrl("");
             return;
         }
-        const url = URL.createObjectURL(bulkImage);
-        setBulkImageUrl(url);
+        const url = URL.createObjectURL(bulkMedia);
+        setBulkMediaUrl(url);
         return () => URL.revokeObjectURL(url);
-    }, [bulkImage]);
+    }, [bulkMedia]);
 
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
@@ -459,8 +459,8 @@ export default function SupportSection({ section = "support" }: { section?: "sup
         const recipients = parseBulkRecipients(bulkPhones);
         const messageTemplate = bulkMessage.trim();
         const dailyLimit = bulkCadenceEnabled ? Number(bulkCadence) : null;
-        if (!recipients.length || (!messageTemplate && !bulkImage)) {
-            setBulkStatus("Informe pelo menos um número e uma mensagem ou imagem.");
+        if (!recipients.length || (!messageTemplate && !bulkMedia)) {
+            setBulkStatus("Informe pelo menos um número e uma mensagem ou anexo.");
             return;
         }
         if (bulkCadenceEnabled && (!Number.isInteger(dailyLimit) || dailyLimit! < 1 || dailyLimit! > 10000)) {
@@ -497,7 +497,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                 return;
             }
 
-            if (!bulkCadenceEnabled && !bulkImage) {
+            if (!bulkCadenceEnabled && !bulkMedia) {
                 window.alert("Deixe esta aba aberta durante o envio.");
 
                 const batchId = window.crypto.randomUUID();
@@ -567,23 +567,23 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                 return;
             }
 
-            const imageForm = new FormData();
-            if (bulkImage) {
-                imageForm.set("action", "create_blast");
-                imageForm.set("connection", bulkSender);
-                imageForm.set("message", messageTemplate);
-                imageForm.set("dailyLimit", String(dailyLimit));
-                imageForm.set("skipRecent", String(bulkSkipRecent));
-                imageForm.set("recipients", JSON.stringify(resolvedRecipients));
-                imageForm.set("image", bulkImage);
+            const mediaForm = new FormData();
+            if (bulkMedia) {
+                mediaForm.set("action", "create_blast");
+                mediaForm.set("connection", bulkSender);
+                mediaForm.set("message", messageTemplate);
+                mediaForm.set("dailyLimit", String(dailyLimit));
+                mediaForm.set("skipRecent", String(bulkSkipRecent));
+                mediaForm.set("recipients", JSON.stringify(resolvedRecipients));
+                mediaForm.set("media", bulkMedia);
             }
             const response = await fetch("/api/dev/support", {
                 method: "POST",
                 headers: {
                     Authorization: "Bearer " + token,
-                    ...(!bulkImage ? { "Content-Type": "application/json" } : {}),
+                    ...(!bulkMedia ? { "Content-Type": "application/json" } : {}),
                 },
-                body: bulkImage ? imageForm : JSON.stringify({
+                body: bulkMedia ? mediaForm : JSON.stringify({
                     action: "create_blast",
                     connection: bulkSender,
                     message: messageTemplate,
@@ -598,7 +598,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
             }
 
             setBulkPhones("");
-            setBulkImage(null);
+            setBulkMedia(null);
             setBulkPreview(null);
             setBulkStatus("Envio criado. Ele continuará automaticamente mesmo com a página fechada.");
             setSelectedBlastId(payload.id);
@@ -1035,35 +1035,39 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                     </div>
 
                     <div className="mt-4">
-                        <label htmlFor="blast-image" className="mb-1.5 block text-xs panel-type-xs font-medium text-gray-800 panel-text-primary">
-                            Imagem (opcional)
+                        <label htmlFor="blast-media" className="mb-1.5 block text-xs panel-type-xs font-medium text-gray-800 panel-text-primary">
+                            Imagem ou vídeo (opcional)
                         </label>
                         <input
-                            id="blast-image"
+                            id="blast-media"
                             type="file"
-                            accept="image/jpeg,image/png,image/webp"
+                            accept={BLAST_MEDIA_ACCEPT}
                             disabled={bulkSending}
                             onChange={(event) => {
                                 const file = event.target.files?.[0] || null;
                                 event.target.value = "";
-                                if (file && (file.size > 8 * 1024 * 1024 ||
-                                    !["image/jpeg", "image/png", "image/webp"].includes(file.type))) {
-                                    setBulkStatus("Escolha uma imagem JPG, PNG ou WebP de até 8 MB.");
+                                const validationError = file ? getBlastMediaError(file) : null;
+                                if (validationError) {
+                                    setBulkStatus(validationError);
                                     return;
                                 }
-                                setBulkImage(file);
+                                setBulkMedia(file);
                                 setBulkPreview(null);
                                 setBulkStatus("");
                             }}
                             className="block w-full max-w-md rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-white p-2 text-sm panel-type-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-gray-700"
                         />
-                        {bulkImage && bulkImageUrl && (
+                        {bulkMedia && bulkMediaUrl && (
                             <div className="mt-3 flex flex-wrap items-center gap-3">
-                                <img src={bulkImageUrl} alt="Prévia da imagem do envio" className="h-24 w-24 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard object-cover" />
+                                {bulkMedia.type === "video/mp4" ? (
+                                    <video src={bulkMediaUrl} aria-label="Prévia do vídeo do envio" muted playsInline preload="auto" className="h-24 w-24 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard object-contain bg-black" />
+                                ) : (
+                                    <img src={bulkMediaUrl} alt="Prévia da imagem do envio" className="h-24 w-24 rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard object-cover" />
+                                )}
                                 <div className="min-w-0">
-                                    <p className="max-w-64 truncate text-sm panel-type-sm text-gray-700">{bulkImage.name}</p>
-                                    <Button variant="secondary" disabled={bulkSending} onClick={() => setBulkImage(null)}>
-                                        Remover imagem
+                                    <p className="max-w-64 truncate text-sm panel-type-sm text-gray-700">{bulkMedia.name}</p>
+                                    <Button variant="secondary" disabled={bulkSending} onClick={() => setBulkMedia(null)}>
+                                        Remover anexo
                                     </Button>
                                 </div>
                             </div>
@@ -1105,7 +1109,7 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                             loading={bulkSending}
                             disabled={
                                 bulkSending ||
-                                (!bulkMessage.trim() && !bulkImage) ||
+                                (!bulkMessage.trim() && !bulkMedia) ||
                                 !parseBulkPhones(bulkPhones).length ||
                                 selectedBulkConnection?.status !== "WORKING"
                             }
@@ -1128,16 +1132,18 @@ export default function SupportSection({ section = "support" }: { section?: "sup
                             Confira se nomes, cidades e estabelecimentos estão corretos.
                             {bulkPreview ? ` ${bulkPreview.length} destinatário(s); prévia dos primeiros ${Math.min(20, bulkPreview.length)}.` : ""}
                         </p>
-                        {bulkImageUrl && (
-                            <img src={bulkImageUrl} alt="Imagem que será enviada" className="mt-4 max-h-52 max-w-full rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard object-contain" />
-                        )}
+                        {bulkMediaUrl && (bulkMedia?.type === "video/mp4" ? (
+                            <video src={bulkMediaUrl} aria-label="Vídeo que será enviado" controls playsInline preload="auto" className="mt-4 max-h-52 max-w-full rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard object-contain" />
+                        ) : (
+                            <img src={bulkMediaUrl} alt="Imagem que será enviada" className="mt-4 max-h-52 max-w-full rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard object-contain" />
+                        ))}
                         <div className="mt-4 max-h-[48dvh] space-y-3 overflow-y-auto">
                             {bulkPreview?.slice(0, 20).map((recipient, index) => (
                                 <div key={index} className="rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-3">
                                     <p className="mb-2 text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary">
                                         {index + 1}. {formatPhone(recipient.phone)}
                                     </p>
-                                    <p className="whitespace-pre-wrap text-sm panel-type-sm text-gray-800 panel-text-primary">{recipient.message || "Imagem sem legenda"}</p>
+                                    <p className="whitespace-pre-wrap text-sm panel-type-sm text-gray-800 panel-text-primary">{recipient.message || "Anexo sem legenda"}</p>
                                 </div>
                             ))}
                         </div>

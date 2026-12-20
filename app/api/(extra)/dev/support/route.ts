@@ -1,5 +1,6 @@
 import { SUPPORT_CONVERSATION_BLACKLISTED_SQL, getSupportBlacklist, addSupportBlacklistPhone, removeSupportBlacklistPhone, normalizeSupportBlacklistPhone, isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import { devPage } from "@/lib/dev/pagination";
+import { getBlastMediaError } from "@/lib/dev/supportBulk";
 import { getBlastHistory, getDailyBlastSends } from "@/lib/dev/blastHistory";
 import { SUPPORT_HANDOFF_PROMPT_MESSAGES } from "@/lib/services/supportHandoff";
 import { NextResponse } from "next/server";
@@ -330,8 +331,8 @@ export async function POST(request: Request) {
 
         const form = request.headers.get("content-type")?.startsWith("multipart/form-data")
             ? await request.formData() : null;
-        const imagePart = form?.get("image");
-        const imageFile = imagePart instanceof File ? imagePart : null;
+        const mediaPart = form?.get("media") ?? form?.get("image");
+        const mediaFile = mediaPart instanceof File ? mediaPart : null;
         const body = form ? {
             action: form.get("action"),
             connection: form.get("connection"),
@@ -355,7 +356,7 @@ export async function POST(request: Request) {
         }
 
         if (action === "create_blast") {
-            if (body.dailyLimit === null && !imageFile) {
+            if (body.dailyLimit === null && !mediaFile) {
                 return NextResponse.json(
                     { error: "Envios sem cadência devem ser feitos com a aba aberta." },
                     { status: 400 }
@@ -365,25 +366,27 @@ export async function POST(request: Request) {
                 ? body.recipients as BlastRecipientInput[] : [];
             const cadence = body.dailyLimit === null ? null : Number(body.dailyLimit);
             const campaignId = randomUUID();
-            let imagePath: string | null = null;
-            const storage = imageFile ? createSupabaseServerClient().storage.from("support-blast-media") : null;
+            let mediaPath: string | null = null;
+            const storage = mediaFile ? createSupabaseServerClient().storage.from("support-blast-media") : null;
             try {
-                if (imageFile) {
-                    if (imageFile.size > 8 * 1024 * 1024 ||
-                        !["image/jpeg", "image/png", "image/webp"].includes(imageFile.type)) {
-                        throw new Error("Envie uma imagem JPG, PNG ou WebP de até 8 MB.");
-                    }
-                    const image = await sharp(Buffer.from(await imageFile.arrayBuffer()), {
+                if (mediaFile && storage) {
+                    const validationError = getBlastMediaError(mediaFile);
+                    if (validationError) throw new Error(validationError);
+
+                    const source = Buffer.from(await mediaFile.arrayBuffer());
+                    const isVideo = mediaFile.type === "video/mp4";
+                    const contentType = isVideo ? "video/mp4" : "image/jpeg";
+                    const media = isVideo ? source : await sharp(source, {
                         limitInputPixels: 40_000_000,
                     }).rotate().resize(1200, 1200, {
                         fit: "inside", withoutEnlargement: true,
                     }).flatten({ background: "#ffffff" }).jpeg({ quality: 82 }).toBuffer();
-                    if (image.length > 2 * 1024 * 1024) {
+                    if (!isVideo && media.length > 2 * 1024 * 1024) {
                         throw new Error("Imagem muito grande após otimização.");
                     }
-                    imagePath = `campaigns/${campaignId}.jpg`;
-                    const { error: uploadError } = await storage!.upload(imagePath, image, {
-                        contentType: "image/jpeg", upsert: false,
+                    mediaPath = `campaigns/${campaignId}.${isVideo ? "mp4" : "jpg"}`;
+                    const { error: uploadError } = await storage.upload(mediaPath, media, {
+                        contentType, upsert: false,
                     });
                     if (uploadError) throw uploadError;
                 }
@@ -394,15 +397,15 @@ export async function POST(request: Request) {
                     skipRecent: body.skipRecent !== false,
                     recipients,
                     campaignId,
-                    imagePath,
+                    imagePath: mediaPath,
                 });
                 return NextResponse.json({ ok: true, id });
             } catch (error) {
-                if (imagePath && storage) {
+                if (mediaPath && storage) {
                     try {
-                        await storage.remove([imagePath]);
+                        await storage.remove([mediaPath]);
                     } catch (cleanupError) {
-                        console.warn("[SUPPORT_BLAST] image_cleanup_failed:", cleanupError);
+                        console.warn("[SUPPORT_BLAST] media_cleanup_failed:", cleanupError);
                     }
                 }
                 return NextResponse.json(
