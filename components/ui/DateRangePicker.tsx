@@ -8,26 +8,31 @@ import Button from "./Button";
 import { DATE_FILTER_PRESETS, formatDate, formatRangeDate, parseDate, type DateRange, type DateFilterPreset } from "@/lib/utils/dateRange";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
-export default function DateRangePicker({ value, onChange, presets = DATE_FILTER_PRESETS, allowClear = false, allowFuture = false, allowOpenEnd = false, label = "Período", showLabel = true, emptyLabel = "Todo o período", singleDate = false, iconOnly = false, active = false, formatLabel }: {
+export default function DateRangePicker({ value, onChange, presets = DATE_FILTER_PRESETS, allowClear = false, allowFuture = false, allowOpenEnd = false, label = "Período", showLabel = true, emptyLabel = "Todo o período", singleDate = false, iconOnly = false, active = false, formatLabel, minDate }: {
     value: DateRange; onChange: (range: DateRange) => void; presets?: DateFilterPreset[]; allowClear?: boolean;
     allowFuture?: boolean; allowOpenEnd?: boolean; label?: string; showLabel?: boolean; emptyLabel?: string;
-    singleDate?: boolean; iconOnly?: boolean; active?: boolean; formatLabel?: (range: DateRange) => string;
+    singleDate?: boolean; iconOnly?: boolean; active?: boolean; formatLabel?: (range: DateRange) => string; minDate?: string;
 }) {
     const [open, setOpen] = useState(false);
     const { mounted, trigger, popup, style, className, onTransitionEnd } = useAnchoredPopover(open, setOpen);
     const [draft, setDraft] = useState(value);
     const [selectingEnd, setSelectingEnd] = useState(false);
     const [hoverDate, setHoverDate] = useState("");
-    const [month, setMonth] = useState(() => parseDate((allowFuture ? value.startDate || value.endDate : value.endDate) || formatDate(new Date())));
     const today = formatDate(new Date());
+    const preferredDate = (allowFuture ? value.startDate || value.endDate : value.endDate) || today;
+    const initialMonth = () => parseDate(minDate && preferredDate < minDate ? minDate : preferredDate);
+    const [month, setMonth] = useState(initialMonth);
+    const beforeMinimum = (date: string) => Boolean(minDate && date && date < minDate);
+    const rangeBeforeMinimum = (range: DateRange) => beforeMinimum(range.startDate) || beforeMinimum(range.endDate);
     useEffect(() => {
         if (!mounted || !open || !allowFuture) return;
         const frame = requestAnimationFrame(() => popup.current?.querySelector<HTMLButtonElement>('.calendar-grid button[aria-pressed="true"]:not(:disabled), .calendar-grid button:not(:disabled)')?.focus());
         return () => cancelAnimationFrame(frame);
     }, [mounted, open, allowFuture, popup]);
-    const toggle = () => { if (!open) { setDraft(value); setSelectingEnd(false); setHoverDate(""); setMonth(parseDate((allowFuture ? value.startDate || value.endDate : value.endDate) || today)); } setOpen(!open); };
-    const apply = (range: DateRange) => { onChange(range); setOpen(false); trigger.current?.focus(); };
+    const toggle = () => { if (!open) { setDraft(value); setSelectingEnd(false); setHoverDate(""); setMonth(initialMonth()); } setOpen(!open); };
+    const apply = (range: DateRange) => { if (rangeBeforeMinimum(range)) return; onChange(range); setOpen(false); trigger.current?.focus(); };
     const chooseDay = (date: string) => {
+        if (beforeMinimum(date)) return;
         if (singleDate) { setDraft({ startDate: date, endDate: date }); setSelectingEnd(false); setHoverDate(""); return; }
         if (!selectingEnd) { setDraft({ startDate: date, endDate: date }); setSelectingEnd(true); }
         else { setDraft({ startDate: date < draft.startDate ? date : draft.startDate, endDate: date < draft.startDate ? draft.startDate : date }); setSelectingEnd(false); setHoverDate(""); }
@@ -61,27 +66,32 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
             onTransitionEnd={onTransitionEnd}
             onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); trigger.current?.focus(); } }}>
             {popupPresets.length > 0 && <div className="grid grid-cols-2 gap-2 border-b border-gray-200 panel-border-standard p-4 md:p-3">
-                {popupPresets.map(preset => <button key={preset.label} type="button" className="rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard px-3 py-2 md:py-1.5 text-left text-sm panel-type-sm hover:bg-gray-50" onClick={() => apply(preset.getRange())}>{preset.label}</button>)}
+                {popupPresets.map(preset => <button key={preset.label} type="button" className="rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard px-3 py-2 md:py-1.5 text-left text-sm panel-type-sm hover:bg-gray-50" disabled={rangeBeforeMinimum(preset.getRange())} onClick={() => apply(preset.getRange())}>{preset.label}</button>)}
             </div>}
             <div className="p-4 md:p-3">
                 <div className="mb-3 md:mb-2 flex items-center justify-between">
-                    <button type="button" aria-label="Mês anterior" className="calendar-nav md:h-7! md:w-7!" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><PanelIcon icon={ChevronLeft} iconSize={16} /></button>
+                    <button type="button" aria-label="Mês anterior" className="calendar-nav md:h-7! md:w-7!" disabled={beforeMinimum(formatDate(new Date(month.getFullYear(), month.getMonth(), 0)))} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><PanelIcon icon={ChevronLeft} iconSize={16} /></button>
                     <span className="font-medium capitalize">{month.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</span>
                     <button type="button" aria-label="Próximo mês" className="calendar-nav md:h-7! md:w-7!" disabled={!allowFuture && month.getFullYear() === new Date().getFullYear() && month.getMonth() === new Date().getMonth()} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><PanelIcon icon={ChevronRight} iconSize={16} /></button>
                 </div>
                 <div className="grid grid-cols-7 text-center text-xs panel-type-xs text-gray-500 panel-text-secondary">{["D", "S", "T", "Q", "Q", "S", "S"].map((day, index) => <span key={index} className="py-2 md:py-1">{day}</span>)}</div>
                 <div className="calendar-grid grid grid-cols-7" onMouseLeave={() => setHoverDate("")}>
-                    {cells.map(date => { const day = formatDate(date); const selected = day === draft.startDate || day === previewEnd; const between = Boolean(rangeStart && day > rangeStart && day < rangeEnd);
+                    {cells.map(date => {
+                        const day = formatDate(date);
+                        const beforeMin = beforeMinimum(day);
+                        const disabled = beforeMin || (!allowFuture && day > today);
+                        const selected = !beforeMin && (day === draft.startDate || day === previewEnd);
+                        const between = !beforeMin && Boolean(rangeStart && day > rangeStart && day < rangeEnd);
                         return <button key={day} type="button" aria-label={date.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" })} aria-pressed={selected}
-                            className="md:h-8!" data-date={day} data-outside={date.getMonth() !== month.getMonth()} data-range={between} disabled={!allowFuture && day > today}
-                            onMouseEnter={() => selectingEnd && setHoverDate(day)} onClick={() => chooseDay(day)}
+                            className="md:h-8!" data-date={day} data-outside={date.getMonth() !== month.getMonth()} data-before-min={beforeMin || undefined} data-range={between} disabled={disabled}
+                            onMouseEnter={() => !disabled && selectingEnd && setHoverDate(day)} onClick={() => chooseDay(day)}
                             onKeyDown={event => { const offset = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[event.key]; if (offset) { event.preventDefault(); const next = new Date(date); next.setDate(next.getDate() + offset); popup.current?.querySelector<HTMLButtonElement>(`[data-date="${formatDate(next)}"]`)?.focus(); } }}>
                             {date.getDate()}
                         </button>;
                     })}
                 </div>
                 {allowOpenEnd && <button type="button" className="calendar-preset mt-3 w-full rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard px-3 py-2 text-left" disabled={!draft.startDate} aria-pressed={Boolean(draft.startDate && !draft.endDate)} onClick={() => { setDraft({ ...draft, endDate: "" }); setSelectingEnd(false); setHoverDate(""); }}>Sem data final</button>}
-                <div className="mt-4 md:mt-3 flex justify-end gap-2"><Button variant="secondary" onClick={() => { setOpen(false); trigger.current?.focus(); }}>Cancelar</Button><Button disabled={!draft.startDate || (!allowOpenEnd && !draft.endDate) || Boolean(draft.endDate && draft.endDate < draft.startDate) || (!allowFuture && (draft.endDate > today || draft.startDate > today))} onClick={() => apply(draft)}>Aplicar</Button></div>
+                <div className="mt-4 md:mt-3 flex justify-end gap-2"><Button variant="secondary" onClick={() => { setOpen(false); trigger.current?.focus(); }}>Cancelar</Button><Button disabled={!draft.startDate || (!allowOpenEnd && !draft.endDate) || Boolean(draft.endDate && draft.endDate < draft.startDate) || rangeBeforeMinimum(draft) || (!allowFuture && (draft.endDate > today || draft.startDate > today))} onClick={() => apply(draft)}>Aplicar</Button></div>
             </div>
         </div>, document.body)}
     </div>;
