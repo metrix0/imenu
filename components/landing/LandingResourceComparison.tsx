@@ -250,18 +250,6 @@ function normalizeSearch(value: string) {
         .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
-function matchingSections(query: string) {
-    const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
-    return RESOURCE_SECTIONS.map(section => ({
-        title: section.title,
-        categoryTitle: section.categoryTitle ?? section.title,
-        rows: comparisonRows(section, Boolean(section.imenu || section.competitor)).filter(row => {
-            const text = normalizeSearch([section.categoryTitle ?? section.title, row.title, row.description].join(" "));
-            return terms.every(term => term.length > 2 ? text.includes(term) : text.split(" ").some(word => word.startsWith(term)));
-        }),
-    })).filter(section => section.rows.length > 0);
-}
-
 const HIGHLIGHTED_RESOURCES = new Set([
     "Cardápio Digital Ilimitado",
     "Pedidos ilimitados",
@@ -274,24 +262,47 @@ const comparisonHighlights = RESOURCE_SECTIONS.flatMap(section =>
     comparisonRows(section, Boolean(section.imenu || section.competitor))
 ).filter(row => HIGHLIGHTED_RESOURCES.has(row.title)).map(row => ({ ...row, section: false }));
 
-function ResourceAccess({ row }: { row: ComparisonRow }) {
-    if (row.catalogAvailability === "plus" || row.imenu === "iMenu Plus" || row.imenu === "plusLink") {
-        return <Badge variant="neutral" title="Disponível no iMenu Plus">Plus</Badge>;
-    }
-    if (row.imenu === "assistantLimited") return <Badge variant="neutral">Grátis, com limites</Badge>;
-    if (row.imenu === "development") return <Badge variant="neutral">Em desenvolvimento</Badge>;
-    return null;
+const HIGHLIGHTS_TITLE = "Principais vantagens";
+const catalogSections = [
+    { title: HIGHLIGHTS_TITLE, categoryTitle: HIGHLIGHTS_TITLE, rows: comparisonHighlights, comparison: true },
+    ...RESOURCE_SECTIONS.map(section => ({
+        title: section.title,
+        categoryTitle: section.categoryTitle ?? section.title,
+        rows: comparisonRows(section, Boolean(section.imenu || section.competitor)),
+        comparison: false,
+    })),
+];
+
+function matchingSections(query: string) {
+    const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
+    return catalogSections.map(section => ({
+        ...section,
+        rows: section.rows.filter(row => {
+            const text = normalizeSearch([section.categoryTitle, row.title, row.description].join(" "));
+            return terms.every(term => term.length > 2 ? text.includes(term) : text.split(" ").some(word => word.startsWith(term)));
+        }),
+    })).filter(section => section.rows.length > 0);
 }
 
-function ResourceCategory({ title, rows, open, onOpenChange }: {
+function ResourceAccess({ row }: { row: ComparisonRow }) {
+    const value = row.catalogAvailability === "plus" ? "iMenu Plus" : row.imenu;
+    if (value === "development") {
+        return <>{" "}<Badge variant="neutral">Em desenvolvimento</Badge></>;
+    }
+    if (value !== "iMenu Plus" && value !== "plusLink" && value !== "assistantLimited") return null;
+    return <>{" "}<ResourceImenuValue value={value} /></>;
+}
+
+function ResourceCategory({ title, rows, comparison, open, onOpenChange }: {
     title: string;
     rows: ComparisonRow[];
+    comparison: boolean;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
     const disclosure = useCollapsible({ open, onOpenChange });
     return (
-        <section data-resource-category="">
+        <section data-resource-category={comparison ? "highlights" : "resources"}>
             <h4>
                 <button {...disclosure.triggerProps}
                     className="flex min-h-12 w-full min-w-0 cursor-pointer items-center justify-between gap-3 bg-[var(--panel-background)] px-4 py-3 text-left transition-colors hover:bg-[var(--panel-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
@@ -303,17 +314,28 @@ function ResourceCategory({ title, rows, open, onOpenChange }: {
                 </button>
             </h4>
             <CollapsibleContent id={disclosure.contentId} expanded={open} className="!duration-300 motion-reduce:!transition-none">
-                <ul className="border-t border-[var(--panel-border)]">
-                    {rows.map(row => (
-                        <li key={row.key} data-resource-item="" className="grid gap-1.5 px-4 py-3 even:bg-[var(--panel-background)] sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-baseline sm:gap-6">
-                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                                <strong className="text-sm font-semibold leading-5">{row.title}</strong>
-                                <ResourceAccess row={row} />
-                            </div>
-                            <p className="text-sm leading-5 text-[color:var(--panel-muted)]">{row.description}</p>
-                        </li>
-                    ))}
-                </ul>
+                {comparison ? (
+                    <div className="landing-resource-table min-w-0 border-t border-[var(--panel-border)]">
+                        <ResourceDataTable rows={rows} />
+                    </div>
+                ) : (
+                    <div className="border-t border-[var(--panel-border)]">
+                        <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,3fr)] border-b border-[var(--panel-border)] bg-[var(--panel-soft)] text-xs font-medium text-[color:var(--panel-muted)] sm:grid">
+                            <span className="px-4 py-2.5">Recursos</span>
+                            <span className="border-l border-[var(--panel-border)] px-4 py-2.5">Descrição</span>
+                        </div>
+                        <ul>
+                            {rows.map(row => (
+                                <li key={row.key} data-resource-item="" className="grid gap-1.5 px-4 py-3 even:bg-[var(--panel-background)] sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-0 sm:p-0">
+                                    <strong className="min-w-0 text-sm font-semibold leading-5 sm:px-4 sm:py-3">{row.title}</strong>
+                                    <p className="min-w-0 text-sm leading-5 text-[color:var(--panel-muted)] sm:border-l sm:border-[var(--panel-border)] sm:px-4 sm:py-3">
+                                        {row.description}<ResourceAccess row={row} />
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
             </CollapsibleContent>
         </section>
     );
@@ -322,14 +344,14 @@ function ResourceCategory({ title, rows, open, onOpenChange }: {
 export function LandingSearchableResourceComparison() {
     const searchInput = useRef<HTMLInputElement>(null);
     const [query, setQuery] = useState("");
-    const [expanded, setExpanded] = useState<string[]>([]);
+    const [expanded, setExpanded] = useState<string[]>([HIGHLIGHTS_TITLE]);
     const sections = matchingSections(query);
     const searching = Boolean(normalizeSearch(query));
-    const matchingCount = sections.reduce((count, section) => count + section.rows.length, 0);
+    const matchingCount = new Set(sections.flatMap(section => section.rows.map(row => row.key))).size;
 
     function search(value: string) {
         setQuery(value);
-        setExpanded(normalizeSearch(value) ? matchingSections(value).map(section => section.title) : []);
+        setExpanded(normalizeSearch(value) ? matchingSections(value).map(section => section.title) : [HIGHLIGHTS_TITLE]);
     }
 
     function toggleCategory(title: string, open: boolean) {
@@ -340,7 +362,7 @@ export function LandingSearchableResourceComparison() {
         <>
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h3 className="text-xl font-bold tracking-tight sm:text-2xl">Todos os recursos do iMenu</h3>
-                <div className="w-full sm:max-w-xs">
+                <div className="w-full sm:w-[48%] sm:max-w-md">
                     <Input ref={searchInput} type="search" aria-label="Buscar recurso" placeholder="Buscar recurso..." spellCheck={false}
                         icon={<PanelIcon icon={Search} iconSize={18} aria-hidden="true" />}
                         className="!min-h-11 !py-2 !text-base"
@@ -348,7 +370,7 @@ export function LandingSearchableResourceComparison() {
                         onClear={() => { search(""); searchInput.current?.focus(); }} />
                 </div>
             </div>
-            {searching && matchingCount > 0 && <p role="status" className="mb-3 text-sm text-[color:var(--panel-muted)]">
+            {searching && matchingCount > 0 && <p role="status" className="sr-only">
                 {matchingCount} {matchingCount === 1 ? "recurso encontrado" : "recursos encontrados"}
             </p>}
             {matchingCount === 0 ? (
@@ -356,17 +378,11 @@ export function LandingSearchableResourceComparison() {
             ) : (
                 <div className="min-w-0 overflow-hidden rounded-[10px] border border-[var(--panel-border)] divide-y divide-[var(--panel-border)] [overflow-anchor:none]">
                     {sections.map(section => (
-                        <ResourceCategory key={section.title} title={section.categoryTitle} rows={section.rows}
+                        <ResourceCategory key={section.title} title={section.categoryTitle} rows={section.rows} comparison={section.comparison}
                             open={expanded.includes(section.title)} onOpenChange={open => toggleCategory(section.title, open)} />
                     ))}
                 </div>
             )}
-            <div className="mt-8 sm:mt-10">
-                <h3 className="mb-3 text-lg font-bold sm:text-xl">Compare as principais vantagens</h3>
-                <div className="landing-resource-table min-w-0">
-                    <ResourceDataTable rows={comparisonHighlights} />
-                </div>
-            </div>
         </>
     );
 }

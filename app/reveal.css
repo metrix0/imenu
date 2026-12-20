@@ -72,6 +72,7 @@
 }
 
 #comparacao .landing-resource-table table { table-layout: fixed; }
+#comparacao .landing-resource-table > [data-ui="table"] { border: 0; border-radius: 0; }
 
 @media (max-width: 639px) {
     #comparacao .landing-resource-table :is(thead th, tbody tr > :is(th, td)) {
