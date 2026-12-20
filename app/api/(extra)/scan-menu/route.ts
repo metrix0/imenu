@@ -10,6 +10,7 @@ import { getMenuLinkError } from "@/lib/menu/menuLinkErrors";
 import { query } from "@/lib/database/sql";
 import { importMenuPhotos, importScannedProductPhoto, importScannedMenuPhotos, type MenuPhotoBox } from "@/lib/menu/importMenuPhotos";
 import { menuPhotoPdfParts } from "@/lib/menu/menuPhotoPdf";
+import { InvalidMenuScanFileError, invalidMenuScanFileMessage, isMenuScanMimeType, menuScanMimeTypeFromName } from "@/lib/menu/scanFileFormats";
 import { recordGeminiMenuFallback } from "@/lib/dev/health";
 import {
     beginMenuScan, claimMenuScanAnalysis, menuScanFileMetadata, menuScanFilePaths,
@@ -421,16 +422,14 @@ function getGeminiErrorMessage(responseBody: string): string | null {
     }
 }
 
-function isPdfUrl(value: string): boolean {
+function menuScanUrlMimeType(value: string): string | undefined {
     try {
-        const pathname = decodeURIComponent(
-            new URL(value).pathname
-        ).toLowerCase();
-        return pathname.endsWith(".pdf");
+        const url = new URL(value);
+        if (url.protocol === "https:" || url.protocol === "http:") {
+            return menuScanMimeTypeFromName(decodeURIComponent(url.pathname));
+        }
     } catch {
-        return decodeURIComponent(value.split("?")[0])
-            .toLowerCase()
-            .endsWith(".pdf");
+        return undefined;
     }
 }
 
@@ -440,29 +439,10 @@ function inferMimeType(url: string, responseContentType: string | null): string 
         .trim()
         .toLowerCase();
 
-    if (
-        contentType === "application/pdf" ||
-        contentType?.startsWith("image/")
-    ) {
-        return contentType;
-    }
-
-    if (isPdfUrl(url)) return "application/pdf";
-
-    let pathname = "";
-    try {
-        pathname = decodeURIComponent(new URL(url).pathname).toLowerCase();
-    } catch {
-        pathname = decodeURIComponent(url.split("?")[0]).toLowerCase();
-    }
-
-    if (pathname.endsWith(".png")) return "image/png";
-    if (pathname.endsWith(".webp")) return "image/webp";
-    if (pathname.endsWith(".gif")) return "image/gif";
-    if (pathname.endsWith(".heic")) return "image/heic";
-    if (pathname.endsWith(".heif")) return "image/heif";
-
-    return "image/jpeg";
+    const mimeType = !contentType || contentType === "application/octet-stream"
+        ? menuScanUrlMimeType(url) : contentType;
+    if (!mimeType || !isMenuScanMimeType(mimeType)) throw new InvalidMenuScanFileError();
+    return mimeType;
 }
 
 function parsePizzaOptions(value: unknown): Array<{ name: string; price_cents: number | null }> {
@@ -620,12 +600,6 @@ async function fetchSourceFile(
         url,
         response.headers.get("content-type")
     );
-
-    if (mimeType !== "application/pdf" && !mimeType.startsWith("image/")) {
-        throw new Error(
-            `Formato não suportado para leitura de cardápio: ${mimeType}.`
-        );
-    }
 
     let displayName = "menu";
     try {
@@ -1021,7 +995,7 @@ async function openAiMenuFiles(urls: string[]) {
     let remainingBase64Chars = 48_000_000;
     for (const [index, url] of urls.entries()) {
         files.push({ type: "input_text", text: `Arquivo ${index + 1}:` });
-        if (!isPdfUrl(url)) {
+        if (menuScanUrlMimeType(url) !== "application/pdf") {
             files.push({ type: "input_image", image_url: url, detail: "high" });
             continue;
         }
@@ -1410,6 +1384,9 @@ export async function POST(req: Request) {
                 { status: 400 }
             );
         }
+        if (!isLinkImport && urls.some(url => !menuScanUrlMimeType(url))) {
+            throw new InvalidMenuScanFileError();
+        }
 
         let ownedSourceUrls: string[] = [];
         const source = diagnostic.source;
@@ -1421,7 +1398,8 @@ export async function POST(req: Request) {
                 source.totalBytes = metadata?.totalBytes;
                 if (metadata) ownedSourceUrls = urls;
                 if (attemptId) retryFingerprint = metadata?.fingerprint;
-            } catch {
+            } catch (error) {
+                if (error instanceof InvalidMenuScanFileError) throw error;
                 console.warn("[SCAN_MENU] Não foi possível identificar os arquivos da importação.");
             }
         }
@@ -1492,6 +1470,7 @@ export async function POST(req: Request) {
                     );
                     scanDiagnostic.geminiItems = parsed.items.length;
                 } catch (geminiError) {
+                    if (geminiError instanceof InvalidMenuScanFileError) throw geminiError;
                     scanDiagnostic.geminiError = geminiFallbackReason(geminiError);
                     if (!openAiApiKey || !shouldUseOpenAIFallback(geminiError)) {
                         scanDiagnostic.errorCode = "gemini_failed";
@@ -1577,6 +1556,10 @@ export async function POST(req: Request) {
         if (retryFingerprint) diagnostic.retryDraft = { fingerprint: retryFingerprint, result };
         return NextResponse.json(result);
     } catch (error: unknown) {
+        if (error instanceof InvalidMenuScanFileError) {
+            if (diagnostic) diagnostic.errorCode = "invalid_files";
+            return NextResponse.json({ error: invalidMenuScanFileMessage, errorCode: "invalid_files" }, { status: 400 });
+        }
         if (diagnostic && !diagnostic.errorCode) {
             diagnostic.errorCode = error instanceof MenuLinkError ? error.code : "scan_failed";
         }

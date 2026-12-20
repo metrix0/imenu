@@ -77,6 +77,52 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
+it.each(["menu.zip", "menu.docx", "menu.xlsx", "menu.svg", "menu"])(
+    "rejects unsupported scan files before reaching OpenAI: %s", async filename => {
+        setExistingItems(0);
+        delete process.env.MENU_SCAN_PROVIDER;
+        const response = await POST(new Request(url, {
+            method: "POST", headers: { Authorization: "Bearer test", "Content-Type": "application/json" },
+            body: JSON.stringify({ restaurantId, urls: ["https://example.test/menu.png", `https://example.test/${filename}`] }),
+        }));
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ errorCode: "invalid_files" });
+        expect(mockOpenAiCreate).not.toHaveBeenCalled();
+        expect(recordGeminiMenuFallback).not.toHaveBeenCalled();
+        expect(diagnostics().at(-1)?.[1].slice(3, 8)).toEqual([null, null, null, null, "invalid_files"]);
+    },
+);
+
+it("rejects an uploaded ZIP even if its filename ends in PDF", async () => {
+    setExistingItems(0);
+    const standardQuery = (query as jest.Mock).getMockImplementation()!;
+    (query as jest.Mock).mockImplementation((sql, params) => sql.includes("FROM unnest")
+        ? Promise.resolve({ rows: [{ size: "100", etag: null, mime: "application/zip" }] })
+        : standardQuery(sql, params));
+    (requireRestaurantOwner as jest.Mock).mockResolvedValue({ user: { id: "test-owner" } });
+    jest.replaceProperty(process, "env", { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "https://storage.example.test" });
+    const source = "https://storage.example.test/storage/v1/object/public/full-menu-images-ai/10000000-1000-1000-1000-100000000000-menu.pdf";
+    const response = await POST(new Request(url, {
+        method: "POST", body: JSON.stringify({ restaurantId, urls: [source] }),
+    }));
+    expect(response.status).toBe(400);
+    expect(mockOpenAiCreate).not.toHaveBeenCalled();
+    expect(recordGeminiMenuFallback).not.toHaveBeenCalled();
+    expect(diagnostics().at(-1)?.[1].slice(3, 8)).toEqual([null, null, null, null, "invalid_files"]);
+});
+
+it("rejects a ZIP content type before Gemini upload or OpenAI fallback", async () => {
+    setExistingItems(0);
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+    const fetchSource = jest.spyOn(global, "fetch").mockResolvedValueOnce(new Response("zip", { headers: { "content-type": "application/zip" } }));
+    const response = await POST(post());
+    expect(response.status).toBe(400);
+    expect(fetchSource).toHaveBeenCalledTimes(1);
+    expect(mockOpenAiCreate).not.toHaveBeenCalled();
+    expect(recordGeminiMenuFallback).not.toHaveBeenCalled();
+    expect(diagnostics().at(-1)?.[1].slice(3, 8)).toEqual([null, null, null, null, "invalid_files"]);
+});
+
 it.each([0, 1, 2, 10])("allows free scans with %i existing products", async itemCount => {
     setExistingItems(itemCount);
     expect(await (await GET(request())).json()).toEqual({ hasItems: itemCount >= 2, allowed: true });
@@ -317,7 +363,7 @@ it.each(["image/jpeg", "application/pdf"])("attaches a confirmed single product'
     setExistingItems(0);
     const standardQuery = (query as jest.Mock).getMockImplementation()!;
     (query as jest.Mock).mockImplementation((sql, params) =>
-        sql.includes("FROM unnest") ? Promise.resolve({ rows: [{ size: "5", etag: null }] }) : standardQuery(sql, params));
+        sql.includes("FROM unnest") ? Promise.resolve({ rows: [{ size: "5", etag: null, mime: mimeType }] }) : standardQuery(sql, params));
     (requireRestaurantOwner as jest.Mock).mockResolvedValue({ user: { id: "test-owner" } });
     jest.replaceProperty(process, "env", { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "https://storage.example.test" });
     const extension = mimeType === "application/pdf" ? "pdf" : "jpg";
@@ -344,7 +390,7 @@ it.each([false, true])("attaches each owned product photo to the right item (mix
     setExistingItems(0);
     const standardQuery = (query as jest.Mock).getMockImplementation()!;
     (query as jest.Mock).mockImplementation((sql, params) =>
-        sql.includes("FROM unnest") ? Promise.resolve({ rows: Array(mixed ? 3 : 2).fill({ size: "5", etag: null }) }) : standardQuery(sql, params));
+        sql.includes("FROM unnest") ? Promise.resolve({ rows: Array.from({ length: mixed ? 3 : 2 }, (_, index) => ({ size: "5", etag: null, mime: index === 1 ? "application/pdf" : "image/jpeg" })) }) : standardQuery(sql, params));
     (requireRestaurantOwner as jest.Mock).mockResolvedValue({ user: { id: "test-owner" } });
     jest.replaceProperty(process, "env", { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "https://storage.example.test" });
     const prefix = "https://storage.example.test/storage/v1/object/public/full-menu-images-ai/";
@@ -392,7 +438,7 @@ it("prepares owned menu photo crops without changing the item details or standal
     setExistingItems(0);
     const standardQuery = (query as jest.Mock).getMockImplementation()!;
     (query as jest.Mock).mockImplementation((sql, params) =>
-        sql.includes("FROM unnest") ? Promise.resolve({ rows: [{ size: "5", etag: null }] }) : standardQuery(sql, params));
+        sql.includes("FROM unnest") ? Promise.resolve({ rows: [{ size: "5", etag: null, mime: "application/pdf" }] }) : standardQuery(sql, params));
     (requireRestaurantOwner as jest.Mock).mockResolvedValue({ user: { id: "test-owner" } });
     jest.replaceProperty(process, "env", { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "https://storage.example.test" });
     const source = "https://storage.example.test/storage/v1/object/public/full-menu-images-ai/10000000-1000-1000-1000-100000000000-menu.pdf";
@@ -430,7 +476,7 @@ it("returns the menu before deferred cropping, streams photos with no second AI 
     setExistingItems(0);
     const standardQuery = (query as jest.Mock).getMockImplementation()!;
     (query as jest.Mock).mockImplementation((sql, params) =>
-        sql.includes("FROM unnest") ? Promise.resolve({ rows: [{ size: "5", etag: null }] }) : standardQuery(sql, params));
+        sql.includes("FROM unnest") ? Promise.resolve({ rows: [{ size: "5", etag: null, mime: "application/pdf" }] }) : standardQuery(sql, params));
     (requireRestaurantOwner as jest.Mock).mockResolvedValue({ user: { id: "test-owner" } });
     jest.replaceProperty(process, "env", { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "https://storage.example.test", SUPABASE_SERVICE_ROLE_KEY: "test-signing-key" });
     const source = "https://storage.example.test/storage/v1/object/public/full-menu-images-ai/10000000-1000-1000-1000-100000000000-menu.pdf";
@@ -472,7 +518,7 @@ it("maps padded guide coordinates back to the original uploaded JPEG before crop
     setExistingItems(0);
     const standardQuery = (query as jest.Mock).getMockImplementation()!;
     (query as jest.Mock).mockImplementation((sql, params) =>
-        sql.includes("FROM unnest") ? Promise.resolve({ rows: [{ size: "5", etag: null }] }) : standardQuery(sql, params));
+        sql.includes("FROM unnest") ? Promise.resolve({ rows: [{ size: "5", etag: null, mime: "application/pdf" }] }) : standardQuery(sql, params));
     (requireRestaurantOwner as jest.Mock).mockResolvedValue({ user: { id: "test-owner" } });
     jest.replaceProperty(process, "env", { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "https://storage.example.test" });
     const source = "https://storage.example.test/storage/v1/object/public/full-menu-images-ai/10000000-1000-1000-1000-100000000000-menu.pdf";
