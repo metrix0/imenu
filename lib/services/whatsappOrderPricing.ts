@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { fetchAddressByCEP, fetchCoordinates, type Coordinates } from "@/lib/api/geocodingBase";
 import { lookupCnefe, lookupCnefePostalAddress } from "@/lib/delivery/cnefe";
-import { findNeighborhoodDeliveryRule } from "@/lib/delivery/neighborhood";
+import { findNeighborhoodDeliveryRule, normalizeNeighborhoodName, parseNeighborhoodDeliveryRules } from "@/lib/delivery/neighborhood";
 import { findCheckoutDeliveryTier, getCheckoutDeliveryDistanceKm, getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
@@ -77,12 +77,18 @@ function fullAddress(address: DraftAddress) {
     return [address.rua, address.numero, address.bairro, `${address.cidade} - ${address.estado}`, address.cep, "Brasil"].join(", ");
 }
 
-export async function resolveWhatsAppAddress(restaurant: CheckoutRestaurant, address: DraftAddress) {
-    if (!address.rua || !address.numero || !address.bairro || !address.cidade || !/^[A-Z]{2}$/.test(address.estado)) {
-        throw new WhatsAppOrderError("Informe rua, número, bairro, cidade e estado da entrega.");
-    }
+function requireCompleteAddress(restaurant: CheckoutRestaurant, address: DraftAddress) {
+    const missing = [
+        !address.rua && "rua", !address.numero && "número", !address.bairro && "bairro",
+        !address.cidade && "cidade", !/^[A-Z]{2}$/.test(address.estado) && "UF",
+        !(restaurant.delivery_fee_mode === "neighborhood" && restaurant.small_city_mode_enabled) &&
+            !/^\d{8}$/.test(address.cep) && "CEP com 8 dígitos",
+    ].filter(Boolean);
+    if (missing.length) throw new WhatsAppOrderError(`Complete o endereço de entrega: ${missing.join(", ")}.`);
+}
+
+async function resolveWhatsAppAddress(restaurant: CheckoutRestaurant, address: DraftAddress) {
     if (restaurant.delivery_fee_mode === "neighborhood" && restaurant.small_city_mode_enabled) return null;
-    if (!/^\d{8}$/.test(address.cep)) throw new WhatsAppOrderError("Informe o CEP de entrega com 8 dígitos.");
 
     const postal = await fetchAddressByCEP(address.cep, lookupCnefePostalAddress);
     if (!postal) throw new WhatsAppOrderError("Não consegui validar o CEP. Confira o endereço.");
@@ -110,7 +116,7 @@ export async function resolveWhatsAppAddress(restaurant: CheckoutRestaurant, add
     return point;
 }
 
-function deliveryTerms(restaurant: CheckoutRestaurant, draft: WhatsAppOrderDraft, point: Coordinates | null) {
+function deliveryTerms(restaurant: CheckoutRestaurant, draft: Pick<WhatsAppOrderDraft, "destination" | "address" | "deliveryZone">, point: Coordinates | null) {
     const pickup = draft.destination === "retirada";
     const location = getCheckoutFulfillment(restaurant, false, pickup);
     if (pickup) {
@@ -120,9 +126,8 @@ function deliveryTerms(restaurant: CheckoutRestaurant, draft: WhatsAppOrderDraft
     if (!draft.destination) throw new WhatsAppOrderError("Você prefere entrega ou retirada?");
     if (location.deliveryDisabled || location.missingDeliveryOrigin) throw new WhatsAppOrderError("A entrega não está disponível neste cardápio.");
     if (!draft.address) throw new WhatsAppOrderError("Informe o endereço de entrega.");
-    const { bairro, cidade, estado } = draft.address;
     const rule = restaurant.delivery_fee_mode === "neighborhood"
-        ? findNeighborhoodDeliveryRule(restaurant.delivery_neighborhood_fee_json, bairro, cidade, estado)
+        ? whatsappNeighborhoodRule(restaurant, draft.address, draft.deliveryZone)
         : point && findCheckoutDeliveryTier(
             getCheckoutDeliveryDistanceKm(false, Number(restaurant.latitude), Number(restaurant.longitude), point.latitude, point.longitude),
             restaurant.delivery_fee_json,
@@ -133,6 +138,40 @@ function deliveryTerms(restaurant: CheckoutRestaurant, draft: WhatsAppOrderDraft
         throw new WhatsAppOrderError("Esse endereço está fora da área de entrega.");
     }
     return { fee, time: time || 40 };
+}
+
+function whatsappNeighborhoodRule(restaurant: CheckoutRestaurant, address: DraftAddress, zone?: string) {
+    const { bairro, cidade, estado } = address;
+    const rules = parseNeighborhoodDeliveryRules(restaurant.delivery_neighborhood_fee_json);
+    const localRules = rules.filter(rule => findNeighborhoodDeliveryRule([rule], rule.neighborhood, cidade, estado));
+    const exact = localRules.filter(rule => findNeighborhoodDeliveryRule([rule], bairro, cidade, estado));
+    const base = normalizeNeighborhoodName(bairro);
+    const candidates = exact.length ? exact : localRules.filter(rule =>
+        [rule.neighborhood, ...(rule.aliases ?? [])].some(name => normalizeNeighborhoodName(name).startsWith(base + " ")),
+    );
+    if (zone) {
+        const selected = candidates.filter(rule => normalizeNeighborhoodName(rule.neighborhood) === normalizeNeighborhoodName(zone));
+        if (selected.length === 1) return selected[0];
+    } else if (exact.length === 1) return exact[0];
+    if (candidates.length) {
+        const options = candidates.map(rule => `${rule.neighborhood} (${formatPrice(rule.fee_cents)})`).join("; ");
+        throw new WhatsAppOrderError(`Confirme com o cliente qual área cadastrada se aplica ao endereço. Opções: ${options}. Não escolha a taxa por conta própria.`);
+    }
+    return null;
+}
+
+export async function validateWhatsAppDeliveryAddress(restaurant: CheckoutRestaurant, draft: Pick<WhatsAppOrderDraft, "destination" | "address" | "deliveryZone">) {
+    if (draft.destination !== "entrega" || !draft.address) throw new WhatsAppOrderError("Informe o endereço de entrega.");
+    requireCompleteAddress(restaurant, draft.address);
+    // Return the configured zone choices before a geocoding attempt when the neighborhood is ambiguous.
+    if (restaurant.delivery_fee_mode === "neighborhood") {
+        if (!whatsappNeighborhoodRule(restaurant, draft.address, draft.deliveryZone)) {
+            throw new WhatsAppOrderError("Esse endereço está fora da área de entrega.");
+        }
+    }
+    const point = await resolveWhatsAppAddress(restaurant, draft.address);
+    const { fee, time } = deliveryTerms(restaurant, draft, point);
+    return { point, fee_cents: fee, time_minutes: time };
 }
 
 function orderSchedule(restaurant: CheckoutRestaurant, value: string | null | undefined, now: Date) {

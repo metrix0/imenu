@@ -1,4 +1,7 @@
 /** @type {import('next').NextConfig} */
+if (process.env.NODE_ENV === "development" && process.env.INSTAGRAM_INBOX_ENABLED === undefined) {
+  process.env.INSTAGRAM_INBOX_ENABLED = "true";
+}
 const nextConfig = {
   // The merge workflow already checks all TypeScript and generated route types.
   // Keep normal development and deployment builds typechecked.

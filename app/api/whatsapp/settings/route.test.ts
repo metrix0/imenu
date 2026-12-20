@@ -1,15 +1,37 @@
 import { NextRequest } from "next/server";
-import { PATCH, PUT } from "./route";
+import { GET, PATCH, PUT } from "./route";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query } from "@/lib/database/sql";
 import { DEFAULT_WHATSAPP_MESSAGE_TEMPLATES } from "@/lib/services/whatsappMessageTemplates";
+import { setWahaSessionPresence } from "@/lib/services/wahaClient";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
+jest.mock("@/lib/services/whatsappPairingCleanup", () => ({
+    withWhatsAppPairingLock: (_: string, callback: (client: unknown) => unknown) => callback({ query }),
+}));
+jest.mock("@/lib/services/wahaClient", () => ({ setWahaSessionPresence: jest.fn() }));
 jest.mock("@/lib/auth/restaurantOwner", () => ({
     requireRestaurantOwner: jest.fn().mockResolvedValue({ user: { id: "owner" } }),
     RestaurantOwnerAuthError: class extends Error {},
 }));
+
+it.each([true, false])("lists handoffs with pendingOnly=%s", async (pendingOnly) => {
+    const handoff = { chat_id: "123@c.us", handoff_requested_at: "2026-12-20T12:00:00Z", last_owner_message_at: null };
+    (query as jest.Mock).mockResolvedValue({ rows: [handoff] });
+    const response = await GET(new NextRequest(`http://localhost/api/whatsapp/settings?restaurantId=restaurant&handoffsOnly=1&pendingOnly=${pendingOnly ? "1" : "0"}`));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ conversations: [handoff] });
+    const [sql, parameters] = (query as jest.Mock).mock.calls[0];
+    expect(parameters).toEqual(["restaurant"]);
+    if (pendingOnly) {
+        expect(sql).toContain("last_owner_message_at < handoff_requested_at");
+        expect(sql).not.toContain("LIMIT 50");
+    } else {
+        expect(sql).not.toContain("last_owner_message_at < handoff_requested_at");
+        expect(sql).toContain("LIMIT 50");
+    }
+});
 
 it("restores default robot messages without deleting the row containing CRM automations", async () => {
     (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 1 });
@@ -23,6 +45,25 @@ it("restores default robot messages without deleting the row containing CRM auto
     expect(sql).toMatch(/ON CONFLICT.*DO UPDATE SET\s+message_templates/s);
     expect(parameters).toEqual(["restaurant", "{}"]);
     expect((await response.json()).templates).toEqual(DEFAULT_WHATSAPP_MESSAGE_TEMPLATES);
+});
+
+it.each([true, false])("returns the resolved phone notification preference=%s even without a settings row", async disabled => {
+    jest.clearAllMocks();
+    const env = jest.replaceProperty(process, "env", { ...process.env, IMENU_PUBLIC_URL: "https://example.test" });
+    (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(false);
+    (query as jest.Mock).mockImplementation(async (sql: string) => {
+        if (sql.includes("phone_notifications_disabled")) return { rows: [{ phone_notifications_disabled: disabled }] };
+        if (sql.includes("FROM restaurants")) return { rows: [{ id: "restaurant", name: "Loja", url_slug: "loja" }] };
+        return { rows: [] };
+    });
+    try {
+        const response = await GET(new NextRequest("http://localhost/api/whatsapp/settings?restaurantId=restaurant"));
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ phoneNotificationsDisabled: disabled });
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("COALESCE(s.automations->>'phone_notifications_disabled', 'true') = 'true'"), ["restaurant"]);
+    } finally {
+        env.restore();
+    }
 });
 
 it("requires Plus before enabling AI", async () => {
@@ -99,4 +140,30 @@ it("requires Plus before changing notification event preferences", async () => {
     }));
     expect(response.status).toBe(402);
     expect(query).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("saves phone notifications disabled=%s without Plus and sets only the restaurant session", async disabled => {
+    jest.clearAllMocks();
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [], rowCount: 1 })
+        .mockResolvedValueOnce({ rows: [{ session_name: "restaurant-session", disabled }] });
+    const response = await PATCH(new NextRequest("http://localhost/api/whatsapp/settings?restaurantId=restaurant", {
+        method: "PATCH", body: JSON.stringify({ phoneNotificationsDisabled: disabled }),
+    }));
+    expect(response.status).toBe(200);
+    expect(hasIMenuPlusAccess).not.toHaveBeenCalled();
+    expect(query).toHaveBeenNthCalledWith(1, expect.stringMatching(/automations=.*\|\|/s), [
+        "restaurant", JSON.stringify({ phone_notifications_disabled: disabled }),
+    ]);
+    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("c.status='WORKING'"), ["restaurant"]);
+    expect(setWahaSessionPresence).toHaveBeenCalledWith("restaurant-session", disabled ? "online" : "offline");
+});
+
+it("saves the preference for a disconnected restaurant without calling WAHA", async () => {
+    jest.clearAllMocks();
+    (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 1 });
+    const response = await PATCH(new NextRequest("http://localhost/api/whatsapp/settings?restaurantId=restaurant", {
+        method: "PATCH", body: JSON.stringify({ phoneNotificationsDisabled: true }),
+    }));
+    expect(response.status).toBe(200);
+    expect(setWahaSessionPresence).not.toHaveBeenCalled();
 });

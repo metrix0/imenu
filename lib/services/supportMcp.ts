@@ -1,4 +1,5 @@
 import { hasNewHandoffConfirmation } from "@/lib/services/whatsappHandoff";
+import { supportHandoffPrompt } from "@/lib/services/supportHandoff";
 import { whatsappToolArguments } from "@/lib/services/whatsappConversationEngine";
 import { normalizeSupportText, knowledgeSearchTerms, knowledgeSearchSql } from "@/lib/services/whatsappKnowledgeSearch";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -1057,8 +1058,7 @@ export async function executeSupportMcpTool(
             return {
                 state: "prompted",
                 handed_off: false,
-                message:
-                    "O suporte técnico especial pode levar até 1 dia útil. Gostaria de continuar?",
+                message: supportHandoffPrompt(),
             };
         }
 

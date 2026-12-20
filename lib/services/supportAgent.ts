@@ -15,6 +15,7 @@ import { openAiAlertFetch, trackOpenAiOperation } from "@/lib/services/openAiAle
 
 import { query } from "@/lib/database/sql";
 import { SUPPORT_CONVERSATION_BLACKLISTED_SQL } from "@/lib/services/supportExclusions";
+import { supportHandoffPrompt } from "@/lib/services/supportHandoff";
 import {
     createSupportMcpToken,
     SUPPORT_MENU_LINK_TOOL,
@@ -51,8 +52,6 @@ const LOOP_NO_REPLY_TOKEN = WHATSAPP_LOOP_NO_REPLY;
 const SUPPORT_LOOP_REVIEW_RULE = whatsappLoopReviewRule("support");
 const MENU_LINK_PLACEHOLDER = "[[MENU_URL]]";
 const MENU_LINK_UNVERIFIED_REPLY = "Não consegui confirmar o link do cardápio.";
-const FIRST_HUMAN_REQUEST_MESSAGE =
-    "O suporte técnico especial pode levar algumas horas. Gostaria de continuar?";
 const HANDOFF_CONFIRMED_MESSAGE =
     "A equipe de suporte já tem acesso ao histórico da conversa e entrará em contato em breve por aqui.";
 const HANDOFF_QUESTION_MESSAGE =
@@ -592,7 +591,7 @@ async function generateSupportReplyCore(
     if (handoffState === "handed_off") {
         text = hasClearRecentSupportQuestion(history.rows) ? HANDOFF_CONFIRMED_MESSAGE : HANDOFF_QUESTION_MESSAGE;
     } else if (handoffState === "prompted") {
-        text = FIRST_HUMAN_REQUEST_MESSAGE;
+        text = supportHandoffPrompt();
     } else {
         const reply = resolveSupportMenuLink(limitSupportReply(rawText, MAX_REPLY_CHARACTERS), automaticKnowledgeQuery, allOutput);
         const isAffiliateInquiry = /\b(?:afiliad[oa]s?|afiliacao|affiliate|comissao (?:de|por) indicacao)\b/.test(

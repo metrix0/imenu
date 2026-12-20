@@ -16,7 +16,7 @@ import {
 } from "./whatsappOrderDraft";
 import {
     loadWhatsAppCheckoutRestaurant, loadWhatsAppOrderItems, priceWhatsAppLine, quoteWhatsAppOrder,
-    resolveWhatsAppAddress, whatsappPaymentOptions,
+    validateWhatsAppDeliveryAddress, whatsappPaymentOptions,
 } from "./whatsappOrderPricing";
 
 const MAX_LINES = 12;
@@ -52,7 +52,7 @@ export const WHATSAPP_ORDER_TOOLS = [
     }),
     tool("order_previous_address", "Consulta o endereço anterior do próprio cliente no banco deste restaurante. Ofereça o endereço para confirmação antes de usar; só consulte durante um pedido para entrega."),
     tool("order_remove_item", "Remove uma linha da sacola solicitada pelo cliente.", { line_id: { type: "string" } }),
-    tool("order_discard_cart", "Descarta toda a sacola quando o cliente pedir explicitamente."),
+    tool("order_discard_cart", "Use quando o cliente desistir expressamente do pedido inteiro ou pedir para descartar toda a sacola. Uma sacola ativa será encaminhada ao atendimento humano."),
     tool("order_checkout_options", "Mostra formas de pagamento e opções de entrega ou retirada habilitadas."),
     tool("order_set_details", "Registra somente os dados expressamente informados ou escolhidos. Use null nos campos que não foram alterados.", {
         name: nullable,
@@ -61,19 +61,24 @@ export const WHATSAPP_ORDER_TOOLS = [
         payment: nullable,
         ...Object.fromEntries(ADDRESS_KEYS.map(key => [key, nullable])),
     }),
+    tool("order_validate_address", "Valida internamente o endereço de entrega registrado e retorna a taxa. Use quando a etapa de endereço estiver completa, antes de avançar para pagamento. Se forem apresentadas áreas cadastradas alternativas, pergunte qual se aplica e informe a área confirmada pelo cliente.", {
+        delivery_zone: { ...nullable, description: "Nome exato da área cadastrada confirmada pelo cliente, ou null quando não houver escolha de faixa." },
+    }),
     tool("order_review", "Mostra o resumo oficial e como confirmar. Use quando os dados estiverem completos ou quando o cliente pedir para rever."),
     tool("order_receipt", "Reenvia o comprovante do pedido deste chat, com Pix copia e cola se ainda estiver pendente."),
 ];
 
 export type WhatsAppOrderContext = WhatsAppOrderChat & { phone: string; menuLink: string };
-type ToolResult = { output: unknown } | { reply: string };
+type ToolResult = { output: unknown } | { reply: string } | { handoff: true };
 
 const ORDER_INSTRUCTIONS = [
     "Você pode montar a sacola e guiar o cliente até a confirmação neste chat. Para ver o cardápio visual, use menu_link.",
     "Se o cliente quer pedir e ainda não citou produtos, pergunte o que deseja. Para pedir, encontre IDs com search_menu e descubra complementos com order_options. Pergunte por produto, quantidade, sabores e complementos obrigatórios se houver dúvida. Nunca escolha substituições ou adicionais por conta própria.",
     "Use order_set_pending_items para guardar todos os produtos ainda não registrados e suas escolhas pendentes. Não avance para fechamento enquanto houver escolha de produto pendente. Nunca afirme que adicionou ou anotou na sacola sem sucesso de order_set_item. A sacola atual é a fonte de verdade; evite duplicar itens já registrados.",
-    "Registre nome, entrega ou retirada, endereço se for entrega, agora ou agendado e a forma de pagamento escolhida. Consulte order_checkout_options para listar só modalidades disponíveis. Use o CEP informado pelo cliente para preencher o endereço.",
-    "Quando o cliente escolher entrega, consulte order_previous_address se ainda não houver endereço. Ofereça usar o endereço anterior e peça confirmação; só registre com order_set_details após o cliente confirmar. Não reutilize automaticamente. Se faltar informação, peça somente os campos necessários. Se o cliente não conseguir fornecer dados ou se frustrar com repetição, ofereça atendente.",
+    "Registre nome, tipo de atendimento e horário. Para entrega, complete a etapa do endereço antes de pedir a forma de pagamento. Consulte order_checkout_options para saber se o CEP é obrigatório e quais modalidades estão disponíveis. Use o CEP informado pelo cliente para preencher o endereço.",
+    "Quando o cliente escolher entrega, consulte order_previous_address se ainda não houver endereço. Ofereça usar o endereço anterior e peça confirmação; só registre com order_set_details após o cliente confirmar. Não reutilize automaticamente. Registre os dados conforme chegam, peça somente o que falta e, quando o endereço estiver completo, chame order_validate_address. Só avance ao pagamento quando o sistema confirmar endereco_validado. Quando a validação for bem-sucedida, avance diretamente para a próxima informação necessária, por exemplo, 'Qual forma de pagamento você prefere?'. Mantenha o resultado da validação interno, salvo se o cliente perguntar a respeito. Se o cliente já informou o pagamento, registre-o após validar, sem perguntar novamente.",
+    "Se a validação apresentar áreas do mesmo bairro com taxas diferentes, pergunte qual faixa ou avenida corresponde ao endereço. Use a resposta do cliente para selecionar uma área cadastrada com order_validate_address. Não invente nem escolha a taxa por conta própria. Se faltar informação ou o cliente não conseguir resolver, ofereça atendente.",
+    "Se o cliente desistir claramente do pedido em andamento, use order_discard_cart imediatamente para encaminhar ao atendente. Não confunda remover um produto, trocar uma opção ou recusar uma promoção com desistir de todo o pedido.",
     "As ferramentas validam preços, estoque, complementos, mínimo, endereço, taxa, horário e pagamento. Quando a sacola estiver completa, chame order_review. Somente o código de confirmação do resumo, enviado pelo próprio cliente, autoriza o envio. Nunca afirme que criou um pedido sem resultado do sistema.",
     "Mesmo que a pessoa diga sim, aceitar ou confirmar, não presuma que o pedido foi enviado. Mostre um resumo oficial se ainda não foi enviado. Se já foi enviado, peça que a pessoa responda exatamente com o comando do resumo.",
     "Em caso de dúvida sobre Pix, chame order_receipt para o último pedido deste chat ou order_status para o acompanhamento. Nunca confirme pagamento com base em foto ou texto do cliente.",
@@ -95,8 +100,8 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
     const draftForModel = () => {
         const draft = activeDraft();
         if (!draft) return null;
-        const { revision, expiresAt, quote, ...data } = draft;
-        return { ...data, aguardando_confirmacao: Boolean(quote) };
+        const { revision, expiresAt, quote, deliveryValidation, ...data } = draft;
+        return { ...data, endereco_validado: Boolean(deliveryValidation), entrega_validada: deliveryValidation, aguardando_confirmacao: Boolean(quote) };
     };
 
     const catalog = (ids: string[]) => withTransaction(client => loadWhatsAppOrderItems(client, context.restaurantId, ids));
@@ -104,8 +109,8 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
 
     async function currentQuote(draft: WhatsAppOrderDraft) {
         const store = await restaurant();
-        const point = draft.destination === "entrega" && draft.address
-            ? await resolveWhatsAppAddress(store, draft.address)
+        const point = draft.destination === "entrega"
+            ? (await validateWhatsAppDeliveryAddress(store, draft)).point
             : null;
         const quote = await withTransaction(client => quoteWhatsAppOrder(client, store, draft, point));
         return { quote, point };
@@ -251,6 +256,11 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                     return { output: { draft: draftForModel() } };
                 }
                 case "order_discard_cart":
+                    if (draft?.items.length || draft?.pendingItems?.length) {
+                        // Production clears the abandoned draft atomically with the handoff.
+                        if (demo) await update(null);
+                        return { handoff: true };
+                    }
                     if (draft) await update(null);
                     return { output: { sacola_descartada: true } };
                 case "order_checkout_options": {
@@ -268,18 +278,22 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                     const next = { ...draft, items: draft?.items ?? [], quote: undefined };
                     const name = cleanText(args.name);
                     if (name) next.name = name;
-                    if (args.destination === "entrega" || args.destination === "retirada") next.destination = args.destination;
+                    if (args.destination === "entrega" || args.destination === "retirada") {
+                        if (next.destination !== args.destination) {
+                            next.deliveryZone = undefined;
+                            next.deliveryValidation = undefined;
+                        }
+                        next.destination = args.destination;
+                    }
                     if (args.schedule === "agora") next.schedule = null;
                     if (typeof args.schedule === "string" && args.schedule !== "agora") {
                         const date = new Date(args.schedule);
                         if (!Number.isFinite(date.getTime())) throw new WhatsAppOrderError("Informe data e horário válidos.");
                         next.schedule = date.toISOString();
                     }
-                    if (typeof args.payment === "string") {
-                        if (!whatsappPaymentOptions(await restaurant(), next.destination).some(option => option.method === args.payment)) {
-                            throw new WhatsAppOrderError("Escolha uma das formas de pagamento disponíveis.");
-                        }
-                        next.payment = args.payment;
+                    const payment = typeof args.payment === "string" ? args.payment : undefined;
+                    if (payment !== undefined && !whatsappPaymentOptions(await restaurant(), next.destination).some(option => option.method === payment)) {
+                        throw new WhatsAppOrderError("Escolha uma das formas de pagamento disponíveis.");
                     }
                     if (ADDRESS_KEYS.some(key => typeof args[key] === "string")) {
                         const cep = cleanText(args.cep).replace(/\D/g, "");
@@ -288,19 +302,53 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                             if (cep.length !== 8) throw new WhatsAppOrderError("Informe o CEP com 8 dígitos.");
                             const postal = await fetchAddressByCEP(cep, lookupCnefePostalAddress);
                             if (!postal) throw new WhatsAppOrderError("Não encontrei esse CEP. Confira os dígitos.");
-                            Object.assign(address, {
-                                cep, rua: postal.street, bairro: postal.neighborhood, cidade: postal.city, estado: postal.state,
-                                numero: "", complemento: "", referencia: "",
-                            });
+                            const citywide = !postal.street?.trim() && !postal.neighborhood?.trim();
+                            const sameCity = !address.cidade || address.cidade.localeCompare(postal.city, "pt-BR", { sensitivity: "base" }) === 0;
+                            if (citywide && sameCity) {
+                                Object.assign(address, { cep, cidade: postal.city, estado: postal.state });
+                            } else {
+                                Object.assign(address, {
+                                    cep, rua: postal.street, bairro: postal.neighborhood, cidade: postal.city, estado: postal.state,
+                                    numero: "", complemento: "", referencia: "",
+                                });
+                            }
                         }
                         for (const key of ADDRESS_KEYS) {
                             if (key !== "cep" && typeof args[key] === "string") address[key] = cleanText(args[key]);
                         }
                         address.estado = (address.estado ?? "").toUpperCase();
+                        if (ADDRESS_KEYS.some(key => address[key] !== draft?.address?.[key])) {
+                            next.deliveryZone = undefined;
+                            next.deliveryValidation = undefined;
+                        }
                         next.address = address;
                     }
+                    if (payment && next.destination === "entrega" && !next.deliveryValidation) {
+                        try {
+                            const { fee_cents, time_minutes } = await validateWhatsAppDeliveryAddress(await restaurant(), next);
+                            next.deliveryValidation = { fee_cents, time_minutes };
+                        } catch (error) {
+                            if (!(error instanceof WhatsAppOrderError)) throw error;
+                            await update(next);
+                            return { output: { draft: draftForModel(), error: error.message } };
+                        }
+                    }
+                    if (payment) next.payment = payment;
                     await update(next);
                     return { output: { draft: draftForModel() } };
+                }
+                case "order_validate_address": {
+                    if (!draft) throw new WhatsAppOrderError("Informe o endereço de entrega.");
+                    const next = { ...draft, deliveryZone: cleanText(args.delivery_zone) || draft.deliveryZone, quote: undefined };
+                    try {
+                        const { fee_cents, time_minutes } = await validateWhatsAppDeliveryAddress(await restaurant(), next);
+                        await update({ ...next, deliveryValidation: { fee_cents, time_minutes } });
+                        return { output: { draft: draftForModel(), fee_cents, time_minutes } };
+                    } catch (error) {
+                        if (!(error instanceof WhatsAppOrderError)) throw error;
+                        if (draft.deliveryValidation) await update({ ...draft, deliveryValidation: undefined, quote: undefined });
+                        return { output: { draft: draftForModel(), error: error.message } };
+                    }
                 }
                 case "order_review":
                     if (!draft) throw new WhatsAppOrderError("Adicione um produto à sacola.");

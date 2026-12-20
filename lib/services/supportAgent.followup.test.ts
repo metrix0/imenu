@@ -59,6 +59,35 @@ test("the contextual follow-up always appends the exact support-team offer", asy
     expect(followup.endsWith(SUPPORT_FOLLOWUP_OFFER)).toBe(true);
 });
 
+test.each([
+    ["2026-12-20T11:59:00Z", true],
+    ["2026-12-20T12:00:00Z", false],
+    ["2026-12-20T20:59:00Z", false],
+    ["2026-12-20T21:00:00Z", true],
+    ["2026-12-21T12:00:00Z", false],
+])("uses the appropriate handoff confirmation at %s", async (instant, outsideHours) => {
+    jest.useFakeTimers({ now: new Date(instant) });
+    try {
+        (query as jest.Mock)
+            .mockResolvedValueOnce({ rows: [{ direction: "inbound", body: "Quero falar com um humano" }] })
+            .mockResolvedValueOnce({ rows: [{ mode: "ai", handoff_prompted_at: null }] })
+            .mockResolvedValueOnce({ rows: [] })
+            .mockResolvedValueOnce({ rows: [{ should_review_loop: false }] })
+            .mockResolvedValueOnce({ rows: [{ mode: "ai", handoff_prompted_at: instant }] });
+        (searchSupportKnowledge as jest.Mock).mockResolvedValue([]);
+        create.mockResolvedValue({ status: "completed", output_text: "Confirme para continuar." });
+
+        const reply = await generateSupportReply("conversation-1");
+
+        expect(reply.handoffState).toBe("prompted");
+        expect(reply.text).toBe(outsideHours
+            ? "Estamos fora do horário comercial. O atendimento do suporte técnico especial pode levar algumas horas. Gostaria de continuar?"
+            : "O suporte técnico especial pode levar algumas horas. Gostaria de continuar?");
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
 test("support chat caches its fixed rules and still receives current knowledge and history", async () => {
     (query as jest.Mock)
         .mockResolvedValueOnce({ rows: [{ direction: "inbound", body: "Como configuro a impressora?" }] })

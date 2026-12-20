@@ -327,3 +327,75 @@ it("consulta endereço anterior apenas para entrega, sem preencher automaticamen
     await demo.execute("order_set_details", { destination: "entrega" });
     expect(await demo.execute("order_previous_address", {})).toEqual({ output: { address: null } });
 });
+
+it("mantém a etapa de endereço aberta e esclarece as faixas antes do pagamento", async () => {
+    Object.assign(restaurant, {
+        delivery_fee_mode: "neighborhood", small_city_mode_enabled: true,
+        delivery_neighborhood_fee_json: [
+            { neighborhood: "Jd. Ultramar até 7° Av.", city: "Balneario Gaivota", state: "SC", fee_cents: 0, time_minutes: 40 },
+            { neighborhood: "Jd. Ultramar até 8° Av.", city: "Balneario Gaivota", state: "SC", fee_cents: 1000, time_minutes: 40 },
+        ],
+    });
+    const checkout = await loadWhatsAppOrderTools(context);
+    await checkout.execute("order_set_item", add);
+    await checkout.execute("order_set_details", { destination: "entrega", bairro: "Jardim Ultramar", cidade: "Balneário Gaivota", estado: "SC" });
+    expect(await checkout.execute("order_validate_address", {})).toMatchObject({
+        output: { error: expect.stringContaining("rua, número") },
+    });
+    const partial = await checkout.execute("order_set_details", {
+        name: "Cliente", destination: "entrega", payment: "dinheiro", rua: "Rua Um", numero: "123",
+        bairro: "Jardim Ultramar", cidade: "Balneário Gaivota", estado: "SC", schedule: "agora",
+    });
+    expect(partial).toMatchObject({ output: { draft: { endereco_validado: false }, error: expect.stringContaining("Jd. Ultramar até 8° Av.") } });
+    expect(draft?.payment).toBeUndefined();
+    expect(await checkout.execute("order_validate_address", { delivery_zone: "Outro Bairro" })).toMatchObject({
+        output: { error: expect.stringContaining("Confirme com o cliente") },
+    });
+    expect(await checkout.execute("order_validate_address", { delivery_zone: "Jd. Ultramar até 8° Av." })).toMatchObject({
+        output: { draft: { endereco_validado: true }, fee_cents: 1000 },
+    });
+    await checkout.execute("order_set_details", { payment: "dinheiro" });
+    const result = await checkout.execute("order_review", {});
+    expect(result).toMatchObject({ reply: expect.stringContaining("Jardim Ultramar, Balneário Gaivota") });
+    expect(result).toMatchObject({ reply: expect.stringMatching(/Entrega: R\$\s*10,00/) });
+    const code = result && "reply" in result ? result.reply.match(/CONFIRMAR \d{6}/)?.[0] : null;
+    expect(code).toBeTruthy();
+    expect(await checkout.confirm(code!)).toContain("registrado");
+    expect(orderInsert?.slice(1, 5)).toEqual(["pending_physical_payment", 3400, 1000, 4400]);
+    expect(fetchCoordinates).not.toHaveBeenCalled();
+});
+
+it("preserva os dados manuais ao preencher um CEP único e invalida a validação ao editar o endereço", async () => {
+    Object.assign(restaurant, {
+        delivery_fee_mode: "neighborhood", small_city_mode_enabled: true,
+        delivery_neighborhood_fee_json: [
+            { neighborhood: "Centro", city: "Limeira", state: "SP", fee_cents: 0, time_minutes: 20 },
+        ],
+    });
+    (fetchAddressByCEP as jest.Mock).mockResolvedValue({ street: "", neighborhood: "", city: "Limeira", state: "SP" });
+    const checkout = await loadWhatsAppOrderTools(context);
+    await checkout.execute("order_set_details", { destination: "entrega", rua: "Rua Um", numero: "123", bairro: "Centro", cidade: "Limeira", estado: "SP" });
+    await checkout.execute("order_set_details", { cep: "13480000" });
+    expect(draft?.address).toMatchObject({ rua: "Rua Um", numero: "123", bairro: "Centro", cep: "13480000" });
+    expect(await checkout.execute("order_validate_address", {})).toMatchObject({ output: { draft: { endereco_validado: true } } });
+    await checkout.execute("order_set_details", { numero: "456" });
+    expect(checkout.draftForModel()).toMatchObject({ endereco_validado: false });
+});
+
+it("encaminha desistência de sacola ativa para o atendimento humano, sem criar pedido", async () => {
+    const checkout = await loadWhatsAppOrderTools(context);
+    expect(await checkout.execute("order_discard_cart", {})).toEqual({ output: { sacola_descartada: true } });
+    await checkout.execute("order_set_item", add);
+    jest.replaceProperty(process, "env", { ...process.env, OPENAI_API_KEY: "test-key" });
+    const create = jest.fn().mockResolvedValue({
+        output: [{ type: "function_call", name: "order_discard_cart", arguments: "{}", call_id: "abandon" }],
+    });
+    (OpenAI as unknown as jest.Mock).mockImplementation(() => ({ responses: { create } }));
+    expect(await getWhatsAppAiReply({
+        ...context, sessionName: "fixture", messageId: "abandon", body: "Vou desistir então",
+        variables: { LINK_DO_CARDAPIO: context.menuLink },
+        restaurantHours: { availability_json: store.availability_json, is_closed: null, manual_open_until: null, preorder_only: false },
+    })).toEqual({ flow: "handoff", cartAbandoned: true });
+    expect(draft?.items).toHaveLength(1); // Cleared with the production handoff, not before it.
+    expect(orderInsert).toBeNull();
+});

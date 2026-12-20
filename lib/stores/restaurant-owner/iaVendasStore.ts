@@ -89,7 +89,7 @@ export const useSalesStore = create<State>((set, get) => ({
     const promise = api(`/api/ia-vendas?plus_only=1&restaurant_id=${encodeURIComponent(restaurant)}`)
       .then(data => {
         if (pendingPlus.get(restaurant)?.promise === promise && typeof data?.active === "boolean")
-          useCreationStore.getState().rememberPlus(restaurant, data.active, checkedAt, data.periodEndsAt ?? null);
+          useCreationStore.getState().rememberPlus(restaurant, data.active, checkedAt, data.periodEndsAt ?? null, data.renewalKind ?? null);
       }).catch(() => { /* Keep the last verified presentation snapshot. */ })
       .finally(() => {
         if (pendingPlus.get(restaurant)?.promise === promise) pendingPlus.delete(restaurant);

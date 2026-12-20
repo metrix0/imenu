@@ -374,6 +374,7 @@ export default function StoreProfileManager({
 
             {toast && (
                 <Toast
+                    eventKey={toast}
                     message={toast.msg}
                     type={toast.type}
                     onClose={() => setToast(null)}

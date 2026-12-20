@@ -4,6 +4,8 @@ import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/res
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
 import { isUuid } from "@/lib/promotions/automatic";
+import { instagramInboxEnabled, InstagramInboxError, isInstagramChatId } from "@/lib/api/instagram";
+import { getInstagramInboxConnection, getInstagramInboxMedia, getInstagramInboxThread, markInstagramInboxRead, sendInstagramInboxMessage } from "@/lib/services/instagramInbox";
 import {
     findWhatsAppInboxChatForOrder,
     findWhatsAppInboxChatForPhone,
@@ -12,6 +14,8 @@ import {
     getWhatsAppInboxThread,
     isWhatsAppInboxChatId,
     listWhatsAppInbox,
+    WHATSAPP_CONVERSATIONS_PAGE_SIZE,
+    WHATSAPP_INBOX_MAX_OFFSET,
     markWhatsAppInboxRead,
     sendWhatsAppInboxMessage,
     setWhatsAppInboxHuman,
@@ -31,7 +35,7 @@ async function authorize(request: NextRequest) {
 }
 
 function failure(error: unknown) {
-    if (error instanceof WhatsAppInboxError || error instanceof RestaurantOwnerAuthError) {
+    if (error instanceof WhatsAppInboxError || error instanceof RestaurantOwnerAuthError || error instanceof InstagramInboxError) {
         return NextResponse.json({ error: error.message }, { status: error.status });
     }
     console.error("[WHATSAPP_INBOX]", error);
@@ -46,12 +50,15 @@ export async function GET(request: NextRequest) {
     try {
         const restaurantId = await authorize(request);
         const params = request.nextUrl.searchParams;
+        const instagramEnabled = instagramInboxEnabled();
         if (params.get("section") === "blacklist") return NextResponse.json(await getWhatsAppBlacklist(restaurantId), { headers: { "Cache-Control": "private, no-store" } });
         const mediaId = params.get("media");
         if (mediaId) {
             if (!messageId(mediaId)) throw new WhatsAppInboxError("Anexo inválido.");
             const preview = params.get("preview") === "1";
-            const media = await getWhatsAppInboxMedia(restaurantId, mediaId, preview);
+            const instagram = params.get("channel") === "instagram";
+            if (instagram && !instagramEnabled) throw new InstagramInboxError("Integração indisponível.", 404);
+            const media = instagram ? await getInstagramInboxMedia(restaurantId, mediaId) : await getWhatsAppInboxMedia(restaurantId, mediaId, preview);
             if (!media) throw new WhatsAppInboxError("O anexo não está disponível.", 404);
             const mime = media.mimetype.split(";")[0].trim().toLowerCase();
             if (preview && !/^(image\/(jpeg|png|gif|webp|avif|bmp)|audio\/(ogg|mpeg|mp4|wav|x-wav|webm|aac|flac|amr))$/.test(mime)) {
@@ -84,15 +91,22 @@ export async function GET(request: NextRequest) {
         }
 
         const before = params.get("before");
-        if (chatId && (!isWhatsAppInboxChatId(chatId) || (before && !messageId(before)))) {
+        const instagram = isInstagramChatId(chatId);
+        if (instagram && !instagramEnabled) throw new InstagramInboxError("Integração indisponível.", 404);
+        if (chatId && ((!instagram && !isWhatsAppInboxChatId(chatId)) || (before && !messageId(before)))) {
             throw new WhatsAppInboxError("Conversa inválida.");
         }
         const data = chatId
-            ? getWhatsAppInboxThread({ restaurantId, chatId }, before)
+            ? instagram ? getInstagramInboxThread({ restaurantId, chatId }, before) : getWhatsAppInboxThread({ restaurantId, chatId }, before)
             : listWhatsAppInbox(restaurantId, params.get("search") || "", params.get("unread") === "1",
-                Math.max(0, Math.min(10000, Math.floor(Number(params.get("offset")) || 0))));
-        const [connection, inbox] = await Promise.all([getWhatsAppInboxConnection(restaurantId), data]);
-        return NextResponse.json({ connected: Boolean(connection?.connected), ...inbox }, {
+                Math.max(0, Math.min(WHATSAPP_INBOX_MAX_OFFSET, Math.floor(Number(params.get("offset")) || 0))),
+                Math.max(WHATSAPP_CONVERSATIONS_PAGE_SIZE, Math.min(WHATSAPP_INBOX_MAX_OFFSET + WHATSAPP_CONVERSATIONS_PAGE_SIZE,
+                    Math.floor(Number(params.get("limit")) || WHATSAPP_CONVERSATIONS_PAGE_SIZE))), instagramEnabled);
+        const [connection, instagramConnection, inbox] = await Promise.all([getWhatsAppInboxConnection(restaurantId),
+            instagramEnabled ? getInstagramInboxConnection(restaurantId, instagram ? chatId ?? undefined : undefined) : null, data]);
+        const connectionState = instagram ? (instagramConnection?.connected ? "connected" : "disconnected") : connection?.connectionState ?? "not_connected";
+        return NextResponse.json({ connected: Boolean((instagram ? instagramConnection : connection)?.connected),
+            connectionState, instagramEnabled, instagramConnected: Boolean(instagramConnection?.connected), instagramUsername: instagramConnection?.connected ? instagramConnection.username : null, ...inbox }, {
             headers: { "Cache-Control": "private, no-store" },
         });
     } catch (error) {
@@ -110,6 +124,19 @@ export async function POST(request: NextRequest) {
         const form = multipart ? await request.formData() : null;
         const input = form ? Object.fromEntries(form) : await request.json().catch(() => ({}));
         const { chatId, action } = input || {};
+        if (isInstagramChatId(chatId)) {
+            if (!instagramInboxEnabled()) throw new InstagramInboxError("Integração indisponível.", 404);
+            const chat = { restaurantId, chatId };
+            if (action === "read" && messageId(input.through)) {
+                await markInstagramInboxRead(chat, input.through);
+            } else if (action === "send" && isUuid(input.requestId)) {
+                const body = typeof input.body === "string" ? input.body.trim() : "";
+                if (form?.get("file")) throw new InstagramInboxError("Envie uma mensagem de texto.");
+                if (!body || body.length > 1000) throw new InstagramInboxError("Escreva uma mensagem de até 1000 caracteres.");
+                await sendInstagramInboxMessage(chat, input.requestId, body);
+            } else throw new InstagramInboxError("Ação inválida.");
+            return NextResponse.json({ ok: true });
+        }
         if (action === "add_blacklist" || action === "remove_blacklist") {
             return NextResponse.json(await setWhatsAppInboxBlacklist(restaurantId, action === "add_blacklist", input));
         }

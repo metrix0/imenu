@@ -22,6 +22,7 @@ import Modal from "@/components/ui/Modal";
 import Dropdown from "@/components/ui/Dropdown";
 import Toast from "@/components/ui/Toast";
 import { getMenuLinkError } from "@/lib/menu/menuLinkErrors";
+import { invalidMenuScanFileMessage, menuScanMimeTypeFromName } from "@/lib/menu/scanFileFormats";
 import WarningBox from "@/components/ui/WarningBox";
 import LoadingBar from "@/components/ui/LoadingBar";
 import { uploadFullMenuImageAI } from "@/lib/database/uploadFullMenuImageAI";
@@ -257,6 +258,7 @@ function ScanModal({
     const [menuUrl, setMenuUrl] = useState("");
     const [linkError, setLinkError] = useState<{ url: string; title: string; message: string } | null>(null);
     const [showLinkField, setShowLinkField] = useState(false);
+    const [showFileWarning, setShowFileWarning] = useState(false);
     const linkWarningId = useId();
     const blockedLinkProvider = showLinkField ? getBlockedMenuLinkProvider(menuUrl) : null;
     const showLinkError = Boolean(linkError && linkError.url === menuUrl.trim() && !blockedLinkProvider);
@@ -350,6 +352,7 @@ function ScanModal({
     }, [open, scanResult]);
 
     function handleClose() {
+        setShowFileWarning(false);
         if (!retainReview || !scanResult || isSaving) {
             interruptScan("modal");
             if (retainReview && scanResult) {
@@ -457,6 +460,16 @@ function ScanModal({
         const selected = Array.from(selectedFiles);
         if (selected.length === 0) return;
 
+        if (selected.some(file => {
+            const mime = menuScanMimeTypeFromName(file.name);
+            return !mime || (Boolean(file.type) && file.type !== "application/octet-stream" && file.type !== mime);
+        })) {
+            setShowFileWarning(true);
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            return;
+        }
+        setShowFileWarning(false);
+
         const remainingSlots = MAX_MENU_FILES - uploads.length;
 
         if (remainingSlots <= 0 || selected.length > remainingSlots) {
@@ -472,7 +485,10 @@ function ScanModal({
             return;
         }
 
-        const newUploads: SelectedUpload[] = selected.map((file) => {
+        const newUploads: SelectedUpload[] = selected.map((selectedFile) => {
+            const file = !selectedFile.type || selectedFile.type === "application/octet-stream"
+                ? new File([selectedFile], selectedFile.name, { type: menuScanMimeTypeFromName(selectedFile.name), lastModified: selectedFile.lastModified })
+                : selectedFile;
             const previewUrl = URL.createObjectURL(file);
             previewUrlsRef.current.add(previewUrl);
 
@@ -568,6 +584,7 @@ function ScanModal({
     }
 
     function resetUploads() {
+        setShowFileWarning(false);
         uploads.forEach((upload) => {
             URL.revokeObjectURL(upload.previewUrl);
             previewUrlsRef.current.delete(upload.previewUrl);
@@ -624,6 +641,8 @@ function ScanModal({
                         title: failure?.title ?? "Não foi possível importar o link",
                         message: failure?.message ?? json?.error ?? "A análise do link não foi concluída. Tente novamente.",
                     });
+                } else if (json?.errorCode === "invalid_files") {
+                    setShowFileWarning(true);
                 } else {
                     showScanError(json?.error || "O Scan com IA falhou");
                 }
@@ -1234,6 +1253,11 @@ function ScanModal({
                                         )}
                                     </div>
                                 </div>
+                                {showFileWarning && (
+                                    <WarningBox role="alert" icon={LucideTriangleAlert}>
+                                        {invalidMenuScanFileMessage}
+                                    </WarningBox>
+                                )}
                                 <div className="flex flex-wrap justify-center gap-2">
                                     <Button variant="secondary" onClick={openCamera} leftIcon={<PanelIcon icon={LucideCamera} />}>
                                         Usar câmera
@@ -1469,6 +1493,7 @@ function ScanModal({
 
             {toast && (
                 <Toast
+                    eventKey={toast}
                     message={toast.message}
                     type={toast.type}
                     duration={toast.duration}

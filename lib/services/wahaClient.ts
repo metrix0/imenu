@@ -468,6 +468,13 @@ export async function stopWahaTyping(
     );
 }
 
+export async function setWahaSessionPresence(sessionName: string, presence: "online" | "offline"): Promise<void> {
+    await wahaRequest<void>(`/api/${encodeURIComponent(sessionName)}/presence`, {
+        method: "POST",
+        body: JSON.stringify({ presence }),
+    }, WAHA_TYPING_TIMEOUT_MS);
+}
+
 function inferWahaMediaMimeType(filename: string): string {
     const extension = filename.toLowerCase().split(".").pop();
     if (extension === "jpg" || extension === "jpeg") return "image/jpeg";
@@ -654,12 +661,12 @@ async function assertWahaRecipientAllowed(sessionName: string, chatId: string): 
     }
 }
 
-async function sendWahaMessage(sessionName: string, path: string, init: RequestInit): Promise<unknown> {
+async function sendWahaMessage(sessionName: string, path: string, init: RequestInit, timeoutMs = WAHA_SEND_TIMEOUT_MS): Promise<unknown> {
     if (sessionName !== SUPPORT_WAHA_SESSION_NAME && sessionName !== BLAST_WAHA_SESSION_NAME) {
-        return wahaRequest<unknown>(path, init, WAHA_SEND_TIMEOUT_MS);
+        return wahaRequest<unknown>(path, init, timeoutMs);
     }
     try {
-        const result = await wahaRequest<unknown>(path, init, WAHA_SEND_TIMEOUT_MS);
+        const result = await wahaRequest<unknown>(path, init, timeoutMs);
         await resolveOfficialWahaFailure(sessionName, "outbound");
         return result;
     } catch (error) {
@@ -832,6 +839,20 @@ export async function sendWahaImage(sessionName: string, chatId: string, url: st
     const {default:sharp} = await import("sharp");
     const image = await sharp(Buffer.concat(chunks),{limitInputPixels:40_000_000}).rotate().resize({width:1200,height:1200,fit:"inside",withoutEnlargement:true}).flatten({background:"#ffffff"}).jpeg({quality:85}).toBuffer();
     return sendWahaMessage(sessionName, "/api/sendImage", { method: "POST", body: JSON.stringify({session:sessionName,chatId,file:{mimetype:"image/jpeg",filename:"produto.jpg",data:image.toString("base64")},caption}) });
+}
+
+export async function sendWahaVideo(sessionName: string, chatId: string, url: string, caption: string): Promise<unknown> {
+    await assertWahaRecipientAllowed(sessionName, chatId);
+    return sendWahaMessage(sessionName, "/api/sendVideo", {
+        method: "POST",
+        body: JSON.stringify({
+            session: sessionName,
+            chatId,
+            caption,
+            file: { mimetype: "video/mp4", filename: "video.mp4", url },
+            convert: false,
+        }),
+    }, 12_000);
 }
 
 export async function getWahaPhoneLid(sessionName: string, phone: string): Promise<string | null> {

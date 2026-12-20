@@ -151,6 +151,8 @@
 .batchRowActions { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
 .batchRowActions .batchRowButton { min-height: 28px !important; padding: 3px 8px !important; font-size: 12px !important; line-height: 18px !important; gap: 3px; }
 @media (hover: hover) and (pointer: fine) {
+  .batchRowHeader:has(> .batchRowActions) { flex-wrap: nowrap; }
+  .batchRowHeader:has(> .batchRowActions) > p { flex: 1 1 0; }
   .batchRowActions { opacity: 0; pointer-events: none; }
   .batchRow:hover .batchRowActions, .batchRow:focus-within .batchRowActions { opacity: 1; pointer-events: auto; }
 }

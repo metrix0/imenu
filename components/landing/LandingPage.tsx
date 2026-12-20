@@ -59,11 +59,187 @@ const LANDING_HERO_PRIMARY_BUTTON =
     "!min-h-12 !rounded-lg !border !border-[#d93d00] !bg-[#d93d00] !px-3 lg:!px-6 !py-[13px] !text-base !leading-5 !font-medium !whitespace-nowrap !text-white !shadow-none hover:!border-[#c43700] hover:!bg-[#c43700] focus:!ring-[#d93d00]";
 const LANDING_HERO_SECONDARY_BUTTON =
     "!min-h-12 !rounded-lg !border !border-[#e2e5e9] !bg-white !px-3 lg:!px-6 !py-[13px] !text-base !leading-5 !font-medium !whitespace-nowrap !text-[#1d1d1d] !shadow-none hover:!bg-[#f1f3f5] focus:!ring-[#d93d00]";
+
+function FreeMenuShowcase() {
+    const router = useRouter();
+    const showcase = useRef<HTMLDivElement>(null);
+    const [selected, setSelected] = useState(1);
+    const [autoRotate, setAutoRotate] = useState(true);
+
+    useEffect(() => {
+        const node = showcase.current;
+        if (!autoRotate || !node) return;
+        const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+        let visible = false;
+        let timer: number | undefined;
+
+        function update() {
+            window.clearInterval(timer);
+            if (!visible || document.hidden || motion.matches) return;
+            timer = window.setInterval(() => {
+                setSelected(current => {
+                    const index = LOGOS.findIndex(logo => logo.id === current);
+                    return LOGOS[(index + 1) % LOGOS.length].id;
+                });
+            }, 4500);
+        }
+
+        const observer = new IntersectionObserver(([entry]) => {
+            visible = entry.intersectionRatio >= 0.15;
+            update();
+        }, { threshold: 0.15 });
+        observer.observe(node);
+        document.addEventListener("visibilitychange", update);
+        motion.addEventListener("change", update);
+        return () => {
+            window.clearInterval(timer);
+            observer.disconnect();
+            document.removeEventListener("visibilitychange", update);
+            motion.removeEventListener("change", update);
+        };
+    }, [autoRotate]);
+
+    return (
+        <section className="mx-auto h-auto max-w-[1920px] px-8 py-16 md:min-h-[100vh] min-[1400px]:py-20 2xl:py-26">
+            <h2 className="reveal fade-up mb-4 text-center text-3xl font-bold text-brand max-[359px]:text-2xl md:mb-13 md:text-4xl min-[1400px]:mb-16 min-[1400px]:!text-[40px] min-[1400px]:leading-[44.4px] 2xl:mb-20">
+                Totalmente Grátis
+                <br />
+                <span className="text-2xl text-text max-[359px]:text-xl md:text-[100%] min-[1400px]:leading-[53.3px]">
+                    sem taxas, sem limites
+                </span>
+            </h2>
+
+            <div className="flex flex-col gap-4 md:mx-6 md:flex-row md:gap-6 xl:mx-18 xl:gap-12 min-[1400px]:mx-24 2xl:mx-28">
+                <div className="flex h-auto min-w-0 flex-1 flex-col items-center gap-8 md:flex-row md:items-start md:gap-4 md:max-xl:flex-[1.25] xl:gap-10 min-[1400px]:gap-12 2xl:min-w-0 2xl:gap-16">
+                    <div
+                        id="logos"
+                        className="reveal fade-up flex h-full flex-row items-center justify-center gap-5 pt-4 md:flex-col min-[1400px]:gap-6 2xl:gap-8"
+                    >
+                        {LOGOS.map((logo) => (
+                            <button
+                                key={logo.id}
+                                type="button"
+                                onClick={() => {
+                                    setSelected(logo.id);
+                                    setAutoRotate(false);
+                                }}
+                                className={`cursor-pointer rounded-full p-1 transition-transform duration-300 ${
+                                    selected === logo.id
+                                        ? "scale-125 opacity-100 md:scale-115"
+                                        : "opacity-60"
+                                }`}
+                            >
+                                <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-[var(--panel-border)] duration-200 hover:scale-110 min-[1400px]:h-16 min-[1400px]:w-16 2xl:h-20 2xl:w-20">
+                                    <Image
+                                        src={logo.src}
+                                        alt={logo.name}
+                                        width={80}
+                                        height={80}
+                                        className={`h-full w-full object-contain transition duration-300 ${
+                                            selected === logo.id
+                                                ? "grayscale-0"
+                                                : "grayscale-75 md:grayscale-50"
+                                        }`}
+                                    />
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="reveal fade-right delay-300 max-md:!opacity-100 max-md:!transform-none max-md:!transition-none relative z-50 flex h-full min-w-0 flex-1 flex-col gap-8 md:flex-row md:max-xl:gap-4 min-[1400px]:gap-10 2xl:gap-12 2xl:min-w-[34.5rem]">
+                        <div className="w-full min-w-0 md:w-[45%] min-[1400px]:w-[47%] 2xl:w-[50%]">
+                            <div ref={showcase} className="relative mx-auto aspect-[9/16] h-full max-h-[65svh] w-full max-w-sm overflow-hidden min-[1400px]:max-h-[68svh]">
+                                <div
+                                    key={selected}
+                                    className="absolute inset-0 animate-fadeUp"
+                                >
+                                    <Image
+                                        src={
+                                            LOGOS.find(
+                                                (logo) =>
+                                                    logo.id === selected
+                                            )?.secondSrc ||
+                                            "/iMenu Menu.png"
+                                        }
+                                        alt="Preview do cardápio digital"
+                                        fill
+                                        sizes="(max-width: 768px) 90vw, 35vw"
+                                        priority
+                                        className="rounded-xl object-contain drop-shadow-[0_5px_5px_rgba(0,0,0,0.1)] 2xl:rounded-2xl"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="z-40 mt-4 ml-0 flex w-full flex-col justify-center gap-8 text-center md:mt-0 md:ml-3 md:w-[43%] md:text-left md:max-xl:ml-0 md:max-xl:w-[50%] md:max-xl:min-w-0 md:max-xl:gap-5 min-[1400px]:gap-10 2xl:gap-11">
+                            <div>
+                                <h3 className="mb-1 text-lg font-bold md:max-xl:text-base min-[1400px]:mb-2.5 min-[1400px]:text-xl">
+                                    Venda sem taxas
+                                </h3>
+                                <p className="text-[color:var(--panel-muted)] md:max-xl:text-sm md:max-xl:leading-5 min-[1400px]:leading-[26.4px]">
+                                    Receba 100% do valor que você vendeu.
+                                </p>
+                            </div>
+                            <div>
+                                <h3 className="mb-1 text-lg font-bold md:max-xl:text-base min-[1400px]:mb-2.5 min-[1400px]:text-xl">
+                                    Criado em 5 minutos
+                                </h3>
+                                <div className="z-50 text-[color:var(--panel-muted)] md:max-xl:text-sm md:max-xl:leading-5 min-[1400px]:leading-[26.4px]">
+                                    A{" "}
+                                    <Tooltip
+                                        text="Nossa IA lê fotos, PDFs e links de cardápios e gera seu cardápio em segundos!"
+                                        position="right"
+                                    >
+                                        <u className="cursor-pointer">
+                                            Inteligência Artificial
+                                        </u>
+                                    </Tooltip>{" "}
+                                    reconhece a foto do seu cardápio.
+                                </div>
+                            </div>
+                            <div className="flex flex-col gap-8 min-[1400px]:gap-5">
+                                <Button
+                                    id="testar-robo"
+                                    variant="secondary"
+                                    onClick={() =>
+                                        window.location.assign(
+                                            "https://www.imenuapp.com.br/pizzaria-la-grucia"
+                                        )
+                                    }
+                                    className="whitespace-nowrap md:max-xl:whitespace-normal md:max-xl:!px-2 min-[1400px]:!min-h-11 min-[1400px]:!text-sm"
+                                >
+                                    Ver cardápio de exemplo
+                                </Button>
+                                <Button
+                                    onClick={() => router.push("/restaurante/registrar")}
+                                    className="mb-3 whitespace-nowrap min-[1400px]:!min-h-11 min-[1400px]:!text-sm"
+                                >
+                                    Criar Cardápio Grátis
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="relative z-1 mt-10 flex min-w-0 flex-1 items-center justify-center md:mt-0 md:h-[63svh]">
+                    <div className="reveal fade-left delay-500 relative z-1 h-full w-full">
+                        <Image
+                            src="/images/MonitorGraph.png"
+                            alt="Destaque do painel e resultados"
+                            width={1080}
+                            height={1920}
+                            className="z-1 mt-0 ml-0 h-[105%] w-auto md:-mt-5 md:ml-7 md:max-xl:!mt-0 md:max-xl:!ml-0 md:max-xl:h-full md:max-xl:w-full md:max-xl:object-contain min-[1400px]:ml-10 2xl:-mt-10 2xl:ml-20"
+                        />
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
+
 export default function LandingPage() {
     const router = useRouter();
     const supportBtnRef = useRef<SupportButtonRef>(null);
-    const [selected, setSelected] = useState(1);
-    const [autoRotate, setAutoRotate] = useState(true);
     const [loading, setLoading] = useState(true);
     const { showPanelShortcutPrompt, handlePanelLogin, handleEnablePanelShortcut, handleDismissPanelShortcut } = useLandingPanel();
     const [testOpen, setTestOpen] = useState(false);
@@ -106,26 +282,6 @@ export default function LandingPage() {
         elements.forEach((element) => observer.observe(element));
         return () => observer.disconnect();
     }, []);
-
-    useEffect(() => {
-        LOGOS.forEach((logo) => {
-            const image = new window.Image();
-            image.src = logo.secondSrc;
-        });
-    }, []);
-
-    useEffect(() => {
-        if (!autoRotate) return;
-
-        const timer = window.setInterval(() => {
-            setSelected((current) => {
-                const index = LOGOS.findIndex((logo) => logo.id === current);
-                return LOGOS[(index + 1) % LOGOS.length].id;
-            });
-        }, 4500);
-
-        return () => window.clearInterval(timer);
-    }, [autoRotate]);
 
     return (
         <div className="isolate w-full max-w-screen overflow-x-clip">
@@ -293,140 +449,7 @@ export default function LandingPage() {
                 </div>
             </section>
 
-            <section className="mx-auto h-auto max-w-[1920px] px-8 py-16 md:min-h-[100vh] min-[1400px]:py-20 2xl:py-26">
-                <h2 className="reveal fade-up mb-4 text-center text-3xl font-bold text-brand max-[359px]:text-2xl md:mb-13 md:text-4xl min-[1400px]:mb-16 min-[1400px]:!text-[40px] min-[1400px]:leading-[44.4px] 2xl:mb-20">
-                    Totalmente Grátis
-                    <br />
-                    <span className="text-2xl text-text max-[359px]:text-xl md:text-[100%] min-[1400px]:leading-[53.3px]">
-                        sem taxas, sem limites
-                    </span>
-                </h2>
-
-                <div className="flex flex-col gap-4 md:mx-6 md:flex-row md:gap-6 xl:mx-18 xl:gap-12 min-[1400px]:mx-24 2xl:mx-28">
-                    <div className="flex h-auto min-w-0 flex-1 flex-col items-center gap-8 md:flex-row md:items-start md:gap-4 md:max-xl:flex-[1.25] xl:gap-10 min-[1400px]:gap-12 2xl:min-w-0 2xl:gap-16">
-                        <div
-                            id="logos"
-                            className="reveal fade-up flex h-full flex-row items-center justify-center gap-5 pt-4 md:flex-col min-[1400px]:gap-6 2xl:gap-8"
-                        >
-                            {LOGOS.map((logo) => (
-                                <button
-                                    key={logo.id}
-                                    type="button"
-                                    onClick={() => {
-                                        setSelected(logo.id);
-                                        setAutoRotate(false);
-                                    }}
-                                    className={`cursor-pointer rounded-full p-1 transition-transform duration-300 ${
-                                        selected === logo.id
-                                            ? "scale-125 opacity-100 md:scale-115"
-                                            : "opacity-60"
-                                    }`}
-                                >
-                                    <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-[var(--panel-border)] duration-200 hover:scale-110 min-[1400px]:h-16 min-[1400px]:w-16 2xl:h-20 2xl:w-20">
-                                        <Image
-                                            src={logo.src}
-                                            alt={logo.name}
-                                            width={80}
-                                            height={80}
-                                            className={`h-full w-full object-contain transition duration-300 ${
-                                                selected === logo.id
-                                                    ? "grayscale-0"
-                                                    : "grayscale-75 md:grayscale-50"
-                                            }`}
-                                        />
-                                    </span>
-                                </button>
-                            ))}
-                        </div>
-
-                        <div className="reveal fade-right delay-300 max-md:!opacity-100 max-md:!transform-none max-md:!transition-none relative z-50 flex h-full min-w-0 flex-1 flex-col gap-8 md:flex-row md:max-xl:gap-4 min-[1400px]:gap-10 2xl:gap-12 2xl:min-w-[34.5rem]">
-                            <div className="w-full min-w-0 md:w-[45%] min-[1400px]:w-[47%] 2xl:w-[50%]">
-                                <div className="relative mx-auto aspect-[9/16] h-full max-h-[65svh] w-full max-w-sm overflow-hidden min-[1400px]:max-h-[68svh]">
-                                    <div
-                                        key={selected}
-                                        className="absolute inset-0 animate-fadeUp"
-                                    >
-                                        <Image
-                                            src={
-                                                LOGOS.find(
-                                                    (logo) =>
-                                                        logo.id === selected
-                                                )?.secondSrc ||
-                                                "/iMenu Menu.png"
-                                            }
-                                            alt="Preview do cardápio digital"
-                                            fill
-                                            sizes="(max-width: 768px) 90vw, 35vw"
-                                            priority
-                                            className="rounded-xl object-contain drop-shadow-[0_5px_5px_rgba(0,0,0,0.1)] 2xl:rounded-2xl"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="z-40 mt-4 ml-0 flex w-full flex-col justify-center gap-8 text-center md:mt-0 md:ml-3 md:w-[43%] md:text-left md:max-xl:ml-0 md:max-xl:w-[50%] md:max-xl:min-w-0 md:max-xl:gap-5 min-[1400px]:gap-10 2xl:gap-11">
-                                <div>
-                                    <h3 className="mb-1 text-lg font-bold md:max-xl:text-base min-[1400px]:mb-2.5 min-[1400px]:text-xl">
-                                        Venda sem taxas
-                                    </h3>
-                                    <p className="text-[color:var(--panel-muted)] md:max-xl:text-sm md:max-xl:leading-5 min-[1400px]:leading-[26.4px]">
-                                        Receba 100% do valor que você vendeu.
-                                    </p>
-                                </div>
-                                <div>
-                                    <h3 className="mb-1 text-lg font-bold md:max-xl:text-base min-[1400px]:mb-2.5 min-[1400px]:text-xl">
-                                        Criado em 5 minutos
-                                    </h3>
-                                    <div className="z-50 text-[color:var(--panel-muted)] md:max-xl:text-sm md:max-xl:leading-5 min-[1400px]:leading-[26.4px]">
-                                        A{" "}
-                                        <Tooltip
-                                            text="Nossa IA lê fotos, PDFs e links de cardápios e gera seu cardápio em segundos!"
-                                            position="right"
-                                        >
-                                            <u className="cursor-pointer">
-                                                Inteligência Artificial
-                                            </u>
-                                        </Tooltip>{" "}
-                                        reconhece a foto do seu cardápio.
-                                    </div>
-                                </div>
-                                <div className="flex flex-col gap-8 min-[1400px]:gap-5">
-                                    <Button
-                                        id="testar-robo"
-                                        variant="secondary"
-                                        onClick={() =>
-                                            window.location.assign(
-                                                "https://www.imenuapp.com.br/pizzaria-la-grucia"
-                                            )
-                                        }
-                                        className="whitespace-nowrap md:max-xl:whitespace-normal md:max-xl:!px-2 min-[1400px]:!min-h-11 min-[1400px]:!text-sm"
-                                    >
-                                        Ver cardápio de exemplo
-                                    </Button>
-                                    <Button
-                                        onClick={() => router.push("/restaurante/registrar")}
-                                        className="mb-3 whitespace-nowrap min-[1400px]:!min-h-11 min-[1400px]:!text-sm"
-                                    >
-                                        Criar Cardápio Grátis
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="relative z-1 mt-10 flex min-w-0 flex-1 items-center justify-center md:mt-0 md:h-[63svh]">
-                        <div className="reveal fade-left delay-500 relative z-1 h-full w-full">
-                            <Image
-                                src="/images/MonitorGraph.png"
-                                alt="Destaque do painel e resultados"
-                                width={1080}
-                                height={1920}
-                                className="z-1 mt-0 ml-0 h-[105%] w-auto md:-mt-5 md:ml-7 md:max-xl:!mt-0 md:max-xl:!ml-0 md:max-xl:h-full md:max-xl:w-full md:max-xl:object-contain min-[1400px]:ml-10 2xl:-mt-10 2xl:ml-20"
-                            />
-                        </div>
-                    </div>
-                </div>
-            </section>
+            <FreeMenuShowcase />
 
             <BestSellers />
 

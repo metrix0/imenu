@@ -1,4 +1,4 @@
-import { benchmark, conditionalMarketingEstimate, estimateAnalysisFromProposals, potential } from "../peers";
+import { benchmark, conditionalMarketingEstimate, estimateAnalysisFromProposals, mergeAiRevenueEstimates, potential } from "../peers";
 import { query } from "@/lib/database/sql";
 import type OpenAI from "openai";
 
@@ -255,6 +255,83 @@ describe("automatic analysis projection", () => {
     }]);
     expect(result).toMatchObject({ min_cents: 16_000, max_cents: 40_000, available: true });
     expect(result.breakdown).toHaveLength(1);
+  });
+
+  test("a verified combo visibility change uses its existing range without duplicating clarity", () => {
+    const restaurant = {
+      ...ctx,
+      entities: { ...ctx.entities, items: { rows: ctx.entities.items.rows.map(item =>
+        item.id === "promoted" ? { ...item, name: "Combo de 20 marmitas" } : item) } },
+    };
+    const actions = [{ operations: [
+      { entity: "categories", kind: "update", id: "pizzas", before: { position: 3 }, values: { position: 0 } },
+      { entity: "items", kind: "update", id: "promoted", before: { name: "Combo" }, values: { name: "Combo de 20 marmitas" } },
+      { entity: "items", kind: "update", id: "demoted", before: { name: "Bordas" }, values: { name: "Bordas recheadas" } },
+    ] }];
+    expect(estimateAnalysisFromProposals(restaurant, actions)).toMatchObject({
+      min_cents: 28_000, max_cents: 74_000,
+      breakdown: [
+        expect.objectContaining({ kind: "proven_combo_visibility", min_cents: 24_000, max_cents: 64_000 }),
+        expect.objectContaining({ kind: "menu_clarity", min_cents: 4_000, max_cents: 10_000 }),
+      ],
+    });
+    expect(estimateAnalysisFromProposals(restaurant, [{ operations: actions[0].operations.slice(1, 2) }])).toMatchObject({
+      min_cents: 16_000, max_cents: 40_000,
+      breakdown: [expect.objectContaining({ kind: "menu_clarity" })],
+    });
+  });
+
+  test("model estimates can include an unsold complementary product beside a calculated improvement", () => {
+    const restaurant = {
+      ...ctx,
+      entities: { ...ctx.entities, items: { rows: [...ctx.entities.items.rows,
+        { id: "brotinho", name: "Brotinho", category_id: "pizzas", price_cents: 1590 }] } },
+    };
+    const known = { id: "known", title: "Destacar pizza", operations: [
+      { entity: "items", kind: "update", id: "promoted", before: { position: 3 }, values: { position: 0 } },
+    ] };
+    const trial = { id: "trial", title: "Sugerir brotinho", operations: [
+      { entity: "upsell", kind: "create", values: { item_id: "brotinho" } },
+    ] };
+    const base = estimateAnalysisFromProposals(restaurant, [known, trial]);
+    const estimate = { action_id: "trial", effect: "cart", basis_metric: "orders", basis_value: 100,
+      min_cents: 7950, max_cents: 15900, assumptions: "100 pedidos concluídos; hipótese de adesão de 5%–10% a R$ 15,90." };
+    expect(mergeAiRevenueEstimates(restaurant, base, [known, trial], [estimate], 28)).toMatchObject({
+      available: true, min_cents: 23_950, max_cents: 55_900,
+      breakdown: [
+        expect.objectContaining({ kind: "menu_clarity" }),
+        expect.objectContaining({ kind: "ai_estimate", action_id: "trial", label: "Sugerir brotinho" }),
+      ],
+    });
+    expect(mergeAiRevenueEstimates(restaurant, { available: false }, [trial], [estimate], 28)).toMatchObject({
+      available: true, min_cents: 7950, max_cents: 15900,
+    });
+    expect(mergeAiRevenueEstimates(restaurant, base, [known, trial], [
+      { ...estimate, action_id: "known" }, // Already calculated.
+      { ...estimate, action_id: "foreign" },
+      { ...estimate, basis_value: 110 },
+      { ...estimate, max_cents: 40_000 }, // Exceeds 25% of this product's real eligible order value.
+    ], 28)).toBeNull();
+  });
+
+  test("model estimates compete with calculated gains on the same commercial effect", () => {
+    const restaurant = { ...ctx, sales: { ...sales, identified_customers: 80 },
+      growth_settings: { marketing: { plus: false, whatsapp_connected: false } } };
+    const conditional = conditionalMarketingEstimate(restaurant, { available: false }, 28)!;
+    const loyalty = { id: "loyalty", title: "Ativar fidelidade", operations: [
+      { entity: "loyalty_programs", kind: "create", values: { active: true } },
+    ] };
+    const other = { id: "other", title: "Incentivar recompra", operations: [
+      { entity: "coupons", kind: "create", values: { code: "VOLTE" } },
+    ] };
+    const estimate = { action_id: "loyalty", effect: "customer", basis_metric: "identified_customers", basis_value: 80,
+      min_cents: 25_000, max_cents: 45_000, assumptions: "Hipótese de retorno dos clientes identificados." };
+    const merged = mergeAiRevenueEstimates(restaurant, conditional.projection, [loyalty, other], [
+      estimate, { ...estimate, action_id: "other", min_cents: 22_000, max_cents: 42_000 }, estimate,
+    ], 28);
+    expect(merged).toMatchObject({ min_cents: 25_000, max_cents: 45_000 });
+    expect(merged?.breakdown.filter((entry: any) => entry.kind === "ai_estimate")).toHaveLength(1);
+    expect(mergeAiRevenueEstimates(restaurant, conditional.projection, [loyalty], [{ ...estimate, min_cents: 10_000, max_cents: 20_000 }], 28)).toBeNull();
   });
 
   test("ranks proven complementary items by eligible revenue and combines independent gains", () => {

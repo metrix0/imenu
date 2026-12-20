@@ -272,6 +272,7 @@ export default function LocalizacaoPage() {
 
             {toast && (
                 <Toast
+                    eventKey={toast}
                     message={toast.message}
                     type={toast.type}
                     onClose={() => setToast(null)}

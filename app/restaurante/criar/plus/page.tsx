@@ -38,7 +38,7 @@ export default function OnboardingPlusPage() {
     const [checkout, setCheckout] = useState(false);
     const [finishing, setFinishing] = useState<"skip" | "continue" | "paid" | null>(null);
     const saving = finishing !== null;
-    const [error, setError] = useState("");
+    const [error, setError] = useState<{ message: string } | null>(null);
     const exposureRef = usePlusExposure("onboarding_complete", eligible && !loading && !checkout);
 
     const finish = useCallback(async (store: Restaurant) => {
@@ -93,11 +93,11 @@ export default function OnboardingPlusPage() {
             if (canceled) return;
             if (active) {
                 try { await finish(data); }
-                catch (caught) { if (!canceled) setError((caught as Error).message); }
+                catch (caught) { if (!canceled) setError({ message: (caught as Error).message }); }
             }
             if (!canceled) setLoading(false);
         })().catch(caught => {
-            if (!canceled) { setError((caught as Error).message); setLoading(false); }
+            if (!canceled) { setError({ message: (caught as Error).message }); setLoading(false); }
         });
         return () => { canceled = true; };
     }, [completeOnboarding, finish, router, setRestaurantId]);
@@ -113,7 +113,7 @@ export default function OnboardingPlusPage() {
         setFinishing(action);
         try { await finish(restaurant); }
         catch (caught) {
-            setError((caught as Error).message);
+            setError({ message: (caught as Error).message });
             setFinishing(null);
         }
     };
@@ -154,6 +154,6 @@ export default function OnboardingPlusPage() {
             </div>
         </CreationFooter>
         {restaurant && <IaPlusSalesModal open={checkout} checkout source="onboarding" restaurantId={restaurant.id} onClose={() => setCheckout(false)} onPaid={() => continueToPanel("paid")} />}
-        {error && <Toast message={error} type="error" onClose={() => setError("")} />}
+        {error && <Toast eventKey={error} message={error.message} type="error" onClose={() => setError(null)} />}
     </main>;
 }

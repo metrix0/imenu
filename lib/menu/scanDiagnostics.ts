@@ -3,6 +3,7 @@ import { isIP } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { query, withTransaction } from "@/lib/database/sql";
 import { reusableMenuLinkErrors } from "./menuLinkErrors";
+import { InvalidMenuScanFileError, isMenuScanMimeType } from "./scanFileFormats";
 
 export const MENU_SCAN_BUCKET = "full-menu-images-ai";
 export const MENU_SCAN_BUCKET_PATH = "/storage/v1/object/public/" + MENU_SCAN_BUCKET + "/";
@@ -54,17 +55,17 @@ const RETRY_DRAFT_TTL = "15 minutes";
 export async function menuScanFileMetadata(
     ownerId: string, paths: string[], existingMenuContext: string | undefined,
 ): Promise<{ totalBytes: number; fingerprint?: string } | undefined> {
-    const { rows } = await query<{ etag: string | null; mime: string; size: string; pdf: boolean }>(
+    const { rows } = await query<{ etag: string | null; mime: string | null; size: string; pdf: boolean }>(
         `SELECT object.metadata->>'eTag' AS etag, object.metadata->>'mimetype' AS mime,
                 object.metadata->>'size' AS size, lower(file.path) LIKE '%.pdf' AS pdf
          FROM unnest($1::text[]) WITH ORDINALITY AS file(path, position)
          JOIN storage.objects object ON object.bucket_id = $2 AND object.name = file.path
          WHERE object.owner_id = $3
            AND object.metadata->>'size' ~ '^[1-9][0-9]*$'
-           AND (object.metadata->>'mimetype' = 'application/pdf' OR object.metadata->>'mimetype' LIKE 'image/%')
          ORDER BY file.position`,
         [paths, MENU_SCAN_BUCKET, ownerId],
     );
+    if (rows.some(({ mime }) => !isMenuScanMimeType(mime))) throw new InvalidMenuScanFileError();
     if (rows.length !== paths.length) return undefined;
 
     const totalBytes = rows.reduce((sum, { size }) => sum + Number(size), 0);

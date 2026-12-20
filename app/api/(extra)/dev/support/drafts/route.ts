@@ -4,6 +4,7 @@ import { query, withTransaction } from "@/lib/database/sql";
 import { loadSupportMedia } from "@/lib/services/supportMedia";
 import { sendTrackedSupportText, markSupportHumanTakeover, generateSupportReplyDraft } from "@/lib/services/supportWhatsApp";
 import { supportBlacklistMatchSql } from "@/lib/services/supportExclusions";
+import { SUPPORT_HANDOFF_PROMPT_MESSAGES } from "@/lib/services/supportHandoff";
 import { devPage, DEV_PAGE_SIZE, paged } from "@/lib/dev/pagination";
 
 export const runtime = "nodejs";
@@ -147,8 +148,8 @@ export async function POST(request: Request) {
                     return NextResponse.json({ error: "Conversa não está em atendimento humano." }, { status: 409 });
                 }
                 const offer = await query(
-                    "SELECT 1 FROM support_messages WHERE conversation_id=$1 AND direction='outbound' AND send_status='sent' AND body=$2 LIMIT 1",
-                    [conversation.id, "O suporte técnico especial pode levar algumas horas. Gostaria de continuar?"]
+                    "SELECT 1 FROM support_messages WHERE conversation_id=$1 AND direction='outbound' AND send_status='sent' AND body=ANY($2::text[]) LIMIT 1",
+                    [conversation.id, SUPPORT_HANDOFF_PROMPT_MESSAGES]
                 );
                 if (!offer.rowCount) {
                     return NextResponse.json({ error: "Conversa não está em possíveis atendimentos." }, { status: 409 });

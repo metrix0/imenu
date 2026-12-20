@@ -85,6 +85,7 @@ export default function ResetOrderCountSection({ restaurantId }: Props) {
 
             {toast && (
                 <Toast
+                    eventKey={toast}
                     message={toast.message}
                     type={toast.type}
                     onClose={() => setToast(null)}

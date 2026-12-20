@@ -33,6 +33,8 @@ export type WhatsAppOrderDraft = {
     name?: string;
     destination?: "entrega" | "retirada";
     address?: DraftAddress;
+    deliveryZone?: string;
+    deliveryValidation?: { fee_cents: number; time_minutes: number };
     schedule?: string | null;
     payment?: string;
     quote?: { code: string; hash: string };

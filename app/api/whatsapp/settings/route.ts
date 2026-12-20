@@ -6,6 +6,8 @@ import {
     requireRestaurantOwner,
 } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
+import { withWhatsAppPairingLock } from "@/lib/services/whatsappPairingCleanup";
+import { applyWhatsAppPhoneNotifications, phoneNotificationsDisabledSql } from "@/lib/services/whatsappPhoneNotifications";
 import {
     buildRestaurantTemplateVariables,
     getRestaurantTemplateData,
@@ -57,15 +59,16 @@ type HandoffConversation = {
     last_owner_message_at: string | null;
 };
 
-async function listHandoffs(restaurantId: string): Promise<HandoffConversation[]> {
+async function listHandoffs(restaurantId: string, pendingOnly = false): Promise<HandoffConversation[]> {
     const result = await query<HandoffConversation>(
         `SELECT chat_id, customer_name, handoff_phone, handoff_requested_at,
                 last_owner_message_at
          FROM whatsapp_conversations
          WHERE restaurant_id = $1
            AND handoff_requested_at >= NOW() - INTERVAL '7 days'
+           ${pendingOnly ? "AND (last_owner_message_at IS NULL OR last_owner_message_at < handoff_requested_at)" : ""}
          ORDER BY handoff_requested_at DESC
-         LIMIT 50`,
+         ${pendingOnly ? "" : "LIMIT 50"}`,
         [restaurantId]
     );
     return result.rows;
@@ -83,7 +86,8 @@ export async function GET(request: NextRequest) {
 
         await requireRestaurantOwner(request, restaurantId);
         if (request.nextUrl.searchParams.get("handoffsOnly") === "1") {
-            return NextResponse.json({ conversations: await listHandoffs(restaurantId) });
+            const pendingOnly = request.nextUrl.searchParams.get("pendingOnly") === "1";
+            return NextResponse.json({ conversations: await listHandoffs(restaurantId, pendingOnly) });
         }
         const [restaurant, templates, conversations] = await Promise.all([
             getRestaurantTemplateData(restaurantId),
@@ -100,7 +104,15 @@ export async function GET(request: NextRequest) {
 
         const [access, notificationSettings] = await Promise.all([
             hasIMenuPlusAccess(restaurantId),
-            query<{enabled: boolean; ai_enabled: boolean; without_recent_interaction: boolean; ready_enabled: boolean; accepted_enabled: boolean}>("SELECT COALESCE(automations->>'order_notifications_enabled','false')='true' enabled, COALESCE(automations->>'ai_enabled','false')='true' ai_enabled, COALESCE(automations->>'order_notifications_without_recent_interaction','false')='true' without_recent_interaction, COALESCE(automations->>'order_notifications_ready_enabled','true')='true' ready_enabled, COALESCE(automations->>'order_notifications_accepted_enabled','false')='true' accepted_enabled FROM whatsapp_bot_settings WHERE restaurant_id=$1", [restaurantId]),
+            query<{enabled: boolean; ai_enabled: boolean; without_recent_interaction: boolean; ready_enabled: boolean; accepted_enabled: boolean; phone_notifications_disabled: boolean}>(
+                `SELECT COALESCE(s.automations->>'order_notifications_enabled','false')='true' enabled,
+                        COALESCE(s.automations->>'ai_enabled','false')='true' ai_enabled,
+                        COALESCE(s.automations->>'order_notifications_without_recent_interaction','false')='true' without_recent_interaction,
+                        COALESCE(s.automations->>'order_notifications_ready_enabled','true')='true' ready_enabled,
+                        COALESCE(s.automations->>'order_notifications_accepted_enabled','false')='true' accepted_enabled,
+                        ${phoneNotificationsDisabledSql} AS phone_notifications_disabled
+                 FROM restaurants r LEFT JOIN whatsapp_bot_settings s ON s.restaurant_id=r.id
+                 WHERE r.id=$1`, [restaurantId]),
         ]);
         const previewVariables = buildRestaurantTemplateVariables(restaurant);
         const variables = Object.entries(previewVariables).map(([key, value]) => ({
@@ -116,6 +128,7 @@ export async function GET(request: NextRequest) {
             orderNotificationsWithoutRecentInteraction: notificationSettings.rows[0]?.without_recent_interaction === true,
             orderNotificationsReadyEnabled: notificationSettings.rows[0]?.ready_enabled !== false,
             orderNotificationsAcceptedEnabled: notificationSettings.rows[0]?.accepted_enabled === true,
+            phoneNotificationsDisabled: notificationSettings.rows[0]?.phone_notifications_disabled === true,
             plus: access,
             templates,
             variables,
@@ -183,18 +196,28 @@ export async function PATCH(request: NextRequest) {
 
         await requireRestaurantOwner(request, restaurantId);
         const body = await request.json();
-        if (typeof body?.orderNotificationsEnabled === "boolean" || typeof body?.aiEnabled === "boolean" || typeof body?.orderNotificationsWithoutRecentInteraction === "boolean" || typeof body?.orderNotificationsReadyEnabled === "boolean" || typeof body?.orderNotificationsAcceptedEnabled === "boolean") {
-            if (!(await hasIMenuPlusAccess(restaurantId))) return NextResponse.json({error:"Recurso exclusivo do iMenu Plus."},{status:402});
+        const plusSettings = typeof body?.orderNotificationsEnabled === "boolean" || typeof body?.aiEnabled === "boolean" || typeof body?.orderNotificationsWithoutRecentInteraction === "boolean" || typeof body?.orderNotificationsReadyEnabled === "boolean" || typeof body?.orderNotificationsAcceptedEnabled === "boolean";
+        const phoneSetting = typeof body?.phoneNotificationsDisabled === "boolean";
+        if (plusSettings || phoneSetting) {
+            if (plusSettings && !(await hasIMenuPlusAccess(restaurantId))) return NextResponse.json({error:"Recurso exclusivo do iMenu Plus."},{status:402});
             const settings: Record<string, boolean> = {};
             if (typeof body.orderNotificationsEnabled === "boolean") settings.order_notifications_enabled = body.orderNotificationsEnabled;
             if (typeof body.aiEnabled === "boolean") settings.ai_enabled = body.aiEnabled;
             if (typeof body.orderNotificationsWithoutRecentInteraction === "boolean") settings.order_notifications_without_recent_interaction = body.orderNotificationsWithoutRecentInteraction;
             if (typeof body.orderNotificationsReadyEnabled === "boolean") settings.order_notifications_ready_enabled = body.orderNotificationsReadyEnabled;
             if (typeof body.orderNotificationsAcceptedEnabled === "boolean") settings.order_notifications_accepted_enabled = body.orderNotificationsAcceptedEnabled;
-            await query(`INSERT INTO whatsapp_bot_settings (restaurant_id,message_templates,automations,updated_at)
+            if (phoneSetting) settings.phone_notifications_disabled = body.phoneNotificationsDisabled;
+            const sql = `INSERT INTO whatsapp_bot_settings (restaurant_id,message_templates,automations,updated_at)
                 VALUES ($1,'{}'::jsonb,$2::jsonb,NOW())
                 ON CONFLICT (restaurant_id) DO UPDATE SET automations=COALESCE(whatsapp_bot_settings.automations,'{}'::jsonb) ||
-                EXCLUDED.automations,updated_at=NOW()`,[restaurantId,JSON.stringify(settings)]);
+                EXCLUDED.automations,updated_at=NOW()`;
+            const params = [restaurantId, JSON.stringify(settings)];
+            if (phoneSetting) {
+                await withWhatsAppPairingLock(restaurantId, async (client) => {
+                    await client.query(sql, params);
+                    await applyWhatsAppPhoneNotifications(restaurantId, client);
+                });
+            } else await query(sql, params);
             return NextResponse.json({ok:true});
         }
         const chatId = typeof body?.chatId === "string" ? body.chatId.trim() : "";

@@ -24,7 +24,11 @@ RECENT = 15 * 60
 RETENTION = 24 * 60 * 60
 CLOCK_SKEW = 30
 DELIVERED = {"delivered", "opened", "clicked", "complained"}
-RETRYABLE = {"failed", "suppressed"}
+TERMINAL_FAILURES = {
+    "bounced": ("bounce", "E-mail devolvido (bounce) pelo destinatário."),
+    "suppressed": ("suppressed", "Envio bloqueado pelo Resend (supressão)."),
+}
+AGGREGATE_ONLY = ("bounce:", "suppressed:", "recovered:bounce:", "recovered:suppressed:")
 
 
 def timestamp(value):
@@ -208,7 +212,8 @@ def queue_alert(state, key, now, title, message, recipient=None, status=None):
     state["alerts"][key] = {
         "at": now, "title": title, "message": message, "status": status,
         "recipient": recipient_key(recipient) if recipient else None,
-        "notified": False,
+        # Individual bounces and suppressions are recorded for the volume alarm.
+        "notified": key.startswith(AGGREGATE_ONLY),
     }
 
 
@@ -254,14 +259,16 @@ def assess_delivery(state, requests, messages, now, retry, persist):
         if email not in latest or message["at"] > latest[email]["at"]:
             latest[email] = message
 
-        # A bounce is definitive and alerts immediately, even if later delivery succeeds.
+        # Record terminal failures for the volume alarm, even if a later send succeeds.
+        failure = TERMINAL_FAILURES.get(message["status"])
+        if not failure:
+            continue
+        prefix, reason = failure
+        issue = prefix + ":" + message["id"]
         previous = state["active"].get(recipient_key(email), {})
-        watched = previous.get("key") in ("delayed:" + message["id"], "bounce:" + message["id"])
-        if message["status"] == "bounced" and (
-            message["at"] >= now - RECENT or watched
-        ):
-            delivery_issue(state, "bounce:" + message["id"], now, email,
-                           message["at"], "E-mail devolvido (bounce) pelo destinatário.")
+        watched = previous.get("key") in ("delayed:" + message["id"], issue)
+        if message["at"] >= now - RECENT or watched:
+            delivery_issue(state, issue, now, email, message["at"], reason)
 
     for email in set(requests) | set(latest):
         user = requests.get(email)
@@ -290,9 +297,9 @@ def assess_delivery(state, requests, messages, now, retry, persist):
                 state["retries"].pop(key, None)
             recovered_delivery(state, email, now)
             continue
-        if status == "bounced":
+        if status in TERMINAL_FAILURES:
             continue
-        if status in RETRYABLE:
+        if status == "failed":
             if not requests_available:
                 continue
             if user and user["confirmed"]:
@@ -378,6 +385,11 @@ def send_alert(root, entry):
 
 
 def flush_alerts(state, root, persist):
+    # Retire any individual bounce notifications queued before this policy change.
+    for key, entry in state["alerts"].items():
+        if key.startswith(AGGREGATE_ONLY) and not entry["notified"]:
+            entry["notified"] = True
+            persist()
     pending = [entry for entry in state["alerts"].values() if not entry["notified"]]
     pending.sort(key=lambda entry: ("TRIGGER ALARM" not in entry["title"], entry["at"]))
     for entry in pending[:5]:

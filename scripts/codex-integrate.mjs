@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { queueAcceptedWorktree } from './codex-cleanup.mjs';
 
 const [action = 'status', input] = process.argv.slice(2);
 const fail = message => { throw new Error(message); };
@@ -169,6 +170,12 @@ try {
         const state = assertOwnedCandidate(source);
         // Required QA must have passed before this command; automation cannot certify visual quality.
         release();
+        try {
+            queueAcceptedWorktree(common, state);
+            console.log('Accepted worktree queued for delayed safe cleanup.');
+        } catch (error) {
+            console.warn('Local acceptance succeeded, but worktree cleanup was not queued: ' + error.message);
+        }
         console.log('ACCEPTED LOCALLY ' + state.integrated + '; no remote push.');
     } else if (action === 'reject') {
         const source = sha(input);

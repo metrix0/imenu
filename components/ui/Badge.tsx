@@ -46,8 +46,13 @@ const variants: Record<BadgeVariant, string> = {
 
 const modes: Record<BadgeMode, string> = {
     default:
-        "inline-flex shrink-0 items-center gap-1 align-middle rounded-full px-2 py-1 !text-[11px] leading-none font-medium panel-weight-medium",
-    pill: "inline-flex shrink-0 items-center justify-center gap-1 align-middle rounded-full min-h-[13px] px-1.5 py-0.5 !text-[9px] leading-none font-medium panel-weight-medium tracking-wide",
+        "inline-flex shrink-0 items-center gap-1 align-middle rounded-full !text-[11px] leading-none font-medium panel-weight-medium",
+    pill: "inline-flex shrink-0 items-center justify-center gap-1 align-middle rounded-full min-h-[13px] !text-[9px] leading-none font-medium panel-weight-medium tracking-wide",
+};
+
+const sizes: Record<BadgeMode, { round: string; regular: string }> = {
+    default: { round: "size-[19px] justify-center", regular: "px-2 py-1" },
+    pill: { round: "size-[13px]", regular: "px-1.5 py-0.5" },
 };
 
 export default function Badge({
@@ -63,17 +68,23 @@ export default function Badge({
     ...props
 }: BadgeProps) {
     const shouldUppercase = uppercase ?? (mode === "pill");
+    const content = React.Children.toArray(children);
+    const singleChild = content.length === 1 ? content[0] : null;
+    const singleCharacter = (typeof singleChild === "string" || typeof singleChild === "number") &&
+        Array.from(String(singleChild).trim()).length === 1;
+    const singleIcon = React.isValidElement(singleChild) && (singleChild.type === PanelIcon || singleChild.type === "svg");
+    const round = !infoText && (icon ? content.length === 0 : singleCharacter || singleIcon);
 
     return (
         <span
             data-ui="badge"
             data-variant={variant}
             data-mode={mode}
-            className={`${modes[mode]} ring-1 ring-inset ${shouldUppercase ? "uppercase" : ""} ${variants[variant]} ${className}`}
+            className={`${modes[mode]} ${sizes[mode][round ? "round" : "regular"]} ring-1 ring-inset ${shouldUppercase ? "uppercase" : ""} ${variants[variant]} ${className}`}
             {...props}
         >
             {icon && <PanelIcon icon={icon} className="shrink-0" aria-hidden="true" />}
-            {mode === "pill" && shouldUppercase ? (
+            {mode === "pill" && shouldUppercase && (!round || singleCharacter) ? (
                 <span style={{top: 1}} className="relative ![font-size:inherit]">{children}</span>
             ) : children}
             {infoText && (

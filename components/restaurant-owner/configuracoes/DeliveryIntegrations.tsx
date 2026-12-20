@@ -15,10 +15,17 @@ import { useAutoSave } from "@/lib/utils/useAutoSave";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import type { DeliveryConfig } from "@/lib/delivery/providers";
 
+const DAY_MS = 86_400_000;
 const IFOOD_RELEASE_AT = Date.parse("2027-01-04T00:00:00-03:00");
+const PARTNER_RELEASE_AT = IFOOD_RELEASE_AT + 10 * DAY_MS;
+const UPCOMING_PARTNERS = [
+    { title: "iFood", source: "do iFood", logo: "/logos/ifood.svg", releaseAt: IFOOD_RELEASE_AT },
+    { title: "99Food", source: "da 99Food", logo: "/logos/99food.png", releaseAt: PARTNER_RELEASE_AT },
+    { title: "Keeta", source: "da Keeta", logo: "/logos/keeta.png", releaseAt: PARTNER_RELEASE_AT },
+];
 
-function ifoodReleaseLabel(now = Date.now()) {
-    const days = Math.ceil((IFOOD_RELEASE_AT - now) / 86_400_000);
+function releaseLabel(releaseAt: number, now: number) {
+    const days = Math.ceil((releaseAt - now) / DAY_MS);
     if (days > 1) return `Disponível em ${days} dias`;
     if (days === 1) return "Disponível amanhã";
     return "Disponibilidade prevista para hoje";
@@ -34,9 +41,9 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
     const [failures, setFailures] = useState<Failure[]>([]);
     const [retrying, setRetrying] = useState("");
     const [loadVersion, setLoadVersion] = useState(0);
-    const [ifoodLabel, setIfoodLabel] = useState(ifoodReleaseLabel);
+    const [now, setNow] = useState(Date.now);
     useEffect(() => {
-        const refresh = () => setIfoodLabel(ifoodReleaseLabel());
+        const refresh = () => setNow(Date.now());
         refresh();
         const timer = window.setInterval(refresh, 60_000);
         window.addEventListener("focus", refresh);
@@ -97,19 +104,21 @@ export default function DeliveryIntegrations({ restaurantId, onSaveState }: Prop
         {error && <div role="alert" className="space-y-2 text-sm panel-type-sm text-red-600"><p>{error}</p>{!config && <Button variant="secondary" onClick={() => setLoadVersion(value => value + 1)}>Tentar novamente</Button>}</div>}
         {!config && !error && <div className="py-6" role="status" aria-label="Carregando"><ListLoader lines={3} /></div>}
         {config && <>
-            <div className="flex flex-col items-start gap-3 px-3 py-3 sm:flex-row sm:gap-4 sm:px-4">
-                <ConfigurationCard
-                    embedded
-                    className="min-w-0 flex-1"
-                    title="iFood"
-                    description="Receba pedidos do iFood nos painéis do iMenu, com impressão automática quando habilitada."
-                    iconAlign="center"
-                    icon={<Image src="/logos/ifood.svg" alt="" width={36} height={36} className="mr-1 h-9 w-9 object-contain sm:mr-2" />}
-                />
-                <div className="flex h-9 shrink-0 items-center self-end sm:self-auto">
-                    <Badge variant="neutral">{ifoodLabel}</Badge>
+            {UPCOMING_PARTNERS.map(({ title, source, logo, releaseAt }, index) => (
+                <div key={title} className={`flex flex-col items-start gap-3 px-3 py-3 sm:flex-row sm:gap-4 sm:px-4 ${index > 0 ? "border-t border-gray-200 panel-border-standard pt-6" : ""}`}>
+                    <ConfigurationCard
+                        embedded
+                        className="min-w-0 flex-1"
+                        title={title}
+                        description={`Receba pedidos ${source} nos painéis do iMenu, com impressão automática quando habilitada.`}
+                        iconAlign="center"
+                        icon={<Image src={logo} alt="" width={36} height={36} className="mr-1 h-9 w-9 rounded-md object-contain sm:mr-2" />}
+                    />
+                    <div className="flex h-9 shrink-0 items-center self-end sm:self-auto">
+                        <Badge variant="neutral">{releaseLabel(releaseAt, now)}</Badge>
+                    </div>
                 </div>
-            </div>
+            ))}
             <ConfigurationCard
                 embedded
                 collapse={{}}

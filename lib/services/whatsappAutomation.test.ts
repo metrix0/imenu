@@ -6,7 +6,7 @@ import { sendWahaText, sendWahaList, startWahaTyping, stopWahaTyping, resolveWah
 import { buildDeliveryDetails, DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, getRestaurantTemplateData, getWhatsAppBotSettings } from "@/lib/services/whatsappMessageTemplates";
 import { sendOwnerPush } from "@/lib/push/server";
 import { recordAiRequestFailure } from "@/lib/dev/health";
-import { isRecentWahaMessage, processIncomingWhatsAppMessage, simulateWhatsAppBotMessage, type WhatsAppDemoState } from "./whatsappAutomation";
+import { isAutomaticOwnerMessage, isRecentWahaMessage, processIncomingWhatsAppMessage, simulateWhatsAppBotMessage, type WhatsAppDemoState } from "./whatsappAutomation";
 
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
 jest.mock("@/lib/services/whatsappConversationEngine", () => ({ ...jest.requireActual("@/lib/services/whatsappConversationEngine"), waitForWhatsAppReplyWindow: jest.fn().mockResolvedValue(undefined) }));
@@ -105,6 +105,26 @@ test.each(["menu_link", "order_status", "delivery", "payment", "handoff"])("exec
     if (flow === "order_status") expect(text).toContain("Envie o telefone com DDD");
     else expect(text).toContain(DEFAULT_WHATSAPP_MESSAGE_TEMPLATES[flow as "menu_link" | "delivery" | "payment" | "handoff"].split("{{")[0]);
     if (flow === "handoff") expect(sendOwnerPush).toHaveBeenCalled();
+});
+test("recognizes repeated fast greetings without treating short owner replies as automation", async () => {
+    expect(await isAutomaticOwnerMessage("restaurant", "chat", "Boa noite")).toBe(false);
+    expect(query).not.toHaveBeenCalled();
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ recognized: true }] });
+    expect(await isAutomaticOwnerMessage("restaurant", "chat", "Caso não respondermos logo pode nos ligar!!!")).toBe(true);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("SELECT DISTINCT m.chat_id"), [
+        "restaurant", "chat", "Caso não respondermos logo pode nos ligar!!!",
+    ]);
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ recognized: false }] });
+    expect(await isAutomaticOwnerMessage("restaurant", "chat", "A entrega para você sairá às 21h.")).toBe(false);
+});
+test("an abandoned cart clears the draft in the handoff and alerts the restaurant", async () => {
+    (getWhatsAppAiReply as jest.Mock).mockResolvedValue({ flow: "handoff", cartAbandoned: true });
+    await processIncomingWhatsAppMessage({ ...input, body: "Vou desistir então" });
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("order_draft = NULL"), expect.any(Array));
+    expect(sendOwnerPush).toHaveBeenCalledWith("restaurant", expect.objectContaining({
+        body: expect.stringContaining("desistiu de um pedido"),
+    }));
+    expect(sendWahaText).toHaveBeenCalledTimes(1);
 });
 test.each([false, true])("only non-AI chats retain deterministic fallback (AI=%s)", async (enabled) => {
     aiEnabled = enabled;

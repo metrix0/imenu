@@ -294,7 +294,8 @@ async function handoffConversation(
     restaurantId: string,
     chatId: string,
     ownerMessage: boolean,
-    phone: string | null = null
+    phone: string | null = null,
+    cartAbandoned = false
 ): Promise<boolean> {
     const result = await query(
         `
@@ -319,6 +320,7 @@ async function handoffConversation(
             ON CONFLICT (restaurant_id, chat_id)
             DO UPDATE SET
                 mode = 'human',
+                ${cartAbandoned ? "order_draft = NULL," : ""}
                 human_until = CASE
                     WHEN whatsapp_conversations.mode = 'human' AND whatsapp_conversations.human_until IS NULL THEN NULL
                     ELSE NOW() + ($3 * INTERVAL '1 minute')
@@ -824,6 +826,7 @@ async function answerFlow({
     chatId,
     inboundMessageId,
     resolvedPhone,
+    cartAbandoned = false,
 }: {
     flow: BotFlow;
     templates: WhatsAppMessageTemplates;
@@ -833,6 +836,7 @@ async function answerFlow({
     chatId: string;
     inboundMessageId: string;
     resolvedPhone: string | null;
+    cartAbandoned?: boolean;
 }): Promise<void> {
     if (flow === "handoff") {
         let phone: string | null = null;
@@ -841,7 +845,7 @@ async function answerFlow({
         } catch (error) {
             console.warn("[WHATSAPP_AUTOMATION] handoff_phone_lookup_failed", error);
         }
-        const newHandoff = await handoffConversation(restaurantId, chatId, false, phone);
+        const newHandoff = await handoffConversation(restaurantId, chatId, false, phone, cartAbandoned);
         try {
             await sendTrackedText({
                 dedupeKey: `${inboundMessageId}:handoff`,
@@ -857,7 +861,9 @@ async function answerFlow({
                 try {
                     await sendOwnerPush(restaurantId, {
                         title: "Atendimento humano solicitado 🔔",
-                        body: `${variables.NOME_DO_CLIENTE || "Um cliente"} precisa de atendimento no WhatsApp.`,
+                        body: cartAbandoned
+                            ? `${variables.NOME_DO_CLIENTE || "Um cliente"} desistiu de um pedido no WhatsApp e precisa de atendimento.`
+                            : `${variables.NOME_DO_CLIENTE || "Um cliente"} precisa de atendimento no WhatsApp.`,
                         url: "/painel/robo-whatsapp#atendimentos-humanos",
                         tag: `whatsapp-handoff-${restaurantId}-${chatId}`,
                     });
@@ -904,6 +910,36 @@ export async function markOwnerTookOverConversation({
 }): Promise<void> {
     await handoffConversation(restaurantId, chatId, true);
     console.info("[WHATSAPP_AUTOMATION] human_takeover", { restaurantId });
+}
+
+export async function isAutomaticOwnerMessage(restaurantId: string, chatId: string, body: string): Promise<boolean> {
+    if (isAutomatedRestaurantWhatsAppText(body)) return true;
+    // WAHA identifies the sending device, not whether WhatsApp Business sent
+    // a greeting automatically. Require repeated identical rapid replies in
+    // other conversations before ignoring an otherwise unrecognised template.
+    if (body.trim().length < 25) return false;
+    const result = await query<{ recognized: boolean }>(
+        `SELECT COUNT(*) >= 2 AS recognized FROM (
+            SELECT DISTINCT m.chat_id FROM whatsapp_messages m
+            WHERE m.restaurant_id=$1 AND m.chat_id<>$2 AND m.body=$3
+              AND m.actor IN ('human', 'automation') AND NOT m.has_media
+              AND m.created_at > NOW() - INTERVAL '30 days'
+              AND NOT EXISTS (
+                  SELECT 1 FROM whatsapp_outbound_messages o
+                  WHERE o.restaurant_id=m.restaurant_id AND o.chat_id=m.chat_id
+                    AND o.provider_message_id=m.provider_message_id
+              )
+              AND EXISTS (
+                  SELECT 1 FROM whatsapp_messages i
+                  WHERE i.restaurant_id=m.restaurant_id AND i.chat_id=m.chat_id
+                    AND i.actor='customer' AND i.id<m.id
+                    AND i.created_at BETWEEN m.created_at-INTERVAL '8 seconds' AND m.created_at
+              )
+            LIMIT 2
+        ) templates`,
+        [restaurantId, chatId, body.trim()],
+    );
+    return result.rows[0]?.recognized === true;
 }
 
 async function processIncomingWhatsAppMessageUnlocked({
@@ -1078,7 +1114,7 @@ async function respondToBotMessage({
                 const flow = aiReply.flow;
                 await retryWhatsAppInternalStep("executar fluxo da resposta", () => answerFlow({
                     flow, templates: DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, variables, restaurantId,
-                    sessionName, chatId, inboundMessageId: messageId, resolvedPhone: phone,
+                    sessionName, chatId, inboundMessageId: messageId, resolvedPhone: phone, cartAbandoned: aiReply.cartAbandoned,
                 }));
             } else {
                 const text = aiReply.text;

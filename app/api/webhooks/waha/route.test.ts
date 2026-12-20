@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { POST } from "./route";
 import { query } from "@/lib/database/sql";
-import { processIncomingWhatsAppMessage } from "@/lib/services/whatsappAutomation";
+import { isAutomaticOwnerMessage, markOwnerTookOverConversation, processIncomingWhatsAppMessage } from "@/lib/services/whatsappAutomation";
 import { processSupportIncomingWhatsAppMessage } from "@/lib/services/supportWhatsApp";
 import { reportOfficialWahaFailure, resolveOfficialWahaFailure } from "@/lib/services/wahaAlerts";
 
@@ -26,6 +26,7 @@ jest.mock("@/lib/services/whatsappAutomation", () => ({
     isRecentWahaMessage: (timestamp: number) => Date.now() - timestamp * 1000 < 300000,
     processIncomingWhatsAppMessage: jest.fn(),
     markOwnerTookOverConversation: jest.fn(),
+    isAutomaticOwnerMessage: jest.fn(),
 }));
 jest.mock("@/lib/services/supportWhatsApp", () => ({
     getSupportConnectionForSession: async () => ({ desired_state: "connected", bot_enabled: true }),
@@ -61,6 +62,24 @@ beforeEach(() => {
     jest.spyOn(console, "warn").mockImplementation(() => undefined);
 });
 afterEach(() => jest.restoreAllMocks());
+
+test.each([true, false])("only a genuine owner message takes over the bot (automatic=%s)", async automatic => {
+    (isAutomaticOwnerMessage as jest.Mock).mockResolvedValue(automatic);
+    db.mockResolvedValueOnce(result([{ attempt_count: 1 }])).mockResolvedValueOnce(result());
+    const body = JSON.stringify({ event: "message.any", session: "imenu-test",
+        payload: { id: "owner-message", fromMe: true, to: "123@c.us", source: "app",
+            body: "Caso não respondermos logo pode nos ligar!!!", timestamp: Math.floor(Date.now() / 1000) },
+    });
+    const response = await POST(new NextRequest("https://example.test/api/webhooks/waha", {
+        method: "POST", body, headers: {
+            "x-webhook-hmac": createHmac("sha512", "test-key").update(body).digest("hex"),
+            "x-webhook-hmac-algorithm": "sha512",
+        },
+    }));
+    expect(response.status).toBe(200);
+    expect(markOwnerTookOverConversation).toHaveBeenCalledTimes(automatic ? 0 : 1);
+    if (automatic) expect(await response.json()).toMatchObject({ ignored: "automatic_owner_message" });
+});
 
 test("a failed attempt returns 503 and a subsequent successful attempt acknowledges delivery", async () => {
     db.mockResolvedValueOnce(result([{ attempt_count: 1 }])).mockResolvedValueOnce(result())

@@ -1330,6 +1330,7 @@ export default function CreatePanelOrderModal({
             </div>
             {toast && (
                 <Toast
+                    eventKey={toast}
                     message={toast.message}
                     type={toast.type}
                     onClose={() => setToast(null)}

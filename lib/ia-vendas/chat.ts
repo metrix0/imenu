@@ -27,7 +27,7 @@ import { previewImage, analysisPhotos } from "./images";
 import { requestedImageStyle } from "./imagePolicy";
 export { requestedImageStyle } from "./imagePolicy";
 import { attachment, download } from "./files";
-import { benchmark, conditionalMarketingEstimate, estimateAnalysisFromProposals, estimateAnalysisFromRecommendations, potential, proposedMarketingOpportunities } from "./peers";
+import { benchmark, conditionalMarketingEstimate, estimateAnalysisFromProposals, estimateAnalysisFromRecommendations, mergeAiRevenueEstimates, potential, proposedMarketingOpportunities } from "./peers";
 import { beginRun, recordTokens, finishRun } from "./runs";
 import { LIMITS, MODELS } from "./config";
 import { ASSISTANT_CONVERSATION_LIMIT_MESSAGE, SalesError, stable, type Data } from "./types";
@@ -160,16 +160,28 @@ const tools = [
 
 const analysisTools = [
   ...tools.filter(({ name }) => name !== "image_example"),
+  tool("diagnose_revenue", "Priorizar hipóteses comerciais por faturamento esperado e reunir, em uma chamada, os registros exatos que precisam de confirmação antes das propostas.", {
+    opportunities: { type: "array", maxItems: 8, items: {
+      type: "object", additionalProperties: false,
+      properties: { opportunity: text, evidence: text, next_step: text },
+      required: ["opportunity", "evidence", "next_step"],
+    } },
+    reads: { type: "array", maxItems: 6, items: {
+      type: "object", additionalProperties: false,
+      properties: {
+        entity: { type: "string", enum: Object.keys(FIELDS) },
+        offset: { type: "integer", minimum: 0 },
+        ids: { type: "array", maxItems: 50, items: text },
+        fields: { type: "array", items: text },
+      }, required: ["entity"],
+    } },
+  }, ["opportunities", "reads"]),
   tool("finish_verification", "Concluir a verificação quando não houver mais propostas seguras ou ganhos mensuráveis a estimar.", {}),
 ];
 const analysisDecisions = {
   type: "allowed_tools" as const,
   mode: "required" as const,
   tools: ["propose_action", "estimate_revenue", "finish_verification"].map(name => ({ type: "function", name })),
-};
-const analysisProposalDecisions = {
-  ...analysisDecisions,
-  tools: analysisDecisions.tools.filter(tool => tool.name !== "estimate_revenue"),
 };
 
 const assistantTools = [
@@ -897,10 +909,14 @@ export async function runChat(args: {
     const projectionDays = /\b(?:7|sete)\s+dias\b/i.test(message) && !/\b(?:28|vinte e oito)\s+dias\b/i.test(message) ? 7 : 28;
 
     while (!reply && round++ < maxRounds && Date.now() < deadline) {
+      if (deep && round === 2) input.push({
+        role: "developer",
+        content: "Etapa de decisão comercial: revise a ordem das oportunidades com as consultas retornadas. Priorize o maior ganho plausível e trate os candidatos de carrinho mais valiosos quando fizerem sentido para a compra. Transforme as melhorias verificadas em propostas, inclusive as que ainda não têm uma fórmula de receita específica, e reutilize as pendentes válidas. Envie uma estimativa conjunta das oportunidades com fórmula específica na mesma resposta; as chamadas de proposta serão processadas antes da estimativa. As demais propostas relevantes terão uma faixa estimada na síntese. Se não houver oportunidade comercial sustentada, conclua a verificação.",
+      });
       if (deep && round === maxRounds && !estimated) {
         input.push({
           role: "developer",
-          content: "O servidor calculará o potencial após a avaliação dos produtos e das propostas vinculadas ao relatório. Não antecipe o resultado nem invente melhorias.",
+          content: "O servidor calculará o potencial das propostas vinculadas ao relatório com fórmula específica. Para propostas relevantes sem essa fórmula, estime a faixa em ai_revenue_estimates usando os dados observados e hipóteses conservadoras. Não antecipe o total nem invente melhorias ou dados.",
         });
       }
       if (deep && round === maxRounds && !input.some(m => m.role === "developer" && m.content === finalInstructions))
@@ -930,7 +946,7 @@ export async function runChat(args: {
       // every call paired with an output, including all proposal confirmations.
       if (deep && finalRound && inputTokens + estimatedInput > LIMITS.analysisInput) {
         const reads = new Set(input.filter(item => item.type === "function_call" &&
-          ["read_data", "sales_metrics", "measure_actions"].includes(item.name)).map(item => item.call_id));
+          ["read_data", "sales_metrics", "measure_actions", "diagnose_revenue"].includes(item.name)).map(item => item.call_id));
         input = input.map(item => {
           if (item.type !== "function_call_output" || !reads.has(item.call_id) ||
               typeof item.output !== "string" || item.output.length < 500) return item;
@@ -965,11 +981,11 @@ export async function runChat(args: {
           input: [...input],
           tools: isChatConversation && finalRound ? [] : chatTools,
           tool_choice:
-            finalRound ? "none" : retryTools.size ? {
+            finalRound ? "none" : deep && round === 1 ? { type: "function", name: "diagnose_revenue" } : retryTools.size ? {
               type: "allowed_tools", mode: "required",
               tools: [...retryTools].map(name => ({ type: "function", name })),
             } : deep && round === maxRounds - 1
-              ? maxRounds > LIMITS.analysisRounds || cards.some(card => card.type === "action") ? analysisDecisions : analysisProposalDecisions
+              ? analysisDecisions
               : (deep || (retryingMissingProposal && !correctingProposalReply)) ? "required" : "auto",
           parallel_tool_calls: true,
           max_output_tokens: deep
@@ -1053,18 +1069,22 @@ export async function runChat(args: {
           ).rows;
           report = makeReport(ctx, cards, actions, run, result);
           let projectionChanged = false;
-          if (!report.potential_estimate.available) {
+          const aiEstimates: Data[] = result.ai_revenue_estimates || [];
+          let pending: Data[] = [];
+          if (!report.potential_estimate.available || aiEstimates.length) {
             const actionIds = [...new Set<string>([
               ...report.opportunities, ...report.review_items, ...(report.product_reviews || []),
             ].flatMap(entry => entry.action_ids || []))];
             // The final report may reuse pending proposals from previous analyses.
             // Project only the proposals actually referenced by this report.
-            const pending = actionIds.length ? (await query(
-              `SELECT operations,image_jobs FROM public.ia_vendas_actions
+            pending = actionIds.length ? (await query(
+              `SELECT operations,image_jobs,id,title FROM public.ia_vendas_actions
                WHERE restaurant_id=$1 AND conversation_id=$2 AND id=ANY($3::uuid[]) AND status='pending'
                  AND (run_id=$4 OR ${VISIBLE_PROPOSAL_RUN})`,
               [restaurant, conversation, actionIds, run],
             )).rows : [];
+          }
+          if (!report.potential_estimate.available) {
             let projection = estimateAnalysisFromProposals(ctx, pending, projectionDays);
             let phase = "projection_fallback";
             if (!projection.available) {
@@ -1092,6 +1112,12 @@ export async function runChat(args: {
             const opportunity = { ...conditional.opportunity, id: `${run}:marketing-conditional` };
             if (opportunity.impact === "high") report.opportunities.unshift(opportunity);
             else report.opportunities.push(opportunity);
+          }
+          const aiProjection = mergeAiRevenueEstimates(ctx, report.potential_estimate, pending, aiEstimates, projectionDays);
+          if (aiProjection) {
+            report.potential_estimate = { ...aiProjection, type: "potential" };
+            projectionChanged = true;
+            await recordTokens(restaurant, run, 0, 0, { round, phase: "projection_ai_estimates", status: "completed", available: true });
           }
           if (projectionChanged) {
             const index = cards.findIndex(entry => entry.type === "potential");
@@ -1163,6 +1189,35 @@ export async function runChat(args: {
                       : "Preparando recomendações…",
             });
             switch (call.name) {
+              case "diagnose_revenue": {
+                if (!deep) throw new SalesError("Ferramenta disponível apenas na análise de vendas.");
+                if (!Array.isArray(p.opportunities) || !Array.isArray(p.reads))
+                  throw new SalesError("Informe as oportunidades priorizadas e as consultas necessárias.");
+                const opportunities = p.opportunities.slice(0, 8).map((entry: Data) => ({
+                  opportunity: shortText(entry.opportunity, 180),
+                  evidence: shortText(entry.evidence, 400),
+                  next_step: shortText(entry.next_step, 300),
+                }));
+                const evidence: Data[] = [];
+                for (const read of p.reads.slice(0, 6)) {
+                  const offset = read.offset ?? 0;
+                  try {
+                    const page = await readData(restaurant, read.entity, offset, false, undefined, { ids: read.ids, fields: read.fields });
+                    const entry = { entity: read.entity, ...toolPage(page.rows, offset, page.has_more) };
+                    const tokens = estimateInputTokens(JSON.stringify(entry));
+                    if (tokens > readBudget) {
+                      evidence.push({ entity: read.entity, error: "Consulta omitida por tamanho. Use somente dados já verificados." });
+                      continue;
+                    }
+                    readBudget -= tokens;
+                    evidence.push(entry);
+                  } catch (error) {
+                    evidence.push({ entity: read.entity, error: error instanceof SalesError ? error.message : "Não foi possível concluir esta consulta." });
+                  }
+                }
+                result = { opportunities, evidence };
+                break;
+              }
               case "finish_verification":
                 result = { verified: true };
                 break;

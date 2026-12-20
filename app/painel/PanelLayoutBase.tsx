@@ -3,8 +3,9 @@
 import PanelNavigation, { type PanelMenuItem } from "@/components/common/PanelNavigation";
 import PanelSplash from "@/components/common/PanelSplash";
 import PanelModalProvider from "@/components/restaurant-owner/PanelModalProvider";
+import WhatsAppHandoffNotifications from "@/components/restaurant-owner/clientes/WhatsAppHandoffNotifications";
 
-import { createContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
@@ -21,6 +22,7 @@ import { ensureOwnerPushSubscription, readStoredDeviceToken } from "@/lib/push/c
 import { supabase } from "@/lib/database/supabaseClient";
 import { capturePanelDashboardViewed, capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import { getRenewalDays } from "@/lib/addons/expiry";
 import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, releasePanelHours, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
 import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, MessageCircle as LucideMessageCircle, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, DoorClosed as LucideDoorClosed, Power as LucidePower, CircleHelp as LucideCircleHelp, CirclePause as LucideCirclePause } from "lucide-react";
 
@@ -105,9 +107,19 @@ export default function PainelLayout({
     const [isPasswordRecoveryFlow, setIsPasswordRecoveryFlow] = useState(false);
     const [showNewAnalysisDot, setShowNewAnalysisDot] = useState(false);
     const [savedMenuShortcut, setSavedMenuShortcut] = useState<{ restaurantId: string; slug: string; expiresAt: number } | null>(null);
+    const [handoffCount, setHandoffCount] = useState<{ restaurantId: string; count: number } | null>(null);
 
     const base = "/painel";
     const targetRestaurantId = restaurantId || getParamRestaurantId(params);
+    const hasPlus = plusSnapshot?.restaurantId === targetRestaurantId ? plusSnapshot?.active ?? null : null;
+    const pendingHandoffs = handoffCount?.restaurantId === targetRestaurantId ? handoffCount.count : 0;
+    const handoffBadge = pendingHandoffs > 0 ? String(pendingHandoffs) : undefined;
+    const handoffBadgeTitle = `${pendingHandoffs} aguardando atendimento humano`;
+    const updateHandoffCount = useCallback((count: number) => {
+        if (!targetRestaurantId) return;
+        setHandoffCount(current => current?.restaurantId === targetRestaurantId && current.count === count
+            ? current : { restaurantId: targetRestaurantId, count });
+    }, [targetRestaurantId]);
     const cachedHours = cachedStoreHours?.restaurantId === targetRestaurantId ? cachedStoreHours : null;
     const localHoursKnown = !!targetRestaurantId && loadedHoursRestaurantId === targetRestaurantId;
     const storeHoursKnown = !!cachedHours || localHoursKnown;
@@ -121,6 +133,8 @@ export default function PainelLayout({
     const menuShortcutExpiresAt = menuShortcut?.expiresAt ?? 0;
     const finishedAnalysisAt = analysisSnapshot?.restaurantId === targetRestaurantId ? analysisSnapshot?.finishedAt ?? null : null;
     const plusDeadline = plusSnapshot?.restaurantId === targetRestaurantId && plusSnapshot?.active ? plusSnapshot.periodEndsAt : null;
+    const renewalKind = hasPlus ? plusSnapshot?.renewalKind : null;
+    const renewalDays = renewalKind ? getRenewalDays(plusDeadline, scheduleNow) : null;
 
     useEffect(() => {
         const finished = finishedAnalysisAt ? Date.parse(finishedAnalysisAt) : NaN;
@@ -185,9 +199,18 @@ export default function PainelLayout({
             const id = (event as CustomEvent<{ restaurantId?: string }>).detail?.restaurantId;
             if (!id || id === targetRestaurantId) void refreshPlus(targetRestaurantId, true);
         };
+        const refresh = () => {
+            if (document.visibilityState === "visible") void refreshPlus(targetRestaurantId);
+        };
         void refreshPlus(targetRestaurantId);
         window.addEventListener("imenu:ia-plus-activated", activated);
-        return () => window.removeEventListener("imenu:ia-plus-activated", activated);
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", refresh);
+        return () => {
+            window.removeEventListener("imenu:ia-plus-activated", activated);
+            window.removeEventListener("focus", refresh);
+            document.removeEventListener("visibilitychange", refresh);
+        };
     }, [targetRestaurantId, isChecking, refreshPlus]);
 
     useEffect(() => {
@@ -449,7 +472,7 @@ export default function PainelLayout({
             href: `${base}/repasses`,
         },
         { type: "divider" },
-        { label: "Conversas", icon: LucideMessageCircle, href: `${base}/conversas`, isNew: true },
+        { label: "Conversas", icon: LucideMessageCircle, href: `${base}/conversas`, isNew: !hasPlus || !handoffBadge, notification: hasPlus ? handoffBadge : undefined, notificationTitle: handoffBadgeTitle },
         { label: "Clientes", icon: LucideUsers, href: `${base}/clientes` },
         {
             label: "Analytics",
@@ -469,7 +492,7 @@ export default function PainelLayout({
         { label: "Motoboy e Garçom", icon: MotorRacingHelmet, href: `${base}/motoboy-garcom` },
         { type: "divider" },
         { label: "Aplicativo", icon: LucideSmartphone, href: `${base}/aplicativo` },
-        { label: "Robô WhatsApp", icon: LucideBot, href: `${base}/robo-whatsapp` },
+        { label: "Robô WhatsApp", icon: LucideBot, href: `${base}/robo-whatsapp`, notification: hasPlus === false ? handoffBadge : undefined, notificationTitle: handoffBadgeTitle },
         { label: "Impressora", icon: LucidePrinter, href: `${base}/impressora` },
         { label: "Integrações", icon: LucidePuzzle, href: `${base}/integracoes` },
         { label: "iMenu Plus", icon: LucideCrown, href: `${base}/planos`, pill: "PLUS" },
@@ -617,12 +640,19 @@ export default function PainelLayout({
                 </div>
             </Modal>
 
+            {/* Keep the modal host and handoff listener outside the navigation's page-scoped save provider. */}
+            <PanelStoreOpenContext.Provider value={storeHoursKnown && targetRestaurantId ? { restaurantId: targetRestaurantId, isOpen: storeStatus === "open" } : null}>
+            <PanelModalProvider>
             <PanelNavigation
                 base={base}
                 menuItems={menuItems}
                 onNavigate={trackPanelTabOpen}
                 collapsePath="/painel/assistente-ia"
                 hasPlus={plusSnapshot?.restaurantId === targetRestaurantId && plusSnapshot?.active === true}
+                renewalNotice={renewalDays !== null ? {
+                    days: renewalDays,
+                    href: renewalKind === "pix" ? "/painel/planos?checkout=renew" : "/painel/planos",
+                } : undefined}
                 footerAction={{ label: "Ajuda", icon: LucideCircleHelp, onClick: () => supportButtonRef.current?.open() }}
                 status={storeStatusButton(true)}
                 headerAction={
@@ -653,10 +683,14 @@ export default function PainelLayout({
                         floatingClassName={pathname?.startsWith("/painel/assistente-ia") ? "hidden md:flex" : ""} />
                 }
             >
-                <PanelStoreOpenContext.Provider value={storeHoursKnown && targetRestaurantId ? { restaurantId: targetRestaurantId, isOpen: storeStatus === "open" } : null}>
-                    <PanelModalProvider>{children}</PanelModalProvider>
-                </PanelStoreOpenContext.Provider>
+                {children}
             </PanelNavigation>
+            {targetRestaurantId && hasPlus !== null && (
+                <WhatsAppHandoffNotifications key={targetRestaurantId} restaurantId={targetRestaurantId}
+                    plus={hasPlus} onPendingCount={updateHandoffCount} />
+            )}
+            </PanelModalProvider>
+            </PanelStoreOpenContext.Provider>
         </OrderSoundProvider>
         </>
     );

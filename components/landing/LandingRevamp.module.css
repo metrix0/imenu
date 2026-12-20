@@ -337,6 +337,7 @@ div.demoTitle { justify-content: space-between; font-size: 1rem; gap: .25rem; }
     border-radius: 10px;
     background: white;
     box-shadow: 0 16px 36px -18px #1d1d1d38, 0 2px 5px #1d1d1d08;
+    content-visibility: auto;
 }
 
 /* Reserve the expanded row even when all three disclosures are closed. */
@@ -458,6 +459,7 @@ div.demoTitle { justify-content: space-between; font-size: 1rem; gap: .25rem; }
         animation: pop .55s .48s var(--ease-out) backwards, hoverIcon 4.5s 1.05s ease-in-out infinite;
     }
     .qr { animation-delay: .68s, 1.8s; }
+    .stage[data-offscreen=true] :is(.bag, .qr) { animation-play-state: running, paused; }
     .page [data-enter] {
         transition: opacity .55s ease-out, translate .65s var(--ease-out);
     }

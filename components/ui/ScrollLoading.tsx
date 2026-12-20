@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 // A shared budget for grouped lists. Empty categories also occupy a visible row.
 // Keep the original group and its full items for ordering and bulk operations.
@@ -29,16 +29,24 @@ export default function ScrollLoading({ total, batchSize, children }: {
     children: (limit: number) => ReactNode;
 }) {
     const [limit, setLimit] = useState(batchSize);
-    const [observerUnavailable, setObserverUnavailable] = useState(false);
-    const sentinel = useRef<HTMLDivElement>(null);
     const hasMore = total > limit;
     const loadMore = useCallback(() => {
         setLimit(current => current === limit ? current + batchSize : current);
     }, [limit, batchSize]);
 
+    return <>
+        {children(Math.min(limit, total))}
+        {hasMore && <ScrollLoadTrigger onLoadMore={loadMore} />}
+    </>;
+}
+
+export function ScrollLoadTrigger({ onLoadMore, rootRef }: { onLoadMore: () => void; rootRef?: RefObject<HTMLDivElement | null> }) {
+    const [observerUnavailable, setObserverUnavailable] = useState(false);
+    const sentinel = useRef<HTMLDivElement>(null);
+
     useEffect(() => {
         const target = sentinel.current;
-        if (!hasMore || !target) return;
+        if (!target) return;
         if (typeof IntersectionObserver === "undefined") {
             setObserverUnavailable(true);
             return;
@@ -49,21 +57,19 @@ export default function ScrollLoading({ total, batchSize, children }: {
             if (!active || !entries.some(entry => entry.isIntersecting)) return;
             active = false;
             observer.disconnect();
-            loadMore();
-        });
+            onLoadMore();
+        }, rootRef ? { root: rootRef.current, rootMargin: "0px 0px 160px 0px" } : undefined);
         observer.observe(target);
         return () => {
             active = false;
             observer.disconnect();
         };
-    }, [hasMore, loadMore]);
+    }, [onLoadMore, rootRef]);
 
-    return <>
-        {children(Math.min(limit, total))}
-        {hasMore && <div ref={sentinel} data-ui="scroll-loading" className="col-span-full min-h-px">
-            <button type="button" onClick={loadMore} className={observerUnavailable ? "w-full cursor-pointer py-2 text-center text-sm panel-type-sm text-brand panel-accent" : "sr-only focus:not-sr-only focus:w-full focus:py-2 focus:text-sm focus:text-brand"}>
-                Carregar mais
-            </button>
-        </div>}
-    </>;
+    // Anchor the absolutely positioned fallback inside the scrolling container.
+    return <div ref={sentinel} data-ui="scroll-loading" className="relative col-span-full min-h-px">
+        <button type="button" onClick={onLoadMore} className={observerUnavailable ? "w-full cursor-pointer py-2 text-center text-sm panel-type-sm text-brand panel-accent" : "sr-only focus:not-sr-only focus:w-full focus:py-2 focus:text-sm focus:text-brand"}>
+            Carregar mais
+        </button>
+    </div>;
 }

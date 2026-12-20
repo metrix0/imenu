@@ -278,7 +278,7 @@ export default function ClientesPage() {
         isLoading={isDeleting}
         variant="danger"
       />
-      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+      {toast && <Toast eventKey={toast} message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
     </div>
   );
 }

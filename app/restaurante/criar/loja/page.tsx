@@ -328,6 +328,7 @@ export default function LojaPage() {
 
             {toast && (
                 <Toast
+                    eventKey={toast}
                     message={toast.message}
                     type={toast.type}
                     onClose={() => setToast(null)}

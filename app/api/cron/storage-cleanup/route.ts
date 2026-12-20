@@ -8,6 +8,8 @@ import { cleanupInactiveRestaurantWhatsappSessions } from "@/lib/services/whatsa
 import { MENU_GALLERY_IMAGE_PREFIX, MENU_IMAGE_PREFIX, MENU_IMAGE_VARIANTS_PREFIX, menuImageMasterPath } from "@/lib/menu/itemImages";
 import { MENU_VIDEO_BUCKET, readItemMedia } from "@/lib/menu/itemMedia";
 import { cleanupExpiredMenuScans } from "@/lib/menu/scanDiagnostics";
+import { instagramInboxEnabled } from "@/lib/api/instagram";
+import { cleanupInstagramInbox } from "@/lib/services/instagramInbox";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -303,6 +305,7 @@ export async function GET(request: Request) {
         });
         const whatsappPairing = await cleanupExpiredWhatsAppPairing();
         const inactiveWhatsapp = await cleanupInactiveRestaurantWhatsappSessions();
+        if (instagramInboxEnabled()) await cleanupInstagramInbox();
         const supabase = createSupabaseServerClient();
 
         const [items, itemMedia, actions, restaurants] = await Promise.all([

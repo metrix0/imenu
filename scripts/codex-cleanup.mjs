@@ -1,0 +1,168 @@
+// Cleanup is driven only by successfully accepted local integrations.
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const norm = p => path.resolve(p).toLowerCase();
+const inside = (child, parent) => norm(child).startsWith(norm(parent) + path.sep);
+const validSha = s => /^[a-f0-9]{40}$/i.test(s || '');
+const run = (cwd, ...args) => {
+    const result = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
+    if (result.error) throw result.error;
+    return { code: result.status, out: result.stdout || '', err: result.stderr || '' };
+};
+const git = (cwd, ...args) => {
+    const r = run(cwd, ...args);
+    if (r.code !== 0) throw new Error('git ' + args[0] + ': ' + r.err.trim());
+    return r.out.trim();
+};
+const queueDir = common => path.join(common, 'codex-cleanup-queue');
+
+export function queueAcceptedWorktree(common, state) {
+    if (!validSha(state.source) || !validSha(state.integrated) || !path.isAbsolute(state.sourceWorktree)) {
+        throw new Error('Invalid accepted worktree state');
+    }
+    const dir = queueDir(common);
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, state.source + '.json');
+    const temp = file + '.' + process.pid + '.tmp';
+    fs.writeFileSync(temp, JSON.stringify({
+        source: state.source, integrated: state.integrated,
+        worktree: path.resolve(state.sourceWorktree), acceptedAt: Date.now()
+    }) + '\n', { flag: 'wx' });
+    fs.renameSync(temp, file);
+}
+
+function registered(primary) {
+    return git(primary, '-c', 'core.quotePath=false', 'worktree', 'list', '--porcelain').split(/\r?\n\r?\n/).map(record => {
+        const fields = record.split(/\r?\n/);
+        const root = fields.find(f => f.startsWith('worktree '));
+        return root ? { path: root.slice(9), locked: fields.some(f => f === 'locked' || f.startsWith('locked ')) } : null;
+    }).filter(Boolean);
+}
+function status(worktree) {
+    const result = run(worktree, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored=matching');
+    if (result.code !== 0) throw new Error('Cannot inspect worktree status');
+    return result.out.split('\0').filter(Boolean);
+}
+function isInUse(worktree) {
+    if (process.platform !== 'win32') return false;
+    const ps = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        '$p=$env:CODEX_CLEANUP_CHECK_PATH; $q=$p.Replace("\\","/"); $hit=Get-CimInstance Win32_Process | Where-Object {$_.ProcessId -ne $PID -and $_.CommandLine -and ($_.CommandLine.IndexOf($p,[StringComparison]::OrdinalIgnoreCase) -ge 0 -or $_.CommandLine.IndexOf($q,[StringComparison]::OrdinalIgnoreCase) -ge 0)} | Select-Object -First 1; if($hit){exit 1}; exit 0'
+    ], { env: { ...process.env, CODEX_CLEANUP_CHECK_PATH: path.resolve(worktree) }, windowsHide: true, timeout: 15000 });
+    return ps.status !== 0;
+}
+function sharedDependency(roots, target) {
+    return roots.some(root => {
+        if (norm(root.path) === norm(target)) return false;
+        const modules = path.join(root.path, 'node_modules');
+        try {
+            if (!fs.lstatSync(modules).isSymbolicLink()) return false;
+            const resolved = fs.realpathSync(modules);
+            return inside(resolved, target) || norm(resolved) === norm(target);
+        } catch { return false; }
+    });
+}
+const generated = new Set(['node_modules', '.next']);
+function generatedOnly(entries) {
+    return entries.every(entry => entry.startsWith('!! ') && generated.has(entry.slice(3).replace(/\/$/, '')));
+}
+
+export function cleanupAcceptedWorktrees({ primary, common, archiveRoot, now = Date.now(),
+    graceMs = 30 * 60 * 1000, inUse = isInUse, maxItems = 5 } = {}) {
+    const dir = queueDir(common);
+    if (!fs.existsSync(dir)) return [];
+    const results = [];
+    const lease = path.join(common, 'codex-integration-lease');
+    const operation = path.join(common, 'codex-integration-operation');
+    if (fs.existsSync(lease) || fs.existsSync(operation)) return ['Integration busy: cleanup deferred.'];
+    if (git(primary, 'branch', '--show-current') !== 'preview') return ['Primary checkout not on preview: cleanup deferred.'];
+    let count = 0;
+    for (const name of fs.readdirSync(dir).filter(n => /^[a-f0-9]{40}\.json$/i.test(n))) {
+        if (count >= maxItems || fs.existsSync(lease) || fs.existsSync(operation)) break;
+        const file = path.join(dir, name);
+        try {
+            const item = JSON.parse(fs.readFileSync(file, 'utf8'));
+            if (!validSha(item.source) || name !== item.source + '.json' || !validSha(item.integrated)
+                || !path.isAbsolute(item.worktree) || !Number.isFinite(item.acceptedAt) || norm(item.worktree) === norm(primary)) {
+                throw new Error('Invalid cleanup record; preserved');
+            }
+            if (now - item.acceptedAt < graceMs) continue;
+            const dest = path.join(archiveRoot, path.basename(item.worktree) + '-' + item.source.slice(0, 12));
+            if (norm(dest) === norm(item.worktree) || inside(dest, item.worktree)) throw new Error('Invalid archive destination');
+            let roots = registered(primary);
+            const original = roots.find(root => norm(root.path) === norm(item.worktree));
+            const archived = roots.find(root => norm(root.path) === norm(dest));
+            if (!original && !archived) {
+                if (!fs.existsSync(item.worktree) && !fs.existsSync(dest)) fs.unlinkSync(file);
+                continue;
+            }
+            if (original && archived) throw new Error('Both source and archive exist; preserved');
+            let current = original || archived;
+            if (current.locked || !fs.existsSync(current.path) || inUse(current.path) || sharedDependency(roots, current.path)) continue;
+            if (run(primary, 'merge-base', '--is-ancestor', item.integrated, 'refs/heads/preview').code !== 0) continue;
+            if (git(current.path, 'rev-parse', 'HEAD') !== item.source) continue;
+            let entries = status(current.path);
+            if (entries.some(entry => !entry.startsWith('!! '))) continue;
+            count++;
+            // Keep the accepted source commit recoverable even for detached worktrees.
+            git(primary, 'update-ref', 'refs/codex/accepted/' + item.source, item.source);
+            if (original) {
+                // Move before deleting any generated files. Git updates its worktree metadata.
+                // Serialize the short relocation against the integration helper.
+                try { fs.mkdirSync(operation); } catch (error) { if (error.code === 'EEXIST') continue; throw error; }
+                try {
+                    if (fs.existsSync(lease) || fs.existsSync(dest) || git(current.path, 'rev-parse', 'HEAD') !== item.source
+                        || status(current.path).some(entry => !entry.startsWith('!! '))) continue;
+                    fs.mkdirSync(archiveRoot, { recursive: true });
+                    git(primary, 'worktree', 'move', current.path, dest);
+                } finally { fs.rmdirSync(operation); }
+                current = { path: dest, locked: false };
+                results.push('Archived accepted worktree ' + path.basename(item.worktree));
+            }
+            entries = status(current.path);
+            if (entries.some(entry => !entry.startsWith('!! '))) continue;
+            // Unknown ignored material may be valuable. Preserve the entire archive.
+            if (!generatedOnly(entries)) {
+                fs.unlinkSync(file);
+                results.push('Preserved ignored files in ' + current.path);
+                continue;
+            }
+            if (inUse(current.path) || sharedDependency(registered(primary), current.path)) continue;
+            // Delete only explicitly ignored, untracked generated directories in the relocated worktree.
+            for (const entry of entries) {
+                const relative = entry.slice(3).replace(/\/$/, '');
+                if (git(current.path, 'ls-files', '--', relative)) throw new Error('Generated path has tracked files; preserved');
+                const target = path.join(current.path, relative);
+                const stat = fs.lstatSync(target);
+                if (stat.isSymbolicLink()) {
+                    // On Windows a junction must be removed without traversing it.
+                    if (process.platform === 'win32') fs.rmdirSync(target);
+                    else fs.unlinkSync(target);
+                } else if (stat.isDirectory()) {
+                    fs.rmSync(target, { recursive: true, force: false, maxRetries: 2, retryDelay: 100 });
+                } else {
+                    throw new Error('Unexpected generated path type; preserved');
+                }
+            }
+            if (status(current.path).length !== 0 || git(current.path, 'rev-parse', 'HEAD') !== item.source) continue;
+            git(primary, 'worktree', 'remove', current.path); // never force
+            fs.unlinkSync(file);
+            results.push('Removed clean accepted worktree ' + path.basename(item.worktree));
+        } catch (error) {
+            results.push('Deferred ' + name + ': ' + error.message);
+        }
+    }
+    return results;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+    try {
+        const primary = git(process.cwd(), 'rev-parse', '--show-toplevel');
+        const common = git(primary, 'rev-parse', '--path-format=absolute', '--git-common-dir');
+        const archiveRoot = path.join(os.homedir(), 'Documents', 'iMenu-Codex-Archive', 'accepted');
+        for (const message of cleanupAcceptedWorktrees({ primary, common, archiveRoot })) console.log(message);
+    } catch (error) { console.error(error.message); process.exitCode = 1; }
+}
