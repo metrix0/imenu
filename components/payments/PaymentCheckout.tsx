@@ -20,6 +20,7 @@ import {
     type PaymentCheckoutInput,
 } from "@/lib/payments/types";
 import { Copy as LucideCopy, Check as LucideCheck, Lock as LucideLock, CheckCircle2 } from "lucide-react";
+import { formatRenewalChargeDate } from "@/lib/addons/expiry";
 
 export type PaymentCheckoutResult = {
     active: boolean;
@@ -27,6 +28,7 @@ export type PaymentCheckoutResult = {
     paymentMethod: OnlinePaymentMethod;
     paymentStatus: string | null;
     transactionId?: string;
+    scheduledChargeDate?: string;
     qrCodeText?: string | null;
     qrCodeBase64?: string | null;
     qrCodeUrl?: string | null;
@@ -55,6 +57,7 @@ export type PaymentCheckoutProps = {
     referralCode?: string;
     pixOnly?: boolean;
     initialPaymentMethod?: OnlinePaymentMethod;
+    scheduledCardChargeDate?: string;
     onBack?: () => void;
     onClose: () => void;
     startPayment: (
@@ -71,6 +74,7 @@ export type PaymentCheckoutProps = {
     successEventName?: string;
     successRestaurantId?: string;
     onPaid?: () => void | Promise<void>;
+    onScheduled?: (chargeDate: string) => void | Promise<void>;
 };
 
 type Phase = "form" | "pix" | "processing";
@@ -96,6 +100,7 @@ export default function PaymentCheckout({
     referralCode,
     pixOnly = false,
     initialPaymentMethod = "pix",
+    scheduledCardChargeDate,
     onBack,
     onClose,
     startPayment,
@@ -105,6 +110,7 @@ export default function PaymentCheckout({
     successEventName,
     successRestaurantId,
     onPaid,
+    onScheduled,
 }: PaymentCheckoutProps) {
     const [phase, setPhase] = useState<Phase>("form");
     const [paymentMethod, setPaymentMethod] =
@@ -242,6 +248,12 @@ export default function PaymentCheckout({
                     : { method: "credit_card", card }
             );
 
+            if (result.scheduledChargeDate) {
+                if (onScheduled) await onScheduled(result.scheduledChargeDate);
+                else window.location.reload();
+                return;
+            }
+
             if (result.active) {
                 await completePayment();
                 return;
@@ -349,6 +361,7 @@ export default function PaymentCheckout({
     }
 
     const showPixNoticeUnderPayment = paymentMethod === "pix" && product.pixNoticeUnderPayment;
+    const cardChargeDate = paymentMethod === "credit_card" ? scheduledCardChargeDate : undefined;
 
     return (
         <>
@@ -381,6 +394,7 @@ export default function PaymentCheckout({
                             onCardChange={setCard}
                             pixDescription={product.pixDescription}
                             cardDescription={product.cardDescription}
+                            methodNotice={cardChargeDate ? `Sua próxima cobrança será em ${formatRenewalChargeDate(cardChargeDate)}, sem perder nenhum dia de acesso.` : undefined}
                             pixOnly={pixOnly}
                             billingPrefilled={billingPrefilled}
                         />
@@ -493,7 +507,7 @@ export default function PaymentCheckout({
                     loading={processing}
                     className="w-full sm:w-auto sm:min-w-48"
                 >
-                    Pagar {product.priceLabel}
+                    {cardChargeDate ? "Agendar renovação" : `Pagar ${product.priceLabel}`}
                 </Button>
             </div>
         </>

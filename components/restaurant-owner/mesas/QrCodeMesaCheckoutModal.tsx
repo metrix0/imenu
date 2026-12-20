@@ -1,5 +1,6 @@
 "use client";
 import { IA_PLUS_PRICE_LABEL } from "@/lib/addons/products";
+import { getCardRenewalChargeDate, formatRenewalChargeDate } from "@/lib/addons/expiry";
 import { getCouponDiscount, getCouponPriceLabel, PROMO_QR_CODE } from "@/lib/addons/promoQr";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -30,6 +31,7 @@ type QrCodeMesaCheckoutModalProps = {
     embedded?: boolean;
     onBack?: () => void;
     onPaid?: () => void | Promise<void>;
+    onScheduled?: (chargeDate: string) => void | Promise<void>;
 };
 
 const PLUS_PAYMENT_PRODUCT = {
@@ -74,6 +76,7 @@ export default function QrCodeMesaCheckoutModal({
     embedded = false,
     onBack,
     onPaid,
+    onScheduled,
 }: QrCodeMesaCheckoutModalProps) {
     const [referral, setReferral] = useState<{ restaurantId: string; code: string } | null>(null);
     useEffect(() => {
@@ -92,6 +95,9 @@ export default function QrCodeMesaCheckoutModal({
 
     const renewalTransactionId = useRef<string | undefined>(undefined);
     const earlyRenewal = renewal && !!currentPeriodEndsAt && Date.parse(currentPeriodEndsAt) > Date.now();
+    const scheduledCardChargeDate = renewal
+        ? getCardRenewalChargeDate(currentPeriodEndsAt, renewalPaymentMethod === "credit_card" ? "card" : "pix")
+        : null;
 
     useEffect(() => {
         if (!open || productKey !== "ia_plus" || renewal) return;
@@ -140,11 +146,12 @@ export default function QrCodeMesaCheckoutModal({
                 renew: renewal,
                 productKey,
                 coupon,
+                expectedChargeDate: renewal && payment.method === "credit_card" ? scheduledCardChargeDate : undefined,
             });
             renewalTransactionId.current = result.transactionId;
             return result;
         },
-        [renewal, restaurantId, source, productKey, coupon]
+        [renewal, restaurantId, source, productKey, coupon, scheduledCardChargeDate]
     );
 
     const reconcilePayment = useCallback(
@@ -177,11 +184,15 @@ export default function QrCodeMesaCheckoutModal({
             pixNotice: "Renovação antecipada: os 30 dias serão adicionados ao seu período atual, sem perder nenhum dia de acesso.",
             pixNoticeUnderPayment: true,
             pixConfirmationDescription: "Após a confirmação do Pix, 30 dias serão adicionados ao seu período de acesso atual.",
+            cardNotice: scheduledCardChargeDate
+                ? `Ao confirmar, você autoriza a cobrança recorrente mensal de ${IA_PLUS_PRICE_LABEL} a partir de ${formatRenewalChargeDate(scheduledCardChargeDate)}, até o cancelamento.`
+                : PLUS_PAYMENT_PRODUCT.cardNotice,
         } : PLUS_PAYMENT_PRODUCT,
         originalPriceLabel: discounted ? IA_PLUS_PRICE_LABEL : undefined,
         referralCode: open && !renewal && referral?.restaurantId === restaurantId ? referral.code : undefined,
         promoLabel: discounted ? `${couponLabel} (-${discount}%)` : undefined,
         initialPaymentMethod: renewal ? renewalPaymentMethod : undefined,
+        scheduledCardChargeDate: scheduledCardChargeDate ?? undefined,
         onBack,
         startPayment,
         reconcilePayment,
@@ -189,6 +200,7 @@ export default function QrCodeMesaCheckoutModal({
         successEventName: "imenu:ia-plus-activated",
         successRestaurantId: restaurantId,
         onPaid,
+        onScheduled,
     };
 
     if (embedded) {

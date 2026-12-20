@@ -20,7 +20,7 @@ import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
 import { IA_PLUS } from "@/lib/addons/products";
 import { canDownloadPlusReceipt } from "@/lib/addons/receipt";
-import type { ManualRenewalKind } from "@/lib/addons/expiry";
+import { formatRenewalChargeDate, type ManualRenewalKind } from "@/lib/addons/expiry";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { faPix } from "@fortawesome/free-brands-svg-icons";
 import { QrCode as LucideQrCode, Crown as LucideCrown, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink, Download as LucideDownload, LoaderCircle as LucideLoaderCircle } from "lucide-react";
@@ -473,6 +473,12 @@ export default function QrCodeMesaSettingsSection({
                 renewal
                 renewalPaymentMethod={plusHistory?.addon.renewal_kind === "card" ? "credit_card" : "pix"}
                 currentPeriodEndsAt={plusHistory?.active && canRenewPlus(plusHistory.addon) ? plusHistory.addon.current_period_ends_at : null}
+                onScheduled={async (chargeDate) => {
+                    setRenewalOpen(false);
+                    setToast({ message: `Renovação agendada para ${formatRenewalChargeDate(chargeDate)}.`, type: "success" });
+                    void useSalesStore.getState().refreshPlus(restaurantId, true);
+                    await loadBilling();
+                }}
                 onPaid={async () => {
                     setRenewalOpen(false);
                     setToast({

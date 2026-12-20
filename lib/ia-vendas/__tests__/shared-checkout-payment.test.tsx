@@ -77,3 +77,15 @@ test("an early renewal Pix notice appears once, under the payment options", () =
   const regular = renderToStaticMarkup(<PaymentCheckout product={product} {...handlers} />);
   expect(regular.indexOf(product.pixNotice)).toBeGreaterThan(regular.indexOf("Seu pedido"));
 });
+
+test("a scheduled card renewal explains the next charge under the payment options", () => {
+  const notice = "Sua próxima cobrança será em 23/12/2026, sem perder nenhum dia de acesso.";
+  const html = renderToStaticMarkup(<PaymentCheckout product={product} initialPaymentMethod="credit_card" scheduledCardChargeDate="2026-12-23" {...handlers} />);
+  expect(html.indexOf(notice)).toBeGreaterThan(html.indexOf("Cartão de crédito"));
+  expect(html.indexOf(notice)).toBeLessThan(html.indexOf("Seu pedido"));
+  expect(html).toContain("Agendar renovação");
+
+  const pix = renderToStaticMarkup(<PaymentCheckout product={product} initialPaymentMethod="pix" scheduledCardChargeDate="2026-12-23" {...handlers} />);
+  expect(pix).not.toContain(notice);
+  expect(pix).toContain("Pagar R$ 1,64");
+});
