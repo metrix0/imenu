@@ -17,7 +17,7 @@ import WhatsAppTestChat from "@/components/common/WhatsAppTestChat";
 import { ConnectedStorePhonePrompt } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
-import SettingsToggle from "@/components/ui/SettingsToggle";
+import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import DataTable from "@/components/ui/DataTable";
 import Pagination from "@/components/ui/Pagination";
 import { PageLoader } from "@/components/ui/Loader";
@@ -591,21 +591,17 @@ export default function RoboWhatsAppPage() {
                 )}
 
                 {phoneNotificationsDisabled !== null && (
-                    <Card className="!p-0">
-                        <div className="px-5 py-4 sm:px-7">
-                            <SettingsToggle
-                                label="Desativar notificações no celular"
-                                description="Silencia as notificações de mensagens do WhatsApp no celular enquanto o robô estiver conectado. Pode também silenciar chamadas."
-                                checked={phoneNotificationsDisabled}
-                                disabled={phoneNotificationsSave.status === "saving"}
-                                onChange={value => {
-                                    setPhoneNotificationsDisabled(value);
-                                    phoneNotificationsSave.schedule(value);
-                                }}
-                            />
-                            {phoneNotificationsSave.error && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-600">{phoneNotificationsSave.error}</p>}
-                        </div>
-                    </Card>
+                    <ConfigurationCard
+                        title="Desativar notificações no celular"
+                        description="Silencia as notificações de mensagens do WhatsApp no celular enquanto o robô estiver conectado. Pode também silenciar chamadas."
+                        checked={phoneNotificationsDisabled}
+                        disabled={phoneNotificationsSave.status === "saving"}
+                        onChange={value => {
+                            setPhoneNotificationsDisabled(value);
+                            phoneNotificationsSave.schedule(value);
+                        }}
+                        footer={phoneNotificationsSave.error && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-600">{phoneNotificationsSave.error}</p>}
+                    />
                 )}
 
                 <PanelFeatureCallout feature="marketing" />
