@@ -45,8 +45,8 @@ function RenewalFooter({ notice, expanded = true, mobile = false }: {
             {expanded && (
                 <>
                     <span className="min-w-0 flex-1 whitespace-nowrap">
-                        <span className="block text-[13px] font-bold leading-4">Renovar Plus</span>
-                        <span className="mt-0.5 block text-[11px] font-normal leading-4">{countdown}</span>
+                        <span className="block text-[13px] font-medium panel-weight-medium leading-4">Renovar Plus</span>
+                        <span className="mt-0.5 block text-xs panel-type-xs font-normal leading-4">{countdown}</span>
                     </span>
                     <PanelIcon icon={ArrowRight} iconSize={14} className="shrink-0" aria-hidden="true" />
                 </>
