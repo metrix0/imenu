@@ -41,3 +41,11 @@ test("refreshes the loaded range while keeping search and unread filtering", asy
     await expect(listWhatsAppInbox("restaurant", "Ana", true, 0, 60)).resolves.toEqual({ conversations: contacts.slice(0, 60), hasMore: true });
     expect(query).toHaveBeenLastCalledWith(expect.stringContaining("LIMIT $6 OFFSET $5"), ["restaurant", true, "Ana", "", 0, 61]);
 });
+
+test("includes Instagram in the same ordered page only when enabled", async () => {
+    await listWhatsAppInbox("restaurant", "Ana", true, 0, 30);
+    expect(query).toHaveBeenLastCalledWith(expect.not.stringContaining("instagram_messages"), ["restaurant", true, "Ana", "", 0, 31]);
+    await listWhatsAppInbox("restaurant", "Ana", true, 0, 30, true);
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("UNION ALL"), ["restaurant", true, "Ana", "", 0, 31]);
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("ORDER BY last_at DESC, chat_id"), ["restaurant", true, "Ana", "", 0, 31]);
+});

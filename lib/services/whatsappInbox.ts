@@ -2,6 +2,7 @@ import { isRestaurantContactExcluded, normalizeWhatsAppBlacklistPhone, restauran
 import { query, withTransaction } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { normalizeCustomerPhone } from "@/lib/services/crmRules";
+import { instagramListSql } from "./instagramInbox";
 import {
     getWahaMessageMedia,
     resolveWahaChatPhone,
@@ -110,17 +111,19 @@ export async function getWhatsAppInboxConnection(restaurantId: string) {
     return { ...connection, connectionState };
 }
 
-export async function listWhatsAppInbox(restaurantId: string, search: string, unread: boolean, offset: number, limit = WHATSAPP_CONVERSATIONS_PAGE_SIZE) {
+export async function listWhatsAppInbox(restaurantId: string, search: string, unread: boolean, offset: number, limit = WHATSAPP_CONVERSATIONS_PAGE_SIZE, includeInstagram = false) {
     const term = search.trim().slice(0, 100).replace(/[\\%_]/g, "\\$&");
     const digits = /^[+()\d .-]+$/.test(search.trim()) ? search.replace(/\D/g, "").slice(0, 20) : "";
-    const { rows } = await query<WhatsAppInboxContact>(
-        `${contactsSql}
+    const whatsappListSql = `${contactsSql}
         WHERE c.restaurant_id = $1 AND c.chat_id ~ '^[0-9]{6,20}@(c[.]us|lid)$'
           AND (NOT $2::boolean OR ${unreadSql})
           AND ($3 = '' OR COALESCE(customer.name, c.customer_name, '') ILIKE '%' || $3 || '%'
-               OR ($4 <> '' AND ${phoneSql} LIKE '%' || $4 || '%'))
-        ORDER BY last_at DESC, c.chat_id
-        LIMIT $6 OFFSET $5`,
+               OR ($4 <> '' AND ${phoneSql} LIKE '%' || $4 || '%'))`;
+    const listSql = includeInstagram
+        ? `SELECT * FROM (${whatsappListSql} UNION ALL ${instagramListSql}) contacts ORDER BY last_at DESC, chat_id`
+        : `${whatsappListSql} ORDER BY last_at DESC, c.chat_id`;
+    const { rows } = await query<WhatsAppInboxContact>(
+        `${listSql} LIMIT $6 OFFSET $5`,
         [restaurantId, unread, term, digits, offset, limit + 1],
     );
     return { conversations: rows.slice(0, limit), hasMore: rows.length > limit && offset + limit <= WHATSAPP_INBOX_MAX_OFFSET };

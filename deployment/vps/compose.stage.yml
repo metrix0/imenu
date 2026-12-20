@@ -6,6 +6,8 @@ services:
     restart: unless-stopped
     init: true
     env_file: ${IMENU_STAGE_ENV_FILE:?Set an absolute private environment file path}
+    environment:
+      INSTAGRAM_INBOX_ENABLED: "true"
     networks: [supabase, egress]
     ports: ["127.0.0.1:13000:3000"]
     volumes:

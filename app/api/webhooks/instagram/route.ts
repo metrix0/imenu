@@ -1,95 +1,36 @@
-import { NextRequest, NextResponse } from "next/server";
-import { sendInstagramMessage, sendInstagramCarousel } from "@/lib/api/instagram";
-import { query } from "@/lib/database/sql";
+import { NextRequest, NextResponse, after } from "next/server";
+import { instagramInboxEnabled, isInstagramId, verifyInstagramSignature } from "@/lib/api/instagram";
+import { recordInstagramInboxEvent } from "@/lib/services/instagramInbox";
 
-const VERIFY_TOKEN = process.env.INSTAGRAM_VERIFY_TOKEN || "imenu_instagram_secret";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-// GET: Verificação da Meta (Igual ao WhatsApp)
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
-  const mode = searchParams.get("hub.mode");
-  const token = searchParams.get("hub.verify_token");
-  const challenge = searchParams.get("hub.challenge");
-
-  if (mode === "subscribe" && token === VERIFY_TOKEN) {
-    return new NextResponse(challenge, { status: 200 });
-  }
-  return new NextResponse(null, { status: 403 });
+    if (!instagramInboxEnabled()) return new NextResponse(null, { status: 404 });
+    const params = request.nextUrl.searchParams;
+    const token = process.env.INSTAGRAM_VERIFY_TOKEN;
+    if (token && params.get("hub.mode") === "subscribe" && params.get("hub.verify_token") === token) {
+        return new NextResponse(params.get("hub.challenge"), { status: 200 });
+    }
+    return new NextResponse(null, { status: 403 });
 }
 
-// POST: Recebe Mensagens
 export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
-
-    // Validação específica do Instagram
-    if (body.object === "instagram") {
-      const entry = body.entry?.[0];
-      const messaging = entry?.messaging?.[0]; // Diferença: aqui chama 'messaging'
-
-      if (messaging) {
-        const senderId = messaging.sender.id; // ID do cliente (Scoped ID do Instagram)
-        
-        // 1. Recebendo Texto
-        if (messaging.message && messaging.message.text) {
-          const incomingText = messaging.message.text.trim();
-          console.log(`📸 Instagram msg de ${senderId}: ${incomingText}`);
-
-          // --- LÓGICA DE IDENTIFICAÇÃO (Rápida para Teste) ---
-          // Vamos procurar restaurante pelo nome digitado
-          
-          if (incomingText.length > 3) {
-             const { rows } = await query(
-                `SELECT id, name, slug, banner_url FROM restaurants WHERE name ILIKE $1 LIMIT 1`,
-                [`%${incomingText}%`]
-             );
-
-             if (rows.length > 0) {
-                 const restaurant = rows[0];
-                 
-                 // Exemplo: Enviar Carrossel com 1 Card Principal do Restaurante
-                 await sendInstagramCarousel(senderId, [
-                    {
-                        title: restaurant.name,
-                        subtitle: "Toque abaixo para ver o cardápio completo",
-                        image_url: restaurant.banner_url || "https://via.placeholder.com/500", // Fallback image
-                        buttons: [
-                            {
-                                type: "web_url",
-                                title: "Ver Cardápio Web",
-                                url: `https://imenuapp.com.br/${restaurant.slug}`
-                            },
-                            {
-                                type: "postback", // Botão para continuar no chat
-                                title: "Pedir por aqui",
-                                payload: `START_ORDER_${restaurant.id}`
-                            }
-                        ]
-                    }
-                 ]);
-             } else {
-                 await sendInstagramMessage(senderId, "Não encontrei esse restaurante. Tente digitar o nome novamente.");
-             }
-          } else {
-              await sendInstagramMessage(senderId, "Olá! Digite o nome do restaurante para ver o cardápio.");
-          }
-        }
-
-        // 2. Recebendo Postback (Clique no Botão "Pedir por aqui")
-        else if (messaging.postback) {
-            const payload = messaging.postback.payload;
-            console.log(`point_up Botão clicado: ${payload}`);
-            
-            if (payload.startsWith("START_ORDER_")) {
-                await sendInstagramMessage(senderId, "Funcionalidade de pedido no chat em desenvolvimento! 🚧");
+    if (!instagramInboxEnabled()) return new NextResponse(null, { status: 404 });
+    const raw = await request.text();
+    if (!verifyInstagramSignature(raw, request.headers.get("x-hub-signature-256"))) return new NextResponse(null, { status: 403 });
+    try {
+        const body = JSON.parse(raw);
+        if (body.object !== "instagram" || !Array.isArray(body.entry)) return new NextResponse("EVENT_RECEIVED");
+        for (const entry of body.entry) {
+            if (!isInstagramId(entry?.id) || !Array.isArray(entry.messaging)) continue;
+            for (const event of entry.messaging) {
+                if (event && typeof event === "object") await recordInstagramInboxEvent(entry.id, event, after);
             }
         }
-      }
+        return new NextResponse("EVENT_RECEIVED");
+    } catch {
+        console.error("[INSTAGRAM_INBOX] Webhook processing failed");
+        return new NextResponse(null, { status: 500 });
     }
-
-    return new NextResponse("EVENT_RECEIVED", { status: 200 });
-  } catch (error) {
-    console.error("❌ Erro Webhook Instagram:", error);
-    return new NextResponse("Internal Server Error", { status: 200 });
-  }
 }

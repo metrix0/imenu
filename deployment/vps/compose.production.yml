@@ -8,6 +8,8 @@ services:
     env_file:
       - path: /opt/imenu-migration/secrets/app-production.env
         format: raw
+    environment:
+      INSTAGRAM_INBOX_ENABLED: "false"
     networks: [supabase, egress]
     ports: ["127.0.0.1:23000:3000"]
     mem_limit: 2g
