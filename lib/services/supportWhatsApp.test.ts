@@ -3,7 +3,7 @@ import { classifySupportFollowup, generateSupportReply } from "@/lib/services/su
 import { query } from "@/lib/database/sql";
 import { recordDevAlert, resolveDevIncident } from "@/lib/dev/health";
 import { resolveWahaChatPhone, sendWahaText, getWahaQrCode, getWahaMessageMedia } from "@/lib/services/wahaClient";
-import { handleSupportSessionStatus, isSecondaryBlastRecipient, releaseExpiredSupportHandoffs, sendTrackedSupportText, type SupportConnectionRow } from "./supportWhatsApp";
+import { handleSupportSessionStatus, isSecondaryBlastRecipient, markSupportHumanTakeover, releaseExpiredSupportHandoffs, sendTrackedSupportText, type SupportConnectionRow } from "./supportWhatsApp";
 
 jest.mock("@/lib/dev/health", () => ({ recordDevAlert: jest.fn(), resolveDevIncident: jest.fn() }));
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
@@ -162,6 +162,15 @@ test("only expires human handoffs after the first human reply", async () => {
     expect(params).toEqual(["5511999999999@c.us"]);
 });
 
+test("manual WhatsApp replies start the handoff timer on the first reply", async () => {
+    (query as jest.Mock).mockResolvedValue({ rows: [{ id: "conversation" }], rowCount: 1 });
+
+    await markSupportHumanTakeover({ sessionName: "imenu-support", chatId: "5511999999999@c.us" });
+
+    const [sql] = (query as jest.Mock).mock.calls[0];
+    expect(sql).toMatch(/human_started_at = CASE\s+WHEN mode = 'human'\s+AND human_started_at IS NOT NULL\s+AND last_human_reply_at IS NOT NULL\s+AND human_started_at > NOW\(\) - INTERVAL '12 hours'\s+THEN human_started_at\s+ELSE NOW\(\)/);
+});
+
 test("secondary WhatsApp accepts sent 20:00 recovery blasts and ordinary blasts", async () => {
     (query as jest.Mock).mockResolvedValue({ rows: [{ id: 1 }], rowCount: 1 });
 
@@ -251,7 +260,7 @@ describe("approved draft delivery",()=>{
   expect(query).toHaveBeenCalledWith(expect.stringContaining("last_human_reply_at = CASE WHEN mode = 'human' AND $2::boolean THEN NOW() ELSE last_human_reply_at END"),[input.conversationId,expected]);
   const activityWrite=(query as jest.Mock).mock.calls.find(([sql])=>String(sql).includes("last_human_reply_at = CASE"));
   expect(activityWrite?.[0]).not.toContain("ai_paused_until");
-  expect(activityWrite?.[0]).not.toContain("human_started_at");
+  expect(activityWrite?.[0]).toMatch(/human_started_at = CASE\s+WHEN mode = 'human' AND \$2::boolean AND last_human_reply_at IS NULL THEN NOW\(\)\s+ELSE human_started_at/);
  });
  test("a delivered approval is not resent after retry",async()=>{
   mockDelivery("sent");

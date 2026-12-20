@@ -749,6 +749,10 @@ export async function sendTrackedSupportText(input: {
         await query(
             `UPDATE support_conversations
              SET last_outbound_at = NOW(), updated_at = NOW(),
+                 human_started_at = CASE
+                     WHEN mode = 'human' AND $2::boolean AND last_human_reply_at IS NULL THEN NOW()
+                     ELSE human_started_at
+                 END,
                  last_human_reply_at = CASE WHEN mode = 'human' AND $2::boolean THEN NOW() ELSE last_human_reply_at END
              WHERE id = $1`,
             [input.conversationId, !input.model && (input.dedupeKey.startsWith("support:human:") || input.dedupeKey.startsWith("support:draft:"))]
@@ -786,6 +790,7 @@ export async function markSupportHumanTakeover(input: {
                 human_started_at = CASE
                     WHEN mode = 'human'
                      AND human_started_at IS NOT NULL
+                     AND last_human_reply_at IS NOT NULL
                      AND human_started_at > NOW() - INTERVAL '12 hours'
                     THEN human_started_at
                     ELSE NOW()
