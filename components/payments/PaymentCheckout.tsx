@@ -54,6 +54,7 @@ export type PaymentCheckoutProps = {
     promoLabel?: string;
     referralCode?: string;
     pixOnly?: boolean;
+    initialPaymentMethod?: OnlinePaymentMethod;
     onBack?: () => void;
     onClose: () => void;
     startPayment: (
@@ -94,6 +95,7 @@ export default function PaymentCheckout({
     promoLabel,
     referralCode,
     pixOnly = false,
+    initialPaymentMethod = "pix",
     onBack,
     onClose,
     startPayment,
@@ -106,7 +108,7 @@ export default function PaymentCheckout({
 }: PaymentCheckoutProps) {
     const [phase, setPhase] = useState<Phase>("form");
     const [paymentMethod, setPaymentMethod] =
-        useState<OnlinePaymentMethod>("pix");
+        useState<OnlinePaymentMethod>(pixOnly ? "pix" : initialPaymentMethod);
     const formId = useId();
     const [{ card, billingPrefilled }, setCardState] = useState({
         card: EMPTY_CREDIT_CARD_PAYMENT_DATA,

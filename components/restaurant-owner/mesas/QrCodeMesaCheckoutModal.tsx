@@ -14,6 +14,7 @@ import {
     startQrTableCheckout,
 } from "@/lib/qr-table/clientApi";
 import type { QrTableSource } from "@/lib/qr-table/types";
+import type { OnlinePaymentMethod } from "@/lib/payments/types";
 import { Crown as LucideCrown } from "lucide-react";
 
 type QrCodeMesaCheckoutModalProps = {
@@ -24,6 +25,7 @@ type QrCodeMesaCheckoutModalProps = {
     productKey?: "ia_plus";
     coupon?: string;
     renewal?: boolean;
+    renewalPaymentMethod?: OnlinePaymentMethod;
     currentPeriodEndsAt?: string | null;
     embedded?: boolean;
     onBack?: () => void;
@@ -67,6 +69,7 @@ export default function QrCodeMesaCheckoutModal({
     productKey = "ia_plus",
     coupon,
     renewal = false,
+    renewalPaymentMethod,
     currentPeriodEndsAt,
     embedded = false,
     onBack,
@@ -178,6 +181,7 @@ export default function QrCodeMesaCheckoutModal({
         originalPriceLabel: discounted ? IA_PLUS_PRICE_LABEL : undefined,
         referralCode: open && !renewal && referral?.restaurantId === restaurantId ? referral.code : undefined,
         promoLabel: discounted ? `${couponLabel} (-${discount}%)` : undefined,
+        initialPaymentMethod: renewal ? renewalPaymentMethod : undefined,
         onBack,
         startPayment,
         reconcilePayment,

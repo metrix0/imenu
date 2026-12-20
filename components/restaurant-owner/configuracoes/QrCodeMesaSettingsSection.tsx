@@ -471,6 +471,7 @@ export default function QrCodeMesaSettingsSection({
                 restaurantId={restaurantId}
                 source="settings"
                 renewal
+                renewalPaymentMethod={plusHistory?.addon.renewal_kind === "card" ? "credit_card" : "pix"}
                 currentPeriodEndsAt={plusHistory?.active && canRenewPlus(plusHistory.addon) ? plusHistory.addon.current_period_ends_at : null}
                 onPaid={async () => {
                     setRenewalOpen(false);

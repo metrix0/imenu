@@ -49,6 +49,16 @@ test("the same checkout still supports both Pix and card for recurring Plus bill
   expect(html).not.toContain("Indicação:");
 });
 
+test("renewal can initialize the card option, while Pix-only checkouts stay on Pix", () => {
+  const selectedChoice = (html: string) => html.match(/<button[^>]*data-ui="choice"[^>]*aria-pressed="true"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  const cardRenewal = renderToStaticMarkup(<PaymentCheckout product={product} initialPaymentMethod="credit_card" {...handlers} />);
+  expect(selectedChoice(cardRenewal)).toContain("Cartão de crédito");
+  const pixRenewal = renderToStaticMarkup(<PaymentCheckout product={product} initialPaymentMethod="pix" {...handlers} />);
+  expect(selectedChoice(pixRenewal)).toContain("Pix");
+  const pixOnly = renderToStaticMarkup(<PaymentCheckout product={product} initialPaymentMethod="credit_card" pixOnly {...handlers} />);
+  expect(selectedChoice(pixOnly)).toContain("Pix");
+});
+
 test("referral confirmation is independent from the coupon and price", () => {
   const html = renderToStaticMarkup(<PaymentCheckout product={product} referralCode="partner-a" promoLabel="Cupom (-50%)" originalPriceLabel="R$ 3,28" {...handlers} />);
   expect(html).toContain("Indicação:");
