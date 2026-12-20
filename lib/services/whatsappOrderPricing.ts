@@ -7,7 +7,7 @@ import { findCheckoutDeliveryTier, getCheckoutDeliveryDistanceKm, getCheckoutFul
 import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
 import { getOrderScheduleDate, getOrderScheduleOptions, getSameDayOrderEarliestAt } from "@/lib/menu/orderAvailability";
-import { isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
+import { isStoreManuallyClosed, isStoreOnVacation } from "@/lib/menu/storeHoursOverride";
 import { CHECKOUT_PAYMENT_METHODS, cardAtDeliveryLabel, isCardAtDeliveryMethod, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
 import { assertPizzaCategoriesCanCombine, isPizzaItem, matchPizzaComplements, parsePizzaSettings, pizzaStockItemIds, pricePizza } from "@/lib/pizza/pricing";
 import { automaticOrderPricing } from "@/lib/promotions/orderPricing";
@@ -27,7 +27,7 @@ export async function loadWhatsAppCheckoutRestaurant(client: OrderDb, restaurant
                 r.delivery_fee_mode, r.delivery_fee_json, r.delivery_neighborhood_fee_json, r.small_city_mode_enabled,
                 r.availability_json, r.preorder_only, r.preorder_availability_json,
                 r.preorder_min_days, r.allow_future_order_scheduling, r.min_order_cents, r.prep_time_max_minutes,
-                r.allowed_payment_methods, r.pizza_settings, r.automatic_promotions,
+                r.allowed_payment_methods, r.pizza_settings, r.automatic_promotions, r.vacation_period,
                 to_char(r.manual_open_until AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS manual_open_until,
                 to_char(r.is_closed, 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS is_closed
          FROM restaurants r WHERE r.id=$1 AND r.url_slug IS NOT NULL`,
@@ -178,6 +178,7 @@ function orderSchedule(restaurant: CheckoutRestaurant, value: string | null | un
     const opening = buildWhatsAppOpeningContext(restaurant, now);
     if (!value) {
         if (value === undefined) throw new WhatsAppOrderError("Informe se prefere o pedido para agora ou agendado.");
+        if (isStoreOnVacation(restaurant.vacation_period, now)) throw new WhatsAppOrderError("O restaurante está em férias e não aceita pedidos imediatos.");
         if (opening.somente_encomendas || !opening.aberto_agora) {
             throw new WhatsAppOrderError("O restaurante está fechado para pedidos imediatos. Escolha uma data e um horário para agendar.");
         }
@@ -196,6 +197,7 @@ function orderSchedule(restaurant: CheckoutRestaurant, value: string | null | un
         restaurant.preorder_only ? restaurant.preorder_availability_json : restaurant.availability_json,
         date, now, date === today && isStoreManuallyClosed(restaurant.is_closed, now) && !opening.aberto_agora,
         getSameDayOrderEarliestAt(restaurant, now),
+        restaurant.vacation_period,
     );
     if (!options.some(option => option.value === scheduled.toISOString())) {
         const nearby = options.slice(0, 5).map(option => option.label).join(", ");

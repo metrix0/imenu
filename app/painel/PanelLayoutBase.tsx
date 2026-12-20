@@ -11,7 +11,8 @@ import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
-import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
+import { formatVacationDate, isManualOpeningActive, isStoreManuallyClosed, isStoreOnVacation, parseVacationPeriod, type VacationPeriod } from "@/lib/menu/storeHoursOverride";
+import { Palmtree as LucidePalmtree } from "lucide-react";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import SupportButton, {
     type SupportButtonRef,
@@ -96,7 +97,7 @@ export default function PainelLayout({
     const productPageViewRef = useRef<string | null>(null);
 
     const [loadedHoursRestaurantId, setLoadedHoursRestaurantId] = useState<string | null>(null);
-    const [localStoreOverride, setStoreOverride] = useState<{ is_closed: string | null; manual_open_until: string | null; paused_at?: string | null } | null>(null);
+    const [localStoreOverride, setStoreOverride] = useState<{ is_closed: string | null; manual_open_until: string | null; paused_at?: string | null; vacation_period?: VacationPeriod | null } | null>(null);
     const storeChangeVersion = useRef(0);
     const [localAvailability, setAvailability] = useState<Availability | null>(null);
     const [storeLogo, setStoreLogo] = useState<{ restaurantId: string; path: string | null } | null>(null);
@@ -330,11 +331,12 @@ export default function PainelLayout({
                 setStoreLogo(logo);
                 useCreationStore.getState().rememberStoreLogo(logo);
             }
-            if ("is_closed" in patch || "manual_open_until" in patch || "paused_at" in patch) {
+            if ("is_closed" in patch || "manual_open_until" in patch || "paused_at" in patch || "vacation_period" in patch) {
                 setStoreOverride(current => ({
                     is_closed: current?.is_closed ?? null,
                     manual_open_until: current?.manual_open_until ?? null,
                     paused_at: current?.paused_at ?? null,
+                    vacation_period: current?.vacation_period ?? null,
                     ...patch,
                 }));
             }
@@ -411,7 +413,7 @@ export default function PainelLayout({
             if (id !== targetRestaurantId) return;
             storeChangeVersion.current += 1;
             updatePanelHours(id, { paused_at: pausedAt });
-            setStoreOverride(current => ({ is_closed: current?.is_closed ?? null, manual_open_until: current?.manual_open_until ?? null, paused_at: pausedAt }));
+            setStoreOverride(current => ({ is_closed: current?.is_closed ?? null, manual_open_until: current?.manual_open_until ?? null, vacation_period: current?.vacation_period ?? null, paused_at: pausedAt }));
         };
         window.addEventListener("imenu:store-pause-changed", listener);
         return () => window.removeEventListener("imenu:store-pause-changed", listener);
@@ -438,6 +440,7 @@ export default function PainelLayout({
                 is_closed: updatedOverride.is_closed,
                 manual_open_until: updatedOverride.manual_open_until,
                 paused_at: updatedOverride.paused_at,
+                vacation_period: updatedOverride.vacation_period,
             });
             setStoreOverride(updatedOverride);
             if (action === "unpause") window.dispatchEvent(new CustomEvent("imenu:store-pause-changed", { detail: { restaurantId: targetRestaurantId, pausedAt: updatedOverride.paused_at } }));
@@ -523,16 +526,19 @@ export default function PainelLayout({
         return <><PanelSplash active={false} /><main className="min-h-screen bg-gray-50 panel-bg-canvas">{children}</main></>;
     }
 
-    const manuallyOpen = isManualOpeningActive(storeOverride?.manual_open_until, scheduleNow);
-    const storeStatus = storeOverride?.paused_at ? "paused" : manuallyOpen ? "open"
+    const vacation = parseVacationPeriod(storeOverride?.vacation_period);
+    const onVacation = isStoreOnVacation(vacation, scheduleNow);
+    const manuallyOpen = !onVacation && isManualOpeningActive(storeOverride?.manual_open_until, scheduleNow);
+    const storeStatus = storeOverride?.paused_at ? "paused" : onVacation ? "vacation" : manuallyOpen ? "open"
         : isStoreManuallyClosed(storeOverride?.is_closed, scheduleNow) ? "manual"
         : isStoreOpenBySchedule(availability, scheduleNow) ? "open" : "scheduled-closed";
     const hasManualClosure = storeStatus === "manual";
     const canResumeSchedule = manuallyOpen || hasManualClosure;
-    const storeStatusLabel = storeStatus === "paused" ? "Pausado" : manuallyOpen ? "Aberto manualmente"
+    const storeStatusLabel = storeStatus === "paused" ? "Pausado" : storeStatus === "vacation" ? "Em férias" : manuallyOpen ? "Aberto manualmente"
         : storeStatus === "manual" ? "Fechado manualmente"
         : storeStatus === "open" ? "Aberto" : "Fechado";
     const storeStatusIcon = storeStatus === "paused" ? LucideCirclePause
+        : storeStatus === "vacation" ? LucidePalmtree
         : hasManualClosure ? LucideDoorClosed
         : storeStatus === "open" ? LucideDoorOpen : LucideClock;
 
@@ -557,7 +563,8 @@ export default function PainelLayout({
             className={`panel-store-status px-2 ${
                 fullWidth ? "w-full whitespace-normal" : "whitespace-nowrap"
             } ${
-                storeStatus === "paused" ? "border-yellow-300 bg-yellow-50 text-yellow-800 hover:bg-yellow-100" : storeStatus === "manual"
+                storeStatus === "paused" ? "border-yellow-300 bg-yellow-50 text-yellow-800 hover:bg-yellow-100" : storeStatus === "vacation"
+                    ? "border-pink-200 bg-pink-50 text-pink-700 hover:bg-pink-100" : storeStatus === "manual"
                     ? "border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
                     : storeStatus === "open"
                       ? "border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
@@ -583,6 +590,7 @@ export default function PainelLayout({
                     <h3 className="mb-4 pr-9 text-lg panel-type-lg font-bold panel-weight-medium text-gray-900 panel-text-primary">Status da loja</h3>
                     <div className={`flex items-center gap-3 rounded-[10px] border p-4 ${
                         storeStatus === "paused" ? "border-yellow-200 bg-yellow-50 text-yellow-800"
+                        : storeStatus === "vacation" ? "border-pink-200 bg-pink-50 text-pink-700"
                         : storeStatus === "open" ? "border-green-200 bg-green-50 text-green-700"
                         : hasManualClosure ? "border-red-200 bg-red-50 text-red-700"
                         : "border-gray-200 bg-gray-50 panel-bg-canvas text-gray-600 panel-text-secondary"
@@ -594,6 +602,7 @@ export default function PainelLayout({
                             <h4 className="text-base panel-type-base font-bold panel-weight-medium">{storeStatusLabel}</h4>
                             <p className="mt-1 text-sm panel-type-sm">
                                 {storeStatus === "paused" ? "Seu cardápio está indisponível enquanto a conta estiver pausada."
+                                    : storeStatus === "vacation" && vacation ? `Loja em férias até ${formatVacationDate(vacation.endDate)}. Os horários cadastrados voltam automaticamente após o período.`
                                     : manuallyOpen ? "Aberto até 23h59, fora dos horários cadastrados."
                                     : hasManualClosure ? "Fechado temporariamente, ignorando os horários cadastrados."
                                     : storeStatus === "open" ? "Aberto conforme os horários cadastrados."
@@ -603,6 +612,12 @@ export default function PainelLayout({
                     </div>
 
                     <div className="mt-5 flex flex-col gap-2" aria-busy={isTogglingStore}>
+                        {storeStatus === "vacation" ? (
+                            <Button type="button" variant="primary" leftIcon={<PanelIcon icon={LucidePalmtree} />}
+                                className="w-full" onClick={() => { setShowStoreModal(false); router.push("/painel/configuracoes#tirar-ferias"); }}>
+                                Gerenciar férias
+                            </Button>
+                        ) : <>
                         <Button
                             type="button"
                             variant="primary"
@@ -627,9 +642,10 @@ export default function PainelLayout({
                                 {canResumeSchedule ? "Voltar aos horários cadastrados" : storeStatus === "open" ? "Manter aberto até 23h59" : "Manter fechado hoje"}
                             </Button>
                         )}
+                        </>}
                     </div>
                     <div className="mt-4 flex items-center justify-end gap-3">
-                        {storeStatus !== "paused" && (
+                        {storeStatus !== "paused" && storeStatus !== "vacation" && (
                             <p className="flex-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                                 Altere os horários da loja{" "}
                                 <a href="/painel/disponibilidade" target="_blank" rel="noopener noreferrer" className="font-medium text-brand panel-accent hover:underline">clicando aqui.</a>
@@ -663,7 +679,8 @@ export default function PainelLayout({
                         style={{ visibility: storeHoursKnown ? undefined : 'hidden' }}
                         title={storeStatusLabel}
                         className={`flex h-10 items-center gap-2 rounded-lg panel-radius-card border panel-control-border px-3 text-xs panel-type-xs font-medium ${
-                            storeStatus === "paused" ? "border-yellow-300 bg-yellow-50 text-yellow-800" : storeStatus === "manual"
+                            storeStatus === "paused" ? "border-yellow-300 bg-yellow-50 text-yellow-800" : storeStatus === "vacation"
+                                ? "border-pink-200 bg-pink-50 text-pink-700" : storeStatus === "manual"
                                 ? "border-red-200 bg-red-50 text-red-600"
                                 : storeStatus === "open"
                                   ? "border-green-200 bg-green-50 text-green-700"
@@ -671,7 +688,7 @@ export default function PainelLayout({
                         }`}
                     >
                         <PanelIcon icon={storeStatusIcon} iconSize={16} className="shrink-0" />
-                        {storeStatus === "paused" ? "Pausado" : manuallyOpen ? "Aberto" : storeStatus === "manual"
+                        {storeStatus === "paused" ? "Pausado" : storeStatus === "vacation" ? "Em férias" : manuallyOpen ? "Aberto" : storeStatus === "manual"
                             ? "Fechado"
                             : storeStatus === "open"
                               ? "Aberto"

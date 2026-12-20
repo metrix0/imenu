@@ -3,6 +3,7 @@
 import { supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore } from "./creationStore";
 import type { Availability } from "@/components/restaurant-owner/configuracoes/WeeklyScheduleClick";
+import type { VacationPeriod } from "@/lib/menu/storeHoursOverride";
 
 export const PANEL_HOURS_CHANGED = "imenu:panel-hours-changed";
 
@@ -10,6 +11,7 @@ export type PanelHours = {
     is_closed: string | null;
     manual_open_until: string | null;
     paused_at: string | null;
+    vacation_period?: VacationPeriod | null;
     availability_json: Availability | null;
     url_slug: string | null;
     logo_url?: string | null;
@@ -42,7 +44,7 @@ export function readPanelHours(id: string, refresh = false): Promise<PanelHours>
     const current = entry;
     current.changes = {};
     current.pending = Promise.resolve(supabase.from("restaurants")
-        .select("is_closed,manual_open_until,paused_at,availability_json,url_slug,logo_url,first_time,onboarding_completed_at,preorder_only,allow_future_order_scheduling")
+        .select("is_closed,manual_open_until,paused_at,vacation_period,availability_json,url_slug,logo_url,first_time,onboarding_completed_at,preorder_only,allow_future_order_scheduling")
         .eq("id", id).single())
         .then(({ data, error }) => {
             if (error || !data) throw error ?? new Error("Restaurante não encontrado.");
@@ -68,7 +70,7 @@ export function updatePanelHours(id: string, patch: Partial<PanelHours>) {
     const entry = entries.get(id);
     if (entry?.value) entry.value = { ...entry.value, ...patch };
     if (entry?.pending) Object.assign(entry.changes, patch);
-    if ('availability_json' in patch || 'is_closed' in patch || 'manual_open_until' in patch || 'paused_at' in patch) {
+    if ('availability_json' in patch || 'is_closed' in patch || 'manual_open_until' in patch || 'paused_at' in patch || 'vacation_period' in patch) {
         useCreationStore.getState().patchStoreHours(id, patch);
     }
     if (typeof window !== "undefined") {

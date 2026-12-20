@@ -28,6 +28,8 @@ import Tooltip from "@/components/ui/Tooltip";
 import ChoiceCardGroup from "@/components/ui/ChoiceCardGroup";
 import NfceSettings from "@/components/restaurant-owner/configuracoes/NfceSettings";
 import ResetOrderCountSection from "@/components/restaurant-owner/configuracoes/ResetOrderCountSection";
+import VacationSettings from "@/components/restaurant-owner/configuracoes/VacationSettings";
+import type { VacationPeriod } from "@/lib/menu/storeHoursOverride";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import PizzaSettingsSection from "@/components/restaurant-owner/configuracoes/PizzaSettingsSection";
@@ -43,6 +45,7 @@ type Restaurant = {
     url_slug?: string | null;
     user_id?: string | null;
     paused_at?: string | null;
+    vacation_period?: VacationPeriod | null;
     phone?: string | null;
     store_whatsapp: string | null;
     address: Partial<AddressData> | null;
@@ -417,7 +420,7 @@ export default function ConfiguracoesPage() {
                     const { data: restData } = await supabase
                         .from("restaurants")
                         .select(
-                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, vitrine_enabled, menu_watermark_disabled, delivery_fee_mode, small_city_mode_enabled, paused_at",
+                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, vitrine_enabled, menu_watermark_disabled, delivery_fee_mode, small_city_mode_enabled, paused_at, vacation_period",
                         )
                         .eq("id", targetId)
                         .single();
@@ -1169,6 +1172,8 @@ export default function ConfiguracoesPage() {
                     </SettingsSection>
 
                     <SettingsSection id="conta">
+                        {restaurant && <VacationSettings key={restaurant.id} restaurantId={restaurant.id} period={restaurant.vacation_period}
+                            onChange={period => setRestaurant(current => current?.id === restaurant.id ? { ...current, vacation_period: period } : current)} />}
                         {restaurant && (
                             <Card className="border panel-control-border border-gray-200 panel-border-standard">
                                 <div id="pausar-conta" className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

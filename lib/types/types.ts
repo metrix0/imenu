@@ -32,6 +32,7 @@ export type Restaurant = {
     longitude: number;
     is_closed: any;
     manual_open_until?: string | null;
+    vacation_period?: import("@/lib/menu/storeHoursOverride").VacationPeriod | null;
     url_slug?: string;
     phone?: string | null;
     store_whatsapp?: string | null;

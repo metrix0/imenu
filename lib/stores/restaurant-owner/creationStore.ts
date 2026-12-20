@@ -11,7 +11,7 @@ type PlusSnapshot = { restaurantId: string; active: boolean; checkedAt: number; 
 export type FiscalSnapshot = { restaurantId: string; available: boolean; archive: boolean; configured: boolean; enabled: boolean; channels: FiscalChannels; checkedAt: number };
 
 type MobilePrintSnapshot = { restaurantId: string; settings: MobilePrintSettings; checkedAt: number };
-export type StoreHoursFields = Pick<PanelHours, 'availability_json' | 'is_closed' | 'manual_open_until' | 'paused_at'>;
+export type StoreHoursFields = Pick<PanelHours, 'availability_json' | 'is_closed' | 'manual_open_until' | 'paused_at' | 'vacation_period'>;
 type StoreHoursSnapshot = StoreHoursFields & { restaurantId: string };
 type StoreLogoSnapshot = { restaurantId: string; path: string | null };
 type OnboardingCompletion = { restaurantId: string; slug: string; completedAt: string };
@@ -77,7 +77,7 @@ export const useCreationStore = create<CreationState>()(
                 } };
             }),
             rememberStoreHours: (restaurantId, hours) => set(state => state.restaurantId !== restaurantId ? state : {
-                storeHoursSnapshot: { restaurantId, availability_json: hours.availability_json, is_closed: hours.is_closed, manual_open_until: hours.manual_open_until, paused_at: hours.paused_at },
+                storeHoursSnapshot: { restaurantId, availability_json: hours.availability_json, is_closed: hours.is_closed, manual_open_until: hours.manual_open_until, paused_at: hours.paused_at, vacation_period: hours.vacation_period },
             }),
             patchStoreHours: (restaurantId, patch) => set(state => {
                 const previous = state.storeHoursSnapshot;
@@ -87,6 +87,7 @@ export const useCreationStore = create<CreationState>()(
                 if ('is_closed' in patch) next.is_closed = patch.is_closed ?? null;
                 if ('manual_open_until' in patch) next.manual_open_until = patch.manual_open_until ?? null;
                 if ('paused_at' in patch) next.paused_at = patch.paused_at ?? null;
+                if ('vacation_period' in patch) next.vacation_period = patch.vacation_period ?? null;
                 return { storeHoursSnapshot: next };
             }),
             rememberStoreLogo: snapshot => set(state =>

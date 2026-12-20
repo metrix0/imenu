@@ -25,7 +25,6 @@ import ItemModal from "./ItemModal";
 import { MenuCardMedia, MenuVideoPreviews } from "./menuVideoPreviews";
 import CartBar from "@/components/costumer/CartBar"
 import CartModal from "./CartModal"
-import WarningBox from "@/components/ui/WarningBox";
 import Tabs from "@/components/ui/Tabs";
 import SearchModal from "./SearchModal";
 import { MenuDisplayPrice } from "./StartingPriceLabels";
@@ -37,9 +36,9 @@ import PromotionBanner from "@/components/costumer/PromotionBanner";
 import { evaluateAutomaticPromotions, parseAutomaticPromotions, promotionAvailable, promotionCartSubtotal } from "@/lib/promotions/automatic";
 import { parseNeighborhoodDeliveryRules } from "@/lib/delivery/neighborhood";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
-import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
+import { formatVacationDate, isManualOpeningActive, isStoreManuallyClosed, isStoreOnVacation, parseVacationPeriod } from "@/lib/menu/storeHoursOverride";
 import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
-import { hasOrderHours } from "@/lib/menu/orderAvailability";
+import { getNextStoreOpening, getOrderScheduleDate, hasOrderDateAfterVacation, hasOrderHours } from "@/lib/menu/orderAvailability";
 import { createMenuSearch } from "@/lib/menu/search";
 
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
@@ -89,6 +88,17 @@ function formatStoreWhatsapp(value: unknown) {
     };
 }
 
+
+function formatStoreReopening(opening: Date, now: Date): string {
+    const days = Math.round((Date.parse(getOrderScheduleDate(opening)) - Date.parse(getOrderScheduleDate(now))) / 86_400_000);
+    const time = opening.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+    if (days === 0) return `Abre hoje às ${time}`;
+    if (days === 1) return `Abre amanhã às ${time}`;
+    if (days >= 7) return `Abre em ${formatVacationDate(getOrderScheduleDate(opening))} às ${time}`;
+    const weekday = opening.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long" });
+    const preposition = weekday === "sábado" || weekday === "domingo" ? "no" : "na";
+    return `Abre ${preposition} ${weekday} às ${time}`;
+}
 
 export default function MenuClientPage({
                                            slug,
@@ -205,9 +215,6 @@ export default function MenuClientPage({
     const [nextOpening, setNextOpening] = useState<Date | null>(null);
     const [isOpenBySchedule, setIsOpenBySchedule] = useState(false);
     const [availabilityChecked, setAvailabilityChecked] = useState(false);
-    const [todaySlots, setTodaySlots] = useState<
-        { open: string; close: string }[]
-    >([]);
     const [openedItem, setOpenedItem] = useState<{
         item: Item;
         subcategories: Subcategory[];
@@ -260,9 +267,11 @@ export default function MenuClientPage({
         }
     }, [showLoyaltyLookup, savedPhone, restaurant.id, readOnly, isTableOrder]);
     const now = new Date(menuTime);
-    const manuallyOpen = (isTableOrder || restaurant.preorder_only !== true) && isManualOpeningActive(restaurant.manual_open_until, now);
-    const closedForToday = !manuallyOpen && isStoreManuallyClosed(restaurant.is_closed, now);
-    const isRestaurantOpen = manuallyOpen || isOpenBySchedule;
+    const vacation = parseVacationPeriod(restaurant.vacation_period);
+    const onVacation = isStoreOnVacation(vacation, now);
+    const manuallyOpen = !onVacation && (isTableOrder || restaurant.preorder_only !== true) && isManualOpeningActive(restaurant.manual_open_until, now);
+    const closedForToday = onVacation || (!manuallyOpen && isStoreManuallyClosed(restaurant.is_closed, now));
+    const isRestaurantOpen = !onVacation && (manuallyOpen || isOpenBySchedule);
 
     useEffect(() => {
         const expiresIn = Date.parse(restaurant.manual_open_until ?? "") - Date.now();
@@ -680,7 +689,6 @@ export default function MenuClientPage({
         setIsOpenBySchedule(false);
 
         if (!restaurant.availability_json) {
-            setTodaySlots([]);
             setNextOpening(null);
             return;
         }
@@ -689,12 +697,10 @@ export default function MenuClientPage({
         const availability = restaurant.availability_json;
         const today = new Date().getDay();
         const slots = availability[today] ?? [];
-        setTodaySlots(slots);
 
         const now = new Date();
 
         if (!Array.isArray(slots) || slots.length === 0) {
-            setTodaySlots([]);
 
             if (restaurant.allow_future_order_scheduling === true) {
                 for (let i = 1; i <= 7; i++) {
@@ -888,35 +894,18 @@ export default function MenuClientPage({
             nextOpening.getDate() === now.getDate();
     })();
 
-    const nextOpeningForWarning = (() => {
-        if (!restaurant.availability_json) return null;
-
-        const availability = restaurant.availability_json;
-        const now = new Date();
-        const today = now.getDay();
-
-        for (let i = 0; i <= 7; i++) {
-            const day = (today + i) % 7;
-            const slots = availability[day];
-
-            if (!Array.isArray(slots) || slots.length === 0) continue;
-
-            for (const slot of slots) {
-                const [openH, openM] = slot.open.split(":").map(Number);
-                const opening = new Date(now);
-                opening.setDate(now.getDate() + i);
-                opening.setHours(openH, openM, 0, 0);
-
-                if (opening > now) return opening;
-            }
-        }
-
-        return null;
-    })();
-
-    const warningOpening = nextOpening ?? nextOpeningForWarning;
+    const nextStoreOpening = getNextStoreOpening(restaurant, now);
+    const vacationReturn = onVacation && restaurant.preorder_only
+        ? getNextStoreOpening({ ...restaurant, availability_json: restaurant.preorder_availability_json }, now)
+        : nextStoreOpening;
+    const warningOpening = closedForToday ? nextStoreOpening : nextOpening ?? nextStoreOpening;
     const hasOpeningHours = hasOrderHours(restaurant.availability_json);
-    const canScheduleFuture = restaurant.preorder_only === true
+    const canScheduleFuture = vacation && vacation.endDate >= getOrderScheduleDate(now)
+        ? (restaurant.preorder_only === true || restaurant.allow_future_order_scheduling === true) && hasOrderDateAfterVacation(
+            restaurant.preorder_only ? restaurant.preorder_availability_json : restaurant.availability_json,
+            now, vacation, restaurant.preorder_only ? Math.max(0, Math.min(59, Number(restaurant.preorder_min_days) || 0)) : closedForToday ? 1 : 0,
+        )
+        : restaurant.preorder_only === true
         ? hasOrderHours(restaurant.preorder_availability_json)
         : restaurant.allow_future_order_scheduling === true && (warningOpening !== null || isRestaurantOpen);
     const requiresSchedule = !isTableOrder && (
@@ -927,11 +916,13 @@ export default function MenuClientPage({
         : canScheduleFuture ||
             (restaurant.preorder_only !== true && !closedForToday && (isRestaurantOpen || canScheduleToday));
 
-    const openingHoursSlots = (() => {
-        if (closedForToday || !warningOpening) return todaySlots;
-        const slots = restaurant.availability_json?.[warningOpening.getDay()] ?? [];
-        return Array.isArray(slots) ? slots : [];
-    })();
+    const showClosedStatus = !readOnly && availabilityChecked && (onVacation || (restaurant.preorder_only !== true && (!isRestaurantOpen || closedForToday)));
+    const closedThroughToday = closedForToday && (!nextStoreOpening || getOrderScheduleDate(nextStoreOpening) !== getOrderScheduleDate(now));
+    const schedulingMessage = isTableOrder ? null : onVacation
+        ? (canScheduleFuture ? "Agende seu pedido para depois das férias." : null)
+        : canScheduleToday
+        ? (canScheduleFuture ? "Agende seu pedido para hoje ou outro dia." : "Agende seu pedido para hoje.")
+        : canScheduleFuture ? "Agende seu pedido para outro dia." : null;
 
     const infoPaymentMethods = normalizeAllowedPaymentMethods(restaurant.allowed_payment_methods);
 
@@ -1087,7 +1078,7 @@ export default function MenuClientPage({
                     </div>
 
                     <p className="text-[var(--im-menu-muted,#4b5563)] text-xs 2xl:text-[1rem] mt-1 border-b border-[var(--im-menu-border,#e5e7eb)] pb-2">
-                        {(isRestaurantOpen && !closedForToday) ? "Aberto" : "Fechado" }
+                        {onVacation ? "Em férias" : (isRestaurantOpen && !closedForToday) ? "Aberto" : "Fechado" }
                         {readOnly ? " • Somente visualização" : isTableOrder ? (
                             <> • {selectedTable?.name || tableOrder?.tableName || "Atendimento na mesa"}</>
                         ) : (
@@ -1150,92 +1141,27 @@ export default function MenuClientPage({
             </div>
             )}
 
-            {!readOnly && restaurant.preorder_only !== true && availabilityChecked && (!isRestaurantOpen || closedForToday) && (
-                <WarningBox icon={icons.faClock} className="mt-10 mx-5 md:mx-48 2xl:mx-80 md:[&>span>svg]:shrink-0">
-                    {closedForToday && (
-                        <>
-                            Hoje o restaurante está fechado no horário comum de funcionamento, devido à possíveis feriados ou eventos especiais.
-                            {!isTableOrder && canScheduleFuture && (
-                                <> <b>Você pode montar seu pedido e agendar para outro dia</b>.</>
-                            )}
-                        </>
-                    )}
-                    {!closedForToday && !warningOpening && (
-                        hasOpeningHours
-                            ? "Restaurante fechado no momento."
-                            : "Restaurante fechado no momento. A loja ainda não informou o horário de funcionamento."
-                    )}
-                    {!isTableOrder && canScheduleToday && nextOpening && (
-                        <>
-                            Restaurante fechado no momento. <b>{restaurant.allow_future_order_scheduling === true
-                                ? "Você pode montar seu pedido e agendar para qualquer dia"
-                                : "Você pode montar seu pedido e agendar para hoje"}</b>.
-                        </>
-                    )}
-                    {warningOpening !== null && !closedForToday && (!canScheduleToday || isTableOrder) && (() => {
-                        const now = new Date();
-                        const diffMs = warningOpening.getTime() - now.getTime();
-
-                        if (diffMs <= 0) return null;
-
-                        const todayStart = new Date(now);
-                        todayStart.setHours(0, 0, 0, 0);
-                        const openingStart = new Date(warningOpening);
-                        openingStart.setHours(0, 0, 0, 0);
-                        const days = Math.round((openingStart.getTime() - todayStart.getTime()) / 86_400_000);
-                        const weekdayRaw = warningOpening.toLocaleDateString("pt-BR", { weekday: "long" });
-                        const weekday = weekdayRaw.charAt(0).toUpperCase() + weekdayRaw.slice(1);
-                        const weekdayPreposition = [0, 6].includes(warningOpening.getDay()) ? "no" : "na";
-
-                        if (days === 1) {
-                            return (
-                                <>
-                                    Restaurante fechado. Abre <b>amanhã, {weekday}</b>.
-                                </>
-                            );
-                        }
-
-                        if (days > 1) {
-                            return (
-                                <>
-                                    Restaurante fechado. Abre em <b>{days} dias, {weekdayPreposition} {weekday}</b>.
-                                </>
-                            );
-                        }
-
-                        const totalMinutes = Math.floor(diffMs / 60000);
-                        const hours = Math.floor(totalMinutes / 60);
-                        const minutes = totalMinutes % 60;
-
-                        return (
-                            <>
-                                Restaurante fechado. Abre em <b>
-                                {hours}h {minutes.toString().padStart(2, "0")}min
-                            </b>.
-                            </>
-                        );
-                    })()}
-                    {!isTableOrder &&
-                        restaurant.allow_future_order_scheduling === true &&
-                        warningOpening !== null &&
-                        !closedForToday &&
-                        !canScheduleToday && (
-                            <> <b>Você pode montar seu pedido e agendar para qualquer dia</b>.</>
+            {showClosedStatus && (
+                <div role="status" data-menu-closed-status className="mt-6 mx-5 md:mx-48 2xl:mx-80 flex items-start gap-3 rounded-2xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] px-4 py-3.5">
+                    <span aria-hidden="true" className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-[var(--im-menu-muted,#6b7280)]" />
+                    <div className="min-w-0 space-y-0.5 text-sm 2xl:text-base leading-snug">
+                        <p className="font-semibold text-[var(--im-menu-text,#111827)]">
+                            {onVacation ? "Atendimento em recesso" : closedThroughToday ? "Restaurante fechado hoje" : "Restaurante fechado"}
+                        </p>
+                        {onVacation && vacation && (
+                            <p className="text-[var(--im-menu-muted,#4b5563)]">{vacationReturn
+                                ? `Voltaremos a atender em ${formatVacationDate(getOrderScheduleDate(vacationReturn))}.`
+                                : `Atendimento suspenso até ${formatVacationDate(vacation.endDate)}.`}</p>
                         )}
-
-
-                    {openingHoursSlots.length > 0 && (
-                        <div className="text-sm mt-2">
-                            Horários de Abertura:
-                            {openingHoursSlots.map((slot, i) => (
-                                <div key={i}>
-                                    {slot.open} - {slot.close}
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </WarningBox>
-
+                        {!onVacation && nextStoreOpening && (
+                            <p className="text-[var(--im-menu-muted,#4b5563)]">{formatStoreReopening(nextStoreOpening, now)}</p>
+                        )}
+                        {!onVacation && !hasOpeningHours && (
+                            <p className="text-[var(--im-menu-muted,#4b5563)]">Horário de funcionamento não informado.</p>
+                        )}
+                        {schedulingMessage && <p className="text-[var(--im-menu-text-soft,#374151)]">{schedulingMessage}</p>}
+                    </div>
+                </div>
             )}
 
             <div
@@ -1302,7 +1228,7 @@ export default function MenuClientPage({
 
 
             {!readOnly && !query && visiblePromotions.length > 0 && (
-                <div className="mt-8 mx-5 md:mx-48 2xl:mx-80 space-y-3">
+                <div className={`${showClosedStatus ? "mt-4" : "mt-8"} mx-5 md:mx-48 2xl:mx-80 space-y-3`}>
                     {visiblePromotions.map(p => <PromotionBanner key={p.id} promotion={p} products={promotionProducts} categories={categories} applied={promotionResult?.promotion?.id === p.id} />)}
                 </div>
             )}

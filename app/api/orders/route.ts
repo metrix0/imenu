@@ -5,6 +5,7 @@ import { LEGACY_CARD_METHOD, isCardAtDeliveryMethod, isCheckoutCardMethodEnabled
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
 import { isCategoryAvailable, type CategorySchedule } from "@/lib/menu/categorySchedule";
 import { getOrderScheduleDate, getSameDayOrderEarliestAt } from "@/lib/menu/orderAvailability";
+import { isStoreOnVacation } from "@/lib/menu/storeHoursOverride";
 import { metaCommerceData, metaPurchaseEventId, type MetaCommerceData } from "@/lib/analytics/metaEvents";
 import {
     discardMetaPixPurchase, metaContext, metaCustomerFromOrder, metaDestination,
@@ -402,7 +403,7 @@ export async function POST(request: Request) {
 
         const preorderSettings = !isTableOrder
             ? (await query(
-                "SELECT preorder_only, preorder_availability_json, preorder_min_days, delivery_disabled, delivery_fee_mode, delivery_fee_json, delivery_neighborhood_fee_json, availability_json, is_closed, manual_open_until, paused_at FROM public.restaurants WHERE id = $1 LIMIT 1",
+                "SELECT preorder_only, preorder_availability_json, preorder_min_days, delivery_disabled, delivery_fee_mode, delivery_fee_json, delivery_neighborhood_fee_json, availability_json, is_closed, manual_open_until, paused_at, vacation_period FROM public.restaurants WHERE id = $1 LIMIT 1",
                 [restaurantId]
             )).rows[0]
             : null;
@@ -439,6 +440,10 @@ export async function POST(request: Request) {
                 }
             }
             scheduledFor = parsedScheduledFor;
+        }
+
+        if (panel_order !== true && isStoreOnVacation(preorderSettings?.vacation_period, scheduledFor ?? new Date())) {
+            throw new OrderRequestError("O restaurante está em férias na data escolhida.", 409);
         }
 
         if (preorderSettings?.preorder_only === true && scheduledFor) {
@@ -732,11 +737,14 @@ export async function POST(request: Request) {
                     }
 
                     const restaurantResult = await client.query(
-                        "SELECT url_slug, automatic_promotions, pizza_settings, allowed_payment_methods, paused_at, auto_accept_orders FROM restaurants WHERE id = $1 FOR SHARE",
+                        "SELECT url_slug, automatic_promotions, pizza_settings, allowed_payment_methods, paused_at, auto_accept_orders, vacation_period FROM restaurants WHERE id = $1 FOR SHARE",
                         [restaurantId]
                     );
                     if (!restaurantResult.rows[0]) throw new OrderRequestError("Restaurante não encontrado.");
                     if (restaurantResult.rows[0].paused_at) throw new OrderRequestError("Esta loja está temporariamente indisponível.", 409);
+                    if (panel_order !== true && isStoreOnVacation(restaurantResult.rows[0].vacation_period, scheduledFor ?? new Date())) {
+                        throw new OrderRequestError("O restaurante está em férias na data escolhida.", 409);
+                    }
                     const fiscalEnvironment = process.env.NFCE_ENV && panel_order !== true && !whatsapp && !isTableOrder && !isCounterOrder && !isPickup
                         ? await (await import("@/lib/nfce/service")).deliveryFiscalEnvironment(restaurantId, client) : null;
                     const recipientCpf = fiscalEnvironment ? fiscalCpf(body.recipient_cpf) : null;
