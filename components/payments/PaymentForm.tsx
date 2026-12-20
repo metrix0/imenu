@@ -6,13 +6,14 @@ import { faPix } from "@fortawesome/free-brands-svg-icons";
 
 import ChoiceCardGroup from "@/components/ui/ChoiceCardGroup";
 import Input from "@/components/ui/Input";
+import WarningBox from "@/components/ui/WarningBox";
 import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import { getCreditCardBillingDataError } from "@/lib/payments/types";
 import type {
     CreditCardPaymentData,
     OnlinePaymentMethod,
 } from "@/lib/payments/types";
-import { CreditCard as LucideCreditCard } from "lucide-react";
+import { CreditCard as LucideCreditCard, TriangleAlert as LucideTriangleAlert } from "lucide-react";
 
 type PaymentFormProps = {
     method: OnlinePaymentMethod;
@@ -285,9 +286,9 @@ export default function PaymentForm({
             </div>
 
             {error && (
-                <p className="mt-5 rounded-[8px] bg-red-50 px-4 py-3 text-sm panel-type-sm text-red-700">
+                <WarningBox variant="danger" icon={LucideTriangleAlert} role="alert" data-checkout-error className="mt-5 md:hidden">
                     {error}
-                </p>
+                </WarningBox>
             )}
         </div>
     );

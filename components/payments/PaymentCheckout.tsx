@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { PanelIcon, iconVariants, type PanelIconSource } from "@/components/ui/PanelIcon";
 import {
     faCopy,
@@ -11,6 +11,7 @@ import {
 import PaymentForm from "@/components/payments/PaymentForm";
 import Button from "@/components/ui/Button";
 import Loader from "@/components/ui/Loader";
+import WarningBox from "@/components/ui/WarningBox";
 import {
     EMPTY_CREDIT_CARD_PAYMENT_DATA,
     getCreditCardPaymentDataError,
@@ -19,7 +20,7 @@ import {
     type OnlinePaymentMethod,
     type PaymentCheckoutInput,
 } from "@/lib/payments/types";
-import { Copy as LucideCopy, Check as LucideCheck, Lock as LucideLock, CheckCircle2 } from "lucide-react";
+import { Copy as LucideCopy, Check as LucideCheck, Lock as LucideLock, TriangleAlert as LucideTriangleAlert, CheckCircle2 } from "lucide-react";
 import { formatRenewalChargeDate } from "@/lib/addons/expiry";
 
 export type PaymentCheckoutResult = {
@@ -126,7 +127,15 @@ export default function PaymentCheckout({
     const [pixResult, setPixResult] =
         useState<PaymentCheckoutResult | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const checkoutBodyRef = useRef<HTMLDivElement>(null);
     const [copied, setCopied] = useState(false);
+
+    useEffect(() => {
+        if (!error || phase !== "form") return;
+        const alerts = checkoutBodyRef.current?.querySelectorAll<HTMLElement>("[data-checkout-error]") ?? [];
+        const visibleAlert = Array.from(alerts).find(alert => alert.getClientRects().length > 0);
+        visibleAlert?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }, [error, phase]);
 
     const completePayment = useCallback(async () => {
         setAwaitingConfirmation(false);
@@ -333,7 +342,7 @@ export default function PaymentCheckout({
                         <Loader className="h-5 w-5" />
                         Aguardando confirmação do pagamento...
                     </div>
-                    {error && <p className="text-sm panel-type-sm text-red-600">{error}</p>}
+                    {error && <WarningBox variant="danger" icon={LucideTriangleAlert} role="alert" className="max-w-xl text-left">{error}</WarningBox>}
                 </div>
                 <div className="sticky bottom-0 z-20 flex shrink-0 justify-end border-t border-gray-100 panel-border-standard bg-white px-6 py-4 sm:px-8">
                     <Button type="button" variant="secondary" onClick={onClose}>
@@ -374,7 +383,7 @@ export default function PaymentCheckout({
                 </p>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div ref={checkoutBodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 <div className="grid min-h-full md:grid-cols-[minmax(0,1fr)_320px]">
                     <div className="px-6 py-5 sm:px-8">
                         <h2 className="mb-4 !pr-0 text-md font-semibold panel-weight-medium text-gray-900 panel-text-primary 2xl:text-lg">
@@ -467,6 +476,12 @@ export default function PaymentCheckout({
                                 <span>{product.priceLabel}</span>
                             </div>
                         </div>
+
+                        {error && (
+                            <WarningBox variant="danger" icon={LucideTriangleAlert} role="alert" data-checkout-error className="mt-4 hidden md:flex">
+                                {error}
+                            </WarningBox>
+                        )}
 
                         {!showPixNoticeUnderPayment && (
                             <p className="mt-5 text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">

@@ -274,7 +274,7 @@ export default function UIShowcase() {
             <ComponentBlock title="PanelFeatureCallout">{(["nfce", "vendas-ia", "crm", "marketing"] as const).map(feature => <PanelFeatureCallout key={feature} feature={feature} />)}</ComponentBlock>
             <ComponentBlock title="SaveStatus">{(["idle", "saving", "saved", "error"] as const).map(status => <SaveStatusExample key={status} status={status} />)}</ComponentBlock>
             <ComponentBlock title="PageHeader"><PageHeader title="Configurações" description="Gerencie sua loja" actions={<Button variant="secondary">Editar</Button>} /></ComponentBlock>
-            <ComponentBlock title="WarningBox"><WarningBox icon={LucideTriangleAlert}>Revise as informações em <PageBadge href="#page-badge" icon={LucideStar}>Assistente IA</PageBadge>.</WarningBox></ComponentBlock>
+            <ComponentBlock title="WarningBox"><div className="grid gap-3"><WarningBox icon={LucideTriangleAlert}>Revise as informações em <PageBadge href="#page-badge" icon={LucideStar}>Assistente IA</PageBadge>.</WarningBox><WarningBox variant="danger" icon={LucideTriangleAlert}>Não foi possível concluir a operação. Tente novamente.</WarningBox></div></ComponentBlock>
             <ComponentBlock title="WhatsAppTemplateEditor"><TemplateEditor ref={editor} value={template} variables={variables} ariaLabel="Mensagem de exemplo" onChange={setTemplate} /><VariablePicker open variables={variables} onSelect={variable => editor.current?.insertVariable(variable)} /></ComponentBlock>
             </ShowcaseSections>
             {area === "Painel" && <a className="text-sm panel-type-sm text-brand panel-accent underline" href="/dev/ui/design-system">Design system · Painel</a>}
