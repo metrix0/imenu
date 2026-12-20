@@ -908,8 +908,8 @@ export default function MenuClientPage({
     const showClosedStatus = !readOnly && restaurant.preorder_only !== true && availabilityChecked && (!isRestaurantOpen || closedForToday);
     const closedThroughToday = closedForToday && (!nextStoreOpening || getOrderScheduleDate(nextStoreOpening) !== getOrderScheduleDate(now));
     const schedulingMessage = isTableOrder ? null : canScheduleToday
-        ? (canScheduleFuture ? "Você pode agendar para hoje ou outro dia." : "Você pode agendar para hoje.")
-        : canScheduleFuture ? "Você pode agendar para outro dia." : null;
+        ? (canScheduleFuture ? "Agende seu pedido para hoje ou outro dia." : "Agende seu pedido para hoje.")
+        : canScheduleFuture ? "Agende seu pedido para outro dia." : null;
 
     const infoPaymentMethods = normalizeAllowedPaymentMethods(restaurant.allowed_payment_methods);
 
