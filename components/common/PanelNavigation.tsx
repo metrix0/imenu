@@ -35,25 +35,23 @@ function RenewalFooter({ notice, expanded = true, mobile = false }: {
     const countdown = renewalCountdown(notice.days);
     const label = `Renovar iMenu Plus. ${countdown}.`;
     return (
-        <div className={`shrink-0 border-t border-gray-200 panel-border-standard p-2.5 ${mobile ? "pb-[max(10px,env(safe-area-inset-bottom))]" : ""}`}>
-            <a
-                href={notice.href}
-                aria-label={label}
-                title={!expanded ? label : undefined}
-                className={`group flex min-h-11 overflow-hidden rounded-lg border border-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_22%,transparent)] bg-[var(--im-menu-warning-bg,#fff8eb)] text-[var(--im-menu-warning-text,#7b4d00)] transition-colors hover:border-current focus-visible:outline-2 focus-visible:outline-offset-2 ${expanded ? "items-start gap-2 px-2.5 py-2.5" : "items-center justify-center"}`}
-            >
-                <PanelIcon icon={TriangleAlert} iconSize={17} className={`shrink-0 ${expanded ? "mt-px" : ""}`} aria-hidden="true" />
-                {expanded && (
-                    <span className="min-w-0 flex-1 whitespace-nowrap leading-tight">
-                        <span className="block text-[13px] font-medium panel-weight-medium group-hover:underline group-hover:underline-offset-2">Renovar iMenu Plus</span>
-                        <span className="mt-1 flex items-center justify-between text-xs panel-type-xs">
-                            {countdown}
-                            <PanelIcon icon={ArrowRight} iconSize={14} className="shrink-0" aria-hidden="true" />
-                        </span>
+        <a
+            href={notice.href}
+            aria-label={label}
+            title={!expanded ? label : undefined}
+            className={`mx-2 mt-1 flex min-h-11 shrink-0 overflow-hidden rounded-lg border border-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_22%,transparent)] bg-[var(--im-menu-warning-bg,#fff8eb)] text-[var(--im-menu-warning-text,#7b4d00)] transition-colors duration-150 hover:bg-[color:color-mix(in_srgb,var(--im-menu-warning-bg,#fff8eb)_96%,var(--im-menu-warning-text,#7b4d00))] focus-visible:outline-2 focus-visible:outline-offset-2 ${mobile ? "mb-[max(4px,env(safe-area-inset-bottom))]" : "mb-1"} ${expanded ? "items-start gap-2 px-2.5 py-2" : "items-center justify-center"}`}
+        >
+            <PanelIcon icon={TriangleAlert} iconSize={17} className={`shrink-0 ${expanded ? "mt-px" : ""}`} aria-hidden="true" />
+            {expanded && (
+                <span className="min-w-0 flex-1 whitespace-nowrap">
+                    <span className="block text-sm font-bold leading-[18px]">Renovar iMenu Plus</span>
+                    <span className="mt-0.5 flex items-center justify-between text-xs font-normal leading-4">
+                        {countdown}
+                        <PanelIcon icon={ArrowRight} iconSize={14} className="shrink-0" aria-hidden="true" />
                     </span>
-                )}
-            </a>
-        </div>
+                </span>
+            )}
+        </a>
     );
 }
 
