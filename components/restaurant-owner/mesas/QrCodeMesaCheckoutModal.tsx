@@ -172,6 +172,7 @@ export default function QrCodeMesaCheckoutModal({
         } : earlyRenewal ? {
             ...PLUS_PAYMENT_PRODUCT,
             pixNotice: "Renovação antecipada: os 30 dias serão adicionados ao seu período atual, sem perder nenhum dia de acesso.",
+            pixNoticeUnderPayment: true,
             pixConfirmationDescription: "Após a confirmação do Pix, 30 dias serão adicionados ao seu período de acesso atual.",
         } : PLUS_PAYMENT_PRODUCT,
         originalPriceLabel: discounted ? IA_PLUS_PRICE_LABEL : undefined,

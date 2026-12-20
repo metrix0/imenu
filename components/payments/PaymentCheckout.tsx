@@ -42,6 +42,7 @@ export type PaymentCheckoutProduct = {
     pixDescription: string;
     cardDescription: string;
     pixNotice: string;
+    pixNoticeUnderPayment?: boolean;
     cardNotice: string;
     pixConfirmationDescription: string;
     cardConfirmationDescription: string;
@@ -345,6 +346,8 @@ export default function PaymentCheckout({
         );
     }
 
+    const showPixNoticeUnderPayment = paymentMethod === "pix" && product.pixNoticeUnderPayment;
+
     return (
         <>
             <div className="shrink-0 border-b border-gray-100 panel-border-standard px-6 py-5 sm:px-8">
@@ -380,6 +383,11 @@ export default function PaymentCheckout({
                             billingPrefilled={billingPrefilled}
                         />
                         </form>
+                        {showPixNoticeUnderPayment && (
+                            <p className="mt-4 text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
+                                {product.pixNotice}
+                            </p>
+                        )}
                     </div>
 
                     <div className="border-t border-gray-100 panel-border-standard bg-gray-50/60 px-6 py-5 sm:px-8 md:border-l md:border-t-0">
@@ -444,11 +452,13 @@ export default function PaymentCheckout({
                             </div>
                         </div>
 
-                        <p className="mt-5 text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
-                            {paymentMethod === "credit_card"
-                                ? product.cardNotice
-                                : product.pixNotice}
-                        </p>
+                        {!showPixNoticeUnderPayment && (
+                            <p className="mt-5 text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
+                                {paymentMethod === "credit_card"
+                                    ? product.cardNotice
+                                    : product.pixNotice}
+                            </p>
+                        )}
                         <div className="mt-4 flex items-center gap-2 text-xs panel-type-xs text-gray-500 panel-text-secondary">
                             <PanelIcon icon={iconVariants(LucideLock, faLock)} iconSize={14} aria-hidden="true" />
                             Pagamento seguro

@@ -56,3 +56,14 @@ test("referral confirmation is independent from the coupon and price", () => {
   expect(html).toContain("Cupom (-50%)");
   expect(html).toContain("Pagar R$ 1,64");
 });
+
+test("an early renewal Pix notice appears once, under the payment options", () => {
+  const notice = "Renovação antecipada: os 30 dias serão adicionados ao seu período atual, sem perder nenhum dia de acesso.";
+  const html = renderToStaticMarkup(<PaymentCheckout product={{ ...product, pixNotice: notice, pixNoticeUnderPayment: true }} {...handlers} />);
+  expect(html.indexOf(notice)).toBeGreaterThan(html.indexOf("Cartão de crédito"));
+  expect(html.indexOf(notice)).toBeLessThan(html.indexOf("Seu pedido"));
+  expect(html.split(notice)).toHaveLength(2);
+
+  const regular = renderToStaticMarkup(<PaymentCheckout product={product} {...handlers} />);
+  expect(regular.indexOf(product.pixNotice)).toBeGreaterThan(regular.indexOf("Seu pedido"));
+});
