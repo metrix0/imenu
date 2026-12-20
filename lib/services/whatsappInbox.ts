@@ -103,14 +103,16 @@ const contactsSql = `
 `;
 
 export async function getWhatsAppInboxConnection(restaurantId: string) {
-    const { rows: [connection] } = await query<{ session_name: string; connected: boolean; previously_connected: boolean }>(
-        `SELECT session_name, desired_state = 'connected' AND status = 'WORKING' AS connected,
+    const { rows: [connection] } = await query<{ session_name: string; desired_state: "connected" | "disconnected"; connected: boolean; previously_connected: boolean }>(
+        `SELECT session_name, desired_state, desired_state = 'connected' AND status = 'WORKING' AS connected,
             last_connected_at IS NOT NULL AS previously_connected
          FROM whatsapp_connections WHERE restaurant_id = $1`,
         [restaurantId],
     );
     if (!connection) return undefined;
-    const connectionState: WhatsAppInboxConnectionState = connection.connected ? "connected" : connection.previously_connected ? "disconnected" : "not_connected";
+    const connectionState: WhatsAppInboxConnectionState = connection.connected
+        ? "connected"
+        : connection.previously_connected && connection.desired_state === "connected" ? "disconnected" : "not_connected";
     return { ...connection, connectionState };
 }
 

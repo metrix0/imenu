@@ -14,13 +14,16 @@ beforeEach(() => {
 });
 
 test.each([
-    [false, false, "not_connected"],
-    [false, true, "disconnected"],
-    [true, true, "connected"],
-    [true, false, "connected"],
-])("distinguishes connected=%s and previously_connected=%s", async (connected, previously_connected, connectionState) => {
-    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ session_name: "session", connected, previously_connected }] });
+    [false, false, "connected", "not_connected"],
+    [false, true, "connected", "disconnected"],
+    [false, false, "disconnected", "not_connected"],
+    [false, true, "disconnected", "not_connected"],
+    [true, true, "connected", "connected"],
+    [true, false, "connected", "connected"],
+])("distinguishes connected=%s, previously_connected=%s and desired_state=%s", async (connected, previously_connected, desired_state, connectionState) => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ session_name: "session", connected, previously_connected, desired_state }] });
     await expect(getWhatsAppInboxConnection("restaurant")).resolves.toMatchObject({ connected, connectionState });
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("SELECT session_name, desired_state,"), ["restaurant"]);
     expect(query).toHaveBeenCalledWith(expect.stringContaining("last_connected_at IS NOT NULL"), ["restaurant"]);
 });
 
