@@ -49,27 +49,26 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(len(self.state["alerts"]), 1)
         self.assertTrue(next(iter(self.state["alerts"])).startswith("missing:"))
 
-    def test_bounce_alerts_immediately_without_retry(self):
-        self.assess([mail("bounced", age=5)], {EMAIL: user(age=5)})
-        self.assertIn("bounce:first", self.state["alerts"])
-        self.retry.assert_not_called()
-
-    def test_failed_and_suppressed_retry_once_before_alerting(self):
-        for status in ("failed", "suppressed"):
+    def test_single_bounce_or_suppression_is_recorded_without_notification_or_retry(self):
+        for status, prefix in (("bounced", "bounce"), ("suppressed", "suppressed")):
             with self.subTest(status=status):
                 self.state = state()
-                self.retry.reset_mock()
-                self.persist.reset_mock()
-                self.assess([mail(status)])
-                self.assertFalse(self.state["alerts"])
-                self.retry.assert_called_once_with(EMAIL)
-                self.persist.assert_called()
-                self.assess([mail(status)], now=NOW + 60)
-                self.assertFalse(self.state["alerts"])
-                self.assess([mail(status), mail(status, age=-65, identifier="second")],
-                            {EMAIL: {**user(), "at": NOW + 60}}, NOW + 65)
-                self.assertIn("retry:first", self.state["alerts"])
-                self.retry.assert_called_once()
+                self.assess([mail(status, age=5)], {EMAIL: user(age=5)})
+                self.assertTrue(self.state["alerts"][prefix + ":first"]["notified"])
+                self.assertNotIn("multiple", self.state["conditions"])
+                self.retry.assert_not_called()
+
+    def test_failed_retries_once_before_alerting(self):
+        self.assess([mail("failed")])
+        self.assertFalse(self.state["alerts"])
+        self.retry.assert_called_once_with(EMAIL)
+        self.persist.assert_called()
+        self.assess([mail("failed")], now=NOW + 60)
+        self.assertFalse(self.state["alerts"])
+        self.assess([mail("failed"), mail("failed", age=-65, identifier="second")],
+                    {EMAIL: {**user(), "at": NOW + 60}}, NOW + 65)
+        self.assertIn("retry:first", self.state["alerts"])
+        self.retry.assert_called_once()
 
     def test_resend_cooldown_and_no_repeat_after_restart(self):
         self.assess([mail("failed", age=30)], {EMAIL: user(age=30)})
@@ -83,7 +82,7 @@ class DeliveryTests(unittest.TestCase):
 
     def test_retry_failure_http_response_alerts(self):
         self.retry.side_effect = monitor.ProviderError(429)
-        self.assess([mail("suppressed")])
+        self.assess([mail("failed")])
         self.assertIn("HTTP 429", self.state["alerts"]["retry:first"]["message"])
 
     def test_ambiguous_retry_response_waits_for_provider_delivery(self):
@@ -101,20 +100,50 @@ class DeliveryTests(unittest.TestCase):
         self.retry.assert_called_once()
 
     def test_confirmed_account_not_retried(self):
-        self.assess([mail("suppressed")], {EMAIL: user(confirmed=True)})
+        self.assess([mail("failed")], {EMAIL: user(confirmed=True)})
         self.retry.assert_not_called()
         self.assertFalse(self.state["alerts"])
 
     def test_multiple_recipients_alarm_and_deduplication(self):
-        messages = [mail("bounced"), mail("bounced", identifier="same")]
+        messages = [mail("bounced"), mail("suppressed", identifier="same")]
         self.assess(messages)
         self.assertNotIn("multiple", self.state["conditions"])
-        messages.append(mail("bounced", OTHER, identifier="other"))
+        messages.append(mail("suppressed", OTHER, identifier="other"))
         self.assess(messages)
         self.assertIn("multiple", self.state["conditions"])
+        with patch.object(monitor, "send_alert") as send:
+            monitor.flush_alerts(self.state, pathlib.Path("."), self.persist)
+        send.assert_called_once()
+        self.assertIn("TRIGGER ALARM", send.call_args.args[1]["title"])
+        self.retry.assert_not_called()
         count = len(self.state["alerts"])
         self.assess(messages, now=NOW + 30)
         self.assertEqual(len(self.state["alerts"]), count)
+
+    def test_terminal_failures_outside_window_do_not_trigger_volume_alarm(self):
+        self.assess([mail("bounced")])
+        later = NOW + monitor.RECENT + 1
+        self.assess([mail("bounced"), mail("suppressed", OTHER, age=-monitor.RECENT, identifier="other")],
+                    {}, later)
+        self.assertNotIn("multiple", self.state["conditions"])
+
+    def test_individual_terminal_failure_recovery_is_silent(self):
+        self.assess([mail("suppressed")])
+        self.assess([mail("delivered", identifier="second", age=-60), mail("suppressed")],
+                    {EMAIL: {**user(), "at": NOW + 60}}, NOW + 60)
+        self.assertTrue(self.state["alerts"]["recovered:suppressed:first"]["notified"])
+        self.retry.assert_not_called()
+        with patch.object(monitor, "send_alert") as send:
+            monitor.flush_alerts(self.state, pathlib.Path("."), self.persist)
+        send.assert_not_called()
+
+    def test_legacy_pending_bounce_notification_is_discarded(self):
+        self.assess([mail("bounced")])
+        self.state["alerts"]["bounce:first"]["notified"] = False
+        with patch.object(monitor, "send_alert") as send:
+            monitor.flush_alerts(self.state, pathlib.Path("."), self.persist)
+        self.assertTrue(self.state["alerts"]["bounce:first"]["notified"])
+        send.assert_not_called()
 
     def test_recovery_and_clock_skew(self):
         self.assess([mail("sent", age=185)])
