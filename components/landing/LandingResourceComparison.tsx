@@ -483,9 +483,9 @@ function ResourceCategory({ title, description, rows, open, onOpenChange }: {
                     <ul>
                         {rows.map(row => (
                             <li key={row.key} data-resource-item="" className={catalogColumns + " gap-y-1 px-4 py-2 even:bg-[var(--panel-background)] sm:gap-y-0 sm:p-0"}>
-                                <div className="contents sm:block sm:min-w-0 sm:px-4 sm:py-2">
+                                <div className="contents sm:block sm:min-w-0 sm:px-4 sm:py-2 lg:grid lg:grid-cols-[minmax(0,35fr)_minmax(0,65fr)] lg:items-center lg:gap-x-4">
                                     <strong className="min-w-0 break-words text-sm font-semibold leading-5 sm:block max-sm:col-start-1 max-sm:row-start-1">{row.title}</strong>
-                                    <p className="min-w-0 text-sm leading-5 text-[color:var(--panel-muted)] max-sm:col-span-2 max-sm:row-start-2 sm:mt-0.5">
+                                    <p className="min-w-0 text-sm leading-5 text-[color:var(--panel-muted)] max-sm:col-span-2 max-sm:row-start-2 sm:mt-0.5 lg:mt-0">
                                         {row.description}
                                     </p>
                                 </div>
