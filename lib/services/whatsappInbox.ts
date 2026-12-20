@@ -17,6 +17,8 @@ export class WhatsAppInboxError extends Error {
 }
 
 export const WHATSAPP_INBOX_PAGE_SIZE = 40;
+export const WHATSAPP_CONVERSATIONS_PAGE_SIZE = 30;
+export const WHATSAPP_INBOX_MAX_OFFSET = 10000;
 
 export type WhatsAppInboxMessage = {
     id: string;
@@ -102,7 +104,7 @@ export async function getWhatsAppInboxConnection(restaurantId: string) {
     return connection;
 }
 
-export async function listWhatsAppInbox(restaurantId: string, search: string, unread: boolean, offset: number) {
+export async function listWhatsAppInbox(restaurantId: string, search: string, unread: boolean, offset: number, limit = WHATSAPP_CONVERSATIONS_PAGE_SIZE) {
     const term = search.trim().slice(0, 100).replace(/[\\%_]/g, "\\$&");
     const digits = /^[+()\d .-]+$/.test(search.trim()) ? search.replace(/\D/g, "").slice(0, 20) : "";
     const { rows } = await query<WhatsAppInboxContact>(
@@ -112,10 +114,10 @@ export async function listWhatsAppInbox(restaurantId: string, search: string, un
           AND ($3 = '' OR COALESCE(customer.name, c.customer_name, '') ILIKE '%' || $3 || '%'
                OR ($4 <> '' AND ${phoneSql} LIKE '%' || $4 || '%'))
         ORDER BY last_at DESC, c.chat_id
-        LIMIT ${WHATSAPP_INBOX_PAGE_SIZE + 1} OFFSET $5`,
-        [restaurantId, unread, term, digits, offset],
+        LIMIT $6 OFFSET $5`,
+        [restaurantId, unread, term, digits, offset, limit + 1],
     );
-    return { conversations: rows.slice(0, WHATSAPP_INBOX_PAGE_SIZE), hasMore: rows.length > WHATSAPP_INBOX_PAGE_SIZE };
+    return { conversations: rows.slice(0, limit), hasMore: rows.length > limit && offset + limit <= WHATSAPP_INBOX_MAX_OFFSET };
 }
 
 export async function findWhatsAppInboxChatForOrder(restaurantId: string, orderId: string) {

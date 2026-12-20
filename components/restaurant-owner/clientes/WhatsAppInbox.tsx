@@ -14,6 +14,8 @@ import HybridModal from "@/components/ui/HybridModal";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import Input from "@/components/ui/Input";
 import ListLoader from "@/components/ui/ListLoader";
+import Loader from "@/components/ui/Loader";
+import { ScrollLoadTrigger } from "@/components/ui/ScrollLoading";
 import { WhatsAppConnectionModal } from "@/components/restaurant-owner/WhatsAppConnectionPanel";
 import { PanelIcon, WhatsApp } from "@/components/ui/PanelIcon";
 import Textarea from "@/components/ui/Textarea";
@@ -27,7 +29,7 @@ import { formatPhone } from "@/lib/dev/dashboardFormat";
 import type { WhatsAppInboxContact, WhatsAppInboxMessage } from "@/lib/services/whatsappInbox";
 
 const ENDPOINT = "/api/whatsapp/inbox";
-const CONVERSATIONS_PER_PAGE = 40;
+const CONVERSATIONS_PER_PAGE = 30;
 const INSTAGRAM_RELEASE_AT = Date.parse("2027-01-10T00:00:00-03:00");
 const emojiOptions = ["😊", "😂", "❤️", "👍", "🙏", "👋", "😉", "😍", "🎉", "🍔", "🍕", "😋", "✅", "📍", "🛵", "⏱️"];
 const formatTime = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -820,7 +822,12 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
     const profile = useInboxCustomerProfile(restaurantId, true);
     const [error, setError] = useState("");
     const [page, setPage] = useState(0);
+    const [loading, setLoading] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
     const filter = useRef("");
+    const listScroller = useRef<HTMLDivElement>(null);
+    const loaded = useRef<{ filterKey: string; revision: number; page: number; result: ListResult } | null>(null);
+    const loadMore = useCallback(() => setPage(current => current === loaded.current?.page ? current + 1 : current), []);
 
     useEffect(() => {
         if (preview) return;
@@ -831,21 +838,43 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
     useEffect(() => {
         if (preview) return;
         const controller = new AbortController();
-        const params = new URLSearchParams({ search: term, unread: unread ? "1" : "0", offset: String(page * CONVERSATIONS_PER_PAGE) });
-        const filterKey = `${term}:${unread}:${page}`;
+        const filterKey = JSON.stringify([restaurantId, term, unread]);
         const sameFilter = filter.current === filterKey;
         if (!sameFilter) {
             setList(null);
+            setError("");
             filter.current = filterKey;
+            loaded.current = null;
+            if (listScroller.current) listScroller.current.scrollTop = 0;
         }
+        const previous = loaded.current;
+        const append = previous?.filterKey === filterKey && previous.revision === revision && previous.page + 1 === page;
+        setLoading(true);
+        setLoadingMore(Boolean(previous && previous.page < page));
+        // New pages request 30 rows; refreshes reconcile the loaded prefix in one query.
+        const params = new URLSearchParams({ search: term, unread: unread ? "1" : "0",
+            offset: String(append ? page * CONVERSATIONS_PER_PAGE : 0),
+            limit: String(append ? CONVERSATIONS_PER_PAGE : (page + 1) * CONVERSATIONS_PER_PAGE) });
         void crmRequest(`${ENDPOINT}?${params}`, restaurantId, { signal: controller.signal })
-            .then((result: ListResult) => {
+            .then((next: ListResult) => {
                 if (controller.signal.aborted) return;
+                const conversations = [...(append ? previous.result.conversations : []), ...next.conversations];
+                const result: ListResult = {
+                    ...next,
+                    conversations: [...new Map(conversations.map(contact => [contact.chat_id, contact])).values()],
+                };
+                loaded.current = { filterKey, revision, page, result };
                 setError("");
                 setConnected(result.connected);
                 setList(result);
             })
-            .catch(caught => { if (!controller.signal.aborted) setError(caught.message); });
+            .catch(caught => { if (!controller.signal.aborted) setError(caught.message); })
+            .finally(() => {
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                    setLoadingMore(false);
+                }
+            });
         return () => controller.abort();
     }, [restaurantId, term, unread, revision, page, preview]);
 
@@ -875,8 +904,8 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                             onClick={() => { setUnread(value => !value); setPage(0); }}
                         />
                     </div>
-                    <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
-                        {error && <p className="p-4 text-sm text-red-700" role="alert">{error}</p>}
+                    <div ref={listScroller} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+                        {error && !list && <p className="p-4 text-sm text-red-700" role="alert">{error}</p>}
                         {!error && !list && <div className="p-4"><ListLoader lines={4} /></div>}
                         {list && !list.conversations.length && <InboxEmpty list filtered={Boolean(term || unread)} />}
                         {list?.conversations.map(contact => (
@@ -912,12 +941,14 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                 </div>
                             </div>
                         ))}
-                        {list && (page > 0 || list.hasMore) && (
-                            <div className="flex flex-wrap justify-center gap-2 p-3">
-                                {page > 0 && <Button variant="secondary" onClick={() => setPage(current => current - 1)}>Anteriores</Button>}
-                                {list.hasMore && <Button variant="secondary" onClick={() => setPage(current => current + 1)}>Próximas</Button>}
-                            </div>
-                        )}
+                        {list && error && <div className="space-y-2 p-3 text-center">
+                            <p className="text-sm text-red-700" role="alert">{error}</p>
+                            <Button variant="secondary" onClick={refresh}>Tentar novamente</Button>
+                        </div>}
+                        {loadingMore && <div className="flex justify-center p-3" role="status" aria-label="Carregando mais conversas">
+                            <Loader className="!h-5 !w-5 !border-2" />
+                        </div>}
+                        {list?.hasMore && !loading && !error && <ScrollLoadTrigger rootRef={listScroller} onLoadMore={loadMore} />}
                     </div>
                     {connected === false && <div className="shrink-0 px-3 pb-3"><DisconnectedBanner onConnect={openConnection} /></div>}
                     <InboxConnectors connected={connected} onConnect={openConnection} onBlacklist={() => { if (!preview) setBlacklistOpen(true); }} />

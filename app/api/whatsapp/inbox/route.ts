@@ -12,6 +12,8 @@ import {
     getWhatsAppInboxThread,
     isWhatsAppInboxChatId,
     listWhatsAppInbox,
+    WHATSAPP_CONVERSATIONS_PAGE_SIZE,
+    WHATSAPP_INBOX_MAX_OFFSET,
     markWhatsAppInboxRead,
     sendWhatsAppInboxMessage,
     setWhatsAppInboxHuman,
@@ -90,7 +92,9 @@ export async function GET(request: NextRequest) {
         const data = chatId
             ? getWhatsAppInboxThread({ restaurantId, chatId }, before)
             : listWhatsAppInbox(restaurantId, params.get("search") || "", params.get("unread") === "1",
-                Math.max(0, Math.min(10000, Math.floor(Number(params.get("offset")) || 0))));
+                Math.max(0, Math.min(WHATSAPP_INBOX_MAX_OFFSET, Math.floor(Number(params.get("offset")) || 0))),
+                Math.max(WHATSAPP_CONVERSATIONS_PAGE_SIZE, Math.min(WHATSAPP_INBOX_MAX_OFFSET + WHATSAPP_CONVERSATIONS_PAGE_SIZE,
+                    Math.floor(Number(params.get("limit")) || WHATSAPP_CONVERSATIONS_PAGE_SIZE))));
         const [connection, inbox] = await Promise.all([getWhatsAppInboxConnection(restaurantId), data]);
         return NextResponse.json({ connected: Boolean(connection?.connected), ...inbox }, {
             headers: { "Cache-Control": "private, no-store" },
