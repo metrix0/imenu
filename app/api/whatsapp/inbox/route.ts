@@ -104,9 +104,10 @@ export async function GET(request: NextRequest) {
                     Math.floor(Number(params.get("limit")) || WHATSAPP_CONVERSATIONS_PAGE_SIZE))), instagramEnabled);
         const [connection, instagramConnection, inbox] = await Promise.all([getWhatsAppInboxConnection(restaurantId),
             instagramEnabled ? getInstagramInboxConnection(restaurantId, instagram ? chatId ?? undefined : undefined) : null, data]);
-        const connectionState = instagram ? (instagramConnection?.connected ? "connected" : "disconnected") : connection?.connectionState ?? "not_connected";
+        const instagramConnectionState = instagramConnection?.connectionState ?? "not_connected";
+        const connectionState = instagram ? instagramConnectionState : connection?.connectionState ?? "not_connected";
         return NextResponse.json({ connected: Boolean((instagram ? instagramConnection : connection)?.connected),
-            connectionState, instagramEnabled, instagramConnected: Boolean(instagramConnection?.connected), instagramUsername: instagramConnection?.connected ? instagramConnection.username : null, ...inbox }, {
+            connectionState, instagramEnabled, instagramConnectionState, instagramConnected: Boolean(instagramConnection?.connected), instagramUsername: instagramConnection?.connected ? instagramConnection.username : null, ...inbox }, {
             headers: { "Cache-Control": "private, no-store" },
         });
     } catch (error) {
