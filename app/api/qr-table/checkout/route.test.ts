@@ -9,7 +9,7 @@ import { asaasRequest } from "@/lib/qr-table/asaas";
 import { setMercadoPagoQrTablePending } from "@/lib/qr-table/mercadoPagoBilling";
 
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
-jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
+jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withAdvisoryLock: (_key: string, callback: () => Promise<unknown>) => callback() }));
 jest.mock("@/lib/auth/restaurantOwner", () => ({
     requireRestaurantOwner: jest.fn(async () => ({
         user: { email: "owner@example.com", phone: "+5511987654321" },
