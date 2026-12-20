@@ -301,20 +301,51 @@ function ResourceAccess({ row }: { row: ComparisonRow }) {
 }
 
 const catalogColumns = "grid grid-cols-[minmax(0,1fr)_7rem] gap-x-2 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,22%)] sm:gap-x-0";
-const comparisonColumns = "grid grid-cols-2 gap-x-2 sm:grid-cols-[minmax(0,1fr)_minmax(7.5rem,18%)_minmax(8.5rem,22%)] sm:gap-x-0";
+const comparisonColumns = "grid grid-cols-[37%_30%_33%] sm:grid-cols-[42%_26%_32%]";
+const availabilityCell = "flex min-w-0 items-center justify-center text-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-3";
 
-function ResourceCategory({ title, rows, comparison, open, onOpenChange }: {
-    title: string;
+function FreeFeatureComparison({ rows, open, onOpenChange }: {
     rows: ComparisonRow[];
-    comparison: boolean;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
     const disclosure = useCollapsible({ open, onOpenChange });
-    const columns = comparison ? comparisonColumns : catalogColumns;
-    const availabilityCell = "flex min-w-0 items-center justify-center text-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-3";
+    const comparisonCell = "flex min-w-0 items-center justify-center border-l border-[var(--panel-border)] px-0.5 py-3 text-center sm:px-3";
     return (
-        <section data-resource-category={comparison ? "comparison" : "resources"}>
+        <section data-resource-category="comparison" aria-label="Comparação de recursos gratuitos">
+            <button {...disclosure.triggerProps}
+                aria-label={open ? "Recolher comparação de recursos gratuitos" : "Expandir comparação de recursos gratuitos"}
+                className={comparisonColumns + " min-h-11 w-full cursor-pointer bg-[var(--panel-soft)] text-left text-xs font-medium text-[color:var(--panel-muted)] transition-colors hover:bg-[var(--panel-background)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"}>
+                <span className="flex min-w-0 items-center justify-between gap-1 px-2 py-3 sm:px-4">
+                    Recursos <CollapsibleChevron expanded={open} size="sm" />
+                </span>
+                <span className={comparisonCell}><ResourceImenuLogo /></span>
+                <span className={comparisonCell}>Concorrentes</span>
+            </button>
+            <CollapsibleContent id={disclosure.contentId} expanded={open} className="!duration-300 motion-reduce:!transition-none">
+                <ul className="border-t border-[var(--panel-border)]">
+                    {rows.map(row => (
+                        <li key={row.key} data-resource-item="" className={comparisonColumns + " even:bg-[var(--panel-background)]"}>
+                            <strong className="flex min-w-0 items-center break-words px-2 py-3 text-[13px] font-semibold leading-5 sm:px-4 sm:text-sm">{row.title}</strong>
+                            <div data-resource-access="" className={comparisonCell}><ResourceImenuValue value={row.imenu} /></div>
+                            <div data-resource-competitor="" className={comparisonCell}><ResourceCompetitorValue value={row.competitor} /></div>
+                        </li>
+                    ))}
+                </ul>
+            </CollapsibleContent>
+        </section>
+    );
+}
+
+function ResourceCategory({ title, rows, open, onOpenChange }: {
+    title: string;
+    rows: ComparisonRow[];
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}) {
+    const disclosure = useCollapsible({ open, onOpenChange });
+    return (
+        <section data-resource-category="resources">
             <h4>
                 <button {...disclosure.triggerProps}
                     className="flex min-h-12 w-full min-w-0 cursor-pointer items-center justify-between gap-3 bg-[var(--panel-background)] px-4 py-3 text-left transition-colors hover:bg-[var(--panel-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
@@ -327,30 +358,24 @@ function ResourceCategory({ title, rows, comparison, open, onOpenChange }: {
             </h4>
             <CollapsibleContent id={disclosure.contentId} expanded={open} className="!duration-300 motion-reduce:!transition-none">
                 <div className="border-t border-[var(--panel-border)]">
-                    <div className={columns + " items-center border-b border-[var(--panel-border)] bg-[var(--panel-soft)] px-4 py-2.5 text-xs font-medium text-[color:var(--panel-muted)] sm:items-stretch sm:p-0"}>
-                        <span className={`sm:px-4 sm:py-3 ${comparison ? "hidden sm:block" : ""}`}>Recursos</span>
+                    <div className={catalogColumns + " items-center border-b border-[var(--panel-border)] bg-[var(--panel-soft)] px-4 py-2.5 text-xs font-medium text-[color:var(--panel-muted)] sm:items-stretch sm:p-0"}>
+                        <span className="sm:px-4 sm:py-3">Recursos</span>
                         <span className="flex min-w-0 items-center justify-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-3">
                             <ResourceImenuLogo />
                         </span>
-                        {comparison && <span className={availabilityCell}>Concorrentes</span>}
                     </div>
                     <ul>
                         {rows.map(row => (
-                            <li key={row.key} data-resource-item="" className={columns + " gap-y-1.5 px-4 py-3 even:bg-[var(--panel-background)] sm:gap-y-0 sm:p-0"}>
+                            <li key={row.key} data-resource-item="" className={catalogColumns + " gap-y-1.5 px-4 py-3 even:bg-[var(--panel-background)] sm:gap-y-0 sm:p-0"}>
                                 <div className="contents sm:block sm:min-w-0 sm:px-4 sm:py-3">
-                                    <strong className={`min-w-0 break-words text-sm font-semibold leading-5 sm:block ${comparison ? "max-sm:col-span-2 max-sm:row-start-1" : "max-sm:col-start-1 max-sm:row-start-1"}`}>{row.title}</strong>
+                                    <strong className="min-w-0 break-words text-sm font-semibold leading-5 sm:block max-sm:col-start-1 max-sm:row-start-1">{row.title}</strong>
                                     <p className="min-w-0 text-sm leading-5 text-[color:var(--panel-muted)] max-sm:col-span-2 max-sm:row-start-2 sm:mt-1">
                                         {row.description}
                                     </p>
                                 </div>
-                                <div data-resource-access="" className={availabilityCell + (comparison ? " max-sm:col-start-1 max-sm:row-start-3" : " max-sm:col-start-2 max-sm:row-start-1")}>
+                                <div data-resource-access="" className={availabilityCell + " max-sm:col-start-2 max-sm:row-start-1"}>
                                     <ResourceAccess row={row} />
                                 </div>
-                                {comparison && (
-                                    <div data-resource-competitor="" className={availabilityCell + " max-sm:col-start-2 max-sm:row-start-3"}>
-                                        <ResourceCompetitorValue value={row.competitor} />
-                                    </div>
-                                )}
                             </li>
                         ))}
                     </ul>
@@ -396,8 +421,11 @@ export function LandingSearchableResourceComparison() {
                 <p role="status" className="rounded-[10px] border border-[var(--panel-border)] p-5 text-center text-sm text-[color:var(--panel-muted)]">Nenhum recurso encontrado.</p>
             ) : (
                 <div className="min-w-0 overflow-hidden rounded-[10px] border border-[var(--panel-border)] divide-y divide-[var(--panel-border)] [overflow-anchor:none]">
-                    {sections.map(section => (
-                        <ResourceCategory key={section.title} title={section.categoryTitle} rows={section.rows} comparison={section.comparison}
+                    {sections.map(section => section.comparison ? (
+                        <FreeFeatureComparison key={section.title} rows={section.rows}
+                            open={expanded.includes(section.title)} onOpenChange={open => toggleCategory(section.title, open)} />
+                    ) : (
+                        <ResourceCategory key={section.title} title={section.categoryTitle} rows={section.rows}
                             open={expanded.includes(section.title)} onOpenChange={open => toggleCategory(section.title, open)} />
                     ))}
                 </div>

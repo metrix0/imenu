@@ -241,7 +241,7 @@ function FreeFeatures() {
                 ))}
             </div>
         </div>
-        <section data-enter="" id="comparacao" className="mx-auto mt-8 max-w-5xl sm:mt-10 lg:mt-12">
+        <section data-enter="" id="comparacao" className="mx-auto mt-8 max-w-4xl sm:mt-10 lg:mt-12">
             <LandingSearchableResourceComparison />
         </section>
     </section>;
