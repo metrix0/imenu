@@ -1,5 +1,6 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faTag } from "@fortawesome/free-solid-svg-icons";
+import Badge from "@/components/ui/Badge";
 import {
   promotionDescription,
   type AutomaticPromotion,
@@ -35,9 +36,7 @@ export default function PromotionBanner({
             PROMOÇÃO
           </p>
           {applied && (
-            <span className="rounded-full bg-[var(--im-menu-success-fill,#16a34a)] px-2.5 py-1 text-xs panel-type-xs font-bold panel-weight-medium text-white">
-              APLICADA
-            </span>
+            <Badge variant="success" mode="pill">Aplicada</Badge>
           )}
         </div>
         <p className="mt-1 text-base panel-type-base font-bold panel-weight-medium leading-snug text-[var(--im-menu-text,#111827)] sm:text-lg">
