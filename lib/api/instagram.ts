@@ -6,6 +6,23 @@ export const isInstagramId = (value: unknown): value is string => typeof value =
 export const instagramChatId = (accountId: string, participantId: string) => "ig:" + accountId + ":" + participantId;
 export const isInstagramChatId = (value: unknown): value is string => typeof value === "string" && /^ig:\d{5,30}:\d{5,30}$/.test(value);
 
+// The Send API and the message webhook can encode the same Instagram DM with
+// new_ig_dm_item and ig_dm_item prefixes, respectively. Match only the known
+// structured ID format; all other provider IDs remain opaque.
+export function instagramMessageIdentity(providerId: string) {
+    const decoded = Buffer.from(providerId.replace(/Z[ABCD]/g, value => ({
+        ZA: "Z", ZB: "+", ZC: "/", ZD: "=",
+    })[value]!), "base64").toString("utf8");
+    const match = /^(?:new_)?ig_dm_item:(\d+:IGMessageID:\d+:\d+:\d+)$/.exec(decoded);
+    if (!match) return { canonical: providerId, aliases: [providerId] };
+    const encode = (value: string) => Buffer.from(value, "utf8").toString("base64").replace(/[Z+/=]/g, character => ({
+        Z: "ZA", "+": "ZB", "/": "ZC", "=": "ZD",
+    })[character]!);
+    if (encode(decoded) !== providerId) return { canonical: providerId, aliases: [providerId] };
+    const canonical = encode("ig_dm_item:" + match[1]);
+    return { canonical, aliases: [...new Set([canonical, encode("new_ig_dm_item:" + match[1]), providerId])] };
+}
+
 export function instagramPublicOrigin(requestOrigin: string, host: string | null) {
     if (process.env.NODE_ENV === "development") return requestOrigin;
     // Preview has two public aliases. Keep the callback on the browser's original host for the OAuth cookie.
