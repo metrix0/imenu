@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type HTMLAttributes, type ReactNode } from "react";
+import { useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { Check, Clock, Crown, ExternalLink, Info, Search, X } from "lucide-react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Badge from "@/components/ui/Badge";
@@ -270,6 +270,7 @@ function matchingSections(query: string) {
 
 export function LandingSearchableResourceComparison() {
     const id = useId();
+    const searchInput = useRef<HTMLInputElement>(null);
     const [query, setQuery] = useState("");
     const [expanded, setExpanded] = useState<string[]>([]);
     const sections = matchingSections(query);
@@ -296,9 +297,11 @@ export function LandingSearchableResourceComparison() {
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h3 className="text-xl font-bold tracking-tight sm:text-2xl">Compare todos os recursos</h3>
                 <div className="w-full sm:max-w-xs">
-                    <Input type="search" aria-label="Buscar recurso" placeholder="Buscar recurso..."
+                    <Input ref={searchInput} type="search" aria-label="Buscar recurso" placeholder="Buscar recurso..." spellCheck={false}
                         icon={<PanelIcon icon={Search} iconSize={18} aria-hidden="true" />}
-                        value={query} onChange={event => search(event.target.value)} />
+                        className="!min-h-11 !py-2 !text-base"
+                        value={query} onChange={event => search(event.target.value)}
+                        onClear={() => { search(""); searchInput.current?.focus(); }} />
                 </div>
             </div>
             {searching && matchingCount > 0 && <p role="status" className="mb-3 text-sm text-[color:var(--panel-muted)]">

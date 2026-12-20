@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { X } from "lucide-react";
 import { usePanelAppearance } from "./PanelAppearance";
+import { PanelIcon } from "./PanelIcon";
 
 type InputProps = Omit<
     React.InputHTMLAttributes<HTMLInputElement>,
@@ -15,6 +17,7 @@ type InputProps = Omit<
     float?: boolean;
     locked?: boolean;
     inline?: boolean;
+    onClear?: () => void;
 };
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
@@ -29,6 +32,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             className: providedClassName = "",
             locked = false,
             inline = false,
+            onClear,
             defaultValue: providedDefaultValue,
             value,
             onInput,
@@ -44,6 +48,11 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         const inputId = inputProps.id ?? generatedId;
         const withIcon = Boolean(icon);
         const isLeft = iconPosition === "left";
+        const clearable = Boolean(onClear) && !inline;
+        const showClear = clearable && String(value ?? "").length > 0 && !inputProps.disabled && !inputProps.readOnly && !locked;
+        const iconPadding = withIcon && isLeft ? "pl-10" : "";
+        const rightPadding = clearable ? withIcon && !isLeft ? "pr-20" : "pr-11" : withIcon && !isLeft ? "pr-10" : "";
+        const clearAppearance = clearable ? "[&::-webkit-search-cancel-button]:hidden" : "";
 
         const formatToFloat = (raw: string) => {
             let digits = raw.replace(/\D/g, "");
@@ -141,12 +150,12 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             : "text-sm panel-type-sm font-medium md:text-xs 2xl:text-base";
         const inputClassName = panel
             ? `min-h-11 w-full rounded-[8px] border panel-control-border border-[#e2e5e9] px-3 py-[11px] text-sm panel-type-sm leading-5 text-[#1d1d1d] outline-none shadow-none transition-[border-color,background-color,color] focus-visible:!border-[#d93d00] focus-visible:!outline-none placeholder:text-[#818994] disabled:cursor-not-allowed disabled:bg-[#f1f3f5] disabled:text-[#626973] aria-[invalid=true]:border-[#be2626]
-                ${withIcon ? isLeft ? "pl-10" : "pr-10" : ""}
+                ${iconPadding} ${rightPadding} ${clearAppearance}
                 ${className}
                 ${locked ? "cursor-not-allowed bg-[#f1f3f5] text-[#626973]" : "bg-white"}`
             : `w-full border panel-control-border border-[var(--im-menu-border,#d1d5db)] rounded-md panel-control-radius px-3 py-3 text-[var(--im-menu-text,#1d1d1d)]
                 focus:border-[var(--im-menu-link,#f14400)] focus:outline-none focus:ring-0 2xl:text-lg
-                ${withIcon ? isLeft ? "pl-10" : "pr-10" : ""}
+                ${iconPadding} ${rightPadding} ${clearAppearance}
                 ${className}
                 ${locked ? "bg-[var(--im-menu-soft,#f3f4f6)] cursor-not-allowed text-[var(--im-menu-muted,#6b7280)]" : "bg-[var(--im-menu-soft,#fff)]"}`;
 
@@ -175,7 +184,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                         <span
                             data-ui="icon-slot"
                             className={`absolute top-1/2 flex -translate-y-1/2 items-center text-[var(--im-menu-muted,#6b7280)] ${
-                                isLeft ? "left-3" : "right-3"
+                                isLeft ? "left-3" : clearable ? "right-12" : "right-3"
                             }`}
                         >
                             {icon}
@@ -201,6 +210,19 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                             : { defaultValue })}
                         className={inputClassName}
                     />
+                    {clearable && (
+                        <button
+                            type="button"
+                            aria-label="Limpar busca"
+                            aria-hidden={!showClear}
+                            disabled={!showClear}
+                            className={`absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-[var(--im-menu-muted,#6b7280)] transition-[opacity,scale,color] duration-200 ease-out hover:text-[var(--im-menu-link,#f14400)] focus-visible:outline-2 focus-visible:outline-[var(--im-menu-link,#f14400)] motion-reduce:transition-none ${showClear ? "cursor-pointer opacity-100 scale-100" : "pointer-events-none opacity-0 scale-75"}`}
+                            onPointerDown={event => event.preventDefault()}
+                            onClick={onClear}
+                        >
+                            <PanelIcon icon={X} iconSize={18} aria-hidden="true" />
+                        </button>
+                    )}
                 </div>
             </div>
         );
