@@ -13,7 +13,7 @@ import {
     RestaurantOwnerAuthError,
     requireRestaurantOwner,
 } from "@/lib/auth/restaurantOwner";
-import { query } from "@/lib/database/sql";
+import { query, withAdvisoryLock } from "@/lib/database/sql";
 import {
     getCreditCardPaymentDataError,
     type CreditCardPaymentData,
@@ -263,7 +263,7 @@ async function setAsaasSubscriptionPending(
     addonId: string,
     subscriptionId: string,
     preserveAccess = false,
-    scheduled = false,
+    recurringStarted = false,
 ): Promise<void> {
     await query(
         `
@@ -282,16 +282,22 @@ async function setAsaasSubscriptionPending(
                 updated_at = NOW()
             WHERE id = $1
         `,
-        [addonId, subscriptionId, preserveAccess, scheduled]
+        [addonId, subscriptionId, preserveAccess, recurringStarted]
     );
 }
 
 export async function checkoutAddon(request: Request, product: AddonProduct) {
+    const body = await request.clone().json().catch(() => null) as CheckoutBody | null;
+    if (!body?.restaurantId) return processCheckoutAddon(request, product, body);
+    return withAdvisoryLock(`addon-billing:${body.restaurantId}`, () => processCheckoutAddon(request, product, body));
+}
+
+async function processCheckoutAddon(request: Request, product: AddonProduct, parsedBody: CheckoutBody | null) {
     try {
         if (product.key === "qr_code_mesa") {
             return NextResponse.json({ error: "O iMenu QR Code Mesa é gratuito. Acesse Mesas para começar." }, { status: 410 });
         }
-        const body = (await request.json()) as CheckoutBody;
+        const body = parsedBody ?? (await request.json()) as CheckoutBody;
         const restaurantId = String(body.restaurantId || "");
         const source = SOURCES.includes(body.source as QrTableSource)
             ? (body.source as QrTableSource)
@@ -460,7 +466,7 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
                 addon.id,
                 existingSubscription.id,
                 preserveAccess,
-                Boolean(scheduledChargeDate),
+                preserveAccess,
             );
             return NextResponse.json({
                 active: false,
@@ -484,13 +490,16 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
             );
         }
 
-        if (addon.payment_provider === "asaas" && addon.asaas_subscription_id && !existingSubscription && addon.status !== "canceled") {
+        if (addon.payment_provider === "asaas" && addon.asaas_subscription_id && !existingSubscription) {
             const previous = await asaasRequest<{ externalReference?: string; status?: string; deleted?: boolean }>(
                 `/subscriptions/${encodeURIComponent(addon.asaas_subscription_id)}`
             ).catch(error => {
                 if (error instanceof AsaasApiError && error.status === 404) return null;
                 throw error;
             });
+            if (previous && !previous.deleted && previous.status === "ACTIVE" && addon.status === "canceled") {
+                return NextResponse.json({ error: "A assinatura anterior já está ativa no Asaas. Atualize a página e confira a renovação antes de trocar o cartão." }, { status: 409 });
+            }
             if (previous && !previous.deleted && previous.status === "ACTIVE" && isCouponSubscriptionReference(previous.externalReference)
                 && (!wantsPromo || previous.externalReference !== couponSubscriptionReference(addon.id, coupon))) {
                 return NextResponse.json({ error: "Já existe um pagamento de cupom em andamento. Finalize-o ou escolha Pix." }, { status: 409 });
@@ -571,7 +580,7 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
             addon.id,
             subscription.id,
             preserveAccess,
-            Boolean(scheduledChargeDate),
+            preserveAccess && subscription.status === "ACTIVE",
         );
 
         return NextResponse.json({
