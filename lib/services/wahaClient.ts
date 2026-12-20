@@ -97,6 +97,17 @@ export function isWahaHttpErrorStatus(
     return error instanceof WahaHttpError && error.status === status;
 }
 
+export function isWahaListRejected473(error: unknown): boolean {
+    if (!(error instanceof WahaHttpError) || error.status !== 500) return false;
+    try {
+        const body = JSON.parse(error.responseBody);
+        return body?.exception?.details === "server returned error 473" ||
+            body?.exception?.message === "2 UNKNOWN: server returned error 473";
+    } catch {
+        return false;
+    }
+}
+
 function getRequiredEnv(name: string): string {
     const value = process.env[name]?.trim();
     if (!value) {
@@ -193,7 +204,8 @@ function sessionConfig(
         webhooks: [
             {
                 url: `${publicUrl}/api/webhooks/waha`,
-                events: ["message", "message.any", "session.status"],
+                events: ["message", "message.any", "session.status",
+                    ...(metadata.restaurant_id ? ["poll.vote", "poll.vote.failed"] : [])],
                 hmac: {
                     key: getWahaWebhookHmacKey(),
                 },
@@ -812,8 +824,48 @@ export async function sendWahaList(
         const phoneChatId = await getPhoneChatIdForLid(sessionName, chatId);
         if (!phoneChatId || phoneChatId === chatId) throw error;
 
-        return sendWahaListRequest(sessionName, phoneChatId, rows, options);
+        try {
+            return await sendWahaListRequest(sessionName, phoneChatId, rows, options);
+        } catch (retryError) {
+            // A poll is safe only after the list was explicitly rejected on both attempts.
+            if (isWahaListRejected473(retryError) && !isWahaListRejected473(error)) throw error;
+            throw retryError;
+        }
     }
+}
+
+export async function sendWahaPoll(
+    sessionName: string,
+    chatId: string,
+    question: string,
+    options: string[]
+): Promise<{ id: string }> {
+    await assertWahaRecipientAllowed(sessionName, chatId);
+    const session = await getWahaSession(sessionName, WAHA_SEND_TIMEOUT_MS);
+    const webhooks = session?.config?.webhooks;
+    const webhookUrl = `${getIMenuPublicUrl()}/api/webhooks/waha`;
+    const normalizedWebhookUrl = (url: unknown) => typeof url === "string"
+        ? url.replace(/^https:\/\/www\.imenuapp\.com\.br\//, "https://imenuapp.com.br/") : "";
+    const subscribed = Array.isArray(webhooks) && webhooks.some(webhook =>
+        normalizedWebhookUrl(webhook?.url) === normalizedWebhookUrl(webhookUrl) && Array.isArray(webhook.events) &&
+        (webhook.events.includes("poll.vote") || webhook.events.includes("*"))
+    );
+    if (session?.status !== "WORKING" || !subscribed) {
+        throw new Error("Sessão WAHA sem recebimento de respostas de enquete.");
+    }
+
+    // Keep ordering links clickable and long custom greetings within the poll question limit.
+    const separateGreeting = question.length > 255 || /https?:\/\//i.test(question);
+    const name = separateGreeting ? "Como posso ajudar?" : question;
+    if (separateGreeting) await sendWahaText(sessionName, chatId, question);
+    const response = await wahaRequest<{ id?: unknown }>("/api/sendPoll", {
+        method: "POST",
+        body: JSON.stringify({ session: sessionName, chatId, poll: { name, options, multipleAnswers: false } }),
+    }, WAHA_SEND_TIMEOUT_MS);
+    if (typeof response?.id !== "string" || !response.id.trim()) {
+        throw new Error("WAHA não retornou o identificador da enquete.");
+    }
+    return { id: response.id.trim() };
 }
 
 export function extractWahaPhone(meId: unknown): string | null {

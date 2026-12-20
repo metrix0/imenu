@@ -18,6 +18,7 @@ import {
     isAutomaticOwnerMessage,
     markOwnerTookOverConversation,
     processIncomingWhatsAppMessage,
+    processWhatsAppMenuVoteFailed,
 } from "@/lib/services/whatsappAutomation";
 import {
     getSupportConnectionForSession,
@@ -486,7 +487,9 @@ export async function POST(request: NextRequest) {
         const sessionName = String(event.session || "");
         const eventName = String(event.event || "");
         const payload = event.payload || {};
-        const sentAt = payload.timestamp ?? payload._data?.Info?.Timestamp ?? payload._data?.info?.timestamp;
+        const isPollEvent = eventName === "poll.vote" || eventName === "poll.vote.failed";
+        const sentAt = isPollEvent ? payload.vote?.timestamp :
+            payload.timestamp ?? payload._data?.Info?.Timestamp ?? payload._data?.info?.timestamp;
 
         const claimMessage = async (eventId: string, guard?: OutboundGuard): Promise<NextResponse | null> => {
             if (!isRecentWahaMessage(sentAt)) {
@@ -669,7 +672,66 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ ok: true, ignored: "unsupported_chat" });
         }
 
-        const chatId = getCustomerChatId(payload);
+        let pollSelection: { chatId: string; messageId: string; title: string; rowId: string } | null = null;
+        if (isPollEvent) {
+            const vote = payload.vote;
+            const poll = payload.poll;
+            const voterChatId = normalizeDirectChatId(vote?.from);
+            if (poll?.fromMe !== true || vote?.fromMe === true || !voterChatId ||
+                !/@(?:lid|c\.us)$/.test(voterChatId) ||
+                normalizeDirectChatId(poll.to) !== voterChatId ||
+                typeof poll.id !== "string" || !poll.id) {
+                return NextResponse.json({ ok: true, ignored: "external_poll" });
+            }
+            if (!isRecentWahaMessage(sentAt)) {
+                return NextResponse.json({ ok: true, ignored: "stale_message" });
+            }
+            const tracked = await query<{
+                chat_id: string;
+                provider_message_id: string;
+                rows: Array<{ title: string; rowId: string }>;
+            }>(`SELECT chat_id, provider_message_id, context->'menu_poll_rows' AS rows
+                FROM whatsapp_outbound_messages
+                WHERE restaurant_id=$1 AND status='sent' AND context ? 'menu_poll_rows'
+                  AND created_at > NOW() - INTERVAL '48 hours'
+                  AND (provider_message_id=$2 OR (chat_id=$3 AND split_part($2,'_',3) <> ''
+                    AND split_part(provider_message_id,'_',3)=split_part($2,'_',3)))
+                LIMIT 1`, [connection.restaurant_id, poll.id, voterChatId]);
+            const menu = tracked.rows[0];
+            if (!menu || !Array.isArray(menu.rows)) {
+                // A fast vote can arrive before WAHA's send response has been recorded.
+                const pending = await query(`SELECT 1 FROM whatsapp_outbound_messages
+                    WHERE restaurant_id=$1 AND chat_id=$2 AND status='sending'
+                      AND context ? 'menu_poll_rows' AND created_at > NOW() - INTERVAL '1 minute'
+                    LIMIT 1`, [connection.restaurant_id, voterChatId]);
+                if (pending.rowCount > 0) {
+                    return NextResponse.json({ ok: false, processing: true }, { status: 503 });
+                }
+                return NextResponse.json({ ok: true, ignored: "unknown_poll" });
+            }
+
+            if (eventName === "poll.vote.failed") {
+                const messageId = `legacy-menu:${menu.provider_message_id}`;
+                const duplicate = await claimMessage(`poll-failed:${sessionName}:${menu.provider_message_id}`, {
+                    prefix: messageId + ":", restaurantId: connection.restaurant_id, chatId: menu.chat_id,
+                });
+                if (duplicate) return duplicate;
+                await processWhatsAppMenuVoteFailed({ restaurantId: connection.restaurant_id,
+                    sessionName, chatId: menu.chat_id, messageId });
+                await completeClaim();
+                return NextResponse.json({ ok: true });
+            }
+
+            const options = vote.selectedOptions;
+            const selected = Array.isArray(options) && options.length === 1 &&
+                menu.rows.find(row => row.title === options[0]);
+            if (!selected) return NextResponse.json({ ok: true, ignored: "invalid_poll_selection" });
+            // A single poll represents one menu action, even if a user changes their vote.
+            pollSelection = { chatId: menu.chat_id, messageId: `poll-selection:${menu.provider_message_id}`,
+                title: selected.title, rowId: selected.rowId };
+        }
+
+        const chatId = pollSelection?.chatId ?? getCustomerChatId(payload);
         if (!chatId) {
             return NextResponse.json({ ok: true, ignored: "unsupported_chat" });
         }
@@ -723,11 +785,11 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ ok: true });
         }
 
-        if (eventName === "message" && payload.fromMe !== true) {
-            const selectedRowId = extractSelectedRowId(payload);
-            const messageBody = extractIncomingBody(payload);
+        if ((eventName === "message" && payload.fromMe !== true) || pollSelection) {
+            const selectedRowId = pollSelection?.rowId ?? extractSelectedRowId(payload);
+            const messageBody = pollSelection?.title ?? extractIncomingBody(payload);
             const incomingBody = selectedRowId === "menu" ? "menu_link" : selectedRowId || messageBody;
-            const messageId = getStableMessageId(event, rawBody);
+            const messageId = pollSelection?.messageId ?? getStableMessageId(event, rawBody);
             if (isGeneratedOrderMessage(incomingBody)) {
                 await captureMessage("customer", messageId, messageBody);
                 await query(`INSERT INTO whatsapp_conversations (restaurant_id,chat_id,mode,last_inbound_at,updated_at)

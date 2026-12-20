@@ -1,6 +1,6 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import sharp from "sharp";
-import { checkWahaPhoneExists, findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage, sendWahaVideo, setWahaSessionPresence } from "./wahaClient";
+import { checkWahaPhoneExists, findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage, sendWahaVideo, setWahaSessionPresence, sendWahaList, sendWahaPoll, isWahaListRejected473, ensureWahaSession } from "./wahaClient";
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
 jest.mock("@/lib/services/wahaAlerts", () => ({
   ...jest.requireActual("@/lib/services/wahaAlerts"),
@@ -194,4 +194,70 @@ test("integrated menus can suppress the redundant footer without changing the de
   await sendWahaList("session", "5500000000123@c.us", rows);
   expect(JSON.parse(fetchMock.mock.calls[0][1].body).message).toMatchObject({ description: "Olá!", footer: "" });
   expect(JSON.parse(fetchMock.mock.calls[1][1].body).message.footer).toBe("Toque em uma opção abaixo");
+});
+
+test.each([true, false])("a list retry permits a poll only when the initial rejection was also 473 (%s)", async initialRejected => {
+  process.env.WAHA_API_URL = "http://waha.test";
+  process.env.WAHA_API_KEY = "test-only";
+  let attempts = 0;
+  global.fetch = jest.fn().mockImplementation(async (url: string) => {
+    if (url.includes("/lids/")) return new Response(JSON.stringify({ pn: "123@c.us" }), { status: 200 });
+    attempts++;
+    const body = attempts === 1 && !initialRejected ? { exception: { message: "unknown failure" } }
+      : { exception: { message: "2 UNKNOWN: server returned error 473", details: "server returned error 473" } };
+    return new Response(JSON.stringify(body), { status: 500 });
+  });
+  const error = await sendWahaList("session", "123@lid", [{ title: "Menu", rowId: "menu_link" }]).catch(error => error);
+  expect(attempts).toBe(2);
+  expect(isWahaListRejected473(error)).toBe(initialRejected);
+});
+
+test.each([true, false])("sends a single-choice poll only if the restaurant receives poll votes (%s)", async subscribed => {
+  process.env.WAHA_API_URL = "http://waha.test";
+  process.env.WAHA_API_KEY = "test-only";
+  process.env.IMENU_PUBLIC_URL = "https://imenu.test";
+  const fetchMock = jest.fn().mockResolvedValueOnce(new Response(JSON.stringify({
+    name: "session", status: "WORKING", config: { webhooks: [{ url: "https://imenu.test/api/webhooks/waha",
+      events: subscribed ? ["message", "poll.vote"] : ["message"] }] },
+  }), { status: 200 })).mockResolvedValueOnce(new Response('{"id":"poll-id"}', { status: 201 }));
+  global.fetch = fetchMock;
+  const send = sendWahaPoll("session", "123@c.us", "Como posso ajudar?", ["Cardápio", "Pagamento"]);
+  if (subscribed) {
+    await expect(send).resolves.toEqual({ id: "poll-id" });
+    expect(fetchMock.mock.calls[1][0]).toBe("http://waha.test/api/sendPoll");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ session: "session", chatId: "123@c.us",
+      poll: { name: "Como posso ajudar?", options: ["Cardápio", "Pagamento"], multipleAnswers: false } });
+  } else {
+    await expect(send).rejects.toThrow("sem recebimento de respostas de enquete");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  }
+});
+
+test("keeps the ordering link in a clickable greeting before a poll on the alternate production domain", async () => {
+  process.env.WAHA_API_URL = "http://waha.test";
+  process.env.WAHA_API_KEY = "test-only";
+  process.env.IMENU_PUBLIC_URL = "https://www.imenuapp.com.br";
+  const greeting = "Peça online: https://www.imenuapp.com.br/loja";
+  const fetchMock = jest.fn().mockResolvedValueOnce(new Response(JSON.stringify({
+    status: "WORKING", config: { webhooks: [{ url: "https://imenuapp.com.br/api/webhooks/waha", events: ["poll.vote"] }] },
+  }), { status: 200 })).mockResolvedValueOnce(new Response('{"id":"greeting-id"}', { status: 201 }))
+    .mockResolvedValueOnce(new Response('{"id":"poll-id"}', { status: 201 }));
+  global.fetch = fetchMock;
+  await expect(sendWahaPoll("session", "123@c.us", greeting, ["Cardápio", "Pagamento"])).resolves.toEqual({ id: "poll-id" });
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body).text).toBe(greeting);
+  expect(JSON.parse(fetchMock.mock.calls[2][1].body).poll).toEqual({ name: "Como posso ajudar?", options: ["Cardápio", "Pagamento"], multipleAnswers: false });
+});
+
+test("new restaurant sessions subscribe to poll vote events together with the existing events", async () => {
+  process.env.WAHA_API_URL = "http://waha.test";
+  process.env.WAHA_API_KEY = "test-only";
+  process.env.WAHA_WEBHOOK_HMAC_KEY = "test-hmac";
+  process.env.IMENU_PUBLIC_URL = "https://imenu.test";
+  const fetchMock = jest.fn().mockResolvedValueOnce(new Response("{}", { status: 404 }))
+    .mockResolvedValueOnce(new Response('{"name":"session","status":"STARTING"}', { status: 201 }));
+  global.fetch = fetchMock;
+  await ensureWahaSession("restaurant", "session");
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body).config.webhooks[0].events).toEqual([
+    "message", "message.any", "session.status", "poll.vote", "poll.vote.failed",
+  ]);
 });
