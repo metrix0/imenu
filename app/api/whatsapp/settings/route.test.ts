@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { PATCH, PUT } from "./route";
+import { GET, PATCH, PUT } from "./route";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query } from "@/lib/database/sql";
 import { DEFAULT_WHATSAPP_MESSAGE_TEMPLATES } from "@/lib/services/whatsappMessageTemplates";
@@ -10,6 +10,23 @@ jest.mock("@/lib/auth/restaurantOwner", () => ({
     requireRestaurantOwner: jest.fn().mockResolvedValue({ user: { id: "owner" } }),
     RestaurantOwnerAuthError: class extends Error {},
 }));
+
+it.each([true, false])("lists handoffs with pendingOnly=%s", async (pendingOnly) => {
+    const handoff = { chat_id: "123@c.us", handoff_requested_at: "2026-12-20T12:00:00Z", last_owner_message_at: null };
+    (query as jest.Mock).mockResolvedValue({ rows: [handoff] });
+    const response = await GET(new NextRequest(`http://localhost/api/whatsapp/settings?restaurantId=restaurant&handoffsOnly=1&pendingOnly=${pendingOnly ? "1" : "0"}`));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ conversations: [handoff] });
+    const [sql, parameters] = (query as jest.Mock).mock.calls[0];
+    expect(parameters).toEqual(["restaurant"]);
+    if (pendingOnly) {
+        expect(sql).toContain("last_owner_message_at < handoff_requested_at");
+        expect(sql).not.toContain("LIMIT 50");
+    } else {
+        expect(sql).not.toContain("last_owner_message_at < handoff_requested_at");
+        expect(sql).toContain("LIMIT 50");
+    }
+});
 
 it("restores default robot messages without deleting the row containing CRM automations", async () => {
     (query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 1 });

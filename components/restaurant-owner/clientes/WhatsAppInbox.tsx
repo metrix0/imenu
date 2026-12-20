@@ -85,7 +85,7 @@ function createInboxPreview(): { list: ListResult; thread: ThreadResult } {
         thread: { connected: true, connectionState: "connected", conversation: conversations[0], messages, hasOlder: false } };
 }
 
-function useInboxRefresh(restaurantId: string, instagramEnabled = false) {
+export function useInboxRefresh(restaurantId: string, instagramEnabled = false) {
     const [revision, setRevision] = useState(0);
     const refresh = useCallback(() => setRevision(current => current + 1), []);
 
@@ -813,7 +813,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
     );
 }
 
-function ConversationModal({ restaurantId, selection, open, onClose, allowProfile = false }: {
+export function ConversationModal({ restaurantId, selection, open, onClose, allowProfile = false }: {
     restaurantId: string; selection: ConversationSelection; open: boolean; onClose: () => void; allowProfile?: boolean;
 }) {
     const { revision, refresh } = useInboxRefresh(open ? restaurantId : "");

@@ -3,8 +3,9 @@
 import PanelNavigation, { type PanelMenuItem } from "@/components/common/PanelNavigation";
 import PanelSplash from "@/components/common/PanelSplash";
 import PanelModalProvider from "@/components/restaurant-owner/PanelModalProvider";
+import WhatsAppHandoffNotifications from "@/components/restaurant-owner/clientes/WhatsAppHandoffNotifications";
 
-import { createContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
@@ -105,9 +106,19 @@ export default function PainelLayout({
     const [isPasswordRecoveryFlow, setIsPasswordRecoveryFlow] = useState(false);
     const [showNewAnalysisDot, setShowNewAnalysisDot] = useState(false);
     const [savedMenuShortcut, setSavedMenuShortcut] = useState<{ restaurantId: string; slug: string; expiresAt: number } | null>(null);
+    const [handoffCount, setHandoffCount] = useState<{ restaurantId: string; count: number } | null>(null);
 
     const base = "/painel";
     const targetRestaurantId = restaurantId || getParamRestaurantId(params);
+    const hasPlus = plusSnapshot?.restaurantId === targetRestaurantId ? plusSnapshot?.active ?? null : null;
+    const pendingHandoffs = handoffCount?.restaurantId === targetRestaurantId ? handoffCount.count : 0;
+    const handoffBadge = pendingHandoffs > 0 ? String(pendingHandoffs) : undefined;
+    const handoffBadgeTitle = `${pendingHandoffs} aguardando atendimento humano`;
+    const updateHandoffCount = useCallback((count: number) => {
+        if (!targetRestaurantId) return;
+        setHandoffCount(current => current?.restaurantId === targetRestaurantId && current.count === count
+            ? current : { restaurantId: targetRestaurantId, count });
+    }, [targetRestaurantId]);
     const cachedHours = cachedStoreHours?.restaurantId === targetRestaurantId ? cachedStoreHours : null;
     const localHoursKnown = !!targetRestaurantId && loadedHoursRestaurantId === targetRestaurantId;
     const storeHoursKnown = !!cachedHours || localHoursKnown;
@@ -449,7 +460,7 @@ export default function PainelLayout({
             href: `${base}/repasses`,
         },
         { type: "divider" },
-        { label: "Conversas", icon: LucideMessageCircle, href: `${base}/conversas`, isNew: true },
+        { label: "Conversas", icon: LucideMessageCircle, href: `${base}/conversas`, isNew: !hasPlus || !handoffBadge, notification: hasPlus ? handoffBadge : undefined, notificationTitle: handoffBadgeTitle },
         { label: "Clientes", icon: LucideUsers, href: `${base}/clientes` },
         {
             label: "Analytics",
@@ -469,7 +480,7 @@ export default function PainelLayout({
         { label: "Motoboy e Garçom", icon: MotorRacingHelmet, href: `${base}/motoboy-garcom` },
         { type: "divider" },
         { label: "Aplicativo", icon: LucideSmartphone, href: `${base}/aplicativo` },
-        { label: "Robô WhatsApp", icon: LucideBot, href: `${base}/robo-whatsapp` },
+        { label: "Robô WhatsApp", icon: LucideBot, href: `${base}/robo-whatsapp`, notification: hasPlus === false ? handoffBadge : undefined, notificationTitle: handoffBadgeTitle },
         { label: "Impressora", icon: LucidePrinter, href: `${base}/impressora` },
         { label: "Integrações", icon: LucidePuzzle, href: `${base}/integracoes` },
         { label: "iMenu Plus", icon: LucideCrown, href: `${base}/planos`, pill: "PLUS" },
@@ -654,7 +665,13 @@ export default function PainelLayout({
                 }
             >
                 <PanelStoreOpenContext.Provider value={storeHoursKnown && targetRestaurantId ? { restaurantId: targetRestaurantId, isOpen: storeStatus === "open" } : null}>
-                    <PanelModalProvider>{children}</PanelModalProvider>
+                    <PanelModalProvider>
+                        {children}
+                        {targetRestaurantId && hasPlus !== null && (
+                            <WhatsAppHandoffNotifications key={targetRestaurantId} restaurantId={targetRestaurantId}
+                                plus={hasPlus} onPendingCount={updateHandoffCount} />
+                        )}
+                    </PanelModalProvider>
                 </PanelStoreOpenContext.Provider>
             </PanelNavigation>
         </OrderSoundProvider>

@@ -496,7 +496,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     </span>
                                     <span>{item.label}</span>
                                     {item.notification && (
-                                        <Badge mode="pill" className="ml-auto">{item.notification}</Badge>
+                                        <Badge mode="pill" className="ml-auto" title={item.notificationTitle}>{item.notification}</Badge>
                                     )}
                                     {(item.isNew || item.pill) && (
                                         <Badge mode="pill" className="ml-auto">{item.isNew ? "Novo" : item.pill}</Badge>
@@ -654,7 +654,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                         <Badge mode="pill" className="ml-auto">{item.isNew ? "Novo" : item.pill}</Badge>
                                     )}
                                     {item.notification && expanded && (
-                                        <Badge mode="pill" className="ml-auto">{item.notification}</Badge>
+                                        <Badge mode="pill" className="ml-auto" title={item.notificationTitle}>{item.notification}</Badge>
                                     )}
                                 </Link>
                                 {renderSections(item, false)}

@@ -57,15 +57,16 @@ type HandoffConversation = {
     last_owner_message_at: string | null;
 };
 
-async function listHandoffs(restaurantId: string): Promise<HandoffConversation[]> {
+async function listHandoffs(restaurantId: string, pendingOnly = false): Promise<HandoffConversation[]> {
     const result = await query<HandoffConversation>(
         `SELECT chat_id, customer_name, handoff_phone, handoff_requested_at,
                 last_owner_message_at
          FROM whatsapp_conversations
          WHERE restaurant_id = $1
            AND handoff_requested_at >= NOW() - INTERVAL '7 days'
+           ${pendingOnly ? "AND (last_owner_message_at IS NULL OR last_owner_message_at < handoff_requested_at)" : ""}
          ORDER BY handoff_requested_at DESC
-         LIMIT 50`,
+         ${pendingOnly ? "" : "LIMIT 50"}`,
         [restaurantId]
     );
     return result.rows;
@@ -83,7 +84,8 @@ export async function GET(request: NextRequest) {
 
         await requireRestaurantOwner(request, restaurantId);
         if (request.nextUrl.searchParams.get("handoffsOnly") === "1") {
-            return NextResponse.json({ conversations: await listHandoffs(restaurantId) });
+            const pendingOnly = request.nextUrl.searchParams.get("pendingOnly") === "1";
+            return NextResponse.json({ conversations: await listHandoffs(restaurantId, pendingOnly) });
         }
         const [restaurant, templates, conversations] = await Promise.all([
             getRestaurantTemplateData(restaurantId),

@@ -27,6 +27,9 @@ class PanelModalStore {
         const existing = this.slots.find(entry => entry.kind === kind);
         if (!open && existing?.owner !== owner) return;
         if (existing?.element === element && existing.open === open) return;
+        if (kind === "conversation" && open && existing?.open && existing.owner !== owner) {
+            existing.element.props.onClose?.();
+        }
         this.slots = [...this.slots.filter(entry => entry.kind !== kind), { kind, owner, element, open }];
         this.emit();
     }
