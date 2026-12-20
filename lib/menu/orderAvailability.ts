@@ -48,6 +48,27 @@ function getDayWindows(availability: WeeklyOrderHours, day: string) {
     });
 }
 
+export function getNextStoreOpening(settings: OrderScheduleSettings, now: Date): Date | null {
+    const today = Date.parse(getOrderScheduleDate(now) + "T00:00:00-03:00");
+
+    for (let offset = 0; offset <= 7; offset++) {
+        const dayStart = today + offset * 86_400_000;
+        const day = getOrderScheduleDate(new Date(dayStart));
+        const windows = getDayWindows(settings.availability_json, day);
+        const openings = windows.flatMap(({ open, close }) => {
+            // A manual closure lasts through 04:00 of the following day.
+            const start = isStoreManuallyClosed(settings.is_closed, new Date(open))
+                ? Math.max(open, dayStart + 4 * 60 * 60_000)
+                : open;
+            return start > now.getTime() && start <= close &&
+                !isStoreManuallyClosed(settings.is_closed, new Date(start)) ? [start] : [];
+        });
+        if (openings.length) return new Date(Math.min(...openings));
+    }
+
+    return null;
+}
+
 export function getSameDayOrderEarliestAt(
     settings: OrderScheduleSettings,
     now: Date,

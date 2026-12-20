@@ -1,4 +1,4 @@
-import { getOrderScheduleOptions, getSameDayOrderEarliestAt, hasOrderHours } from "./orderAvailability";
+import { getNextStoreOpening, getOrderScheduleOptions, getSameDayOrderEarliestAt, hasOrderHours } from "./orderAvailability";
 
 const today = "2026-11-15";
 const now = new Date(today + "T18:00:00-03:00");
@@ -7,6 +7,28 @@ const tomorrow = "2026-11-16";
 test("an empty calendar never exposes a bookable time", () => {
     expect(hasOrderHours({ 0: [], 1: [] })).toBe(false);
     expect(getOrderScheduleOptions({}, tomorrow, now)).toEqual([]);
+});
+
+test("reopening uses the earliest upcoming window in store time", () => {
+    const hours = {
+        0: [{ open: "21:00", close: "22:00" }, { open: "19:00", close: "20:00" }],
+        2: [{ open: "11:00", close: "14:00" }],
+    };
+    expect(getNextStoreOpening({ availability_json: hours }, now)).toEqual(new Date(today + "T19:00:00-03:00"));
+    expect(getNextStoreOpening({ availability_json: hours }, new Date(today + "T23:00:00-03:00")))
+        .toEqual(new Date("2026-11-17T11:00:00-03:00"));
+    expect(getNextStoreOpening({ availability_json: {} }, now)).toBeNull();
+});
+
+test("reopening skips a manual closure and honors the following day's 04:00 cutoff", () => {
+    const hours = {
+        0: [{ open: "19:00", close: "23:00" }],
+        1: [{ open: "02:00", close: "03:00" }, { open: "03:30", close: "05:00" }],
+    };
+    const settings = { availability_json: hours, is_closed: now.toISOString() };
+    expect(getNextStoreOpening(settings, now)).toEqual(new Date(tomorrow + "T04:00:00-03:00"));
+    expect(getNextStoreOpening(settings, new Date(tomorrow + "T03:45:00-03:00")))
+        .toEqual(new Date(tomorrow + "T04:00:00-03:00"));
 });
 
 test("after today's hours expire, the next scheduled day still has bookable times", () => {
