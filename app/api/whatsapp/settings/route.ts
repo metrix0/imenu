@@ -7,7 +7,7 @@ import {
 } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
 import { withWhatsAppPairingLock } from "@/lib/services/whatsappPairingCleanup";
-import { applyWhatsAppPhoneNotifications, PHONE_NOTIFICATIONS_DEFAULT_OFF_FROM, phoneNotificationsDisabledSql } from "@/lib/services/whatsappPhoneNotifications";
+import { applyWhatsAppPhoneNotifications, phoneNotificationsDisabledSql } from "@/lib/services/whatsappPhoneNotifications";
 import {
     buildRestaurantTemplateVariables,
     getRestaurantTemplateData,
@@ -112,7 +112,7 @@ export async function GET(request: NextRequest) {
                         COALESCE(s.automations->>'order_notifications_accepted_enabled','false')='true' accepted_enabled,
                         ${phoneNotificationsDisabledSql} AS phone_notifications_disabled
                  FROM restaurants r LEFT JOIN whatsapp_bot_settings s ON s.restaurant_id=r.id
-                 WHERE r.id=$1`, [restaurantId, PHONE_NOTIFICATIONS_DEFAULT_OFF_FROM]),
+                 WHERE r.id=$1`, [restaurantId]),
         ]);
         const previewVariables = buildRestaurantTemplateVariables(restaurant);
         const variables = Object.entries(previewVariables).map(([key, value]) => ({

@@ -4,7 +4,6 @@ import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query } from "@/lib/database/sql";
 import { DEFAULT_WHATSAPP_MESSAGE_TEMPLATES } from "@/lib/services/whatsappMessageTemplates";
 import { setWahaSessionPresence } from "@/lib/services/wahaClient";
-import { PHONE_NOTIFICATIONS_DEFAULT_OFF_FROM } from "@/lib/services/whatsappPhoneNotifications";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
@@ -61,9 +60,7 @@ it.each([true, false])("returns the resolved phone notification preference=%s ev
         const response = await GET(new NextRequest("http://localhost/api/whatsapp/settings?restaurantId=restaurant"));
         expect(response.status).toBe(200);
         expect(await response.json()).toMatchObject({ phoneNotificationsDisabled: disabled });
-        expect(query).toHaveBeenCalledWith(expect.stringContaining("r.created_at < $2::timestamptz"), [
-            "restaurant", PHONE_NOTIFICATIONS_DEFAULT_OFF_FROM,
-        ]);
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("COALESCE(s.automations->>'phone_notifications_disabled', 'true') = 'true'"), ["restaurant"]);
     } finally {
         env.restore();
     }
@@ -157,7 +154,7 @@ it.each([true, false])("saves phone notifications disabled=%s without Plus and s
     expect(query).toHaveBeenNthCalledWith(1, expect.stringMatching(/automations=.*\|\|/s), [
         "restaurant", JSON.stringify({ phone_notifications_disabled: disabled }),
     ]);
-    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("c.status='WORKING'"), ["restaurant", PHONE_NOTIFICATIONS_DEFAULT_OFF_FROM]);
+    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("c.status='WORKING'"), ["restaurant"]);
     expect(setWahaSessionPresence).toHaveBeenCalledWith("restaurant-session", disabled ? "online" : "offline");
 });
 
