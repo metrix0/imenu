@@ -1335,7 +1335,7 @@ export default function MenuClientPage({
                             aria-label="Limpar busca"
                             aria-hidden={!searchText}
                             disabled={!searchText}
-                            className={`absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-[var(--im-menu-muted,#6b7280)] transition-[opacity,scale,color] duration-200 ease-out hover:text-[var(--im-menu-link,#f14400)] focus-visible:outline-2 focus-visible:outline-[var(--im-menu-link,#f14400)] motion-reduce:transition-none ${
+                            className={`absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-[var(--im-menu-muted,#6b7280)] transition-[opacity,scale,color] duration-200 ease-out hover:text-[var(--im-menu-text-soft,#374151)] focus-visible:outline-2 focus-visible:outline-[var(--im-menu-link,#f14400)] motion-reduce:transition-none ${
                                 searchText ? "cursor-pointer opacity-100 scale-100" : "pointer-events-none opacity-0 scale-75"
                             }`}
                             onPointerDown={(event) => event.preventDefault()}
