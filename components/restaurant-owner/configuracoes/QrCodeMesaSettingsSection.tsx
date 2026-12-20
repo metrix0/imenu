@@ -545,6 +545,7 @@ export default function QrCodeMesaSettingsSection({
                             const isQrCodeMesa =
                                 itemAddon.product_key === "qr_code_mesa";
                             const itemCanRenew = canRenewPlus(itemAddon);
+                            const canceledCardRenewal = itemActive && itemAddon.renewal_kind === "card";
                             const itemCanCancel =
                                 !isQrCodeMesa && itemActive &&
                                 itemAddon.status !== "canceled" &&
@@ -563,13 +564,13 @@ export default function QrCodeMesaSettingsSection({
                                                 </span>
                                             )}
                                             <div>
-                                                <div className="flex flex-wrap items-center gap-2">
+                                                <div className={`flex flex-wrap items-center gap-2 ${presentation === "plans" && canceledCardRenewal ? "max-sm:flex-col max-sm:items-start max-sm:gap-1" : ""}`}>
                                                     <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                         {addonProductName(itemAddon.product_key)}
                                                     </h3>
                                                     {presentation === "plans" && (
-                                                        <Badge variant={isQrCodeMesa || itemActive ? "success" : "neutral"}>
-                                                            {isQrCodeMesa ? "Gratuito" : itemActive ? "Ativo" : addonStatus(itemAddon, false)}
+                                                        <Badge variant={canceledCardRenewal ? "warning" : isQrCodeMesa || itemActive ? "success" : "neutral"}>
+                                                            {canceledCardRenewal ? "Renovação cancelada" : isQrCodeMesa ? "Gratuito" : itemActive ? "Ativo" : addonStatus(itemAddon, false)}
                                                         </Badge>
                                                     )}
                                                 </div>

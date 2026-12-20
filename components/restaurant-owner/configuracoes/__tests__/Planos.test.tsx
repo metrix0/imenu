@@ -154,7 +154,8 @@ test("a paid canceled card can renew while its access remains active", () => {
     const html = renderBilling(fixtures.canceledCardPlus);
     expect(html).toContain(">Renovar<");
     expect(html).not.toContain("Descadastrar do plano");
-    expect(html).toMatch(/iMenu Plus<\/h3><span data-ui="badge" data-variant="success"[^>]*>Ativo<\/span>/);
+    expect(html).toMatch(/iMenu Plus<\/h3><span data-ui="badge" data-variant="warning"[^>]*>Renovação cancelada<\/span>/);
+    expect(html).toMatch(/class="plans-plus-status"[\s\S]*?>Ativo<\/span>/);
     expect(html).toContain("Valor da renovação");
 });
 
