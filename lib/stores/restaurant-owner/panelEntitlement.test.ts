@@ -57,6 +57,18 @@ test("a newer feature response without a date does not discard the entitlement d
   s.rememberPlus(restaurant, true, 35, deadline);
   expect(useCreationStore.getState().plusSnapshot).toMatchObject({ active: false, periodEndsAt: null });
 });
+test("renewal eligibility follows the verified period and clears after renewal", async () => {
+  const s = useCreationStore.getState();
+  s.rememberPlus(restaurant, true, 20);
+  s.rememberPlus(restaurant, true, 10, deadline, "card");
+  s.rememberPlus(restaurant, true, 30);
+  expect(useCreationStore.getState().plusSnapshot).toMatchObject({ periodEndsAt: deadline, renewalKind: "card" });
+
+  const nextDeadline = "2027-02-04T12:00:00Z";
+  (fetch as jest.Mock).mockResolvedValueOnce(response({ active: true, periodEndsAt: nextDeadline, renewalKind: null }));
+  await useSalesStore.getState().refreshPlus(restaurant, true);
+  expect(useCreationStore.getState().plusSnapshot).toMatchObject({ periodEndsAt: nextDeadline, renewalKind: null });
+});
 test("analysis conversation loads omit quotas but assistant loads retain full access", async () => {
   const assistantAccess = { plus: true, tokens_remaining: 100 };
   (fetch as jest.Mock).mockResolvedValueOnce(response({ restaurant_id: restaurant, plus: true, access: null, messages: [] }))

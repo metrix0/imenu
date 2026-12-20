@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from "re
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { PanelLeftClose, PanelLeftOpen, Menu as LucideMenu, X as LucideX, Crown as LucideCrown } from "lucide-react";
+import { ArrowRight, TriangleAlert, PanelLeftClose, PanelLeftOpen, Menu as LucideMenu, X as LucideX, Crown as LucideCrown } from "lucide-react";
 
 import { PanelIcon, type PanelIconSource } from "@/components/ui/PanelIcon";
 import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
@@ -20,6 +20,42 @@ export type PanelMenuItem =
     | { label: string; icon: PanelIconSource; href: string; sections?: PanelMenuSection[]; openInNewTab?: boolean; isNew?: boolean; pill?: string; notification?: string; notificationTitle?: string; type?: undefined };
 
 type FooterAction = { label: string; icon: PanelIconSource; onClick: () => void; disabled?: boolean; error?: string };
+type RenewalNotice = { days: number; href: string };
+
+function renewalCountdown(days: number): string {
+    if (days === 0) return "Vence hoje";
+    return `Vence em ${days} ${days === 1 ? "dia" : "dias"}`;
+}
+
+function RenewalFooter({ notice, expanded = true, mobile = false }: {
+    notice: RenewalNotice;
+    expanded?: boolean;
+    mobile?: boolean;
+}) {
+    const countdown = renewalCountdown(notice.days);
+    const label = `Renovar iMenu Plus. ${countdown}.`;
+    return (
+        <div className={`shrink-0 border-t border-gray-200 panel-border-standard p-2.5 ${mobile ? "pb-[max(10px,env(safe-area-inset-bottom))]" : ""}`}>
+            <a
+                href={notice.href}
+                aria-label={label}
+                title={!expanded ? label : undefined}
+                className={`group flex min-h-11 overflow-hidden rounded-lg border border-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_22%,transparent)] bg-[var(--im-menu-warning-bg,#fff8eb)] text-[var(--im-menu-warning-text,#7b4d00)] transition-colors hover:border-current focus-visible:outline-2 focus-visible:outline-offset-2 ${expanded ? "items-start gap-2 px-2.5 py-2.5" : "items-center justify-center"}`}
+            >
+                <PanelIcon icon={TriangleAlert} iconSize={17} className={`shrink-0 ${expanded ? "mt-px" : ""}`} aria-hidden="true" />
+                {expanded && (
+                    <span className="min-w-0 flex-1 whitespace-nowrap leading-tight">
+                        <span className="block text-[13px] font-medium panel-weight-medium group-hover:underline group-hover:underline-offset-2">Renovar iMenu Plus</span>
+                        <span className="mt-1 flex items-center justify-between text-xs panel-type-xs">
+                            {countdown}
+                            <PanelIcon icon={ArrowRight} iconSize={14} className="shrink-0" aria-hidden="true" />
+                        </span>
+                    </span>
+                )}
+            </a>
+        </div>
+    );
+}
 
 function isInsideHorizontalScroller(target: EventTarget | null, boundary: HTMLElement) {
     let element = target instanceof Element ? target : null;
@@ -42,7 +78,7 @@ function isInsideHorizontalScroller(target: EventTarget | null, boundary: HTMLEl
     return false;
 }
 
-export default function PanelNavigation({ children, base, menuItems, onNavigate, status, collapsedStatus, headerAction, footerAction, overlay, collapsePath, hasPlus, contentAs = "main" }: {
+export default function PanelNavigation({ children, base, menuItems, onNavigate, status, collapsedStatus, headerAction, footerAction, overlay, collapsePath, hasPlus, renewalNotice, contentAs = "main" }: {
     children: ReactNode;
     base: string;
     menuItems: PanelMenuItem[];
@@ -54,6 +90,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
     overlay?: ReactNode;
     collapsePath?: string;
     hasPlus?: boolean;
+    renewalNotice?: RenewalNotice;
     contentAs?: "main" | "div";
 }) {
     const pathname = usePathname();
@@ -393,10 +430,12 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                         type="button"
                         aria-expanded={mobileMenuOpen}
                         onClick={() => setMobileMenuOpen(true)}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg panel-radius-card text-gray-700 transition-colors hover:bg-gray-100"
+                        className="relative flex h-10 w-10 items-center justify-center rounded-lg panel-radius-card text-gray-700 transition-colors hover:bg-gray-100"
                         aria-label="Abrir menu"
+                        aria-description={renewalNotice ? `iMenu Plus. ${renewalCountdown(renewalNotice.days)}.` : undefined}
                     >
                         <PanelIcon icon={LucideMenu} className="text-xl panel-type-xl" />
+                        {renewalNotice && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#d97706] ring-2 ring-white" />}
                     </button>
 
                     <Link href={base} aria-label="Ir para o painel">
@@ -528,6 +567,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                         {footerAction.error && <p role="alert" className="px-4 text-xs panel-type-xs text-red-700">{footerAction.error}</p>}
                         </>}
                     </nav>
+                    {renewalNotice && <RenewalFooter notice={renewalNotice} mobile />}
                 </aside>
 
                 <aside
@@ -689,6 +729,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                         {footerAction.error && expanded && <p role="alert" className="px-4 text-xs panel-type-xs text-red-700">{footerAction.error}</p>}
                         </>}
                     </nav>
+                    {renewalNotice && <RenewalFooter notice={renewalNotice} expanded={expanded} />}
                 </aside>
 
                 <Content

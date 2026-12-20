@@ -22,6 +22,7 @@ import { ensureOwnerPushSubscription, readStoredDeviceToken } from "@/lib/push/c
 import { supabase } from "@/lib/database/supabaseClient";
 import { capturePanelDashboardViewed, capturePosthogLightweight } from "@/lib/api/instrumentation-client";
 import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
+import { getRenewalDays } from "@/lib/addons/expiry";
 import { readPanelHours, updatePanelHours, PANEL_HOURS_CHANGED, releasePanelHours, type PanelHours } from "@/lib/stores/restaurant-owner/panelHoursCache";
 import { House as LucideHouse, ExternalLink as LucideExternalLink, Package as LucidePackage, Utensils as LucideUtensils, Sparkles as LucideSparkles, MessageCircle as LucideMessageCircle, Users as LucideUsers, Armchair as LucideArmchair, Banknote as LucideBanknote, ChartNoAxesCombined as LucideChartNoAxesCombined, Store as LucideStore, Rocket as LucideRocket, Percent as LucidePercent, Megaphone as LucideMegaphone, Clock as LucideClock, Truck as LucideTruck, Gift as LucideGift, Smartphone as LucideSmartphone, Bot as LucideBot, Printer as LucidePrinter, Puzzle as LucidePuzzle, Crown as LucideCrown, Settings as LucideSettings, DoorOpen as LucideDoorOpen, DoorClosed as LucideDoorClosed, Power as LucidePower, CircleHelp as LucideCircleHelp, CirclePause as LucideCirclePause } from "lucide-react";
 
@@ -132,6 +133,8 @@ export default function PainelLayout({
     const menuShortcutExpiresAt = menuShortcut?.expiresAt ?? 0;
     const finishedAnalysisAt = analysisSnapshot?.restaurantId === targetRestaurantId ? analysisSnapshot?.finishedAt ?? null : null;
     const plusDeadline = plusSnapshot?.restaurantId === targetRestaurantId && plusSnapshot?.active ? plusSnapshot.periodEndsAt : null;
+    const renewalKind = hasPlus ? plusSnapshot?.renewalKind : null;
+    const renewalDays = renewalKind ? getRenewalDays(plusDeadline, scheduleNow) : null;
 
     useEffect(() => {
         const finished = finishedAnalysisAt ? Date.parse(finishedAnalysisAt) : NaN;
@@ -196,9 +199,18 @@ export default function PainelLayout({
             const id = (event as CustomEvent<{ restaurantId?: string }>).detail?.restaurantId;
             if (!id || id === targetRestaurantId) void refreshPlus(targetRestaurantId, true);
         };
+        const refresh = () => {
+            if (document.visibilityState === "visible") void refreshPlus(targetRestaurantId);
+        };
         void refreshPlus(targetRestaurantId);
         window.addEventListener("imenu:ia-plus-activated", activated);
-        return () => window.removeEventListener("imenu:ia-plus-activated", activated);
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", refresh);
+        return () => {
+            window.removeEventListener("imenu:ia-plus-activated", activated);
+            window.removeEventListener("focus", refresh);
+            document.removeEventListener("visibilitychange", refresh);
+        };
     }, [targetRestaurantId, isChecking, refreshPlus]);
 
     useEffect(() => {
@@ -637,6 +649,10 @@ export default function PainelLayout({
                 onNavigate={trackPanelTabOpen}
                 collapsePath="/painel/assistente-ia"
                 hasPlus={plusSnapshot?.restaurantId === targetRestaurantId && plusSnapshot?.active === true}
+                renewalNotice={renewalDays !== null ? {
+                    days: renewalDays,
+                    href: renewalKind === "pix" ? "/painel/planos?checkout=renew" : "/painel/planos",
+                } : undefined}
                 footerAction={{ label: "Ajuda", icon: LucideCircleHelp, onClick: () => supportButtonRef.current?.open() }}
                 status={storeStatusButton(true)}
                 headerAction={

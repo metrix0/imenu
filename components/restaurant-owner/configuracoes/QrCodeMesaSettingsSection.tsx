@@ -20,6 +20,7 @@ import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
 import { IA_PLUS } from "@/lib/addons/products";
 import { canDownloadPlusReceipt } from "@/lib/addons/receipt";
+import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { faPix } from "@fortawesome/free-brands-svg-icons";
 import { QrCode as LucideQrCode, Crown as LucideCrown, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink, Download as LucideDownload, LoaderCircle as LucideLoaderCircle } from "lucide-react";
 type Addon = {
@@ -348,6 +349,7 @@ export default function QrCodeMesaSettingsSection({
                 message: "Assinatura cancelada.",
                 type: "success",
             });
+            void useSalesStore.getState().refreshPlus(restaurantId, true);
             await loadBilling();
         } catch (error) {
             setToast({

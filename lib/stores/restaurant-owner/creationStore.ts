@@ -5,8 +5,9 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import type { FiscalChannels } from '@/lib/nfce/channels';
 import type { MobilePrintSettings } from '@/lib/printer/mobileReceipt';
 import type { PanelHours } from './panelHoursCache';
+import type { ManualRenewalKind } from '@/lib/addons/expiry';
 
-type PlusSnapshot = { restaurantId: string; active: boolean; checkedAt: number; periodEndsAt?: string | null; periodCheckedAt?: number };
+type PlusSnapshot = { restaurantId: string; active: boolean; checkedAt: number; periodEndsAt?: string | null; periodCheckedAt?: number; renewalKind?: ManualRenewalKind | null };
 export type FiscalSnapshot = { restaurantId: string; available: boolean; archive: boolean; configured: boolean; enabled: boolean; channels: FiscalChannels; checkedAt: number };
 
 type MobilePrintSnapshot = { restaurantId: string; settings: MobilePrintSettings; checkedAt: number };
@@ -32,7 +33,7 @@ type CreationState = {
     storeLogoSnapshot: StoreLogoSnapshot | null;
     rememberStoreLogo: (snapshot: StoreLogoSnapshot) => void;
     rememberMobilePrint: (snapshot: MobilePrintSnapshot) => void;
-    rememberPlus: (restaurantId: string, active: boolean, checkedAt: number, periodEndsAt?: string | null) => void;
+    rememberPlus: (restaurantId: string, active: boolean, checkedAt: number, periodEndsAt?: string | null, renewalKind?: ManualRenewalKind | null) => void;
     rememberFiscal: (snapshot: FiscalSnapshot) => void;
     onboardingCompletion: OnboardingCompletion | null;
     completeOnboarding: (restaurantId: string, slug: string, completedAt: string | null) => void;
@@ -58,20 +59,21 @@ export const useCreationStore = create<CreationState>()(
         (set) => ({
             ...emptyCreation,
             setRestaurantId: (id) => set(state => state.restaurantId === id ? { restaurantId: id } : { restaurantId: id, restaurantSlug: null, plusSnapshot: null, fiscalSnapshot: null, mobilePrintSnapshot: null, storeLogoSnapshot: null, storeHoursSnapshot: null }),
-            rememberPlus: (restaurantId, active, checkedAt, periodEndsAt) => set(state => {
+            rememberPlus: (restaurantId, active, checkedAt, periodEndsAt, renewalKind) => set(state => {
                 if (state.restaurantId !== restaurantId) return state;
                 const previous = state.plusSnapshot?.restaurantId === restaurantId ? state.plusSnapshot : null;
                 // Feature responses report entitlement but not its date. Do not lose a
                 // verified deadline merely because a later feature read completed first.
                 if (previous && previous.checkedAt > checkedAt) {
                     if (previous.active !== active || periodEndsAt === undefined || (previous.periodCheckedAt ?? 0) > checkedAt) return state;
-                    return { plusSnapshot: { ...previous, periodEndsAt, periodCheckedAt: checkedAt } };
+                    return { plusSnapshot: { ...previous, periodEndsAt, periodCheckedAt: checkedAt, renewalKind: renewalKind ?? null } };
                 }
                 const sameAccess = previous?.active === active;
                 return { plusSnapshot: {
                     restaurantId, active, checkedAt,
                     periodEndsAt: periodEndsAt !== undefined ? periodEndsAt : sameAccess ? previous?.periodEndsAt : null,
                     periodCheckedAt: periodEndsAt !== undefined ? checkedAt : sameAccess ? previous?.periodCheckedAt : undefined,
+                    renewalKind: periodEndsAt !== undefined ? renewalKind ?? null : sameAccess ? previous?.renewalKind : null,
                 } };
             }),
             rememberStoreHours: (restaurantId, hours) => set(state => state.restaurantId !== restaurantId ? state : {
