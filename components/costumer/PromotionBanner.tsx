@@ -39,13 +39,16 @@ export default function PromotionBanner({
             <Badge variant="success" className="relative -top-px">Aplicada</Badge>
           )}
         </div>
-        <p className="mt-1 text-base panel-type-base font-bold panel-weight-medium leading-snug text-[var(--im-menu-text,#111827)] sm:text-lg">
-          {description.benefits.charAt(0).toUpperCase() +
-            description.benefits.slice(1)}
-        </p>
-        <p className="mt-1 whitespace-pre-line text-sm panel-type-sm leading-relaxed text-[var(--im-menu-muted,#4b5563)]">
-          Válida {description.conditions}.
-        </p>
+        <div className="mt-1">
+          <p className="text-base panel-type-base font-bold panel-weight-medium leading-snug text-[var(--im-menu-text,#111827)] sm:text-lg md:inline">
+            {description.benefits.charAt(0).toUpperCase() +
+              description.benefits.slice(1)}
+          </p>
+          <p className="mt-1 whitespace-pre-line text-sm panel-type-sm leading-relaxed text-[var(--im-menu-muted,#4b5563)] md:mt-0 md:inline">
+            <span className="hidden md:inline" aria-hidden="true">&nbsp;·&nbsp;</span>
+            Válida {description.conditions}.
+          </p>
+        </div>
       </div>
     </div>
   );
