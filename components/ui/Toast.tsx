@@ -120,7 +120,7 @@ function ToastCard({ message, type = "info", action, dismiss, visible, onDismiss
         try { action?.onClick(); }
         finally { onDismiss(); }
     };
-    const actionStyle = "shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-1.5 text-xs panel-type-xs font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-2.5";
+    const actionStyle = "shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-1.5 text-xs panel-type-xs font-medium text-white transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-2.5";
     const messageStyle = "min-w-0 flex-auto line-clamp-2 break-words font-normal";
     return (
         <div data-ui="toast" data-type={type} role="status" aria-live="polite" aria-hidden={!visible}
