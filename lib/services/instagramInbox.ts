@@ -4,7 +4,7 @@ import {
     decryptInstagramToken, encryptInstagramToken, getInstagramParticipant, instagramChatId,
     InstagramInboxError, isInstagramId, sendInstagramDirect, setInstagramSubscription,
 } from "@/lib/api/instagram";
-import type { WhatsAppInboxContact, WhatsAppInboxMessage } from "./whatsappInbox";
+import type { WhatsAppInboxConnectionState, WhatsAppInboxContact, WhatsAppInboxMessage } from "./whatsappInbox";
 
 type Chat = { restaurantId: string; chatId: string };
 type Connection = { restaurant_id: string; account_id: string; username: string; encrypted_token: string; expires_at: string | null };
@@ -40,7 +40,9 @@ export async function getInstagramInboxConnection(restaurantId: string, chatId?:
          WHERE restaurant_id = $1 AND ($2::text IS NULL OR account_id = split_part($2, ':', 2))`,
         [restaurantId, chatId ?? null],
     );
-    return connection;
+    if (!connection) return undefined;
+    const connectionState: WhatsAppInboxConnectionState = connection.connected ? "connected" : "disconnected";
+    return { ...connection, connectionState };
 }
 
 export async function connectInstagramInbox(restaurantId: string, account: { id: string; username: string; businessId: string }, token: string, expiresIn?: number) {
@@ -69,13 +71,15 @@ export async function connectInstagramInbox(restaurantId: string, account: { id:
 export async function disconnectInstagramInbox(restaurantId: string) {
     await withTransaction(async client => {
         await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["instagram:" + restaurantId]);
-        const { rows: [connection] } = await client.query<Connection>(
+        const { rows: [connection] } = await client.query<{ account_id: string; encrypted_token: string | null }>(
             "SELECT * FROM instagram_connections WHERE restaurant_id = $1", [restaurantId]);
-        if (!connection?.encrypted_token) return;
-        try {
-            await setInstagramSubscription(connection.account_id, decryptInstagramToken(connection.encrypted_token), false);
-        } catch (error) {
-            if (!(error instanceof InstagramInboxError && error.status === 401)) throw error;
+        if (!connection) return;
+        if (connection.encrypted_token) {
+            try {
+                await setInstagramSubscription(connection.account_id, decryptInstagramToken(connection.encrypted_token), false);
+            } catch (error) {
+                if (!(error instanceof InstagramInboxError && error.status === 401)) throw error;
+            }
         }
         await client.query("DELETE FROM instagram_connections WHERE restaurant_id = $1", [restaurantId]);
     });
@@ -256,7 +260,7 @@ export async function sendInstagramInboxMessage({ restaurantId, chatId }: Chat, 
     } catch (error) {
         await query("UPDATE instagram_messages SET send_status = 'unconfirmed' WHERE id = $1", [pending.id]);
         if (error instanceof InstagramInboxError && error.status === 401) {
-            await query("DELETE FROM instagram_connections WHERE restaurant_id = $1 AND encrypted_token = $2", [restaurantId, connection.encrypted_token]);
+            await query("UPDATE instagram_connections SET encrypted_token = NULL WHERE restaurant_id = $1 AND encrypted_token = $2", [restaurantId, connection.encrypted_token]);
         }
         throw error;
     }

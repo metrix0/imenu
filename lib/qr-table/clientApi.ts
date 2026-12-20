@@ -37,6 +37,7 @@ export type QrTableCheckoutResult = {
     paymentMethod: "pix" | "credit_card";
     paymentStatus: string | null;
     transactionId?: string;
+    scheduledChargeDate?: string;
     qrCodeText?: string | null;
     qrCodeBase64?: string | null;
     qrCodeUrl?: string | null;
@@ -46,7 +47,7 @@ export async function startQrTableCheckout(
     restaurantId: string,
     source: QrTableSource,
     payment: PaymentCheckoutInput,
-    options: { renew?: boolean; productKey?: "qr_code_mesa" | "ia_plus"; coupon?: string } = {}
+    options: { renew?: boolean; productKey?: "qr_code_mesa" | "ia_plus"; coupon?: string; expectedChargeDate?: string | null } = {}
 ): Promise<QrTableCheckoutResult> {
     const response = await qrTableAuthenticatedFetch(options.productKey === "ia_plus" ? "/api/ia-plus/checkout" : "/api/qr-table/checkout", {
         method: "POST",
@@ -56,6 +57,7 @@ export async function startQrTableCheckout(
             paymentMethod: payment.method,
             card: payment.method === "credit_card" ? payment.card : undefined,
             renew: options.renew === true,
+            expectedChargeDate: options.expectedChargeDate,
             coupon: options.coupon,
         }),
     });

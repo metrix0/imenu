@@ -1,4 +1,5 @@
 import type { AddonProduct } from "@/lib/addons/products";
+import { getCardRenewalChargeDate, manualRenewalKindSql, saoPauloDateKey, type ManualRenewalKind } from "@/lib/addons/expiry";
 import { rememberAffiliateReferral } from "@/lib/analytics/affiliateAttribution";
 import { getCouponDiscount, getCouponPriceCents, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE } from "@/lib/addons/promoQr";
 import { verifySupportCoupon } from "@/lib/addons/supportCoupon";
@@ -12,7 +13,7 @@ import {
     RestaurantOwnerAuthError,
     requireRestaurantOwner,
 } from "@/lib/auth/restaurantOwner";
-import { query } from "@/lib/database/sql";
+import { query, withAdvisoryLock } from "@/lib/database/sql";
 import {
     getCreditCardPaymentDataError,
     type CreditCardPaymentData,
@@ -44,6 +45,7 @@ type CheckoutBody = {
     paymentMethod?: "pix" | "credit_card";
     card?: CreditCardPaymentData;
     renew?: boolean;
+    expectedChargeDate?: string | null;
     coupon?: string;
 };
 
@@ -58,6 +60,7 @@ type AsaasCustomer = {
 type AsaasSubscription = {
     id?: string;
     status?: string;
+    nextDueDate?: string;
 };
 
 type AsaasListResponse<T> = {
@@ -103,8 +106,8 @@ async function prepareAddon(
     restaurantId: string,
     source: QrTableSource,
     product: AddonProduct
-): Promise<QrTableAddon> {
-    const result = await query<QrTableAddon>(
+): Promise<QrTableAddon & { renewal_kind: ManualRenewalKind | null }> {
+    const result = await query<QrTableAddon & { renewal_kind: ManualRenewalKind | null }>(
         `
             INSERT INTO public.restaurant_addons (
                 restaurant_id,
@@ -124,7 +127,8 @@ async function prepareAddon(
                     ELSE restaurant_addons.acquisition_source
                 END,
                 updated_at = NOW()
-            RETURNING *, public.imenu_plus_effective_end(restaurant_addons) AS effective_period_ends_at
+            RETURNING *, public.imenu_plus_effective_end(restaurant_addons) AS effective_period_ends_at,
+                ${manualRenewalKindSql} AS renewal_kind
         `,
         [restaurantId, product.priceCents, source, product.key]
     );
@@ -243,7 +247,7 @@ async function getOrCreateAsaasCustomer(
 
 async function findExistingAsaasSubscription(
     addonId: string
-): Promise<string | null> {
+): Promise<AsaasSubscription | null> {
     const response = await asaasRequest<
         AsaasListResponse<AsaasSubscription>
     >(
@@ -252,19 +256,20 @@ async function findExistingAsaasSubscription(
         )}&status=ACTIVE&limit=100`
     );
 
-    return response.data?.find((subscription) => subscription.id)?.id || null;
+    return response.data?.find((subscription) => subscription.id) || null;
 }
 
 async function setAsaasSubscriptionPending(
     addonId: string,
     subscriptionId: string,
-    preserveAccess = false
+    preserveAccess = false,
+    recurringStarted = false,
 ): Promise<void> {
     await query(
         `
             UPDATE public.restaurant_addons
             SET
-                status = CASE WHEN $3 THEN status ELSE 'pending' END,
+                status = CASE WHEN $4 THEN 'active' WHEN $3 THEN status ELSE 'pending' END,
                 payment_provider = 'asaas',
                 asaas_subscription_id = $2,
                 asaas_checkout_id = NULL,
@@ -273,20 +278,26 @@ async function setAsaasSubscriptionPending(
                 payzu_payment_id = NULL,
                 payzu_recurrence_id = NULL,
                 payzu_payment_status = NULL,
-                canceled_at = CASE WHEN $3 THEN canceled_at ELSE NULL END,
+                canceled_at = CASE WHEN $4 THEN NULL WHEN $3 THEN canceled_at ELSE NULL END,
                 updated_at = NOW()
             WHERE id = $1
         `,
-        [addonId, subscriptionId, preserveAccess]
+        [addonId, subscriptionId, preserveAccess, recurringStarted]
     );
 }
 
 export async function checkoutAddon(request: Request, product: AddonProduct) {
+    const body = await request.clone().json().catch(() => null) as CheckoutBody | null;
+    if (!body?.restaurantId) return processCheckoutAddon(request, product, body);
+    return withAdvisoryLock(`addon-billing:${body.restaurantId}`, () => processCheckoutAddon(request, product, body));
+}
+
+async function processCheckoutAddon(request: Request, product: AddonProduct, parsedBody: CheckoutBody | null) {
     try {
         if (product.key === "qr_code_mesa") {
             return NextResponse.json({ error: "O iMenu QR Code Mesa é gratuito. Acesse Mesas para começar." }, { status: 410 });
         }
-        const body = (await request.json()) as CheckoutBody;
+        const body = parsedBody ?? (await request.json()) as CheckoutBody;
         const restaurantId = String(body.restaurantId || "");
         const source = SOURCES.includes(body.source as QrTableSource)
             ? (body.source as QrTableSource)
@@ -363,18 +374,24 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
         if (product.key === "ia_plus" && !renew) await rememberAffiliateReferral(request, owner.user.id);
         const addon = await prepareAddon(restaurantId, source, product);
         const hasAccess = hasQrTableAccess(addon);
-        const prepaidAccess =
+        const renewableAccess =
             hasAccess &&
-            isQrTablePrepaid(addon);
+            (isQrTablePrepaid(addon) || addon.renewal_kind === "card");
 
-        if (hasAccess && (!renew || !prepaidAccess)) {
+        if (hasAccess && (!renew || !renewableAccess)) {
             return NextResponse.json(
                 { error: `O ${product.name} já está ativo.` },
                 { status: 409 }
             );
         }
 
-        const preserveAccess = renew && prepaidAccess;
+        const preserveAccess = renew && renewableAccess;
+        const scheduledChargeDate = paymentMethod === "credit_card" && preserveAccess
+            ? getCardRenewalChargeDate(addon.effective_period_ends_at ?? addon.current_period_ends_at, addon.renewal_kind === "card" ? "card" : "pix")
+            : null;
+        if (renew && paymentMethod === "credit_card" && body.expectedChargeDate !== undefined && body.expectedChargeDate !== scheduledChargeDate) {
+            return NextResponse.json({ error: "A data da renovação mudou. Atualize a página e tente novamente." }, { status: 409 });
+        }
         const origin = process.env.NEXT_PUBLIC_BASE_URL || new URL(request.url).origin;
 
         if (paymentMethod === "pix") {
@@ -433,18 +450,31 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
         if (existingSubscription && wantsPromo) {
             return NextResponse.json({ error: "Já existe uma assinatura de cartão. Finalize ou cancele antes de usar o cupom." }, { status: 409 });
         }
-        if (existingSubscription) {
+        if (existingSubscription?.id) {
+            if (scheduledChargeDate) {
+                const payments = await asaasRequest<AsaasListResponse<{ dueDate?: string; status?: string }>>(
+                    `/payments?subscription=${encodeURIComponent(existingSubscription.id)}&limit=100`
+                );
+                const dates = payments.data?.map(payment => payment.dueDate).filter((date): date is string => Boolean(date)) || [];
+                const alreadyPaid = payments.data?.some(payment => ["CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(String(payment.status).toUpperCase()));
+                if (alreadyPaid || dates.some(date => date < scheduledChargeDate) ||
+                    (existingSubscription.nextDueDate !== scheduledChargeDate && !dates.includes(scheduledChargeDate))) {
+                    return NextResponse.json({ error: "Já existe uma assinatura com outra data de cobrança. Consulte seus pagamentos antes de renovar." }, { status: 409 });
+                }
+            }
             await setAsaasSubscriptionPending(
                 addon.id,
-                existingSubscription,
-                preserveAccess
+                existingSubscription.id,
+                preserveAccess,
+                preserveAccess,
             );
             return NextResponse.json({
                 active: false,
                 recurring: true,
                 paymentMethod,
-                paymentStatus: "PENDING",
-                transactionId: existingSubscription,
+                paymentStatus: scheduledChargeDate ? "SCHEDULED" : "PENDING",
+                transactionId: existingSubscription.id,
+                ...(scheduledChargeDate ? { scheduledChargeDate } : {}),
             });
         }
 
@@ -460,13 +490,16 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
             );
         }
 
-        if (addon.payment_provider === "asaas" && addon.asaas_subscription_id && !existingSubscription && addon.status !== "canceled") {
+        if (addon.payment_provider === "asaas" && addon.asaas_subscription_id && !existingSubscription) {
             const previous = await asaasRequest<{ externalReference?: string; status?: string; deleted?: boolean }>(
                 `/subscriptions/${encodeURIComponent(addon.asaas_subscription_id)}`
             ).catch(error => {
                 if (error instanceof AsaasApiError && error.status === 404) return null;
                 throw error;
             });
+            if (previous && !previous.deleted && previous.status === "ACTIVE" && addon.status === "canceled") {
+                return NextResponse.json({ error: "A assinatura anterior já está ativa no Asaas. Atualize a página e confira a renovação antes de trocar o cartão." }, { status: 409 });
+            }
             if (previous && !previous.deleted && previous.status === "ACTIVE" && isCouponSubscriptionReference(previous.externalReference)
                 && (!wantsPromo || previous.externalReference !== couponSubscriptionReference(addon.id, coupon))) {
                 return NextResponse.json({ error: "Já existe um pagamento de cupom em andamento. Finalize-o ou escolha Pix." }, { status: 409 });
@@ -501,7 +534,7 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
                     customer: customerId,
                     billingType: "CREDIT_CARD",
                     value: product.priceCents / 100,
-                    nextDueDate: formatAsaasDate(new Date()),
+                    nextDueDate: scheduledChargeDate ?? (renew ? saoPauloDateKey(new Date()) : formatAsaasDate(new Date())),
                     cycle: "MONTHLY",
                     description: product.name,
                     externalReference: addon.id,
@@ -539,18 +572,24 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
             throw new Error("O Asaas não retornou a assinatura.");
         }
 
+        if (scheduledChargeDate && subscription.status !== "ACTIVE") {
+            throw new Error("Não foi possível confirmar o agendamento da renovação no Asaas.");
+        }
+
         await setAsaasSubscriptionPending(
             addon.id,
             subscription.id,
-            preserveAccess
+            preserveAccess,
+            preserveAccess && subscription.status === "ACTIVE",
         );
 
         return NextResponse.json({
             active: false,
             recurring: true,
             paymentMethod,
-            paymentStatus: subscription.status || "PENDING",
+            paymentStatus: scheduledChargeDate ? "SCHEDULED" : subscription.status || "PENDING",
             transactionId: subscription.id,
+            ...(scheduledChargeDate ? { scheduledChargeDate } : {}),
         });
     } catch (error) {
         console.error("[QR_TABLE_CHECKOUT] Falha ao processar pagamento:", error);

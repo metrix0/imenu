@@ -1,13 +1,11 @@
 import type { PoolClient } from "pg";
 import { query } from "@/lib/database/sql";
 import { hasQrTableAccess } from "@/lib/qr-table/types";
-import { manualRenewalEligibilitySql, type ManualRenewalKind } from "@/lib/addons/expiry";
+import { manualRenewalKindSql, type ManualRenewalKind } from "@/lib/addons/expiry";
 
 export async function readIMenuPlusAccess(restaurantId: string, client?: Pick<PoolClient, "query">) {
     const sql = `SELECT status,current_period_ends_at,public.imenu_plus_effective_end(restaurant_addons) AS effective_period_ends_at,
-        CASE WHEN ${manualRenewalEligibilitySql}
-             THEN CASE WHEN payment_provider = 'asaas' THEN 'card' ELSE 'pix' END
-        END AS renewal_kind
+        ${manualRenewalKindSql} AS renewal_kind
         FROM public.restaurant_addons WHERE restaurant_id=$1 AND product_key='ia_plus'`;
     const result = client ? await client.query(sql, [restaurantId]) : await query(sql, [restaurantId]);
     const row = result.rows[0] || null;

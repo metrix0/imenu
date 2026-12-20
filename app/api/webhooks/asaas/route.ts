@@ -134,7 +134,11 @@ async function savePayment(
             ON CONFLICT (asaas_payment_id)
             DO UPDATE SET
                 amount_cents = EXCLUDED.amount_cents,
-                status = EXCLUDED.status,
+                status = CASE
+                    WHEN EXCLUDED.status = 'CANCELED' AND restaurant_addon_payments.paid_at IS NOT NULL THEN restaurant_addon_payments.status
+                    WHEN restaurant_addon_payments.status = 'CANCELED' AND EXCLUDED.status IN ('PENDING', 'OVERDUE') AND $9 <> 'PAYMENT_RESTORED' THEN restaurant_addon_payments.status
+                    ELSE EXCLUDED.status
+                END,
                 billing_type = EXCLUDED.billing_type,
                 due_date = EXCLUDED.due_date,
                 paid_at = COALESCE(
@@ -151,11 +155,12 @@ async function savePayment(
             addonId,
             payment.id,
             amountCents,
-            payment.status || event.replace(/^PAYMENT_/, ""),
+            event === "PAYMENT_DELETED" ? "CANCELED" : payment.status || event.replace(/^PAYMENT_/, ""),
             payment.billingType || null,
             payment.dueDate || null,
             paidAt,
             payment.invoiceUrl || null,
+            event,
         ]
     );
 }
@@ -169,7 +174,7 @@ async function activateAddon(
         `
             UPDATE public.restaurant_addons
             SET
-                status = 'active',
+                status = CASE WHEN status = 'canceled' AND asaas_subscription_id = NULLIF($1, '') THEN status ELSE 'active' END,
                 payment_provider = 'asaas',
                 asaas_subscription_id = COALESCE(
                     NULLIF($1, ''),
@@ -180,7 +185,7 @@ async function activateAddon(
                     COALESCE($2::date::timestamptz, NOW()) + INTERVAL '1 month'
                 ),
                 activated_at = COALESCE(activated_at, NOW()),
-                canceled_at = NULL,
+                canceled_at = CASE WHEN status = 'canceled' AND asaas_subscription_id = NULLIF($1, '') THEN canceled_at ELSE NULL END,
                 updated_at = NOW()
             WHERE id = $3
         `,
@@ -278,6 +283,10 @@ async function processEvent(payload: AsaasWebhook): Promise<void> {
 
     await savePayment(addon.id, payment, event);
 
+    // Historical payments from a replaced card subscription belong in history,
+    // but cannot change the current recurrence or its access state.
+    if (payment.subscription && addon.asaas_subscription_id && payment.subscription !== addon.asaas_subscription_id) return;
+
     if (event === "PAYMENT_CONFIRMED" || event === "PAYMENT_RECEIVED") {
         if (addon.product_key === "ia_plus" && Math.round(Number(payment.value) * 100) !== expectedAsaasPlusCents(addon, payment)) {
             throw new Error("Cobrança Asaas divergente do iMenu Plus.");
@@ -303,8 +312,9 @@ async function processEvent(payload: AsaasWebhook): Promise<void> {
                 SET status = 'past_due', updated_at = NOW()
                 WHERE id = $1
                   AND status <> 'canceled'
+                  AND NOT EXISTS (SELECT 1 FROM public.restaurant_addon_payments WHERE asaas_payment_id = $2 AND status = 'CANCELED')
             `,
-            [addon.id]
+            [addon.id, payment.id || null]
         );
         return;
     }

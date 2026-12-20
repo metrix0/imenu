@@ -59,6 +59,9 @@ const fixtures = {
     prepaidPlus: { addons: [
         { addon: makeAddon("ia_plus", { status: "canceled", payment_provider: "mercadopago", current_period_ends_at: "2026-12-07T12:00:00.000Z" }), active: true, payments: [payment] },
     ] },
+    canceledCardPlus: { addons: [
+        { addon: makeAddon("ia_plus", { status: "canceled", payment_provider: "asaas", renewal_kind: "card" }), active: true, payments: [{ ...payment, billing_type: "CREDIT_CARD", amount_cents: 4999 }] },
+    ] },
     expiredPlus: { addons: [
         { addon: makeAddon("ia_plus", { status: "canceled", payment_provider: "mercadopago", current_period_ends_at: "2026-10-07T12:00:00.000Z" }), active: false, payments: [payment] },
     ] },
@@ -145,6 +148,15 @@ test("prepaid Pix valid for the paid period displays an active Plus badge", () =
     expect(html).toContain("07/12/2026");
     expect(html).toContain(">Renovar<");
     expect(html).not.toMatch(/data-ui="badge"[^>]*>Cancelado<\/span>/);
+});
+
+test("a paid canceled card can renew while its access remains active", () => {
+    const html = renderBilling(fixtures.canceledCardPlus);
+    expect(html).toContain(">Renovar<");
+    expect(html).not.toContain("Descadastrar do plano");
+    expect(html).toMatch(/iMenu Plus<\/h3><span data-ui="badge" data-variant="warning"[^>]*>Renovação cancelada<\/span>/);
+    expect(html).toMatch(/class="plans-plus-status"[\s\S]*?>Ativo<\/span>/);
+    expect(html).toContain("Valor da renovação");
 });
 
 test("prepaid Plus separates renewal price from a cancelled, unpaid Pix charge", () => {

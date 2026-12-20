@@ -23,6 +23,7 @@ type PaymentFormProps = {
     error?: string | null;
     pixDescription?: string;
     cardDescription?: string;
+    methodNotice?: string;
     pixOnly?: boolean;
     billingPrefilled?: boolean;
 };
@@ -72,6 +73,7 @@ export default function PaymentForm({
     error,
     pixDescription = "Pagamento via Pix",
     cardDescription = "Pagamento com cartão de crédito",
+    methodNotice,
     pixOnly = false,
     billingPrefilled = false,
 }: PaymentFormProps) {
@@ -116,6 +118,12 @@ export default function PaymentForm({
                     }] : []),
                 ]}
             />
+
+            {methodNotice && (
+                <p className="mt-4 text-xs panel-type-xs leading-relaxed text-gray-500 panel-text-secondary">
+                    {methodNotice}
+                </p>
+            )}
 
             <div
                 aria-hidden={method !== "credit_card"}

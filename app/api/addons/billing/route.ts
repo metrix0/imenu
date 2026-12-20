@@ -5,6 +5,8 @@ import {
     requireRestaurantOwner,
 } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
+import { manualRenewalKindSql, type ManualRenewalKind } from "@/lib/addons/expiry";
+import { getAsaasSubscription, isReusableAsaasCard } from "@/lib/qr-table/asaasSubscription";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,12 +19,14 @@ type AddonRow = {
     price_cents: number;
     billing_cycle: string;
     payment_provider: string | null;
+    asaas_subscription_id: string | null;
     payzu_payment_method: string | null;
     payzu_recurrence_id: string | null;
     payzu_payment_status: string | null;
     current_period_ends_at: string | null;
     effective_period_ends_at: string | null;
     has_plus_access: boolean;
+    renewal_kind: ManualRenewalKind | null;
 };
 
 type PaymentRow = {
@@ -74,12 +78,14 @@ export async function GET(request: Request) {
                     price_cents,
                     billing_cycle,
                     payment_provider,
+                    asaas_subscription_id,
                     payzu_payment_method,
                     payzu_recurrence_id,
                     payzu_payment_status,
                     current_period_ends_at,
                     public.imenu_plus_effective_end(restaurant_addons) AS effective_period_ends_at,
-                    public.imenu_plus_has_access(restaurant_addons) AS has_plus_access
+                    public.imenu_plus_has_access(restaurant_addons) AS has_plus_access,
+                    ${manualRenewalKindSql} AS renewal_kind
                 FROM public.restaurant_addons
                 WHERE restaurant_id = $1
                 ORDER BY created_at ASC
@@ -116,13 +122,26 @@ export async function GET(request: Request) {
             paymentsByAddon.set(payment.addon_id, payments);
         }
 
+        const addons = await Promise.all(addonsResult.rows.map(async (addon) => {
+            const { asaas_subscription_id, ...publicAddon } = addon;
+            let card_reactivation_available = false;
+            if (addon.product_key === "ia_plus" && addon.payment_provider === "asaas" && addon.status === "canceled" && addon.renewal_kind === "card" && asaas_subscription_id) {
+                try {
+                    card_reactivation_available = isReusableAsaasCard(await getAsaasSubscription(asaas_subscription_id), addon);
+                } catch (error) {
+                    console.warn("[ADDON_BILLING] Não foi possível consultar a assinatura no Asaas:", error);
+                }
+            }
+            return {
+                addon: { ...publicAddon, current_period_ends_at: addon.effective_period_ends_at ?? addon.current_period_ends_at, card_reactivation_available },
+                active: hasAddonAccess(addon),
+                payments: paymentsByAddon.get(addon.id) || [],
+            };
+        }));
+
         return NextResponse.json(
             {
-                addons: addonsResult.rows.map((addon) => ({
-                    addon: { ...addon, current_period_ends_at: addon.effective_period_ends_at ?? addon.current_period_ends_at },
-                    active: hasAddonAccess(addon),
-                    payments: paymentsByAddon.get(addon.id) || [],
-                })),
+                addons,
             },
             { headers: { "Cache-Control": "no-store" } }
         );

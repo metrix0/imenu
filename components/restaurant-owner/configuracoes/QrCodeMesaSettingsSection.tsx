@@ -20,6 +20,7 @@ import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
 import { IA_PLUS } from "@/lib/addons/products";
 import { canDownloadPlusReceipt } from "@/lib/addons/receipt";
+import { formatRenewalChargeDate, getCardRenewalChargeDate, saoPauloDateKey, type ManualRenewalKind } from "@/lib/addons/expiry";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { faPix } from "@fortawesome/free-brands-svg-icons";
 import { QrCode as LucideQrCode, Crown as LucideCrown, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink, Download as LucideDownload, LoaderCircle as LucideLoaderCircle } from "lucide-react";
@@ -35,6 +36,8 @@ type Addon = {
     payzu_recurrence_id: string | null;
     payzu_payment_status: string | null;
     current_period_ends_at: string | null;
+    renewal_kind?: ManualRenewalKind | null;
+    card_reactivation_available?: boolean;
 };
 
 type Payment = {
@@ -120,6 +123,10 @@ function isPrepaid(addon: Addon | null): boolean {
             addon.payzu_payment_method?.toUpperCase() === "PIX" &&
             !addon.payzu_recurrence_id
     );
+}
+
+function canRenewPlus(addon: Addon | null): boolean {
+    return addon?.product_key === "ia_plus" && (isPrepaid(addon) || addon.renewal_kind === "card");
 }
 
 function addonProductName(productKey: string): string {
@@ -221,6 +228,8 @@ export default function QrCodeMesaSettingsSection({
     const [iaPlusOpen, setIaPlusOpen] = useState(false);
     const [renewalProduct, setRenewalProduct] = useState<"ia_plus">("ia_plus");
     const [renewalOpen, setRenewalOpen] = useState(false);
+    const [reactivationOpen, setReactivationOpen] = useState(false);
+    const [reactivating, setReactivating] = useState(false);
     const [cancelAddonId, setCancelAddonId] = useState<string | null>(null);
     const [canceling, setCanceling] = useState(false);
     const [toast, setToast] = useState<{
@@ -315,8 +324,12 @@ export default function QrCodeMesaSettingsSection({
 
     const openRenewal = useCallback(() => {
         setRenewalProduct("ia_plus");
-        setRenewalOpen(true);
-    }, []);
+        if (billing?.addons.some(item => item.addon.product_key === "ia_plus" && item.addon.card_reactivation_available)) {
+            setReactivationOpen(true);
+        } else {
+            setRenewalOpen(true);
+        }
+    }, [billing]);
 
     const closeSales = () => {
         setSalesOpen(false);
@@ -378,6 +391,35 @@ export default function QrCodeMesaSettingsSection({
     const checkingCoupon = supportCoupon && couponVerification?.key !== verificationKey;
     const verifiedSupport = supportCoupon && couponVerification?.key === verificationKey && couponVerification.valid;
     const plusHistory = billing?.addons.find(item => item.addon.product_key === "ia_plus");
+    const reactivationDate = getCardRenewalChargeDate(plusHistory?.addon.current_period_ends_at, "card") ?? saoPauloDateKey(new Date());
+    const reactivateSubscription = async () => {
+        if (!plusHistory || reactivating) return;
+        setReactivating(true);
+        try {
+            const response = await qrTableAuthenticatedFetch("/api/addons/subscription", {
+                method: "PATCH",
+                body: JSON.stringify({ restaurantId, addonId: plusHistory.addon.id, expectedChargeDate: reactivationDate }),
+            });
+            const payload = await response.json() as { error?: string; cardUnavailable?: boolean; nextDueDate?: string; active?: boolean };
+            if (!response.ok || !payload.nextDueDate) {
+                if (payload.cardUnavailable) {
+                    setReactivationOpen(false);
+                    setRenewalOpen(true);
+                }
+                throw new Error(payload.error || "Não foi possível reativar a assinatura.");
+            }
+            setReactivationOpen(false);
+            setToast({ message: payload.nextDueDate > saoPauloDateKey(new Date())
+                ? `Assinatura reativada. Próxima cobrança em ${formatRenewalChargeDate(payload.nextDueDate)}.`
+                : "Assinatura reativada. Aguardando confirmação da cobrança.", type: "success" });
+            void useSalesStore.getState().refreshPlus(restaurantId, true);
+            await loadBilling();
+        } catch (error) {
+            setToast({ message: error instanceof Error ? error.message : "Não foi possível reativar a assinatura.", type: "error" });
+        } finally {
+            setReactivating(false);
+        }
+    };
 
     useEffect(() => {
         if (presentation !== "plans" || loading || !billing) return;
@@ -385,7 +427,7 @@ export default function QrCodeMesaSettingsSection({
         if (url.searchParams.get("checkout") !== "renew") return;
         url.searchParams.delete("checkout");
         window.history.replaceState(window.history.state, "", url);
-        if (isPrepaid(plusHistory?.addon || null)) openRenewal();
+        if (canRenewPlus(plusHistory?.addon || null)) openRenewal();
     }, [presentation, loading, billing, plusHistory, openRenewal]);
     const eligiblePromo = ((promoQr && isPromoQrDate()) || verifiedSupport) && !loading && billing !== null &&
         !plusHistory?.active && !plusHistory?.payments.some(p => p.amount_cents === getCouponPriceCents(normalizedCoupon) && (supportIssuedAt === undefined || Date.parse(p.paid_at || p.created_at) >= supportIssuedAt) && ["APPROVED", "COMPLETED", "CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(p.status.toUpperCase()));
@@ -465,7 +507,14 @@ export default function QrCodeMesaSettingsSection({
                 restaurantId={restaurantId}
                 source="settings"
                 renewal
-                currentPeriodEndsAt={plusHistory?.active && isPrepaid(plusHistory.addon) ? plusHistory.addon.current_period_ends_at : null}
+                renewalPaymentMethod={plusHistory?.addon.renewal_kind === "card" ? "credit_card" : "pix"}
+                currentPeriodEndsAt={plusHistory?.active && canRenewPlus(plusHistory.addon) ? plusHistory.addon.current_period_ends_at : null}
+                onScheduled={async (chargeDate) => {
+                    setRenewalOpen(false);
+                    setToast({ message: `Renovação agendada para ${formatRenewalChargeDate(chargeDate)}.`, type: "success" });
+                    void useSalesStore.getState().refreshPlus(restaurantId, true);
+                    await loadBilling();
+                }}
                 onPaid={async () => {
                     setRenewalOpen(false);
                     setToast({
@@ -477,6 +526,20 @@ export default function QrCodeMesaSettingsSection({
             />
 
             <IaPlusSalesModal active={iaPlusActive} open={iaPlusOpen} onClose={() => setIaPlusOpen(false)} restaurantId={restaurantId} coupon={appliedCoupon} onPaid={async () => { setIaPlusOpen(false); await loadBilling(); }} />
+
+            <ConfirmModal
+                open={reactivationOpen}
+                onClose={() => { if (!reactivating) setReactivationOpen(false); }}
+                onConfirm={() => void reactivateSubscription()}
+                onCancel={() => { setReactivationOpen(false); setRenewalOpen(true); }}
+                title="Reativar assinatura?"
+                icon={LucideCreditCard}
+                description={`O cartão cadastrado será usado para a cobrança mensal de ${formatMoney(plusHistory?.addon.price_cents ?? IA_PLUS.priceCents)}. Sua próxima cobrança será em ${formatRenewalChargeDate(reactivationDate)}.`}
+                cancelLabel="Alterar pagamento"
+                confirmLabel="Reativar assinatura"
+                isLoading={reactivating}
+                variant="primary"
+            />
 
             <ConfirmModal
                 open={Boolean(cancelAddonId)}
@@ -538,8 +601,8 @@ export default function QrCodeMesaSettingsSection({
                             const itemActive = item.active;
                             const isQrCodeMesa =
                                 itemAddon.product_key === "qr_code_mesa";
-                            const itemCanRenew =
-                                !isQrCodeMesa && itemAddon.product_key === "ia_plus" && isPrepaid(itemAddon);
+                            const itemCanRenew = canRenewPlus(itemAddon);
+                            const canceledCardRenewal = itemActive && itemAddon.renewal_kind === "card";
                             const itemCanCancel =
                                 !isQrCodeMesa && itemActive &&
                                 itemAddon.status !== "canceled" &&
@@ -558,13 +621,13 @@ export default function QrCodeMesaSettingsSection({
                                                 </span>
                                             )}
                                             <div>
-                                                <div className="flex flex-wrap items-center gap-2">
+                                                <div className={`flex flex-wrap items-center gap-2 ${presentation === "plans" && canceledCardRenewal ? "max-sm:flex-col max-sm:items-start max-sm:gap-1" : ""}`}>
                                                     <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary">
                                                         {addonProductName(itemAddon.product_key)}
                                                     </h3>
                                                     {presentation === "plans" && (
-                                                        <Badge variant={isQrCodeMesa || itemActive ? "success" : "neutral"}>
-                                                            {isQrCodeMesa ? "Gratuito" : itemActive ? "Ativo" : addonStatus(itemAddon, false)}
+                                                        <Badge variant={canceledCardRenewal ? "warning" : isQrCodeMesa || itemActive ? "success" : "neutral"}>
+                                                            {canceledCardRenewal ? "Renovação cancelada" : isQrCodeMesa ? "Gratuito" : itemActive ? "Ativo" : addonStatus(itemAddon, false)}
                                                         </Badge>
                                                     )}
                                                 </div>

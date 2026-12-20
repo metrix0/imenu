@@ -1,13 +1,15 @@
 import { checkoutAddon } from "./checkout";
 import { IA_PLUS } from "./products";
+import { getCardRenewalChargeDate } from "./expiry";
 import { createSupportCoupon } from "./supportCoupon";
 import { query } from "@/lib/database/sql";
 import { asaasRequest } from "@/lib/qr-table/asaas";
 import { createMercadoPagoPixCharge } from "@/lib/payments/mercadoPagoPix";
+import { setMercadoPagoQrTablePending } from "@/lib/qr-table/mercadoPagoBilling";
 
 jest.mock("@/lib/auth/restaurantOwner", () => ({ requireRestaurantOwner: jest.fn(async () => ({ user: { id: "user", email: "test@example.com" }, restaurant: { name: "QA" } })), RestaurantOwnerAuthError: class extends Error {} }));
 jest.mock("@/lib/analytics/affiliateAttribution", () => ({ rememberAffiliateReferral: jest.fn() }));
-jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
+jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withAdvisoryLock: (_key: string, callback: () => Promise<unknown>) => callback() }));
 jest.mock("@/lib/qr-table/asaas", () => ({ ...jest.requireActual("@/lib/qr-table/asaas"), asaasRequest: jest.fn() }));
 jest.mock("@/lib/payments/mercadoPagoPix", () => ({ ...jest.requireActual("@/lib/payments/mercadoPagoPix"), createMercadoPagoPixCharge: jest.fn() }));
 jest.mock("@/lib/qr-table/mercadoPagoBilling", () => ({ activateMercadoPagoQrTablePrepaid: jest.fn(), saveMercadoPagoQrTablePayment: jest.fn(), setMercadoPagoQrTablePending: jest.fn() }));
@@ -52,4 +54,80 @@ test.each([false, true])("Pix coupon=%s preserves the exact amount and provider 
     expect(createMercadoPagoPixCharge).toHaveBeenCalledWith(expect.objectContaining({ amount: discounted ? 25 : 49.99 }));
     expect(asaasRequest).not.toHaveBeenCalled();
     expect(await response.json()).toMatchObject({ paymentMethod: "pix", recurring: false, qrCodeText: "test-pix" });
+});
+
+const canceledCard = {
+    ...addon,
+    status: "canceled",
+    payment_provider: "asaas",
+    asaas_subscription_id: "old-subscription",
+    current_period_ends_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    renewal_kind: "card",
+};
+
+test("early Pix renewal of a paid canceled card preserves the remaining access", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [canceledCard] });
+    (asaasRequest as jest.Mock).mockResolvedValueOnce(undefined);
+    (createMercadoPagoPixCharge as jest.Mock).mockImplementation(async (input: { amount: number; externalReference: string }) => ({ id: "new-pix", paymentMethodId: "pix", amount: input.amount, externalReference: input.externalReference, status: "pending", qrCodeText: "test-pix" }));
+
+    const response = await checkoutAddon(makeRequest({ paymentMethod: "pix", renew: true }), IA_PLUS);
+    expect(response.status).toBe(200);
+    expect(setMercadoPagoQrTablePending).toHaveBeenCalledWith(expect.objectContaining({ addonId: canceledCard.id, paymentId: "new-pix", preserveAccess: true }));
+});
+
+test.each([
+    canceledCard,
+    { ...canceledCard, status: "active", payment_provider: "mercadopago", asaas_subscription_id: null, renewal_kind: "pix" },
+])("early card renewal schedules the existing period's expiry (%o)", async (existingAddon) => {
+    const expectedChargeDate = getCardRenewalChargeDate(existingAddon.current_period_ends_at, existingAddon.renewal_kind as "card" | "pix");
+    expect(expectedChargeDate).not.toBeNull();
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [existingAddon] });
+    const provider = asaasRequest as jest.Mock;
+    provider.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [{ id: "cus-1" }] });
+    if (existingAddon.asaas_subscription_id) provider.mockResolvedValueOnce({ id: existingAddon.asaas_subscription_id, status: "INACTIVE" });
+    provider.mockResolvedValueOnce({ id: "new-subscription", status: "ACTIVE" });
+
+    const response = await checkoutAddon(makeRequest({ paymentMethod: "credit_card", renew: true, card, expectedChargeDate }), IA_PLUS);
+    expect(response.status).toBe(200);
+    const creation = provider.mock.calls.find(([path]) => path === "/subscriptions");
+    expect(JSON.parse(creation![1].body)).toMatchObject({ nextDueDate: expectedChargeDate, cycle: "MONTHLY" });
+    expect(await response.json()).toMatchObject({ active: false, recurring: true, transactionId: "new-subscription", paymentStatus: "SCHEDULED", scheduledChargeDate: expectedChargeDate });
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("status = CASE WHEN $4 THEN 'active' WHEN $3 THEN status ELSE 'pending' END"), [existingAddon.id, "new-subscription", true, true]);
+});
+
+test("replacing a card cannot create a second subscription if an earlier reactivation already succeeded remotely", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [canceledCard] });
+    (asaasRequest as jest.Mock).mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [{ id: "cus-1" }] }).mockResolvedValueOnce({ id: canceledCard.asaas_subscription_id, status: "ACTIVE" });
+    const response = await checkoutAddon(makeRequest({ paymentMethod: "credit_card", renew: true, card }), IA_PLUS);
+    expect(response.status).toBe(409);
+    expect((asaasRequest as jest.Mock).mock.calls.some(([path]) => path === "/subscriptions")).toBe(false);
+});
+
+test("a retry recovers a matching future card subscription without creating another one", async () => {
+    const expectedChargeDate = getCardRenewalChargeDate(canceledCard.current_period_ends_at, "card");
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [canceledCard] });
+    (asaasRequest as jest.Mock).mockResolvedValueOnce({ data: [{ id: "scheduled-subscription", nextDueDate: expectedChargeDate }] }).mockResolvedValueOnce({ data: [{ dueDate: expectedChargeDate, status: "PENDING" }] });
+    const response = await checkoutAddon(makeRequest({ paymentMethod: "credit_card", renew: true, card, expectedChargeDate }), IA_PLUS);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ paymentStatus: "SCHEDULED", scheduledChargeDate: expectedChargeDate, transactionId: "scheduled-subscription" });
+    expect(asaasRequest).toHaveBeenCalledTimes(2);
+});
+
+test("a stale charge date stops before calling Asaas", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [canceledCard] });
+    const response = await checkoutAddon(makeRequest({ paymentMethod: "credit_card", renew: true, card, expectedChargeDate: "2000-01-01" }), IA_PLUS);
+    expect(response.status).toBe(409);
+    expect(asaasRequest).not.toHaveBeenCalled();
+});
+
+test.each([
+    { status: "active", renewal_kind: null, renew: true },
+    { status: "canceled", renewal_kind: null, renew: true },
+    { status: "canceled", renewal_kind: "card", renew: false },
+])("active access remains protected without an eligible manual renewal: %o", async ({ renew, ...state }) => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ ...canceledCard, ...state }] });
+    const response = await checkoutAddon(makeRequest({ paymentMethod: "pix", renew }), IA_PLUS);
+    expect(response.status).toBe(409);
+    expect(asaasRequest).not.toHaveBeenCalled();
+    expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
 });

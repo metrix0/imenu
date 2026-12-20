@@ -59,7 +59,7 @@ it("ignores stale Asaas events for a Mercado Pago-owned QR Mesa addon", async ()
     const sql = (query as jest.Mock).mock.calls
         .map((call) => String(call[0]))
         .join("\n");
-    expect(sql).not.toContain("status = 'active'");
+    expect(sql).not.toContain("UPDATE public.restaurant_addons");
     expect(sql).not.toContain("INSERT INTO public.restaurant_addon_payments");
 });
 
@@ -68,6 +68,14 @@ it.each([49.99, 5])("iMenu Plus card confirmation validates payment amount %s", 
     (query as jest.Mock).mockImplementation(async sql => ({ rows: sql.includes("INSERT INTO public.billing_webhook_events") ? [{ event_id: "plus-event" }] : sql.includes("SELECT *") ? [{ id: addonId, product_key: "ia_plus", price_cents: 4999, payment_provider: "asaas" }] : [] }));
     const response = await POST(new Request("https://example.com/api/webhooks/asaas", { method: "POST", headers: { "asaas-access-token": "test-token" }, body: JSON.stringify({ id: "plus-event", event: "PAYMENT_CONFIRMED", payment: { id: "plus-payment", externalReference: addonId, value, status: "CONFIRMED" } }) }));
     expect(response.status).toBe(value === 49.99 ? 200 : 500);
-    expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("status = 'active'"))).toBe(value === 49.99);
+    expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("UPDATE public.restaurant_addons") && sql.includes("ELSE 'active'"))).toBe(value === 49.99);
     spy.mockRestore();
+});
+
+it("records a deleted unpaid invoice as canceled, without altering paid access", async () => {
+    (query as jest.Mock).mockImplementation(async sql => ({ rows: sql.includes("INSERT INTO public.billing_webhook_events") ? [{ event_id: "deleted-event" }] : sql.includes("SELECT *") ? [{ id: addonId, product_key: "ia_plus", price_cents: 4999, payment_provider: "asaas", status: "canceled" }] : [] }));
+    const response = await POST(new Request("https://example.com/api/webhooks/asaas", { method: "POST", headers: { "asaas-access-token": "test-token" }, body: JSON.stringify({ id: "deleted-event", event: "PAYMENT_DELETED", payment: { id: "deleted-payment", externalReference: addonId, value: 49.99, status: "PENDING" } }) }));
+    expect(response.status).toBe(200);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.restaurant_addon_payments"), expect.arrayContaining(["deleted-payment", "CANCELED", "PAYMENT_DELETED"]));
+    expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("UPDATE public.restaurant_addons"))).toBe(false);
 });

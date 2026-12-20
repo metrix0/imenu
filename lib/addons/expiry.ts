@@ -1,6 +1,6 @@
 export type ManualRenewalKind = "pix" | "card";
 
-// Use the same verified payment eligibility for the expiry modal and sidebar.
+// Use the same verified payment eligibility for renewal, billing and reminders.
 // Both queries refer to public.restaurant_addons without an alias.
 export const manualRenewalEligibilitySql = `(
     (
@@ -22,19 +22,51 @@ export const manualRenewalEligibilitySql = `(
             SELECT 1
             FROM public.restaurant_addon_payments payment
             WHERE payment.addon_id = restaurant_addons.id
-              AND UPPER(COALESCE(payment.billing_type, '')) = 'CREDIT_CARD'
+              -- A card renewal scheduled during a paid Pix period may be canceled
+              -- before the card's first charge. That paid period remains renewable.
+              AND UPPER(COALESCE(payment.billing_type, '')) IN ('CREDIT_CARD', 'PIX')
               AND (
                   payment.paid_at IS NOT NULL
                   OR UPPER(COALESCE(payment.status, '')) IN
-                      ('CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH')
+                      ('CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH', 'APPROVED', 'COMPLETED')
               )
         )
     )
 )`;
 
+export const manualRenewalKindSql = `CASE WHEN ${manualRenewalEligibilitySql}
+    THEN CASE WHEN payment_provider = 'asaas' THEN 'card' ELSE 'pix' END
+END`;
+
 const saoPauloDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
 });
+
+export function saoPauloDateKey(date: Date): string {
+    return saoPauloDate.format(date);
+}
+
+export function getCardRenewalChargeDate(
+    periodEndsAt: string | null | undefined,
+    previousMethod: ManualRenewalKind,
+    now = new Date(),
+): string | null {
+    if (!periodEndsAt) return null;
+    const end = new Date(periodEndsAt);
+    if (!Number.isFinite(end.getTime()) || end <= now) return null;
+
+    // Asaas card periods can encode the provider's date-only due date at UTC midnight.
+    const chargeDate = previousMethod === "card" && end.toISOString().endsWith("T00:00:00.000Z")
+        ? end.toISOString().slice(0, 10)
+        : saoPauloDateKey(end);
+    return chargeDate > saoPauloDateKey(now) ? chargeDate : null;
+}
+
+export function formatRenewalChargeDate(date: string): string {
+    return new Intl.DateTimeFormat("pt-BR", {
+        timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric",
+    }).format(new Date(date));
+}
 
 export function getRenewalDays(periodEndsAt: string | null | undefined, now: Date): number | null {
     if (!periodEndsAt) return null;

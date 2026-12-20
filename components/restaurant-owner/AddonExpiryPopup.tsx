@@ -159,7 +159,7 @@ export default function AddonExpiryPopup() {
     const { benefits, bonuses } = getIMenuPlusExpiryFeatures();
     const renew = () => {
         close();
-        window.location.assign(prepaidPix ? "/painel/planos?checkout=renew" : "/painel/planos");
+        window.location.assign(prepaidPix || canceledCard ? "/painel/planos?checkout=renew" : "/painel/planos");
     };
 
     const hasPlus = notices.some((notice) => notice.productKey === "ia_plus");

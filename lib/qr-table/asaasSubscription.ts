@@ -1,7 +1,7 @@
 import type { QrTableAddon } from "@/lib/qr-table/types";
-import { asaasRequest } from "@/lib/qr-table/asaas";
+import { AsaasApiError, asaasRequest } from "@/lib/qr-table/asaas";
 
-type AsaasSubscription = {
+export type AsaasSubscription = {
     id?: string;
     dateCreated?: string;
     value?: number;
@@ -16,6 +16,93 @@ type AsaasSubscription = {
 type SubscriptionListResponse = {
     data?: AsaasSubscription[];
 };
+
+type AsaasSubscriptionPayment = {
+    id?: string;
+    status?: string;
+    dueDate?: string;
+    deleted?: boolean;
+};
+
+const unpaidStatuses = new Set(["PENDING", "OVERDUE"]);
+const processingStatuses = new Set(["AUTHORIZED", "AWAITING_RISK_ANALYSIS"]);
+
+export async function getAsaasSubscription(subscriptionId: string): Promise<AsaasSubscription | null> {
+    try {
+        const subscription = await asaasRequest<AsaasSubscription>(`/subscriptions/${encodeURIComponent(subscriptionId)}`);
+        if (subscription.id !== subscriptionId) throw new Error("O Asaas retornou uma assinatura divergente.");
+        return subscription.deleted ? null : subscription;
+    } catch (error) {
+        if (error instanceof AsaasApiError && error.status === 404) return null;
+        throw error;
+    }
+}
+
+export function isReusableAsaasCard(
+    subscription: AsaasSubscription | null,
+    addon: Pick<QrTableAddon, "asaas_subscription_id" | "price_cents">,
+): subscription is AsaasSubscription {
+    return Boolean(subscription && subscription.id === addon.asaas_subscription_id &&
+        !subscription.deleted && subscription.billingType === "CREDIT_CARD" &&
+        subscription.cycle === "MONTHLY" && Math.round(Number(subscription.value) * 100) === addon.price_cents &&
+        (subscription.status === "INACTIVE" || subscription.status === "ACTIVE"));
+}
+
+export async function getAsaasSubscriptionPayments(subscriptionId: string): Promise<AsaasSubscriptionPayment[]> {
+    const payments: AsaasSubscriptionPayment[] = [];
+    for (let offset = 0; ; offset += 100) {
+        const page = await asaasRequest<{ data?: AsaasSubscriptionPayment[]; hasMore?: boolean }>(
+            `/payments?subscription=${encodeURIComponent(subscriptionId)}&limit=100&offset=${offset}`,
+        );
+        if (!Array.isArray(page.data) || (page.hasMore && page.data.length !== 100)) {
+            throw new Error("Não foi possível verificar todas as cobranças da assinatura.");
+        }
+        payments.push(...page.data.filter(payment => !payment.deleted));
+        if (!page.hasMore) return payments;
+    }
+}
+
+export function hasUnsettledAsaasPayments(payments: AsaasSubscriptionPayment[]): boolean {
+    return payments.some(payment => unpaidStatuses.has(payment.status || "") || processingStatuses.has(payment.status || ""));
+}
+
+// Suspending a recurrence does not cancel invoices Asaas has already generated.
+export async function removeUnpaidAsaasSubscriptionPayments(subscriptionId: string): Promise<string[]> {
+    const payments = await getAsaasSubscriptionPayments(subscriptionId);
+    const removed: string[] = [];
+    for (const payment of payments) {
+        if (!unpaidStatuses.has(payment.status || "")) continue;
+        if (!payment.id) throw new Error("O Asaas retornou uma cobrança sem identificação.");
+        const path = `/payments/${encodeURIComponent(payment.id)}`;
+        try {
+            const current = await asaasRequest<AsaasSubscriptionPayment>(path);
+            if (!current.deleted && unpaidStatuses.has(current.status || "")) {
+                await asaasRequest(path, { method: "DELETE" });
+                removed.push(payment.id);
+            }
+        } catch (error) {
+            if (!(error instanceof AsaasApiError && error.status === 404)) throw error;
+            removed.push(payment.id);
+        }
+    }
+    const remaining = await getAsaasSubscriptionPayments(subscriptionId);
+    if (hasUnsettledAsaasPayments(remaining)) {
+        throw new AsaasApiError("Há cobranças pendentes ou em processamento no Asaas. Tente novamente em instantes.", 409);
+    }
+    return removed.filter(id => !remaining.some(payment => payment.id === id));
+}
+
+export async function suspendAsaasSubscription(subscriptionId: string): Promise<string[]> {
+    const subscription = await getAsaasSubscription(subscriptionId);
+    if (!subscription) throw new AsaasApiError("Não foi possível confirmar a assinatura no Asaas.", 409);
+    if (subscription.status !== "INACTIVE") {
+        const suspended = await asaasRequest<AsaasSubscription>(`/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+            method: "PUT", body: JSON.stringify({ status: "INACTIVE" }),
+        });
+        if (suspended.status !== "INACTIVE") throw new Error("O Asaas não confirmou a suspensão da assinatura.");
+    }
+    return removeUnpaidAsaasSubscriptionPayments(subscriptionId);
+}
 
 type ResolveOptions = {
     customerId?: string | null;

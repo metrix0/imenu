@@ -30,6 +30,7 @@ import { sendAddonPurchaseWhatsApp } from "@/lib/services/addonPurchaseWhatsApp"
 
 type AsaasPayment = {
     id?: string;
+    deleted?: boolean;
     subscription?: string;
     externalReference?: string;
     value?: number;
@@ -118,7 +119,7 @@ async function activateAsaasAddon(
         `
             UPDATE public.restaurant_addons
             SET
-                status = 'active',
+                status = CASE WHEN status = 'canceled' AND asaas_subscription_id = NULLIF($1, '') THEN status ELSE 'active' END,
                 payment_provider = 'asaas',
                 asaas_subscription_id = COALESCE(
                     NULLIF($1, ''),
@@ -129,7 +130,7 @@ async function activateAsaasAddon(
                     COALESCE($2::date::timestamptz, NOW()) + INTERVAL '1 month'
                 ),
                 activated_at = COALESCE(activated_at, NOW()),
-                canceled_at = NULL,
+                canceled_at = CASE WHEN status = 'canceled' AND asaas_subscription_id = NULLIF($1, '') THEN canceled_at ELSE NULL END,
                 payzu_payment_method = NULL,
                 payzu_payment_id = NULL,
                 payzu_recurrence_id = NULL,
@@ -249,7 +250,7 @@ async function reconcileAsaasPayments(
     const paymentList = await asaasRequest<PaymentListResponse>(
         `/payments?${parameter}=${encodeURIComponent(value)}&limit=100`
     );
-    const payments = paymentList.data || [];
+    const payments = (paymentList.data || []).filter(payment => !payment.deleted);
     if (addon.product_key === "ia_plus" && payments.some(payment => CONFIRMED_PAYMENT_STATUSES.has(String(payment.status || "").toUpperCase()) && Math.round(Number(payment.value) * 100) !== expectedAsaasPlusCents(addon, payment))) {
         throw new Error("Cobrança Asaas divergente do adicional.");
     }
@@ -360,6 +361,10 @@ export async function reconcileAddon(request: Request, product: AddonProduct) {
 
         if (addon.payment_provider === "mercadopago") {
             return NextResponse.json(await reconcileMercadoPagoPix(addon, product), { headers: { "Cache-Control": "no-store" } });
+        }
+
+        if (addon.payment_provider === "asaas" && addon.status === "canceled") {
+            return NextResponse.json({ active: hasQrTableAccess(addon), activatedNow: false, status: addon.status, paymentStatus: null }, { headers: { "Cache-Control": "no-store" } });
         }
 
         if (renew) {
