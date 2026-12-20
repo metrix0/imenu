@@ -4,7 +4,7 @@
 import { trackMetaFunnel } from "@/lib/analytics/metaBrowser";
 import { metaCommerceData, type TrackMetaFunnelEvent } from "@/lib/analytics/metaEvents";
 
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { getMenuBrandTokens } from "@/lib/menu/brandColor";
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
@@ -26,7 +26,6 @@ import { MenuCardMedia, MenuVideoPreviews } from "./menuVideoPreviews";
 import CartBar from "@/components/costumer/CartBar"
 import CartModal from "./CartModal"
 import Tabs from "@/components/ui/Tabs";
-import SearchModal from "./SearchModal";
 import { MenuDisplayPrice } from "./StartingPriceLabels";
 import HistoryModal from "@/components/costumer/HistoryModal";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
@@ -278,14 +277,10 @@ export default function MenuClientPage({
     }, [restaurant.manual_open_until]);
     const [searchText, setSearchText] = useState("");
     const desktopSearchInput = useRef<HTMLInputElement>(null);
-    const [searchOpen, setSearchOpen] = useState(false);
+    const mobileSearchInput = useRef<HTMLInputElement>(null);
+    const mobileSearchStart = useRef<HTMLDivElement>(null);
     const [showMobileSearch, setShowMobileSearch] = useState(false);
     const [activeTab, setActiveTab] = useState(categories[0]?.name ?? "");
-    useEffect(() => {
-        if (!categories.some(category => category.name === activeTab)) {
-            setActiveTab(categories[0]?.name ?? "");
-        }
-    }, [categories, activeTab]);
     const [manualScrollLock, setManualScrollLock] = useState(false);
     const query = searchText.trim();
     const [couponUsed, setCouponUsed] = useState("");
@@ -534,14 +529,14 @@ export default function MenuClientPage({
 
 
     useEffect(() => {
-        if (example) return;
+        if (example || !showMobileSearch) return;
         const btn = document.querySelector(
             `button[data-tab="${CSS.escape(activeTab)}"]`
         );
         if (btn) {
-            btn.scrollIntoView({ behavior: "smooth", inline: "center" });
+            btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
         }
-    }, [activeTab, example]);
+    }, [activeTab, example, showMobileSearch]);
 
     useEffect(() => {
         if (openedProductId) {
@@ -590,7 +585,7 @@ export default function MenuClientPage({
                 const btn = document.querySelector(
                     `button[data-tab="${CSS.escape(tab)}"]`
                 );
-                if (btn) btn.scrollIntoView({ behavior: "smooth", inline: "center" });
+                if (btn) btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
             }, 0);
         }
 
@@ -612,9 +607,21 @@ export default function MenuClientPage({
         category, items: itemsByCategory[category.id] ?? [],
     }))), [categories, itemsByCategory]);
     const matchingGroups = useMemo(() => searchMenu(query), [searchMenu, query]);
+    useEffect(() => {
+        if (!matchingGroups.some(({ category }) => category.name === activeTab)) {
+            setActiveTab(matchingGroups[0]?.category.name ?? "");
+        }
+    }, [matchingGroups, activeTab]);
     const filteredItemsByCat = useMemo(() => Object.fromEntries(
         matchingGroups.map(({ category, items }) => [category.id, items]),
     ), [matchingGroups]);
+
+    const scrollToMobileSearch = useCallback(() => {
+        mobileSearchStart.current?.scrollIntoView({ behavior: "instant", block: "start" });
+    }, []);
+    useLayoutEffect(() => {
+        if (document.activeElement === mobileSearchInput.current) scrollToMobileSearch();
+    }, [searchText, scrollToMobileSearch]);
     const taxText = () => {
         if (!deliveryTax) return null;
 
@@ -795,6 +802,7 @@ export default function MenuClientPage({
                 return current === next ? current : next;
             });
         };
+        onScroll();
         window.addEventListener("scroll", onScroll, { passive: true });
         return () => window.removeEventListener("scroll", onScroll);
     }, []);
@@ -871,7 +879,7 @@ export default function MenuClientPage({
             }
         );
 
-        categories.forEach((cat) => {
+        matchingGroups.forEach(({ category: cat }) => {
             const el = document.getElementById(`cat-${cat.id}`);
             if (el) {
                 el.setAttribute("data-cat", cat.id.toString());
@@ -880,7 +888,7 @@ export default function MenuClientPage({
         });
 
         return () => observer.disconnect();
-    }, [categories, manualScrollLock]);
+    }, [categories, matchingGroups, manualScrollLock]);
 
     const canScheduleToday = (() => {
         if (!nextOpening || closedForToday || manuallyOpen) return false;
@@ -996,7 +1004,6 @@ export default function MenuClientPage({
         backLayers.push({ close: closeOpenedItem });
         if (flavorSearch) backLayers.push({ close: () => setFlavorSearch(false) });
     }
-    if (searchOpen) backLayers.push({ close: () => setSearchOpen(false) });
     if (!readOnly && canOrderFromMenu && cartOpen) {
         backLayers.push({ close: () => {
             setCartOpen(false);
@@ -1163,49 +1170,54 @@ export default function MenuClientPage({
                     </button>
                 )}
 
-                <div
-                    onClick={() => setSearchOpen(true)}
-                    className="h-10 w-10 rounded-full bg-black/50 text-white flex justify-center items-center"
+                <button
+                    type="button"
+                    aria-label="Buscar no cardápio"
+                    onClick={() => {
+                        mobileSearchInput.current?.focus({ preventScroll: true });
+                        scrollToMobileSearch();
+                    }}
+                    className="cursor-pointer h-10 w-10 rounded-full bg-black/50 text-white flex justify-center items-center"
                 >
                     <FontAwesomeIcon icon={icons.faMagnifyingGlass} />
-                </div>
+                </button>
             </div>
 
 
-            <div
-                className={`
-        md:hidden fixed w-full top-0 bg-[var(--im-menu-surface,#fff)] z-[40] border-b border-[var(--im-menu-border,#f3f4f6)]
-        transition-all duration-300 ease-out
-        ${showMobileSearch
-                    ? "opacity-100 translate-y-0"
-                    : "opacity-0 -translate-y-2 pointer-events-none"}
-    `}
-            >
+            <div ref={mobileSearchStart} className="mt-6 md:hidden" />
+            <div className="md:hidden sticky top-0 z-[40] w-full bg-[var(--im-menu-surface,#fff)] border-b border-[var(--im-menu-border,#f3f4f6)]">
                 <div className="px-4 py-2 shadow-sm flex items-center gap-3">
-                    <button
-                        onClick={() => setSearchOpen(true)}
-                        className="flex-1 focus:outline-none"
-                        onFocus={(e) => e.preventDefault()}
-                    >
+                    <div className="min-w-0 flex-1">
                         <Input
+                            ref={mobileSearchInput}
                             icon={<FontAwesomeIcon icon={icons.faMagnifyingGlass} />}
                             placeholder="Buscar no cardápio..."
-                            readOnly
-                            className="focus:outline-none focus:border-[var(--im-menu-border,#d1d5db)]"
-                            onFocus={(e) => e.preventDefault()}
+                            aria-label="Buscar no cardápio"
+                            value={searchText}
+                            inputMode="search"
+                            enterKeyHint="search"
+                            onFocus={scrollToMobileSearch}
+                            onChange={(event) => setSearchText(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+                            }}
+                            onClear={() => {
+                                setSearchText("");
+                                mobileSearchInput.current?.focus({ preventScroll: true });
+                            }}
                         />
-                    </button>
+                    </div>
                 </div>
 
-                <div className="hidden-x-scroll mt-1 px-2 overflow-x-auto">
+                {matchingGroups.length > 0 && <div className="hidden-x-scroll mt-1 px-2 overflow-x-auto">
                     <Tabs
-                        tabs={categories.map((c) => c.name)}
+                        tabs={matchingGroups.map(({ category }) => category.name)}
                         active={activeTab}
                         onChange={handleTabChange}
                         className="border-none"
                         childClassName="whitespace-nowrap"
                     />
-                </div>
+                </div>}
             </div>
 
 
@@ -1215,7 +1227,7 @@ export default function MenuClientPage({
                 </div>
             )}
 
-            <div ref={menuCards} className="mt-8 px-4 md:mx-44 space-y-12 pb-20 2xl:mx-80 2xl:mt-12 relative">
+            <div ref={menuCards} className={`mt-8 px-4 md:mx-44 space-y-12 pb-20 2xl:mx-80 2xl:mt-12 relative ${query ? "min-h-[calc(100svh-7rem)] md:min-h-0" : ""}`}>
                 <div className="absolute top-0 right-4 hidden md:flex justify-end gap-[8px]!">
                     {!readOnly && !isTableOrder && loyaltyOffer && (
                         <Button
@@ -1269,7 +1281,7 @@ export default function MenuClientPage({
                 <MenuVideoPreviews
                     menu={menuCards}
                     visibleItems={filteredItemsByCat}
-                    enabled={!openedItem && !cartOpen && !searchOpen && !historyOpen && !restaurantInfoOpen && !restaurantCartWarningVisible}
+                    enabled={!openedItem && !cartOpen && !historyOpen && !restaurantInfoOpen && !restaurantCartWarningVisible}
                 />
             </div>
 
@@ -1292,15 +1304,6 @@ export default function MenuClientPage({
                     deliveryTime={deliveryTime}
                     trackMeta={trackMeta}
                     slug={slug}
-                />
-            )}
-
-            {searchOpen && (
-                <SearchModal
-                    categories={categories}
-                    itemsByCategory={itemsByCategory}
-                    onClose={() => setSearchOpen(false)}
-                    onSelect={(item) => { setSearchOpen(false); void handleItemClick(item); }}
                 />
             )}
 
