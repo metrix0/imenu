@@ -103,7 +103,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <ToastContext.Provider value={enabled ? manager : null}>
             {children}
             {enabled && state.visible.length > 0 && (
-                <div data-ui="toast-stack" className="panel-essencial pointer-events-none fixed left-1/2 top-4 z-[5000] flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 flex-col sm:left-4 sm:w-auto sm:max-w-lg sm:translate-x-0 sm:items-start">
+                <div data-ui="toast-stack" className="panel-essencial pointer-events-none fixed left-1/2 top-4 z-[5000] flex w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 flex-col sm:left-4 sm:w-auto sm:translate-x-0 sm:items-start">
                     {state.visible.map(entry => <ManagedToast key={entry.id} entry={entry} dismiss={dismiss} finish={finish} />)}
                 </div>
             )}
@@ -120,19 +120,20 @@ function ToastCard({ message, type = "info", action, dismiss, visible, onDismiss
         try { action?.onClick(); }
         finally { onDismiss(); }
     };
-    const actionStyle = "shrink-0 cursor-pointer rounded-md px-2.5 py-1.5 text-xs panel-type-xs font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+    const actionStyle = "shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-1.5 text-xs panel-type-xs font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-2.5";
+    const messageStyle = "min-w-0 flex-auto line-clamp-2 break-words";
     return (
         <div data-ui="toast" data-type={type} role="status" aria-live="polite" aria-hidden={!visible}
-            className={`${fixed ? "fixed left-1/2 top-4 z-[5000] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 sm:left-4 sm:w-auto sm:max-w-lg" : "w-full max-w-full sm:w-fit"} rounded-lg panel-radius-card text-center text-sm panel-type-sm font-medium text-white shadow-xl transition-all duration-300 ${colors[type]} ${visible ? "pointer-events-auto translate-y-0 opacity-100 sm:translate-x-0" : "pointer-events-none -translate-y-3 opacity-0 sm:-translate-x-full sm:translate-y-0"}`}>
-            <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 ${clickToast ? "" : "px-4 py-3"} ${action || dismiss ? "text-left" : "justify-center sm:justify-start sm:text-left"}`}>
+            className={`${fixed ? "fixed left-1/2 top-4 z-[5000] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 sm:left-4 sm:w-auto" : "w-full max-w-full sm:w-fit"} rounded-lg panel-radius-card text-center text-sm panel-type-sm font-medium text-white shadow-xl transition-all duration-300 ${colors[type]} ${visible ? "pointer-events-auto translate-y-0 opacity-100 sm:translate-x-0" : "pointer-events-none -translate-y-3 opacity-0 sm:-translate-x-full sm:translate-y-0"}`}>
+            <div className={`flex min-w-0 flex-nowrap items-center gap-x-3 ${clickToast ? "" : "px-4 py-3"} ${action || dismiss ? "text-left" : "justify-center sm:justify-start sm:text-left"}`}>
                 {clickToast ? (
-                    <button type="button" disabled={!visible} onClick={runAction} className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                        <span className="min-w-0 break-words">{message}</span>
-                        <span className="shrink-0 text-xs panel-type-xs underline underline-offset-2">{action.label}</span>
+                    <button type="button" disabled={!visible} onClick={runAction} className="flex min-w-0 flex-1 cursor-pointer flex-nowrap items-center justify-between gap-x-3 rounded px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                        <span className={messageStyle} title={message}>{message}</span>
+                        <span className="shrink-0 whitespace-nowrap text-xs panel-type-xs underline underline-offset-2">{action.label}</span>
                     </button>
-                ) : <span className="min-w-0 break-words">{message}</span>}
+                ) : <span className={messageStyle} title={message}>{message}</span>}
                 {(action?.placement === "button" || dismiss) && (
-                    <div className={`ml-auto flex shrink-0 items-center gap-1.5 ${clickToast ? "pr-3" : ""}`}>
+                    <div className={`ml-auto flex shrink-0 flex-nowrap items-center gap-1.5 ${clickToast ? "pr-3" : ""}`}>
                         {action?.placement === "button" && <button type="button" disabled={!visible} className={`${actionStyle} bg-white/15 hover:bg-white/25`} onClick={runAction}>{action.label}</button>}
                         {typeof dismiss === "string" ? (
                             <button type="button" disabled={!visible} className={`${actionStyle} hover:bg-white/15`} onClick={onDismiss}>{dismiss}</button>
@@ -182,8 +183,8 @@ function ManagedToast({ entry, dismiss, finish }: {
     }, [collapsed, entry.id, entry.onClose, finish]);
 
     return (
-        <div data-toast-id={entry.id} className={`grid transition-[grid-template-rows,margin-bottom] duration-200 ${collapsed ? "mb-0 grid-rows-[0fr]" : "mb-3 grid-rows-[1fr] sm:mb-2"}`}>
-            <div className="min-h-0">
+        <div data-toast-id={entry.id} className={`grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] transition-[grid-template-rows,margin-bottom] duration-200 ${collapsed ? "mb-0 grid-rows-[0fr]" : "mb-3 grid-rows-[1fr] sm:mb-2"}`}>
+            <div className="min-h-0 min-w-0">
                 <ToastCard {...entry} visible={entered && !entry.closing} onDismiss={close} />
             </div>
         </div>
