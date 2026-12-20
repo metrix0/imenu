@@ -976,11 +976,11 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                             title="Não lidas"
                             aria-label="Não lidas"
                             aria-pressed={unread}
-                            className={`size-11 shrink-0 !px-0 !py-0 ${unread ? "!border-[#d93d00] !bg-[#d93d00] !text-white hover:!bg-[#c43700]" : ""}`}
+                            className={`group/unread size-11 shrink-0 !px-0 !py-0 ${unread ? "!border-[#d93d00] !bg-[#d93d00] !text-white hover:!bg-[#c43700]" : ""}`}
                             leftIcon={
                                 <span className="relative inline-flex" aria-hidden="true">
                                     <PanelIcon icon={Mail} iconSize={18} />
-                                    <span className={`absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-current ring-2 ${unread ? "ring-[#d93d00]" : "ring-white"}`} />
+                                    <span className={`absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-current ring-2 transition-shadow duration-150 ${unread ? "ring-[#d93d00] group-hover/unread:ring-[#c43700]" : "ring-[var(--im-menu-surface,#fff)] group-hover/unread:ring-[var(--im-menu-soft,#f1f3f5)]"}`} />
                                 </span>
                             }
                             onClick={() => { setUnread(value => !value); setPage(0); }}
