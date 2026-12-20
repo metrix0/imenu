@@ -69,7 +69,7 @@ export default function WhatsAppHandoffNotifications({ restaurantId, plus, onPen
                     duration: 10 * 60 * 1000,
                     type: "info",
                     message: `${handoff.customer_name?.trim() || "Um cliente"} solicitou atendimento humano.`,
-                    dismiss: "Ciente",
+                    dismiss: "Fechar",
                     action: {
                         label: currentPlus.current ? "Abrir conversa" : "Ver atendimento",
                         placement: "button",
