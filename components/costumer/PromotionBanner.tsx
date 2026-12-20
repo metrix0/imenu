@@ -21,10 +21,10 @@ export default function PromotionBanner({
   const description = promotionDescription(promotion, products, categories);
   return (
     <div
-      className={`flex min-w-0 items-start gap-3 rounded-2xl panel-radius-card border panel-control-border p-4 sm:p-5 transition-colors duration-300 ${applied ? "border-[var(--im-menu-success-border,#bbf7d0)] bg-[var(--im-menu-success-bg,#f0fdf4)]" : "border-[var(--im-menu-accent-border,#f1440033)] bg-[var(--im-menu-accent-soft,#f144000d)]"}`}
+      className={`flex min-w-0 items-start gap-3 rounded-2xl panel-radius-card border panel-control-border p-3 transition-colors duration-300 ${applied ? "border-[var(--im-menu-success-border,#bbf7d0)] bg-[var(--im-menu-success-bg,#f0fdf4)]" : "border-[var(--im-menu-accent-border,#f1440033)] bg-[var(--im-menu-accent-soft,#f144000d)]"}`}
     >
       <span
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl panel-radius-card text-white transition-colors duration-300 ${applied ? "bg-[var(--im-menu-success-fill,#16a34a)]" : "bg-[var(--im-menu-action,#f14400)]"}`}
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl panel-radius-card text-white transition-colors duration-300 ${applied ? "bg-[var(--im-menu-success-fill,#16a34a)]" : "bg-[var(--im-menu-action,#f14400)]"}`}
       >
         <FontAwesomeIcon icon={faTag} />
       </span>
