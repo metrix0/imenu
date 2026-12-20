@@ -1,5 +1,5 @@
 import { query } from "@/lib/database/sql";
-import { listWhatsAppInbox, WHATSAPP_INBOX_PAGE_SIZE } from "./whatsappInbox";
+import { getWhatsAppInboxConnection, listWhatsAppInbox, WHATSAPP_INBOX_PAGE_SIZE } from "./whatsappInbox";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
@@ -11,6 +11,22 @@ beforeEach(() => {
     (query as jest.Mock).mockImplementation(async (_sql, params) => ({
         rows: contacts.slice(params[4], params[4] + params[5]),
     }));
+});
+
+test.each([
+    [false, false, "not_connected"],
+    [false, true, "disconnected"],
+    [true, true, "connected"],
+    [true, false, "connected"],
+])("distinguishes connected=%s and previously_connected=%s", async (connected, previously_connected, connectionState) => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ session_name: "session", connected, previously_connected }] });
+    await expect(getWhatsAppInboxConnection("restaurant")).resolves.toMatchObject({ connected, connectionState });
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("last_connected_at IS NOT NULL"), ["restaurant"]);
+});
+
+test("returns no connection for a restaurant that has never started pairing", async () => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [] });
+    await expect(getWhatsAppInboxConnection("restaurant")).resolves.toBeUndefined();
 });
 
 test("loads conversations in batches of 30 until exhausted", async () => {

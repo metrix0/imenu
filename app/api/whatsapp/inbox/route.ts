@@ -96,7 +96,8 @@ export async function GET(request: NextRequest) {
                 Math.max(WHATSAPP_CONVERSATIONS_PAGE_SIZE, Math.min(WHATSAPP_INBOX_MAX_OFFSET + WHATSAPP_CONVERSATIONS_PAGE_SIZE,
                     Math.floor(Number(params.get("limit")) || WHATSAPP_CONVERSATIONS_PAGE_SIZE))));
         const [connection, inbox] = await Promise.all([getWhatsAppInboxConnection(restaurantId), data]);
-        return NextResponse.json({ connected: Boolean(connection?.connected), ...inbox }, {
+        const connectionState = connection?.connectionState ?? "not_connected";
+        return NextResponse.json({ connected: Boolean(connection?.connected), connectionState, ...inbox }, {
             headers: { "Cache-Control": "private, no-store" },
         });
     } catch (error) {

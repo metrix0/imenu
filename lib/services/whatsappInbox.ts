@@ -20,6 +20,8 @@ export const WHATSAPP_INBOX_PAGE_SIZE = 40;
 export const WHATSAPP_CONVERSATIONS_PAGE_SIZE = 30;
 export const WHATSAPP_INBOX_MAX_OFFSET = 10000;
 
+export type WhatsAppInboxConnectionState = "connected" | "disconnected" | "not_connected";
+
 export type WhatsAppInboxMessage = {
     id: string;
     actor: "customer" | "automation" | "human";
@@ -97,11 +99,15 @@ const contactsSql = `
 `;
 
 export async function getWhatsAppInboxConnection(restaurantId: string) {
-    const { rows: [connection] } = await query<{ session_name: string; connected: boolean }>(
-        "SELECT session_name, desired_state = 'connected' AND status = 'WORKING' AS connected FROM whatsapp_connections WHERE restaurant_id = $1",
+    const { rows: [connection] } = await query<{ session_name: string; connected: boolean; previously_connected: boolean }>(
+        `SELECT session_name, desired_state = 'connected' AND status = 'WORKING' AS connected,
+            last_connected_at IS NOT NULL AS previously_connected
+         FROM whatsapp_connections WHERE restaurant_id = $1`,
         [restaurantId],
     );
-    return connection;
+    if (!connection) return undefined;
+    const connectionState: WhatsAppInboxConnectionState = connection.connected ? "connected" : connection.previously_connected ? "disconnected" : "not_connected";
+    return { ...connection, connectionState };
 }
 
 export async function listWhatsAppInbox(restaurantId: string, search: string, unread: boolean, offset: number, limit = WHATSAPP_CONVERSATIONS_PAGE_SIZE) {
