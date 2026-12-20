@@ -628,6 +628,9 @@ export default function PainelLayout({
                 </div>
             </Modal>
 
+            {/* Keep the modal host and handoff listener outside the navigation's page-scoped save provider. */}
+            <PanelStoreOpenContext.Provider value={storeHoursKnown && targetRestaurantId ? { restaurantId: targetRestaurantId, isOpen: storeStatus === "open" } : null}>
+            <PanelModalProvider>
             <PanelNavigation
                 base={base}
                 menuItems={menuItems}
@@ -664,16 +667,14 @@ export default function PainelLayout({
                         floatingClassName={pathname?.startsWith("/painel/assistente-ia") ? "hidden md:flex" : ""} />
                 }
             >
-                <PanelStoreOpenContext.Provider value={storeHoursKnown && targetRestaurantId ? { restaurantId: targetRestaurantId, isOpen: storeStatus === "open" } : null}>
-                    <PanelModalProvider>
-                        {children}
-                        {targetRestaurantId && hasPlus !== null && (
-                            <WhatsAppHandoffNotifications key={targetRestaurantId} restaurantId={targetRestaurantId}
-                                plus={hasPlus} onPendingCount={updateHandoffCount} />
-                        )}
-                    </PanelModalProvider>
-                </PanelStoreOpenContext.Provider>
+                {children}
             </PanelNavigation>
+            {targetRestaurantId && hasPlus !== null && (
+                <WhatsAppHandoffNotifications key={targetRestaurantId} restaurantId={targetRestaurantId}
+                    plus={hasPlus} onPendingCount={updateHandoffCount} />
+            )}
+            </PanelModalProvider>
+            </PanelStoreOpenContext.Provider>
         </OrderSoundProvider>
         </>
     );

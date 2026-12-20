@@ -408,7 +408,7 @@ export default function HistoricoPage() {
                 variant="primary"
             />
 
-            {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+            {toast && <Toast eventKey={toast} message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
             <PanelModalSlot kind="order" open={isDetailsOpen}>
             <OrderDetailsModal key={selectedOrder?.id}

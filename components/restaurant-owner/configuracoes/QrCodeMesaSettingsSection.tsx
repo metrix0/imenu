@@ -419,6 +419,7 @@ export default function QrCodeMesaSettingsSection({
         <>
             {toast && (
                 <Toast
+                    eventKey={toast}
                     message={toast.message}
                     type={toast.type}
                     onClose={() => setToast(null)}

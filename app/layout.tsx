@@ -6,6 +6,7 @@ import PosthogProvider from "@/components/common/PosthogProvider";
 import { AutoPopupProvider } from "@/components/common/AutoPopupProvider";
 import RestaurantDirectoryProvider from "@/components/common/RestaurantDirectoryProvider";
 import AddonPaymentSuccess from "@/components/payments/AddonPaymentSuccess";
+import { ToastProvider } from "@/components/ui/Toast";
 import { getRestaurantCityLinks } from "@/lib/seo/restaurantDirectory";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -74,7 +75,7 @@ export default async function RootLayout({
                     <AddonPaymentSuccess />
                     <PosthogProvider>
                         <RestaurantDirectoryProvider cities={restaurantCities}>
-                            {children}
+                            <ToastProvider>{children}</ToastProvider>
                         </RestaurantDirectoryProvider>
                     </PosthogProvider>
                 </AutoPopupProvider>

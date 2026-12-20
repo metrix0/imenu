@@ -183,6 +183,7 @@ export default function PromocoesPage() {
 
             {showToast && (
                 <Toast
+                    eventKey={toastConfig}
                     message={toastConfig.message}
                     type={toastConfig.type}
                     onClose={() => setShowToast(false)}

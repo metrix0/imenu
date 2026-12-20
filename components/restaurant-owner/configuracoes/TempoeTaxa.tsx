@@ -78,7 +78,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
         const radiusRef = useRef<RadiusDeliveryRulesRef>(null);
         const [mode, setMode] = useState<DeliveryFeeMode>("radius");
         const [smallCityModeEnabled, setSmallCityModeEnabled] = useState(false);
-        const [modeToast, setModeToast] = useState<string | null>(null);
+        const [modeToast, setModeToast] = useState<{ message: string } | null>(null);
         const [rules, setRules] = useState<EditableNeighborhoodRule[]>([]);
         const [defaultCity, setDefaultCity] = useState("");
         const [defaultState, setDefaultState] = useState("");
@@ -238,7 +238,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
 
         const changeMode = (nextMode: DeliveryFeeMode) => {
             if (nextMode === "radius" && smallCityModeEnabled) {
-                setModeToast("É necessário desativar o Modo Cidade CEP único em Configurações para usar Entrega por KM.");
+                setModeToast({ message: "É necessário desativar o Modo Cidade CEP único em Configurações para usar Entrega por KM." });
                 return;
             }
             if (nextMode === mode) return;
@@ -292,7 +292,7 @@ const DeliveryRules = forwardRef<DeliveryRulesRef, DeliveryRulesProps>(
         return (
             <div className="mx-auto max-w-2xl 2xl:max-w-3xl">
                 {modeToast && (
-                    <Toast message={modeToast} type="error" onClose={() => setModeToast(null)} />
+                    <Toast eventKey={modeToast} message={modeToast.message} type="error" onClose={() => setModeToast(null)} />
                 )}
                 <div className="mb-4">
                     <p className="mb-3 text-sm panel-type-sm text-gray-500 panel-text-secondary">Escolha um método. Apenas a opção selecionada será utilizada.</p>

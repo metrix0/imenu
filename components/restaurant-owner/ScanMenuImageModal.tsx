@@ -1469,6 +1469,7 @@ function ScanModal({
 
             {toast && (
                 <Toast
+                    eventKey={toast}
                     message={toast.message}
                     type={toast.type}
                     duration={toast.duration}

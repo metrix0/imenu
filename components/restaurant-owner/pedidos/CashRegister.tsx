@@ -60,7 +60,7 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
     const [amount, setAmount] = useState("");
     const [submitError, setSubmitError] = useState("");
     const [saving, setSaving] = useState(false);
-    const [toast, setToast] = useState<string | null>(null);
+    const [toast, setToast] = useState<{ message: string } | null>(null);
 
     useEffect(() => {
         let canceled = false;
@@ -134,7 +134,7 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
             if (error) throw error;
             setMovementOpen(false);
             setAmount("");
-            setToast(movementType === "entry" ? "Entrada registrada." : "Retirada registrada.");
+            setToast({ message: movementType === "entry" ? "Entrada registrada." : "Retirada registrada." });
             setReload(value => value + 1);
         } catch (error) {
             console.error("Erro ao registrar movimentação:", error);
@@ -266,7 +266,7 @@ export default function CashRegister({ restaurantId, date, dateLabel, dateContro
                     </div>
                 </form>
             </Modal>
-            {toast && <Toast message={toast} type="success" onClose={() => setToast(null)} />}
+            {toast && <Toast eventKey={toast} message={toast.message} type="success" onClose={() => setToast(null)} />}
         </div>
     );
 }

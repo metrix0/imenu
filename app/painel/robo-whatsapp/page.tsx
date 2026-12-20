@@ -597,6 +597,7 @@ export default function RoboWhatsAppPage() {
 
             {showToast && (
                 <Toast
+                    eventKey={toastConfig}
                     message={toastConfig.message}
                     type={toastConfig.type}
                     onClose={() => setShowToast(false)}
