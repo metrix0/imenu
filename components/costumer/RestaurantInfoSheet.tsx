@@ -94,8 +94,8 @@ export default function RestaurantInfoSheet({ open, onClose, restaurant, now, is
                         return <div key={day} aria-current={day === today ? "date" : undefined}
                             className={`flex items-center justify-between gap-2 px-3 py-2 text-[13px] leading-5 ${day === today ? "bg-[var(--im-menu-soft,#f1f3f5)] font-semibold" : ""}`}>
                             <span className="shrink-0 text-[var(--im-menu-text-soft,#374151)]">{days[day]}{day === today && <span className="ml-1.5 text-[11px] font-medium text-[var(--im-menu-muted,#6b7280)]">Hoje</span>}</span>
-                            <span className="flex min-w-0 flex-col items-end gap-0.5 text-right tabular-nums text-[var(--im-menu-muted,#4b5563)]">
-                                {slots.length ? slots.map((slot, index) => <span key={index} className="whitespace-nowrap">{slot.open} – {slot.close}</span>) : "Fechado"}
+                            <span className="min-w-0 text-right tabular-nums text-[var(--im-menu-muted,#4b5563)]">
+                                {slots.length ? slots.map((slot, index) => <span key={index}>{index > 0 && " e "}<span className="whitespace-nowrap">{slot.open} – {slot.close}</span></span>) : "Fechado"}
                             </span>
                         </div>;
                     })}
