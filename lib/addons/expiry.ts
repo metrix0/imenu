@@ -1,6 +1,6 @@
 export type ManualRenewalKind = "pix" | "card";
 
-// Use the same verified payment eligibility for the expiry modal and sidebar.
+// Use the same verified payment eligibility for renewal, billing and reminders.
 // Both queries refer to public.restaurant_addons without an alias.
 export const manualRenewalEligibilitySql = `(
     (
@@ -31,6 +31,10 @@ export const manualRenewalEligibilitySql = `(
         )
     )
 )`;
+
+export const manualRenewalKindSql = `CASE WHEN ${manualRenewalEligibilitySql}
+    THEN CASE WHEN payment_provider = 'asaas' THEN 'card' ELSE 'pix' END
+END`;
 
 const saoPauloDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",

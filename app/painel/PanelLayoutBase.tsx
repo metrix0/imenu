@@ -651,7 +651,7 @@ export default function PainelLayout({
                 hasPlus={plusSnapshot?.restaurantId === targetRestaurantId && plusSnapshot?.active === true}
                 renewalNotice={renewalDays !== null ? {
                     days: renewalDays,
-                    href: renewalKind === "pix" ? "/painel/planos?checkout=renew" : "/painel/planos",
+                    href: "/painel/planos?checkout=renew",
                 } : undefined}
                 footerAction={{ label: "Ajuda", icon: LucideCircleHelp, onClick: () => supportButtonRef.current?.open() }}
                 status={storeStatusButton(true)}

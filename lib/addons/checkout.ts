@@ -1,4 +1,5 @@
 import type { AddonProduct } from "@/lib/addons/products";
+import { manualRenewalKindSql, type ManualRenewalKind } from "@/lib/addons/expiry";
 import { rememberAffiliateReferral } from "@/lib/analytics/affiliateAttribution";
 import { getCouponDiscount, getCouponPriceCents, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE } from "@/lib/addons/promoQr";
 import { verifySupportCoupon } from "@/lib/addons/supportCoupon";
@@ -103,8 +104,8 @@ async function prepareAddon(
     restaurantId: string,
     source: QrTableSource,
     product: AddonProduct
-): Promise<QrTableAddon> {
-    const result = await query<QrTableAddon>(
+): Promise<QrTableAddon & { renewal_kind: ManualRenewalKind | null }> {
+    const result = await query<QrTableAddon & { renewal_kind: ManualRenewalKind | null }>(
         `
             INSERT INTO public.restaurant_addons (
                 restaurant_id,
@@ -124,7 +125,8 @@ async function prepareAddon(
                     ELSE restaurant_addons.acquisition_source
                 END,
                 updated_at = NOW()
-            RETURNING *, public.imenu_plus_effective_end(restaurant_addons) AS effective_period_ends_at
+            RETURNING *, public.imenu_plus_effective_end(restaurant_addons) AS effective_period_ends_at,
+                ${manualRenewalKindSql} AS renewal_kind
         `,
         [restaurantId, product.priceCents, source, product.key]
     );
@@ -363,18 +365,18 @@ export async function checkoutAddon(request: Request, product: AddonProduct) {
         if (product.key === "ia_plus" && !renew) await rememberAffiliateReferral(request, owner.user.id);
         const addon = await prepareAddon(restaurantId, source, product);
         const hasAccess = hasQrTableAccess(addon);
-        const prepaidAccess =
+        const renewableAccess =
             hasAccess &&
-            isQrTablePrepaid(addon);
+            (isQrTablePrepaid(addon) || addon.renewal_kind === "card");
 
-        if (hasAccess && (!renew || !prepaidAccess)) {
+        if (hasAccess && (!renew || !renewableAccess)) {
             return NextResponse.json(
                 { error: `O ${product.name} já está ativo.` },
                 { status: 409 }
             );
         }
 
-        const preserveAccess = renew && prepaidAccess;
+        const preserveAccess = renew && renewableAccess;
         const origin = process.env.NEXT_PUBLIC_BASE_URL || new URL(request.url).origin;
 
         if (paymentMethod === "pix") {

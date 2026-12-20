@@ -20,6 +20,7 @@ import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { getCouponDiscount, getCouponPriceCents, getCouponPriceLabel, isSupportCoupon, isPromoQrDate, parseSupportCoupon, PROMO_QR_CODE, PROMO_QR_PRICE_LABEL } from "@/lib/addons/promoQr";
 import { IA_PLUS } from "@/lib/addons/products";
 import { canDownloadPlusReceipt } from "@/lib/addons/receipt";
+import type { ManualRenewalKind } from "@/lib/addons/expiry";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { faPix } from "@fortawesome/free-brands-svg-icons";
 import { QrCode as LucideQrCode, Crown as LucideCrown, CreditCard as LucideCreditCard, CalendarDays as LucideCalendarDays, ExternalLink as LucideExternalLink, Download as LucideDownload, LoaderCircle as LucideLoaderCircle } from "lucide-react";
@@ -35,6 +36,7 @@ type Addon = {
     payzu_recurrence_id: string | null;
     payzu_payment_status: string | null;
     current_period_ends_at: string | null;
+    renewal_kind?: ManualRenewalKind | null;
 };
 
 type Payment = {
@@ -120,6 +122,10 @@ function isPrepaid(addon: Addon | null): boolean {
             addon.payzu_payment_method?.toUpperCase() === "PIX" &&
             !addon.payzu_recurrence_id
     );
+}
+
+function canRenewPlus(addon: Addon | null): boolean {
+    return addon?.product_key === "ia_plus" && (isPrepaid(addon) || addon.renewal_kind === "card");
 }
 
 function addonProductName(productKey: string): string {
@@ -385,7 +391,7 @@ export default function QrCodeMesaSettingsSection({
         if (url.searchParams.get("checkout") !== "renew") return;
         url.searchParams.delete("checkout");
         window.history.replaceState(window.history.state, "", url);
-        if (isPrepaid(plusHistory?.addon || null)) openRenewal();
+        if (canRenewPlus(plusHistory?.addon || null)) openRenewal();
     }, [presentation, loading, billing, plusHistory, openRenewal]);
     const eligiblePromo = ((promoQr && isPromoQrDate()) || verifiedSupport) && !loading && billing !== null &&
         !plusHistory?.active && !plusHistory?.payments.some(p => p.amount_cents === getCouponPriceCents(normalizedCoupon) && (supportIssuedAt === undefined || Date.parse(p.paid_at || p.created_at) >= supportIssuedAt) && ["APPROVED", "COMPLETED", "CONFIRMED", "RECEIVED", "RECEIVED_IN_CASH"].includes(p.status.toUpperCase()));
@@ -465,7 +471,7 @@ export default function QrCodeMesaSettingsSection({
                 restaurantId={restaurantId}
                 source="settings"
                 renewal
-                currentPeriodEndsAt={plusHistory?.active && isPrepaid(plusHistory.addon) ? plusHistory.addon.current_period_ends_at : null}
+                currentPeriodEndsAt={plusHistory?.active && canRenewPlus(plusHistory.addon) ? plusHistory.addon.current_period_ends_at : null}
                 onPaid={async () => {
                     setRenewalOpen(false);
                     setToast({
@@ -538,8 +544,7 @@ export default function QrCodeMesaSettingsSection({
                             const itemActive = item.active;
                             const isQrCodeMesa =
                                 itemAddon.product_key === "qr_code_mesa";
-                            const itemCanRenew =
-                                !isQrCodeMesa && itemAddon.product_key === "ia_plus" && isPrepaid(itemAddon);
+                            const itemCanRenew = canRenewPlus(itemAddon);
                             const itemCanCancel =
                                 !isQrCodeMesa && itemActive &&
                                 itemAddon.status !== "canceled" &&
