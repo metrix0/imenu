@@ -3,6 +3,7 @@ import { query } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { getWahaRecentTextHistory, startWahaTyping, getWahaMessageMedia } from "@/lib/services/wahaClient";
 import { getWhatsAppAiReply } from "./whatsappAi";
+import { buildWhatsAppOpeningContext, getWhatsAppNextScheduledOrder } from "./whatsappMessageTemplates";
 import { recordAiRequestFailure } from "@/lib/dev/health";
 
 jest.mock("openai", () => ({ __esModule: true, default: jest.fn() }));
@@ -86,6 +87,19 @@ test("uses preorder availability and minimum advance instead of ordinary opening
     expect(JSON.parse(instructions.split("Status de funcionamento calculado: ")[1])).toMatchObject({
         somente_encomendas: true, agendamento_em_outros_dias: true, proximo_horario_agendavel: { data: "2026-12-17", hora: "12:00" },
     });
+});
+
+test("vacation closes the WhatsApp storefront and skips vacation dates when scheduling", () => {
+    const now = new Date("2026-12-15T17:00:00Z");
+    const restaurant = {
+        ...input.restaurantHours, allow_future_order_scheduling: true,
+        manual_open_until: "2026-12-16T03:00:00Z",
+        availability_json: { 2: [{ open: "12:00", close: "20:00" }], 4: [{ open: "12:00", close: "20:00" }] },
+        vacation_period: { startDate: "2026-12-15", endDate: "2026-12-23" },
+    };
+    const opening = buildWhatsAppOpeningContext(restaurant, now);
+    expect(opening).toMatchObject({ aberto_agora: false, atende_hoje: false, ferias_agora: true, proxima_abertura: { data: "2026-12-24", hora: "12:00" } });
+    expect(getWhatsAppNextScheduledOrder(restaurant, opening, now)).toEqual({ data: "2026-12-24", hora: "12:00" });
 });
 
 test.each([

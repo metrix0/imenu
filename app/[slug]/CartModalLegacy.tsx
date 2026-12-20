@@ -4,6 +4,7 @@ import { createMenuRequestCache } from "@/lib/menu/requestCache";
 import { getMenuItemImageUrl, menuImageVariantUrl } from "@/lib/menu/itemImages";
 import CheckoutCustomerFields from "@/components/costumer/CheckoutCustomerFields";
 import { getOrderScheduleDate, getOrderScheduleOptions, getSameDayOrderEarliestAt } from "@/lib/menu/orderAvailability";
+import { isStoreOnVacation } from "@/lib/menu/storeHoursOverride";
 
 import PromotionSummary from "@/components/costumer/PromotionSummary";
 import { RewardItemName } from "@/components/common/RewardBadge";
@@ -195,8 +196,9 @@ export default function CartModal({
     });
     const availableScheduleDates = allowFutureScheduling
         ? scheduleDateOptions.filter(({ value }) => {
+            if (isStoreOnVacation(restaurant?.vacation_period, value)) return false;
             if (value === todayInput) {
-                return getOrderScheduleOptions(availability, value, now, manuallyClosedToday, earliestSameDayAt).length > 0;
+                return getOrderScheduleOptions(availability, value, now, manuallyClosedToday, earliestSameDayAt, restaurant?.vacation_period).length > 0;
             }
             const slots = availability?.[dateFromInput(value).getUTCDay()];
             return Array.isArray(slots) && slots.length > 0;
@@ -218,6 +220,7 @@ export default function CartModal({
         now,
         manuallyClosedToday,
         earliestSameDayAt,
+        restaurant?.vacation_period,
     );
     const mustSchedule = preorderOnly || manuallyClosedToday || requiresSchedule;
     const hasSchedulingChoice = !isTableOrder && (mustSchedule ||

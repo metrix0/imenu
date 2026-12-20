@@ -229,6 +229,7 @@ export default async function Page({
     longitude: restaurantData.longitude,
     is_closed: restaurantData.is_closed,
     manual_open_until: restaurantData.manual_open_until,
+    vacation_period: restaurantData.vacation_period,
     allowed_payment_methods: restaurantData.allowed_payment_methods,
     address: restaurantData.address,
     pickup_enabled: restaurantData.pickup_enabled === true,

@@ -1,8 +1,32 @@
-import { getNextStoreOpening, getOrderScheduleOptions, getSameDayOrderEarliestAt, hasOrderHours } from "./orderAvailability";
+import { getNextStoreOpening, getOrderScheduleOptions, getSameDayOrderEarliestAt, hasOrderDateAfterVacation, hasOrderHours } from "./orderAvailability";
+import { isStoreOnVacation, parseVacationPeriod } from "./storeHoursOverride";
 
 const today = "2026-11-15";
 const now = new Date(today + "T18:00:00-03:00");
 const tomorrow = "2026-11-16";
+
+test("vacation dates are inclusive in Brasília and reject invalid periods", () => {
+    const period = { startDate: today, endDate: tomorrow };
+    expect(isStoreOnVacation(period, new Date("2026-11-15T02:59:59Z"))).toBe(false);
+    expect(isStoreOnVacation(period, new Date("2026-11-15T03:00:00Z"))).toBe(true);
+    expect(isStoreOnVacation(period, new Date("2026-11-17T02:59:59Z"))).toBe(true);
+    expect(isStoreOnVacation(period, new Date("2026-11-17T03:00:00Z"))).toBe(false);
+    expect(parseVacationPeriod({ startDate: tomorrow, endDate: today })).toBeNull();
+    expect(parseVacationPeriod({ startDate: "2026-02-30", endDate: tomorrow })).toBeNull();
+});
+
+test("vacation blocks bookings across the selected dates and finds the next weekly opening", () => {
+    const hours = { 0: [{ open: "19:00", close: "20:00" }], 1: [{ open: "19:00", close: "20:00" }] };
+    const period = { startDate: today, endDate: "2026-11-29" };
+    expect(getNextStoreOpening({ availability_json: hours, vacation_period: period }, now))
+        .toEqual(new Date("2026-11-30T19:00:00-03:00"));
+    expect(getOrderScheduleOptions(hours, today, now, false, null, period)).toEqual([]);
+    expect(getOrderScheduleOptions(hours, "2026-11-29", now, false, null, period)).toEqual([]);
+    expect(getOrderScheduleOptions(hours, "2026-11-30", now, false, null, period)).toHaveLength(5);
+    expect(hasOrderDateAfterVacation(hours, now, period)).toBe(true);
+    expect(hasOrderDateAfterVacation(hours, now, { ...period, endDate: "2027-02-01" })).toBe(false);
+    expect(getSameDayOrderEarliestAt({ availability_json: hours, vacation_period: period, manual_open_until: "2026-11-16T03:00:00Z", delivery_fee_json: [{ time_minutes: 30 }] }, now)).toBeNull();
+});
 
 test("an empty calendar never exposes a bookable time", () => {
     expect(hasOrderHours({ 0: [], 1: [] })).toBe(false);

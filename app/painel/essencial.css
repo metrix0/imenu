@@ -161,6 +161,7 @@
 .panel-essencial .panel-sidebar-status-persistent [data-store-status="open"] { --store-status-dot: var(--color-green-500, #22c55e); }
 .panel-essencial .panel-sidebar-status-persistent [data-store-status="manual"] { --store-status-dot: var(--color-red-500, #ef4444); }
 .panel-essencial .panel-sidebar-status-persistent [data-store-status="paused"] { --store-status-dot: var(--color-yellow-500, #eab308); }
+.panel-essencial .panel-sidebar-status-persistent [data-store-status="vacation"] { --store-status-dot: var(--color-pink-500, #ec4899); }
 .panel-essencial .panel-sidebar-status-persistent [data-store-status="scheduled-closed"] { --store-status-dot: var(--color-gray-400, #9ca3af); }
 .panel-essencial .panel-sidebar-status-persistent [data-store-status]::after {
     content: ""; position: absolute; top: calc(50% - 6px); left: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%;

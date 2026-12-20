@@ -18,7 +18,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
             const { rows: [status] } = await query(
                 `UPDATE public.restaurants SET paused_at = CASE WHEN $3::boolean THEN COALESCE(paused_at, NOW()) ELSE NULL END, updated_at = NOW()
                  WHERE id = $1 AND user_id = $2
-                 RETURNING paused_at, is_closed AT TIME ZONE 'UTC' AS is_closed, manual_open_until`,
+                 RETURNING paused_at, is_closed AT TIME ZONE 'UTC' AS is_closed, manual_open_until, vacation_period`,
                 [id, user.id, action === "pause"],
             );
             if (!status) return NextResponse.json({ error: "Restaurante não encontrado." }, { status: 404 });
@@ -31,7 +31,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
              SET is_closed = $3::timestamptz AT TIME ZONE 'UTC',
                  manual_open_until = $4::timestamptz, updated_at = NOW()
              WHERE id = $1 AND user_id = $2
-             RETURNING is_closed AT TIME ZONE 'UTC' AS is_closed, manual_open_until, paused_at`,
+             RETURNING is_closed AT TIME ZONE 'UTC' AS is_closed, manual_open_until, paused_at, vacation_period`,
             [id, user.id, action === "close" ? now.toISOString() : null,
                 action === "open" ? nextStoreMidnight(now) : null],
         );

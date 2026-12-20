@@ -35,9 +35,9 @@ import PromotionBanner from "@/components/costumer/PromotionBanner";
 import { evaluateAutomaticPromotions, parseAutomaticPromotions, promotionAvailable, promotionCartSubtotal } from "@/lib/promotions/automatic";
 import { parseNeighborhoodDeliveryRules } from "@/lib/delivery/neighborhood";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
-import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
+import { formatVacationDate, isManualOpeningActive, isStoreManuallyClosed, isStoreOnVacation, parseVacationPeriod } from "@/lib/menu/storeHoursOverride";
 import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
-import { getNextStoreOpening, getOrderScheduleDate, hasOrderHours } from "@/lib/menu/orderAvailability";
+import { getNextStoreOpening, getOrderScheduleDate, hasOrderDateAfterVacation, hasOrderHours } from "@/lib/menu/orderAvailability";
 import { createMenuSearch } from "@/lib/menu/search";
 
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
@@ -76,6 +76,7 @@ function formatStoreReopening(opening: Date, now: Date): string {
     const time = opening.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
     if (days === 0) return `Abre hoje às ${time}`;
     if (days === 1) return `Abre amanhã às ${time}`;
+    if (days >= 7) return `Abre em ${formatVacationDate(getOrderScheduleDate(opening))} às ${time}`;
     const weekday = opening.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long" });
     const preposition = weekday === "sábado" || weekday === "domingo" ? "no" : "na";
     return `Abre ${preposition} ${weekday} às ${time}`;
@@ -248,9 +249,11 @@ export default function MenuClientPage({
         }
     }, [showLoyaltyLookup, savedPhone, restaurant.id, readOnly, isTableOrder]);
     const now = new Date(menuTime);
-    const manuallyOpen = (isTableOrder || restaurant.preorder_only !== true) && isManualOpeningActive(restaurant.manual_open_until, now);
-    const closedForToday = !manuallyOpen && isStoreManuallyClosed(restaurant.is_closed, now);
-    const isRestaurantOpen = manuallyOpen || isOpenBySchedule;
+    const vacation = parseVacationPeriod(restaurant.vacation_period);
+    const onVacation = isStoreOnVacation(vacation, now);
+    const manuallyOpen = !onVacation && (isTableOrder || restaurant.preorder_only !== true) && isManualOpeningActive(restaurant.manual_open_until, now);
+    const closedForToday = onVacation || (!manuallyOpen && isStoreManuallyClosed(restaurant.is_closed, now));
+    const isRestaurantOpen = !onVacation && (manuallyOpen || isOpenBySchedule);
 
     useEffect(() => {
         const expiresIn = Date.parse(restaurant.manual_open_until ?? "") - Date.now();
@@ -893,7 +896,12 @@ export default function MenuClientPage({
     const nextStoreOpening = getNextStoreOpening(restaurant, now);
     const warningOpening = closedForToday ? nextStoreOpening : nextOpening ?? nextStoreOpening;
     const hasOpeningHours = hasOrderHours(restaurant.availability_json);
-    const canScheduleFuture = restaurant.preorder_only === true
+    const canScheduleFuture = vacation && vacation.endDate >= getOrderScheduleDate(now)
+        ? (restaurant.preorder_only === true || restaurant.allow_future_order_scheduling === true) && hasOrderDateAfterVacation(
+            restaurant.preorder_only ? restaurant.preorder_availability_json : restaurant.availability_json,
+            now, vacation, restaurant.preorder_only ? Math.max(0, Math.min(59, Number(restaurant.preorder_min_days) || 0)) : closedForToday ? 1 : 0,
+        )
+        : restaurant.preorder_only === true
         ? hasOrderHours(restaurant.preorder_availability_json)
         : restaurant.allow_future_order_scheduling === true && (warningOpening !== null || isRestaurantOpen);
     const requiresSchedule = !isTableOrder && (
@@ -904,9 +912,11 @@ export default function MenuClientPage({
         : canScheduleFuture ||
             (restaurant.preorder_only !== true && !closedForToday && (isRestaurantOpen || canScheduleToday));
 
-    const showClosedStatus = !readOnly && restaurant.preorder_only !== true && availabilityChecked && (!isRestaurantOpen || closedForToday);
+    const showClosedStatus = !readOnly && availabilityChecked && (onVacation || (restaurant.preorder_only !== true && (!isRestaurantOpen || closedForToday)));
     const closedThroughToday = closedForToday && (!nextStoreOpening || getOrderScheduleDate(nextStoreOpening) !== getOrderScheduleDate(now));
-    const schedulingMessage = isTableOrder ? null : canScheduleToday
+    const schedulingMessage = isTableOrder ? null : onVacation
+        ? (canScheduleFuture ? "Agende seu pedido para depois das férias." : null)
+        : canScheduleToday
         ? (canScheduleFuture ? "Agende seu pedido para hoje ou outro dia." : "Agende seu pedido para hoje.")
         : canScheduleFuture ? "Agende seu pedido para outro dia." : null;
 
@@ -1062,7 +1072,7 @@ export default function MenuClientPage({
                     </div>
 
                     <p className="text-[var(--im-menu-muted,#4b5563)] text-xs 2xl:text-[1rem] mt-1 border-b border-[var(--im-menu-border,#e5e7eb)] pb-2">
-                        {(isRestaurantOpen && !closedForToday) ? "Aberto" : "Fechado" }
+                        {onVacation ? "Em férias" : (isRestaurantOpen && !closedForToday) ? "Aberto" : "Fechado" }
                         {readOnly ? " • Somente visualização" : isTableOrder ? (
                             <> • {selectedTable?.name || tableOrder?.tableName || "Atendimento na mesa"}</>
                         ) : (
@@ -1127,15 +1137,18 @@ export default function MenuClientPage({
 
             {showClosedStatus && (
                 <div role="status" data-menu-closed-status className="mt-6 mx-5 md:mx-48 2xl:mx-80 flex items-start gap-3 rounded-2xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] px-4 py-3.5">
-                    <span aria-hidden="true" className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-[var(--im-menu-muted,#6b7280)]" />
+                    <span aria-hidden="true" className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${onVacation ? "bg-pink-500" : "bg-[var(--im-menu-muted,#6b7280)]"}`} />
                     <div className="min-w-0 space-y-0.5 text-sm 2xl:text-base leading-snug">
                         <p className="font-semibold text-[var(--im-menu-text,#111827)]">
-                            {closedThroughToday ? "Restaurante fechado hoje" : "Restaurante fechado"}
+                            {onVacation ? "Restaurante em férias" : closedThroughToday ? "Restaurante fechado hoje" : "Restaurante fechado"}
                         </p>
-                        {nextStoreOpening && (
+                        {onVacation && vacation && (
+                            <p className="text-[var(--im-menu-muted,#4b5563)]">Estaremos fechados até {formatVacationDate(vacation.endDate)}.</p>
+                        )}
+                        {!onVacation && nextStoreOpening && (
                             <p className="text-[var(--im-menu-muted,#4b5563)]">{formatStoreReopening(nextStoreOpening, now)}</p>
                         )}
-                        {!hasOpeningHours && (
+                        {!onVacation && !hasOpeningHours && (
                             <p className="text-[var(--im-menu-muted,#4b5563)]">Horário de funcionamento não informado.</p>
                         )}
                         {schedulingMessage && <p className="text-[var(--im-menu-text-soft,#374151)]">{schedulingMessage}</p>}

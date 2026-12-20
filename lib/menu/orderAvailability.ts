@@ -1,5 +1,5 @@
 import { parseNeighborhoodDeliveryRules, type NeighborhoodDeliveryRule } from "@/lib/delivery/neighborhood";
-import { isManualOpeningActive, isStoreManuallyClosed } from "./storeHoursOverride";
+import { isManualOpeningActive, isStoreManuallyClosed, isStoreOnVacation, parseVacationPeriod } from "./storeHoursOverride";
 
 type OrderSlot = { open: string; close: string };
 type WeeklyOrderHours = Record<number, OrderSlot[] | undefined> | null | undefined;
@@ -7,6 +7,7 @@ type OrderScheduleSettings = {
     availability_json?: WeeklyOrderHours;
     is_closed?: string | null;
     manual_open_until?: string | null;
+    vacation_period?: unknown;
     preorder_only?: boolean;
     delivery_fee_mode?: string | null;
     delivery_fee_json?: unknown;
@@ -50,10 +51,16 @@ function getDayWindows(availability: WeeklyOrderHours, day: string) {
 
 export function getNextStoreOpening(settings: OrderScheduleSettings, now: Date): Date | null {
     const today = Date.parse(getOrderScheduleDate(now) + "T00:00:00-03:00");
+    const vacation = parseVacationPeriod(settings.vacation_period);
 
-    for (let offset = 0; offset <= 7; offset++) {
-        const dayStart = today + offset * 86_400_000;
-        const day = getOrderScheduleDate(new Date(dayStart));
+    let dayStart = today;
+    for (let offset = 0; offset <= 7; offset++, dayStart += 86_400_000) {
+        let day = getOrderScheduleDate(new Date(dayStart));
+        if (vacation && isStoreOnVacation(vacation, day)) {
+            dayStart = Date.parse(vacation.endDate + "T00:00:00-03:00") + 86_400_000;
+            day = getOrderScheduleDate(new Date(dayStart));
+            offset = 0;
+        }
         const windows = getDayWindows(settings.availability_json, day);
         const openings = windows.flatMap(({ open, close }) => {
             // A manual closure lasts through 04:00 of the following day.
@@ -74,7 +81,7 @@ export function getSameDayOrderEarliestAt(
     now: Date,
     neighborhoodRules?: readonly NeighborhoodDeliveryRule[],
 ): number | null {
-    if (settings.preorder_only === true) return null;
+    if (settings.preorder_only === true || isStoreOnVacation(settings.vacation_period, now)) return null;
 
     const nowMs = now.getTime();
     const manuallyOpen = isManualOpeningActive(settings.manual_open_until, now);
@@ -102,10 +109,11 @@ export function getOrderScheduleOptions(
     now: Date,
     manuallyClosedToday = false,
     earliestSameDayAt: number | null = null,
+    vacationPeriod?: unknown,
 ) {
     const isToday = targetDay === getOrderScheduleDate(now);
     const options: { value: string; label: string }[] = [];
-    if (isToday && manuallyClosedToday) return options;
+    if ((isToday && manuallyClosedToday) || isStoreOnVacation(vacationPeriod, targetDay)) return options;
 
     const nowMs = now.getTime();
     for (const { open, close } of getDayWindows(availability, targetDay)) {
@@ -125,4 +133,13 @@ export function getOrderScheduleOptions(
     }
 
     return options;
+}
+
+export function hasOrderDateAfterVacation(availability: WeeklyOrderHours, now: Date, vacationPeriod: unknown, minAdvanceDays = 0): boolean {
+    const today = Date.parse(getOrderScheduleDate(now));
+    for (let offset = minAdvanceDays; offset < 60; offset++) {
+        const date = new Date(today + offset * 86_400_000).toISOString().slice(0, 10);
+        if (!isStoreOnVacation(vacationPeriod, date) && getDayWindows(availability, date).some(({ close }) => close > now.getTime())) return true;
+    }
+    return false;
 }

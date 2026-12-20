@@ -231,6 +231,27 @@ it("rejects a delivery checkout without registered distance ranges", async () =>
   expect(writes).toEqual([]);
 });
 
+it("rejects immediate and scheduled customer orders on vacation dates", async () => {
+  jest.useFakeTimers().setSystemTime(new Date("2026-11-20T13:00:00-03:00"));
+  try {
+    (query as jest.Mock).mockImplementation(async (sql: string) =>
+      sql.includes("SELECT preorder_only, preorder_availability_json")
+        ? { rows: [{
+            delivery_fee_mode: "radius", delivery_fee_json: [{ time_minutes: 30 }],
+            vacation_period: { startDate: "2026-11-20", endDate: "2026-11-25" },
+          }] }
+        : { rows: [], rowCount: 1 },
+    );
+    expect((await send()).status).toBe(409);
+    const scheduled = await send({ scheduled_for: "2026-11-25T13:00:00-03:00" });
+    expect(scheduled.status).toBe(409);
+    expect((await scheduled.json()).error).toMatch(/férias/);
+    expect(insert).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 it("rejects a same-day slot before the maximum delivery time while the store is open", async () => {
   jest.useFakeTimers().setSystemTime(new Date("2026-11-20T13:00:00-03:00"));
   try {
