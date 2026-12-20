@@ -225,3 +225,44 @@ test('rejected worktrees are never queued', t => {
     assert.deepEqual(cleanupFixture(f), []);
     assert.equal(fs.existsSync(task), true);
 });
+
+import { reconcileUnqueuedWorktrees } from './codex-cleanup.mjs';
+
+test('legacy reconciliation archives only patch-equivalent tasks and preserves unaccepted work', t => {
+    const f = fixture(t);
+    const workspaceRoot = path.dirname(f.repo);
+    const task = path.join(workspaceRoot, 'legacy-accepted');
+    git(f.repo, 'worktree', 'add', '--detach', task, 'preview');
+    fs.writeFileSync(path.join(task, 'legacy.txt'), 'accepted legacy change');
+    git(task, 'add', 'legacy.txt');
+    git(task, 'commit', '-m', 'legacy candidate');
+    const source = git(task, 'rev-parse', 'HEAD');
+    // Advance preview independently so acceptance cherry-picks to a different commit SHA.
+    fs.writeFileSync(path.join(f.repo, 'parallel.txt'), 'parallel');
+    git(f.repo, 'add', 'parallel.txt');
+    git(f.repo, 'commit', '-m', 'parallel accepted task');
+    assert.equal(integrate(task, 'begin', source).status, 0);
+    assert.equal(integrate(task, 'accept', source).status, 0);
+    const common = path.join(f.repo, '.git');
+    fs.unlinkSync(path.join(common, 'codex-cleanup-queue', source + '.json'));
+    const unfinished = path.join(workspaceRoot, 'legacy-unfinished');
+    git(f.repo, 'worktree', 'add', '--detach', unfinished, 'preview');
+    fs.writeFileSync(path.join(unfinished, 'unfinished.txt'), 'not accepted');
+    git(unfinished, 'add', 'unfinished.txt');
+    git(unfinished, 'commit', '-m', 'unfinished candidate');
+    const idle = path.join(workspaceRoot, 'idle');
+    git(f.repo, 'worktree', 'add', '--detach', idle, 'preview');
+    const archiveRoot = path.join(workspaceRoot, 'archive');
+    const now = Date.now() + 2 * 60 * 60 * 1000;
+    const options = { primary: f.repo, common, workspaceRoot, now, inUse: () => false };
+    assert.match(reconcileUnqueuedWorktrees(options).join(' '), /Reconciled legacy worktree legacy-accepted/);
+    const pending = fs.readdirSync(path.join(common, 'codex-cleanup-queue')).filter(x => x.endsWith('.json'));
+    assert.deepEqual(pending, [source + '.json']);
+    const result = cleanupAcceptedWorktrees({ primary: f.repo, common, archiveRoot, now, inUse: () => false });
+    assert.match(result.join(' '), /Preserved reconciled legacy worktree/);
+    assert.equal(fs.existsSync(task), false);
+    assert.equal(fs.readFileSync(path.join(archiveRoot, 'legacy-accepted-' + source.slice(0, 12), 'legacy.txt'), 'utf8'), 'accepted legacy change');
+    assert.equal(fs.existsSync(unfinished), true);
+    assert.equal(fs.existsSync(idle), true);
+    assert.equal(git(f.repo, 'rev-parse', 'refs/codex/accepted/' + source), source);
+});
