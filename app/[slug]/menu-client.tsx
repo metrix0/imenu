@@ -9,13 +9,12 @@ import { getMenuBrandTokens } from "@/lib/menu/brandColor";
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { Restaurant, Menu, Category, ItemsByCategory, Item, Subitem, Subcategory } from "@/lib/types/types";
-import { cardAtDeliveryLabel, isCardAtDeliveryMethod, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
 import { useCartStore } from "@/lib/stores/costumer/cartStore";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
 import { faChair, faChevronRight, faGift, faStar } from "@fortawesome/free-solid-svg-icons";
-import RestaurantWhatsappBadge from "@/components/costumer/RestaurantWhatsappBadge";
+import RestaurantInfoSheet from "@/components/costumer/RestaurantInfoSheet";
 import { supabase } from "@/lib/database/supabaseClient";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
@@ -51,23 +50,6 @@ const loadItemOptions = createMenuRequestCache(async (itemId: string): Promise<S
     if (!response.ok) throw new Error("Não foi possível carregar os complementos. Tente novamente.");
     return response.json();
 });
-
-const RESTAURANT_INFO_DAYS = [
-    { day: 1, label: "Segunda-feira" },
-    { day: 2, label: "Terça-feira" },
-    { day: 3, label: "Quarta-feira" },
-    { day: 4, label: "Quinta-feira" },
-    { day: 5, label: "Sexta-feira" },
-    { day: 6, label: "Sábado" },
-    { day: 0, label: "Domingo" },
-];
-
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-    pix: "Pix (Online)",
-    "pix-entrega": "Pix (Na entrega)",
-    dinheiro: "Dinheiro",
-    cartao: "Cartão (Online)",
-};
 
 function formatStoreWhatsapp(value: unknown) {
     const rawDigits = String(value ?? "").replace(/\D/g, "");
@@ -237,7 +219,7 @@ export default function MenuClientPage({
     const [loyalty, setLoyalty] = useState<{ restaurantId: string; offer: LoyaltyOffer | null } | null>(null);
     const loyaltyOffer = loyalty?.restaurantId === restaurant.id ? loyalty.offer : null;
     const savedPhone = useCheckoutStore(state => state.celular);
-    const showLoyaltyLookup = historyOpen || (cartOpen && Boolean(loyaltyOffer));
+    const showLoyaltyLookup = historyOpen || restaurantInfoOpen || (cartOpen && Boolean(loyaltyOffer));
 
     useEffect(() => {
         if (readOnly || isTableOrder) return;
@@ -911,8 +893,6 @@ export default function MenuClientPage({
         ? (canScheduleFuture ? "Agende seu pedido para hoje ou outro dia." : "Agende seu pedido para hoje.")
         : canScheduleFuture ? "Agende seu pedido para outro dia." : null;
 
-    const infoPaymentMethods = normalizeAllowedPaymentMethods(restaurant.allowed_payment_methods);
-
     const catalog = useMemo(() => matchingGroups.filter(({ items }) => items.length > 0).map(({ category: cat, items }) => (
             <div key={cat.id}>
             {cat.position === 1
@@ -1379,77 +1359,21 @@ export default function MenuClientPage({
                 />
             )}
 
-            <ModalMobile
+            <RestaurantInfoSheet
                 open={restaurantInfoOpen}
                 onClose={() => setRestaurantInfoOpen(false)}
-                height={0.93}
-                handle={true}
-                xPadding={false}
-                className="md:!h-[76dvh] md:!max-w-xl 2xl:!max-w-2xl"
-            >
-                <div className="px-5 pb-8 pt-2 md:px-6 md:pt-6 2xl:px-8">
-                    <div className="flex items-center gap-3 border-b border-[var(--im-menu-border,#e5e7eb)] pb-4">
-                        {restaurant.logo_url && (
-                            <Image
-                                src={restaurant.logo_url}
-                                alt=""
-                                width={56}
-                                height={56}
-                                className="h-12 w-12 rounded-full border border-[var(--im-menu-border,#e5e7eb)] object-cover 2xl:h-14 2xl:w-14"
-                            />
-                        )}
-                        <div className="min-w-0">
-                            <h2 className="truncate text-lg font-semibold 2xl:text-2xl">{restaurant.name}</h2>
-                            <p className="mt-0.5 text-sm text-[var(--im-menu-muted,#6b7280)] 2xl:text-base">
-                                {(isRestaurantOpen && !closedForToday) ? "Aberto agora" : "Fechado agora"}
-                            </p>
-                        </div>
-                    </div>
-
-                    {!isTableOrder && restaurantWhatsapp && (
-                        <div className="mt-4">
-                            <RestaurantWhatsappBadge whatsapp={restaurantWhatsapp} />
-                        </div>
-                    )}
-
-                    <section className="mt-6">
-                        <h3 className="text-base font-semibold 2xl:text-xl">Horários de atendimento</h3>
-                        <div className="mt-3 divide-y divide-[var(--im-menu-border,#f3f4f6)] rounded-xl border border-[var(--im-menu-border,#e5e7eb)] px-4">
-                            {RESTAURANT_INFO_DAYS.map(({ day, label }) => {
-                                const slots: { open: string; close: string }[] = Array.isArray(restaurant.availability_json?.[day])
-                                    ? restaurant.availability_json[day]
-                                    : [];
-                                return (
-                                    <div key={day} className="flex items-start justify-between gap-4 py-3 text-sm 2xl:text-base">
-                                        <span className="font-medium text-[var(--im-menu-text-soft,#1f2937)]">{label}</span>
-                                        <span className={`text-right ${slots.length ? "text-[var(--im-menu-muted,#4b5563)]" : "text-[var(--im-menu-subtle,#9ca3af)]"}`}>
-                                            {slots.length
-                                                ? slots.map((slot) => `${slot.open} - ${slot.close}`).join(" · ")
-                                                : "Fechado"}
-                                        </span>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </section>
-
-                    <section className="mt-6">
-                        <h3 className="text-base font-semibold 2xl:text-xl">Formas de pagamento</h3>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                            {infoPaymentMethods.map((method) => (
-                                <span
-                                    key={method}
-                                    className="rounded-full border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] px-3 py-1.5 text-sm text-[var(--im-menu-text-soft,#374151)] 2xl:text-base"
-                                >
-                                    {isCardAtDeliveryMethod(method)
-                                        ? cardAtDeliveryLabel(method, restaurant.delivery_disabled ? "retirada" : null)
-                                        : restaurant.delivery_disabled === true && method === "pix-entrega" ? "Pix (Na retirada)" : PAYMENT_METHOD_LABELS[method] || method}
-                                </span>
-                            ))}
-                        </div>
-                    </section>
-                </div>
-            </ModalMobile>
+                restaurant={restaurant}
+                now={now}
+                isOpen={isRestaurantOpen && !closedForToday}
+                nextOpening={nextStoreOpening ? formatStoreReopening(nextStoreOpening, now) : null}
+                whatsapp={restaurantWhatsapp}
+                tableOrder={isTableOrder}
+                showOrders={!readOnly && !isTableOrder}
+                onOpenHistory={() => {
+                    setRestaurantInfoOpen(false);
+                    setHistoryOpen(true);
+                }}
+            />
 
             <ModalMobile
                 open={!readOnly && restaurantCartWarningVisible}

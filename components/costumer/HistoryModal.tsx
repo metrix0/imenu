@@ -10,7 +10,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 import Button from "@/components/ui/Button";
 import RewardBadge from "@/components/common/RewardBadge";
-import Input from "@/components/ui/Input";
+import { HistoryOrderList, HistoryPhoneLookup } from "./OrderHistory";
 import ModalMobile from "@/components/ui/HybridModal";
 import Toast from "@/components/ui/Toast";
 import WarningBox from "@/components/ui/WarningBox";
@@ -32,44 +32,6 @@ type ToastState = {
     message: string;
     type: "success" | "error" | "info";
 };
-
-function formatPhone(value: string): string {
-    let digits = value.replace(/\D/g, "");
-
-    if (
-        digits.startsWith("55") &&
-        (digits.length === 12 || digits.length === 13)
-    ) {
-        digits = digits.slice(2);
-    }
-
-    digits = digits.slice(0, 11);
-
-    if (digits.length <= 2) {
-        return digits ? `(${digits}` : "";
-    }
-
-    if (digits.length <= 7) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-    }
-
-    if (digits.length === 10) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(
-            2,
-            6
-        )}-${digits.slice(6)}`;
-    }
-
-    return `(${digits.slice(0, 2)}) ${digits.slice(
-        2,
-        7
-    )}-${digits.slice(7)}`;
-}
-
-function phoneIsValid(value: string): boolean {
-    const digits = value.replace(/\D/g, "");
-    return digits.length === 10 || digits.length === 11;
-}
 
 function LoyaltyStampRows({ goal, current }: { goal: number; current: number }) {
     const container = useRef<HTMLDivElement>(null);
@@ -138,14 +100,10 @@ export default function HistoryModal({
 }: Props) {
     const {
         step,
-        customer_phone,
         loyaltyBalance,
         program: loadedOffer,
         restaurantId: loadedRestaurantId,
         orders,
-        loading,
-        error,
-        setPhone,
         fetchHistory,
         reset,
     } = useHistoryStore();
@@ -175,10 +133,6 @@ export default function HistoryModal({
         () => cartItems.some((item) => item.is_reward),
         [cartItems]
     );
-
-    const handleFetch = async () => {
-        await fetchHistory(restaurantId);
-    };
 
     const program = loadedRestaurantId === restaurantId ? loadedOffer : offer;
     const visibleStep = loadedRestaurantId === restaurantId ? step : "input_phone";
@@ -308,9 +262,11 @@ export default function HistoryModal({
             onClose={onClose}
             title={program ? program.closing ? "Fidelidade" : "Peça e Ganhe com Fidelidade" : "Histórico"}
             height={0.93}
-            className="md:!h-[85dvh]"
+            className={program ? "md:!h-[85dvh]" : "!h-auto max-h-[93dvh] flex flex-col md:!max-w-lg md:!max-h-[86dvh]"}
+            xPadding={Boolean(program)}
+            contentClassName={program ? undefined : "!h-auto min-h-0 !pb-0"}
         >
-            <div className="relative space-y-6 p-4 md:p-6">
+            <div className={program ? "relative space-y-6 p-4 md:p-6" : "relative space-y-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 md:p-6"}>
                 {toast && (
                     <div className="absolute left-0 right-0 top-0 z-50 flex justify-center">
                         <Toast
@@ -350,72 +306,11 @@ export default function HistoryModal({
                 )}
 
                 {visibleStep === "input_phone" && (
-                    <div className="space-y-4">
-                        {!program && (
-                            <p className="text-center font-medium text-[var(--im-menu-muted,#4b5563)]">
-                                Digite seu WhatsApp para consultar seus pedidos.
-                            </p>
-                        )}
-
-                        <Input
-                            label={program ? "Use seu número do celular para consultar suas compras." : undefined}
-                            placeholder="(00) 00000-0000"
-                            value={customer_phone}
-                            onChange={(event) =>
-                                setPhone(
-                                    formatPhone(
-                                        event.target.value
-                                    )
-                                )
-                            }
-                            onKeyDown={(event) => {
-                                if (
-                                    event.key === "Enter" &&
-                                    phoneIsValid(
-                                        customer_phone
-                                    )
-                                ) {
-                                    event.preventDefault();
-                                    void handleFetch();
-                                }
-                            }}
-                            type="tel"
-                            inputMode="tel"
-                            autoComplete="tel"
-                            maxLength={15}
-                            aria-label={program ? undefined : "Número do celular"}
-                            className={program ? undefined : "text-center text-lg tracking-widest"}
-                        />
-
-                        {error && (
-                            <p className="text-center text-sm text-[var(--im-menu-error-text,#ef4444)]">
-                                {error}
-                            </p>
-                        )}
-
-                        <Button
-                            onClick={handleFetch}
-                            loading={loading}
-                            disabled={
-                                !phoneIsValid(
-                                    customer_phone
-                                )
-                            }
-                            className="mt-4 w-full"
-                        >
-                            {program ? "Consultar minhas compras" : "Consultar pedidos"}
-                        </Button>
-
-                        <p className="px-4 text-center text-xs text-[var(--im-menu-subtle,#9ca3af)]">
-                            O número é usado somente para
-                            localizar seus pedidos e seu saldo
-                            neste restaurante.
-                        </p>
-                    </div>
+                    <HistoryPhoneLookup restaurantId={restaurantId} loyalty={Boolean(program)} />
                 )}
 
                 {visibleStep === "view_history" && (
-                    <div className="space-y-8 animate-fadeIn">
+                    <div className={program ? "space-y-8 animate-fadeIn" : "space-y-4 animate-fadeIn"}>
                         {program && (
                             <div className="rounded-xl border border-[var(--im-menu-border,#e5e7eb)] p-4 text-center">
                                 <h3 className="font-semibold">Seus selos · {current}/{goal}</h3>
@@ -424,74 +319,11 @@ export default function HistoryModal({
                         )}
 
                         <div>
-                            <h3 className="mb-3 ml-1 text-sm font-bold uppercase tracking-wider text-[var(--im-menu-subtle,#9ca3af)]">
+                            <h3 className={program ? "mb-3 ml-1 text-sm font-bold uppercase tracking-wider text-[var(--im-menu-subtle,#9ca3af)]" : "mb-3 text-base font-semibold"}>
                                 Histórico recente
                             </h3>
 
-                            {orders.length === 0 ? (
-                                <div className="rounded-xl border border-dashed border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] py-8 text-center">
-                                    <p className="text-sm text-[var(--im-menu-subtle,#9ca3af)]">
-                                        Nenhum pedido pontuado
-                                        ainda.
-                                    </p>
-                                </div>
-                            ) : (
-                                <div className="space-y-3">
-                                    {orders.map((order) => (
-                                        <div
-                                            key={order.id}
-                                            className="flex items-center justify-between border-b border-[var(--im-menu-border,#f9fafb)] pb-3 last:border-0"
-                                        >
-                                            <div className="flex items-center gap-3">
-                                                <div
-                                                    className={`h-2 w-2 rounded-full ${
-                                                        order.loyalty_points_used >
-                                                        0
-                                                            ? "bg-blue-500"
-                                                            : order.loyalty_credited
-                                                              ? "bg-green-500"
-                                                              : "bg-[var(--im-menu-raised,#d1d5db)]"
-                                                    }`}
-                                                />
-
-                                                <div>
-                                                    <p className="text-sm font-medium text-[var(--im-menu-text-soft,#1f2937)]">
-                                                        Pedido #
-                                                        {order.display_id ??
-                                                            order.id.slice(0, 4)}
-                                                    </p>
-                                                    <p className="text-xs text-[var(--im-menu-subtle,#9ca3af)]">
-                                                        {new Date(
-                                                            order.created_at
-                                                        ).toLocaleDateString(
-                                                            "pt-BR"
-                                                        )}
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            {order.loyalty_points_used >
-                                            0 ? (
-                                                <span className="rounded-full bg-[var(--im-menu-info-bg,#dbeafe)] px-2 py-1 text-xs font-bold text-[var(--im-menu-info-text,#2563eb)]">
-                                                    Trocou{" "}
-                                                    {
-                                                        order.loyalty_points_used
-                                                    }{" "}
-                                                    pts
-                                                </span>
-                                            ) : order.loyalty_credited ? (
-                                                <span className="rounded-full bg-[var(--im-menu-accent-soft,#f144001a)] px-2 py-1 text-xs font-bold text-[var(--im-menu-link,#f14400)]">
-                                                    +1 Selo
-                                                </span>
-                                            ) : (
-                                                <span className="text-xs text-[var(--im-menu-subtle,#9ca3af)]">
-                                                    Não pontuou
-                                                </span>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
+                            <HistoryOrderList orders={orders} showLoyalty={Boolean(program)} />
                         </div>
 
                         <Button
