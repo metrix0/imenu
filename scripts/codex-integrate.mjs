@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { queueAcceptedWorktree } from './codex-cleanup.mjs';
 
-const [action = 'status', input] = process.argv.slice(2);
+const [action = 'status', input, reviewedInput] = process.argv.slice(2);
 const fail = message => { throw new Error(message); };
 function run(cwd, args, { allowFailure = false } = {}) {
     const r = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
@@ -22,6 +22,8 @@ if (!primaryEntry.startsWith('worktree ')) fail('Could not locate the original c
 const primary = path.resolve(primaryEntry.slice('worktree '.length));
 const lock = path.join(common, 'codex-integration-lease');
 const operationLock = path.join(common, 'codex-integration-operation');
+const publishQueue = path.join(common, 'codex-publish-requests');
+const publishRequest = path.join(publishQueue, `${process.pid}-${Date.now()}.pending`);
 const stateFile = path.join(lock, 'state.json');
 const branch = () => git(primary, 'branch', '--show-current');
 const head = () => git(primary, 'rev-parse', 'HEAD');
@@ -55,6 +57,38 @@ function claim() {
     catch (error) {
         if (error.code === 'EEXIST') fail('Integration is busy. Run status, then wait for the owning task.');
         throw error;
+    }
+}
+function pendingPublish() {
+    if (!fs.existsSync(publishQueue)) return [];
+    return fs.readdirSync(publishQueue).flatMap(name => {
+        if (!/^\d+-\d+\.pending$/.test(name)) return [];
+        const pid = Number(name.split('-')[0]);
+        // This is a scheduling request, not the Git lease. A dead publisher must
+        // not block later integration, even if Windows eventually reuses its PID.
+        try { if (Date.now() - fs.statSync(path.join(publishQueue, name)).mtimeMs > 120000) return []; }
+        catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+        try { process.kill(pid, 0); return [pid]; }
+        catch (error) { return error.code === 'ESRCH' ? [] : [pid]; }
+    });
+}
+function tryOperation() {
+    try { fs.mkdirSync(operationLock); return true; }
+    catch (error) { if (error.code === 'EEXIST') return false; throw error; }
+}
+async function waitForOperation(publishing) {
+    let waiting = false;
+    for (;;) {
+        if (!fs.existsSync(lock) && (publishing || !pendingPublish().length) && tryOperation()) {
+            if (!fs.existsSync(lock) && (publishing || !pendingPublish().length)) return;
+            fs.rmdirSync(operationLock);
+        }
+        if (!waiting) {
+            console.log(publishing ? 'Publish queued; waiting for the current integration to finish.' : 'Waiting for integration or queued publication. QA can continue in separate slots.');
+            waiting = true;
+        }
+        if (publishing) fs.utimesSync(publishRequest, new Date(), new Date());
+        await new Promise(resolve => setTimeout(resolve, 500));
     }
 }
 function release() {
@@ -115,21 +149,47 @@ function assertOwnedCandidate(source) {
     if (head() !== state.integrated) fail('Integration HEAD changed unexpectedly. Preserve work and inspect the lease; do not reset.');
     return state;
 }
+function queueAcceptance(state) {
+    try {
+        queueAcceptedWorktree(common, state);
+        console.log('Accepted worktree queued for delayed safe cleanup.');
+    } catch (error) {
+        console.warn('Local acceptance succeeded, but worktree cleanup was not queued: ' + error.message);
+    }
+    console.log('ACCEPTED LOCALLY ' + state.integrated + '; no remote push.');
+}
+function assertReviewedChanges(parent, source, base) {
+    if (sha(reviewedInput) !== base) fail('Local preview changed since review. Compare against current accepted preview, revalidate affected behavior outside the lock and retry submit.');
+    const files = (from, to) => git(primary, 'diff', '--name-only', '-z', '--no-renames', from, to).split('\0').filter(Boolean);
+    const key = file => process.platform === 'win32' ? file.toLowerCase() : file;
+    const incoming = new Set(files(parent, source).map(key));
+    const overlap = files(parent, base).filter(file => incoming.has(key(file)));
+    if (overlap.length) fail('Concurrent changes overlap the candidate: ' + overlap.join(', ') + '. Reconcile and revalidate in the isolated task before submitting.');
+}
 
 let operationClaimed = false;
+let publishQueued = false;
 try {
-    if (action !== 'status') {
-        try {
-            fs.mkdirSync(operationLock);
-            operationClaimed = true;
-        } catch (error) {
-            if (error.code === 'EEXIST') fail('Another integration command is running; wait. An abandoned operation lock requires manual inspection.');
-            throw error;
-        }
+    if (action === 'publish') {
+        if (!samePath(caller, primary)) fail('Publish from the original integration checkout.');
+        fs.mkdirSync(publishQueue, { recursive: true });
+        fs.writeFileSync(publishRequest, '', { flag: 'wx' });
+        publishQueued = true;
+        await waitForOperation(true);
+        operationClaimed = true;
+    } else if (action === 'submit') {
+        sha(input);
+        sha(reviewedInput);
+        await waitForOperation(false);
+        operationClaimed = true;
+    } else if (action !== 'status') {
+        operationClaimed = tryOperation();
+        if (!operationClaimed) fail('Another integration command is running; wait. An abandoned operation lock requires manual inspection.');
+        if (action === 'begin' && pendingPublish().length) fail('Publication is queued; wait for it to finish.');
     }
     if (action === 'status') {
-        console.log(JSON.stringify({ primary, branch: branch(), head: head(), lease: fs.existsSync(lock) ? readState() : null }, null, 2));
-    } else if (action === 'begin') {
+        console.log(JSON.stringify({ primary, branch: branch(), head: head(), lease: fs.existsSync(lock) ? readState() : null, pendingPublish: pendingPublish() }, null, 2));
+    } else if (action === 'begin' || action === 'submit') {
         const source = sha(input);
         if (samePath(caller, primary)) fail('Begin from the isolated task worktree, not the integration checkout.');
         if (git(caller, 'rev-parse', 'HEAD') !== source) fail('Candidate must be the current task worktree commit.');
@@ -144,6 +204,7 @@ try {
             base = head();
             if (ancestor(source, base)) fail('Candidate is already in local preview.');
             if (!ancestor(parents[1], base)) fail('Task base no longer belongs to local preview. Reconcile against current local preview first.');
+            if (action === 'submit') assertReviewedChanges(parents[1], source, base);
             writeState({ phase: 'preparing', source, sourceWorktree: caller, base, startedAt: new Date().toISOString() });
             mutated = true;
             const pick = attempt(primary, 'cherry-pick', source);
@@ -157,8 +218,16 @@ try {
             }
             assertClean();
             const integrated = head();
-            writeState({ phase: 'integrated', source, sourceWorktree: caller, base, integrated, startedAt: new Date().toISOString() });
-            console.log('INTEGRATED ' + integrated + '\nValidate on http://localhost:3000 while holding the lease. Use accept or reject with ' + source + '.');
+            const state = { phase: 'integrated', source, sourceWorktree: caller, base, integrated, startedAt: new Date().toISOString() };
+            writeState(state);
+            if (action === 'submit') {
+                // The task already completed the required QA on its isolated candidate.
+                // The reviewed preview SHA and path overlap guard prevent unreviewed integration.
+                release();
+                queueAcceptance(state);
+            } else {
+                console.log('INTEGRATED ' + integrated + '\nValidate this legacy lease and use accept or reject with ' + source + '.');
+            }
         } catch (error) {
             // If we cannot prove that the integration checkout is unchanged, keep the lease.
             if (!mutated) release();
@@ -170,13 +239,7 @@ try {
         const state = assertOwnedCandidate(source);
         // Required QA must have passed before this command; automation cannot certify visual quality.
         release();
-        try {
-            queueAcceptedWorktree(common, state);
-            console.log('Accepted worktree queued for delayed safe cleanup.');
-        } catch (error) {
-            console.warn('Local acceptance succeeded, but worktree cleanup was not queued: ' + error.message);
-        }
-        console.log('ACCEPTED LOCALLY ' + state.integrated + '; no remote push.');
+        queueAcceptance(state);
     } else if (action === 'reject') {
         const source = sha(input);
         if (!fs.existsSync(lock)) fail('No integration lease exists.');
@@ -188,7 +251,6 @@ try {
         release();
         console.log('REJECTED candidate ' + source + '; previous preview restored locally.');
     } else if (action === 'publish') {
-        if (!samePath(caller, primary)) fail('Publish from the original integration checkout.');
         claim();
         try {
             assertClean();
@@ -204,11 +266,12 @@ try {
             release();
         }
     } else {
-        fail('Usage: node scripts/codex-integrate.mjs status|begin <sha>|accept <sha>|reject <sha>|publish');
+        fail('Usage: node scripts/codex-integrate.mjs status|submit <candidate-sha> <reviewed-preview-sha>|publish|begin <sha>|accept <sha>|reject <sha>');
     }
 } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
 } finally {
-    if (operationClaimed) fs.rmdirSync(operationLock);
+    try { if (operationClaimed) fs.rmdirSync(operationLock); }
+    finally { if (publishQueued) fs.rmSync(publishRequest, { force: true }); }
 }
