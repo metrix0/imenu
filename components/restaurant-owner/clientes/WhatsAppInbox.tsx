@@ -1005,7 +1005,10 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                     </span>
                                     <span className="min-w-0 flex-1 self-center space-y-1">
                                         <span className="flex min-w-0 items-center justify-between gap-2">
-                                            <span className="min-w-0 truncate text-sm leading-5 font-medium panel-text-primary">{contactName(contact)}</span>
+                                            <span className="flex min-w-0 items-center gap-1.5">
+                                                <span className="min-w-0 truncate text-sm leading-5 font-medium panel-text-primary">{contactName(contact)}</span>
+                                                {contact.awaiting_handoff && <Badge variant="warning" className="whitespace-nowrap">Aguardando atendimento</Badge>}
+                                            </span>
                                             <time dateTime={contact.last_at} className="shrink-0 whitespace-nowrap text-[11px] leading-4 tabular-nums panel-text-secondary">
                                                 {new Date(contact.last_at).toDateString() === new Date().toDateString()
                                                     ? formatTime.format(new Date(contact.last_at)) : formatDate.format(new Date(contact.last_at))}
@@ -1016,7 +1019,6 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                             <span className="min-w-0 flex-1 truncate text-xs leading-4 panel-text-secondary">{previewText(contact)}</span>
                                             <span className={`ml-auto size-2 shrink-0 rounded-full bg-brand ${contact.unread ? "" : "invisible"}`} aria-hidden="true" />
                                         </span>
-                                        {contact.awaiting_handoff && <Badge variant="warning">Aguardando atendimento</Badge>}
                                     </span>
                                 </button>
                                 {!instagramContact(contact) && <div className="absolute bottom-0 right-1">
