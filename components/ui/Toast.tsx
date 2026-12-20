@@ -31,6 +31,7 @@ type QueueAction =
 
 const MAX_VISIBLE = 2;
 const EXIT_MS = 300;
+const STACK_REFLOW_MS = 200;
 const QUEUE_DELAY_MS = 600;
 export const initialToastQueue: ToastQueueState = { visible: [], queued: [], cooldown: false, transition: 0 };
 
@@ -122,7 +123,7 @@ function ToastCard({ message, type = "info", action, dismiss, visible, onDismiss
     const actionStyle = "shrink-0 cursor-pointer rounded-md px-2.5 py-1.5 text-xs panel-type-xs font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
     return (
         <div data-ui="toast" data-type={type} role="status" aria-live="polite" aria-hidden={!visible}
-            className={`${fixed ? "fixed left-1/2 top-4 z-[5000] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 sm:left-4 sm:w-auto sm:max-w-lg" : "w-full max-w-full sm:w-fit"} rounded-lg panel-radius-card text-center text-sm panel-type-sm font-medium text-white shadow-xl transition-[transform,opacity] duration-300 ${colors[type]} ${visible ? "pointer-events-auto translate-y-0 opacity-100 sm:translate-x-0" : "pointer-events-none -translate-y-3 opacity-0 sm:-translate-x-full sm:translate-y-0"}`}>
+            className={`${fixed ? "fixed left-1/2 top-4 z-[5000] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 sm:left-4 sm:w-auto sm:max-w-lg" : "w-full max-w-full sm:w-fit"} rounded-lg panel-radius-card text-center text-sm panel-type-sm font-medium text-white shadow-xl transition-all duration-300 ${colors[type]} ${visible ? "pointer-events-auto translate-y-0 opacity-100 sm:translate-x-0" : "pointer-events-none -translate-y-3 opacity-0 sm:-translate-x-full sm:translate-y-0"}`}>
             <div className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 ${clickToast ? "" : "px-4 py-3"} ${action || dismiss ? "text-left" : "justify-center sm:justify-start sm:text-left"}`}>
                 {clickToast ? (
                     <button type="button" disabled={!visible} onClick={runAction} className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
@@ -151,10 +152,14 @@ function ManagedToast({ entry, dismiss, finish }: {
     finish: (id: number) => void;
 }) {
     const [entered, setEntered] = useState(false);
+    const [collapsed, setCollapsed] = useState(false);
     const close = useCallback(() => dismiss(entry.id), [dismiss, entry.id]);
     useEffect(() => {
-        const frame = requestAnimationFrame(() => setEntered(true));
-        return () => cancelAnimationFrame(frame);
+        let enterFrame = 0;
+        const initialFrame = requestAnimationFrame(() => {
+            enterFrame = requestAnimationFrame(() => setEntered(true));
+        });
+        return () => { cancelAnimationFrame(initialFrame); cancelAnimationFrame(enterFrame); };
     }, []);
     useEffect(() => {
         if (!entered || entry.closing) return;
@@ -163,15 +168,21 @@ function ManagedToast({ entry, dismiss, finish }: {
     }, [entered, entry.closing, entry.duration, close]);
     useEffect(() => {
         if (!entry.closing) return;
+        // The toast keeps its space while it slides away, then the stack contracts.
+        const timer = window.setTimeout(() => setCollapsed(true), EXIT_MS);
+        return () => window.clearTimeout(timer);
+    }, [entry.closing]);
+    useEffect(() => {
+        if (!collapsed) return;
         const timer = window.setTimeout(() => {
             finish(entry.id);
             entry.onClose?.();
-        }, EXIT_MS);
+        }, STACK_REFLOW_MS);
         return () => window.clearTimeout(timer);
-    }, [entry.closing, entry.id, entry.onClose, finish]);
+    }, [collapsed, entry.id, entry.onClose, finish]);
 
     return (
-        <div data-toast-id={entry.id} className={`grid transition-[grid-template-rows,margin] duration-300 ${entry.closing ? "mb-0 grid-rows-[0fr]" : "mb-2 grid-rows-[1fr]"}`}>
+        <div data-toast-id={entry.id} className={`grid transition-[grid-template-rows,margin-bottom] duration-200 ${collapsed ? "mb-0 grid-rows-[0fr]" : "mb-3 grid-rows-[1fr] sm:mb-2"}`}>
             <div className="min-h-0">
                 <ToastCard {...entry} visible={entered && !entry.closing} onDismiss={close} />
             </div>
