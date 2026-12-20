@@ -9,14 +9,15 @@ import Tooltip from "@/components/ui/Tooltip";
 import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import Input from "@/components/ui/Input";
 
-type ResourceRow = readonly [title: string, imenu: string, competitor: string, description: string, catalogAvailability?: "plus"];
-type ResourceSection = { title: string; categoryTitle?: string; description?: string; imenu?: string; competitor?: string; rows: readonly ResourceRow[] };
+type ResourceRow = readonly [title: string, imenu: string, competitor: string, description: string, catalog?: { only?: true; availability?: "plus" }];
+type ResourceSection = { title: string; categoryTitle?: string; catalogTitle?: string; description?: string; imenu?: string; competitor?: string; rows: readonly ResourceRow[] };
 type ComparisonRow = { key: string; title: string; description?: string; imenu?: string; competitor?: string; section: boolean; catalogAvailability?: "plus" };
 
 const RESOURCE_SECTIONS: readonly ResourceSection[] = [
     {
         title: "Cardápio Digital Ilimitado",
         categoryTitle: "Cardápio Digital",
+        catalogTitle: "Cardápio Digital Grátis",
         description: "Monte seu cardápio online com categorias, itens e adicionais.",
         imenu: "check",
         competitor: "limited",
@@ -27,6 +28,7 @@ const RESOURCE_SECTIONS: readonly ResourceSection[] = [
             ["Fotos em Alta qualidade", "check", "limited", "Mostre cada produto com uma foto de alta qualidade."],
             ["Vídeos e múltiplas fotos por item no cardápio", "iMenu Plus", "limited", "Adicione até três mídias por item, incluindo um vídeo."],
             ["Horários de exibição por item do cardápio", "check", "limited", "Defina os dias e horários em que cada item aparece."],
+            ["Controle de estoque", "check", "-", "Atualize o estoque automaticamente a cada pedido e evite vender produtos esgotados.", { only: true }],
             ["Cardápio com Tema Escuro", "iMenu Plus", "limited", "Personalize a aparência do cardápio com o tema escuro."],
             ["Cores do cardápio", "iMenu Plus", "-", "Use as cores de destaque da sua marca no cardápio."],
             ["Aplicativo para celular", "check", "limited", "Acesse o painel do restaurante pelo celular."],
@@ -34,7 +36,7 @@ const RESOURCE_SECTIONS: readonly ResourceSection[] = [
             ["Seu domínio customizado", "check", "limited", "Use um endereço com a marca do seu restaurante para abrir o cardápio."],
             ["SEO (automático, mais vendas)", "check", "limited", "Conte com páginas preparadas para os mecanismos de busca."],
             ["Identidade visual personalizada", "check", "limited", "Personalize a capa, o logo e as informações da sua loja."],
-            ["Sem marca d'água", "check", "limited", "Remova a assinatura do iMenu no rodapé do cardápio.", "plus"],
+            ["Sem marca d'água", "check", "limited", "Remova a assinatura do iMenu no rodapé do cardápio.", { availability: "plus" }],
             ["Painel para Garçom e Motoboy", "check", "limited", "Organize o atendimento das mesas e acompanhe as entregas."],
             ["Download Cardápio em PDF", "iMenu Plus", "limited", "Baixe seu cardápio em PDF para imprimir ou compartilhar."],
         ],
@@ -45,11 +47,15 @@ const RESOURCE_SECTIONS: readonly ResourceSection[] = [
             ["Robô WhatsApp", "check", "limited", "Automatize respostas comuns e encaminhe seus clientes para o cardápio."],
             ["Robô WhatsApp mais inteligênte com IA", "iMenu Plus", "limited", "Converse com clientes, responda dúvidas e finalize pedidos pelo WhatsApp com IA."],
             ["Alta conversão", "check", "limited", "Facilite a compra com um fluxo de pedidos pensado para o celular."],
+            ["Pix Online com confirmação automática", "check", "-", "Receba o Pix diretamente pelo cardápio. Taxa de processamento de 0,99% por pedido.", { only: true }],
+            ["Taxa de entrega por KM ou bairro", "check", "-", "Defina valores e prazos de entrega por distância ou por bairro.", { only: true }],
+            ["Modo cidade com CEP único", "check", "-", "Receba pedidos sem exigir CEP, com taxa por bairro e ponto de referência.", { only: true }],
             ["Cliente acompanha pedido", "tracking", "limited", "O cliente consulta o andamento na página do pedido e pelo WhatsApp."],
             ["Agendamento de pedido", "check", "limited", "Permita que o cliente escolha um dia e horário futuro para o pedido."],
             ['Modo "Só trabalho com Encomendas"', "check", "limited", "Receba encomendas com antecedência, nos horários definidos pela loja."],
             ["Recomendação de Produtos no carrinho (Manual)", "check", "limited", "Escolha quais produtos recomendar junto ao pedido."],
             ["Notificações de pedidos", "notification", "limited", "Acompanhe notificações de novos pedidos no painel e pelo WhatsApp."],
+            ["Aceite automático de pedidos", "check", "-", "Inicie o preparo automaticamente sem precisar aceitar cada pedido.", { only: true }],
             ["Atualizar cliente sobre status do pedido via WhatsApp Automaticamente", "plusLink", "limited", "Envie atualizações automáticas do pedido pelo WhatsApp com mensagens personalizáveis."],
             ["Recomendação de Produtos no carrinho (Automática)", "iMenu Plus", "limited", "Sugira automaticamente produtos que combinam com o pedido."],
         ],
@@ -61,11 +67,13 @@ const RESOURCE_SECTIONS: readonly ResourceSection[] = [
             ["Inbox Omnichannel: Central de Conversas com IA", "iMenu Plus", "limited", "Centralize as conversas no WhatsApp e alterne entre o robô e o atendimento humano."],
             ["Rastreio de hábitos de consumo com IA", "iMenu Plus", "limited", "Identifique hábitos de compra para incentivar novos pedidos."],
             ["Gestor de pedidos (balcão)", "check", "limited", "Registre vendas presenciais e gerencie os pedidos em um só painel."],
+            ["Impressão automática de pedidos", "check", "-", "Envie os pedidos automaticamente para a impressora da cozinha.", { only: true }],
             ["Suporte humanizado", "support", "limited", "Fale com nossa equipe de suporte todos os dias."],
             ["Painel Financeiro", "check", "limited", "Acompanhe o faturamento e os indicadores de vendas do restaurante."],
             ["Notas Fiscais Ilimitadas", "iMenu Plus", "limited", "Emita NFC-e automaticamente quando seu restaurante atende aos requisitos fiscais."],
             ["Fechamento de Caixa (entradas e retiradas)", "check", "limited", "Controle entradas, retiradas e o fechamento do caixa."],
             ["QR Code na mesa", "Grátis", "limited", "Permita que os clientes abram o cardápio e façam pedidos pela mesa."],
+            ["QR Code de mesa personalizável", "check", "-", "Personalize o visual dos QR Codes das mesas e baixe os arquivos para impressão.", { only: true }],
             ["Painel do Garçom", "Grátis", "limited", "Sua equipe lança e acompanha os pedidos das mesas pelo painel."],
             ["Bugs Corrigidos em 1 dia útil", "check", "limited", "Reporte falhas à nossa equipe para agilizar a correção."],
             ["Modo Vitrine (cardápio sem pedidos)", "check", "limited", "Exiba seus produtos como catálogo digital, sem receber pedidos."],
@@ -81,7 +89,8 @@ const RESOURCE_SECTIONS: readonly ResourceSection[] = [
             ["Cupons de desconto", "check", "limited", "Ofereça cupons com regras de desconto personalizadas."],
             ["Fidelidade", "check", "limited", "Recompense os clientes que voltam a comprar no seu restaurante."],
             ["Google Analytics Integrado", "check", "limited", "Conecte o Google Analytics para acompanhar os acessos ao cardápio."],
-            ["Pixel Meta (Facebook/Instagram) Integrado", "check", "limited", "Conecte o Pixel da Meta para acompanhar eventos do cardápio."],
+            ["Google Tag Manager e Google Ads", "check", "-", "Conecte suas tags ao cardápio para acompanhar campanhas e conversões.", { only: true }],
+            ["Pixel Meta (Facebook/Instagram) Integrado", "check", "limited", "Acompanhe eventos e conversões do cardápio com o Pixel e a API de Conversões da Meta."],
             ["Relatórios e Analytics", "analyticsDetails", "limited", "Analise cliques, visualizações, valor médio do carrinho e origem dos acessos."],
             ["Link para WhatsApp e redes", "check", "limited", "Adicione seus canais de contato e redes sociais ao cardápio."],
             ["Mensagens de Marketing Automáticas", "iMenu Plus", "limited", "Recupere carrinhos e reative clientes com mensagens automáticas no WhatsApp."],
@@ -178,7 +187,7 @@ export function LandingResourceComparisonList() {
                         </div>
                     )}
                     <ul className="mt-2 divide-y divide-[var(--panel-border)]">
-                        {section.rows.map(([feature, imenu, competitor]) => (
+                        {section.rows.filter(row => !row[4]?.only).map(([feature, imenu, competitor]) => (
                             <li key={feature} className="py-3">
                                 <p className="text-sm font-medium leading-5 text-[color:var(--panel-text)]">{feature}</p>
                                 <div className="mt-2 grid grid-cols-2 gap-3">
@@ -200,11 +209,12 @@ export function LandingResourceComparisonList() {
     );
 }
 
-function comparisonRows(section: ResourceSection, includeHeading: boolean): ComparisonRow[] {
+function comparisonRows(section: ResourceSection, includeHeading: boolean, catalog = false): ComparisonRow[] {
+    const title = catalog ? section.catalogTitle ?? section.title : section.title;
     return [
-        ...(includeHeading ? [{ key: section.title, title: section.title, description: section.description, imenu: section.imenu, competitor: section.competitor, section: true }] : []),
-        ...section.rows.map(([title, imenu, competitor, description, catalogAvailability]) => ({
-            key: section.title + ":" + title, title, imenu, competitor, description, catalogAvailability, section: false,
+        ...(includeHeading ? [{ key: title, title, description: section.description, imenu: section.imenu, competitor: section.competitor, section: true }] : []),
+        ...section.rows.filter(row => catalog || !row[4]?.only).map(([title, imenu, competitor, description, options]) => ({
+            key: section.title + ":" + title, title, imenu, competitor, description, catalogAvailability: options?.availability, section: false,
         })),
     ];
 }
@@ -255,12 +265,12 @@ function normalizeSearch(value: string) {
 }
 
 const FREE_FEATURES_TITLE = "Grátis para sempre";
-const FREE_FEATURES = new Set(["Cardápio Digital Ilimitado", "Pedidos ilimitados", "Zero Taxas", "Scanear cardápio com IA"]);
+const FREE_FEATURES = new Set(["Cardápio Digital Grátis", "Pedidos ilimitados", "Zero Taxas", "Scanear cardápio com IA"]);
 
 const resourceGroups = RESOURCE_SECTIONS.map(section => ({
     title: section.title,
     categoryTitle: section.categoryTitle ?? section.title,
-    rows: comparisonRows(section, Boolean(section.imenu || section.competitor)),
+    rows: comparisonRows(section, Boolean(section.imenu || section.competitor), true),
 }));
 
 const catalogSections = [
