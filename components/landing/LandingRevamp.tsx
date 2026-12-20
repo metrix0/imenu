@@ -182,8 +182,8 @@ function MenuDemoArticle({ src }: { src: string }) {
     return <article data-enter="" id="testar-cardapio" className="min-w-0 scroll-mt-5">
         <div className={styles.demoTitle}>
             <h3 className="flex items-center gap-2"><PanelIcon icon={ShoppingBag} iconSize={20} className="text-brand" />Cardápio digital</h3>
-            <a href={src} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--panel-border)] bg-white px-2.5 text-xs font-medium text-brand hover:text-[#c43700] sm:text-sm">
-                Abrir em outra aba <PanelIcon icon={ExternalLink} iconSize={14} />
+            <a href={src} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--panel-border)] bg-white px-2.5 text-xs font-medium hover:text-[#c43700] sm:text-sm">
+                Ver em outra aba <PanelIcon icon={ExternalLink} iconSize={14} />
             </a>
         </div>
         <DemoSurface><MenuDemo src={src} status={status} setStatus={setStatus} /></DemoSurface>
