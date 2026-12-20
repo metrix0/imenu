@@ -1,98 +1,99 @@
 "use client";
 
-import { useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { Check, Clock, Crown, ExternalLink, Info, Search, X } from "lucide-react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Badge from "@/components/ui/Badge";
 import DataTable from "@/components/ui/DataTable";
 import Tooltip from "@/components/ui/Tooltip";
-import { CollapsibleChevron } from "@/components/ui/CollapsibleSection";
+import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import Input from "@/components/ui/Input";
 
-type ResourceRow = readonly [string, string, string];
-type ResourceSection = { title: string; categoryTitle?: string; imenu?: string; competitor?: string; rows: readonly ResourceRow[] };
-type ComparisonRow = { key: string; title: string; category: string; imenu?: string; competitor?: string; section: boolean };
+type ResourceRow = readonly [title: string, imenu: string, competitor: string, description: string, catalogAvailability?: "plus"];
+type ResourceSection = { title: string; categoryTitle?: string; description?: string; imenu?: string; competitor?: string; rows: readonly ResourceRow[] };
+type ComparisonRow = { key: string; title: string; description?: string; imenu?: string; competitor?: string; section: boolean; catalogAvailability?: "plus" };
 
 const RESOURCE_SECTIONS: readonly ResourceSection[] = [
     {
         title: "Cardápio Digital Ilimitado",
         categoryTitle: "Cardápio Digital",
+        description: "Monte seu cardápio online com categorias, itens e adicionais.",
         imenu: "check",
         competitor: "limited",
         rows: [
-            ["Pedidos ilimitados", "checkOnly", "limited"],
-            ["Zero Taxas", "zeroFees", "taxed"],
-            ["Scanear cardápio com IA", "Grátis", "limited"],
-            ["Fotos em Alta qualidade", "check", "limited"],
-            ["Vídeos e múltiplas fotos por item no cardápio", "iMenu Plus", "limited"],
-            ["Horários de exibição por item do cardápio", "check", "limited"],
-            ["Cardápio com Tema Escuro", "iMenu Plus", "limited"],
-            ["Cores do cardápio", "iMenu Plus", "-"],
-            ["Aplicativo para celular", "check", "limited"],
-            ["Impressão dos pedidos", "check", "limited"],
-            ["Seu domínio customizado", "check", "limited"],
-            ["SEO (automático, mais vendas)", "check", "limited"],
-            ["Identidade visual personalizada", "check", "limited"],
-            ["Sem marca d'água", "check", "limited"],
-            ["Painel para Garçom e Motoboy", "check", "limited"],
-            ["Download Cardápio em PDF", "iMenu Plus", "limited"],
+            ["Pedidos ilimitados", "checkOnly", "limited", "Receba quantos pedidos quiser, todos os dias."],
+            ["Zero Taxas", "zeroFees", "taxed", "Venda sem comissão por pedido do iMenu. O Pix Online tem taxa de processamento de 0,99%."],
+            ["Scanear cardápio com IA", "Grátis", "limited", "Importe fotos, PDFs ou links e transforme seu cardápio em um catálogo digital."],
+            ["Fotos em Alta qualidade", "check", "limited", "Mostre cada produto com uma foto de alta qualidade."],
+            ["Vídeos e múltiplas fotos por item no cardápio", "iMenu Plus", "limited", "Adicione até três mídias por item, incluindo um vídeo."],
+            ["Horários de exibição por item do cardápio", "check", "limited", "Defina os dias e horários em que cada item aparece."],
+            ["Cardápio com Tema Escuro", "iMenu Plus", "limited", "Personalize a aparência do cardápio com o tema escuro."],
+            ["Cores do cardápio", "iMenu Plus", "-", "Use as cores de destaque da sua marca no cardápio."],
+            ["Aplicativo para celular", "check", "limited", "Acesse o painel do restaurante pelo celular."],
+            ["Impressão dos pedidos", "check", "limited", "Imprima pedidos e comandas para organizar o preparo."],
+            ["Seu domínio customizado", "check", "limited", "Use um endereço com a marca do seu restaurante para abrir o cardápio."],
+            ["SEO (automático, mais vendas)", "check", "limited", "Conte com páginas preparadas para os mecanismos de busca."],
+            ["Identidade visual personalizada", "check", "limited", "Personalize a capa, o logo e as informações da sua loja."],
+            ["Sem marca d'água", "check", "limited", "Remova a assinatura do iMenu no rodapé do cardápio.", "plus"],
+            ["Painel para Garçom e Motoboy", "check", "limited", "Organize o atendimento das mesas e acompanhe as entregas."],
+            ["Download Cardápio em PDF", "iMenu Plus", "limited", "Baixe seu cardápio em PDF para imprimir ou compartilhar."],
         ],
     },
     {
         title: "Pedidos e Delivery",
         rows: [
-            ["Robô WhatsApp", "check", "limited"],
-            ["Robô WhatsApp mais inteligênte com IA", "iMenu Plus", "limited"],
-            ["Alta conversão", "check", "limited"],
-            ["Cliente acompanha pedido", "tracking", "limited"],
-            ["Agendamento de pedido", "check", "limited"],
-            ['Modo "Só trabalho com Encomendas"', "check", "limited"],
-            ["Recomendação de Produtos no carrinho (Manual)", "check", "limited"],
-            ["Notificações de pedidos", "notification", "limited"],
-            ["Atualizar cliente sobre status do pedido via WhatsApp Automaticamente", "plusLink", "limited"],
-            ["Recomendação de Produtos no carrinho (Automática)", "iMenu Plus", "limited"],
+            ["Robô WhatsApp", "check", "limited", "Automatize respostas comuns e encaminhe seus clientes para o cardápio."],
+            ["Robô WhatsApp mais inteligênte com IA", "iMenu Plus", "limited", "Converse com clientes, responda dúvidas e finalize pedidos pelo WhatsApp com IA."],
+            ["Alta conversão", "check", "limited", "Facilite a compra com um fluxo de pedidos pensado para o celular."],
+            ["Cliente acompanha pedido", "tracking", "limited", "O cliente consulta o andamento na página do pedido e pelo WhatsApp."],
+            ["Agendamento de pedido", "check", "limited", "Permita que o cliente escolha um dia e horário futuro para o pedido."],
+            ['Modo "Só trabalho com Encomendas"', "check", "limited", "Receba encomendas com antecedência, nos horários definidos pela loja."],
+            ["Recomendação de Produtos no carrinho (Manual)", "check", "limited", "Escolha quais produtos recomendar junto ao pedido."],
+            ["Notificações de pedidos", "notification", "limited", "Acompanhe notificações de novos pedidos no painel e pelo WhatsApp."],
+            ["Atualizar cliente sobre status do pedido via WhatsApp Automaticamente", "plusLink", "limited", "Envie atualizações automáticas do pedido pelo WhatsApp com mensagens personalizáveis."],
+            ["Recomendação de Produtos no carrinho (Automática)", "iMenu Plus", "limited", "Sugira automaticamente produtos que combinam com o pedido."],
         ],
     },
     {
         title: "Operação e CRM",
         rows: [
-            ["CRM", "check", "limited"],
-            ["Inbox Omnichannel: Central de Conversas com IA", "iMenu Plus", "limited"],
-            ["Rastreio de hábitos de consumo com IA", "iMenu Plus", "limited"],
-            ["Gestor de pedidos (balcão)", "check", "limited"],
-            ["Suporte humanizado", "support", "limited"],
-            ["Painel Financeiro", "check", "limited"],
-            ["Notas Fiscais Ilimitadas", "iMenu Plus", "limited"],
-            ["Fechamento de Caixa (entradas e retiradas)", "check", "limited"],
-            ["QR Code na mesa", "Grátis", "limited"],
-            ["Painel do Garçom", "Grátis", "limited"],
-            ["Bugs Corrigidos em 1 dia útil", "check", "limited"],
-            ["Modo Vitrine (cardápio sem pedidos)", "check", "limited"],
-            ["Dividir Pizza em vários sabores", "check", "limited"],
-            ["Solicitação de integrações e funcionalidades", "iMenu Plus", "limited"],
-            ["API Aberta", "development", "-"],
+            ["CRM", "check", "limited", "Organize seus clientes e consulte o histórico de pedidos."],
+            ["Inbox Omnichannel: Central de Conversas com IA", "iMenu Plus", "limited", "Centralize as conversas no WhatsApp e alterne entre o robô e o atendimento humano."],
+            ["Rastreio de hábitos de consumo com IA", "iMenu Plus", "limited", "Identifique hábitos de compra para incentivar novos pedidos."],
+            ["Gestor de pedidos (balcão)", "check", "limited", "Registre vendas presenciais e gerencie os pedidos em um só painel."],
+            ["Suporte humanizado", "support", "limited", "Fale com nossa equipe de suporte todos os dias."],
+            ["Painel Financeiro", "check", "limited", "Acompanhe o faturamento e os indicadores de vendas do restaurante."],
+            ["Notas Fiscais Ilimitadas", "iMenu Plus", "limited", "Emita NFC-e automaticamente quando seu restaurante atende aos requisitos fiscais."],
+            ["Fechamento de Caixa (entradas e retiradas)", "check", "limited", "Controle entradas, retiradas e o fechamento do caixa."],
+            ["QR Code na mesa", "Grátis", "limited", "Permita que os clientes abram o cardápio e façam pedidos pela mesa."],
+            ["Painel do Garçom", "Grátis", "limited", "Sua equipe lança e acompanha os pedidos das mesas pelo painel."],
+            ["Bugs Corrigidos em 1 dia útil", "check", "limited", "Reporte falhas à nossa equipe para agilizar a correção."],
+            ["Modo Vitrine (cardápio sem pedidos)", "check", "limited", "Exiba seus produtos como catálogo digital, sem receber pedidos."],
+            ["Dividir Pizza em vários sabores", "check", "limited", "Configure tamanhos, divisão de sabores e adicionais para as pizzas."],
+            ["Solicitação de integrações e funcionalidades", "iMenu Plus", "limited", "Solicite integrações e novas funcionalidades pelo atendimento exclusivo."],
+            ["API Aberta", "development", "-", "Integração de sistemas externos ao iMenu."],
         ],
     },
     {
         title: "Marketing e Analytics",
         rows: [
-            ["Promoções Avançadas", "check", "limited"],
-            ["Cupons de desconto", "check", "limited"],
-            ["Fidelidade", "check", "limited"],
-            ["Google Analytics Integrado", "check", "limited"],
-            ["Pixel Meta (Facebook/Instagram) Integrado", "check", "limited"],
-            ["Relatórios e Analytics", "analyticsDetails", "limited"],
-            ["Link para WhatsApp e redes", "check", "limited"],
-            ["Mensagens de Marketing Automáticas", "iMenu Plus", "limited"],
-            ["Planilha de pedidos", "iMenu Plus", "-"],
+            ["Promoções Avançadas", "check", "limited", "Crie ofertas e promoções para incentivar novos pedidos."],
+            ["Cupons de desconto", "check", "limited", "Ofereça cupons com regras de desconto personalizadas."],
+            ["Fidelidade", "check", "limited", "Recompense os clientes que voltam a comprar no seu restaurante."],
+            ["Google Analytics Integrado", "check", "limited", "Conecte o Google Analytics para acompanhar os acessos ao cardápio."],
+            ["Pixel Meta (Facebook/Instagram) Integrado", "check", "limited", "Conecte o Pixel da Meta para acompanhar eventos do cardápio."],
+            ["Relatórios e Analytics", "analyticsDetails", "limited", "Analise cliques, visualizações, valor médio do carrinho e origem dos acessos."],
+            ["Link para WhatsApp e redes", "check", "limited", "Adicione seus canais de contato e redes sociais ao cardápio."],
+            ["Mensagens de Marketing Automáticas", "iMenu Plus", "limited", "Recupere carrinhos e reative clientes com mensagens automáticas no WhatsApp."],
+            ["Planilha de pedidos", "iMenu Plus", "-", "Exporte seus pedidos para uma planilha personalizável."],
         ],
     },
     {
         title: "Inteligência Artificial",
         rows: [
-            ["Assistente IA: para Melhorar o Cardápio", "assistantLimited", "limited"],
-            ["Análise avançada com IA", "iMenu Plus", "limited"],
-            ["Geração de imagens com IA", "assistantLimited", "limited"],
+            ["Assistente IA: para Melhorar o Cardápio", "assistantLimited", "limited", "Converse com a IA, melhore descrições e aplique sugestões no cardápio."],
+            ["Análise avançada com IA", "iMenu Plus", "limited", "Analise seu cardápio e suas vendas e aplique recomendações de IA em 1 clique."],
+            ["Geração de imagens com IA", "assistantLimited", "limited", "Crie imagens dos produtos com a IA do iMenu."],
         ],
     },
 ];
@@ -201,23 +202,19 @@ export function LandingResourceComparisonList() {
 
 function comparisonRows(section: ResourceSection, includeHeading: boolean): ComparisonRow[] {
     return [
-        ...(includeHeading ? [{ key: section.title, title: section.title, category: section.title, imenu: section.imenu, competitor: section.competitor, section: true }] : []),
-        ...section.rows.map(([title, imenu, competitor]) => ({ key: section.title + ":" + title, title, category: section.title, imenu, competitor, section: false })),
+        ...(includeHeading ? [{ key: section.title, title: section.title, description: section.description, imenu: section.imenu, competitor: section.competitor, section: true }] : []),
+        ...section.rows.map(([title, imenu, competitor, description, catalogAvailability]) => ({
+            key: section.title + ":" + title, title, imenu, competitor, description, catalogAvailability, section: false,
+        })),
     ];
 }
 
-function ResourceDataTable({ rows, rowAttributes, sectionContent }: {
-    rows: ComparisonRow[];
-    rowAttributes?: (row: ComparisonRow) => Pick<HTMLAttributes<HTMLTableRowElement>, "id" | "hidden">;
-    sectionContent?: (row: ComparisonRow) => ReactNode;
-}) {
+function ResourceDataTable({ rows }: { rows: ComparisonRow[] }) {
     return (
         <DataTable
             rows={rows}
             rowKey={(row) => row.key}
             rowVariant={(row) => row.section ? "section" : "default"}
-            rowAttributes={rowAttributes}
-            sectionContent={sectionContent}
             columns={[
                 {
                     key: "feature",
@@ -258,44 +255,91 @@ function matchingSections(query: string) {
     return RESOURCE_SECTIONS.map(section => ({
         title: section.title,
         categoryTitle: section.categoryTitle ?? section.title,
-        // Preserve the availability of the first category as its own comparison row.
-        rows: comparisonRows(section, Boolean(section.imenu || section.competitor)).map(row =>
-            row.section ? { ...row, key: row.key + ":overview", section: false } : row
-        ).filter(row => {
-            const text = normalizeSearch((section.categoryTitle ?? section.title) + " " + row.title);
+        rows: comparisonRows(section, Boolean(section.imenu || section.competitor)).filter(row => {
+            const text = normalizeSearch([section.categoryTitle ?? section.title, row.title, row.description].join(" "));
             return terms.every(term => term.length > 2 ? text.includes(term) : text.split(" ").some(word => word.startsWith(term)));
         }),
     })).filter(section => section.rows.length > 0);
 }
 
+const HIGHLIGHTED_RESOURCES = new Set([
+    "Cardápio Digital Ilimitado",
+    "Pedidos ilimitados",
+    "Zero Taxas",
+    "Scanear cardápio com IA",
+    "Robô WhatsApp",
+]);
+
+const comparisonHighlights = RESOURCE_SECTIONS.flatMap(section =>
+    comparisonRows(section, Boolean(section.imenu || section.competitor))
+).filter(row => HIGHLIGHTED_RESOURCES.has(row.title)).map(row => ({ ...row, section: false }));
+
+function ResourceAccess({ row }: { row: ComparisonRow }) {
+    if (row.catalogAvailability === "plus" || row.imenu === "iMenu Plus" || row.imenu === "plusLink") {
+        return <Badge variant="neutral" title="Disponível no iMenu Plus">Plus</Badge>;
+    }
+    if (row.imenu === "assistantLimited") return <Badge variant="neutral">Grátis, com limites</Badge>;
+    if (row.imenu === "development") return <Badge variant="neutral">Em desenvolvimento</Badge>;
+    return null;
+}
+
+function ResourceCategory({ title, rows, open, onOpenChange }: {
+    title: string;
+    rows: ComparisonRow[];
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}) {
+    const disclosure = useCollapsible({ open, onOpenChange });
+    return (
+        <section data-resource-category="">
+            <h4>
+                <button {...disclosure.triggerProps}
+                    className="flex min-h-12 w-full min-w-0 cursor-pointer items-center justify-between gap-3 bg-[var(--panel-background)] px-4 py-3 text-left transition-colors hover:bg-[var(--panel-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <span className="text-sm font-semibold sm:text-base">{title}</span>
+                        <span className="text-xs text-[color:var(--panel-muted)]">{" "}{rows.length} {rows.length === 1 ? "recurso" : "recursos"}</span>
+                    </span>
+                    <CollapsibleChevron expanded={open} size="md" className="text-[color:var(--panel-muted)]" />
+                </button>
+            </h4>
+            <CollapsibleContent id={disclosure.contentId} expanded={open} className="!duration-300 motion-reduce:!transition-none">
+                <ul className="border-t border-[var(--panel-border)]">
+                    {rows.map(row => (
+                        <li key={row.key} data-resource-item="" className="grid gap-1.5 px-4 py-3 even:bg-[var(--panel-background)] sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-baseline sm:gap-6">
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                <strong className="text-sm font-semibold leading-5">{row.title}</strong>
+                                <ResourceAccess row={row} />
+                            </div>
+                            <p className="text-sm leading-5 text-[color:var(--panel-muted)]">{row.description}</p>
+                        </li>
+                    ))}
+                </ul>
+            </CollapsibleContent>
+        </section>
+    );
+}
+
 export function LandingSearchableResourceComparison() {
-    const id = useId();
     const searchInput = useRef<HTMLInputElement>(null);
     const [query, setQuery] = useState("");
     const [expanded, setExpanded] = useState<string[]>([]);
     const sections = matchingSections(query);
     const searching = Boolean(normalizeSearch(query));
     const matchingCount = sections.reduce((count, section) => count + section.rows.length, 0);
-    const rows: ComparisonRow[] = sections.flatMap(section => [
-        { key: section.title + ":category", title: section.categoryTitle, category: section.title, section: true },
-        ...section.rows,
-    ]);
-    const rowsByCategory = new Map(sections.map(section => [section.title, section.rows]));
-    const rowId = (row: ComparisonRow) => `${id}-${encodeURIComponent(row.key)}`;
 
     function search(value: string) {
         setQuery(value);
         setExpanded(normalizeSearch(value) ? matchingSections(value).map(section => section.title) : []);
     }
 
-    function toggleCategory(title: string) {
-        setExpanded(previous => previous.includes(title) ? previous.filter(value => value !== title) : [...previous, title]);
+    function toggleCategory(title: string, open: boolean) {
+        setExpanded(previous => open ? [...previous, title] : previous.filter(value => value !== title));
     }
 
     return (
         <>
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <h3 className="text-xl font-bold tracking-tight sm:text-2xl">Compare todos os recursos</h3>
+                <h3 className="text-xl font-bold tracking-tight sm:text-2xl">Todos os recursos do iMenu</h3>
                 <div className="w-full sm:max-w-xs">
                     <Input ref={searchInput} type="search" aria-label="Buscar recurso" placeholder="Buscar recurso..." spellCheck={false}
                         icon={<PanelIcon icon={Search} iconSize={18} aria-hidden="true" />}
@@ -310,25 +354,19 @@ export function LandingSearchableResourceComparison() {
             {matchingCount === 0 ? (
                 <p role="status" className="rounded-[10px] border border-[var(--panel-border)] p-5 text-center text-sm text-[color:var(--panel-muted)]">Nenhum recurso encontrado.</p>
             ) : (
-                <div className="landing-resource-table min-w-0">
-                    <ResourceDataTable rows={rows}
-                        rowAttributes={row => ({ id: rowId(row), hidden: !row.section && !expanded.includes(row.category) })}
-                        sectionContent={row => {
-                            const categoryRows = rowsByCategory.get(row.category) ?? [];
-                            const open = expanded.includes(row.category);
-                            return <button type="button" data-resource-section="" aria-expanded={open}
-                                aria-controls={categoryRows.map(rowId).join(" ")}
-                                onClick={() => toggleCategory(row.category)}
-                                className="flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left max-sm:px-1.5 focus-visible:rounded focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
-                                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                                    <span className="font-semibold">{row.title}</span>
-                                    <span className="text-xs font-normal text-[color:var(--panel-muted)]">{" "}{categoryRows.length} {categoryRows.length === 1 ? "recurso" : "recursos"}</span>
-                                </span>
-                                <CollapsibleChevron expanded={open} size="md" className="text-[color:var(--panel-muted)]" />
-                            </button>;
-                        }} />
+                <div className="min-w-0 overflow-hidden rounded-[10px] border border-[var(--panel-border)] divide-y divide-[var(--panel-border)] [overflow-anchor:none]">
+                    {sections.map(section => (
+                        <ResourceCategory key={section.title} title={section.categoryTitle} rows={section.rows}
+                            open={expanded.includes(section.title)} onOpenChange={open => toggleCategory(section.title, open)} />
+                    ))}
                 </div>
             )}
+            <div className="mt-8 sm:mt-10">
+                <h3 className="mb-3 text-lg font-bold sm:text-xl">Compare as principais vantagens</h3>
+                <div className="landing-resource-table min-w-0">
+                    <ResourceDataTable rows={comparisonHighlights} />
+                </div>
+            </div>
         </>
     );
 }

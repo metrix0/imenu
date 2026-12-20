@@ -72,20 +72,6 @@
 }
 
 #comparacao .landing-resource-table table { table-layout: fixed; }
-#comparacao .landing-resource-table tr[hidden] { display: none; }
-#comparacao .landing-resource-table tbody tr:has([data-resource-section]) { background-color: var(--panel-background); }
-#comparacao .landing-resource-table tbody tr:has([data-resource-section]):hover { background-color: var(--panel-soft); }
-#comparacao .landing-resource-table tbody tr:has([data-resource-section]) > th {
-    border-top: 0;
-    padding: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    #comparacao .landing-resource-table tbody tr:not([hidden]):not(:has([data-resource-section])) {
-        animation: comparisonRowIn 0.2s ease-out;
-    }
-}
-@keyframes comparisonRowIn { from { opacity: 0; } to { opacity: 1; } }
 
 @media (max-width: 639px) {
     #comparacao .landing-resource-table :is(thead th, tbody tr > :is(th, td)) {
