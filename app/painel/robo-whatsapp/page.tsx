@@ -592,13 +592,13 @@ export default function RoboWhatsAppPage() {
 
                 {phoneNotificationsDisabled !== null && (
                     <ConfigurationCard
-                        title="Desativar notificações no celular"
-                        description="Silencia as notificações de mensagens do WhatsApp no celular enquanto o robô estiver conectado. Pode também silenciar chamadas."
-                        checked={phoneNotificationsDisabled}
+                        title="Manter notificações no celular"
+                        description="Mantém as notificações do WhatsApp no celular enquanto o robô estiver conectado. Ao desativar, chamadas também podem ser silenciadas."
+                        checked={!phoneNotificationsDisabled}
                         disabled={phoneNotificationsSave.status === "saving"}
                         onChange={value => {
-                            setPhoneNotificationsDisabled(value);
-                            phoneNotificationsSave.schedule(value);
+                            setPhoneNotificationsDisabled(!value);
+                            phoneNotificationsSave.schedule(!value);
                         }}
                         footer={phoneNotificationsSave.error && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-600">{phoneNotificationsSave.error}</p>}
                     />
