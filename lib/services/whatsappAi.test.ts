@@ -432,6 +432,32 @@ test("recovers an incomplete model answer before executing any partial call", as
     expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("FROM items"))).toBe(false);
 });
 
+test("retries a completed text response that has no usable output before alarming", async () => {
+    create.mockResolvedValueOnce({ status: "completed", output_text: "  ", output: [] })
+        .mockResolvedValueOnce({ status: "completed", output_text: "Temos pizza!", output: [] });
+    expect(await getWhatsAppAiReply(input)).toEqual({ text: "Temos pizza!" });
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(recordAiRequestFailure).not.toHaveBeenCalled();
+});
+
+test("alarms once if both completed text responses are empty", async () => {
+    create.mockResolvedValue({ status: "completed", output_text: "", output: [] });
+    expect(await getWhatsAppAiReply(input)).toBeNull();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(recordAiRequestFailure).toHaveBeenCalledTimes(1);
+    expect(recordAiRequestFailure).toHaveBeenCalledWith("whatsapp", "Resposta de texto vazia após nova tentativa.", null, true);
+});
+
+test("accepts a tool call from an empty-response retry without replaying completed tools", async () => {
+    create.mockResolvedValueOnce(call("search_menu", { query: "pizza" }))
+        .mockResolvedValueOnce({ status: "completed", output_text: "", output: [] })
+        .mockResolvedValueOnce(call("order_status"));
+    expect(await getWhatsAppAiReply(input)).toEqual({ flow: "order_status" });
+    expect(create).toHaveBeenCalledTimes(3);
+    expect((query as jest.Mock).mock.calls.filter(([sql]) => sql.includes("catalog.content"))).toHaveLength(1);
+    expect(recordAiRequestFailure).not.toHaveBeenCalled();
+});
+
 
 test("directly sends a current image with its caption and saves a summary separately from the original message", async () => {
     (getWahaMessageMedia as jest.Mock).mockResolvedValueOnce({ data: Buffer.from("image"), mimetype: "image/jpeg", filename: "image.jpg" });

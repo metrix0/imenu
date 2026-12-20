@@ -333,7 +333,25 @@ async function getWhatsAppAiReplyCore({
             }
             if (response.status && response.status !== "completed") return null;
             if (!(await stillLatest())) return { skipReply: true };
-            const calls = await retryWhatsAppInternalStep("interpretar ferramentas", () => response.output.filter(item => item.type === "function_call"));
+            let calls = await retryWhatsAppInternalStep("interpretar ferramentas", () => response.output.filter(item => item.type === "function_call"));
+            if (!imageInputs.length && !calls.length && !response.output_text?.trim()) {
+                aiDeadline.extend();
+                const retryStartedAt = performance.now();
+                // Retry only this model round, keeping prior tool results in the request.
+                response = await send({
+                    ...request,
+                    input: [...request.input, { role: "user" as const, content: whatsappAiContinuationMessage(false) + " Se não houver necessidade de atendimento, retorne NO_REPLY." }],
+                    max_output_tokens: 2_200,
+                });
+                await retryWhatsAppInternalStep("registrar resposta", () => logWhatsAppAiResponse("restaurant", model, retryStartedAt, response));
+                if (response.status && response.status !== "completed") return null;
+                if (!(await stillLatest())) return { skipReply: true };
+                calls = await retryWhatsAppInternalStep("interpretar ferramentas", () => response.output.filter(item => item.type === "function_call"));
+                if (!calls.length && !response.output_text?.trim()) {
+                    noteOpenAiInternalFailure("whatsapp", "Resposta de texto vazia após nova tentativa.");
+                    return null;
+                }
+            }
             if (!calls.length) {
                 let text = await retryWhatsAppInternalStep("interpretar resposta", () => response.output_text?.trim() || "");
                 if (imageInputs.length) {
