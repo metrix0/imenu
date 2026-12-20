@@ -10,13 +10,12 @@ import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/compon
 import Input from "@/components/ui/Input";
 
 type ResourceRow = readonly [title: string, imenu: string, competitor: string, description: string, catalog?: { only?: true; availability?: "plus" }];
-type ResourceSection = { title: string; categoryTitle?: string; catalogTitle?: string; description?: string; imenu?: string; competitor?: string; rows: readonly ResourceRow[] };
-type ComparisonRow = { key: string; title: string; description?: string; imenu?: string; competitor?: string; section: boolean; catalogAvailability?: "plus" };
+type ResourceSection = { title: string; catalogTitle?: string; description?: string; imenu?: string; competitor?: string; rows: readonly ResourceRow[] };
+type ComparisonRow = { key: string; title: string; description?: string; sourceTitle?: string; imenu?: string; competitor?: string; section: boolean; catalogAvailability?: "plus" };
 
 const RESOURCE_SECTIONS: readonly ResourceSection[] = [
     {
         title: "Cardápio Digital Ilimitado",
-        categoryTitle: "Cardápio Digital",
         catalogTitle: "Cardápio Digital Grátis",
         description: "Monte seu cardápio online com categorias, itens e adicionais.",
         imenu: "check",
@@ -265,26 +264,123 @@ function normalizeSearch(value: string) {
 }
 
 const FREE_FEATURES_TITLE = "Grátis para sempre";
-const FREE_FEATURES = new Set(["Cardápio Digital Grátis", "Pedidos ilimitados", "Zero Taxas", "Scanear cardápio com IA"]);
+const catalogResources = new Map(RESOURCE_SECTIONS.flatMap(section => comparisonRows(section, Boolean(section.imenu || section.competitor), true)).map(row => [row.title, row]));
 
-const resourceGroups = RESOURCE_SECTIONS.map(section => ({
-    title: section.title,
-    categoryTitle: section.categoryTitle ?? section.title,
-    rows: comparisonRows(section, Boolean(section.imenu || section.competitor), true),
-}));
+function catalogRow(sourceTitle: string, title = sourceTitle, description?: string): ComparisonRow {
+    const resource = catalogResources.get(sourceTitle);
+    if (!resource) throw new Error(`Unknown landing resource: ${sourceTitle}`);
+    return { ...resource, title, sourceTitle, description: description ?? resource.description };
+}
 
-const catalogSections = [
+const catalogSections: { title: string; description?: string; rows: ComparisonRow[]; comparison?: true }[] = [
     {
         title: FREE_FEATURES_TITLE,
-        categoryTitle: FREE_FEATURES_TITLE,
-        rows: resourceGroups.flatMap(section => section.rows).filter(row => FREE_FEATURES.has(row.title)),
         comparison: true,
+        rows: [
+            catalogRow("Cardápio Digital Grátis"),
+            catalogRow("Pedidos ilimitados"),
+            catalogRow("Zero Taxas"),
+            catalogRow("Scanear cardápio com IA"),
+        ],
     },
-    ...resourceGroups.map(section => ({
-        ...section,
-        comparison: false,
-        rows: section.rows.filter(row => !FREE_FEATURES.has(row.title)),
-    })),
+    {
+        title: "Cardápio digital",
+        description: "Personalize seu cardápio e facilite a compra.",
+        rows: [
+            catalogRow("Identidade visual personalizada", "Identidade visual personalizada", "Adicione sua logo, capa e informações."),
+            catalogRow("Fotos em Alta qualidade", "Fotos em alta qualidade", "Valorize seus produtos com imagens nítidas."),
+            catalogRow("Controle de estoque"),
+            catalogRow("Horários de exibição por item do cardápio", "Horários de disponibilidade", "Defina quando cada produto aparece."),
+            catalogRow("Dividir Pizza em vários sabores", "Pizzas com múltiplos sabores", "Configure tamanhos, sabores e adicionais."),
+            catalogRow("Modo Vitrine (cardápio sem pedidos)", "Modo vitrine", "Exiba seu cardápio sem receber pedidos."),
+            catalogRow("Seu domínio customizado", "Domínio próprio", "Use um endereço personalizado para seu cardápio."),
+            catalogRow("SEO (automático, mais vendas)", "SEO automático", "Facilite a descoberta do seu cardápio no Google."),
+            catalogRow("Link para WhatsApp e redes", "WhatsApp e redes sociais", "Divulgue seus canais de contato."),
+            catalogRow("Vídeos e múltiplas fotos por item no cardápio", "Vídeos e múltiplas fotos", "Adicione até três mídias por produto, incluindo um vídeo."),
+            catalogRow("Cores do cardápio", "Cores personalizadas", "Adapte o cardápio à sua marca."),
+            catalogRow("Cardápio com Tema Escuro", "Tema escuro", "Personalize a aparência do cardápio."),
+            catalogRow("Sem marca d'água", "Remoção da marca d'água", "Exiba seu cardápio sem a marca d'água do iMenu."),
+            catalogRow("Download Cardápio em PDF", "Cardápio em PDF", "Baixe, imprima e compartilhe seu cardápio."),
+        ],
+    },
+    {
+        title: "Pedidos e delivery",
+        description: "Receba pedidos e organize suas entregas.",
+        rows: [
+            catalogRow("Alta conversão", "Checkout otimizado", "Facilite a compra pelo celular."),
+            catalogRow("Pix Online com confirmação automática"),
+            catalogRow("Taxa de entrega por KM ou bairro"),
+            catalogRow("Modo cidade com CEP único"),
+            catalogRow("Notificações de pedidos", "Notificações de pedidos", "Acompanhe novos pedidos no painel e WhatsApp."),
+            catalogRow("Aceite automático de pedidos"),
+            catalogRow("Cliente acompanha pedido", "Acompanhamento de pedidos", "Permita que clientes consultem o andamento dos pedidos."),
+            catalogRow("Agendamento de pedido", "Pedidos agendados", "Receba pedidos para datas e horários futuros."),
+            catalogRow('Modo "Só trabalho com Encomendas"', "Modo encomendas", "Trabalhe com pedidos antecipados."),
+            catalogRow("Painel para Garçom e Motoboy", "Painel do motoboy", "Organize as entregas com sua equipe."),
+        ],
+    },
+    {
+        title: "WhatsApp e atendimento",
+        description: "Automatize o atendimento e venda pelo WhatsApp.",
+        rows: [
+            catalogRow("Robô WhatsApp", "Robô WhatsApp", "Automatize respostas e direcione clientes ao cardápio."),
+            catalogRow("Robô WhatsApp mais inteligênte com IA", "Robô WhatsApp com IA", "Converse, responda dúvidas e finalize pedidos automaticamente."),
+            catalogRow("Inbox Omnichannel: Central de Conversas com IA", "Central de conversas (Inbox)", "Gerencie conversas e alterne entre atendimento humano e robô."),
+            catalogRow("Atualizar cliente sobre status do pedido via WhatsApp Automaticamente", "Atualizações automáticas de pedidos", "Informe seus clientes sobre o status do pedido pelo WhatsApp."),
+        ],
+    },
+    {
+        title: "Inteligência artificial",
+        description: "Economize tempo e descubra oportunidades de vender mais.",
+        rows: [
+            catalogRow("Assistente IA: para Melhorar o Cardápio", "Assistente IA", "Melhore e configure seu cardápio com inteligência artificial."),
+            catalogRow("Geração de imagens com IA", "Geração de fotos com IA", "Crie imagens atrativas para seus produtos."),
+            catalogRow("Análise avançada com IA", "Vendas IA", "Descubra oportunidades de faturamento e aplique sugestões em 1 clique."),
+        ],
+    },
+    {
+        title: "Mesas, balcão e caixa",
+        description: "Gerencie toda a operação do seu restaurante.",
+        rows: [
+            catalogRow("QR Code na mesa", "QR Code nas mesas", "Receba pedidos diretamente das mesas."),
+            catalogRow("QR Code de mesa personalizável"),
+            catalogRow("Painel do Garçom", "Painel do garçom", "Lance e acompanhe os pedidos da equipe."),
+            catalogRow("Gestor de pedidos (balcão)", "Gestor de pedidos e balcão", "Centralize vendas presenciais e online."),
+            catalogRow("Impressão dos pedidos", "Impressão de pedidos", "Imprima pedidos e comandas."),
+            catalogRow("Impressão automática de pedidos"),
+            catalogRow("Fechamento de Caixa (entradas e retiradas)", "Fechamento de caixa", "Controle entradas, retiradas e fechamento."),
+            catalogRow("Painel Financeiro", "Painel financeiro", "Acompanhe seu faturamento."),
+            catalogRow("Aplicativo para celular", "Aplicativo para celular", "Gerencie seu restaurante pelo celular."),
+            catalogRow("Notas Fiscais Ilimitadas", "Notas fiscais ilimitadas", "Automatize a emissão de NFC-e quando elegível."),
+        ],
+    },
+    {
+        title: "Marketing e fidelização",
+        description: "Venda mais e incentive seus clientes a voltar.",
+        rows: [
+            catalogRow("Promoções Avançadas", "Promoções avançadas", "Crie ofertas para incentivar pedidos."),
+            catalogRow("Cupons de desconto", "Cupons de desconto", "Configure descontos personalizados."),
+            catalogRow("Fidelidade", "Programa de fidelidade", "Recompense clientes recorrentes."),
+            catalogRow("CRM", "Cadastro de clientes (CRM)", "Consulte clientes e históricos de compra."),
+            catalogRow("Recomendação de Produtos no carrinho (Manual)", "Recomendações manuais de produtos", "Sugira adicionais no carrinho."),
+            catalogRow("Recomendação de Produtos no carrinho (Automática)", "Recomendações automáticas de produtos", "Sugira automaticamente produtos que combinam com o pedido."),
+            catalogRow("Rastreio de hábitos de consumo com IA", "Hábitos de consumo com IA", "Identifique oportunidades de recompra."),
+            catalogRow("Mensagens de Marketing Automáticas", "Marketing automático pelo WhatsApp", "Recupere carrinhos e reative clientes."),
+        ],
+    },
+    {
+        title: "Relatórios, integrações e suporte",
+        description: "Acompanhe resultados e conte com nossa equipe.",
+        rows: [
+            catalogRow("Relatórios e Analytics", "Relatórios de desempenho", "Analise acessos, cliques, valor médio do carrinho e origem dos acessos."),
+            catalogRow("Google Analytics Integrado", "Google Analytics", "Acompanhe o tráfego do cardápio."),
+            catalogRow("Google Tag Manager e Google Ads"),
+            catalogRow("Pixel Meta (Facebook/Instagram) Integrado", "Pixel da Meta", "Monitore eventos e conversões de campanhas do Facebook e Instagram com o Pixel e a API de Conversões da Meta."),
+            catalogRow("Planilha de pedidos", "Exportação de pedidos", "Gere planilhas personalizáveis."),
+            catalogRow("Suporte humanizado", "Suporte humanizado", "Fale com nossa equipe todos os dias."),
+            catalogRow("Solicitação de integrações e funcionalidades", "Solicitação de integrações e recursos", "Solicite novas funcionalidades."),
+        ],
+    },
 ];
 
 function matchingSections(query: string) {
@@ -292,7 +388,7 @@ function matchingSections(query: string) {
     return catalogSections.map(section => ({
         ...section,
         rows: section.rows.filter(row => {
-            const text = normalizeSearch([section.categoryTitle, row.title, row.description].join(" "));
+            const text = normalizeSearch([section.title, row.title, row.sourceTitle, row.description].join(" "));
             return terms.every(term => term.length > 2 ? text.includes(term) : text.split(" ").some(word => word.startsWith(term)));
         }),
     })).filter(section => section.rows.length > 0);
@@ -357,8 +453,9 @@ function FreeFeatureComparison({ rows, open, onOpenChange }: {
     );
 }
 
-function ResourceCategory({ title, rows, open, onOpenChange }: {
+function ResourceCategory({ title, description, rows, open, onOpenChange }: {
     title: string;
+    description?: string;
     rows: ComparisonRow[];
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -378,7 +475,7 @@ function ResourceCategory({ title, rows, open, onOpenChange }: {
             <CollapsibleContent id={disclosure.contentId} expanded={open} className="!duration-300 motion-reduce:!transition-none">
                 <div className="border-t border-[var(--panel-border)]">
                     <div className={catalogColumns + " min-h-11 items-center border-b border-[var(--panel-border)] bg-[var(--panel-soft)] px-4 py-2 text-xs font-medium text-[color:var(--panel-muted)] sm:items-stretch sm:p-0"}>
-                        <span className="flex items-center sm:px-4 sm:py-2">Recursos</span>
+                        <span className="flex items-center sm:px-4 sm:py-2">{description ?? "Recursos"}</span>
                         <span className="flex min-w-0 items-center justify-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-2">
                             <ResourceImenuLogo />
                         </span>
@@ -451,7 +548,7 @@ export function LandingSearchableResourceComparison() {
                         <FreeFeatureComparison key={section.title} rows={section.rows}
                             open={expanded.includes(section.title)} onOpenChange={open => toggleCategory(section.title, open)} />
                     ) : (
-                        <ResourceCategory key={section.title} title={section.categoryTitle} rows={section.rows}
+                        <ResourceCategory key={section.title} title={section.title} description={section.description} rows={section.rows}
                             open={expanded.includes(section.title)} onOpenChange={open => toggleCategory(section.title, open)} />
                     ))}
                 </div>
