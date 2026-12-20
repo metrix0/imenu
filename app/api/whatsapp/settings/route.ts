@@ -7,7 +7,7 @@ import {
 } from "@/lib/auth/restaurantOwner";
 import { query } from "@/lib/database/sql";
 import { withWhatsAppPairingLock } from "@/lib/services/whatsappPairingCleanup";
-import { applyWhatsAppPhoneNotifications } from "@/lib/services/whatsappPhoneNotifications";
+import { applyWhatsAppPhoneNotifications, PHONE_NOTIFICATIONS_DEFAULT_OFF_FROM, phoneNotificationsDisabledSql } from "@/lib/services/whatsappPhoneNotifications";
 import {
     buildRestaurantTemplateVariables,
     getRestaurantTemplateData,
@@ -104,7 +104,15 @@ export async function GET(request: NextRequest) {
 
         const [access, notificationSettings] = await Promise.all([
             hasIMenuPlusAccess(restaurantId),
-            query<{enabled: boolean; ai_enabled: boolean; without_recent_interaction: boolean; ready_enabled: boolean; accepted_enabled: boolean; phone_notifications_disabled: boolean}>("SELECT COALESCE(automations->>'order_notifications_enabled','false')='true' enabled, COALESCE(automations->>'ai_enabled','false')='true' ai_enabled, COALESCE(automations->>'order_notifications_without_recent_interaction','false')='true' without_recent_interaction, COALESCE(automations->>'order_notifications_ready_enabled','true')='true' ready_enabled, COALESCE(automations->>'order_notifications_accepted_enabled','false')='true' accepted_enabled, COALESCE(automations->>'phone_notifications_disabled','false')='true' phone_notifications_disabled FROM whatsapp_bot_settings WHERE restaurant_id=$1", [restaurantId]),
+            query<{enabled: boolean; ai_enabled: boolean; without_recent_interaction: boolean; ready_enabled: boolean; accepted_enabled: boolean; phone_notifications_disabled: boolean}>(
+                `SELECT COALESCE(s.automations->>'order_notifications_enabled','false')='true' enabled,
+                        COALESCE(s.automations->>'ai_enabled','false')='true' ai_enabled,
+                        COALESCE(s.automations->>'order_notifications_without_recent_interaction','false')='true' without_recent_interaction,
+                        COALESCE(s.automations->>'order_notifications_ready_enabled','true')='true' ready_enabled,
+                        COALESCE(s.automations->>'order_notifications_accepted_enabled','false')='true' accepted_enabled,
+                        ${phoneNotificationsDisabledSql} AS phone_notifications_disabled
+                 FROM restaurants r LEFT JOIN whatsapp_bot_settings s ON s.restaurant_id=r.id
+                 WHERE r.id=$1`, [restaurantId, PHONE_NOTIFICATIONS_DEFAULT_OFF_FROM]),
         ]);
         const previewVariables = buildRestaurantTemplateVariables(restaurant);
         const variables = Object.entries(previewVariables).map(([key, value]) => ({

@@ -4,6 +4,7 @@ import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query } from "@/lib/database/sql";
 import { DEFAULT_WHATSAPP_MESSAGE_TEMPLATES } from "@/lib/services/whatsappMessageTemplates";
 import { setWahaSessionPresence } from "@/lib/services/wahaClient";
+import { PHONE_NOTIFICATIONS_DEFAULT_OFF_FROM } from "@/lib/services/whatsappPhoneNotifications";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
@@ -45,6 +46,27 @@ it("restores default robot messages without deleting the row containing CRM auto
     expect(sql).toMatch(/ON CONFLICT.*DO UPDATE SET\s+message_templates/s);
     expect(parameters).toEqual(["restaurant", "{}"]);
     expect((await response.json()).templates).toEqual(DEFAULT_WHATSAPP_MESSAGE_TEMPLATES);
+});
+
+it.each([true, false])("returns the resolved phone notification preference=%s even without a settings row", async disabled => {
+    jest.clearAllMocks();
+    const env = jest.replaceProperty(process, "env", { ...process.env, IMENU_PUBLIC_URL: "https://example.test" });
+    (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(false);
+    (query as jest.Mock).mockImplementation(async (sql: string) => {
+        if (sql.includes("phone_notifications_disabled")) return { rows: [{ phone_notifications_disabled: disabled }] };
+        if (sql.includes("FROM restaurants")) return { rows: [{ id: "restaurant", name: "Loja", url_slug: "loja" }] };
+        return { rows: [] };
+    });
+    try {
+        const response = await GET(new NextRequest("http://localhost/api/whatsapp/settings?restaurantId=restaurant"));
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ phoneNotificationsDisabled: disabled });
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("r.created_at < $2::timestamptz"), [
+            "restaurant", PHONE_NOTIFICATIONS_DEFAULT_OFF_FROM,
+        ]);
+    } finally {
+        env.restore();
+    }
 });
 
 it("requires Plus before enabling AI", async () => {
@@ -135,7 +157,7 @@ it.each([true, false])("saves phone notifications disabled=%s without Plus and s
     expect(query).toHaveBeenNthCalledWith(1, expect.stringMatching(/automations=.*\|\|/s), [
         "restaurant", JSON.stringify({ phone_notifications_disabled: disabled }),
     ]);
-    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("c.status='WORKING'"), ["restaurant"]);
+    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("c.status='WORKING'"), ["restaurant", PHONE_NOTIFICATIONS_DEFAULT_OFF_FROM]);
     expect(setWahaSessionPresence).toHaveBeenCalledWith("restaurant-session", disabled ? "online" : "offline");
 });
 
