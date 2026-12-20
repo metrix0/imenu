@@ -214,31 +214,36 @@ function FreeFeatures() {
     useEffect(() => {
         if (examples[selected].images.every(src => loaded.has(src))) setShown(selected);
     }, [loaded, selected]);
-    return <section id="recursos" className={container + " grid items-center gap-6 [overflow-anchor:none] py-12 sm:py-16 md:grid-cols-2 md:gap-12 lg:py-24"}>
-        <div data-enter="">
-            <h2 className={title}>Do primeiro pedido ao fechamento do caixa. <span className="text-brand">Comece grátis.</span></h2>
-            <div className={styles.accordion + " mt-6 divide-y divide-[var(--panel-border)]"}>
-                {examples.map(({ title, icon, text }, i) => <CollapsibleSection key={title} title={title}
-                    titleClassName="text-base font-semibold sm:text-lg" compactHeader chevronSize="md" className="py-3"
-                    icon={<PanelIcon icon={icon} iconSize={21} className={open && selected === i ? "text-brand" : muted} />}
-                    open={open && selected === i} onOpenChange={expanded => { setSelected(i); setOpen(expanded); }}>
-                    <p className={muted + " leading-relaxed"}>{text}</p>
-                </CollapsibleSection>)}
+    return <section id="recursos" className={container + " py-12 sm:py-16 lg:pt-24 lg:pb-16"}>
+        <div className="grid items-center gap-6 [overflow-anchor:none] md:grid-cols-2 md:gap-12">
+            <div data-enter="">
+                <h2 className={title}>Do primeiro pedido ao fechamento do caixa. <span className="text-brand">Comece grátis.</span></h2>
+                <div className={styles.accordion + " mt-6 divide-y divide-[var(--panel-border)]"}>
+                    {examples.map(({ title, icon, text }, i) => <CollapsibleSection key={title} title={title}
+                        titleClassName="text-base font-semibold sm:text-lg" compactHeader chevronSize="md" className="py-3"
+                        icon={<PanelIcon icon={icon} iconSize={21} className={open && selected === i ? "text-brand" : muted} />}
+                        open={open && selected === i} onOpenChange={expanded => { setSelected(i); setOpen(expanded); }}>
+                        <p className={muted + " leading-relaxed"}>{text}</p>
+                    </CollapsibleSection>)}
+                </div>
+            </div>
+            <div data-enter="" className={styles.showcase}>
+                {examples.map(({ title, images, alt }, i) => (
+                    <div key={title} className={styles.preview} aria-hidden={shown !== i}>
+                        {images.map((src, index) => (
+                            <Image key={src} src={src} loading="lazy" onLoad={() => markLoaded(src)}
+                                alt={index === images.length - 1 ? alt : ""}
+                                {...(images.length === 1
+                                    ? { fill: true, sizes: "(max-width: 767px) 85vw, 500px", className: "object-contain" }
+                                    : { width: 270, height: 570, sizes: "(max-width: 767px) 32vw, 220px" })} />
+                        ))}
+                    </div>
+                ))}
             </div>
         </div>
-        <div data-enter="" className={styles.showcase}>
-            {examples.map(({ title, images, alt }, i) => (
-                <div key={title} className={styles.preview} aria-hidden={shown !== i}>
-                    {images.map((src, index) => (
-                        <Image key={src} src={src} loading="lazy" onLoad={() => markLoaded(src)}
-                            alt={index === images.length - 1 ? alt : ""}
-                            {...(images.length === 1
-                                ? { fill: true, sizes: "(max-width: 767px) 85vw, 500px", className: "object-contain" }
-                                : { width: 270, height: 570, sizes: "(max-width: 767px) 32vw, 220px" })} />
-                    ))}
-                </div>
-            ))}
-        </div>
+        <section data-enter="" id="comparacao" className="mx-auto mt-8 max-w-5xl sm:mt-10 lg:mt-12">
+            <LandingSearchableResourceComparison />
+        </section>
     </section>;
 }
 
@@ -298,10 +303,6 @@ export default function LandingRevamp({ exampleMenu }: { exampleMenu: string }) 
             </section>
             <Demos exampleMenu={exampleMenu} />
             <FreeFeatures />
-            <section data-enter="" id="comparacao" className="mx-auto w-full max-w-5xl px-5 pb-12 sm:px-8 sm:pb-16 lg:pb-20">
-                <h2 className={title + " mb-6 text-center"}>Compare todos os <span className="text-brand">recursos</span></h2>
-                <LandingSearchableResourceComparison />
-            </section>
             <LandingPlans revamp />
             <section data-enter="" id="duvidas" className="mx-auto max-w-3xl px-5 py-12 sm:py-20">
                 <h2 className={title + " mb-6 text-center"}>Dúvidas frequentes</h2>

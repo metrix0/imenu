@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import ListLoader from "./ListLoader";
 import { ArrowDown, ArrowUp, ArrowUpDown, Inbox } from "lucide-react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
@@ -16,9 +16,11 @@ export function DataTableEmptyState({ message }: { message: ReactNode }) {
 
 export type TableColumn<T> = { key: string; label: string; header?: ReactNode; render: (row: T) => ReactNode; className?: string; sortable?: boolean; rowHeader?: boolean };
 
-export default function DataTable<T>({ columns, rows, rowKey, rowVariant, onRowClick, loading, emptyMessage = "Nenhum resultado encontrado.", sortKey, sortDirection = "desc", onSort }: {
+export default function DataTable<T>({ columns, rows, rowKey, rowVariant, rowAttributes, sectionContent, onRowClick, loading, emptyMessage = "Nenhum resultado encontrado.", sortKey, sortDirection = "desc", onSort }: {
     columns: TableColumn<T>[]; rows: T[]; rowKey: (row: T) => string;
     rowVariant?: (row: T) => "default" | "section";
+    rowAttributes?: (row: T) => Pick<HTMLAttributes<HTMLTableRowElement>, "id" | "hidden">;
+    sectionContent?: (row: T) => ReactNode;
     onRowClick?: (row: T) => void; loading?: boolean; emptyMessage?: ReactNode;
     sortKey?: string; sortDirection?: "asc" | "desc"; onSort?: (key: string) => void;
 }) {
@@ -45,9 +47,11 @@ export default function DataTable<T>({ columns, rows, rowKey, rowVariant, onRowC
                         <DataTableEmptyState message={emptyMessage} />
                     </td>
                 </tr>
-                : rows.map(row => <tr key={rowKey(row)} tabIndex={onRowClick ? 0 : undefined} className={`transition-colors hover:bg-[#f7f8fa] ${rowVariant?.(row) === "section" ? "bg-[var(--panel-background)] font-medium" : ""} ${onRowClick ? "cursor-pointer" : ""}`}
+                : rows.map(row => <tr key={rowKey(row)} {...rowAttributes?.(row)} tabIndex={onRowClick ? 0 : undefined} className={`transition-colors hover:bg-[#f7f8fa] ${rowVariant?.(row) === "section" ? "bg-[var(--panel-background)] font-medium" : ""} ${onRowClick ? "cursor-pointer" : ""}`}
                     onClick={() => onRowClick?.(row)} onKeyDown={event => { if (event.target === event.currentTarget && onRowClick && ["Enter", " "].includes(event.key)) { event.preventDefault(); onRowClick(row); } }}>
-                    {columns.map(column => {
+                    {rowVariant?.(row) === "section" && sectionContent ? (
+                        <th colSpan={columns.length} scope="row" className="border-b border-[#e2e5e9] px-4 py-3.5 text-left font-medium">{sectionContent(row)}</th>
+                    ) : columns.map(column => {
                         const Cell = column.rowHeader ? "th" : "td";
                         return <Cell key={column.key} scope={column.rowHeader ? "row" : undefined} data-label={column.label} className={`border-b border-[#e2e5e9] px-4 py-3.5 ${column.rowHeader ? "text-left font-[inherit]" : ""} ${column.className ?? ""}`}>{column.render(row)}</Cell>;
                     })}

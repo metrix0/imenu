@@ -1,21 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState, type HTMLAttributes, type ReactNode } from "react";
 import { Check, Clock, Crown, ExternalLink, Info, Search, X } from "lucide-react";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import Badge from "@/components/ui/Badge";
 import DataTable from "@/components/ui/DataTable";
 import Tooltip from "@/components/ui/Tooltip";
-import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import { CollapsibleChevron } from "@/components/ui/CollapsibleSection";
 import Input from "@/components/ui/Input";
 
 type ResourceRow = readonly [string, string, string];
-type ResourceSection = { title: string; imenu?: string; competitor?: string; rows: readonly ResourceRow[] };
-type ComparisonRow = { key: string; title: string; imenu?: string; competitor?: string; section: boolean };
+type ResourceSection = { title: string; categoryTitle?: string; imenu?: string; competitor?: string; rows: readonly ResourceRow[] };
+type ComparisonRow = { key: string; title: string; category: string; imenu?: string; competitor?: string; section: boolean };
 
 const RESOURCE_SECTIONS: readonly ResourceSection[] = [
     {
         title: "Cardápio Digital Ilimitado",
+        categoryTitle: "Cardápio Digital",
         imenu: "check",
         competitor: "limited",
         rows: [
@@ -200,17 +201,23 @@ export function LandingResourceComparisonList() {
 
 function comparisonRows(section: ResourceSection, includeHeading: boolean): ComparisonRow[] {
     return [
-        ...(includeHeading ? [{ key: section.title, title: section.title, imenu: section.imenu, competitor: section.competitor, section: true }] : []),
-        ...section.rows.map(([title, imenu, competitor]) => ({ key: section.title + ":" + title, title, imenu, competitor, section: false })),
+        ...(includeHeading ? [{ key: section.title, title: section.title, category: section.title, imenu: section.imenu, competitor: section.competitor, section: true }] : []),
+        ...section.rows.map(([title, imenu, competitor]) => ({ key: section.title + ":" + title, title, category: section.title, imenu, competitor, section: false })),
     ];
 }
 
-function ResourceDataTable({ rows }: { rows: ComparisonRow[] }) {
+function ResourceDataTable({ rows, rowAttributes, sectionContent }: {
+    rows: ComparisonRow[];
+    rowAttributes?: (row: ComparisonRow) => Pick<HTMLAttributes<HTMLTableRowElement>, "id" | "hidden">;
+    sectionContent?: (row: ComparisonRow) => ReactNode;
+}) {
     return (
         <DataTable
             rows={rows}
             rowKey={(row) => row.key}
             rowVariant={(row) => row.section ? "section" : "default"}
+            rowAttributes={rowAttributes}
+            sectionContent={sectionContent}
             columns={[
                 {
                     key: "feature",
@@ -250,54 +257,75 @@ function matchingSections(query: string) {
     const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
     return RESOURCE_SECTIONS.map(section => ({
         title: section.title,
-        // The disclosure already presents category headings without availability.
-        rows: comparisonRows(section, Boolean(section.imenu || section.competitor)).filter(row => {
-            const text = normalizeSearch(section.title + " " + row.title);
+        categoryTitle: section.categoryTitle ?? section.title,
+        // Preserve the availability of the first category as its own comparison row.
+        rows: comparisonRows(section, Boolean(section.imenu || section.competitor)).map(row =>
+            row.section ? { ...row, key: row.key + ":overview", section: false } : row
+        ).filter(row => {
+            const text = normalizeSearch((section.categoryTitle ?? section.title) + " " + row.title);
             return terms.every(term => term.length > 2 ? text.includes(term) : text.split(" ").some(word => word.startsWith(term)));
         }),
     })).filter(section => section.rows.length > 0);
 }
 
 export function LandingSearchableResourceComparison() {
+    const id = useId();
     const [query, setQuery] = useState("");
     const [expanded, setExpanded] = useState<string[]>([]);
     const sections = matchingSections(query);
     const searching = Boolean(normalizeSearch(query));
     const matchingCount = sections.reduce((count, section) => count + section.rows.length, 0);
+    const rows: ComparisonRow[] = sections.flatMap(section => [
+        { key: section.title + ":category", title: section.categoryTitle, category: section.title, section: true },
+        ...section.rows,
+    ]);
+    const rowsByCategory = new Map(sections.map(section => [section.title, section.rows]));
+    const rowId = (row: ComparisonRow) => `${id}-${encodeURIComponent(row.key)}`;
 
     function search(value: string) {
         setQuery(value);
         setExpanded(normalizeSearch(value) ? matchingSections(value).map(section => section.title) : []);
     }
 
-    function toggleCategory(title: string, open: boolean) {
-        setExpanded(previous => open ? [...previous, title] : previous.filter(value => value !== title));
+    function toggleCategory(title: string) {
+        setExpanded(previous => previous.includes(title) ? previous.filter(value => value !== title) : [...previous, title]);
     }
 
     return (
-        <CollapsibleSection title="Ver comparação completa" compactHeader chevronSize="md"
-            titleClassName="text-base font-semibold sm:text-lg"
-            className="border-y border-[var(--panel-border)] py-3">
-            <Input type="search" aria-label="Buscar recurso" placeholder="Buscar recurso..."
-                icon={<PanelIcon icon={Search} iconSize={18} aria-hidden="true" />}
-                value={query} onChange={event => search(event.target.value)} />
-            {searching && <p role="status" className="text-sm text-[color:var(--panel-muted)]">
-                {matchingCount === 0 ? "Nenhum recurso encontrado." : matchingCount + (matchingCount === 1 ? " recurso encontrado" : " recursos encontrados")}
-            </p>}
-            <div className="divide-y divide-[var(--panel-border)]">
-                {sections.map(section => (
-                    <CollapsibleSection key={section.title} title={section.title} compactHeader chevronSize="md"
-                        titleClassName="text-sm font-semibold sm:text-base" className="min-w-0 py-3"
-                        titleBadge={<span className="text-xs font-normal text-[color:var(--panel-muted)]">
-                            {" "}{section.rows.length} {section.rows.length === 1 ? "recurso" : "recursos"}
-                        </span>}
-                        open={expanded.includes(section.title)} onOpenChange={open => toggleCategory(section.title, open)}>
-                        <div className="landing-resource-table min-w-0">
-                            <ResourceDataTable rows={section.rows} />
-                        </div>
-                    </CollapsibleSection>
-                ))}
+        <>
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h3 className="text-xl font-bold tracking-tight sm:text-2xl">Compare todos os recursos</h3>
+                <div className="w-full sm:max-w-xs">
+                    <Input type="search" aria-label="Buscar recurso" placeholder="Buscar recurso..."
+                        icon={<PanelIcon icon={Search} iconSize={18} aria-hidden="true" />}
+                        value={query} onChange={event => search(event.target.value)} />
+                </div>
             </div>
-        </CollapsibleSection>
+            {searching && matchingCount > 0 && <p role="status" className="mb-3 text-sm text-[color:var(--panel-muted)]">
+                {matchingCount} {matchingCount === 1 ? "recurso encontrado" : "recursos encontrados"}
+            </p>}
+            {matchingCount === 0 ? (
+                <p role="status" className="rounded-[10px] border border-[var(--panel-border)] p-5 text-center text-sm text-[color:var(--panel-muted)]">Nenhum recurso encontrado.</p>
+            ) : (
+                <div className="landing-resource-table min-w-0">
+                    <ResourceDataTable rows={rows}
+                        rowAttributes={row => ({ id: rowId(row), hidden: !row.section && !expanded.includes(row.category) })}
+                        sectionContent={row => {
+                            const categoryRows = rowsByCategory.get(row.category) ?? [];
+                            const open = expanded.includes(row.category);
+                            return <button type="button" data-resource-section="" aria-expanded={open}
+                                aria-controls={categoryRows.map(rowId).join(" ")}
+                                onClick={() => toggleCategory(row.category)}
+                                className="flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left max-sm:px-1.5 focus-visible:rounded focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+                                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                                    <span className="font-semibold">{row.title}</span>
+                                    <span className="text-xs font-normal text-[color:var(--panel-muted)]">{" "}{categoryRows.length} {categoryRows.length === 1 ? "recurso" : "recursos"}</span>
+                                </span>
+                                <CollapsibleChevron expanded={open} size="md" className="text-[color:var(--panel-muted)]" />
+                            </button>;
+                        }} />
+                </div>
+            )}
+        </>
     );
 }
