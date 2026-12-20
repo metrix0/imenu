@@ -1115,12 +1115,23 @@ export default function MenuClientPage({
                         <p className="font-semibold text-[var(--im-menu-text,#111827)]">
                             {closedThroughToday ? "Restaurante fechado hoje" : "Restaurante fechado"}
                         </p>
-                        {nextStoreOpening && (
-                            <p className="text-[var(--im-menu-muted,#4b5563)]">{formatStoreReopening(nextStoreOpening, now)}</p>
-                        )}
-                        {!hasOpeningHours && (
-                            <p className="text-[var(--im-menu-muted,#4b5563)]">Horário de funcionamento não informado.</p>
-                        )}
+                        <div className="flex flex-wrap items-center gap-x-2">
+                            {nextStoreOpening && (
+                                <p className="text-[var(--im-menu-muted,#4b5563)]">{formatStoreReopening(nextStoreOpening, now)}</p>
+                            )}
+                            {!hasOpeningHours && (
+                                <p className="text-[var(--im-menu-muted,#4b5563)]">Horário de funcionamento não informado.</p>
+                            )}
+                            <button
+                                type="button"
+                                aria-haspopup="dialog"
+                                aria-label={hasOpeningHours ? "Ver horários de atendimento" : "Ver detalhes do restaurante"}
+                                onClick={() => setRestaurantInfoOpen(true)}
+                                className="inline-flex min-h-6 shrink-0 cursor-pointer items-center rounded-sm text-xs 2xl:text-sm font-medium text-[var(--im-menu-link,#f14400)] underline underline-offset-2 transition hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--im-menu-link,#f14400)]"
+                            >
+                                {hasOpeningHours ? "Ver horários" : "Ver detalhes"}
+                            </button>
+                        </div>
                         {schedulingMessage && <p className="text-[var(--im-menu-text-soft,#374151)]">{schedulingMessage}</p>}
                     </div>
                 </div>
