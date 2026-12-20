@@ -116,7 +116,7 @@ test("active plans keep recurring cancellation and prepaid renewal with permanen
     const html = renderBilling(fixtures.active);
     expect(html.match(/data-active="true"/g)).toHaveLength(1);
     expect(html.match(/Conhecer meu plano/g)).toHaveLength(1);
-    expect(html.match(/Descadastrar do plano/g)).toHaveLength(1);
+    expect(html.match(/Cancelar renovação/g)).toHaveLength(1);
     expect(html).not.toContain(">Renovar<");
     expect(html.match(/class="plans-payment-history"/g)).toHaveLength(1);
     expect(html).toMatch(/<h4[^>]*>Histórico de pagamentos<\/h4>/);
@@ -153,7 +153,7 @@ test("prepaid Pix valid for the paid period displays an active Plus badge", () =
 test("a paid canceled card can renew while its access remains active", () => {
     const html = renderBilling(fixtures.canceledCardPlus);
     expect(html).toContain(">Renovar<");
-    expect(html).not.toContain("Descadastrar do plano");
+    expect(html).not.toContain("Cancelar renovação");
     expect(html).toMatch(/iMenu Plus<\/h3><span data-ui="badge" data-variant="warning"[^>]*>Renovação cancelada<\/span>/);
     expect(html).toMatch(/class="plans-plus-status"[\s\S]*?>Ativo<\/span>/);
     expect(html).toContain("Valor da renovação");
@@ -190,7 +190,7 @@ test("QR-only legacy billing records are never shown as a paid subscription", ()
     expect(html).not.toContain("Histórico de pagamentos");
     expect(html).toContain("Nenhum plano adicional contratado.");
     expect(html).not.toContain(">Renovar<");
-    expect(html).not.toContain("Descadastrar do plano");
+    expect(html).not.toContain("Cancelar renovação");
 });
 
 test.each(Object.entries(fixtures))("render the actual plans page for visual QA: %s", (name, payload) => {
