@@ -32,21 +32,24 @@ const OVERDUE_WAITS_SQL = `
     SELECT p.name, alarm.delivery_key
     FROM pending p
     CROSS JOIN LATERAL (
-        SELECT MIN(GREATEST(
-            (window_start AT TIME ZONE 'America/Sao_Paulo') - p.waiting_since,
-            p.waiting_since - ((window_start + INTERVAL '9 hours') AT TIME ZONE 'America/Sao_Paulo'),
-            INTERVAL '0'
-        )) AS distance
-        FROM generate_series(-3, 3) AS offsets(days)
-        CROSS JOIN LATERAL (
-            SELECT (p.waiting_since AT TIME ZONE 'America/Sao_Paulo')::date + days + TIME '09:00' AS window_start
-        ) hours
-        WHERE EXTRACT(ISODOW FROM window_start) BETWEEN 1 AND 5
+        SELECT p.waiting_since AT TIME ZONE 'America/Sao_Paulo' AS local_wait
+    ) arrival
+    CROSS JOIN LATERAL (
+        SELECT arrival.local_wait::date + TIME '09:00' AS opens_at,
+               arrival.local_wait::date + TIME '18:00' AS closes_at
     ) business
+    CROSS JOIN LATERAL (
+        SELECT LEAST(GREATEST(arrival.local_wait, business.opens_at), business.closes_at)
+               + INTERVAL '3 hours' AS due_at
+    ) deadline
     CROSS JOIN LATERAL (
         SELECT 'support-wait:' || p.id || ':' || EXTRACT(EPOCH FROM p.waiting_since) AS delivery_key
     ) alarm
-    WHERE NOW() > p.waiting_since + INTERVAL '3 hours' + business.distance
+    WHERE NOW() >= (
+        CASE WHEN deadline.due_at <= business.closes_at THEN deadline.due_at
+             ELSE business.opens_at + INTERVAL '1 day' + (deadline.due_at - business.closes_at)
+        END AT TIME ZONE 'America/Sao_Paulo'
+    )
       AND NOT EXISTS (
           SELECT 1 FROM public.dev_alerts a WHERE a.fingerprint = alarm.delivery_key AND a.phone_notified
       )
