@@ -14,13 +14,16 @@ beforeEach(() => {
 });
 
 test.each([
-    [false, false, "not_connected"],
-    [false, true, "disconnected"],
-    [true, true, "connected"],
-    [true, false, "connected"],
-])("distinguishes connected=%s and previously_connected=%s", async (connected, previously_connected, connectionState) => {
-    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ session_name: "session", connected, previously_connected }] });
+    [false, false, "connected", "not_connected"],
+    [false, true, "connected", "disconnected"],
+    [false, false, "disconnected", "not_connected"],
+    [false, true, "disconnected", "not_connected"],
+    [true, true, "connected", "connected"],
+    [true, false, "connected", "connected"],
+])("distinguishes connected=%s, previously_connected=%s and desired_state=%s", async (connected, previously_connected, desired_state, connectionState) => {
+    (query as jest.Mock).mockResolvedValueOnce({ rows: [{ session_name: "session", connected, previously_connected, desired_state }] });
     await expect(getWhatsAppInboxConnection("restaurant")).resolves.toMatchObject({ connected, connectionState });
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("SELECT session_name, desired_state,"), ["restaurant"]);
     expect(query).toHaveBeenCalledWith(expect.stringContaining("last_connected_at IS NOT NULL"), ["restaurant"]);
 });
 
@@ -46,6 +49,8 @@ test("includes Instagram in the same ordered page only when enabled", async () =
     await listWhatsAppInbox("restaurant", "Ana", true, 0, 30);
     expect(query).toHaveBeenLastCalledWith(expect.not.stringContaining("instagram_messages"), ["restaurant", true, "Ana", "", 0, 31]);
     await listWhatsAppInbox("restaurant", "Ana", true, 0, 30, true);
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("c.last_owner_message_at < c.handoff_requested_at"), ["restaurant", true, "Ana", "", 0, 31]);
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("false AS awaiting_handoff"), ["restaurant", true, "Ana", "", 0, 31]);
     expect(query).toHaveBeenLastCalledWith(expect.stringContaining("UNION ALL"), ["restaurant", true, "Ana", "", 0, 31]);
     expect(query).toHaveBeenLastCalledWith(expect.stringContaining("ORDER BY last_at DESC, chat_id"), ["restaurant", true, "Ana", "", 0, 31]);
 });

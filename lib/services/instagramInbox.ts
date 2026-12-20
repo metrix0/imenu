@@ -13,7 +13,7 @@ const currentConnection = "encrypted_token IS NOT NULL AND (expires_at IS NULL O
 const unreadSql = "COALESCE(inbound.id > c.read_through, false)";
 export const instagramContactsSql = `
     SELECT c.chat_id, COALESCE(c.name, c.username, 'Instagram') AS name, NULL::text AS phone,
-        true AS human, false AS blacklisted, ${unreadSql} AS unread,
+        true AS human, false AS blacklisted, ${unreadSql} AS unread, false AS awaiting_handoff,
         last.created_at AS last_at, last.body AS last_message, last.has_media
     FROM instagram_conversations c
     JOIN LATERAL (

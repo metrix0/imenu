@@ -39,7 +39,7 @@ function RenewalFooter({ notice, expanded = true, mobile = false }: {
             href={notice.href}
             aria-label={label}
             title={!expanded ? label : undefined}
-            className={`mx-2 mt-1 flex min-h-11 shrink-0 items-center overflow-hidden rounded-lg border border-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_22%,transparent)] bg-[var(--im-menu-warning-bg,#fff8eb)] text-[var(--im-menu-warning-text,#7b4d00)] transition-colors duration-150 hover:bg-[color:color-mix(in_srgb,var(--im-menu-warning-bg,#fff8eb)_96%,var(--im-menu-warning-text,#7b4d00))] focus-visible:outline-2 focus-visible:outline-offset-2 ${mobile ? "mb-[max(4px,env(safe-area-inset-bottom))]" : "mb-1"} ${expanded ? "gap-2 px-2.5 py-2" : "justify-center"}`}
+            className={`mx-2 mt-1 flex min-h-11 shrink-0 items-center overflow-hidden rounded-lg border border-[color:color-mix(in_srgb,var(--im-menu-warning-text,#7b4d00)_22%,transparent)] bg-[var(--im-menu-warning-bg,#fff8eb)] text-[var(--im-menu-warning-text,#7b4d00)] transition-colors duration-150 hover:bg-[color:color-mix(in_srgb,var(--im-menu-warning-bg,#fff8eb)_96%,var(--im-menu-warning-text,#7b4d00))] focus-visible:outline-2 focus-visible:outline-offset-2 ${mobile ? "mb-[max(8px,env(safe-area-inset-bottom))]" : "mb-2"} ${expanded ? "gap-2 px-2.5 py-2" : "justify-center"}`}
         >
             <PanelIcon icon={TriangleAlert} iconSize={17} className="shrink-0" aria-hidden="true" />
             {expanded && (

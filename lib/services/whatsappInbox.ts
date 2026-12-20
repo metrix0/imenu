@@ -42,6 +42,7 @@ export type WhatsAppInboxContact = {
     human: boolean;
     blacklisted: boolean;
     unread: boolean;
+    awaiting_handoff: boolean;
     last_at: string;
     last_message: string | null;
     has_media: boolean;
@@ -81,6 +82,8 @@ const contactsSql = `
         ((c.mode = 'human' AND (c.human_until IS NULL OR c.human_until > NOW())) OR ${blacklistSql}) AS human,
         ${blacklistSql} AS blacklisted,
         ${unreadSql} AS unread,
+        COALESCE(c.handoff_requested_at >= NOW() - INTERVAL '7 days'
+            AND (c.last_owner_message_at IS NULL OR c.last_owner_message_at < c.handoff_requested_at), false) AS awaiting_handoff,
         COALESCE(last.created_at, c.last_inbound_at, c.last_owner_message_at, c.created_at) AS last_at,
         last.body AS last_message, COALESCE(last.has_media, false) AS has_media
     FROM whatsapp_conversations c
@@ -100,14 +103,16 @@ const contactsSql = `
 `;
 
 export async function getWhatsAppInboxConnection(restaurantId: string) {
-    const { rows: [connection] } = await query<{ session_name: string; connected: boolean; previously_connected: boolean }>(
-        `SELECT session_name, desired_state = 'connected' AND status = 'WORKING' AS connected,
+    const { rows: [connection] } = await query<{ session_name: string; desired_state: "connected" | "disconnected"; connected: boolean; previously_connected: boolean }>(
+        `SELECT session_name, desired_state, desired_state = 'connected' AND status = 'WORKING' AS connected,
             last_connected_at IS NOT NULL AS previously_connected
          FROM whatsapp_connections WHERE restaurant_id = $1`,
         [restaurantId],
     );
     if (!connection) return undefined;
-    const connectionState: WhatsAppInboxConnectionState = connection.connected ? "connected" : connection.previously_connected ? "disconnected" : "not_connected";
+    const connectionState: WhatsAppInboxConnectionState = connection.connected
+        ? "connected"
+        : connection.previously_connected && connection.desired_state === "connected" ? "disconnected" : "not_connected";
     return { ...connection, connectionState };
 }
 

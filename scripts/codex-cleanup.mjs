@@ -20,7 +20,7 @@ const git = (cwd, ...args) => {
 };
 const queueDir = common => path.join(common, 'codex-cleanup-queue');
 
-export function queueAcceptedWorktree(common, state) {
+export function queueAcceptedWorktree(common, state, { acceptedAt = Date.now(), archiveOnly = false } = {}) {
     if (!validSha(state.source) || !validSha(state.integrated) || !path.isAbsolute(state.sourceWorktree)) {
         throw new Error('Invalid accepted worktree state');
     }
@@ -30,7 +30,7 @@ export function queueAcceptedWorktree(common, state) {
     const temp = file + '.' + process.pid + '.tmp';
     fs.writeFileSync(temp, JSON.stringify({
         source: state.source, integrated: state.integrated,
-        worktree: path.resolve(state.sourceWorktree), acceptedAt: Date.now()
+        worktree: path.resolve(state.sourceWorktree), acceptedAt, archiveOnly
     }) + '\n', { flag: 'wx' });
     fs.renameSync(temp, file);
 }
@@ -68,6 +68,92 @@ function sharedDependency(roots, target) {
 const generated = new Set(['node_modules', '.next']);
 function generatedOnly(entries) {
     return entries.every(entry => entry.startsWith('!! ') && generated.has(entry.slice(3).replace(/\/$/, '')));
+}
+
+// Old integration helpers did not write acceptance records. Reconcile bounded batches
+// using Git evidence, but archive (never delete) inferred legacy completions.
+export function reconcileUnqueuedWorktrees({ primary, common, workspaceRoot,
+    now = Date.now(), staleMs = 60 * 60 * 1000, limit = 5, inUse = isInUse } = {}) {
+    const messages = [];
+    const lease = path.join(common, 'codex-integration-lease');
+    const operation = path.join(common, 'codex-integration-operation');
+    if (!fs.existsSync(workspaceRoot) || fs.existsSync(lease) || fs.existsSync(operation)
+        || git(primary, 'branch', '--show-current') !== 'preview') return messages;
+    const tip = git(primary, 'rev-parse', 'refs/heads/preview');
+    const dir = queueDir(common);
+    const queued = new Set();
+    if (fs.existsSync(dir)) {
+        for (const name of fs.readdirSync(dir).filter(n => /^[a-f0-9]{40}\.json$/i.test(n))) {
+            try {
+                const record = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+                queued.add(norm(record.worktree));
+            } catch { /* Invalid records are left to the regular cleanup guard. */ }
+        }
+    }
+    const roots = registered(primary);
+    const stale = roots.filter(root => {
+        if (root.locked || norm(path.dirname(root.path)) !== norm(workspaceRoot)
+            || norm(root.path) === norm(primary) || queued.has(norm(root.path))) return false;
+        try {
+            const stat = fs.statSync(root.path);
+            return now - Math.max(stat.birthtimeMs, stat.mtimeMs) >= staleMs
+                && fs.statSync(path.join(root.path, '.git')).isFile();
+        } catch { return false; }
+    }).sort((a, b) => a.path.localeCompare(b.path));
+    if (!stale.length) return messages;
+    // Rotate through candidates, including unaccepted ones, so no fixed prefix monopolizes scans.
+    const start = (Math.floor(now / (5 * 60 * 1000)) * limit) % stale.length;
+    const selected = Array.from({ length: Math.min(limit, stale.length) },
+        (_, index) => stale[(start + index) % stale.length]);
+    let cherryPicked;
+    for (const root of selected) {
+        try {
+            if (fs.existsSync(lease) || fs.existsSync(operation)) break;
+            const source = git(root.path, 'rev-parse', 'HEAD');
+            if (!validSha(source) || fs.existsSync(path.join(dir, source + '.json'))) continue;
+            const commit = git(root.path, 'rev-list', '--parents', '-n', '1', source).split(/\s+/);
+            if (commit.length !== 2) continue;
+            const metadata = git(root.path, 'rev-parse', '--path-format=absolute', '--git-dir');
+            const lastIndexChange = fs.existsSync(path.join(metadata, 'index'))
+                ? fs.statSync(path.join(metadata, 'index')).mtimeMs : 0;
+            const created = fs.statSync(root.path).birthtimeMs;
+            const commitTime = Number(git(root.path, 'show', '-s', '--format=%ct', source)) * 1000;
+            // A newly created idle worktree on an existing preview commit is not an accepted task.
+            if (!Number.isFinite(commitTime) || commitTime < Math.floor(created / 1000) * 1000
+                || now - Math.max(lastIndexChange, commitTime) < staleMs) continue;
+            const ancestor = run(primary, 'merge-base', '--is-ancestor', source, tip).code;
+            let integrated;
+            if (ancestor === 0) {
+                if (commitTime <= Math.floor(created / 1000) * 1000) continue;
+                // Exact commit in preview is insufficient by itself: prove a cherry-pick from the reflog.
+                cherryPicked ||= new Set(git(primary, 'reflog', 'show', '-n', '200',
+                    '--format=%H%x09%gs', 'refs/heads/preview').split(/\r?\n/)
+                    .filter(line => line.includes('\tcherry-pick: ')).map(line => line.split('\t')[0]));
+                if (!cherryPicked.has(source)) continue;
+                integrated = source;
+            } else if (ancestor === 1) {
+                // Limit the patch-equivalence check to the worktree's single candidate commit.
+                const cherry = run(primary, 'cherry', tip, source, commit[1]);
+                if (cherry.code !== 0 || cherry.out.trim() !== '- ' + source) continue;
+                integrated = tip;
+            } else continue;
+            if (inUse(root.path) || status(root.path).some(entry => !entry.startsWith('!! '))) continue;
+            // Serialize only the final record write with integration. A recovered worktree retains
+            // everything in its archive because the historical QA acceptance cannot be proven.
+            try { fs.mkdirSync(operation); } catch (error) { if (error.code === 'EEXIST') break; throw error; }
+            try {
+                if (fs.existsSync(lease) || git(primary, 'rev-parse', 'refs/heads/preview') !== tip
+                    || git(root.path, 'rev-parse', 'HEAD') !== source
+                    || fs.existsSync(path.join(dir, source + '.json'))) continue;
+                queueAcceptedWorktree(common, { source, integrated, sourceWorktree: root.path },
+                    { acceptedAt: now - 30 * 60 * 1000, archiveOnly: true });
+                messages.push('Reconciled legacy worktree ' + path.basename(root.path) + ' (archive only)');
+            } finally { fs.rmdirSync(operation); }
+        } catch (error) {
+            messages.push('Legacy reconciliation deferred ' + path.basename(root.path) + ': ' + error.message);
+        }
+    }
+    return messages;
 }
 
 export function cleanupAcceptedWorktrees({ primary, common, archiveRoot, now = Date.now(),
@@ -124,6 +210,13 @@ export function cleanupAcceptedWorktrees({ primary, common, archiveRoot, now = D
             }
             entries = status(current.path);
             if (entries.some(entry => !entry.startsWith('!! '))) continue;
+            // Legacy reconciliation has Git history evidence, not an explicit acceptance record.
+            // Preserve its entire worktree; only explicit acceptance permits permanent cleanup.
+            if (item.archiveOnly === true) {
+                fs.unlinkSync(file);
+                results.push('Preserved reconciled legacy worktree in ' + current.path);
+                continue;
+            }
             // Unknown ignored material may be valuable. Preserve the entire archive.
             if (!generatedOnly(entries)) {
                 fs.unlinkSync(file);
@@ -164,5 +257,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
         const common = git(primary, 'rev-parse', '--path-format=absolute', '--git-common-dir');
         const archiveRoot = path.join(os.homedir(), 'Documents', 'iMenu-Codex-Archive', 'accepted');
         for (const message of cleanupAcceptedWorktrees({ primary, common, archiveRoot })) console.log(message);
+        const workspaceRoot = path.join(os.homedir(), 'Documents', 'ChatGPT', 'iM');
+        for (const message of reconcileUnqueuedWorktrees({ primary, common, workspaceRoot })) console.log(message);
     } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

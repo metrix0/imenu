@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import WhatsAppInbox from "@/components/restaurant-owner/clientes/WhatsAppInbox";
+import WhatsAppPendingHandoffs from "@/components/restaurant-owner/clientes/WhatsAppPendingHandoffs";
 import PlusFeaturePaywall from "@/components/restaurant-owner/ia-vendas/PlusFeaturePaywall";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { PageLoader } from "@/components/ui/Loader";
@@ -16,6 +17,7 @@ export default function ConversasPage() {
         <div className="h-full min-h-0 overflow-y-auto">
             <h1 className="sr-only">Conversas</h1>
             <PlusFeaturePaywall feature="conversas" onUpgrade={() => setPlusOpen(true)}
+                secondaryAction={<WhatsAppPendingHandoffs key={restaurantId} restaurantId={restaurantId} />}
                 className="min-h-full" contentClassName="min-h-[650px]">
                 <WhatsAppInbox key="preview" restaurantId="" preview />
             </PlusFeaturePaywall>

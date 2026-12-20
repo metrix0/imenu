@@ -2,7 +2,7 @@ import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query, withAdvisoryLock, withTransaction } from "@/lib/database/sql";
 import { getWhatsAppAiReply } from "@/lib/services/whatsappAi";
 import { getCrmReply } from "@/lib/services/crmAutomations";
-import { sendWahaText, sendWahaList, startWahaTyping, stopWahaTyping, resolveWahaChatPhone } from "@/lib/services/wahaClient";
+import { sendWahaText, sendWahaList, sendWahaPoll, startWahaTyping, stopWahaTyping, resolveWahaChatPhone } from "@/lib/services/wahaClient";
 import { buildDeliveryDetails, DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, getRestaurantTemplateData, getWhatsAppBotSettings } from "@/lib/services/whatsappMessageTemplates";
 import { sendOwnerPush } from "@/lib/push/server";
 import { recordAiRequestFailure } from "@/lib/dev/health";
@@ -16,7 +16,7 @@ jest.mock("@/lib/services/crmAutomations", () => ({ getCrmReply: jest.fn() }));
 jest.mock("@/lib/services/whatsappNotification", () => ({ handleOrderNotificationReply: jest.fn().mockResolvedValue(false) }));
 jest.mock("@/lib/push/server", () => ({ sendOwnerPush: jest.fn() }));
 jest.mock("@/lib/dev/health", () => ({ recordAiRequestFailure: jest.fn().mockResolvedValue(undefined) }));
-jest.mock("@/lib/services/wahaClient", () => ({ sendWahaText: jest.fn(), sendWahaList: jest.fn(), isWahaHttpErrorStatus: (error: { status?: number }, status: number) => error?.status === status, startWahaTyping: jest.fn(), stopWahaTyping: jest.fn(), resolveWahaChatPhone: jest.fn() }));
+jest.mock("@/lib/services/wahaClient", () => ({ sendWahaText: jest.fn(), sendWahaList: jest.fn(), sendWahaPoll: jest.fn(), isWahaHttpErrorStatus: (error: { status?: number }, status: number) => error?.status === status, isWahaListRejected473: (error: { providerCode?: number }) => error?.providerCode === 473, startWahaTyping: jest.fn(), stopWahaTyping: jest.fn(), resolveWahaChatPhone: jest.fn() }));
 jest.mock("@/lib/services/whatsappMessageTemplates", () => {
     const actual = jest.requireActual("@/lib/services/whatsappMessageTemplates");
     return { ...actual, getRestaurantTemplateData: jest.fn().mockResolvedValue({ name: "Loja" }),
@@ -40,6 +40,7 @@ beforeEach(() => {
     (resolveWahaChatPhone as jest.Mock).mockResolvedValue("5511888888888");
     (sendWahaText as jest.Mock).mockResolvedValue({ id: "provider" });
     (sendWahaList as jest.Mock).mockResolvedValue({ id: "provider" });
+    (sendWahaPoll as jest.Mock).mockResolvedValue({ id: "poll-provider" });
     (startWahaTyping as jest.Mock).mockResolvedValue(undefined);
     (stopWahaTyping as jest.Mock).mockResolvedValue(undefined);
     (query as jest.Mock).mockImplementation(async (sql: string) => {
@@ -145,6 +146,38 @@ test("keeps the complete fallback message if WAHA explicitly rejects the list", 
     (sendWahaList as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("unsupported"), { status: 422 }));
     await processIncomingWhatsAppMessage(input);
     expect(sendWahaText).toHaveBeenCalledWith("session", "chat", expect.stringContaining("Não entendi essa mensagem.\n\nEscolha uma opção abaixo:\n\n1. Ver o cardápio"));
+});
+test.each([false, true])("records a poll fallback after confirmed 473 (welcome=%s)", async isWelcome => {
+    aiEnabled = false;
+    welcome = isWelcome;
+    (sendWahaList as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("WAHA returned HTTP 500"), { status: 500, providerCode: 473 }));
+    await processIncomingWhatsAppMessage(input);
+    const [session, chatId, rows, options] = (sendWahaList as jest.Mock).mock.calls[0];
+    expect(sendWahaPoll).toHaveBeenCalledWith(session, chatId, options.description, rows.map((row: { title: string }) => row.title));
+    expect(sendWahaText).not.toHaveBeenCalled();
+    const dedupeKey = isWelcome ? "message:welcome" : "message:fallback";
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("menu_poll_rows"), [dedupeKey, JSON.stringify(rows)]);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("UPDATE whatsapp_outbound_messages"), [
+        dedupeKey, "sent", "poll-provider", null,
+    ]);
+});
+test("records a failed poll fallback for the existing alert and does not send numbered text", async () => {
+    aiEnabled = false;
+    (sendWahaList as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("WAHA returned HTTP 500"), { status: 500, providerCode: 473 }));
+    (sendWahaPoll as jest.Mock).mockRejectedValueOnce(new Error("poll rejected"));
+    await processIncomingWhatsAppMessage(input);
+    expect(sendWahaText).not.toHaveBeenCalled();
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("UPDATE whatsapp_outbound_messages"), [
+        "message:fallback", "failed", null, "poll rejected",
+    ]);
+});
+test("an unspecified HTTP 500 does not trigger a poll for a greeting", async () => {
+    aiEnabled = false;
+    welcome = true;
+    (sendWahaList as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("WAHA returned HTTP 500"), { status: 500 }));
+    await processIncomingWhatsAppMessage(input);
+    expect(sendWahaPoll).not.toHaveBeenCalled();
+    expect(sendWahaText).not.toHaveBeenCalled();
 });
 test.each([true, false])("brands interactive menus only for Plus (Plus=%s)", async (plus) => {
     aiEnabled = false;

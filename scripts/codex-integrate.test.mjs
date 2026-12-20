@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
@@ -135,6 +135,88 @@ test('accepts menu-related changes locally without running the menu editor regre
     f.assertCleanAndUnlocked();
 });
 
+function candidate(f, name, file = name + '.txt') {
+    const task = path.join(path.dirname(f.repo), name);
+    git(f.repo, 'worktree', 'add', '--detach', task, f.local);
+    fs.writeFileSync(path.join(task, file), name);
+    git(task, 'add', file);
+    git(task, 'commit', '-m', name);
+    return { task, source: git(task, 'rev-parse', 'HEAD') };
+}
+
+test('submits independently tested candidates without keeping a QA lease', t => {
+    const f = fixture(t);
+    const first = candidate(f, 'first');
+    const second = candidate(f, 'second');
+    const accepted = integrate(first.task, 'submit', first.source, f.local);
+    assert.equal(accepted.status, 0, accepted.output);
+    f.assertCleanAndUnlocked();
+    const updated = git(f.repo, 'rev-parse', 'HEAD');
+    const stale = integrate(second.task, 'submit', second.source, f.local);
+    assert.equal(stale.status, 1, stale.output);
+    assert.match(stale.output, /changed since review/);
+    f.assertCleanAndUnlocked();
+    const reviewed = integrate(second.task, 'submit', second.source, updated);
+    assert.equal(reviewed.status, 0, reviewed.output);
+    assert.equal(fs.readFileSync(path.join(f.repo, 'first.txt'), 'utf8'), 'first');
+    assert.equal(fs.readFileSync(path.join(f.repo, 'second.txt'), 'utf8'), 'second');
+    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/preview'), f.published);
+    f.assertCleanAndUnlocked();
+});
+
+test('requires isolated reconciliation for concurrent overlapping changes', t => {
+    const f = fixture(t);
+    const first = candidate(f, 'first', 'app.txt');
+    const second = candidate(f, 'second', 'app.txt');
+    assert.equal(integrate(first.task, 'submit', first.source, f.local).status, 0);
+    const updated = git(f.repo, 'rev-parse', 'HEAD');
+    const result = integrate(second.task, 'submit', second.source, updated);
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /Concurrent changes overlap/);
+    assert.equal(git(f.repo, 'rev-parse', 'HEAD'), updated);
+    f.assertCleanAndUnlocked();
+});
+
+test('explicit publish waits for a legacy lease and takes priority over a ready candidate', async t => {
+    const f = fixture(t);
+    const first = candidate(f, 'first');
+    const next = candidate(f, 'next');
+    assert.equal(integrate(first.task, 'begin', first.source).status, 0);
+    const integrated = git(f.repo, 'rev-parse', 'HEAD');
+    function start(cwd, ...args) {
+        const child = spawn(process.execPath, [helper, ...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+        let output = '';
+        child.stdout.on('data', data => { output += data; });
+        child.stderr.on('data', data => { output += data; });
+        const done = new Promise((resolve, reject) => {
+            child.on('error', reject);
+            child.on('close', code => resolve({ code, output }));
+        });
+        t.after(() => { if (child.exitCode === null) child.kill(); });
+        return { done, child, output: () => output };
+    }
+    async function waitFor(check) {
+        for (let attempts = 0; attempts < 100; attempts++) {
+            if (check()) return;
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        assert.fail('Queued integration did not become ready');
+    }
+    const publishing = start(f.repo, 'publish');
+    await waitFor(() => publishing.output().includes('Publish queued'));
+    const submission = start(next.task, 'submit', next.source, integrated);
+    await waitFor(() => submission.output().includes('Waiting for integration'));
+    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/preview'), f.published);
+    assert.equal(integrate(first.task, 'accept', first.source).status, 0);
+    const published = await publishing.done;
+    assert.equal(published.code, 0, published.output);
+    const submitted = await submission.done;
+    assert.equal(submitted.code, 0, submitted.output);
+    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/preview'), integrated);
+    assert.notEqual(git(f.repo, 'rev-parse', 'HEAD'), integrated);
+    f.assertCleanAndUnlocked();
+});
+
 import { cleanupAcceptedWorktrees } from './codex-cleanup.mjs';
 
 function acceptedWorktree(f, name) {
@@ -224,4 +306,45 @@ test('rejected worktrees are never queued', t => {
     assert.equal(integrate(task, 'reject', source).status, 0);
     assert.deepEqual(cleanupFixture(f), []);
     assert.equal(fs.existsSync(task), true);
+});
+
+import { reconcileUnqueuedWorktrees } from './codex-cleanup.mjs';
+
+test('legacy reconciliation archives only patch-equivalent tasks and preserves unaccepted work', t => {
+    const f = fixture(t);
+    const workspaceRoot = path.dirname(f.repo);
+    const task = path.join(workspaceRoot, 'legacy-accepted');
+    git(f.repo, 'worktree', 'add', '--detach', task, 'preview');
+    fs.writeFileSync(path.join(task, 'legacy.txt'), 'accepted legacy change');
+    git(task, 'add', 'legacy.txt');
+    git(task, 'commit', '-m', 'legacy candidate');
+    const source = git(task, 'rev-parse', 'HEAD');
+    // Advance preview independently so acceptance cherry-picks to a different commit SHA.
+    fs.writeFileSync(path.join(f.repo, 'parallel.txt'), 'parallel');
+    git(f.repo, 'add', 'parallel.txt');
+    git(f.repo, 'commit', '-m', 'parallel accepted task');
+    assert.equal(integrate(task, 'begin', source).status, 0);
+    assert.equal(integrate(task, 'accept', source).status, 0);
+    const common = path.join(f.repo, '.git');
+    fs.unlinkSync(path.join(common, 'codex-cleanup-queue', source + '.json'));
+    const unfinished = path.join(workspaceRoot, 'legacy-unfinished');
+    git(f.repo, 'worktree', 'add', '--detach', unfinished, 'preview');
+    fs.writeFileSync(path.join(unfinished, 'unfinished.txt'), 'not accepted');
+    git(unfinished, 'add', 'unfinished.txt');
+    git(unfinished, 'commit', '-m', 'unfinished candidate');
+    const idle = path.join(workspaceRoot, 'idle');
+    git(f.repo, 'worktree', 'add', '--detach', idle, 'preview');
+    const archiveRoot = path.join(workspaceRoot, 'archive');
+    const now = Date.now() + 2 * 60 * 60 * 1000;
+    const options = { primary: f.repo, common, workspaceRoot, now, inUse: () => false };
+    assert.match(reconcileUnqueuedWorktrees(options).join(' '), /Reconciled legacy worktree legacy-accepted/);
+    const pending = fs.readdirSync(path.join(common, 'codex-cleanup-queue')).filter(x => x.endsWith('.json'));
+    assert.deepEqual(pending, [source + '.json']);
+    const result = cleanupAcceptedWorktrees({ primary: f.repo, common, archiveRoot, now, inUse: () => false });
+    assert.match(result.join(' '), /Preserved reconciled legacy worktree/);
+    assert.equal(fs.existsSync(task), false);
+    assert.equal(fs.readFileSync(path.join(archiveRoot, 'legacy-accepted-' + source.slice(0, 12), 'legacy.txt'), 'utf8'), 'accepted legacy change');
+    assert.equal(fs.existsSync(unfinished), true);
+    assert.equal(fs.existsSync(idle), true);
+    assert.equal(git(f.repo, 'rev-parse', 'refs/codex/accepted/' + source), source);
 });

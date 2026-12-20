@@ -23,8 +23,10 @@ import {
 } from "@/lib/services/whatsappMessageTemplates";
 import {
     sendWahaList,
+    sendWahaPoll,
     sendWahaText,
     isWahaHttpErrorStatus,
+    isWahaListRejected473,
     findWahaSentTextSince,
     getWahaRecentTextHistory,
     resolveWahaChatPhone,
@@ -503,6 +505,7 @@ async function finishOutboundMessage(
                 sent_at = CASE WHEN $2 = 'sent' THEN COALESCE(sent_at, NOW()) ELSE sent_at END,
                 updated_at = NOW()
             WHERE dedupe_key = $1
+              AND ($2 <> 'failed' OR status <> 'sent')
         `,
         [dedupeKey, status, messageId, errorMessage]
     );
@@ -653,6 +656,25 @@ async function sendTrackedMenu({
         });
         return true;
     } catch (error) {
+        if (rows.length > 1 && isWahaListRejected473(error)) {
+            try {
+                await query(`UPDATE whatsapp_outbound_messages
+                    SET context = context || jsonb_build_object('menu_poll_rows', $2::jsonb)
+                    WHERE dedupe_key = $1`, [dedupeKey, JSON.stringify(rows)]);
+                const response = await sendWahaPoll(sessionName, chatId,
+                    description || "Como posso ajudar?", rows.map(row => row.title));
+                await retryWhatsAppInternalStep("registrar enquete", () =>
+                    finishOutboundMessage(dedupeKey, "sent", response));
+                console.info("[WHATSAPP_AUTOMATION] outbound_list_fallback_poll", { restaurantId });
+                return true;
+            } catch (fallbackError) {
+                await finishOutboundSafely(dedupeKey, "failed", fallbackError);
+                console.warn("[WHATSAPP_AUTOMATION] outbound_send_failed", {
+                    restaurantId, messageType: "list", error, fallbackError,
+                });
+                return false;
+            }
+        }
         const explicitlyRejected = [400, 404, 405, 413, 415, 422, 501].some(status => isWahaHttpErrorStatus(error, status));
         if (description ? explicitlyRejected : chatId.endsWith("@lid")) {
             try {
@@ -1287,10 +1309,12 @@ export async function processWhatsAppMenuVoteFailed({
     restaurantId,
     sessionName,
     chatId,
+    messageId = `legacy-menu:${Date.now()}`,
 }: {
     restaurantId: string;
     sessionName: string;
     chatId: string;
+    messageId?: string;
 }): Promise<void> {
     await processIncomingWhatsAppMessage({
         restaurantId,
@@ -1298,7 +1322,7 @@ export async function processWhatsAppMenuVoteFailed({
         chatId,
         body: "menu",
         hasMedia: false,
-        messageId: `legacy-menu:${Date.now()}`,
+        messageId,
     });
 }
 

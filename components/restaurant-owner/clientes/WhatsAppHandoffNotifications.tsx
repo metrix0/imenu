@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { crmRequest } from "@/lib/api/crm";
 import { useModalExitSnapshot } from "@/components/ui/Modal";
 import { useToastManager } from "@/components/ui/Toast";
 import { PanelModalSlot } from "@/components/restaurant-owner/PanelModalProvider";
 import { ConversationModal, useInboxRefresh } from "./WhatsAppInbox";
+import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 
 type PendingHandoff = {
     chat_id: string;
@@ -23,13 +23,13 @@ export default function WhatsAppHandoffNotifications({ restaurantId, plus, onPen
     plus: boolean;
     onPendingCount: (count: number) => void;
 }) {
-    const router = useRouter();
     const { revision } = useInboxRefresh(restaurantId);
     const toasts = useToastManager();
     const seen = useRef<Set<string> | null>(null);
     const notifications = useRef(new Map<string, number>());
     const currentPlus = useRef(plus);
     currentPlus.current = plus;
+    const [plusOpen, setPlusOpen] = useState(false);
     const [chatId, setChatId] = useState<string | null>(null);
     const retainedChatId = useModalExitSnapshot(Boolean(chatId), chatId);
 
@@ -75,7 +75,7 @@ export default function WhatsAppHandoffNotifications({ restaurantId, plus, onPen
                         placement: "button",
                         onClick: () => {
                             if (currentPlus.current) setChatId(handoff.chat_id);
-                            else router.push("/painel/robo-whatsapp#atendimentos-humanos");
+                            else setPlusOpen(true);
                         },
                     },
                     onClose: () => notifications.current.delete(key),
@@ -85,14 +85,18 @@ export default function WhatsAppHandoffNotifications({ restaurantId, plus, onPen
         }
         void refresh().catch(() => undefined);
         return () => controller.abort();
-    }, [restaurantId, revision, onPendingCount, router, toasts]);
+    }, [restaurantId, revision, onPendingCount, toasts]);
 
     useEffect(() => {
         if (!plus) setChatId(null);
+        else setPlusOpen(false);
     }, [plus]);
 
     return (
         <>
+            <IaPlusSalesModal open={!plus && plusOpen} onClose={() => setPlusOpen(false)} restaurantId={restaurantId}
+                contextFeature="conversas" contextMessage="Com o iMenu Plus, você pode responder aos clientes que pediram atendimento humano diretamente pelo painel do iMenu."
+                onPaid={() => window.location.reload()} />
             {plus && retainedChatId && (
                 <PanelModalSlot kind="conversation" open={Boolean(chatId)}>
                     <ConversationModal key={retainedChatId} restaurantId={restaurantId} selection={{ chatId: retainedChatId }}

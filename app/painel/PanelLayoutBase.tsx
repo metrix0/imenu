@@ -472,7 +472,7 @@ export default function PainelLayout({
             href: `${base}/repasses`,
         },
         { type: "divider" },
-        { label: "Conversas", icon: LucideMessageCircle, href: `${base}/conversas`, isNew: !hasPlus || !handoffBadge, notification: hasPlus ? handoffBadge : undefined, notificationTitle: handoffBadgeTitle },
+        { label: "Conversas", icon: LucideMessageCircle, href: `${base}/conversas`, isNew: !handoffBadge, notification: handoffBadge, notificationTitle: handoffBadgeTitle },
         { label: "Clientes", icon: LucideUsers, href: `${base}/clientes` },
         {
             label: "Analytics",
@@ -492,7 +492,7 @@ export default function PainelLayout({
         { label: "Motoboy e Garçom", icon: MotorRacingHelmet, href: `${base}/motoboy-garcom` },
         { type: "divider" },
         { label: "Aplicativo", icon: LucideSmartphone, href: `${base}/aplicativo` },
-        { label: "Robô WhatsApp", icon: LucideBot, href: `${base}/robo-whatsapp`, notification: hasPlus === false ? handoffBadge : undefined, notificationTitle: handoffBadgeTitle },
+        { label: "Robô WhatsApp", icon: LucideBot, href: `${base}/robo-whatsapp` },
         { label: "Impressora", icon: LucidePrinter, href: `${base}/impressora` },
         { label: "Integrações", icon: LucidePuzzle, href: `${base}/integracoes` },
         { label: "iMenu Plus", icon: LucideCrown, href: `${base}/planos`, pill: "PLUS" },

@@ -4,8 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
-import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
-
 import {
     AUTO_POPUP_PRIORITY,
     useAutoPopup,
@@ -308,12 +306,6 @@ export default function WhatsAppConnectionPopup() {
 
                             Gerar novo QR
                         </Button>
-                    )}
-                    {!needsQr && !needsPhoneConfirmation && (
-                        <div className="hidden items-center gap-2 text-sm panel-type-sm font-medium text-green-700 sm:flex">
-                            <PanelIcon icon={faWhatsapp} />
-                            Sem atualização manual
-                        </div>
                     )}
                 </div>
             </div>

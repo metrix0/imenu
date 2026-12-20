@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { POST } from "./route";
 import { query } from "@/lib/database/sql";
-import { isAutomaticOwnerMessage, markOwnerTookOverConversation, processIncomingWhatsAppMessage } from "@/lib/services/whatsappAutomation";
+import { isAutomaticOwnerMessage, markOwnerTookOverConversation, processIncomingWhatsAppMessage, processWhatsAppMenuVoteFailed } from "@/lib/services/whatsappAutomation";
 import { processSupportIncomingWhatsAppMessage } from "@/lib/services/supportWhatsApp";
 import { reportOfficialWahaFailure, resolveOfficialWahaFailure } from "@/lib/services/wahaAlerts";
 
@@ -25,6 +25,7 @@ jest.mock("@/lib/services/wahaClient", () => ({
 jest.mock("@/lib/services/whatsappAutomation", () => ({
     isRecentWahaMessage: (timestamp: number) => Date.now() - timestamp * 1000 < 300000,
     processIncomingWhatsAppMessage: jest.fn(),
+    processWhatsAppMenuVoteFailed: jest.fn(),
     markOwnerTookOverConversation: jest.fn(),
     isAutomaticOwnerMessage: jest.fn(),
 }));
@@ -55,6 +56,21 @@ function request(timestamp = Math.floor(Date.now() / 1000), session = "imenu-tes
     });
 }
 
+const pollId = "true_123@lid_menu-id";
+const pollRecord = { chat_id: "123@lid", provider_message_id: pollId,
+    rows: [{ title: "Ver o cardápio", rowId: "menu_link" }, { title: "Formas de pagamento", rowId: "payment" }] };
+
+function pollRequest(selectedOptions: string[], event = "poll.vote", fromMe = true) {
+    const body = JSON.stringify({ event, session: "imenu-test", payload: {
+        vote: { id: "false_123@lid_vote-id", from: "123@lid", fromMe: false, selectedOptions, timestamp: Math.floor(Date.now() / 1000) },
+        poll: { id: pollId, to: "123@lid", fromMe },
+    } });
+    return new NextRequest("https://example.test/api/webhooks/waha", { method: "POST", body, headers: {
+        "x-webhook-hmac": createHmac("sha512", "test-key").update(body).digest("hex"),
+        "x-webhook-hmac-algorithm": "sha512",
+    } });
+}
+
 beforeEach(() => {
     jest.resetAllMocks();
     jest.spyOn(Math, "random").mockReturnValue(1);
@@ -62,6 +78,42 @@ beforeEach(() => {
     jest.spyOn(console, "warn").mockImplementation(() => undefined);
 });
 afterEach(() => jest.restoreAllMocks());
+
+test("a tracked poll selection routes to the corresponding list action once", async () => {
+    db.mockResolvedValueOnce(result([pollRecord])).mockResolvedValueOnce(result([{ attempt_count: 1 }])).mockResolvedValueOnce(result())
+        .mockResolvedValueOnce(result([pollRecord])).mockResolvedValueOnce(result()).mockResolvedValueOnce(result([{ status: "processed" }]));
+    expect((await POST(pollRequest(["Ver o cardápio"]))).status).toBe(200);
+    expect(processMessage).toHaveBeenCalledWith(expect.objectContaining({ chatId: "123@lid", body: "menu_link", messageId: `poll-selection:${pollId}` }));
+    expect((await POST(pollRequest(["Formas de pagamento"]))).status).toBe(200);
+    expect(processMessage).toHaveBeenCalledTimes(1);
+});
+
+test("external and untracked polls never activate menu flows", async () => {
+    expect(await (await POST(pollRequest(["Ver o cardápio"], "poll.vote", false))).json()).toMatchObject({ ignored: "external_poll" });
+    expect(db).not.toHaveBeenCalled();
+    db.mockResolvedValueOnce(result()).mockResolvedValueOnce(result());
+    expect(await (await POST(pollRequest(["Ver o cardápio"]))).json()).toMatchObject({ ignored: "unknown_poll" });
+    expect(processMessage).not.toHaveBeenCalled();
+});
+
+test("a vote received while its poll send is being recorded asks WAHA to retry", async () => {
+    db.mockResolvedValueOnce(result()).mockResolvedValueOnce(result([{}]));
+    expect((await POST(pollRequest(["Ver o cardápio"]))).status).toBe(503);
+    expect(processMessage).not.toHaveBeenCalled();
+});
+
+test.each([{ selectedOptions: [] }, { selectedOptions: ["Unknown"] }, { selectedOptions: ["Ver o cardápio", "Formas de pagamento"] }])("poll selections must match exactly one stored option ($selectedOptions)", async ({ selectedOptions }) => {
+    db.mockResolvedValueOnce(result([pollRecord]));
+    expect(await (await POST(pollRequest(selectedOptions))).json()).toMatchObject({ ignored: "invalid_poll_selection" });
+    expect(processMessage).not.toHaveBeenCalled();
+});
+
+test("a failed vote for a tracked menu can offer the menu again", async () => {
+    db.mockResolvedValueOnce(result([pollRecord])).mockResolvedValueOnce(result([{ attempt_count: 1 }])).mockResolvedValueOnce(result());
+    expect((await POST(pollRequest([], "poll.vote.failed"))).status).toBe(200);
+    expect(processWhatsAppMenuVoteFailed).toHaveBeenCalledWith(expect.objectContaining({ chatId: "123@lid", messageId: `legacy-menu:${pollId}` }));
+    expect(processMessage).not.toHaveBeenCalled();
+});
 
 test.each([true, false])("only a genuine owner message takes over the bot (automatic=%s)", async automatic => {
     (isAutomaticOwnerMessage as jest.Mock).mockResolvedValue(automatic);

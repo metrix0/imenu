@@ -72,7 +72,7 @@ function createInboxPreview(): { list: ListResult; thread: ThreadResult } {
     ];
     const conversations: WhatsAppInboxContact[] = examples.map((item, index) => ({
         chat_id: `preview-${index}`, name: item.name, phone: null, human: item.human, blacklisted: false,
-        unread: item.unread, last_at: at(index * 19 + 2), last_message: item.text, has_media: false,
+        unread: item.unread, awaiting_handoff: false, last_at: at(index * 19 + 2), last_message: item.text, has_media: false,
     }));
     const messages: WhatsAppInboxMessage[] = [
         { id: "1", actor: "customer", body: "Oi! Gostaria de fazer um pedido para retirar.", has_media: false, media_name: null, send_status: "sent", created_at: at(12) },
@@ -996,7 +996,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                     ? "bg-[#fff1ea] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[#d93d00]"
                                     : "hover:bg-[#f7f8fa]"}`}>
                                 <button type="button" aria-current={selected === contact.chat_id ? "true" : undefined}
-                                    aria-label={`${contactName(contact)}${contact.unread ? ", conversa não lida" : ""}`}
+                                    aria-label={`${contactName(contact)}${contact.unread ? ", conversa não lida" : ""}${contact.awaiting_handoff ? ", aguardando atendimento" : ""}`}
                                     className="flex min-h-[76px] min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-3 pr-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
                                     onClick={() => setSelected(contact.chat_id)}>
                                     <span className="relative shrink-0">
@@ -1005,7 +1005,10 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                     </span>
                                     <span className="min-w-0 flex-1 self-center space-y-1">
                                         <span className="flex min-w-0 items-center justify-between gap-2">
-                                            <span className="min-w-0 truncate text-sm leading-5 font-medium panel-text-primary">{contactName(contact)}</span>
+                                            <span className="flex min-w-0 items-center gap-1.5">
+                                                <span className="min-w-0 truncate text-sm leading-5 font-medium panel-text-primary">{contactName(contact)}</span>
+                                                {contact.awaiting_handoff && <Badge variant="warning" className="whitespace-nowrap">Aguardando atendimento</Badge>}
+                                            </span>
                                             <time dateTime={contact.last_at} className="shrink-0 whitespace-nowrap text-[11px] leading-4 tabular-nums panel-text-secondary">
                                                 {new Date(contact.last_at).toDateString() === new Date().toDateString()
                                                     ? formatTime.format(new Date(contact.last_at)) : formatDate.format(new Date(contact.last_at))}
