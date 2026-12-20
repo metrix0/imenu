@@ -328,7 +328,7 @@ function FreeFeatureComparison({ rows, open, onOpenChange }: {
                 </h4>
             </CollapsibleContent>
             <CollapsibleContent id={disclosure.contentId} expanded={open} className="!duration-300 motion-reduce:!transition-none">
-                <div ref={header} tabIndex={-1} className={comparisonColumns + " bg-[var(--panel-soft)] text-left text-xs font-medium text-[color:var(--panel-muted)] focus:outline-none"}>
+                <div ref={header} tabIndex={-1} className={comparisonColumns + " min-h-11 bg-[var(--panel-soft)] text-left text-xs font-medium text-[color:var(--panel-muted)] focus:outline-none"}>
                     <span className="flex min-w-0 items-center px-2 py-2 sm:px-4">Recursos</span>
                     <span className={comparisonCell}><ResourceImenuLogo /></span>
                     <span className={comparisonCell}>Concorrentes</span>
@@ -367,8 +367,8 @@ function ResourceCategory({ title, rows, open, onOpenChange }: {
             </h4>
             <CollapsibleContent id={disclosure.contentId} expanded={open} className="!duration-300 motion-reduce:!transition-none">
                 <div className="border-t border-[var(--panel-border)]">
-                    <div className={catalogColumns + " items-center border-b border-[var(--panel-border)] bg-[var(--panel-soft)] px-4 py-2 text-xs font-medium text-[color:var(--panel-muted)] sm:items-stretch sm:p-0"}>
-                        <span className="sm:px-4 sm:py-2">Recursos</span>
+                    <div className={catalogColumns + " min-h-11 items-center border-b border-[var(--panel-border)] bg-[var(--panel-soft)] px-4 py-2 text-xs font-medium text-[color:var(--panel-muted)] sm:items-stretch sm:p-0"}>
+                        <span className="flex items-center sm:px-4 sm:py-2">Recursos</span>
                         <span className="flex min-w-0 items-center justify-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-2">
                             <ResourceImenuLogo />
                         </span>
