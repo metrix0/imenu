@@ -17,6 +17,7 @@ import WhatsAppTestChat from "@/components/common/WhatsAppTestChat";
 import { ConnectedStorePhonePrompt } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
+import SettingsToggle from "@/components/ui/SettingsToggle";
 import DataTable from "@/components/ui/DataTable";
 import Pagination from "@/components/ui/Pagination";
 import { PageLoader } from "@/components/ui/Loader";
@@ -157,6 +158,7 @@ export default function RoboWhatsAppPage() {
     const [notificationTemplateChanged, setNotificationTemplateChanged] = useState(false);
     const editorRefs = useRef<Record<string, TemplateEditorHandle | null>>({});
     const [notificationSettings,setNotificationSettings]=useState<{enabled:boolean;aiEnabled:boolean;withoutRecentInteraction:boolean;readyEnabled:boolean;acceptedEnabled:boolean}|null>(null);
+    const [phoneNotificationsDisabled, setPhoneNotificationsDisabled] = useState<boolean | null>(null);
     const [loading, setLoading] = useState(true);
     const [restaurant, setRestaurant] = useState<RestaurantInfo | null>(null);
     const [connection, setConnection] = useState<WhatsAppConnection | null>(null);
@@ -209,11 +211,26 @@ export default function RoboWhatsAppPage() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Erro ao salvar mensagens.");
     });
+    const phoneNotificationsSave = useAutoSave<boolean>(restaurantId, async (value) => {
+        if (!restaurantId) throw new Error("Restaurante não encontrado.");
+        const session = await getAuthenticatedSession();
+        if (!session) throw new Error("Sua sessão expirou. Entre novamente.");
+        const response = await fetch(`/api/whatsapp/settings?restaurantId=${encodeURIComponent(restaurantId)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+            body: JSON.stringify({ phoneNotificationsDisabled: value }),
+        });
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data.error || "Não foi possível salvar a configuração.");
+        }
+    });
 
     useEffect(() => {
         let active = true;
         setLoading(true);
         setTemplates(null);
+        setPhoneNotificationsDisabled(null);
         setMessagesChanged(false);
         setNotificationTemplateChanged(false);
         const loadPage = async () => {
@@ -271,6 +288,7 @@ export default function RoboWhatsAppPage() {
             if (settingsResponse.ok) {
                 if (typeof settingsData.plus === "boolean") useCreationStore.getState().rememberPlus(resolvedRestaurantId, settingsData.plus, checkedAt);
                 setNotificationSettings({enabled:settingsData.orderNotificationsEnabled===true,aiEnabled:settingsData.aiEnabled===true,withoutRecentInteraction:settingsData.orderNotificationsWithoutRecentInteraction===true,readyEnabled:settingsData.orderNotificationsReadyEnabled!==false,acceptedEnabled:settingsData.orderNotificationsAcceptedEnabled===true});
+                setPhoneNotificationsDisabled(settingsData.phoneNotificationsDisabled === true);
                 setTemplates(settingsData.templates);
                 setVariables(settingsData.variables || []);
                 setHandoffs(settingsData.conversations || []);
@@ -426,6 +444,7 @@ export default function RoboWhatsAppPage() {
             <PageSaveHeader className="mb-6" title="Robô WhatsApp"
                 description="Conecte o número e personalize as respostas automáticas."
                 actions={<Button variant="secondary" disabled={!restaurantId} leftIcon={<PanelIcon icon={LucideBot} />} onClick={() => setTestOpen(true)}>Testar meu robô</Button>} />
+            <SaveStatus status={phoneNotificationsSave.status} />
 
             <div className="space-y-6">
                 <section aria-label="WhatsApp do restaurante" className="@container min-w-0">
@@ -567,6 +586,24 @@ export default function RoboWhatsAppPage() {
                         {saveError ? <p role="alert" className="px-5 pb-4 text-sm panel-type-sm text-red-600 sm:px-7">{saveError}</p> : null}
                         <div id="message-templates" className="divide-y divide-gray-200 border-t border-gray-200 panel-border-standard px-1 sm:px-3">
                             {TEMPLATE_FIELDS.filter((field) => field.key !== "status_notification").map(renderTemplate)}
+                        </div>
+                    </Card>
+                )}
+
+                {phoneNotificationsDisabled !== null && (
+                    <Card className="!p-0">
+                        <div className="px-5 py-4 sm:px-7">
+                            <SettingsToggle
+                                label="Desativar notificações no celular"
+                                description="Silencia as notificações de mensagens do WhatsApp no celular enquanto o robô estiver conectado. Pode também silenciar chamadas."
+                                checked={phoneNotificationsDisabled}
+                                disabled={phoneNotificationsSave.status === "saving"}
+                                onChange={value => {
+                                    setPhoneNotificationsDisabled(value);
+                                    phoneNotificationsSave.schedule(value);
+                                }}
+                            />
+                            {phoneNotificationsSave.error && <p role="alert" className="mt-2 text-sm panel-type-sm text-red-600">{phoneNotificationsSave.error}</p>}
                         </div>
                     </Card>
                 )}

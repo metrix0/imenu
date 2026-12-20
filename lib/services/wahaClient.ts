@@ -468,6 +468,13 @@ export async function stopWahaTyping(
     );
 }
 
+export async function setWahaSessionPresence(sessionName: string, presence: "online" | "offline"): Promise<void> {
+    await wahaRequest<void>(`/api/${encodeURIComponent(sessionName)}/presence`, {
+        method: "POST",
+        body: JSON.stringify({ presence }),
+    }, WAHA_TYPING_TIMEOUT_MS);
+}
+
 function inferWahaMediaMimeType(filename: string): string {
     const extension = filename.toLowerCase().split(".").pop();
     if (extension === "jpg" || extension === "jpeg") return "image/jpeg";

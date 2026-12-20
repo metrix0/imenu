@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { populateWhatsAppStorePhone } from "@/lib/services/whatsappStorePhone";
+import { applyWhatsAppPhoneNotifications } from "@/lib/services/whatsappPhoneNotifications";
 import {
     buildWahaSessionName,
     ensureWahaSession,
@@ -313,7 +314,7 @@ export async function POST(request: NextRequest) {
             request,
             restaurantId
         );
-        return await withWhatsAppPairingLock(restaurantId, async () => {
+        return await withWhatsAppPairingLock(restaurantId, async (client) => {
             const existing = await readConnection(supabase, restaurantId);
             const sessionName =
                 existing?.session_name || buildWahaSessionName(restaurantId);
@@ -464,6 +465,10 @@ export async function POST(request: NextRequest) {
                 session,
                 connection: await readConnection(supabase, restaurantId) || undefined,
             });
+            if (connection.status === "WORKING") {
+                await applyWhatsAppPhoneNotifications(restaurantId, client)
+                    .catch(error => console.warn("[WHATSAPP_PHONE_NOTIFICATIONS]", error));
+            }
 
             return NextResponse.json({ restaurant, connection });
         });

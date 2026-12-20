@@ -1,6 +1,7 @@
 import { reportOfficialWahaFailure, reportWahaClientOutdated, resolveOfficialWahaFailure } from "@/lib/services/wahaAlerts";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { after, NextRequest, NextResponse } from "next/server";
+import type { PoolClient } from "pg";
 
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { query } from "@/lib/database/sql";
@@ -29,6 +30,7 @@ import {
 import { pairingStartedAtForStatus, withWhatsAppPairingLock } from "@/lib/services/whatsappPairingCleanup";
 
 import { enrichWhatsAppInboxMessage, recordWhatsAppInboxMessage } from "@/lib/services/whatsappInbox";
+import { applyWhatsAppPhoneNotifications } from "@/lib/services/whatsappPhoneNotifications";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -363,10 +365,12 @@ async function updateSessionStatus({
     event,
     connection,
     supabase,
+    client,
 }: {
     event: WahaEvent;
     connection: ConnectionRow;
     supabase: ReturnType<typeof createSupabaseServerClient>;
+    client: PoolClient;
 }) {
     const payload = event.payload || {};
     const status = String(payload.status || "FAILED");
@@ -448,6 +452,11 @@ async function updateSessionStatus({
             .eq("restaurant_id", connection.restaurant_id);
 
         if (error) throw error;
+    }
+
+    if (status === "WORKING") {
+        await applyWhatsAppPhoneNotifications(connection.restaurant_id, client)
+            .catch(error => console.warn("[WHATSAPP_PHONE_NOTIFICATIONS]", error));
     }
 
     // Scheduled recovery owns retries; duplicate webhooks cannot accelerate backoff.
@@ -638,10 +647,10 @@ export async function POST(request: NextRequest) {
         }
 
         if (eventName === "session.status") {
-            await withWhatsAppPairingLock(connection.restaurant_id, async () => {
+            await withWhatsAppPairingLock(connection.restaurant_id, async (client) => {
                 const current = await getConnection(sessionName, supabase);
                 if (current?.desired_state === "connected") {
-                    await updateSessionStatus({ event, connection: current, supabase });
+                    await updateSessionStatus({ event, connection: current, supabase, client });
                 }
             });
             return NextResponse.json({ ok: true });

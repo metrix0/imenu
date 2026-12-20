@@ -64,6 +64,8 @@ Normal deployments use the shared GitHub-built release system below. For an expl
 
 Runtime: IMENU_STAGE_ENV_FILE=/opt/imenu-migration/secrets/app-stage.env. Keep shell-quoted app-build.env separate from the Compose env file. Preserve the PKCS8 private push key with literal backslash-n line separators for the existing runtime normalizer; do not flatten the PEM or generate a replacement key. DATABASE_SSL=false applies only to the private Docker database.
 
+The per-restaurant WhatsApp phone notification setting requires `WAHA_PRESENCE_AUTO_ONLINE=false` in the WAHA service configuration (`/opt/imenu-migration/waha/compose.yml`). After an approved WAHA restart, connected restaurant sessions reapply their saved presence preference when reporting WORKING.
+
 The GitHub staging workflow uses the restricted imenu-stage-deploy SSH identity and host fingerprint. It builds exact preview HEAD on GitHub and uses the shared standalone receiver, preserving the previous application configuration and checking health before and after activation. It never applies migrations or restores a database.
 
 Manual application rollback:

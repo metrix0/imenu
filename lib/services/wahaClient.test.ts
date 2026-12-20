@@ -1,6 +1,6 @@
 import { isSupportContactExcluded } from "@/lib/services/supportExclusions";
 import sharp from "sharp";
-import { checkWahaPhoneExists, findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage, sendWahaVideo } from "./wahaClient";
+import { checkWahaPhoneExists, findWahaSentTextSince, getWahaRecentTextHistory, requestWahaPairingCode, sendWahaImage, sendWahaVideo, setWahaSessionPresence } from "./wahaClient";
 jest.mock("@/lib/services/supportExclusions", () => ({ isSupportContactExcluded: jest.fn() }));
 jest.mock("@/lib/services/wahaAlerts", () => ({
   ...jest.requireActual("@/lib/services/wahaAlerts"),
@@ -10,6 +10,18 @@ const originalFetch = global.fetch;
 beforeEach(() => { (isSupportContactExcluded as jest.Mock).mockResolvedValue(false); });
 afterEach(() => {
   global.fetch = originalFetch;
+});
+test.each(["online", "offline"] as const)("sets only the specified WAHA session %s", async presence => {
+    process.env.WAHA_API_URL = "http://waha.test";
+    process.env.WAHA_API_KEY = "test-only";
+    const fetchMock = jest.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    global.fetch = fetchMock;
+    await setWahaSessionPresence("restaurant-session", presence);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe("http://waha.test/api/restaurant-session/presence");
+    expect(options.method).toBe("POST");
+    expect(JSON.parse(options.body)).toEqual({ presence });
 });
 test("a malformed WAHA lookup result is not an invalid-number confirmation", async () => {
   process.env.WAHA_API_URL = "http://waha.test";
