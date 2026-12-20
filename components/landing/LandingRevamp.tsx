@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
@@ -19,6 +19,7 @@ import styles from "./LandingRevamp.module.css";
 import BestSellers from "./BestSellers";
 import LandingAiShowcase from "./LandingAiShowcase";
 import LandingPhoneAnimation from "./LandingPhoneAnimation";
+import LandingDemoFailure from "./LandingDemoFailure";
 import useLandingPanel from "./useLandingPanel";
 
 const PublicWhatsAppDemo = dynamic(() => import("./PublicWhatsAppDemo"), { loading: () => <PageLoader /> });
@@ -65,6 +66,17 @@ function Header() {
 }
 
 function Hero() {
+    const stage = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const node = stage.current;
+        if (!node || !("IntersectionObserver" in window)) return;
+        const observer = new IntersectionObserver(([entry]) => {
+            node.dataset.offscreen = String(!entry.isIntersecting);
+        });
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, []);
+
     return <section className={container + " " + styles.hero}>
         <div className={styles.copy}>
             <h1>
@@ -90,7 +102,7 @@ function Hero() {
                 </a>
             </div>
         </div>
-        <div className={styles.stage} aria-hidden="true">
+        <div ref={stage} className={styles.stage} aria-hidden="true">
             <div className={styles.phone}><LandingPhoneAnimation hd /></div>
             <svg viewBox="0 0 480 540" fill="none" className="pointer-events-none absolute inset-0 size-full text-brand">
                 <g stroke="currentColor" strokeLinecap="round" strokeWidth="3.5">
@@ -104,9 +116,10 @@ function Hero() {
     </section>;
 }
 
-function MenuDemo({ src }: { src: string }) {
+type MenuStatus = "loading" | "ready" | "failed";
+
+function MenuDemo({ src, status, setStatus }: { src: string; status: MenuStatus; setStatus: (status: MenuStatus) => void }) {
     const frame = useRef<HTMLIFrameElement>(null);
-    const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
     useEffect(() => {
         if (status !== "loading") return;
         // Images and third-party scripts can delay iframe load long after the menu is usable.
@@ -125,13 +138,14 @@ function MenuDemo({ src }: { src: string }) {
         }, 200);
         const timer = window.setTimeout(() => setStatus("failed"), 15000);
         return () => { window.clearInterval(check); window.clearTimeout(timer); };
-    }, [status]);
+    }, [status, setStatus]);
     return (
         <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg border border-[var(--panel-border)]">
-            {status === "failed" ? <div className="space-y-4 p-4 text-center">
-                <p>Não foi possível abrir o cardápio aqui.</p>
-                <Button variant="secondary" onClick={() => setStatus("loading")}>Tentar novamente</Button>
-            </div> : <>
+            {status === "failed" ? <LandingDemoFailure message="Não foi possível abrir o cardápio aqui." onRetry={() => setStatus("loading")}>
+                <a href={src} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center gap-1.5 rounded text-sm font-medium text-brand hover:text-[#c43700] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                    Abrir em outra aba <PanelIcon icon={ExternalLink} iconSize={14} />
+                </a>
+            </LandingDemoFailure> : <>
                 {status === "loading" && <PageLoader />}
                 <iframe ref={frame} src={src} title="Cardápio da Pizzaria La Grucia"
                     className={"absolute inset-0 h-full w-full " + (status === "loading" ? "invisible" : "")}
@@ -163,6 +177,19 @@ function DemoSurface({ children }: { children: ReactNode }) {
     </div>;
 }
 
+function MenuDemoArticle({ src }: { src: string }) {
+    const [status, setStatus] = useState<MenuStatus>("loading");
+    return <article data-enter="" id="testar-cardapio" className="min-w-0 scroll-mt-5">
+        <div className={styles.demoTitle}>
+            <h3 className="flex items-center gap-2"><PanelIcon icon={ShoppingBag} iconSize={20} className="text-brand" />Cardápio digital</h3>
+            {status !== "failed" && <a href={src} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--panel-border)] bg-white px-2.5 text-xs font-medium text-brand hover:text-[#c43700] sm:text-sm">
+                Abrir em outra aba <PanelIcon icon={ExternalLink} iconSize={14} />
+            </a>}
+        </div>
+        <DemoSurface><MenuDemo src={src} status={status} setStatus={setStatus} /></DemoSurface>
+    </article>;
+}
+
 function Demos({ exampleMenu }: { exampleMenu: string }) {
     useEffect(() => {
         if (new URLSearchParams(window.location.search).get("testar-robo") === "1") {
@@ -174,15 +201,7 @@ function Demos({ exampleMenu }: { exampleMenu: string }) {
             <h2 className={title}>Experimente <span className="text-brand">como cliente</span></h2>
         </div>
         <div className="mx-auto mt-6 grid max-w-[50rem] gap-10 md:grid-cols-2 md:gap-6 lg:gap-12">
-            <article data-enter="" id="testar-cardapio" className="min-w-0 scroll-mt-5">
-                <div className={styles.demoTitle}>
-                    <h3 className="flex items-center gap-2"><PanelIcon icon={ShoppingBag} iconSize={20} className="text-brand" />Cardápio digital</h3>
-                    <a href={exampleMenu} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--panel-border)] bg-white px-2.5 text-xs font-medium hover:text-[#c43700] sm:text-sm">
-                        Ver em outra aba <PanelIcon icon={ExternalLink} iconSize={14} />
-                    </a>
-                </div>
-                <DemoSurface><MenuDemo src={exampleMenu} /></DemoSurface>
-            </article>
+            <MenuDemoArticle src={exampleMenu} />
             <article data-enter="" id="testar-robo" className="min-w-0 scroll-mt-5">
                 <h3 className={styles.demoTitle}><PanelIcon icon={WhatsApp} iconSize={20} className="text-[#008069]" />Atendimento pelo WhatsApp</h3>
                 <DemoSurface><PublicWhatsAppDemo suggestMessages /></DemoSurface>
@@ -202,7 +221,7 @@ const examples = [
         alt: "Painel de pedidos e gráfico de faturamento do restaurante",
         text: "Gerencie pedidos e acompanhe o faturamento grátis. Com o plano Plus, a IA também sugere como vender mais." },
 ];
-function FreeFeatures() {
+function FreeFeatureShowcase() {
     const [selected, setSelected] = useState(0);
     const [open, setOpen] = useState(true);
     // Next Image calls onLoad after decoding. Keep the current preview until the next one is ready.
@@ -214,41 +233,44 @@ function FreeFeatures() {
     useEffect(() => {
         if (examples[selected].images.every(src => loaded.has(src))) setShown(selected);
     }, [loaded, selected]);
-    return <section id="recursos" className={container + " py-12 sm:py-16 lg:pt-24 lg:pb-16"}>
-        <div className="grid items-center gap-6 [overflow-anchor:none] md:grid-cols-2 md:gap-12">
-            <div data-enter="">
-                <h2 className={title}><span className="whitespace-nowrap">Venda sem taxas,</span>{" "}<span className="whitespace-nowrap">sem limites.</span>{" "}<span className="block text-brand">Grátis para sempre.</span></h2>
-                <div className={styles.accordion + " mt-6 divide-y divide-[var(--panel-border)]"}>
-                    {examples.map(({ title, icon, text }, i) => <CollapsibleSection key={title} title={title}
-                        titleClassName="text-base font-semibold sm:text-lg" compactHeader chevronSize="md" className="py-3"
-                        icon={<PanelIcon icon={icon} iconSize={21} className={open && selected === i ? "text-brand" : muted} />}
-                        open={open && selected === i} onOpenChange={expanded => { setSelected(i); setOpen(expanded); }}>
-                        <p className={muted + " leading-relaxed"}>{text}</p>
-                    </CollapsibleSection>)}
-                </div>
-            </div>
-            <div data-enter="" className={styles.showcase}>
-                {examples.map(({ title, images, alt }, i) => (
-                    <div key={title} className={styles.preview} aria-hidden={shown !== i}>
-                        {images.map((src, index) => (
-                            <Image key={src} src={src} loading="lazy" onLoad={() => markLoaded(src)}
-                                alt={index === images.length - 1 ? alt : ""}
-                                {...(images.length === 1
-                                    ? { fill: true, sizes: "(max-width: 767px) 85vw, 500px", className: "object-contain" }
-                                    : { width: 270, height: 570, sizes: "(max-width: 767px) 32vw, 220px" })} />
-                        ))}
-                    </div>
-                ))}
+    return <div className="grid items-center gap-6 [overflow-anchor:none] md:grid-cols-2 md:gap-12">
+        <div data-enter="">
+            <h2 className={title}><span className="whitespace-nowrap">Venda sem taxas,</span>{" "}<span className="whitespace-nowrap">sem limites.</span>{" "}<span className="block text-brand">Grátis para sempre.</span></h2>
+            <div className={styles.accordion + " mt-6 divide-y divide-[var(--panel-border)]"}>
+                {examples.map(({ title, icon, text }, i) => <CollapsibleSection key={title} title={title}
+                    titleClassName="text-base font-semibold sm:text-lg" compactHeader chevronSize="md" className="py-3"
+                    icon={<PanelIcon icon={icon} iconSize={21} className={open && selected === i ? "text-brand" : muted} />}
+                    open={open && selected === i} onOpenChange={expanded => { setSelected(i); setOpen(expanded); }}>
+                    <p className={muted + " leading-relaxed"}>{text}</p>
+                </CollapsibleSection>)}
             </div>
         </div>
+        <div data-enter="" className={styles.showcase}>
+            {examples.map(({ title, images, alt }, i) => (
+                <div key={title} className={styles.preview} aria-hidden={shown !== i}>
+                    {images.map((src, index) => (
+                        <Image key={src} src={src} loading="lazy" onLoad={() => markLoaded(src)}
+                            alt={index === images.length - 1 ? alt : ""}
+                            {...(images.length === 1
+                                ? { fill: true, sizes: "(max-width: 767px) 85vw, 500px", className: "object-contain" }
+                                : { width: 270, height: 570, sizes: "(max-width: 767px) 32vw, 220px" })} />
+                    ))}
+                </div>
+            ))}
+        </div>
+    </div>;
+}
+
+function FreeFeatures() {
+    return <section id="recursos" className={container + " py-12 sm:py-16 lg:pt-24 lg:pb-16"}>
+        <FreeFeatureShowcase />
         <section data-enter="" id="comparacao" className="mx-auto mt-8 max-w-4xl sm:mt-10 lg:mt-12">
             <LandingSearchableResourceComparison />
         </section>
     </section>;
 }
 
-export default function LandingRevamp({ exampleMenu }: { exampleMenu: string }) {
-    const main = useRef<HTMLElement>(null);
+function LandingSupport({ main }: { main: RefObject<HTMLElement | null> }) {
     const [showSupport, setShowSupport] = useState(true);
     useEffect(() => {
         if (!main.current || !("IntersectionObserver" in window)) return;
@@ -266,7 +288,12 @@ export default function LandingRevamp({ exampleMenu }: { exampleMenu: string }) 
         narrow.addEventListener("change", update);
         main.current.querySelectorAll("#ia, #demo, #recursos, #comparacao, #planos, #duvidas").forEach(node => observer.observe(node));
         return () => { observer.disconnect(); narrow.removeEventListener("change", update); };
-    }, []);
+    }, [main]);
+    return <SupportButton showFloating={showSupport} floatingClassName="!z-40" bottomClassName="bottom-6" />;
+}
+
+export default function LandingRevamp({ exampleMenu }: { exampleMenu: string }) {
+    const main = useRef<HTMLElement>(null);
 
     useEffect(() => {
         if (!main.current || !("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -320,6 +347,6 @@ export default function LandingRevamp({ exampleMenu }: { exampleMenu: string }) 
             </section>
         </main>
         <Footer compactDesktop />
-        <SupportButton showFloating={showSupport} floatingClassName="!z-40" bottomClassName="bottom-6" />
+        <LandingSupport main={main} />
     </div>;
 }
