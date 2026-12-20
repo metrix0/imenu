@@ -209,6 +209,10 @@ function comparisonRows(section: ResourceSection, includeHeading: boolean): Comp
     ];
 }
 
+function ResourceImenuLogo() {
+    return <img src="/logos/CombinationMarkLogo_Black.png" alt="iMenu" className="w-18 opacity-70 min-[1400px]:w-20 2xl:w-24" />;
+}
+
 function ResourceDataTable({ rows }: { rows: ComparisonRow[] }) {
     return (
         <DataTable
@@ -226,7 +230,7 @@ function ResourceDataTable({ rows }: { rows: ComparisonRow[] }) {
                 {
                     key: "imenu",
                     label: "iMenu",
-                    header: <img src="/logos/CombinationMarkLogo_Black.png" alt="iMenu" className="w-18 opacity-70 min-[1400px]:w-20 2xl:w-24" />,
+                    header: <ResourceImenuLogo />,
                     className: "w-[33%] text-center",
                     render: (row) => <ResourceImenuValue value={row.imenu} />,
                 },
@@ -250,28 +254,11 @@ function normalizeSearch(value: string) {
         .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
-const HIGHLIGHTED_RESOURCES = new Set([
-    "Cardápio Digital Ilimitado",
-    "Pedidos ilimitados",
-    "Zero Taxas",
-    "Scanear cardápio com IA",
-    "Robô WhatsApp",
-]);
-
-const comparisonHighlights = RESOURCE_SECTIONS.flatMap(section =>
-    comparisonRows(section, Boolean(section.imenu || section.competitor))
-).filter(row => HIGHLIGHTED_RESOURCES.has(row.title)).map(row => ({ ...row, section: false }));
-
-const HIGHLIGHTS_TITLE = "Principais vantagens";
-const catalogSections = [
-    { title: HIGHLIGHTS_TITLE, categoryTitle: HIGHLIGHTS_TITLE, rows: comparisonHighlights, comparison: true },
-    ...RESOURCE_SECTIONS.map(section => ({
-        title: section.title,
-        categoryTitle: section.categoryTitle ?? section.title,
-        rows: comparisonRows(section, Boolean(section.imenu || section.competitor)),
-        comparison: false,
-    })),
-];
+const catalogSections = RESOURCE_SECTIONS.map(section => ({
+    title: section.title,
+    categoryTitle: section.categoryTitle ?? section.title,
+    rows: comparisonRows(section, Boolean(section.imenu || section.competitor)),
+}));
 
 function matchingSections(query: string) {
     const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
@@ -286,23 +273,27 @@ function matchingSections(query: string) {
 
 function ResourceAccess({ row }: { row: ComparisonRow }) {
     const value = row.catalogAvailability === "plus" ? "iMenu Plus" : row.imenu;
+    if (!value) return null;
     if (value === "development") {
-        return <>{" "}<Badge variant="neutral">Em desenvolvimento</Badge></>;
+        return <Badge variant="neutral" className="max-w-full whitespace-normal text-center">Em desenvolvimento</Badge>;
     }
-    if (value !== "iMenu Plus" && value !== "plusLink" && value !== "assistantLimited") return null;
-    return <>{" "}<ResourceImenuValue value={value} /></>;
+    if (value === "iMenu Plus" || value === "plusLink" || value === "assistantLimited") {
+        return <ResourceImenuValue value={value} />;
+    }
+    return <ResourceAvailabilityLabel kind="free" />;
 }
 
-function ResourceCategory({ title, rows, comparison, open, onOpenChange }: {
+const catalogColumns = "grid grid-cols-[minmax(0,1fr)_7rem] gap-x-2 sm:grid-cols-[minmax(0,1.1fr)_minmax(7.5rem,0.7fr)_minmax(0,2.2fr)] sm:gap-x-0";
+
+function ResourceCategory({ title, rows, open, onOpenChange }: {
     title: string;
     rows: ComparisonRow[];
-    comparison: boolean;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
     const disclosure = useCollapsible({ open, onOpenChange });
     return (
-        <section data-resource-category={comparison ? "highlights" : "resources"}>
+        <section data-resource-category="resources">
             <h4>
                 <button {...disclosure.triggerProps}
                     className="flex min-h-12 w-full min-w-0 cursor-pointer items-center justify-between gap-3 bg-[var(--panel-background)] px-4 py-3 text-left transition-colors hover:bg-[var(--panel-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
@@ -314,28 +305,28 @@ function ResourceCategory({ title, rows, comparison, open, onOpenChange }: {
                 </button>
             </h4>
             <CollapsibleContent id={disclosure.contentId} expanded={open} className="!duration-300 motion-reduce:!transition-none">
-                {comparison ? (
-                    <div className="landing-resource-table min-w-0 border-t border-[var(--panel-border)]">
-                        <ResourceDataTable rows={rows} />
+                <div className="border-t border-[var(--panel-border)]">
+                    <div className={catalogColumns + " items-center border-b border-[var(--panel-border)] bg-[var(--panel-soft)] px-4 py-2.5 text-xs font-medium text-[color:var(--panel-muted)] sm:items-stretch sm:p-0"}>
+                        <span className="sm:px-4 sm:py-3">Recursos</span>
+                        <span className="flex min-w-0 items-center justify-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-3">
+                            <ResourceImenuLogo />
+                        </span>
+                        <span className="hidden border-l border-[var(--panel-border)] px-4 py-3 sm:block">Descrição</span>
                     </div>
-                ) : (
-                    <div className="border-t border-[var(--panel-border)]">
-                        <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,3fr)] border-b border-[var(--panel-border)] bg-[var(--panel-soft)] text-xs font-medium text-[color:var(--panel-muted)] sm:grid">
-                            <span className="px-4 py-2.5">Recursos</span>
-                            <span className="border-l border-[var(--panel-border)] px-4 py-2.5">Descrição</span>
-                        </div>
-                        <ul>
-                            {rows.map(row => (
-                                <li key={row.key} data-resource-item="" className="grid gap-1.5 px-4 py-3 even:bg-[var(--panel-background)] sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-0 sm:p-0">
-                                    <strong className="min-w-0 text-sm font-semibold leading-5 sm:px-4 sm:py-3">{row.title}</strong>
-                                    <p className="min-w-0 text-sm leading-5 text-[color:var(--panel-muted)] sm:border-l sm:border-[var(--panel-border)] sm:px-4 sm:py-3">
-                                        {row.description}<ResourceAccess row={row} />
-                                    </p>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                )}
+                    <ul>
+                        {rows.map(row => (
+                            <li key={row.key} data-resource-item="" className={catalogColumns + " gap-y-1.5 px-4 py-3 even:bg-[var(--panel-background)] sm:gap-y-0 sm:p-0"}>
+                                <strong className="min-w-0 break-words text-sm font-semibold leading-5 sm:px-4 sm:py-3">{row.title}</strong>
+                                <div data-resource-access="" className="flex min-w-0 items-center justify-center text-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-3">
+                                    <ResourceAccess row={row} />
+                                </div>
+                                <p className="col-span-2 min-w-0 text-sm leading-5 text-[color:var(--panel-muted)] sm:col-span-1 sm:border-l sm:border-[var(--panel-border)] sm:px-4 sm:py-3">
+                                    {row.description}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             </CollapsibleContent>
         </section>
     );
@@ -344,14 +335,14 @@ function ResourceCategory({ title, rows, comparison, open, onOpenChange }: {
 export function LandingSearchableResourceComparison() {
     const searchInput = useRef<HTMLInputElement>(null);
     const [query, setQuery] = useState("");
-    const [expanded, setExpanded] = useState<string[]>([HIGHLIGHTS_TITLE]);
+    const [expanded, setExpanded] = useState<string[]>([]);
     const sections = matchingSections(query);
     const searching = Boolean(normalizeSearch(query));
-    const matchingCount = new Set(sections.flatMap(section => section.rows.map(row => row.key))).size;
+    const matchingCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
     function search(value: string) {
         setQuery(value);
-        setExpanded(normalizeSearch(value) ? matchingSections(value).map(section => section.title) : [HIGHLIGHTS_TITLE]);
+        setExpanded(normalizeSearch(value) ? matchingSections(value).map(section => section.title) : []);
     }
 
     function toggleCategory(title: string, open: boolean) {
@@ -378,7 +369,7 @@ export function LandingSearchableResourceComparison() {
             ) : (
                 <div className="min-w-0 overflow-hidden rounded-[10px] border border-[var(--panel-border)] divide-y divide-[var(--panel-border)] [overflow-anchor:none]">
                     {sections.map(section => (
-                        <ResourceCategory key={section.title} title={section.categoryTitle} rows={section.rows} comparison={section.comparison}
+                        <ResourceCategory key={section.title} title={section.categoryTitle} rows={section.rows}
                             open={expanded.includes(section.title)} onOpenChange={open => toggleCategory(section.title, open)} />
                     ))}
                 </div>

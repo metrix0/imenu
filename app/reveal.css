@@ -71,32 +71,6 @@
     border-bottom: 1px solid var(--panel-border);
 }
 
-#comparacao .landing-resource-table table { table-layout: fixed; }
-#comparacao .landing-resource-table > [data-ui="table"] { border: 0; border-radius: 0; }
-
-@media (max-width: 639px) {
-    #comparacao .landing-resource-table :is(thead th, tbody tr > :is(th, td)) {
-        padding-inline: 0.375rem;
-        overflow-wrap: anywhere;
-    }
-    #comparacao .landing-resource-table thead th { font-size: 12px; }
-    #comparacao .landing-resource-table thead th:first-child { width: 40%; }
-    #comparacao .landing-resource-table thead th:nth-child(2) { width: 28%; }
-    #comparacao .landing-resource-table thead th:last-child { width: 32%; }
-    #comparacao .landing-resource-table tbody th span { padding-left: 0; }
-    #comparacao .landing-resource-table tbody td a { max-width: 100%; }
-    #comparacao .landing-resource-table [data-ui="badge"] {
-        display: inline-block;
-        max-width: 100%;
-        white-space: normal;
-        overflow-wrap: anywhere;
-        text-align: center;
-        line-height: 1.15;
-        padding-inline: 0.325rem;
-    }
-    #comparacao .landing-resource-table [data-ui="badge"] svg { display: inline-block; vertical-align: middle; }
-}
-
 @media (min-width: 768px) {
     /* Slightly offset the hero copy from the section edge. */
     body:has(#logos) section:first-of-type > div:first-child {
