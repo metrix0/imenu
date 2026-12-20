@@ -6,7 +6,7 @@ export const PRODUCT_DIMENSIONS = [
 ] as const;
 
 export function isSellableItem(item: Data) {
-  return item.is_available !== false &&
+  return item.is_available !== false && item.category_is_paused !== true &&
     (!item.stock_enabled || Number(item.stock_quantity) > 0);
 }
 

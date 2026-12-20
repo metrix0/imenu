@@ -8,8 +8,9 @@ import { fields, isUuid, key, scope } from "./catalog";
 import { SalesError, type Data } from "./types";
 import { BEVERAGE_PATTERN, SIDE_PATTERN, COMBO_PATTERN, cartAddOnCandidates, productReviewTargets } from "./products";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
-import { readAutomationSettings } from "@/lib/services/crmRules";
-import { loyaltyPendingExists } from "@/lib/services/loyaltyCycles";
+import { purchaseHabits, readAutomationSettings, type AutomationSettings, type HabitPurchase } from "@/lib/services/crmRules";
+import { loyaltyCount, loyaltyCycleJoin, loyaltyPendingExists } from "@/lib/services/loyaltyCycles";
+import { HABIT_PRODUCTS_SQL, PURCHASE_SQL } from "@/lib/services/crm";
 export function imageUrl(path: string | null, bucket = "menu-images") {
   if (!path) return null;
   if (isMenuExampleImage(path) || /^https:\/\//.test(path)) return path;
@@ -27,11 +28,12 @@ export async function readData(
 ) {
   const available = fields(entity);
   const loyalty = entity === "loyalty_programs";
+  const readOnlyFields = entity === "categories" ? ["is_paused"] : entity === "items" ? ["category_is_paused"] : [];
   const selectedFields = options?.fields;
   if (selectedFields !== undefined && (
     !Array.isArray(selectedFields) || !selectedFields.length ||
     selectedFields.some((field) => typeof field !== "string" ||
-      (field !== key(entity) && !(loyalty && field === "has_pending") && !Object.hasOwn(available, field)))
+      (field !== key(entity) && !(loyalty && field === "has_pending") && !readOnlyFields.includes(field) && !Object.hasOwn(available, field)))
   )) throw new SalesError("Campos inválidos.");
   const ids = options?.ids;
   if (ids !== undefined && (
@@ -41,7 +43,9 @@ export async function readData(
   const limit = options?.limit ?? 50;
   if (!Number.isInteger(limit) || limit < 1 || limit > 50)
     throw new SalesError("Limite de registros inválido.");
-  const cols = [...new Set([key(entity), ...(selectedFields ?? Object.keys(available))])].filter(field => field !== "has_pending"),
+  const requestedFields = selectedFields ?? [...Object.keys(available), ...readOnlyFields];
+  const categoryPause = entity === "items" && requestedFields.includes("category_is_paused");
+  const cols = [...new Set([key(entity), ...requestedFields])].filter(field => field !== "has_pending" && field !== "category_is_paused"),
     order =
       {
         categories: "t.position,t.id",
@@ -59,7 +63,7 @@ export async function readData(
   const filter = ids ? ` AND t.${key(entity)}=ANY($${complete ? 2 : 3}::uuid[])` : "";
   const rows = (
     await execute(
-      `SELECT ${cols.map((k) => `t.${k}`).join(",")}${loyalty ? `, ${loyaltyPendingExists("t.restaurant_id")} AS has_pending` : ""} FROM public.${entity} t WHERE ${scope(entity)}${filter} ORDER BY ${order} ${complete ? "" : `LIMIT ${limit + 1} OFFSET $2`}`,
+      `SELECT ${cols.map((k) => `t.${k}`).join(",")}${loyalty ? `, ${loyaltyPendingExists("t.restaurant_id")} AS has_pending` : ""}${categoryPause ? ", (SELECT c.is_paused FROM public.categories c WHERE c.id=t.category_id AND c.restaurant_id=t.restaurant_id) AS category_is_paused" : ""} FROM public.${entity} t WHERE ${scope(entity)}${filter} ORDER BY ${order} ${complete ? "" : `LIMIT ${limit + 1} OFFSET $2`}`,
       complete ? [restaurant, ...(ids ? [ids] : [])] : [restaurant, offset, ...(ids ? [ids] : [])],
     )
   ).rows;
@@ -73,49 +77,77 @@ export async function readData(
     next_offset: offset + limit,
   };
 }
-export async function marketingCohorts(restaurant: string, client: PoolClient): Promise<Data> {
+export async function marketingCohorts(restaurant: string, client: PoolClient, settings: AutomationSettings): Promise<Data> {
+  // CRM stores normalized Brazilian numbers; the blacklist also normalizes
+  // legacy mobile numbers to the ninth-digit form.
+  const blocked = (phone: string) => `EXISTS (SELECT 1 FROM public.whatsapp_blacklist blocked WHERE blocked.restaurant_id=$1
+    AND blocked.phone=CASE WHEN ${phone} ~ '^55[0-9]{2}[6-9][0-9]{7}$' THEN substr(${phone},1,4)||'9'||substr(${phone},5) ELSE ${phone} END)`;
   const result = await client.query(
     `WITH customer_orders AS (
       SELECT c.phone,o.created_at
       FROM public.customers c
       JOIN public.orders o ON o.restaurant_id=c.restaurant_id
         AND public.crm_phone(o.customer_phone)=c.phone
-        AND o.status NOT IN ('canceled','pending_online_payment')
-      WHERE c.restaurant_id=$1 AND c.opted_out_at IS NULL
+        AND o.${PURCHASE_SQL}
+      WHERE c.restaurant_id=$1 AND c.opted_out_at IS NULL AND NOT ${blocked("c.phone")}
     ), last_orders AS (
       SELECT phone,max(created_at) last_purchase FROM customer_orders GROUP BY phone
-    ), habit_customers AS (
-      SELECT phone FROM customer_orders
-      WHERE created_at>=now()-interval '90 days'
-      GROUP BY phone,
-        extract(isodow FROM created_at AT TIME ZONE 'America/Sao_Paulo'),
-        extract(hour FROM created_at AT TIME ZONE 'America/Sao_Paulo')
-      HAVING count(DISTINCT (created_at AT TIME ZONE 'America/Sao_Paulo')::date)>=3
+    ), loyalty_audience AS (
+      SELECT public.crm_phone(b.customer_phone) phone, cycle.expires_at,
+        (${loyaltyCount}) < p.goal_count AS needs_purchase
+      FROM public.loyalty_balances b
+      JOIN public.loyalty_programs p ON p.restaurant_id=b.restaurant_id
+      ${loyaltyCycleJoin}
+      LEFT JOIN public.customers c ON c.restaurant_id=b.restaurant_id AND c.phone=public.crm_phone(b.customer_phone)
+      WHERE b.restaurant_id=$1 AND p.active=true AND p.reward_item_id IS NOT NULL AND p.goal_count>0
+        AND public.crm_phone(b.customer_phone) ~ '^55[0-9]{10,11}$' AND c.opted_out_at IS NULL
+        AND cycle.expires_at>now() AND cycle.expires_at<=now()+interval '28 days'
+        AND (${loyaltyCount})>0 AND (${loyaltyCount})*2>=p.goal_count
+        AND NOT EXISTS (SELECT 1 FROM public.whatsapp_outbound_messages h
+          WHERE h.restaurant_id=b.restaurant_id AND h.automation_type='loyalty'
+          AND h.context->>'loyalty_identity'=(cycle.id::text || ':' || CASE WHEN (${loyaltyCount})>=p.goal_count THEN 'reward' ELSE 'progress' END || ':' || EXTRACT(EPOCH FROM cycle.expires_at)::text))
+    ), loyalty_customers AS (
+      SELECT * FROM loyalty_audience l WHERE NOT ${blocked("l.phone")}
     )
     SELECT
       (SELECT count(DISTINCT s.phone)::int FROM public.checkout_sessions s
         LEFT JOIN public.customers c ON c.restaurant_id=s.restaurant_id AND c.phone=s.phone
         WHERE s.restaurant_id=$1 AND s.phone IS NOT NULL
-          AND s.completed_at IS NULL AND s.created_at>=now()-interval '28 days'
+          AND s.completed_at IS NULL AND s.updated_at>=now()-interval '28 days'
           AND s.updated_at<now()-interval '30 minutes'
-          AND jsonb_array_length(s.items)>0 AND c.opted_out_at IS NULL
+          AND s.expires_at>s.updated_at+interval '30 minutes'
+          AND jsonb_array_length(s.items)>0 AND c.opted_out_at IS NULL AND NOT ${blocked("s.phone")}
+          AND NOT EXISTS (SELECT 1 FROM public.checkout_sessions newer WHERE newer.restaurant_id=$1 AND newer.phone=s.phone
+            AND newer.updated_at>s.updated_at AND newer.updated_at<s.updated_at+interval '2 hours' AND newer.completed_at IS NULL)
           AND NOT EXISTS (
             SELECT 1 FROM public.orders o WHERE o.restaurant_id=$1
               AND public.crm_phone(o.customer_phone)=s.phone
               AND o.created_at>=s.created_at AND o.status<>'canceled'
           )) AS cart,
       (SELECT count(*)::int FROM last_orders
-        WHERE last_purchase<now()-interval '30 days') AS reactivation,
-      (SELECT count(DISTINCT h.phone)::int FROM habit_customers h
-        JOIN last_orders l ON l.phone=h.phone
-        WHERE l.last_purchase>now()-interval '30 days') AS habit`,
-    [restaurant],
+        WHERE last_purchase<now()-$2::int*interval '1 day') AS reactivation,
+      (SELECT count(DISTINCT phone)::int FROM loyalty_customers) AS loyalty,
+      (SELECT count(DISTINCT phone)::int FROM loyalty_customers WHERE needs_purchase) AS loyalty_paid,
+      (SELECT count(DISTINCT phone)::int FROM loyalty_customers WHERE needs_purchase AND expires_at<=now()+interval '7 days') AS loyalty_paid_7d`,
+    [restaurant, settings.reactivation.days],
   );
+  // Use the same time, weekday and repeated-product matcher as Marketing. Keep
+  // purchase histories internal; only the count is exposed to Vendas IA.
+  const habits = await client.query<{ purchases: HabitPurchase[] }>(
+    `SELECT jsonb_agg(jsonb_build_object('created_at',o.created_at::text,'products',${HABIT_PRODUCTS_SQL}) ORDER BY o.created_at DESC) AS purchases
+     FROM public.customers c JOIN public.orders o ON o.restaurant_id=c.restaurant_id AND public.crm_phone(o.customer_phone)=c.phone AND o.${PURCHASE_SQL}
+     WHERE c.restaurant_id=$1 AND c.opted_out_at IS NULL AND NOT ${blocked("c.phone")} AND o.created_at>=now()-interval '90 days'
+     GROUP BY c.phone HAVING max(o.created_at)>now()-interval '30 days'`, [restaurant]);
   const row = result.rows[0] || {};
+  const matches = habits.rows.map(row => purchaseHabits(row.purchases || []));
   return {
     cart: Number(row.cart || 0),
     reactivation: Number(row.reactivation || 0),
-    habit: Number(row.habit || 0),
+    habit: matches.filter(habits => habits.length > 0).length,
+    habit_product: matches.filter(habits => habits.some(habit => habit.kind === "product")).length,
+    loyalty: Number(row.loyalty || 0),
+    loyalty_paid: Number(row.loyalty_paid || 0),
+    loyalty_paid_7d: Number(row.loyalty_paid_7d || 0),
   };
 }
 
@@ -278,6 +310,15 @@ export function analysisModelContext(ctx: Data): Data {
         Number(sold.get(a.id)?.gross_cents || 0) ||
       Number(sold.get(b.id)?.units || 0) - Number(sold.get(a.id)?.units || 0),
   );
+  const pausedCategories = new Map(rows("categories").filter(category => category.is_paused === true).map(category => [category.id, category.name]));
+  const pausedBestSellers = products.slice(0, 10).flatMap((product, index) => {
+    const item = items.find(item => item.id === product.item_id);
+    const categoryName = item && pausedCategories.get(item.category_id);
+    return item && categoryName && Number(product.gross_cents) > 0 ? [{
+      item_id: item.id, name: item.name, category_id: item.category_id, category_name: categoryName,
+      sales_rank: index + 1, orders: product.orders, gross_cents: product.gross_cents,
+    }] : [];
+  });
   const focusItems = [
     ...items.filter((item) => sold.has(item.id)),
     ...items.filter((item) => !sold.has(item.id)),
@@ -332,7 +373,7 @@ export function analysisModelContext(ctx: Data): Data {
     // Each product's sales appear once, alongside its catalog data when available.
     sales: { ...ctx.sales, products: undefined,
       other_products: products.slice(0, 30).filter(p => !focusIds.has(p.item_id) && !targetIds.has(p.item_id)),
-      cart_addon_candidates: cartAddOnCandidates(ctx).slice(0, 10) },
+      cart_addon_candidates: cartAddOnCandidates(ctx).slice(0, 10), paused_best_sellers: pausedBestSellers },
     catalog: {
       product_review: targets,
       entity_counts: Object.fromEntries(
@@ -349,6 +390,7 @@ export function analysisModelContext(ctx: Data): Data {
           price_cents: item.price_cents,
           image: !!item.image_path,
           is_available: item.is_available,
+          category_is_paused: item.category_is_paused,
           position: item.position,
           sales: sold.get(item.id) || null,
         })),
@@ -477,14 +519,15 @@ async function analysisContext(restaurant: string): Promise<Data> {
     );
     const marketingAccess = await hasIMenuPlusAccess(restaurant, c);
     const whatsapp = await c.query("SELECT EXISTS(SELECT 1 FROM public.whatsapp_connections WHERE restaurant_id=$1 AND status='WORKING' AND desired_state='connected') AS connected", [restaurant]);
-    const marketing = await marketingCohorts(restaurant, c);
     const upsell = entities.automatic_upsell.rows[0];
     const bot = entities.whatsapp_bot_settings.rows[0];
+    const marketingSettings = readAutomationSettings(bot?.automations);
+    const marketing = await marketingCohorts(restaurant, c, marketingSettings);
     return {
       restaurant: entities.restaurants.rows[0],
       growth_settings: {
         upsell_automatico: { configured: !!upsell, enabled: upsell?.enabled === true, plus: marketingAccess },
-        marketing: { configured: !!bot, settings: readAutomationSettings(bot?.automations), plus: marketingAccess, whatsapp_connected: whatsapp.rows[0]?.connected === true },
+        marketing: { configured: !!bot, settings: marketingSettings, plus: marketingAccess, whatsapp_connected: whatsapp.rows[0]?.connected === true },
       },
       items: entities.items,
       categories: entities.categories,

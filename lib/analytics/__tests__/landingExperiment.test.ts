@@ -1,6 +1,7 @@
-import { landingAssignment, resolveLandingAssignment, readLandingAssignment, landingExperimentEnvironment, isLandingExperimentExcluded, conversionRate, LANDING_EXPERIMENT } from "../landingExperiment";
+import { resolveLandingAssignment } from "../landingExperimentServer";
+import { LANDING_REVAMP, landingRegistrations, landingExperimentProperties, landingAssignment, readLandingAssignment, landingExperimentEnvironment, isLandingExperimentExcluded, conversionRate, LANDING_EXPERIMENT } from "../landingExperiment";
 
-test("stable balanced assignment is derived from a valid random UUID", () => {
+test("historical assignments retain their original variant", () => {
     const a = "00000000-0000-4000-8000-000000000000";
     const b = "00000000-0000-4000-8000-000000000001";
     expect(landingAssignment(a)).toEqual({ id: a, variant: "A" });
@@ -28,16 +29,24 @@ test("internal browsers cannot attribute registrations to an existing assignment
     expect(isLandingExperimentExcluded(LANDING_EXPERIMENT.exclusionCookie + "=10")).toBe(false);
 });
 
-test("server render reuses a returning visitor and allocates only for an eligible new visitor", () => {
+test("a visitor without a legacy assignment is not attributed to the experiment", () => {
+    expect(readLandingAssignment("")).toBeNull();
+    expect(readLandingAssignment("other=1")).toBeNull();
+});
+
+test("the revamp has an independent, sticky split and separate attribution", () => {
     const a = "00000000-0000-4000-8000-000000000000";
     const b = "00000000-0000-4000-8000-000000000001";
-    const createId = jest.fn(() => b);
-    const cookie = LANDING_EXPERIMENT.cookie + "=";
-    expect(resolveLandingAssignment("localhost", cookie + a, createId)).toEqual(landingAssignment(a));
-    expect(resolveLandingAssignment("localhost", cookie + b, createId)).toEqual(landingAssignment(b));
-    expect(resolveLandingAssignment("localhost", cookie + b + "; " + LANDING_EXPERIMENT.exclusionCookie + "=1", createId)).toBeNull();
-    expect(resolveLandingAssignment("example.com", "", createId)).toBeNull();
-    expect(createId).not.toHaveBeenCalled();
-    expect(resolveLandingAssignment("localhost", "", createId)).toEqual(landingAssignment(b));
-    expect(createId).toHaveBeenCalledTimes(1);
+    const legacy = LANDING_EXPERIMENT.cookie + "=" + a;
+    const both = legacy + "; " + LANDING_REVAMP.cookie + "=" + b;
+    expect(resolveLandingAssignment("preview", legacy, () => b)).toEqual(landingAssignment(b));
+    expect(resolveLandingAssignment("preview", both, () => a)).toEqual(landingAssignment(b));
+    expect(resolveLandingAssignment(null, both, () => a)).toBeNull();
+    const excluded = both + "; " + LANDING_EXPERIMENT.exclusionCookie + "=1";
+    expect(resolveLandingAssignment("preview", excluded, () => a)).toBeNull();
+    expect(landingRegistrations(excluded)).toEqual([]);
+    expect(landingRegistrations(both).map(item => landingExperimentProperties(item, "preview"))).toMatchObject([
+        { experiment_id: LANDING_EXPERIMENT.id, assignment_id: a, variant: "A" },
+        { experiment_id: LANDING_REVAMP.id, assignment_id: b, variant: "B" },
+    ]);
 });

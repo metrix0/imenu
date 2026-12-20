@@ -206,6 +206,39 @@ async function write(c: PoolClient, restaurant: string, op: Operation) {
     )
   ).rows[0];
 }
+// Preserve each newly created product/group and its referenced descendants in one proposal.
+function splitOperationIndices(operations: unknown[]): number[][] {
+  const groups: number[][] = [];
+  const createdRefs = new Map<string, number[]>();
+  for (const [index, raw] of operations.entries()) {
+    const op = object(raw);
+    const parent = typeof op.parent_ref === "string" ? createdRefs.get(op.parent_ref) : undefined;
+    if (op.parent_ref !== undefined && !parent)
+      throw new SalesError("Referência de criação do pai inválida.");
+    const group = parent ?? [];
+    if (!parent) groups.push(group);
+    group.push(index);
+    if (op.create_ref !== undefined) {
+      if (typeof op.create_ref !== "string" || createdRefs.has(op.create_ref))
+        throw new SalesError("Referência de criação inválida ou repetida.");
+      createdRefs.set(op.create_ref, group);
+    }
+  }
+  const batches: number[][] = [];
+  let batch: number[] = [];
+  for (const group of groups) {
+    if (group.length > LIMITS.operations)
+      throw new SalesError(`Um grupo de alterações dependentes excede o máximo de ${LIMITS.operations} operações por proposta.`);
+    if (batch.length + group.length > LIMITS.operations) {
+      batches.push(batch.sort((a, b) => a - b));
+      batch = [];
+    }
+    batch.push(...group);
+  }
+  if (batch.length) batches.push(batch.sort((a, b) => a - b));
+  return batches;
+}
+
 export async function propose(
   restaurant: string,
   conversation: string,
@@ -213,6 +246,27 @@ export async function propose(
   input: unknown,
   proposalId?: string,
 ): Promise<Action> {
+  const [action] = await createProposals(restaurant, conversation, run, input, { proposalId });
+  return action;
+}
+
+export function proposeSplit(
+  restaurant: string,
+  conversation: string,
+  run: string,
+  input: unknown,
+  splitId: (index: number) => string,
+): Promise<Action[]> {
+  return createProposals(restaurant, conversation, run, input, { splitId });
+}
+
+async function createProposals(
+  restaurant: string,
+  conversation: string,
+  run: string,
+  input: unknown,
+  { proposalId, splitId }: { proposalId?: string; splitId?: (index: number) => string },
+): Promise<Action[]> {
   const draft = object(input);
   if (
     typeof draft.title !== "string" ||
@@ -222,16 +276,26 @@ export async function propose(
     draft.reason.length > 3000 ||
     !Array.isArray(draft.operations) ||
     !draft.operations.length ||
-    draft.operations.length > LIMITS.operations
+    draft.operations.length > LIMITS.operations * (splitId ? LIMITS.actions : 1)
   )
     throw new SalesError("Proposta inválida.");
+  const batches = splitId ? splitOperationIndices(draft.operations) : [draft.operations.map((_: unknown, index: number) => index)];
+  const batchIds = splitId ? batches.map((_, index) => splitId(index)) : [];
   return withTransaction(async (c) => {
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
       restaurant,
     ]);
     if (proposalId) {
       const existing = (await c.query("SELECT * FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND run_id=$2 AND id=$3", [restaurant, run, proposalId])).rows[0];
-      if (existing) return existing;
+      if (existing) return [existing];
+    }
+    if (batchIds.length) {
+      const { rows } = await c.query<Action>("SELECT * FROM public.ia_vendas_actions WHERE restaurant_id=$1 AND run_id=$2 AND id=ANY($3::uuid[])", [restaurant, run, batchIds]);
+      if (rows.length) {
+        const existing = new Map(rows.map(action => [action.id, action]));
+        if (batchIds.some(id => !existing.has(id))) throw new SalesError("Revise as propostas antes de continuar.");
+        return batchIds.map(id => existing.get(id)!);
+      }
     }
     if (
       Number(
@@ -241,7 +305,7 @@ export async function propose(
             [restaurant, run],
           )
         ).rows[0].n,
-      ) >= LIMITS.actions
+      ) + batches.length > LIMITS.actions
     )
       throw new SalesError("Revise as propostas antes de continuar.");
     const ops: Operation[] = [];
@@ -318,20 +382,17 @@ export async function propose(
       if (d.create_ref !== undefined) createdRefs.set(d.create_ref, { entity: d.entity, id });
       void defs;
     }
-    return (
-      await c.query(
+    // Validate the entire draft first and persist every batch in the same transaction.
+    const proposals: Action[] = [];
+    for (const [index, batch] of batches.entries()) {
+      const suffix = batches.length > 1 ? ` (${index + 1}/${batches.length})` : "";
+      proposals.push((await c.query<Action>(
         "INSERT INTO public.ia_vendas_actions (restaurant_id,conversation_id,run_id,title,reason,operations,id) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7) RETURNING *",
-        [
-          restaurant,
-          conversation,
-          run,
-          draft.title,
-          draft.reason,
-          JSON.stringify(ops),
-          proposalId || randomUUID(),
-        ],
-      )
-    ).rows[0];
+        [restaurant, conversation, run, draft.title.slice(0, 180 - suffix.length) + suffix,
+          draft.reason, JSON.stringify(batch.map(i => ops[i])), batchIds[index] || proposalId || randomUUID()],
+      )).rows[0]);
+    }
+    return proposals;
   });
 }
 export async function claim(restaurant: string, id: string) {

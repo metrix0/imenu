@@ -603,19 +603,28 @@ export function validate(entity: string, input: unknown, create = false): Data {
   }
   if (value.automations != null) {
     const settings = object(value.automations);
-    if (Object.keys(settings).some(k => k !== "dailyTotalLimit" && !AUTOMATION_KINDS.includes(k as typeof AUTOMATION_KINDS[number])) ||
-      !Number.isInteger(settings.dailyTotalLimit) || settings.dailyTotalLimit < 1 || settings.dailyTotalLimit > MAX_AUTOMATION_DAILY_LIMIT)
-      throw new SalesError("Limite diário de Marketing inválido.");
+    const unknown = Object.keys(settings).filter(k => k !== "dailyTotalLimit" && !AUTOMATION_KINDS.includes(k as typeof AUTOMATION_KINDS[number]));
+    if (unknown.length) throw new SalesError(`Campos não permitidos em automations: ${unknown.join(", ")}. Use somente dailyTotalLimit, ${AUTOMATION_KINDS.join(", ")}.`);
+    if (!Number.isInteger(settings.dailyTotalLimit) || settings.dailyTotalLimit < 1 || settings.dailyTotalLimit > MAX_AUTOMATION_DAILY_LIMIT)
+      throw new SalesError(`automations.dailyTotalLimit deve ser um inteiro de 1 a ${MAX_AUTOMATION_DAILY_LIMIT}.`);
     for (const kind of AUTOMATION_KINDS) {
+      if (!settings[kind] || typeof settings[kind] !== "object" || Array.isArray(settings[kind]))
+        throw new SalesError(`Informe a configuração completa de automations.${kind}.`);
       const rule = object(settings[kind]);
-      if (Object.keys(rule).some(k => !["enabled", "message", "days", "cooldownDays", "offer"].includes(k)) ||
-        typeof rule.enabled !== "boolean" || typeof rule.message !== "string" ||
-        !rule.message.trim() || rule.message.length > 1500 ||
-        !Number.isInteger(rule.days) || rule.days < 1 || rule.days > 365 ||
-        ((kind === "reactivation" || kind === "loyalty") && rule.days !== DEFAULT_AUTOMATIONS[kind].days) ||
-        !Number.isInteger(rule.cooldownDays) || rule.cooldownDays < DEFAULT_AUTOMATIONS[kind].cooldownDays ||
-        rule.cooldownDays > 365 || typeof rule.offer !== "string" || rule.offer.length > 100)
-        throw new SalesError("Configuração de automação de Marketing inválida.");
+      const extra = Object.keys(rule).filter(k => !["enabled", "message", "days", "cooldownDays", "offer"].includes(k));
+      const path = `automations.${kind}`;
+      if (extra.length) throw new SalesError(`Campos não permitidos em ${path}: ${extra.join(", ")}.`);
+      if (typeof rule.enabled !== "boolean") throw new SalesError(`${path}.enabled deve ser verdadeiro ou falso.`);
+      if (typeof rule.message !== "string" || !rule.message.trim() || rule.message.length > 1500)
+        throw new SalesError(`${path}.message deve ter entre 1 e 1500 caracteres.`);
+      if ((kind === "reactivation" || kind === "loyalty") && rule.days !== DEFAULT_AUTOMATIONS[kind].days)
+        throw new SalesError(`${path}.days deve ser ${DEFAULT_AUTOMATIONS[kind].days}.`);
+      if (!Number.isInteger(rule.days) || rule.days < 1 || rule.days > 365)
+        throw new SalesError(`${path}.days deve ser um inteiro de 1 a 365.`);
+      if (!Number.isInteger(rule.cooldownDays) || rule.cooldownDays < DEFAULT_AUTOMATIONS[kind].cooldownDays || rule.cooldownDays > 365)
+        throw new SalesError(`${path}.cooldownDays deve ser um inteiro de ${DEFAULT_AUTOMATIONS[kind].cooldownDays} a 365.`);
+      if (typeof rule.offer !== "string" || rule.offer.length > 100)
+        throw new SalesError(`${path}.offer deve ser um texto de até 100 caracteres.`);
     }
   }
   if (value.message_templates != null) {

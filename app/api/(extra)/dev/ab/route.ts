@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/dev/authorize";
 import { runPostHogQuery } from "@/lib/analytics/posthogQuery";
-import { LANDING_EXPERIMENT, landingExperimentEnvironment, landingExperimentEnabled, type LandingExperimentResult } from "@/lib/analytics/landingExperiment";
+import { revampEnabled } from "@/lib/analytics/landingExperimentServer";
+import { LANDING_REVAMP, LANDING_EXPERIMENT, landingExperimentEnvironment, type LandingExperimentResult } from "@/lib/analytics/landingExperiment";
+import { AB_TEST_HISTORY } from "@/lib/dev/abTestHistory";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -9,9 +11,14 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
     const denied = await authorize(request);
     if (denied) return denied;
+    if (new URL(request.url).searchParams.get("view") === "history") {
+        return NextResponse.json({ experiments: AB_TEST_HISTORY }, { headers: { "Cache-Control": "no-store" } });
+    }
     const host = (request.headers.get("host") || "").split(":")[0].toLowerCase();
     const environment = landingExperimentEnvironment(host) === "production" ? "production" : "preview";
-    const { id, exposureEvent, registrationEvent, windowDays } = LANDING_EXPERIMENT;
+    const revamp = new URL(request.url).searchParams.get("experiment") === "revamp";
+    const id = revamp ? LANDING_REVAMP.id : LANDING_EXPERIMENT.id;
+    const { exposureEvent, registrationEvent, windowDays } = LANDING_EXPERIMENT;
     const hogql = `
         SELECT variant, count() AS visitors,
             countIf(converted) AS registrations,
@@ -47,7 +54,7 @@ export async function GET(request: Request) {
             return { variant, visitors: Number(row?.[1]) || 0, registrations: Number(row?.[2]) || 0,
                 matureVisitors: Number(row?.[3]) || 0, matureRegistrations: Number(row?.[4]) || 0 };
         });
-        return NextResponse.json({ rows, environment, enabled: landingExperimentEnabled(environment) },
+        return NextResponse.json({ rows, environment, enabled: revamp && revampEnabled(environment) },
             { headers: { "Cache-Control": "no-store" } });
     } catch {
         return NextResponse.json({ error: "Não foi possível carregar os resultados do experimento." }, { status: 502 });

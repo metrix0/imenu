@@ -3,10 +3,12 @@ import { query } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { getWahaRecentTextHistory, startWahaTyping, getWahaMessageMedia } from "@/lib/services/wahaClient";
 import { getWhatsAppAiReply } from "./whatsappAi";
+import { recordAiRequestFailure } from "@/lib/dev/health";
 
 jest.mock("openai", () => ({ __esModule: true, default: jest.fn() }));
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
+jest.mock("@/lib/dev/health", () => ({ recordAiRequestFailure: jest.fn().mockResolvedValue(undefined) }));
 jest.mock("@/lib/services/wahaClient", () => ({ getWahaRecentTextHistory: jest.fn(), startWahaTyping: jest.fn(), getWahaMessageMedia: jest.fn() }));
 const input = {
     restaurantId: "restaurant", sessionName: "session", chatId: "chat", messageId: "message",
@@ -345,6 +347,50 @@ test("does not execute tools or emit a stale answer", async () => {
     create.mockResolvedValue(call("search_menu", { query: "pizza" }));
     expect(await getWhatsAppAiReply({ ...input, isLatest })).toEqual({ skipReply: true });
     expect((query as jest.Mock).mock.calls.some(([sql]) => sql.includes("FROM items"))).toBe(false);
+});
+
+test("retries a failed iMenu check after model completion without repeating the model call or alarming", async () => {
+    create.mockResolvedValueOnce(call("search_menu", { query: "pizza" }));
+    const isLatest = jest.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(true).mockResolvedValueOnce(true)
+        .mockRejectedValueOnce(new Error("database unavailable")).mockResolvedValueOnce(true);
+    expect(await getWhatsAppAiReply({ ...input, isLatest })).toEqual({ text: "Olá! Como posso ajudar?" });
+    expect(isLatest).toHaveBeenCalledTimes(6);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect((query as jest.Mock).mock.calls.filter(([sql]) => sql.includes("catalog.content"))).toHaveLength(1);
+    expect(recordAiRequestFailure).not.toHaveBeenCalled();
+});
+
+test("checks whether the message is still current on retry and suppresses a stale reply", async () => {
+    const isLatest = jest.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(true)
+        .mockRejectedValueOnce(new Error("database unavailable")).mockResolvedValueOnce(false);
+    expect(await getWhatsAppAiReply({ ...input, isLatest })).toEqual({ skipReply: true });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(recordAiRequestFailure).not.toHaveBeenCalled();
+});
+
+test("alarms once with the failed local stage only after both processing attempts fail", async () => {
+    const isLatest = jest.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(true)
+        .mockRejectedValue(new Error("private customer data"));
+    expect(await getWhatsAppAiReply({ ...input, isLatest })).toBeNull();
+    expect(isLatest).toHaveBeenCalledTimes(4);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(recordAiRequestFailure).toHaveBeenCalledTimes(1);
+    expect(recordAiRequestFailure).toHaveBeenCalledWith("whatsapp", "Falha no processamento iMenu (verificar mensagem atual) · Error", null, true);
+});
+
+test("retries a failed catalog tool without repeating an earlier model call", async () => {
+    create.mockResolvedValueOnce(call("search_menu", { query: "pizza" }));
+    const original = (query as jest.Mock).getMockImplementation()!;
+    let searches = 0;
+    (query as jest.Mock).mockImplementation(async (sql: string, args: unknown[]) => {
+        if (sql.includes("catalog.content") && ++searches === 1) throw new Error("database unavailable");
+        return original(sql, args);
+    });
+    expect(await getWhatsAppAiReply(input)).toEqual({ text: "Olá! Como posso ajudar?" });
+    expect(searches).toBe(2);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(recordAiRequestFailure).not.toHaveBeenCalled();
 });
 
 test("prefers persisted sender roles and merges WAHA without duplicate messages", async () => {

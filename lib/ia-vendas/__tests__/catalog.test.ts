@@ -131,7 +131,13 @@ test("growth automation proposals use complete settings with validated limits", 
   })).toThrow();
   expect(() => validate("whatsapp_bot_settings", {
     automations: { ...(samples.automations as any), dailyTotalLimit: 2000 },
-  })).toThrow("Limite diário");
+  })).toThrow("automations.dailyTotalLimit");
+  expect(() => validate("whatsapp_bot_settings", {
+    automations: { ...(samples.automations as any), dailyTotalLimit: 10 },
+  })).not.toThrow();
+  expect(() => validate("whatsapp_bot_settings", {
+    automations: { ...(samples.automations as any), dailyTotalLimit: 10, ai_enabled: true, order_notifications_enabled: true },
+  })).toThrow("Campos não permitidos em automations: ai_enabled, order_notifications_enabled");
   expect(() => validate("automatic_upsell", { enabled: true })).not.toThrow();
   expect(() => validate("automatic_upsell", { recommendations: { items: [] } })).toThrow();
 });

@@ -99,7 +99,7 @@ test("report leads with potential actions, then summary, opportunities, comparis
   expect(html).toContain("Rejeitar todos");
   expect(html).toContain('data-ia-apply-ids="proposal"');
   expect(html).toContain('data-ia-apply-id="proposal"');
-  expect(html).toContain("Conversar com Assistente de IA");
+  expect(html).toContain("Conversar sobre a análise");
   expect(html).not.toContain("Potencial nas próximas 4 semanas");
   expect(html).toContain('aria-label="Pontos rápidos para revisão" class="review"');
   expect(html).not.toContain('<summary class="reviewSummary">');
@@ -128,7 +128,7 @@ test("completed report without opportunities keeps chat and does not offer unava
   expect(html).toContain('data-estimate-available="false"');
   expect(html).toContain("Ainda sem estimativa");
   expect(html).toContain("Nenhuma proposta aguardando aprovação.");
-  expect(html).toContain("Conversar com Assistente de IA");
+  expect(html).toContain("Conversar sobre a análise");
   expect(html).not.toContain("Revisar e aplicar tudo");
   expect(html).not.toContain("Rejeitar todos");
 });
@@ -274,6 +274,10 @@ test("locked analysis keeps the full report in flow and offers an upgrade near i
   expect(html).not.toContain('hidden="" aria-label="Comparações"');
   expect(html.indexOf('aria-label="Comparações"')).toBeLessThan(html.indexOf("Transforme sua análise em faturamento"));
   expect(html).toContain("paywall structuredPaywall");
+  expect(html.indexOf("Desbloquear com iMenu Plus")).toBeLessThan(html.indexOf('aria-label="Prioridades"'));
+  expect(html).not.toContain("Revisar e aplicar tudo");
+  expect(html).not.toContain("Rejeitar todos");
+  expect(html).not.toContain("Conversar sobre a análise");
   expect(html).toContain("Transforme sua análise em faturamento");
   expect(html).toContain("Desbloquear análise");
   expect(html).toContain("Aplique melhorias em 1 clique");
@@ -619,14 +623,15 @@ test("generated image previews show one review surface instead of duplicating th
   expect(html).not.toContain("Ver alterações");
 });
 
-test("potential uses Brazilian numbers and one explanation without repeating the formula", () => {
+test("potential uses Brazilian numbers and omits empty calculation disclosures", () => {
   const html = renderToStaticMarkup(<DataCard card={{ ...potential, type: "potential" }} />);
   expect(html).toContain("+0,6%");
   expect(html).toContain("28,80");
   expect(html).toContain("próximas 4 semanas");
-  expect(html).toContain(potential.assumptions);
+  expect(html).not.toContain(potential.assumptions);
   expect(html).not.toContain(potential.formula);
-  expect(html).not.toMatch(/<details[^>]*open/);
+  expect(html).not.toContain(potential.note);
+  expect(html).not.toContain("Como estimamos");
 
   const range = renderToStaticMarkup(<DataCard presentation="report" card={{
     ...potential,
@@ -639,6 +644,31 @@ test("potential uses Brazilian numbers and one explanation without repeating the
   expect(range).toContain(">a</span><span>R$");
   expect(range).toContain("+0,6% a 1,2%");
   expect(range).not.toContain("–");
+  expect(range).not.toContain("Como estimamos");
+});
+
+test("Marketing is included in one total with only the calculation topics in the disclosure", () => {
+  const card = {
+    ...potential, type: "potential", min_cents: 37_815, max_cents: 94_538,
+    conditional_marketing: { min_cents: 23_002, max_cents: 57_506, requirements: "conectar o WhatsApp e ativar o iMenu Plus" },
+    assumptions: "O ganho com Marketing depende de conectar o WhatsApp e ativar o iMenu Plus.",
+    breakdown: [{ label: "Reativação de clientes (condicional)", basis: "276 clientes elegíveis." }],
+  };
+  const report = renderToStaticMarkup(<DataCard presentation="report" card={card} />);
+  const chat = renderToStaticMarkup(<DataCard card={card} />);
+  for (const html of [report, chat]) {
+    expect(html).toContain("378,15");
+    expect(html).toContain("945,38");
+    expect(html).not.toContain("230,02");
+    expect(html).not.toContain("575,06");
+    expect(html).toContain("Reativação de clientes:");
+    expect(html).toContain("276 clientes elegíveis.");
+    expect(html).not.toContain("(condicional)");
+    expect(html).toContain("Como estimamos");
+    expect(html).not.toContain(card.assumptions);
+    expect(html).not.toContain(card.note);
+    expect(html).not.toContain(card.formula);
+  }
 });
 
 test("proposal states preserve undo and prevent applying discarded or conflicting actions", () => {

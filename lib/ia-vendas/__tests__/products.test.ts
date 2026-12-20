@@ -39,6 +39,15 @@ test("focused context preserves the full recipe and ranks available products by 
   expect(ctx.product_review.targets).toEqual(targets);
 });
 
+test("paused bestsellers are visible as a review opportunity but excluded from sellable products", () => {
+  const ctx = fixture();
+  ctx.entities.categories.rows[0].is_paused = true;
+  ctx.entities.items.rows[0].category_is_paused = true;
+  const compact = analysisModelContext(ctx);
+  expect(compact.sales.paused_best_sellers).toEqual(expect.arrayContaining([expect.objectContaining({ item_id: "popular", category_id: "cat", gross_cents: 500000 })]));
+  expect(compact.catalog.product_review.map((item: Data) => item.item_id)).not.toContain("popular");
+});
+
 test("large settings and recipes are bounded in the prompt while the full snapshot stays intact", () => {
   const ctx = fixture();
   ctx.restaurant = { delivery_neighborhood_fee_json: Array.from({ length: 162 }, () => ({ fee: 500 })) };

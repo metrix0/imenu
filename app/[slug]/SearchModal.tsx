@@ -3,6 +3,7 @@
 import { useMemo, useState, useEffect } from "react";
 import Image from "next/image";
 import { menuImageVariantUrl } from "@/lib/menu/itemImages";
+import { createMenuSearch } from "@/lib/menu/search";
 import type { Category, ItemsByCategory, Item } from "@/lib/types/types";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
@@ -32,17 +33,16 @@ export default function SearchModal({ categories, itemsByCategory, onClose, onSe
     useEffect(() => { const frame = requestAnimationFrame(() => setOpenModal(true)); return () => cancelAnimationFrame(frame); }, []);
     const closeWithAnimation = () => { setOpenModal(false); setTimeout(onClose, 250); };
 
-    const allItems = useMemo(() => {
-        const normalizedQuery = searchQuery.toLocaleLowerCase("pt-BR");
+    const searchMenu = useMemo(() => {
         const orderedCategories = [...categories, ...Object.keys(itemsByCategory).filter(id => !categories.some(c => c.id === id)).map(id => ({ id, name: "Outros", position: 0 }))];
-        return orderedCategories.flatMap(category => (itemsByCategory[category.id] || [])
-            .filter(item => {
-                if (!item.is_available) return false;
-                if (flavorStep && getFinalPrice?.(item).error === SAME_CATEGORY_PIZZA_ERROR) return false;
-                return !searchQuery || item.name.toLocaleLowerCase("pt-BR").includes(normalizedQuery);
-            })
-            .map(item => ({ item, category })));
-    }, [categories, itemsByCategory, searchQuery, flavorStep, getFinalPrice]);
+        return createMenuSearch(orderedCategories.map(category => ({
+            category,
+            items: (itemsByCategory[category.id] || []).filter(item => item.is_available &&
+                (!flavorStep || getFinalPrice?.(item).error !== SAME_CATEGORY_PIZZA_ERROR)),
+        })));
+    }, [categories, itemsByCategory, flavorStep, getFinalPrice]);
+    const allItems = useMemo(() => searchMenu(searchQuery).flatMap(({ category, items }) =>
+        items.map(item => ({ item, category }))), [searchMenu, searchQuery]);
     const hasMore = visibleCount < allItems.length;
     useEffect(() => {
         // Desktop modals mount their portal after the parent effect runs.

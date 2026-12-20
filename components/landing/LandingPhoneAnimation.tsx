@@ -3,20 +3,32 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
-const VIDEO = "/images/CellphoneVideo.webm";
-const POSTER = "/images/CellphonePoster.jpg";
-const FALLBACK = "/images/CellphoneAnimation.webp";
+const standard = {
+    video: "/images/CellphoneVideo.webm",
+    poster: "/images/CellphonePoster.jpg",
+    fallback: "/images/CellphoneAnimation.webp",
+};
+const highDefinition = {
+    video: "/images/CellphoneVideoHD.webm",
+    poster: "/images/CellphonePosterHD.jpg",
+    fallback: "/images/CellphoneAnimationHD.webp",
+};
 
 /** Decorative hero loop: keep video controls out of the page even when autoplay is denied. */
-export default function LandingPhoneAnimation() {
+export default function LandingPhoneAnimation({ hd = false }: { hd?: boolean } = {}) {
+    const media = hd ? highDefinition : standard;
     const containerRef = useRef<HTMLDivElement>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
-    const [status, setStatus] = useState<"loading" | "playing" | "fallback">("loading");
+    const [status, setStatus] = useState<"loading" | "playing" | "fallback" | "still">("loading");
 
     useEffect(() => {
         const container = containerRef.current;
         const video = videoRef.current;
         if (!container || !video) return;
+        if (hd && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            setStatus("still");
+            return;
+        }
 
         let inView = false;
         let failed = false;
@@ -55,10 +67,11 @@ export default function LandingPhoneAnimation() {
             const id = ++attempt;
             video.defaultMuted = true;
             video.muted = true;
-            if (!video.getAttribute("src")) video.src = VIDEO;
+            if (!video.getAttribute("src")) video.src = media.video;
             // Some browsers leave play() pending instead of rejecting autoplay.
             timer = window.setTimeout(() => {
-                if (active() && id === attempt) fallback();
+                // Avoid downloading the animated fallback while HD is still buffering.
+                if (active() && id === attempt && (!hd || video.paused)) fallback();
             }, 4000);
             void video.play().then(() => {
                 if (id === attempt) playing();
@@ -99,15 +112,15 @@ export default function LandingPhoneAnimation() {
             video.removeEventListener("error", fallback);
             video.pause();
         };
-    }, []);
+    }, [hd, media]);
 
     return (
         <div ref={containerRef} className="pointer-events-none absolute inset-0" aria-hidden="true">
-            {status !== "playing" && (
-                <Image src={POSTER} alt="" fill unoptimized sizes="100vw" className="object-cover" />
+            {(hd ? status === "still" : status !== "playing") && (
+                <Image src={media.poster} alt="" fill unoptimized sizes="100vw" className="object-cover" />
             )}
             {status === "fallback" ? (
-                <Image src={FALLBACK} alt="" fill unoptimized sizes="100vw" className="object-cover" />
+                <Image src={media.fallback} alt="" fill unoptimized sizes="100vw" className="object-cover" />
             ) : (
                 <video
                     ref={videoRef}

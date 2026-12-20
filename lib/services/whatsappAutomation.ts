@@ -1,6 +1,9 @@
 import { isRestaurantContactExcluded, restaurantChatBlacklistSql } from "@/lib/services/whatsappBlacklist";
 import { isHumanHandoffActive } from "@/lib/services/whatsappHandoff";
 import { isLatestWhatsAppInbound, waitForWhatsAppReplyWindow, WHATSAPP_HISTORY_LIMIT } from "@/lib/services/whatsappConversationEngine";
+import { retryWhatsAppInternalStep, WhatsAppInternalStepError } from "@/lib/services/whatsappAiRuntime";
+import { describeOpenAiFailure } from "@/lib/services/openAiAlerts";
+import { recordAiRequestFailure } from "@/lib/dev/health";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { isAutomatedWhatsAppText, isAutomatedRestaurantWhatsAppText } from "@/lib/services/whatsappLoopProtection";
 import { handleOrderNotificationReply } from "@/lib/services/whatsappNotification";
@@ -1068,18 +1071,29 @@ async function respondToBotMessage({
             restaurantHours: restaurant, phone, templates, isLatest: replyGuard,
         });
         if (!aiReply || aiReply.skipReply) return;
-        if (!(await canBotRespond(restaurantId, chatId))) return;
-        if (replyGuard && !(await replyGuard())) return;
-        if (aiReply.flow) {
-            await answerFlow({
-                flow: aiReply.flow, templates: DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, variables, restaurantId,
-                sessionName, chatId, inboundMessageId: messageId, resolvedPhone: phone,
-            });
-        } else {
-            await sendTrackedText({
-                dedupeKey: `${messageId}:ai`,
-                restaurantId, sessionName, chatId, text: aiReply.text,
-            });
+        try {
+            if (!(await retryWhatsAppInternalStep("verificar permissão de resposta", () => canBotRespond(restaurantId, chatId)))) return;
+            if (replyGuard && !(await replyGuard())) return;
+            if (aiReply.flow) {
+                const flow = aiReply.flow;
+                await retryWhatsAppInternalStep("executar fluxo da resposta", () => answerFlow({
+                    flow, templates: DEFAULT_WHATSAPP_MESSAGE_TEMPLATES, variables, restaurantId,
+                    sessionName, chatId, inboundMessageId: messageId, resolvedPhone: phone,
+                }));
+            } else {
+                const text = aiReply.text;
+                // The existing outbound claim and delivery confirmation protect against duplicates.
+                await retryWhatsAppInternalStep("encaminhar resposta", () => sendTrackedText({
+                    dedupeKey: `${messageId}:ai`, restaurantId, sessionName, chatId, text,
+                }));
+            }
+        } catch (error) {
+            // AI tools may already have changed the cart. Do not replay the
+            // entire webhook after exhausting a reply-delivery step.
+            if (!(error instanceof WhatsAppInternalStepError)) throw error;
+            const detail = `${error.message} · ${describeOpenAiFailure(error.cause)}`;
+            console.warn("[WHATSAPP_AI] reply processing failed", { restaurantId, detail });
+            await recordAiRequestFailure("whatsapp", detail, null, true);
         }
         return;
     }
@@ -1195,13 +1209,13 @@ export async function processIncomingWhatsAppMessage(
         input.body.startsWith("order_reply:") || isComandaMessage(input.body) ||
         messageId.startsWith("legacy-");
     const eligible = aiMode && !explicitAction;
-    const replyGuard = eligible ? () => isLatestWhatsAppInbound(messageId, async () => {
+    const replyGuard = eligible ? () => retryWhatsAppInternalStep("verificar mensagem atual", () => isLatestWhatsAppInbound(messageId, async () => {
         const result = await query<{ provider_message_id: string | null }>(
             "SELECT provider_message_id FROM whatsapp_messages WHERE restaurant_id=$1 AND chat_id=$2 AND actor='customer' ORDER BY id DESC LIMIT 1",
             [restaurantId, chatId]
         );
         return result.rows[0]?.provider_message_id;
-    }) : undefined;
+    })) : undefined;
     if (replyGuard) {
         await waitForWhatsAppReplyWindow();
         if (!(await replyGuard())) return;

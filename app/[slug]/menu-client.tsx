@@ -16,7 +16,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
 import { faChair, faChevronRight, faGift, faStar } from "@fortawesome/free-solid-svg-icons";
 import RestaurantWhatsappBadge from "@/components/costumer/RestaurantWhatsappBadge";
-import RewardBadge from "@/components/common/RewardBadge";
 import { supabase } from "@/lib/database/supabaseClient";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
@@ -41,6 +40,7 @@ import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
 import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
 import { hasOrderHours } from "@/lib/menu/orderAvailability";
+import { createMenuSearch } from "@/lib/menu/search";
 
 import { createMenuRequestCache } from "@/lib/menu/requestCache";
 import { useMenuBackNavigation } from "@/lib/menu/useMenuBackNavigation";
@@ -271,6 +271,7 @@ export default function MenuClientPage({
         return () => window.clearTimeout(timer);
     }, [restaurant.manual_open_until]);
     const [searchText, setSearchText] = useState("");
+    const desktopSearchInput = useRef<HTMLInputElement>(null);
     const [searchOpen, setSearchOpen] = useState(false);
     const [showMobileSearch, setShowMobileSearch] = useState(false);
     const [activeTab, setActiveTab] = useState(categories[0]?.name ?? "");
@@ -601,16 +602,13 @@ export default function MenuClientPage({
     };
 
 
+    const searchMenu = useMemo(() => createMenuSearch(categories.map(category => ({
+        category, items: itemsByCategory[category.id] ?? [],
+    }))), [categories, itemsByCategory]);
+    const matchingGroups = useMemo(() => searchMenu(query), [searchMenu, query]);
     const filteredItemsByCat = useMemo(() => Object.fromEntries(
-        Object.entries(itemsByCategory).map(([catId, arr]) => [
-            catId,
-            query
-                ? arr.filter(i =>
-                    i.name.toLowerCase().includes(query.toLowerCase())
-                )
-                : arr,
-        ])
-    ), [itemsByCategory, query]);
+        matchingGroups.map(({ category, items }) => [category.id, items]),
+    ), [matchingGroups]);
     const taxText = () => {
         if (!deliveryTax) return null;
 
@@ -937,7 +935,7 @@ export default function MenuClientPage({
 
     const infoPaymentMethods = normalizeAllowedPaymentMethods(restaurant.allowed_payment_methods);
 
-    const catalog = useMemo(() => categories.filter(cat => filteredItemsByCat[cat.id]?.length > 0).map((cat) => (
+    const catalog = useMemo(() => matchingGroups.filter(({ items }) => items.length > 0).map(({ category: cat, items }) => (
             <div key={cat.id}>
             {cat.position === 1
                 ?
@@ -948,7 +946,7 @@ export default function MenuClientPage({
                         {cat.name}
                     </h2>
                     <div data-menu-featured-grid className="grid grid-cols-3 md:grid-cols-4 gap-[4dvw] w-full relative ">
-                        {filteredItemsByCat[cat.id]?.map((item) => (
+                        {items.map((item) => (
                             <button
                                 key={item.id}
                                 onPointerEnter={event => { if (event.pointerType === "mouse") void preloadMenuDetailImage(item.image_public_url); }}
@@ -956,10 +954,7 @@ export default function MenuClientPage({
                                 onClick={() => handleItemClick(item)}
                                 className="text-left cursor-pointer"
                             >
-                                <div className="relative">
-                                    <MenuCardMedia item={item} className="w-full aspect-square rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm" />
-                                    {loyaltyOffer && !loyaltyOffer.closing && loyaltyOffer.rewards.some(reward => reward.id === item.id) && <RewardBadge className="absolute left-2 top-2" title="Disponível como prêmio no programa de fidelidade" />}
-                                </div>
+                                <MenuCardMedia item={item} className="w-full aspect-square rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm" />
 
                                 <div className="mt-3 flex flex-col h-[55px] justify-start ">
                                     <p className="font-semibold text-sm 2xl:text-lg">
@@ -985,7 +980,7 @@ export default function MenuClientPage({
                     </h2>
 
                     <div className="space-y-6 md:space-y-0 w-full md:grid md:grid-cols-2 md:gap-x-[4dvw] md:gap-y-[2dvw]">
-                        {filteredItemsByCat[cat.id]?.map((item) => (
+                        {items.map((item) => (
                             <button
                                 key={item.id}
                                 onPointerEnter={event => { if (event.pointerType === "mouse") void preloadMenuDetailImage(item.image_public_url); }}
@@ -1009,17 +1004,14 @@ export default function MenuClientPage({
                                     </p>
                                 </div>
 
-                                <div className="relative shrink-0">
-                                    <MenuCardMedia item={item} className="w-[22vw] h-[22vw] md:w-[10vw] md:h-[10vw] rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm flex-shrink-0" />
-                                    {loyaltyOffer && !loyaltyOffer.closing && loyaltyOffer.rewards.some(reward => reward.id === item.id) && <RewardBadge className="absolute left-1 top-1" title="Disponível como prêmio no programa de fidelidade" />}
-                                </div>
+                                <MenuCardMedia item={item} className="w-[22vw] h-[22vw] md:w-[10vw] md:h-[10vw] rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm flex-shrink-0" />
                             </button>
                         ))}
                     </div>
                 </div>
             }
             </div>
-    )), [categories, filteredItemsByCat, handleItemClick, loyaltyOffer]);
+    )), [matchingGroups, handleItemClick]);
 
     const backLayers: MenuBackLayer[] = [];
     if (openedItem) {
@@ -1317,16 +1309,6 @@ export default function MenuClientPage({
 
             <div ref={menuCards} className="mt-8 px-4 md:mx-44 space-y-12 pb-20 2xl:mx-80 2xl:mt-12 relative">
                 <div className="absolute top-0 right-4 hidden md:flex justify-end gap-[8px]!">
-                    <button
-                        className={`text-sm 2xl:text-base text-[var(--im-menu-link,#f14400)] mt-1 transition-opacity duration-200 ${
-                            searchText.length > 0 ? "opacity-100 pointer-events-auto cursor-pointer" : "opacity-0 pointer-events-none"
-                        }`}
-                        onClick={() => {
-                            setSearchText("");
-                        }}
-                    >
-                        Cancelar
-                    </button>
                     {!readOnly && !isTableOrder && loyaltyOffer && (
                         <Button
                             type="button"
@@ -1339,13 +1321,32 @@ export default function MenuClientPage({
                             <FontAwesomeIcon icon={faGift} className="text-[var(--im-menu-muted,#6b7280)]" />
                         </Button>
                     )}
-                    <Input
-                        icon={<FontAwesomeIcon icon={icons.faMagnifyingGlass} />}
-                        placeholder="Buscar..."
-                        value={searchText}
-                        onChange={(e) => setSearchText(e.target.value)}
-                        className={"!py-2"}
-                    />
+                    <div className="relative">
+                        <Input
+                            ref={desktopSearchInput}
+                            icon={<FontAwesomeIcon icon={icons.faMagnifyingGlass} />}
+                            placeholder="Buscar..."
+                            value={searchText}
+                            onChange={(e) => setSearchText(e.target.value)}
+                            className="!py-2 pr-10"
+                        />
+                        <button
+                            type="button"
+                            aria-label="Limpar busca"
+                            aria-hidden={!searchText}
+                            disabled={!searchText}
+                            className={`absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-[var(--im-menu-muted,#6b7280)] transition-[opacity,scale,color] duration-200 ease-out hover:text-[var(--im-menu-link,#f14400)] focus-visible:outline-2 focus-visible:outline-[var(--im-menu-link,#f14400)] motion-reduce:transition-none ${
+                                searchText ? "cursor-pointer opacity-100 scale-100" : "pointer-events-none opacity-0 scale-75"
+                            }`}
+                            onPointerDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                                setSearchText("");
+                                desktopSearchInput.current?.focus();
+                            }}
+                        >
+                            <FontAwesomeIcon icon={icons.faTimes} aria-hidden="true" />
+                        </button>
+                    </div>
                 </div>
 
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { Coordinates } from "@/lib/api/geocodingBase";
 import { query } from "@/lib/database/sql";
+import { retryWhatsAppInternalStep } from "@/lib/services/whatsappAiRuntime";
 
 export type DraftLine = {
     id: string;
@@ -61,13 +62,29 @@ export async function saveWhatsAppOrderDraft(
     draft: Omit<WhatsAppOrderDraft, "revision" | "expiresAt"> | null,
 ) {
     const next = draft && { ...draft, revision: randomUUID(), expiresAt: Date.now() + WHATSAPP_DRAFT_TTL };
-    const { rowCount } = await query(
-        `UPDATE whatsapp_conversations SET order_draft=$4::jsonb
+    let uncertain = false;
+    const { rowCount } = await retryWhatsAppInternalStep("salvar sacola", async () => {
+        try {
+            return await query(
+                `UPDATE whatsapp_conversations SET order_draft=$4::jsonb
          WHERE restaurant_id=$1 AND chat_id=$2 AND mode='bot'
            AND order_draft->>'revision' IS NOT DISTINCT FROM $3`,
-        [restaurantId, chatId, revision, next && JSON.stringify(next)],
-    );
-    if (!rowCount) throw new WhatsAppOrderError("A conversa mudou. Confira a sacola e tente novamente.");
+                [restaurantId, chatId, revision, next && JSON.stringify(next)],
+            );
+        } catch (error) {
+            uncertain = true;
+            throw error;
+        }
+    });
+    if (!rowCount) {
+        // The first write may have committed before the connection failed.
+        // Reuse its revision and recognize that exact write without adding a second item.
+        if (uncertain) {
+            const stored = await retryWhatsAppInternalStep("verificar sacola salva", () => readWhatsAppOrderDraft({ restaurantId, chatId }));
+            if (stored.revision === (next?.revision ?? null)) return next;
+        }
+        throw new WhatsAppOrderError("A conversa mudou. Confira a sacola e tente novamente.");
+    }
     return next;
 }
 

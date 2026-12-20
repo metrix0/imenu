@@ -9,6 +9,11 @@ export const LANDING_EXPERIMENT = {
     headlines: { A: ["O novo Cardápio Digital", "100% Gratuito"], B: ["Cardápio Digital Grátis", "com Inteligência Artificial"] },
 } as const;
 
+export const LANDING_REVAMP = {
+    id: "landing-revamp-v1",
+    cookie: "imenu_landing_revamp_v1",
+} as const;
+
 export type LandingVariant = keyof typeof LANDING_EXPERIMENT.variants;
 export type LandingAssignment = { id: string; variant: LandingVariant };
 export type LandingEnvironment = "production" | "preview" | "local";
@@ -22,11 +27,6 @@ export function landingExperimentEnvironment(host: string): LandingEnvironment |
     if (host === "preview.imenuapp.com.br") return "preview";
     if (host === "localhost" || host === "127.0.0.1") return "local";
     return null;
-}
-
-// Production activation requires NEXT_PUBLIC_LANDING_AB_ENABLED=true at build time.
-export function landingExperimentEnabled(environment: LandingEnvironment) {
-    return environment !== "production" || process.env.NEXT_PUBLIC_LANDING_AB_ENABLED === "true";
 }
 
 export function landingAssignment(id: string): LandingAssignment | null {
@@ -48,23 +48,23 @@ export function excludeInternalLandingTraffic(): void {
         domain + (window.location.protocol === "https:" ? "; Secure" : "");
 }
 
-export function readLandingAssignment(cookies: string): LandingAssignment | null {
+export function readLandingAssignment(cookies: string, cookieName: string = LANDING_EXPERIMENT.cookie): LandingAssignment | null {
     if (isLandingExperimentExcluded(cookies)) return null;
-    const prefix = LANDING_EXPERIMENT.cookie + "=";
+    const prefix = cookieName + "=";
     const cookie = cookies.split(/;\s*/).find(value => value.startsWith(prefix));
     return cookie ? landingAssignment(cookie.slice(prefix.length)) : null;
 }
 
-// Resolve before rendering, retaining the same UUID and variant for returning visitors.
-export function resolveLandingAssignment(host: string, cookies: string, createId: () => string): LandingAssignment | null {
-    const environment = landingExperimentEnvironment(host);
-    if (!environment || !landingExperimentEnabled(environment) || isLandingExperimentExcluded(cookies)) return null;
-    return readLandingAssignment(cookies) ?? landingAssignment(createId());
+export function landingRegistrations(cookies: string) {
+    return [LANDING_EXPERIMENT, LANDING_REVAMP].flatMap(experiment => {
+        const assignment = readLandingAssignment(cookies, experiment.cookie);
+        return assignment ? [{ ...assignment, experimentId: experiment.id }] : [];
+    });
 }
 
-export function landingExperimentProperties(assignment: LandingAssignment, environment: LandingEnvironment) {
+export function landingExperimentProperties(assignment: LandingAssignment & { experimentId: string }, environment: LandingEnvironment) {
     return {
-        experiment_id: LANDING_EXPERIMENT.id, assignment_id: assignment.id,
+        experiment_id: assignment.experimentId, assignment_id: assignment.id,
         variant: assignment.variant, environment, $process_person_profile: false,
     };
 }
