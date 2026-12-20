@@ -1,12 +1,58 @@
-import { getOrderScheduleOptions, getSameDayOrderEarliestAt, hasOrderHours } from "./orderAvailability";
+import { getNextStoreOpening, getOrderScheduleOptions, getSameDayOrderEarliestAt, hasOrderDateAfterVacation, hasOrderHours } from "./orderAvailability";
+import { isStoreOnVacation, parseVacationPeriod } from "./storeHoursOverride";
 
 const today = "2026-11-15";
 const now = new Date(today + "T18:00:00-03:00");
 const tomorrow = "2026-11-16";
 
+test("vacation dates are inclusive in Brasília and reject invalid periods", () => {
+    const period = { startDate: today, endDate: tomorrow };
+    expect(isStoreOnVacation(period, new Date("2026-11-15T02:59:59Z"))).toBe(false);
+    expect(isStoreOnVacation(period, new Date("2026-11-15T03:00:00Z"))).toBe(true);
+    expect(isStoreOnVacation(period, new Date("2026-11-17T02:59:59Z"))).toBe(true);
+    expect(isStoreOnVacation(period, new Date("2026-11-17T03:00:00Z"))).toBe(false);
+    expect(parseVacationPeriod({ startDate: tomorrow, endDate: today })).toBeNull();
+    expect(parseVacationPeriod({ startDate: "2026-02-30", endDate: tomorrow })).toBeNull();
+});
+
+test("vacation blocks bookings across the selected dates and finds the next weekly opening", () => {
+    const hours = { 0: [{ open: "19:00", close: "20:00" }], 1: [{ open: "19:00", close: "20:00" }] };
+    const period = { startDate: today, endDate: "2026-11-29" };
+    expect(getNextStoreOpening({ availability_json: hours, vacation_period: period }, now))
+        .toEqual(new Date("2026-11-30T19:00:00-03:00"));
+    expect(getOrderScheduleOptions(hours, today, now, false, null, period)).toEqual([]);
+    expect(getOrderScheduleOptions(hours, "2026-11-29", now, false, null, period)).toEqual([]);
+    expect(getOrderScheduleOptions(hours, "2026-11-30", now, false, null, period)).toHaveLength(5);
+    expect(hasOrderDateAfterVacation(hours, now, period)).toBe(true);
+    expect(hasOrderDateAfterVacation(hours, now, { ...period, endDate: "2027-02-01" })).toBe(false);
+    expect(getSameDayOrderEarliestAt({ availability_json: hours, vacation_period: period, manual_open_until: "2026-11-16T03:00:00Z", delivery_fee_json: [{ time_minutes: 30 }] }, now)).toBeNull();
+});
+
 test("an empty calendar never exposes a bookable time", () => {
     expect(hasOrderHours({ 0: [], 1: [] })).toBe(false);
     expect(getOrderScheduleOptions({}, tomorrow, now)).toEqual([]);
+});
+
+test("reopening uses the earliest upcoming window in store time", () => {
+    const hours = {
+        0: [{ open: "21:00", close: "22:00" }, { open: "19:00", close: "20:00" }],
+        2: [{ open: "11:00", close: "14:00" }],
+    };
+    expect(getNextStoreOpening({ availability_json: hours }, now)).toEqual(new Date(today + "T19:00:00-03:00"));
+    expect(getNextStoreOpening({ availability_json: hours }, new Date(today + "T23:00:00-03:00")))
+        .toEqual(new Date("2026-11-17T11:00:00-03:00"));
+    expect(getNextStoreOpening({ availability_json: {} }, now)).toBeNull();
+});
+
+test("reopening skips a manual closure and honors the following day's 04:00 cutoff", () => {
+    const hours = {
+        0: [{ open: "19:00", close: "23:00" }],
+        1: [{ open: "02:00", close: "03:00" }, { open: "03:30", close: "05:00" }],
+    };
+    const settings = { availability_json: hours, is_closed: now.toISOString() };
+    expect(getNextStoreOpening(settings, now)).toEqual(new Date(tomorrow + "T04:00:00-03:00"));
+    expect(getNextStoreOpening(settings, new Date(tomorrow + "T03:45:00-03:00")))
+        .toEqual(new Date(tomorrow + "T04:00:00-03:00"));
 });
 
 test("after today's hours expire, the next scheduled day still has bookable times", () => {

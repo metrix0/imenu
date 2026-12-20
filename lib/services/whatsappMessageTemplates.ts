@@ -1,7 +1,7 @@
 import { CARD_AT_DELIVERY_LABELS, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
 import { query } from "@/lib/database/sql";
 import { parseNeighborhoodDeliveryRules, type DeliveryFeeMode } from "@/lib/delivery/neighborhood";
-import { isManualOpeningActive, isStoreManuallyClosed } from "@/lib/menu/storeHoursOverride";
+import { isManualOpeningActive, isStoreManuallyClosed, isStoreOnVacation, parseVacationPeriod } from "@/lib/menu/storeHoursOverride";
 import { getOrderScheduleOptions } from "@/lib/menu/orderAvailability";
 
 export const WHATSAPP_TEMPLATE_KEYS = [
@@ -89,6 +89,7 @@ type RestaurantTemplateData = {
     availability_json: unknown;
     is_closed: string | null;
     manual_open_until: string | null;
+    vacation_period?: unknown;
     preorder_only: boolean | null;
     allow_future_order_scheduling?: boolean | null;
     preorder_availability_json?: unknown;
@@ -96,7 +97,7 @@ type RestaurantTemplateData = {
 };
 
 export type RestaurantOpeningData = Pick<RestaurantTemplateData,
-    "availability_json" | "is_closed" | "manual_open_until" | "preorder_only" |
+    "availability_json" | "is_closed" | "manual_open_until" | "vacation_period" | "preorder_only" |
     "allow_future_order_scheduling" | "preorder_availability_json" | "preorder_min_days">;
 
 type DeliveryRule = {
@@ -248,7 +249,7 @@ export function getWhatsAppNextScheduledOrder(restaurant: RestaurantOpeningData,
     const lastDay = preorder || restaurant.allow_future_order_scheduling ? 59 : 0;
     for (let offset = firstDay; offset <= lastDay; offset++) {
         const date = new Date(Date.parse(opening.data) + offset * 86_400_000).toISOString().slice(0, 10);
-        const next = getOrderScheduleOptions(availability, date, now, offset === 0 && opening.fechamento_manual_agora)
+        const next = getOrderScheduleOptions(availability, date, now, offset === 0 && opening.fechamento_manual_agora, null, restaurant.vacation_period)
             .filter(option => Date.parse(option.value) > now.getTime())
             .sort((a, b) => a.value.localeCompare(b.value))[0];
         if (next) return { data: date, hora: next.label };
@@ -264,19 +265,27 @@ export function buildWhatsAppOpeningContext(restaurant: RestaurantOpeningData, n
     const today = week[day];
     const at = (localDate: string, time: string) => new Date(localDate + "T" + time + ":00-03:00");
     const manualUntil = restaurant.preorder_only === true ? null : restaurant.manual_open_until;
-    const manuallyOpen = isManualOpeningActive(manualUntil, now);
+    const vacation = parseVacationPeriod(restaurant.vacation_period);
+    const onVacation = isStoreOnVacation(vacation, date);
+    const manuallyOpen = !onVacation && isManualOpeningActive(manualUntil, now);
     const manuallyClosed = !manuallyOpen && isStoreManuallyClosed(restaurant.is_closed, now);
-    const openNow = manuallyOpen || (!manuallyClosed && today.some(({ open, close }) =>
+    const openNow = !onVacation && (manuallyOpen || (!manuallyClosed && today.some(({ open, close }) =>
         now >= at(date, open) && now <= at(date, close)
-    ));
+    )));
 
     let nextOpening: { dia: string; data: string; hora: string } | null = null;
     if (!openNow) {
-        for (let offset = 0; offset <= 7 && !nextOpening; offset++) {
+        let lastOffset = 7;
+        for (let offset = 0; offset <= lastOffset && !nextOpening; offset++) {
             const nextDate = new Date(date + "T00:00:00Z");
             nextDate.setUTCDate(nextDate.getUTCDate() + offset);
             const nextDay = nextDate.getUTCDay();
             const nextDateLabel = nextDate.toISOString().slice(0, 10);
+            if (vacation && isStoreOnVacation(vacation, nextDateLabel)) {
+                offset = (Date.parse(vacation.endDate) - Date.parse(date)) / 86_400_000;
+                lastOffset = Math.max(lastOffset, offset + 7);
+                continue;
+            }
             const slots = [...week[nextDay]].sort((a, b) => a.open.localeCompare(b.open));
             for (const slot of slots) {
                 let time = slot.open;
@@ -294,7 +303,7 @@ export function buildWhatsAppOpeningContext(restaurant: RestaurantOpeningData, n
         }
     }
 
-    const closedToday = manuallyClosed && isStoreManuallyClosed(restaurant.is_closed, at(date, "23:59"));
+    const closedToday = onVacation || (manuallyClosed && isStoreManuallyClosed(restaurant.is_closed, at(date, "23:59")));
 
     return {
         dia: OPENING_DAYS[day],
@@ -304,6 +313,8 @@ export function buildWhatsAppOpeningContext(restaurant: RestaurantOpeningData, n
         atende_hoje: !closedToday && (manuallyOpen || today.length > 0),
         horarios_hoje: closedToday ? [] : today,
         fechamento_manual_agora: manuallyClosed,
+        ferias_agora: onVacation,
+        periodo_ferias: vacation && vacation.endDate >= date ? vacation : null,
         abertura_manual_ate: manuallyOpen && manualUntil ? restaurantClock.format(new Date(manualUntil)) : null,
         somente_encomendas: restaurant.preorder_only === true,
         proxima_abertura: nextOpening,
@@ -415,6 +426,7 @@ export async function getRestaurantTemplateData(
                 availability_json,
                 to_char(is_closed, 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS is_closed,
                 to_char(manual_open_until AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS manual_open_until,
+                vacation_period,
                 preorder_only, allow_future_order_scheduling, preorder_availability_json, preorder_min_days
             FROM restaurants
             WHERE id = $1

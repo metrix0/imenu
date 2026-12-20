@@ -8,10 +8,10 @@ import Button from "./Button";
 import { DATE_FILTER_PRESETS, formatDate, formatRangeDate, parseDate, type DateRange, type DateFilterPreset } from "@/lib/utils/dateRange";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 
-export default function DateRangePicker({ value, onChange, presets = DATE_FILTER_PRESETS, allowClear = false, allowFuture = false, allowOpenEnd = false, label = "Período", showLabel = true, emptyLabel = "Todo o período", singleDate = false, iconOnly = false, active = false }: {
+export default function DateRangePicker({ value, onChange, presets = DATE_FILTER_PRESETS, allowClear = false, allowFuture = false, allowOpenEnd = false, label = "Período", showLabel = true, emptyLabel = "Todo o período", singleDate = false, iconOnly = false, active = false, formatLabel }: {
     value: DateRange; onChange: (range: DateRange) => void; presets?: DateFilterPreset[]; allowClear?: boolean;
     allowFuture?: boolean; allowOpenEnd?: boolean; label?: string; showLabel?: boolean; emptyLabel?: string;
-    singleDate?: boolean; iconOnly?: boolean; active?: boolean;
+    singleDate?: boolean; iconOnly?: boolean; active?: boolean; formatLabel?: (range: DateRange) => string;
 }) {
     const [open, setOpen] = useState(false);
     const { mounted, trigger, popup, style, className, onTransitionEnd } = useAnchoredPopover(open, setOpen);
@@ -53,7 +53,7 @@ export default function DateRangePicker({ value, onChange, presets = DATE_FILTER
                 : "flex h-11 w-full cursor-pointer items-center gap-3 rounded-[8px] border panel-control-border border-[#e2e5e9] bg-white px-3 text-left text-sm panel-type-sm font-normal text-[#1d1d1d] outline-none transition-[border-color,background-color] duration-150 focus-visible:!outline-none"} onClick={toggle}>
             <PanelIcon icon={CalendarDays} iconSize={16} className={iconOnly ? "shrink-0" : "shrink-0 text-gray-500 panel-text-secondary"} />
             {!iconOnly && <>
-                <span className="min-w-0 flex-1 truncate">{value.startDate && value.endDate ? selectedPreset || `${formatRangeDate(value.startDate)} — ${formatRangeDate(value.endDate)}` : allowOpenEnd && value.startDate ? `A partir de ${formatRangeDate(value.startDate)}` : emptyLabel}</span>
+                <span className="min-w-0 flex-1 truncate">{value.startDate && value.endDate ? selectedPreset || (formatLabel?.(value) ?? `${formatRangeDate(value.startDate)} — ${formatRangeDate(value.endDate)}`) : allowOpenEnd && value.startDate ? `A partir de ${formatRangeDate(value.startDate)}` : emptyLabel}</span>
                 <PanelIcon icon={ChevronDown} iconSize={16} className={`shrink-0 text-gray-500 panel-text-secondary transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
             </>}
         </button>
