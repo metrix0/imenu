@@ -302,7 +302,8 @@ function ResourceAccess({ row }: { row: ComparisonRow }) {
 
 const catalogColumns = "grid grid-cols-[minmax(0,1fr)_7rem] gap-x-2 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,22%)] sm:gap-x-0";
 const comparisonColumns = "grid grid-cols-[37%_30%_33%] sm:grid-cols-[42%_26%_32%]";
-const availabilityCell = "flex min-w-0 items-center justify-center text-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-3";
+const availabilityCell = "flex min-w-0 items-center justify-center text-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-2";
+const categoryTrigger = "flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-3 bg-[var(--panel-background)] px-4 py-2.5 text-left transition-colors hover:bg-[var(--panel-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand";
 
 function FreeFeatureComparison({ rows, open, onOpenChange }: {
     rows: ComparisonRow[];
@@ -310,23 +311,32 @@ function FreeFeatureComparison({ rows, open, onOpenChange }: {
     onOpenChange: (open: boolean) => void;
 }) {
     const disclosure = useCollapsible({ open, onOpenChange });
-    const comparisonCell = "flex min-w-0 items-center justify-center border-l border-[var(--panel-border)] px-0.5 py-3 text-center sm:px-3";
+    const header = useRef<HTMLDivElement>(null);
+    const comparisonCell = "flex min-w-0 items-center justify-center border-l border-[var(--panel-border)] px-0.5 py-2 text-center sm:px-3";
     return (
         <section data-resource-category="comparison" aria-label="Comparação de recursos gratuitos">
-            <button {...disclosure.triggerProps}
-                aria-label={open ? "Recolher comparação de recursos gratuitos" : "Expandir comparação de recursos gratuitos"}
-                className={comparisonColumns + " min-h-11 w-full cursor-pointer bg-[var(--panel-soft)] text-left text-xs font-medium text-[color:var(--panel-muted)] transition-colors hover:bg-[var(--panel-background)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"}>
-                <span className="flex min-w-0 items-center justify-between gap-1 px-2 py-3 sm:px-4">
-                    Recursos <CollapsibleChevron expanded={open} size="sm" />
-                </span>
-                <span className={comparisonCell}><ResourceImenuLogo /></span>
-                <span className={comparisonCell}>Concorrentes</span>
-            </button>
+            <CollapsibleContent id={`${disclosure.contentId}-collapsed`} expanded={!open} className="!duration-300 motion-reduce:!transition-none">
+                <h4>
+                    <button {...disclosure.triggerProps} className={categoryTrigger}
+                        onClick={event => {
+                            disclosure.setExpanded(true);
+                            if (event.detail === 0) requestAnimationFrame(() => header.current?.focus({ preventScroll: true }));
+                        }}>
+                        <span className="text-sm font-semibold sm:text-base">Comparação com concorrentes</span>
+                        <CollapsibleChevron expanded={false} size="md" className="text-[color:var(--panel-muted)]" />
+                    </button>
+                </h4>
+            </CollapsibleContent>
             <CollapsibleContent id={disclosure.contentId} expanded={open} className="!duration-300 motion-reduce:!transition-none">
+                <div ref={header} tabIndex={-1} className={comparisonColumns + " bg-[var(--panel-soft)] text-left text-xs font-medium text-[color:var(--panel-muted)] focus:outline-none"}>
+                    <span className="flex min-w-0 items-center px-2 py-2 sm:px-4">Recursos</span>
+                    <span className={comparisonCell}><ResourceImenuLogo /></span>
+                    <span className={comparisonCell}>Concorrentes</span>
+                </div>
                 <ul className="border-t border-[var(--panel-border)]">
                     {rows.map(row => (
                         <li key={row.key} data-resource-item="" className={comparisonColumns + " even:bg-[var(--panel-background)]"}>
-                            <strong className="flex min-w-0 items-center break-words px-2 py-3 text-[13px] font-semibold leading-5 sm:px-4 sm:text-sm">{row.title}</strong>
+                            <strong className="flex min-w-0 items-center break-words px-2 py-2 text-[13px] font-semibold leading-5 sm:px-4 sm:text-sm">{row.title}</strong>
                             <div data-resource-access="" className={comparisonCell}><ResourceImenuValue value={row.imenu} /></div>
                             <div data-resource-competitor="" className={comparisonCell}><ResourceCompetitorValue value={row.competitor} /></div>
                         </li>
@@ -347,8 +357,7 @@ function ResourceCategory({ title, rows, open, onOpenChange }: {
     return (
         <section data-resource-category="resources">
             <h4>
-                <button {...disclosure.triggerProps}
-                    className="flex min-h-12 w-full min-w-0 cursor-pointer items-center justify-between gap-3 bg-[var(--panel-background)] px-4 py-3 text-left transition-colors hover:bg-[var(--panel-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+                <button {...disclosure.triggerProps} className={categoryTrigger}>
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
                         <span className="text-sm font-semibold sm:text-base">{title}</span>
                         <span className="text-xs text-[color:var(--panel-muted)]">{" "}{rows.length} {rows.length === 1 ? "recurso" : "recursos"}</span>
@@ -358,18 +367,18 @@ function ResourceCategory({ title, rows, open, onOpenChange }: {
             </h4>
             <CollapsibleContent id={disclosure.contentId} expanded={open} className="!duration-300 motion-reduce:!transition-none">
                 <div className="border-t border-[var(--panel-border)]">
-                    <div className={catalogColumns + " items-center border-b border-[var(--panel-border)] bg-[var(--panel-soft)] px-4 py-2.5 text-xs font-medium text-[color:var(--panel-muted)] sm:items-stretch sm:p-0"}>
-                        <span className="sm:px-4 sm:py-3">Recursos</span>
-                        <span className="flex min-w-0 items-center justify-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-3">
+                    <div className={catalogColumns + " items-center border-b border-[var(--panel-border)] bg-[var(--panel-soft)] px-4 py-2 text-xs font-medium text-[color:var(--panel-muted)] sm:items-stretch sm:p-0"}>
+                        <span className="sm:px-4 sm:py-2">Recursos</span>
+                        <span className="flex min-w-0 items-center justify-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-2">
                             <ResourceImenuLogo />
                         </span>
                     </div>
                     <ul>
                         {rows.map(row => (
-                            <li key={row.key} data-resource-item="" className={catalogColumns + " gap-y-1.5 px-4 py-3 even:bg-[var(--panel-background)] sm:gap-y-0 sm:p-0"}>
-                                <div className="contents sm:block sm:min-w-0 sm:px-4 sm:py-3">
+                            <li key={row.key} data-resource-item="" className={catalogColumns + " gap-y-1 px-4 py-2 even:bg-[var(--panel-background)] sm:gap-y-0 sm:p-0"}>
+                                <div className="contents sm:block sm:min-w-0 sm:px-4 sm:py-2">
                                     <strong className="min-w-0 break-words text-sm font-semibold leading-5 sm:block max-sm:col-start-1 max-sm:row-start-1">{row.title}</strong>
-                                    <p className="min-w-0 text-sm leading-5 text-[color:var(--panel-muted)] max-sm:col-span-2 max-sm:row-start-2 sm:mt-1">
+                                    <p className="min-w-0 text-sm leading-5 text-[color:var(--panel-muted)] max-sm:col-span-2 max-sm:row-start-2 sm:mt-0.5">
                                         {row.description}
                                     </p>
                                 </div>
@@ -399,7 +408,14 @@ export function LandingSearchableResourceComparison() {
     }
 
     function toggleCategory(title: string, open: boolean) {
-        setExpanded(previous => open ? [...previous, title] : previous.filter(value => value !== title));
+        setExpanded(previous => {
+            if (open) {
+                if (title === FREE_FEATURES_TITLE) return [FREE_FEATURES_TITLE];
+                return [...previous.filter(value => value !== FREE_FEATURES_TITLE && value !== title), title];
+            }
+            const remaining = previous.filter(value => value !== title);
+            return !searching && remaining.length === 0 ? [FREE_FEATURES_TITLE] : remaining;
+        });
     }
 
     return (
