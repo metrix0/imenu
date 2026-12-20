@@ -25,7 +25,7 @@ import {
 const FLOWS = ["menu_link", "order_status", "delivery", "payment", "handoff"] as const;
 type Flow = (typeof FLOWS)[number];
 type AiReply =
-    | { flow: Flow; text?: never; skipReply?: never }
+    | { flow: Flow; cartAbandoned?: boolean; text?: never; skipReply?: never }
     | { text: string; flow?: never; skipReply?: never }
     | { skipReply: true; flow?: never; text?: never };
 const FLOW_DESCRIPTIONS: Record<Flow, string> = {
@@ -399,6 +399,7 @@ async function getWhatsAppAiReplyCore({
             } else {
                 const result = await checkout?.execute(call.name, args);
                 if (!result) return null;
+                if ("handoff" in result) return { flow: "handoff", cartAbandoned: true };
                 if ("reply" in result) return { text: result.reply };
                 output = result.output;
             }

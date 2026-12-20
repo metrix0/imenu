@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/wahaClient";
 import {
     isRecentWahaMessage,
+    isAutomaticOwnerMessage,
     markOwnerTookOverConversation,
     processIncomingWhatsAppMessage,
 } from "@/lib/services/whatsappAutomation";
@@ -697,11 +698,18 @@ export async function POST(request: NextRequest) {
             const duplicate = await claimMessage(`owner:${sessionName}:${messageId}`);
             if (duplicate) return duplicate;
 
+            const body = extractIncomingBody(payload);
+            if (payload.source === "app" && payload.hasMedia !== true &&
+                await isAutomaticOwnerMessage(connection.restaurant_id, chatId, body)) {
+                await captureMessage("automation", messageId, body);
+                await completeClaim();
+                return NextResponse.json({ ok: true, ignored: "automatic_owner_message" });
+            }
             await markOwnerTookOverConversation({
                 restaurantId: connection.restaurant_id,
                 chatId,
             });
-            await captureMessage("human", messageId, extractIncomingBody(payload));
+            await captureMessage("human", messageId, body);
             await completeClaim();
             return NextResponse.json({ ok: true });
         }
