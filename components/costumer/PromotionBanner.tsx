@@ -36,7 +36,7 @@ export default function PromotionBanner({
             PROMOÇÃO
           </p>
           {applied && (
-            <Badge variant="success">Aplicada</Badge>
+            <Badge variant="success" className="relative -top-px">Aplicada</Badge>
           )}
         </div>
         <p className="mt-1 text-base panel-type-base font-bold panel-weight-medium leading-snug text-[var(--im-menu-text,#111827)] sm:text-lg">
