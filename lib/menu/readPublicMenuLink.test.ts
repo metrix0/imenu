@@ -1,4 +1,4 @@
-import { get } from "node:https";
+import { get, request } from "node:https";
 import puppeteer from "puppeteer";
 import { startPublicMenuBrowserNetwork } from "./publicMenuBrowserNetwork";
 import { EventEmitter } from "node:events";
@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 import { downloadPublicMenuPhoto, readPublicMenuLink, MenuLinkError } from "./readPublicMenuLink";
 
 jest.mock("puppeteer", () => ({ __esModule: true, default: { launch: jest.fn() } }));
-jest.mock("node:https", () => ({ get: jest.fn() }));
+jest.mock("node:https", () => ({ get: jest.fn(), request: jest.fn() }));
 jest.mock("./publicMenuBrowserNetwork", () => ({
     isPublicMenuHostname: jest.fn((host: string) => host !== "127.0.0.1"),
     resolvePublicMenuIpv4: jest.fn(async () => "93.184.216.34"),
@@ -175,6 +175,82 @@ describe("shortened menu URLs", () => {
             "https://example.test/menu?private=value", "https://r.jina.ai/https://example.test/menu",
         ]);
         expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it("discovers and replays vetted menu choices through authenticated Reader requests", async () => {
+        const originalKey = process.env.JINA_API_KEY;
+        process.env.JINA_API_KEY = "test-reader-key";
+        try {
+            mockLinkResponses([{ status: 403 }]);
+            const { page } = mockShortLinkBrowser(destination);
+            page.goto.mockResolvedValue({ status: () => 403 } as never);
+            const choices = [{ id: 1, label: "Petru's Emporium Sopa & Caldos", kind: "choice" }];
+            const nextChoices = [{ id: 1, label: "Ver mais produtos", kind: "more" }];
+            const responses = [
+                { text: "Escolha de onde pedir. Você pode pedir onde preferir. Petru's Emporium Sopa & Caldos e Petru's Buffet", candidates: choices },
+                { text: menu, candidates: nextChoices },
+                { text: menu + "Mais produtos R$ 20,00", candidates: [] },
+            ];
+            const payloads: { url: string; waitForSelector: string[]; injectPageScript: string[] }[] = [];
+            (request as jest.Mock).mockImplementation((url, options, onResponse) => {
+                expect(String(url)).toBe("https://r.jina.ai/");
+                expect(options.headers.Authorization).toBe("Bearer test-reader-key");
+                return Object.assign(new EventEmitter(), {
+                    end: (body: string) => {
+                        const payload = JSON.parse(body);
+                        const result = responses[payloads.length];
+                        const marker = payload.waitForSelector[0].slice(1);
+                        const text = result.text + `\n${marker}:${JSON.stringify({ applied: payloads.length, candidates: result.candidates })}`;
+                        payloads.push(payload);
+                        onResponse(Object.assign(Readable.from([Buffer.from(JSON.stringify({ data: { text, finalUrl: destination } }))]), {
+                            statusCode: 200,
+                            headers: { "content-type": "application/json" },
+                        }));
+                    },
+                });
+            });
+
+            const extracted = jest.fn();
+            const initial = await readPublicMenuLink(destination + "?private=value", extracted, true);
+            expect(initial).toMatchObject({ readerFallback: true, candidates: choices });
+            expect(extracted).toHaveBeenCalledWith(expect.stringContaining("Escolha de onde pedir"));
+            expect(initial.text).not.toContain("imenu-reader-");
+            expect(await initial.click!(99)).toBeNull();
+            const first = await initial.click!(1);
+            expect(first?.text).toContain("Milkshake Morango");
+            expect(first?.candidates).toEqual(nextChoices);
+            const second = await first?.click!(1);
+            expect(second?.text).toContain("Mais produtos");
+            expect(second?.click).toBeUndefined();
+            expect(payloads.map(payload => payload.url)).toEqual([destination, destination, destination]);
+            expect(payloads[2].injectPageScript[0]).toContain(JSON.stringify([...choices, ...nextChoices]));
+        } finally {
+            if (originalKey === undefined) delete process.env.JINA_API_KEY;
+            else process.env.JINA_API_KEY = originalKey;
+        }
+    });
+
+    it("retains anonymous Reader extraction if the authenticated interaction is unavailable", async () => {
+        const originalKey = process.env.JINA_API_KEY;
+        process.env.JINA_API_KEY = "test-reader-key";
+        try {
+            mockLinkResponses([{ status: 403 }, { status: 200, body: readerMenu }]);
+            const { page } = mockShortLinkBrowser(destination);
+            page.goto.mockResolvedValue({ status: () => 403 } as never);
+            (request as jest.Mock).mockImplementation((_url, _options, onResponse) => Object.assign(new EventEmitter(), {
+                end: () => onResponse(Object.assign(Readable.from([Buffer.from("{}")]), {
+                    statusCode: 401,
+                    headers: { "content-type": "application/json" },
+                })),
+            }));
+            const result = await readPublicMenuLink(destination, undefined, true);
+            expect(result.text).toContain("Shake Morango Supremo");
+            expect(result.click).toBeUndefined();
+            expect((get as jest.Mock).mock.calls.map(([url]) => String(url))).toEqual([destination, "https://r.jina.ai/" + destination]);
+        } finally {
+            if (originalKey === undefined) delete process.env.JINA_API_KEY;
+            else process.env.JINA_API_KEY = originalKey;
+        }
     });
     it("follows normal HTTP redirects without starting a browser", async () => {
         mockLinkResponses([{ status: 302, location: destination }, { status: 200, body: menu }]);
