@@ -214,7 +214,7 @@ function FreeFeatures() {
     useEffect(() => {
         if (examples[selected].images.every(src => loaded.has(src))) setShown(selected);
     }, [loaded, selected]);
-    return <section id="recursos" className={container + " pt-12 pb-10 sm:pt-16 sm:pb-12 lg:pt-24"}>
+    return <section id="recursos" className={container + " py-12 sm:py-16 lg:pt-24 lg:pb-16"}>
         <div className="grid items-center gap-6 [overflow-anchor:none] md:grid-cols-2 md:gap-12">
             <div data-enter="">
                 <h2 className={title}>Do primeiro pedido ao fechamento do caixa. <span className="text-brand">Comece grátis.</span></h2>
@@ -241,7 +241,7 @@ function FreeFeatures() {
                 ))}
             </div>
         </div>
-        <section data-enter="" id="comparacao" className="mt-5 sm:mt-6">
+        <section data-enter="" id="comparacao" className="mx-auto mt-8 max-w-5xl sm:mt-10 lg:mt-12">
             <LandingSearchableResourceComparison />
         </section>
     </section>;
@@ -254,14 +254,8 @@ export default function LandingRevamp({ exampleMenu }: { exampleMenu: string }) 
         if (!main.current || !("IntersectionObserver" in window)) return;
         // Keep the support shortcut clear of interactive demos and disclosure controls.
         const narrow = window.matchMedia("(max-width: 1160px)");
-        // The full-width comparison needs a larger side gutter for the 48px shortcut.
-        const comparisonNarrow = window.matchMedia("(max-width: 1424px)");
-        const comparison = main.current.querySelector("#comparacao");
         const visible = new Set<Element>();
-        const update = () => setShowSupport(
-            !(narrow.matches && visible.size) &&
-            !(comparisonNarrow.matches && comparison && visible.has(comparison))
-        );
+        const update = () => setShowSupport(!narrow.matches || !visible.size);
         const observer = new IntersectionObserver(entries => {
             for (const entry of entries) {
                 if (entry.isIntersecting) visible.add(entry.target);
@@ -270,13 +264,8 @@ export default function LandingRevamp({ exampleMenu }: { exampleMenu: string }) 
             update();
         });
         narrow.addEventListener("change", update);
-        comparisonNarrow.addEventListener("change", update);
         main.current.querySelectorAll("#ia, #demo, #recursos, #comparacao, #planos, #duvidas").forEach(node => observer.observe(node));
-        return () => {
-            observer.disconnect();
-            narrow.removeEventListener("change", update);
-            comparisonNarrow.removeEventListener("change", update);
-        };
+        return () => { observer.disconnect(); narrow.removeEventListener("change", update); };
     }, []);
 
     useEffect(() => {
