@@ -67,21 +67,21 @@ export default function RestaurantInfoSheet({ open, onClose, restaurant, now, is
     const today = new Date(getOrderScheduleDate(now) + "T12:00:00Z").getUTCDay();
 
     return <ModalMobile open={open} onClose={onClose} height={0.93} handle xPadding={false}
-        className="flex flex-col md:!h-auto md:!max-w-lg md:!max-h-[86dvh]"
-        contentClassName="!h-auto flex-1 min-h-0 !pb-0">
-        <div className="space-y-6 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 md:px-6 md:pb-6 md:pt-10">
-            <header className="flex items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f5f5f5)] p-4">
-                {restaurant.logo_url && <Image src={restaurant.logo_url} alt="" width={48} height={48}
-                    className="size-12 shrink-0 rounded-full border border-[var(--im-menu-border,#e5e7eb)] object-cover" />}
-                <div className="min-w-0 flex-1">
-                    <h2 className="break-words text-lg font-semibold leading-tight 2xl:text-xl">{restaurant.name}</h2>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <Badge variant={isOpen ? "success" : "danger"}>{isOpen ? "Aberto agora" : "Fechado agora"}</Badge>
-                        {!isOpen && nextOpening && <span className="text-xs text-[var(--im-menu-muted,#6b7280)]">{nextOpening}</span>}
-                    </div>
+        className="flex flex-col max-md:!bg-[var(--im-menu-soft,#f5f5f5)] md:!h-auto md:!max-w-lg md:!max-h-[86dvh]"
+        contentClassName="!h-auto flex-1 min-h-0 bg-[var(--im-menu-surface,#fff)] !pb-0">
+        <header className="flex items-center gap-3 border-b border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f5f5f5)] px-4 pb-4 pt-2 md:px-6 md:py-5 md:pr-14">
+            {restaurant.logo_url && <Image src={restaurant.logo_url} alt="" width={48} height={48}
+                className="size-12 shrink-0 rounded-full border border-[var(--im-menu-border,#e5e7eb)] object-cover" />}
+            <div className="min-w-0 flex-1">
+                <h2 className="break-words text-lg font-semibold leading-tight 2xl:text-xl">{restaurant.name}</h2>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Badge variant={isOpen ? "success" : "danger"}>{isOpen ? "Aberto agora" : "Fechado agora"}</Badge>
+                    {!isOpen && nextOpening && <span className="text-xs text-[var(--im-menu-muted,#6b7280)]">{nextOpening}</span>}
                 </div>
-            </header>
+            </div>
+        </header>
 
+        <div className="space-y-6 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 md:px-6 md:pb-6">
             {!tableOrder && whatsapp && <RestaurantWhatsappBadge whatsapp={whatsapp} fullWidth />}
 
             {showOrders && <RestaurantOrderHistory restaurantId={restaurant.id} onOpenHistory={onOpenHistory} />}
@@ -92,10 +92,10 @@ export default function RestaurantInfoSheet({ open, onClose, restaurant, now, is
                     {[1, 2, 3, 4, 5, 6, 0].map(day => {
                         const slots: { open: string; close: string }[] = Array.isArray(restaurant.availability_json?.[day]) ? restaurant.availability_json[day] : [];
                         return <div key={day} aria-current={day === today ? "date" : undefined}
-                            className={`flex items-start justify-between gap-2 px-3 py-2 text-[13px] leading-5 ${day === today ? "bg-[var(--im-menu-soft,#f1f3f5)] font-semibold" : ""}`}>
+                            className={`flex items-center justify-between gap-2 px-3 py-2 text-[13px] leading-5 ${day === today ? "bg-[var(--im-menu-soft,#f1f3f5)] font-semibold" : ""}`}>
                             <span className="shrink-0 text-[var(--im-menu-text-soft,#374151)]">{days[day]}{day === today && <span className="ml-1.5 text-[11px] font-medium text-[var(--im-menu-muted,#6b7280)]">Hoje</span>}</span>
-                            <span className="min-w-0 text-right tabular-nums text-[var(--im-menu-muted,#4b5563)]">
-                                {slots.length ? slots.map((slot, index) => <span key={index} className="inline-block whitespace-nowrap">{index > 0 && <span aria-hidden="true"> · </span>}{slot.open} - {slot.close}</span>) : "Fechado"}
+                            <span className="flex min-w-0 flex-col items-end gap-0.5 text-right tabular-nums text-[var(--im-menu-muted,#4b5563)]">
+                                {slots.length ? slots.map((slot, index) => <span key={index} className="whitespace-nowrap">{slot.open} – {slot.close}</span>) : "Fechado"}
                             </span>
                         </div>;
                     })}
