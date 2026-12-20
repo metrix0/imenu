@@ -254,11 +254,28 @@ function normalizeSearch(value: string) {
         .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
-const catalogSections = RESOURCE_SECTIONS.map(section => ({
+const FREE_FEATURES_TITLE = "Grátis para sempre";
+const FREE_FEATURES = new Set(["Cardápio Digital Ilimitado", "Pedidos ilimitados", "Zero Taxas", "Scanear cardápio com IA"]);
+
+const resourceGroups = RESOURCE_SECTIONS.map(section => ({
     title: section.title,
     categoryTitle: section.categoryTitle ?? section.title,
     rows: comparisonRows(section, Boolean(section.imenu || section.competitor)),
 }));
+
+const catalogSections = [
+    {
+        title: FREE_FEATURES_TITLE,
+        categoryTitle: FREE_FEATURES_TITLE,
+        rows: resourceGroups.flatMap(section => section.rows).filter(row => FREE_FEATURES.has(row.title)),
+        comparison: true,
+    },
+    ...resourceGroups.map(section => ({
+        ...section,
+        comparison: false,
+        rows: section.rows.filter(row => !FREE_FEATURES.has(row.title)),
+    })),
+];
 
 function matchingSections(query: string) {
     const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
@@ -283,17 +300,21 @@ function ResourceAccess({ row }: { row: ComparisonRow }) {
     return <ResourceAvailabilityLabel kind="free" />;
 }
 
-const catalogColumns = "grid grid-cols-[minmax(0,1fr)_7rem] gap-x-2 sm:grid-cols-[minmax(0,1.1fr)_minmax(7.5rem,0.7fr)_minmax(0,2.2fr)] sm:gap-x-0";
+const catalogColumns = "grid grid-cols-[minmax(0,1fr)_7rem] gap-x-2 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,22%)] sm:gap-x-0";
+const comparisonColumns = "grid grid-cols-2 gap-x-2 sm:grid-cols-[minmax(0,1fr)_minmax(7.5rem,18%)_minmax(8.5rem,22%)] sm:gap-x-0";
 
-function ResourceCategory({ title, rows, open, onOpenChange }: {
+function ResourceCategory({ title, rows, comparison, open, onOpenChange }: {
     title: string;
     rows: ComparisonRow[];
+    comparison: boolean;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
     const disclosure = useCollapsible({ open, onOpenChange });
+    const columns = comparison ? comparisonColumns : catalogColumns;
+    const availabilityCell = "flex min-w-0 items-center justify-center text-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-3";
     return (
-        <section data-resource-category="resources">
+        <section data-resource-category={comparison ? "comparison" : "resources"}>
             <h4>
                 <button {...disclosure.triggerProps}
                     className="flex min-h-12 w-full min-w-0 cursor-pointer items-center justify-between gap-3 bg-[var(--panel-background)] px-4 py-3 text-left transition-colors hover:bg-[var(--panel-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
@@ -306,23 +327,30 @@ function ResourceCategory({ title, rows, open, onOpenChange }: {
             </h4>
             <CollapsibleContent id={disclosure.contentId} expanded={open} className="!duration-300 motion-reduce:!transition-none">
                 <div className="border-t border-[var(--panel-border)]">
-                    <div className={catalogColumns + " items-center border-b border-[var(--panel-border)] bg-[var(--panel-soft)] px-4 py-2.5 text-xs font-medium text-[color:var(--panel-muted)] sm:items-stretch sm:p-0"}>
-                        <span className="sm:px-4 sm:py-3">Recursos</span>
+                    <div className={columns + " items-center border-b border-[var(--panel-border)] bg-[var(--panel-soft)] px-4 py-2.5 text-xs font-medium text-[color:var(--panel-muted)] sm:items-stretch sm:p-0"}>
+                        <span className={`sm:px-4 sm:py-3 ${comparison ? "hidden sm:block" : ""}`}>Recursos</span>
                         <span className="flex min-w-0 items-center justify-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-3">
                             <ResourceImenuLogo />
                         </span>
-                        <span className="hidden border-l border-[var(--panel-border)] px-4 py-3 sm:block">Descrição</span>
+                        {comparison && <span className={availabilityCell}>Concorrentes</span>}
                     </div>
                     <ul>
                         {rows.map(row => (
-                            <li key={row.key} data-resource-item="" className={catalogColumns + " gap-y-1.5 px-4 py-3 even:bg-[var(--panel-background)] sm:gap-y-0 sm:p-0"}>
-                                <strong className="min-w-0 break-words text-sm font-semibold leading-5 sm:px-4 sm:py-3">{row.title}</strong>
-                                <div data-resource-access="" className="flex min-w-0 items-center justify-center text-center sm:border-l sm:border-[var(--panel-border)] sm:px-2 sm:py-3">
+                            <li key={row.key} data-resource-item="" className={columns + " gap-y-1.5 px-4 py-3 even:bg-[var(--panel-background)] sm:gap-y-0 sm:p-0"}>
+                                <div className="contents sm:block sm:min-w-0 sm:px-4 sm:py-3">
+                                    <strong className={`min-w-0 break-words text-sm font-semibold leading-5 sm:block ${comparison ? "max-sm:col-span-2 max-sm:row-start-1" : "max-sm:col-start-1 max-sm:row-start-1"}`}>{row.title}</strong>
+                                    <p className="min-w-0 text-sm leading-5 text-[color:var(--panel-muted)] max-sm:col-span-2 max-sm:row-start-2 sm:mt-1">
+                                        {row.description}
+                                    </p>
+                                </div>
+                                <div data-resource-access="" className={availabilityCell + (comparison ? " max-sm:col-start-1 max-sm:row-start-3" : " max-sm:col-start-2 max-sm:row-start-1")}>
                                     <ResourceAccess row={row} />
                                 </div>
-                                <p className="col-span-2 min-w-0 text-sm leading-5 text-[color:var(--panel-muted)] sm:col-span-1 sm:border-l sm:border-[var(--panel-border)] sm:px-4 sm:py-3">
-                                    {row.description}
-                                </p>
+                                {comparison && (
+                                    <div data-resource-competitor="" className={availabilityCell + " max-sm:col-start-2 max-sm:row-start-3"}>
+                                        <ResourceCompetitorValue value={row.competitor} />
+                                    </div>
+                                )}
                             </li>
                         ))}
                     </ul>
@@ -335,14 +363,14 @@ function ResourceCategory({ title, rows, open, onOpenChange }: {
 export function LandingSearchableResourceComparison() {
     const searchInput = useRef<HTMLInputElement>(null);
     const [query, setQuery] = useState("");
-    const [expanded, setExpanded] = useState<string[]>([]);
+    const [expanded, setExpanded] = useState<string[]>([FREE_FEATURES_TITLE]);
     const sections = matchingSections(query);
     const searching = Boolean(normalizeSearch(query));
     const matchingCount = sections.reduce((count, section) => count + section.rows.length, 0);
 
     function search(value: string) {
         setQuery(value);
-        setExpanded(normalizeSearch(value) ? matchingSections(value).map(section => section.title) : []);
+        setExpanded(normalizeSearch(value) ? matchingSections(value).map(section => section.title) : [FREE_FEATURES_TITLE]);
     }
 
     function toggleCategory(title: string, open: boolean) {
@@ -369,7 +397,7 @@ export function LandingSearchableResourceComparison() {
             ) : (
                 <div className="min-w-0 overflow-hidden rounded-[10px] border border-[var(--panel-border)] divide-y divide-[var(--panel-border)] [overflow-anchor:none]">
                     {sections.map(section => (
-                        <ResourceCategory key={section.title} title={section.categoryTitle} rows={section.rows}
+                        <ResourceCategory key={section.title} title={section.categoryTitle} rows={section.rows} comparison={section.comparison}
                             open={expanded.includes(section.title)} onOpenChange={open => toggleCategory(section.title, open)} />
                     ))}
                 </div>

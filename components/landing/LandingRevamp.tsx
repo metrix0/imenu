@@ -217,7 +217,7 @@ function FreeFeatures() {
     return <section id="recursos" className={container + " py-12 sm:py-16 lg:pt-24 lg:pb-16"}>
         <div className="grid items-center gap-6 [overflow-anchor:none] md:grid-cols-2 md:gap-12">
             <div data-enter="">
-                <h2 className={title}>Do primeiro pedido ao fechamento do caixa. <span className="text-brand">Comece grátis.</span></h2>
+                <h2 className={title}><span className="whitespace-nowrap">Venda sem taxas,</span>{" "}<span className="whitespace-nowrap">sem limites.</span>{" "}<span className="block text-brand">Grátis para sempre.</span></h2>
                 <div className={styles.accordion + " mt-6 divide-y divide-[var(--panel-border)]"}>
                     {examples.map(({ title, icon, text }, i) => <CollapsibleSection key={title} title={title}
                         titleClassName="text-base font-semibold sm:text-lg" compactHeader chevronSize="md" className="py-3"
