@@ -46,6 +46,8 @@ test("includes Instagram in the same ordered page only when enabled", async () =
     await listWhatsAppInbox("restaurant", "Ana", true, 0, 30);
     expect(query).toHaveBeenLastCalledWith(expect.not.stringContaining("instagram_messages"), ["restaurant", true, "Ana", "", 0, 31]);
     await listWhatsAppInbox("restaurant", "Ana", true, 0, 30, true);
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("c.last_owner_message_at < c.handoff_requested_at"), ["restaurant", true, "Ana", "", 0, 31]);
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining("false AS awaiting_handoff"), ["restaurant", true, "Ana", "", 0, 31]);
     expect(query).toHaveBeenLastCalledWith(expect.stringContaining("UNION ALL"), ["restaurant", true, "Ana", "", 0, 31]);
     expect(query).toHaveBeenLastCalledWith(expect.stringContaining("ORDER BY last_at DESC, chat_id"), ["restaurant", true, "Ana", "", 0, 31]);
 });

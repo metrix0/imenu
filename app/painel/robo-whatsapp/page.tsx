@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { CollapsibleChevron, CollapsibleContent } from "@/components/ui/CollapsibleSection";
 
 import { PageSaveHeader } from "@/components/ui/SaveStatus";
@@ -8,7 +9,7 @@ import {
     useRef,
     useState,
 } from "react";
-import { PanelIcon, WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon } from "@/components/ui/PanelIcon";
 
 import OrderNotificationSettings from "@/components/restaurant-owner/pedidos/OrderNotificationSettings";
 import Button from "@/components/ui/Button";
@@ -18,8 +19,7 @@ import { ConnectedStorePhonePrompt } from "@/components/restaurant-owner/loja/St
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
-import DataTable from "@/components/ui/DataTable";
-import Pagination from "@/components/ui/Pagination";
+import SettingsShortcut from "@/components/ui/SettingsShortcut";
 import { PageLoader } from "@/components/ui/Loader";
 import Toast from "@/components/ui/Toast";
 import SaveStatus from "@/components/ui/SaveStatus";
@@ -32,18 +32,8 @@ import type {
     WhatsAppTemplateKey,
 } from "@/lib/services/whatsappMessageTemplates";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
-import { Bot as LucideBot, Plus as LucidePlus, Crown as LucideCrown } from "lucide-react";
-import { WhatsAppConnectionPanel, useWhatsAppConnectionUpdates, formatPhone, type RestaurantInfo, type WhatsAppConnection } from "@/components/restaurant-owner/WhatsAppConnectionPanel";
-
-type HandoffConversation = {
-    chat_id: string;
-    customer_name: string | null;
-    handoff_phone: string | null;
-    handoff_requested_at: string;
-    last_owner_message_at: string | null;
-};
-
-const HANDOFFS_PAGE_SIZE = 10;
+import { Bot as LucideBot, Plus as LucidePlus, Crown as LucideCrown, MessageCircle as LucideMessageCircle } from "lucide-react";
+import { WhatsAppConnectionPanel, useWhatsAppConnectionUpdates, type RestaurantInfo, type WhatsAppConnection } from "@/components/restaurant-owner/WhatsAppConnectionPanel";
 
 type TemplateField = {
     key: WhatsAppTemplateKey;
@@ -134,23 +124,8 @@ const TEMPLATE_FIELDS: TemplateField[] = [
     },
 ];
 
-function getHandoffPhone(handoff: HandoffConversation): string {
-    const digits = (handoff.handoff_phone || "").replace(/\D/g, "");
-    const phone = digits.startsWith("55")
-        ? digits
-        : digits.length === 10 || digits.length === 11 ? "55" + digits : "";
-    return /^55\d{10,11}$/.test(phone) ? phone : "";
-}
-
-function isHandoffAttended(handoff: HandoffConversation): boolean {
-    return Boolean(
-        handoff.last_owner_message_at &&
-        new Date(handoff.last_owner_message_at).getTime() >=
-            new Date(handoff.handoff_requested_at).getTime()
-    );
-}
-
 export default function RoboWhatsAppPage() {
+    const router = useRouter();
     const { restaurantId, setRestaurantId } = useCreationStore();
     const plus = useRestaurantPlus(restaurantId);
     const [testOpen, setTestOpen] = useState(false);
@@ -164,8 +139,6 @@ export default function RoboWhatsAppPage() {
     const [connection, setConnection] = useState<WhatsAppConnection | null>(null);
     const [templates, setTemplates] = useState<WhatsAppMessageTemplates | null>(null);
     const [variables, setVariables] = useState<TemplateVariable[]>([]);
-    const [handoffs, setHandoffs] = useState<HandoffConversation[]>([]);
-    const [handoffPage, setHandoffPage] = useState(0);
     const [openTemplate, setOpenTemplate] = useState<WhatsAppTemplateKey | null>(null);
     const [openVariables, setOpenVariables] = useState<WhatsAppTemplateKey | null>(null);
     const [showToast, setShowToast] = useState(false);
@@ -291,7 +264,6 @@ export default function RoboWhatsAppPage() {
                 setPhoneNotificationsDisabled(settingsData.phoneNotificationsDisabled === true);
                 setTemplates(settingsData.templates);
                 setVariables(settingsData.variables || []);
-                setHandoffs(settingsData.conversations || []);
                 resetSave();
             } else {
                 showMessage(
@@ -313,43 +285,6 @@ export default function RoboWhatsAppPage() {
 
     useWhatsAppConnectionUpdates(restaurantId, setConnection);
 
-    useEffect(() => {
-        setHandoffPage(0);
-    }, [restaurantId]);
-
-    useEffect(() => {
-        setHandoffPage((current) => Math.min(current, Math.max(0, Math.ceil(handoffs.length / HANDOFFS_PAGE_SIZE) - 1)));
-    }, [handoffs.length]);
-
-    useEffect(() => {
-        if (!restaurantId) return;
-
-        const refreshHandoffs = async () => {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session) return;
-            const response = await fetch(
-                `/api/whatsapp/settings?restaurantId=${encodeURIComponent(restaurantId)}&handoffsOnly=1`,
-                {
-                    headers: { Authorization: `Bearer ${session.access_token}` },
-                    cache: "no-store",
-                }
-            );
-            if (!response.ok) return;
-            const data = await response.json();
-            setHandoffs(data.conversations || []);
-        };
-
-        const interval = window.setInterval(() => {
-            void refreshHandoffs().catch(() => undefined);
-        }, 30_000);
-        const onFocus = () => void refreshHandoffs().catch(() => undefined);
-        window.addEventListener("focus", onFocus);
-        return () => {
-            window.clearInterval(interval);
-            window.removeEventListener("focus", onFocus);
-        };
-    }, [restaurantId]);
-
     const updateTemplate = (key: WhatsAppTemplateKey, value: string) => {
         if (!templates || templates[key] === value) return;
         if (key === "status_notification") setNotificationTemplateChanged(true);
@@ -358,12 +293,6 @@ export default function RoboWhatsAppPage() {
         setTemplates(next);
         scheduleSave(next);
     };
-
-    const pendingHandoffs = handoffs.filter((handoff) =>
-        !handoff.last_owner_message_at ||
-        new Date(handoff.last_owner_message_at).getTime() <
-            new Date(handoff.handoff_requested_at).getTime()
-    ).length;
 
     const renderTemplate = (field: TemplateField) => {
         if (!templates) return null;
@@ -451,97 +380,14 @@ export default function RoboWhatsAppPage() {
                     <WhatsAppConnectionPanel restaurantId={restaurantId} restaurant={restaurant} connection={connection}
                         setRestaurant={setRestaurant} setConnection={setConnection} showMessage={showMessage} />
 
-                    <div id="atendimentos-humanos" aria-label="Conversas encaminhadas para atendimento humano" className="mt-6">
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                            {pendingHandoffs > 0 && (
-                                <Badge variant="warning">
-                                    {pendingHandoffs} aguardando
-                                </Badge>
-                            )}
-                        </div>
-                        <DataTable
-                            rows={handoffs.slice(handoffPage * HANDOFFS_PAGE_SIZE, (handoffPage + 1) * HANDOFFS_PAGE_SIZE)}
-                            emptyMessage="As conversas encaminhadas para atendimento humano ficam aqui. Você também receberá uma notificação!"
-                            rowKey={(handoff) => handoff.chat_id}
-                            columns={[
-                                {
-                                    key: "customer",
-                                    label: "Cliente",
-                                    render: (handoff) => {
-                                        const phone = getHandoffPhone(handoff);
-                                        return (
-                                            <div className="min-w-0">
-                                                <p className="break-words font-semibold panel-weight-medium text-gray-900 panel-text-primary">{handoff.customer_name || "Cliente"}</p>
-                                                <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                                    {phone ? formatPhone(phone) : "Telefone indisponível"}
-                                                </p>
-                                                <div className="mt-2 space-y-2 @min-[720px]:hidden">
-                                                    <p className="text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                                                        {new Date(handoff.handoff_requested_at).toLocaleString("pt-BR", {
-                                                            timeZone: "America/Sao_Paulo",
-                                                            dateStyle: "short",
-                                                            timeStyle: "short",
-                                                        })}
-                                                    </p>
-                                                    <Badge variant={isHandoffAttended(handoff) ? "success" : "warning"}>
-                                                        {isHandoffAttended(handoff) ? "Atendido" : "Aguardando atendimento"}
-                                                    </Badge>
-                                                </div>
-                                            </div>
-                                        );
-                                    },
-                                },
-                                {
-                                    key: "requested",
-                                    label: "Encaminhado",
-                                    className: "hidden whitespace-nowrap @min-[720px]:w-40 @min-[720px]:table-cell",
-                                    render: (handoff) => new Date(handoff.handoff_requested_at).toLocaleString("pt-BR", {
-                                        timeZone: "America/Sao_Paulo",
-                                        dateStyle: "short",
-                                        timeStyle: "short",
-                                    }),
-                                },
-                                {
-                                    key: "status",
-                                    label: "Situação",
-                                    className: "hidden whitespace-nowrap @min-[720px]:w-48 @min-[720px]:table-cell",
-                                    render: (handoff) => (
-                                        <Badge variant={isHandoffAttended(handoff) ? "success" : "warning"}>
-                                            {isHandoffAttended(handoff) ? "Atendido" : "Aguardando atendimento"}
-                                        </Badge>
-                                    ),
-                                },
-                                {
-                                    key: "action",
-                                    label: "Ação",
-                                    className: "w-20 whitespace-nowrap text-right @min-[720px]:w-48",
-                                    render: (handoff) => {
-                                        const phone = getHandoffPhone(handoff);
-                                        return (
-                                            <Button
-                                                variant="secondary"
-                                                disabled={!phone}
-                                                aria-label="Abrir WhatsApp"
-                                                title="Abrir WhatsApp"
-                                                onClick={() => {
-                                                    if (phone) window.open(`https://wa.me/${phone}`, "_blank", "noopener,noreferrer");
-                                                }}
-                                             leftIcon={<WhatsAppButtonIcon />}>
-
-                                                <span className="hidden @min-[720px]:inline">Abrir WhatsApp</span>
-                                            </Button>
-                                        );
-                                    },
-                                },
-                            ]}
+                    <div className="mt-6">
+                        <SettingsShortcut
+                            icon={LucideMessageCircle}
+                            title="Atendimento humano"
+                            description="Quando um cliente pedir atendimento humano, você receberá uma notificação e poderá acompanhá-lo na aba Conversas."
+                            action="Ver conversas"
+                            onClick={() => router.push("/painel/conversas")}
                         />
-                        {handoffs.length > HANDOFFS_PAGE_SIZE && (
-                            <Pagination
-                                page={handoffPage}
-                                pageCount={Math.ceil(handoffs.length / HANDOFFS_PAGE_SIZE)}
-                                onChange={setHandoffPage}
-                            />
-                        )}
                     </div>
                 </section>
 

@@ -33,12 +33,13 @@ const presets = {
     },
 } as const;
 
-export default function PlusFeaturePaywall({ feature, children, onUpgrade, locked = true, showOffer = true, className = "", contentClassName = "" }: {
+export default function PlusFeaturePaywall({ feature, children, onUpgrade, locked = true, showOffer = true, secondaryAction, className = "", contentClassName = "" }: {
     feature: keyof typeof presets;
     children: ReactNode;
     onUpgrade: () => void;
     locked?: boolean;
     showOffer?: boolean;
+    secondaryAction?: ReactNode;
     className?: string;
     contentClassName?: string;
 }) {
@@ -60,7 +61,10 @@ export default function PlusFeaturePaywall({ feature, children, onUpgrade, locke
                             <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">{description}</p>
                             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex items-baseline gap-1.5"><strong className="text-3xl font-bold tracking-tight text-gray-900">{IA_PLUS_PRICE_LABEL}</strong><span className="text-xs text-gray-600">/mês</span></div>
-                                <Button type="button" className="w-full sm:w-auto" onClick={onUpgrade} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Quero iMenu Plus</Button>
+                                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                                    <Button type="button" className="w-full sm:w-auto" onClick={onUpgrade} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Quero iMenu Plus</Button>
+                                    {secondaryAction}
+                                </div>
                             </div>
                         </div>
                         <div className="p-5 sm:p-6">

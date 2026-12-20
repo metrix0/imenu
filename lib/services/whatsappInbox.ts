@@ -42,6 +42,7 @@ export type WhatsAppInboxContact = {
     human: boolean;
     blacklisted: boolean;
     unread: boolean;
+    awaiting_handoff: boolean;
     last_at: string;
     last_message: string | null;
     has_media: boolean;
@@ -81,6 +82,8 @@ const contactsSql = `
         ((c.mode = 'human' AND (c.human_until IS NULL OR c.human_until > NOW())) OR ${blacklistSql}) AS human,
         ${blacklistSql} AS blacklisted,
         ${unreadSql} AS unread,
+        COALESCE(c.handoff_requested_at >= NOW() - INTERVAL '7 days'
+            AND (c.last_owner_message_at IS NULL OR c.last_owner_message_at < c.handoff_requested_at), false) AS awaiting_handoff,
         COALESCE(last.created_at, c.last_inbound_at, c.last_owner_message_at, c.created_at) AS last_at,
         last.body AS last_message, COALESCE(last.has_media, false) AS has_media
     FROM whatsapp_conversations c

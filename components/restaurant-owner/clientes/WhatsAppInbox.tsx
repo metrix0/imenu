@@ -72,7 +72,7 @@ function createInboxPreview(): { list: ListResult; thread: ThreadResult } {
     ];
     const conversations: WhatsAppInboxContact[] = examples.map((item, index) => ({
         chat_id: `preview-${index}`, name: item.name, phone: null, human: item.human, blacklisted: false,
-        unread: item.unread, last_at: at(index * 19 + 2), last_message: item.text, has_media: false,
+        unread: item.unread, awaiting_handoff: false, last_at: at(index * 19 + 2), last_message: item.text, has_media: false,
     }));
     const messages: WhatsAppInboxMessage[] = [
         { id: "1", actor: "customer", body: "Oi! Gostaria de fazer um pedido para retirar.", has_media: false, media_name: null, send_status: "sent", created_at: at(12) },
@@ -996,7 +996,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                     ? "bg-[#fff1ea] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-[#d93d00]"
                                     : "hover:bg-[#f7f8fa]"}`}>
                                 <button type="button" aria-current={selected === contact.chat_id ? "true" : undefined}
-                                    aria-label={`${contactName(contact)}${contact.unread ? ", conversa não lida" : ""}`}
+                                    aria-label={`${contactName(contact)}${contact.unread ? ", conversa não lida" : ""}${contact.awaiting_handoff ? ", aguardando atendimento" : ""}`}
                                     className="flex min-h-[76px] min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-3 pr-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
                                     onClick={() => setSelected(contact.chat_id)}>
                                     <span className="relative shrink-0">
@@ -1016,6 +1016,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                                             <span className="min-w-0 flex-1 truncate text-xs leading-4 panel-text-secondary">{previewText(contact)}</span>
                                             <span className={`ml-auto size-2 shrink-0 rounded-full bg-brand ${contact.unread ? "" : "invisible"}`} aria-hidden="true" />
                                         </span>
+                                        {contact.awaiting_handoff && <Badge variant="warning">Aguardando atendimento</Badge>}
                                     </span>
                                 </button>
                                 {!instagramContact(contact) && <div className="absolute bottom-0 right-1">
