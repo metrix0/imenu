@@ -377,6 +377,7 @@ html:has(.panel-mobile-content[data-panel-path="/painel"]) { scrollbar-gutter: s
 .panel-date-picker:where(.panel-essencial) button:disabled { opacity:.35; cursor:not-allowed; }
 .panel-date-picker:where(.panel-essencial) .calendar-grid button { height:36px; border-radius:6px; font-size:13px; cursor:pointer; }
 .panel-date-picker:where(.panel-essencial) .calendar-grid button[data-outside="true"] { color:#a1a6ad; }
+.panel-date-picker:where(.panel-essencial) .calendar-grid button[data-before-min="true"] { color:#a1a6ad; opacity:1; }
 .panel-date-picker:where(.panel-essencial) .calendar-grid button[data-range="true"] { background:#fff1ea; color:#a9360a; border-radius:0; }
 .panel-date-picker:where(.panel-essencial) .calendar-grid button:hover:not(:disabled) { background:#fff1ea; }
 .panel-date-picker:where(.panel-essencial) .calendar-grid button[aria-pressed="true"] { background:#d93d00; color:white; }

@@ -70,7 +70,7 @@ export default function VacationSettings({ restaurantId, period, onChange }: {
         <ConfirmModal open={modalOpen} onClose={() => { if (!saving) setModalOpen(false); }}
             title={current ? "Gerenciar férias" : "Tirar férias"} icon={Palmtree} variant="primary"
             description="Escolha o primeiro e o último dia de férias. A loja volta a seguir os horários cadastrados automaticamente. Os pedidos já recebidos serão preservados."
-            content={<DateRangePicker label="Período de férias" value={draft} onChange={setDraft} allowFuture presets={[]} emptyLabel="Selecione o período"
+            content={<DateRangePicker label="Período de férias" value={draft} onChange={setDraft} allowFuture minDate={today} presets={[]} emptyLabel="Selecione o período"
                 formatLabel={range => `${formatVacationDate(range.startDate)} — ${formatVacationDate(range.endDate)}`} />}
             confirmLabel={current ? "Salvar período" : "Programar férias"}
             confirmDisabled={!selectedPeriod || selectedPeriod.endDate < today}
