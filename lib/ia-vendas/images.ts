@@ -183,6 +183,7 @@ export async function previewImage(
   run: string,
   input: Data,
   sourceRun = run,
+  notifyLimit = true,
 ): Promise<Action> {
   const t = await target(restaurant, input);
   if (!(await imageAllowed(restaurant, sourceRun, input, t.row.name)))
@@ -303,7 +304,7 @@ export async function previewImage(
     [restaurant, action.id, JSON.stringify(image)],
   );
   const afterUrl = (await signedAttachment(restaurant, saved.id)).url;
-  await saveImageLimitNotice(restaurant, conversation);
+  if (notifyLimit) await saveImageLimitNotice(restaurant, conversation);
   return {
     ...action,
     image: {

@@ -585,8 +585,10 @@ export async function runChat(args: {
   const cards: Data[] = args.resume?.cards || [];
   const batched = args.deep && !args.immediate;
   let imageLimitNotice: Promise<boolean> | undefined;
-  const saveImageLimitNoticeOnce = () =>
+  const saveImageLimitNoticeOnce = async () => {
     imageLimitNotice ??= saveImageLimitNotice(restaurant, conversation);
+    if (!(await imageLimitNotice)) imageLimitNotice = undefined;
+  };
   try {
     if (args.reservedRun && !(await query(
       "SELECT 1 FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND conversation_id=$2 AND id=$3 AND kind='analysis' AND status='running' AND created_at>now()-interval '6 minutes'",
@@ -1161,8 +1163,28 @@ export async function runChat(args: {
       // Parallel calls can arrive in either order. Validate the joint estimate
       // only after all proposals from this response have been persisted.
       if (deep) calls.sort((a, b) => Number(a.name === "estimate_revenue") - Number(b.name === "estimate_revenue"));
-      for (const call of calls) {
+      const imageTargetKey = (request: Data) => request?.target === "item"
+        ? `item:${String(request.item_id).toLowerCase()}` : String(request?.target);
+      const generateImage = async (p: Data) => {
+        const started = Date.now();
+        try {
+          const imageRequest = { ...p };
+          delete imageRequest.style;
+          if (imageRequest.attachment_id && !isUuid(imageRequest.attachment_id))
+            delete imageRequest.attachment_id;
+          const style = requestedImageStyle(imageRequestText);
+          const action = await previewImage(restaurant, conversation, run,
+            { ...imageRequest, ...(Object.keys(style).length ? { style } : {}) }, run, false);
+          return { status: "completed" as const, action, durationMs: Date.now() - started };
+        } catch (error) {
+          return { status: "failed" as const, error, durationMs: Date.now() - started };
+        }
+      };
+      const imageResults = new Map<string, Awaited<ReturnType<typeof generateImage>>>();
+      let checkImageLimit = false;
+      for (const [callIndex, call] of calls.entries()) {
         const toolStarted = Date.now();
+        let toolDuration: number | undefined;
         let attemptedRecovery = false;
         let result: any;
         let toolError: unknown = null;
@@ -1328,16 +1350,30 @@ export async function runChat(args: {
               }
               case "image_example": {
                 if (deep) throw new SalesError("A geração de imagens não está disponível durante a análise.");
-                const imageRequest = { ...p };
-                delete imageRequest.style;
-                if (imageRequest.attachment_id && !isUuid(imageRequest.attachment_id))
-                  delete imageRequest.attachment_id;
-                const style = requestedImageStyle(imageRequestText);
-                const a = await previewImage(restaurant, conversation, run,
-                  { ...imageRequest, ...(Object.keys(style).length ? { style } : {}) });
+                if (!imageResults.has(call.call_id)) {
+                  // Only independent, consecutive image calls may overlap. Keep
+                  // calls for the same target and other tools in their original order.
+                  const batch = [{ call, request: p }];
+                  const targets = new Set([imageTargetKey(p)]);
+                  for (const next of calls.slice(callIndex + 1, callIndex + LIMITS.imageBatch)) {
+                    if (next.name !== "image_example") break;
+                    let request: Data;
+                    try { request = JSON.parse(next.arguments); } catch { break; }
+                    const target = imageTargetKey(request);
+                    if (targets.has(target)) break;
+                    targets.add(target);
+                    batch.push({ call: next, request });
+                  }
+                  const results = await Promise.all(batch.map(({ request }) => generateImage(request)));
+                  batch.forEach(({ call }, index) => imageResults.set(call.call_id, results[index]));
+                }
+                const generated = imageResults.get(call.call_id)!;
+                toolDuration = generated.durationMs;
+                if (generated.status === "failed") throw generated.error;
+                checkImageLimit = true;
                 example = true;
-                cards.push({ type: "action", id: a.id });
-                result = { id: a.id, status: "pending" };
+                cards.push({ type: "action", id: generated.action.id });
+                result = { id: generated.action.id, status: "pending" };
                 break;
               }
               case "estimate_revenue": {
@@ -1458,8 +1494,10 @@ export async function runChat(args: {
                 throw new SalesError("Ferramenta desconhecida.");
             }
           } catch (e) {
-            if (e instanceof IaImageLimitReached && !deep)
-              await saveImageLimitNoticeOnce();
+            if (e instanceof IaImageLimitReached && !deep) {
+              if (call.name === "image_example") checkImageLimit = true;
+              else await saveImageLimitNoticeOnce();
+            }
             else if (e instanceof IaPlusRequired || e instanceof IaImageLimitReached)
               throw e;
             toolError = e;
@@ -1509,7 +1547,7 @@ export async function runChat(args: {
             phase: "tool",
             name: call.name,
             call_id: call.call_id,
-            duration_ms: Date.now() - toolStarted,
+            duration_ms: toolDuration ?? Date.now() - toolStarted,
             status: assistantToolFailure
               ? retryTools.has(call.name) ? "retry_failed" : "retry_pending"
               : result?.error ? "failed" : "completed",
@@ -1554,6 +1592,9 @@ export async function runChat(args: {
           output,
         });
       }
+      // Reservations made by concurrent requests can still be refunded if a
+      // generation fails. Check the actual remaining allowance after they settle.
+      if (checkImageLimit) await saveImageLimitNoticeOnce();
       if (repairInstruction) input.push({ role: "developer", content: repairInstruction });
       if (assistantRetryFailed) {
         maxRounds = round + 1;

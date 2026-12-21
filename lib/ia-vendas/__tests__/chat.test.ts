@@ -534,7 +534,7 @@ test("a discarded image preview stays eligible for regeneration", async () => {
   expect(previewImage).toHaveBeenCalledTimes(1);
   expect(previewImage).toHaveBeenCalledWith("owner", "conversation", "run", {
     target: "item", item_id: "first", prompt: "Foto profissional do Caseiro",
-  });
+  }, "run", false);
 });
 
 test("image requests do not force retries after an AI style question", async () => {
@@ -592,7 +592,7 @@ test("a short OK after a mistaken angle question can generate without invented s
   expect(create.mock.calls[1][0].tool_choice).toBe("auto");
   expect(previewImage).toHaveBeenCalledWith("owner", "conversation", "run", {
     target: "item", item_id: "first", prompt: "Foto profissional do Caseiro, com iluminação uniforme e foco no produto.",
-  });
+  }, "run", false);
 });
 
 test("model-invented style is discarded while the detailed AI prompt is preserved", async () => {
@@ -624,7 +624,7 @@ test("model-invented style is discarded while the detailed AI prompt is preserve
   expect(create.mock.calls[0][0].tool_choice).toBe("auto");
   expect(previewImage).toHaveBeenCalledWith("owner", "conversation", "run", {
     target: "item", item_id: "fries", prompt: "Foto comercial com iluminação aprimorada, produto em destaque e composição limpa.",
-  });
+  }, "run", false);
 });
 
 test("broad image request generates directly without a batch-proposal tool", async () => {
@@ -660,7 +660,7 @@ test("broad image request generates directly without a batch-proposal tool", asy
   expect(previewImage).toHaveBeenCalledWith("owner", "conversation", "run", {
     target: "item", item_id: "first",
     prompt: photoPrompt,
-  });
+  }, "run", false);
   expect((finishRun as jest.Mock).mock.calls.at(-1)[2].reply).toContain("[[action:image-preview]]");
 });
 
@@ -673,8 +673,19 @@ test.each([false, true])("multiple images generate directly in one message (sepa
       : sql.includes("RETURNING id") ? [{ id: "user" }] : [],
   }));
   (context as jest.Mock).mockResolvedValueOnce(namedContext());
-  (previewImage as jest.Mock).mockReset().mockImplementation(async (_r, _c, _run, input) => ({ id: `preview-${input.item_id}` }));
-  const calls = ["first", "second", "third"].map((item_id) => ({
+  let inFlight = 0, peakInFlight = 0;
+  const completionOrder: string[] = [];
+  (previewImage as jest.Mock).mockReset().mockImplementation(async (_r, _c, _run, input) => {
+    inFlight++;
+    peakInFlight = Math.max(peakInFlight, inFlight);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    if (input.item_id === "first") await new Promise<void>(resolve => setImmediate(resolve));
+    inFlight--;
+    completionOrder.push(input.item_id);
+    return { id: `preview-${input.item_id}` };
+  });
+  const itemIds = separateRounds ? ["first", "second", "third"] : ["first", "second", "third", "fourth", "fifth", "sixth"];
+  const calls = itemIds.map((item_id) => ({
     type: "function_call", name: "image_example", call_id: item_id,
     arguments: JSON.stringify({ target: "item", item_id, prompt: `Foto de ${item_id}` }),
   }));
@@ -687,20 +698,64 @@ test.each([false, true])("multiple images generate directly in one message (sepa
     usage: { input_tokens: 100, output_tokens: 20 },
   });
   await runChat({ ...args, text: "Melhore as fotos destes produtos", deep: false });
-  expect(previewImage).toHaveBeenCalledTimes(3);
-  for (const item_id of ["first", "second", "third"])
+  expect(previewImage).toHaveBeenCalledTimes(itemIds.length);
+  expect(peakInFlight).toBe(separateRounds ? 1 : itemIds.length);
+  expect(completionOrder).toEqual(separateRounds ? itemIds : [...itemIds.slice(1), itemIds[0]]);
+  for (const item_id of itemIds)
     expect(previewImage).toHaveBeenCalledWith("owner", "conversation", "run", {
       target: "item", item_id, prompt: `Foto de ${item_id}`,
-    });
+    }, "run", false);
   const saved = transactionQuery.mock.calls.find(([sql]) => sql.startsWith("INSERT INTO public.ia_vendas_messages"));
   expect(JSON.parse(saved![1][4])).toEqual(
-    ["first", "second", "third"].map((id) => ({ type: "action", id: `preview-${id}` })),
+    itemIds.map((id) => ({ type: "action", id: `preview-${id}` })),
   );
   expect((finishRun as jest.Mock).mock.calls.at(-1)[2].reply).toBe("Prévias prontas.");
   const outputs = create.mock.calls.at(-1)[0].input.filter((entry: any) => entry.type === "function_call_output");
   expect(outputs.map((entry: any) => JSON.parse(entry.output))).toEqual(
-    ["first", "second", "third"].map((id) => ({ id: `preview-${id}`, status: "pending" })),
+    itemIds.map((id) => ({ id: `preview-${id}`, status: "pending" })),
   );
+});
+
+test("parallel image failures preserve successful previews and same-target calls stay ordered", async () => {
+  (query as jest.Mock).mockImplementation(async (sql: string) => ({
+    rows: sql.includes("SELECT * FROM public.ia_vendas_conversations")
+      ? [{ kind: "chat", summary: "" }]
+      : sql.includes("RETURNING id") ? [{ id: "user" }] : [],
+  }));
+  (context as jest.Mock).mockResolvedValueOnce(namedContext());
+  const completed: string[] = [];
+  (previewImage as jest.Mock).mockReset().mockImplementation(async (_r, _c, _run, input) => {
+    if (input.prompt === "Retry") expect(completed).toContain("Original");
+    await new Promise<void>(resolve => setImmediate(resolve));
+    if (input.prompt === "Unavailable") throw new Error("Image provider unavailable");
+    completed.push(input.prompt);
+    return { id: input.prompt };
+  });
+  const requests = [
+    { item_id: "first", prompt: "Original" },
+    { item_id: "second", prompt: "Unavailable" },
+    { item_id: "first", prompt: "Retry" },
+  ];
+  create.mockResolvedValueOnce({
+    status: "completed",
+    output: requests.map((request, i) => ({
+      type: "function_call", name: "image_example", call_id: String(i),
+      arguments: JSON.stringify({ target: "item", ...request }),
+    })),
+    usage: { input_tokens: 100, output_tokens: 30 },
+  }).mockResolvedValueOnce({
+    status: "completed", output: [], output_text: JSON.stringify({ reply: "Duas prévias prontas.", summary: "" }),
+    usage: { input_tokens: 100, output_tokens: 20 },
+  });
+  await runChat({ ...args, text: "Melhore as fotos destes produtos", deep: false });
+  const outputs = create.mock.calls.at(-1)[0].input.filter((entry: any) => entry.type === "function_call_output");
+  expect(outputs.map((entry: any) => JSON.parse(entry.output))).toEqual([
+    { id: "Original", status: "pending" },
+    { error: "Não foi possível concluir esta consulta ou proposta." },
+    { id: "Retry", status: "pending" },
+  ]);
+  expect(completed).toEqual(["Original", "Retry"]);
+  expect((finishRun as jest.Mock).mock.calls.at(-1)[2].reply).toBe("Duas prévias prontas.");
 });
 
 test("a failed image preview can be attempted again", async () => {
@@ -2112,7 +2167,7 @@ test("four exhausted image calls save only one Plus upgrade notice while chat st
   create.mockResolvedValueOnce({
     status: "completed",
     output: Array.from({ length: 4 }, (_, i) => ({ type: "function_call", name: "image_example", arguments: JSON.stringify({
-      target: "item", item_id: "item", prompt: "Melhorar a foto",
+      target: "item", item_id: `item-${i}`, prompt: "Melhorar a foto",
     }), call_id: `image-limit-${i}` })),
     usage: { input_tokens: 1000, output_tokens: 100 },
   }).mockResolvedValueOnce({
