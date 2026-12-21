@@ -218,7 +218,7 @@ export async function previewImage(
       model: MODELS.image,
       prompt,
       n: 1,
-      quality: "high" as const,
+      quality: "low" as const,
       // GPT Image supports custom dimensions; 816px is the smallest valid
       // square that still exceeds the final 800/640px product/logo sizes.
       size: generationSize as never,
