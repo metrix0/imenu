@@ -131,7 +131,7 @@ test("expected image allowance exhaustion does not record a generation failure",
   expect(recordImageGenerationFailure).not.toHaveBeenCalled();
 });
 
-test.each([false, true])("high-quality Sunburst requests use the compatible Images API (reference=%s)", async (reference) => {
+test.each([false, true])("low-quality Sunburst requests use the compatible Images API (reference=%s)", async (reference) => {
   const error = new Error("stop after inspecting the provider request");
   const generate = jest.fn().mockRejectedValue(error), edit = jest.fn().mockRejectedValue(error);
   (query as jest.Mock).mockResolvedValue({ rows: [{ id: "restaurant", name: "QA", logo_url: reference ? "owner/logo.png" : null }] });
@@ -141,7 +141,7 @@ test.each([false, true])("high-quality Sunburst requests use the compatible Imag
   await expect(previewImage("restaurant", "conversation", "run", imageRequest)).rejects.toBe(error);
   const call = reference ? edit : generate;
   expect(call).toHaveBeenCalledWith(expect.objectContaining({
-    model: "gpt-image-2.6-sunburst", quality: "high", size: "816x816", n: 1,
+    model: "gpt-image-2.6-sunburst", quality: "low", size: "816x816", n: 1,
   }));
   expect(call.mock.calls[0][0]).not.toHaveProperty("input_fidelity");
 });
