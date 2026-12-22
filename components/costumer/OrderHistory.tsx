@@ -141,10 +141,12 @@ export function HistoryOrderList({ orders, showLoyalty = false }: { orders: Orde
                 <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 space-y-1">
                     <p className="text-sm font-medium">Pedido #{order.display_id ?? order.id.slice(0, 4)}</p>
-                    <p className="text-xs text-[var(--im-menu-muted,#6b7280)]">{new Date(order.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
-                    {showLoyalty && (order.loyalty_points_used > 0 ? <Badge variant="info">Trocou {order.loyalty_points_used} pts</Badge>
-                        : order.loyalty_credited ? <Badge variant="brand">+1 Selo</Badge>
-                        : <p className="text-xs text-[var(--im-menu-muted,#6b7280)]">Não pontuou</p>)}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--im-menu-muted,#6b7280)]">
+                        <span>{new Date(order.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>
+                        {showLoyalty && (order.loyalty_points_used > 0 ? <Badge variant="info">Trocou {order.loyalty_points_used} pts</Badge>
+                            : order.loyalty_credited ? <Badge variant="brand">+1 Selo</Badge>
+                            : <span>Não pontuou</span>)}
+                    </div>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className="text-sm font-semibold">{formatPrice(order.total_cents)}</span>

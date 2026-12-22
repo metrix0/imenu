@@ -977,7 +977,7 @@ export default function MenuClientPage({
                 ?
                 <div key={cat.id}>
 
-                    <h2 className={`text-xl 2xl:text-2xl font-semibold mb-4 break-words ${index === 0 ? "md:pr-96 md:min-h-11 md:pt-2" : ""}`}>
+                    <h2 className={`text-xl 2xl:text-2xl font-semibold mb-4 break-words ${index === 0 ? "md:pr-104 2xl:pr-120 md:min-h-11 md:pt-2" : ""}`}>
                         <div id={`cat-${cat.id}`} />
                         {cat.name}
                     </h2>
@@ -1003,7 +1003,7 @@ export default function MenuClientPage({
                 :
                 <div key={cat.id}>
 
-                    <h2 className={`text-xl 2xl:text-2xl font-semibold mb-4 break-words ${index === 0 ? "md:pr-96 md:min-h-11 md:pt-2" : ""}`}>
+                    <h2 className={`text-xl 2xl:text-2xl font-semibold mb-4 break-words ${index === 0 ? "md:pr-104 2xl:pr-120 md:min-h-11 md:pt-2" : ""}`}>
                         <div id={`cat-${cat.id}`} />
                         {cat.name}
                     </h2>
@@ -1310,6 +1310,18 @@ export default function MenuClientPage({
                             className="!rounded-xl border border-[var(--im-menu-border,#d1d5db)]"
                         >
                             <FontAwesomeIcon icon={faGift} className="text-[var(--im-menu-muted,#6b7280)]" />
+                        </Button>
+                    )}
+                    {!readOnly && !isTableOrder && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            aria-label="Histórico de pedidos"
+                            title="Histórico de pedidos"
+                            onClick={() => openHistory("orders")}
+                            className="!rounded-xl border border-[var(--im-menu-border,#d1d5db)]"
+                        >
+                            <FontAwesomeIcon icon={icons.faHistory} className="text-[var(--im-menu-muted,#6b7280)]" />
                         </Button>
                     )}
                     <div className="relative">
