@@ -37,14 +37,13 @@ export function imagePreviewProgress(elapsedMs: number) {
   return Math.min(99, Math.floor(elapsed <= 9000 ? elapsed * 95 / 9000 : 95 + (elapsed - 9000) / 2500));
 }
 
-function ImagePreviewComparison({ title, before, after, pending = false, startedAt, failed = false, completed = false }: {
+function ImagePreviewComparison({ title, before, after, pending = false, startedAt, failed = false }: {
   title: string;
   before?: string | null;
   after?: string | null;
   pending?: boolean;
   startedAt?: string;
   failed?: boolean;
-  completed?: boolean;
 }) {
   const [progress, setProgress] = useState(0);
   useEffect(() => {
@@ -59,20 +58,22 @@ function ImagePreviewComparison({ title, before, after, pending = false, started
       {([["Antes", before], ["Depois", after]] as const).map(([label, url]) => {
         const generated = label === "Depois";
         const loading = generated && pending;
-        const percent = completed ? 100 : startedAt ? progress : 0;
+        const percent = startedAt ? progress : 0;
         return (
           <figure key={label}>
             <div className="relative aspect-square overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft">
               {url ? (
                 <Image src={url} alt={`${label}: ${title}`} fill unoptimized className="object-contain" />
               ) : loading ? (
-                <div className="absolute inset-0 animate-pulse bg-gray-200/70" />
+                <div className="absolute inset-0 overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)]">
+                  <div className="absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] ease-linear bg-gradient-to-r from-transparent via-[var(--im-menu-shimmer,rgba(255,255,255,0.6))] to-transparent motion-reduce:animate-none" />
+                </div>
               ) : (
                 <span className="flex h-full items-center justify-center text-xs panel-type-xs text-gray-500 panel-text-secondary">
                   {generated && failed ? "Imagem indisponível" : "Sem imagem"}
                 </span>
               )}
-              {generated && (pending || completed) && (
+              {loading && (
                 <span role="progressbar" aria-label={`Geração da imagem: ${title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}
                   className="absolute bottom-2 right-2 rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-gray-700">
                   {percent}%
@@ -957,8 +958,7 @@ export function ActionPreview({
   return (
     <div className={flat ? styles.flatOperations : "space-y-2"}>
       {action.image && (
-        <ImagePreviewComparison title={action.title} before={action.image.before} after={action.image.after}
-          completed={!!action.image.generation_started_at} />
+        <ImagePreviewComparison title={action.title} before={action.image.before} after={action.image.after} />
       )}
       {action.image_jobs?.map((job, i) => (
         <div key={i} className="rounded-lg panel-radius-card bg-gray-50 panel-bg-canvas p-3 text-sm panel-type-sm">
