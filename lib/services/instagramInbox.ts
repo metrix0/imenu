@@ -93,7 +93,7 @@ export async function getInstagramInboxThread({ restaurantId, chatId }: Chat, be
              FROM instagram_messages WHERE restaurant_id = $1 AND chat_id = $2 AND ($3::bigint IS NULL OR id < $3)
                AND (send_status <> 'pending' OR created_at < NOW() - INTERVAL '90 seconds')
                AND created_at > NOW() - INTERVAL '60 days'
-             ORDER BY id DESC LIMIT 41`, [restaurantId, chatId, before]),
+             ORDER BY instagram_messages.id DESC LIMIT 41`, [restaurantId, chatId, before]),
     ]);
     return { conversation: contact.rows[0] ?? null, messages: history.rows.slice(0, 40).reverse().map(message =>
         ({ ...message, send_status: message.send_status === "sent" ? "sent" as const : "unconfirmed" as const })), hasOlder: history.rows.length > 40 };

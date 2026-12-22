@@ -1,6 +1,23 @@
-"use client";
-
+import type { Metadata } from "next";
 import InstagramDataDeletionInstructions, { SUPPORT_WHATSAPP, SUPPORT_PHONE, SUPPORT_EMAIL } from "../InstagramDataDeletionInstructions";
+
+const canonical = "https://www.imenuapp.com.br/dados/privacidade";
+const title = "Política de Privacidade | iMenu";
+const description = "Saiba como o iMenu coleta, utiliza, protege e exclui dados pessoais, inclusive os dados do Instagram.";
+
+export const metadata: Metadata = {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+        title,
+        description,
+        url: canonical,
+        siteName: "iMenu",
+        type: "website",
+        images: [{ url: "/logos/LogoMark_Background_Brand_White.png", width: 500, height: 500, alt: "iMenu" }],
+    },
+};
 
 export default function PrivacidadePage() {
     return (

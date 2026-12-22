@@ -249,7 +249,13 @@ function FreeFeatures() {
 }
 
 function LandingSupport({ main }: { main: RefObject<HTMLElement | null> }) {
+    const [ready, setReady] = useState(false);
     const [showSupport, setShowSupport] = useState(true);
+    useEffect(() => {
+        // Let the hero's initial rendering settle before starting the support entrance.
+        const timer = window.setTimeout(() => setReady(true), 500);
+        return () => window.clearTimeout(timer);
+    }, []);
     useEffect(() => {
         if (!main.current || !("IntersectionObserver" in window)) return;
         // Keep the support shortcut clear of interactive demos and disclosure controls.
@@ -267,7 +273,7 @@ function LandingSupport({ main }: { main: RefObject<HTMLElement | null> }) {
         main.current.querySelectorAll("#ia, #demo, #recursos, #comparacao, #planos, #duvidas").forEach(node => observer.observe(node));
         return () => { observer.disconnect(); narrow.removeEventListener("change", update); };
     }, [main]);
-    return <SupportButton showFloating={showSupport} floatingClassName="!z-40" bottomClassName="bottom-6" />;
+    return <SupportButton showFloating={ready && showSupport} floatingClassName="!z-40" bottomClassName="bottom-6" />;
 }
 
 export default function LandingRevamp({ exampleMenu }: { exampleMenu: string }) {

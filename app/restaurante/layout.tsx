@@ -5,6 +5,7 @@ import SupportButton, {
     SupportButtonRef,
 } from "@/components/common/SupportButton";
 import { useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCircleQuestion } from "@fortawesome/free-solid-svg-icons";
 
@@ -15,6 +16,7 @@ export default function RestauranteLayout({
 }) {
     const supportBtnRef = useRef<SupportButtonRef>(null);
     const [expanded] = useState(false);
+    const pathname = usePathname();
 
     return (
         <>
@@ -22,7 +24,7 @@ export default function RestauranteLayout({
                 <div className="fixed z-40">
                     <SupportButton
                         ref={supportBtnRef}
-                        bottomClassName="bottom-24"
+                        bottomClassName={pathname === "/restaurante/login" ? "bottom-6" : "bottom-24"}
                     />
                 </div>
 

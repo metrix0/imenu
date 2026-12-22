@@ -10,9 +10,10 @@ import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
+import type { Category } from "@/lib/types/types";
 
 type Settings = { enabled: boolean; pinned: string[] };
-type Data = Settings & { categories: { id: string; name: string }[]; lift: number | null };
+type Data = Settings & { lift: number | null };
 
 async function requestSettings(id: string, settings?: Settings) {
     const checkedAt = Date.now();
@@ -27,7 +28,7 @@ async function requestSettings(id: string, settings?: Settings) {
     return response;
 }
 
-export default function MenuOrderingSection({ restaurantId }: { restaurantId: string }) {
+export default function MenuOrderingSection({ restaurantId, categories }: { restaurantId: string; categories: Category[] }) {
     const [data, setData] = useState<Data | null>(null);
     const [failed, setFailed] = useState(false);
     const [pending, setPending] = useState<boolean | null>(null);
@@ -67,8 +68,9 @@ export default function MenuOrderingSection({ restaurantId }: { restaurantId: st
             setPending(enabled);
             return;
         }
-        setData({ ...data, enabled, pinned, lift: null });
-        save.schedule({ enabled, pinned });
+        const validPins = pinned.filter(id => categories.some(category => category.id === id));
+        setData({ ...data, enabled, pinned: validPins, lift: null });
+        save.schedule({ enabled, pinned: validPins });
     }
 
     // Wait for the saved pins before applying an early switch click.
@@ -105,10 +107,10 @@ export default function MenuOrderingSection({ restaurantId }: { restaurantId: st
         {plus === true && data && <fieldset>
             <legend className="font-medium">Fixar categorias</legend>
             <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
-                {data.categories.length ? "As abas marcadas ficam na posição atual. A IA ainda ordena os produtos dentro delas." : "Cadastre as categorias no cardápio para começar."}
+                {categories.length ? "As abas marcadas ficam na posição atual. A IA ainda ordena os produtos dentro delas." : "Cadastre as categorias no cardápio para começar."}
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {data.categories.map(category => <label key={category.id} className="flex min-w-0 cursor-pointer items-center gap-3 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-3">
+                {categories.map(category => <label key={category.id} className="flex min-w-0 cursor-pointer items-center gap-3 rounded-xl panel-radius-card border panel-control-border border-gray-200 panel-border-standard p-3">
                     <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-brand"
                         checked={data.pinned.includes(category.id)}
                         onChange={event => change(data.enabled, event.target.checked

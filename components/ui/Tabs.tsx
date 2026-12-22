@@ -11,6 +11,7 @@ type TabsProps<T extends string = string> = {
     onChange: (tab: T) => void;
     className?: string;
     childClassName?: string;
+    renderLabel?: (tab: T) => React.ReactNode;
 };
 
 export default function Tabs<T extends string>({
@@ -19,6 +20,7 @@ export default function Tabs<T extends string>({
                                                    onChange,
                                                    className = "",
                                                    childClassName= "",
+                                                   renderLabel,
                                                }: TabsProps<T>) {
     const scrollRef = React.useRef<HTMLDivElement>(null);
     const [showRightHint, setShowRightHint] = React.useState(false);
@@ -54,6 +56,7 @@ export default function Tabs<T extends string>({
                     <button
                         data-tab={tab}
                         key={tab}
+                        aria-label={tab}
                         onClick={() => onChange(tab)}
                         className={`shrink-0 cursor-pointer border-b-2 px-0 py-3 text-sm panel-type-sm font-medium transition-colors ${childClassName} ${
                             active === tab
@@ -61,7 +64,7 @@ export default function Tabs<T extends string>({
                                 : "border-transparent text-[var(--im-menu-muted,#626973)] hover:text-[var(--im-menu-text,#1d1d1d)]"
                         }`}
                     >
-                        {tab}
+                        {renderLabel ? renderLabel(tab) : tab}
                     </button>
                 ))}
             </div>
