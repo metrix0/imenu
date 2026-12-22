@@ -8,7 +8,7 @@ import styles from "./AnalysisReport.module.css";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import Tooltip from "@/components/ui/Tooltip";
-import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
+import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_MENU_ORDERING } from "@/lib/addons/products";
 import { operationReviewStatus, supportsIndividualReview, type Action, type Data, type Operation } from "@/lib/ia-vendas/types";
 import { recommendMenuBrandColor } from "@/lib/menu/brandColor";
 import { categoryScheduleDetails } from "@/lib/menu/categorySchedule";
@@ -209,7 +209,7 @@ const entities: Record<string, string> = {
   item_subcategories: "Grupo de complementos",
   subitems: "Complemento",
   upsell: "Upsell",
-  menu_order_settings: "Ordenação automática com IA",
+  menu_order_settings: IA_PLUS_MENU_ORDERING.title,
   promotions: "Promoção",
   coupons: "Cupom",
   loyalty_programs: "Fidelidade",

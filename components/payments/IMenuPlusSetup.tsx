@@ -307,7 +307,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                             )}
                             {SETTINGS.filter((setting) => setting.step === step).map(({ key, title, description, icon: Icon }) => (
                                 <ConfigurationCard key={key} title={title} className={step === 3 ? "!p-3" : undefined}
-                                    mobileTitle={key === "menuOrdering" ? <span className="block text-balance">Ordenação automática com&nbsp;IA</span> : undefined}
+                                    mobileTitle={key === "menuOrdering" ? <span className="block text-balance">{IA_PLUS_MENU_ORDERING.title.replace("com IA", "com\u00a0IA")}</span> : undefined}
                                     description={description}
                                     checked={reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]}
                                     onChange={(checked) => toggle(key, checked)}

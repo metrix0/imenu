@@ -80,7 +80,7 @@ export default function MenuOrderingSection({ restaurantId }: { restaurantId: st
 
     return <><ConfigurationCard
         title={IA_PLUS_MENU_ORDERING.title}
-        mobileTitle={<span className="block text-balance">Ordenação automática com&nbsp;IA</span>}
+        mobileTitle={<span className="block text-balance">{IA_PLUS_MENU_ORDERING.title.replace("com IA", "com\u00a0IA")}</span>}
         plus={plus ?? undefined}
         description={<>
             {IA_PLUS_MENU_ORDERING.description}
@@ -92,7 +92,7 @@ export default function MenuOrderingSection({ restaurantId }: { restaurantId: st
         disabled={plus === null || (plus === true && failed)}
         onChange={enabled => change(enabled, data?.pinned ?? [])}
         collapse={{}}
-        toggleTooltip={plus === false ? "Disponível com iMenu Plus. Assine o plano para ativar a ordenação automática." : undefined}
+        toggleTooltip={plus === false ? "Disponível com iMenu Plus. Assine o plano para ativar a otimização automática do cardápio." : undefined}
         footer={<>
             {plus === true && failed && <div className="mt-3 space-y-2">
                 <p role="alert" className="text-sm panel-type-sm text-red-700">Não foi possível carregar a ordenação.</p>
@@ -101,7 +101,7 @@ export default function MenuOrderingSection({ restaurantId }: { restaurantId: st
             <SaveStatus status={plus !== true ? "idle" : failed ? "error" : pending !== null ? "saving" : save.status} />
         </>}
     >
-        {plus === false && <Button variant="secondary" onClick={() => setSalesOpen(true)}>Desbloquear ordenação automática</Button>}
+        {plus === false && <Button variant="secondary" onClick={() => setSalesOpen(true)}>Desbloquear otimização de cardápio</Button>}
         {plus === true && data && <fieldset>
             <legend className="font-medium">Fixar categorias</legend>
             <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">

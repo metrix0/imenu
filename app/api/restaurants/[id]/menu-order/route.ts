@@ -8,7 +8,7 @@ import { hasIMenuPlusAccess } from "@/lib/addons/access";
 type Context = { params: Promise<{ id: string }> };
 
 const plusRequired = () => NextResponse.json({
-    error: "A ordenação automática com IA é exclusiva do iMenu Plus.", code: "PLUS_REQUIRED",
+    error: "A otimização automática do cardápio com IA é exclusiva do iMenu Plus.", code: "PLUS_REQUIRED",
 }, { status: 403, headers: { "Cache-Control": "no-store" } });
 
 function failure(error: unknown) {

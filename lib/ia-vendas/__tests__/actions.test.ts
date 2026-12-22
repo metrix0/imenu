@@ -220,7 +220,7 @@ test("automatic upsell cannot be enabled by AI without iMenu Plus", async () => 
 test("AI can propose and apply menu ordering without replacing pins", async () => {
   current = { restaurant_id: restaurant, enabled: false, pinned: [id], revision: id };
   const draft = {
-    title: "Ativar Ordenação automática com IA", reason: "Melhorar a descoberta de produtos",
+    title: "Ativar Otimização de cardápio automática com IA", reason: "Melhorar a descoberta de produtos",
     operations: [{ entity: "menu_order_settings", kind: "update", id: restaurant, values: { enabled: true } }],
   };
   const proposal = await propose(restaurant, id, id, draft);
