@@ -112,17 +112,17 @@ function InlineField({ field, item, className, onSave, onEditingChange, onInvali
     const [optimistic, setOptimistic] = useState<string | number | null>(null);
     const value = optimistic ?? item[field] ?? (stock || price ? 0 : "");
     const editable = price ? formatPriceInput(Number(value)) : String(value);
-    const display = price ? (Number(value) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+    const display = price ? (Number(value) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         : stock ? Number(value).toLocaleString("pt-BR") : String(value);
     const save = useAutoSave<string | number>(item.id, async next => {
         await onSave(stock ? { stock_quantity: Number(next), is_available: Number(next) > 0 } : { [field]: next });
         setOptimistic(current => current === next ? null : current);
     });
-    return <>
+    const input = (
         <input aria-label={fieldLabels[field]} value={draft ?? display}
             placeholder={field === "description" ? "Sem descrição..." : undefined}
             inputMode={price ? "decimal" : stock ? "numeric" : "text"}
-            className={`cursor-text [field-sizing:content] bg-transparent p-0 focus-visible:outline-brand ${className}`}
+            className={`cursor-text [field-sizing:content] bg-transparent p-0 focus:outline-none! focus:ring-0 focus:shadow-[inset_0_-1px_0_currentColor] ${className}`}
             onFocus={() => { setDraft(editable); onEditingChange?.(true); }}
             onChange={event => setDraft(price ? sanitizePriceInput(event.target.value) : event.target.value)}
             onKeyDown={event => {
@@ -141,6 +141,9 @@ function InlineField({ field, item, className, onSave, onEditingChange, onInvali
                 if (next !== value) { setOptimistic(next); save.schedule(next); }
             }}
         />
+    );
+    return <>
+        {price ? <label className="inline-flex cursor-text items-baseline whitespace-nowrap">R$&nbsp;{input}</label> : input}
         <SaveStatus status={save.status} />
     </>;
 }
