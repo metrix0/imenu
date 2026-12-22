@@ -1037,8 +1037,9 @@ export default function MenuClientPage({
     if (!readOnly && restaurantCartWarningVisible) backLayers.push({ close: () => setRestaurantCartWarningVisible(false) });
     useMenuBackNavigation(pathname, backLayers);
 
-    return (
+    const defaultBanner = restaurant.banner_url === "/placeholders/banner.webp";
 
+    return (
         <div className="imenu-menu-canvas min-h-screen bg-[var(--im-menu-bg,#fff)] text-[var(--im-menu-text,#111827)] pb-10">
             <div className="relative w-full h-[21vh] overflow-hidden">
                 {restaurant.banner_url && (
@@ -1049,9 +1050,9 @@ export default function MenuClientPage({
                             fill
                             sizes="100vw"
                             preload
-                            className={restaurant.banner_url === "/placeholders/banner.webp" ? "object-cover opacity-30" : "object-cover"}
+                            className={defaultBanner ? "object-cover opacity-65 [.imenu-menu-theme-dark_&]:invert" : "object-cover"}
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/0 to-transparent pointer-events-none" />
+                        {!defaultBanner && <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/0 to-transparent pointer-events-none" />}
                     </>
                 )}
             </div>
@@ -1223,7 +1224,7 @@ export default function MenuClientPage({
     `}
             >
                 <div className="px-4 py-2 shadow-sm flex items-center gap-3">
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-0 [&_button:hover]:text-[var(--im-menu-text-soft,#374151)]">
                         <Input
                             ref={mobileSearchInput}
                             icon={<FontAwesomeIcon icon={icons.faMagnifyingGlass} />}
