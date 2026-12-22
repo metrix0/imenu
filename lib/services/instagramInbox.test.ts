@@ -1,7 +1,7 @@
 import { query, withTransaction } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { decryptInstagramToken, InstagramInboxError, instagramMessageIdentity, sendInstagramDirect, setInstagramSubscription } from "@/lib/api/instagram";
-import { disconnectInstagramInbox, getInstagramInboxConnection, recordInstagramInboxEvent, sendInstagramInboxMessage } from "./instagramInbox";
+import { disconnectInstagramInbox, getInstagramInboxConnection, getInstagramInboxThread, recordInstagramInboxEvent, sendInstagramInboxMessage } from "./instagramInbox";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
@@ -13,6 +13,15 @@ jest.mock("@/lib/api/instagram", () => ({
 }));
 
 const mockQuery = query as jest.Mock;
+
+test("Instagram thread sorts by the numeric database ID before casting it to text for the client", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [] }).mockImplementationOnce(async (sql: string) => {
+        expect(sql).toContain("ORDER BY instagram_messages.id DESC LIMIT 41");
+        return { rows: ["10", "9", "8", "7"].map(id => ({ id, actor: "customer", body: "Olá", send_status: "sent" })) };
+    });
+    const result = await getInstagramInboxThread({ restaurantId: "store", chatId: "ig:account:participant" }, null);
+    expect(result.messages.map(message => message.id)).toEqual(["7", "8", "9", "10"]);
+});
 
 test.each([[true, "connected"], [false, "disconnected"]])("classifies an existing Instagram connection with connected=%s", async (connected, connectionState) => {
     mockQuery.mockResolvedValueOnce({ rows: [{ connected, username: "store" }] });

@@ -10,6 +10,7 @@ import TextButton from "@/components/ui/TextButton";
 import Tooltip from "@/components/ui/Tooltip";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import WhatsAppBlacklistDialog from "./WhatsAppBlacklistDialog";
+import { orderedInboxMessages } from "./inboxMessageHistory";
 import HybridModal from "@/components/ui/HybridModal";
 import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import Input from "@/components/ui/Input";
@@ -568,7 +569,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
         const value = plus === true && !preview ? cache?.read<CachedThread>("thread", selectionKey) : null;
         if (!value) return null;
         const keep = (message: WhatsAppInboxMessage) => Date.parse(message.created_at) > cutoff();
-        return { ...value, result: { ...value.result, messages: value.result.messages.filter(keep) }, older: value.older.filter(keep) };
+        return { ...value, result: { ...value.result, messages: orderedInboxMessages(value.result.messages.filter(keep)) }, older: orderedInboxMessages(value.older.filter(keep)) };
     };
     const cached = readCached();
     const [result, setResult] = useState<ThreadResult | null>(preview ?? cached?.result ?? null);
@@ -630,10 +631,11 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
                         });
                     });
                     setResult(current => {
-                        if (!current?.messages.length || current.conversation?.chat_id !== value.conversation?.chat_id) return value;
-                        const first = value.messages[0];
+                        const messages = orderedInboxMessages(value.messages);
+                        if (!current?.messages.length || current.conversation?.chat_id !== value.conversation?.chat_id) return { ...value, messages };
+                        const first = messages[0];
                         const upcoming = first ? current.messages.filter(message => BigInt(message.id) < BigInt(first.id) && Date.parse(message.created_at) > Date.now() - 60 * 86400000) : current.messages;
-                        return { ...value, messages: [...upcoming, ...value.messages], hasOlder: upcoming.length ? current.hasOlder : value.hasOlder };
+                        return { ...value, messages: orderedInboxMessages([...upcoming, ...messages]), hasOlder: upcoming.length ? current.hasOlder : value.hasOlder };
                     });
                 }
             })
@@ -686,7 +688,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
 
     const first = older[0]?.id || thread?.[0]?.id;
     const hasOlder = olderRemaining ?? result?.hasOlder;
-    const stored: LocalInboxMessage[] = [...older, ...(thread || [])];
+    const stored: LocalInboxMessage[] = orderedInboxMessages([...older, ...(thread || [])]);
     const persistedIds = new Set(stored.map(message => message.request_id).filter(Boolean));
     // Use database sequence order for saved messages and stable anchors for local messages.
     // Browser and server timestamps can differ, and must not reorder queued sends.
@@ -710,7 +712,7 @@ function InboxThread({ restaurantId, selection, revision, onChange, onBack, onOp
         try {
             const previous: ThreadResult = await crmRequest(path(first), restaurantId);
             prependHeight.current = scroller.current?.scrollHeight ?? null;
-            setOlder(messages => [...previous.messages, ...messages]);
+            setOlder(messages => orderedInboxMessages([...previous.messages, ...messages]));
             setOlderRemaining(previous.hasOlder);
             setError("");
         } catch (caught) {
