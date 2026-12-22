@@ -204,6 +204,11 @@ export default function MenuClientPage({
 
     const [missingProduct, setMissingProduct] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
+    const [historyView, setHistoryView] = useState<"orders" | "loyalty">("orders");
+    const openHistory = (view: "orders" | "loyalty") => {
+        setHistoryView(view);
+        setHistoryOpen(true);
+    };
     const [restaurantInfoOpen, setRestaurantInfoOpen] = useState(false);
     const [restaurantWhatsapp, setRestaurantWhatsapp] = useState<{
         href: string;
@@ -1203,11 +1208,18 @@ export default function MenuClientPage({
                     : "opacity-100 translate-y-0"}
     `}
             >
-                {!readOnly && !isTableOrder && (
-                    <button type="button" aria-label={loyaltyOffer ? "Fidelidade" : "Histórico de pedidos"}
-                        onClick={() => setHistoryOpen(true)}
+                {!readOnly && !isTableOrder && loyaltyOffer && (
+                    <button type="button" aria-label="Fidelidade"
+                        onClick={() => openHistory("loyalty")}
                         className="cursor-pointer pointer-events-auto size-11 rounded-full bg-black/60 text-white flex justify-center items-center">
-                        <FontAwesomeIcon icon={loyaltyOffer ? faGift : icons.faHistory} />
+                        <FontAwesomeIcon icon={faGift} />
+                    </button>
+                )}
+                {!readOnly && !isTableOrder && (
+                    <button type="button" aria-label="Histórico de pedidos"
+                        onClick={() => openHistory("orders")}
+                        className="cursor-pointer pointer-events-auto size-11 rounded-full bg-black/60 text-white flex justify-center items-center">
+                        <FontAwesomeIcon icon={icons.faHistory} />
                     </button>
                 )}
 
@@ -1294,7 +1306,7 @@ export default function MenuClientPage({
                             variant="secondary"
                             aria-label="Fidelidade"
                             title="Fidelidade"
-                            onClick={() => setHistoryOpen(true)}
+                            onClick={() => openHistory("loyalty")}
                             className="!rounded-xl border border-[var(--im-menu-border,#d1d5db)]"
                         >
                             <FontAwesomeIcon icon={faGift} className="text-[var(--im-menu-muted,#6b7280)]" />
@@ -1417,7 +1429,7 @@ export default function MenuClientPage({
                     onOpenLoyalty={() => {
                         setCartOpen(false);
                         setCartStep("cart");
-                        setHistoryOpen(true);
+                        openHistory("loyalty");
                     }}
                     restaurant={restaurant}
                     deliveryCpfRequired={deliveryCpfRequired}
@@ -1458,7 +1470,9 @@ export default function MenuClientPage({
             } : null}>
             {!readOnly && !isTableOrder && (
                 <HistoryModal
+                    key={historyView}
                     open={historyOpen}
+                    showLoyalty={historyView === "loyalty"}
                     onClose={() => setHistoryOpen(false)}
                     offer={loyaltyOffer}
                     restaurantWhatsapp={restaurantWhatsapp}
@@ -1478,7 +1492,7 @@ export default function MenuClientPage({
                 showOrders={!readOnly && !isTableOrder}
                 onOpenHistory={() => {
                     setRestaurantInfoOpen(false);
-                    setHistoryOpen(true);
+                    openHistory("orders");
                 }}
             />
 

@@ -23,6 +23,7 @@ import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
 
 type Props = {
     open: boolean;
+    showLoyalty: boolean;
     onClose: () => void;
     restaurantId: string;
     offer: LoyaltyOffer | null;
@@ -94,6 +95,7 @@ function LoyaltyStampRows({ goal, current }: { goal: number; current: number }) 
 
 export default function HistoryModal({
     open,
+    showLoyalty,
     onClose,
     restaurantId,
     offer,
@@ -136,7 +138,8 @@ export default function HistoryModal({
         [cartItems]
     );
 
-    const program = loadedRestaurantId === restaurantId ? loadedOffer : offer;
+    const activeOffer = loadedRestaurantId === restaurantId ? loadedOffer : offer;
+    const program = showLoyalty ? activeOffer : null;
     const visibleStep = loadedRestaurantId === restaurantId ? step : "input_phone";
 
     const handleRedeem = async () => {
@@ -316,7 +319,7 @@ export default function HistoryModal({
                                 Histórico recente
                             </h3>
 
-                            <HistoryOrderList orders={orders} showLoyalty={Boolean(program)} />
+                            <HistoryOrderList orders={orders} showLoyalty={Boolean(activeOffer)} />
                         </div>
 
                         <Button
