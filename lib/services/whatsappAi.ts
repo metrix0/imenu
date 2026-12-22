@@ -199,6 +199,12 @@ async function getWhatsAppAiReplyCore({
                 return [];
             }),
         ]);
+        const previous = history.at(-1);
+        if (checkout && !hasMedia && previous?.fromMe && (demo || previous.actor === "automation")) {
+            if (!(await stillLatest())) return { skipReply: true };
+            const reply = await checkout.answerUpsell(body, previous.body);
+            if (reply) return { text: reply };
+        }
         const shouldReviewLoop = shouldReviewWhatsAppLoop(history);
         const { default: OpenAI } = await import("openai");
         const { openAiAlertFetch } = await import("@/lib/services/openAiAlerts");

@@ -138,6 +138,68 @@ const add = {
     line_id: null, item_ids: [productId], quantity: 2, options: [{ id: optionId, quantity: 1 }], observation: "Sem cebola",
 };
 
+async function prepareOffer(automatic = false) {
+    const original = (query as jest.Mock).getMockImplementation()!;
+    (query as jest.Mock).mockImplementation(async (sql: string, args: unknown[]) => {
+        if (!sql.includes("FROM automatic_upsell")) return original(sql, args);
+        expect(sql).toContain("enabled AND public.automatic_upsell_has_plus(restaurant_id)");
+        expect(args[0]).toBe(context.restaurantId);
+        return { rows: [{
+            automatic: automatic ? { items: [{ source: productId, target: giftId, orders: 6 }] } : null,
+            manual: automatic ? [] : [productId, giftId], categories: [],
+        }] };
+    });
+    const checkout = await loadWhatsAppOrderTools(context);
+    await checkout.execute("order_set_item", add);
+    await checkout.execute("order_set_details", { name: "Cliente", payment: "pix", schedule: "agora", destination: "retirada" });
+    return checkout;
+}
+
+it.each([true, false])("offers once and recalculates only after acceptance (automatic %s)", async automatic => {
+    const checkout = await prepareOffer(automatic);
+    const offer = await checkout.execute("order_review", {});
+    if (!offer || !("reply" in offer)) throw new Error("Expected an offer");
+    expect(offer.reply).toMatch(/Suco por R\$\s*6,50/);
+    expect(draft?.items).toHaveLength(1);
+    expect(draft?.quote).toBeUndefined();
+    const next = await loadWhatsAppOrderTools(context);
+    expect(await next.answerUpsell("sim", "Outra pergunta?")).toBeNull();
+    expect(await next.answerUpsell("Quanto custa?", offer.reply)).toBeNull();
+    expect(await next.answerUpsell("Sim!", offer.reply)).toMatch(/Total: R\$\s*40,50/);
+    expect(draft?.items).toHaveLength(2);
+    expect(await next.answerUpsell("Sim!", offer.reply)).toBeNull();
+    expect(await next.execute("order_review", {})).toMatchObject({ reply: expect.stringContaining("CONFIRMAR") });
+    expect(orderInsert).toBeNull();
+    expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
+});
+
+it("keeps the original cart after a refusal and never offers twice", async () => {
+    const checkout = await prepareOffer();
+    const offer = await checkout.execute("order_review", {});
+    if (!offer || !("reply" in offer)) throw new Error("Expected an offer");
+    expect(await checkout.answerUpsell("Não, obrigado!", offer.reply)).toMatch(/Total: R\$\s*34,00/);
+    expect(draft?.items).toHaveLength(1);
+    await checkout.execute("order_set_details", { name: "Maria" });
+    expect(await checkout.execute("order_review", {})).toMatchObject({ reply: expect.stringContaining("CONFIRMAR") });
+});
+
+it.each(["skip", "stock", "duplicate"])("skips ineligible offers: %s", async reason => {
+    const checkout = await prepareOffer();
+    if (reason === "stock") {
+        const original = (query as jest.Mock).getMockImplementation()!;
+        (query as jest.Mock).mockImplementation(async (sql: string, args: unknown[]) => {
+            const result = await original(sql, args);
+            if (sql.includes("FROM items i JOIN categories")) {
+                for (const row of result.rows) if (row.id === giftId) row.stock_quantity = 0;
+            }
+            return result;
+        });
+    }
+    if (reason === "duplicate") await checkout.execute("order_set_item", { ...add, item_ids: [giftId], options: [] });
+    expect(await checkout.execute("order_review", { skip_upsell: reason === "skip" }))
+        .toMatchObject({ reply: expect.stringContaining("CONFIRMAR") });
+});
+
 test("recovers a committed cart update whose database response was lost without adding it twice", async () => {
     const checkout = await loadWhatsAppOrderTools(context);
     const original = (query as jest.Mock).getMockImplementation()!;

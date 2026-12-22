@@ -29,6 +29,8 @@ export type WhatsAppOrderDraft = {
     revision: string;
     expiresAt: number;
     items: DraftLine[];
+    // Missing until the first review, null once the offer is resolved or skipped.
+    upsell?: { itemId: string; name: string; priceCents: number } | null;
     pendingItems?: { request: string; missing: string }[];
     name?: string;
     destination?: "entrega" | "retirada";
