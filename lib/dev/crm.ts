@@ -3,10 +3,11 @@ import { devPage, paged } from "./pagination";
 import {
     ABANDONED_BLAST_MESSAGE,
     NO_FIRST_ORDER_RECOVERY_MESSAGE,
+    PLUS_ABANDONED_BLAST_MESSAGE,
     PLUS_EXPIRY_BLAST_MESSAGES,
     SINGLE_ORDER_DAY_RECOVERY_MESSAGE,
 } from "./abandonedBlast";
-import { brazilClock, getTodayRecoveryForecast } from "./abandonedBlastPlan";
+import { brazilClock, dailyCampaignId, getTodayRecoveryForecast } from "./abandonedBlastPlan";
 import { PLUS_CHURN_EVENTS, RECOVERY_CUTOFF } from "./plusChurn";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGES } from "./plusFeedbackBlast";
 import { formatSignupOrigin } from "@/lib/analytics/signupOrigin";
@@ -191,7 +192,7 @@ function isCalendarDate(value: string): boolean {
 }
 
 const CHURN_BLAST_TEMPLATES = {
-    churned_plus: PLUS_EXPIRY_BLAST_MESSAGES,
+    churned_plus: [PLUS_ABANDONED_BLAST_MESSAGE, ...PLUS_EXPIRY_BLAST_MESSAGES],
     churned_imenu: [ABANDONED_BLAST_MESSAGE],
     single_day: [SINGLE_ORDER_DAY_RECOVERY_MESSAGE],
     not_activated: [NO_FIRST_ORDER_RECOVERY_MESSAGE],
@@ -206,8 +207,13 @@ export function blastMessagePattern(message: string): string {
         .map(part => part.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&")).join(".{1,200}") + "$";
 }
 
-export function churnBlastJoin(templatesParam: number, patternsParam?: number): string {
+export function churnBlastJoin(templatesParam: number, patternsParam?: number, plusRecovery = false): string {
     const feedback = patternsParam === undefined;
+    // Keep legacy pre-expiry reminders and recovery history within this paid cycle.
+    const sameExpiry = (source: string) => plusRecovery
+        ? `AND (${source}.created_at AT TIME ZONE 'America/Sao_Paulo')::date
+               - (churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN -1 AND 3`
+        : "";
     return `LEFT JOIN LATERAL (
     WITH contact_phones AS (
         SELECT DISTINCT CASE
@@ -228,6 +234,7 @@ export function churnBlastJoin(templatesParam: number, patternsParam?: number): 
               AND campaign.created_at <= churn.event_at`
             : `campaign.sender = 'blast'
               AND regexp_replace(BTRIM(campaign.message), '\\s+', ' ', 'g') = ANY($${templatesParam}::text[])`}
+        ${sameExpiry("campaign")}
     ), history AS (
         SELECT CASE
             WHEN recipient.status = 'pending' AND campaign.status = 'paused' THEN 'paused'
@@ -268,6 +275,7 @@ export function churnBlastJoin(templatesParam: number, patternsParam?: number): 
         JOIN support_conversations c ON c.id = message.conversation_id
         WHERE c.chat_id LIKE 'imenu-blast:%' AND message.direction = 'outbound'
           AND message.send_status = 'sent' AND message.dedupe_key IS NULL
+          ${sameExpiry("message")}
           AND regexp_replace(BTRIM(message.body), '\\s+', ' ', 'g') ~ ANY($${patternsParam}::text[])
           AND (c.phone IN (SELECT phone FROM contact_phones)
                OR EXISTS (
@@ -281,6 +289,23 @@ export function churnBlastJoin(templatesParam: number, patternsParam?: number): 
     ORDER BY sort_at DESC NULLS LAST, (status = 'sent') DESC
     LIMIT 1
 ) ${feedback ? "feedback_blast" : "churn_blast"} ON TRUE`;
+}
+
+// The WhatsApp address can differ from the queued phone. Verify sends independently
+// of phone and template text using the scheduler's campaign ID for each visible row.
+async function getSentPlusRecoveries(page: { id: string; recovery_day: string }[]) {
+    const targets = page.filter(row => row.recovery_day);
+    if (!targets.length) return new Map<string, string>();
+    const { rows } = await query<{ restaurant_id: string; sent_at: string }>(`
+        SELECT target.restaurant_id, MAX(COALESCE(outbound.sent_at, outbound.updated_at)) AS sent_at
+        FROM unnest($1::uuid[], $2::uuid[]) AS target(restaurant_id, campaign_id)
+        JOIN whatsapp_outbound_messages outbound
+          ON outbound.restaurant_id = target.restaurant_id
+         AND outbound.dedupe_key LIKE 'support:bulk:abandoned:' || target.campaign_id::text || ':%'
+         AND outbound.status = 'sent'
+        GROUP BY target.restaurant_id
+    `, [targets.map(row => row.id), targets.map(row => dailyCampaignId(row.recovery_day, "abandoned_plus"))]);
+    return new Map(rows.map(row => [row.restaurant_id, row.sent_at]));
 }
 
 export async function getCrm(params: URLSearchParams) {
@@ -379,7 +404,8 @@ export async function getCrm(params: URLSearchParams) {
             COALESCE(NULLIF(TRIM(u.raw_user_meta_data->>'phone'),''),NULLIF(TRIM(r.phone),'')) AS owner_phone,(${PLUS_SINCE}) AS plus_since,u.email,(${PAID}) AS has_paid,(${PLUS}) AS plus,
             COALESCE(gmv.gmv_cents,0) AS gmv_cents,support.conversation_id AS support_conversation_id,support.mode AS support_mode,support.phone AS support_phone,support.last_message,support.last_message_at
             ${blastTemplates ? ",churn_blast.status AS blast_status,churn_blast.event_at AS blast_at,churn_blast.error AS blast_error,COALESCE(r.user_id,r.id)::text AS blast_account_id" : ""}
-            ${includeFeedback ? ",feedback_blast.status AS feedback_blast_status,feedback_blast.event_at AS feedback_blast_at,feedback_blast.error AS feedback_blast_error" : ""}
+            ${includeFeedback ? `,feedback_blast.status AS feedback_blast_status,feedback_blast.event_at AS feedback_blast_at,feedback_blast.error AS feedback_blast_error,
+                ((churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date + 3)::text AS recovery_day` : ""}
             ${from}
             LEFT JOIN LATERAL (
                 SELECT COALESCE(SUM(o.total_cents),0)::bigint AS gmv_cents
@@ -388,7 +414,7 @@ export async function getCrm(params: URLSearchParams) {
                   AND o.status IS DISTINCT FROM 'pending_online_payment'
             ) gmv ON true
             ${LAST_SUPPORT_JOIN}
-            ${blastTemplates ? churnBlastJoin(offset + 1, offset + 2) : ""}
+            ${blastTemplates ? churnBlastJoin(offset + 1, offset + 2, includeFeedback) : ""}
             ${includeFeedback ? churnBlastJoin(offset + 3) : ""}
             WHERE ${where}
             ORDER BY ${orderBy} LIMIT $${limit} OFFSET $${offset}`, rowParams),
@@ -398,7 +424,10 @@ export async function getCrm(params: URLSearchParams) {
             return null;
         }) : null,
     ]);
-    const results = blastTemplates ? rows.rows.map(({ blast_account_id, ...row }) => {
+    const sentRecoveries = includeFeedback ? await getSentPlusRecoveries(rows.rows) : null;
+    const results = blastTemplates ? rows.rows.map(({ blast_account_id, recovery_day, ...row }) => {
+        const sentAt = sentRecoveries?.get(row.id);
+        if (sentAt) return { ...row, blast_status: "sent", blast_at: sentAt, blast_error: null };
         const hasTodayStatus = row.blast_at && brazilClock(new Date(row.blast_at)).day === forecast?.day;
         return forecast?.accounts.has(blast_account_id) && !hasTodayStatus
             ? { ...row, blast_status: "predicted", blast_at: null, blast_error: null }
