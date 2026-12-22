@@ -89,7 +89,8 @@ export function parseInstagramState(state: string): OAuthState | null {
 
 export function instagramLoginUrl(redirectUri: string, state: string) {
     return "https://www.facebook.com/dialog/oauth?" + new URLSearchParams({
-        client_id: appId(), config_id: configId(), redirect_uri: redirectUri, response_type: "code", prompt: "login", state,
+        client_id: appId(), config_id: configId(), redirect_uri: redirectUri, response_type: "code",
+        display: "popup", override_default_response_type: "true", prompt: "login", state,
     });
 }
 
