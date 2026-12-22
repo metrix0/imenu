@@ -242,7 +242,7 @@ export default function HistoryModal({
 
     const changeNumber = (
         <button type="button" onClick={reset} disabled={checkingReward}
-            className="min-h-7 shrink-0 cursor-pointer text-xs font-medium text-[var(--im-menu-link,#f14400)] hover:underline">
+            className="min-h-7 shrink-0 cursor-pointer text-xs font-medium text-[var(--im-menu-link,#f14400)] hover:underline md:text-sm">
             Trocar número
         </button>
     );
@@ -257,7 +257,7 @@ export default function HistoryModal({
             xPadding={false}
             contentClassName={program ? "!h-auto flex-1 min-h-0 !pb-0" : "!h-auto min-h-0 !pb-0"}
         >
-            <div className={program ? "relative space-y-6 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 md:p-6" : "relative space-y-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 md:p-6"}>
+            <div className={program ? "relative space-y-6 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 md:px-6 md:pt-0" : "relative space-y-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 md:px-6 md:pt-0 md:pb-6"}>
                 {toast && (
                     <div className="absolute left-0 right-0 top-0 z-50 flex justify-center">
                         <Toast
@@ -271,8 +271,8 @@ export default function HistoryModal({
                 )}
 
                 {(program || visibleStep === "view_history") && (
-                    <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-[var(--im-menu-surface,#fff)] py-1 md:pr-9">
-                        <h2 className={program ? "text-[22px]/7 font-semibold" : "text-base/7 font-semibold"}>
+                    <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-[var(--im-menu-surface,#fff)] py-1 md:mb-0 md:min-h-[60px] md:items-center md:pr-10 md:py-3">
+                        <h2 className={program ? "text-[22px]/7 font-semibold" : "text-base/7 font-semibold md:text-lg"}>
                             {program ? program.closing ? "Fidelidade em encerramento" : "Peça e Ganhe com Fidelidade" : "Histórico recente"}
                         </h2>
                         {!program && changeNumber}
@@ -328,7 +328,9 @@ export default function HistoryModal({
                 )}
 
                 {visibleStep === "input_phone" && (
-                    <HistoryPhoneLookup restaurantId={restaurantId} loyalty={Boolean(program)} />
+                    <div className={program ? undefined : "md:pt-6"}>
+                        <HistoryPhoneLookup restaurantId={restaurantId} loyalty={Boolean(program)} />
+                    </div>
                 )}
 
                 {visibleStep === "view_history" && (

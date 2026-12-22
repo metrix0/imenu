@@ -963,6 +963,45 @@ export default function MenuClientPage({
         : canScheduleFuture ||
             (restaurant.preorder_only !== true && !closedForToday && (isRestaurantOpen || canScheduleToday));
 
+    const activeReorder = useRef<AbortController | null>(null);
+    const [reorderNotice, setReorderNotice] = useState<string | null>(null);
+    const clearReorderNotice = useCallback(() => setReorderNotice(null), []);
+    useEffect(() => () => {
+        activeReorder.current?.abort();
+        activeReorder.current = null;
+    }, [restaurant.id, canOrderFromMenu]);
+
+    async function repeatOrder(orderId: string) {
+        if (activeReorder.current) return;
+        const request = new AbortController();
+        activeReorder.current = request;
+        setHistoryOpen(false);
+        setRestaurantInfoOpen(false);
+        clearReorderNotice();
+
+        try {
+            const { items, skipped } = await prepareReorder(
+                restaurant.id, useHistoryStore.getState().customer_phone, orderId,
+                promotionProducts, restaurant.pizza_settings, loadItemOptions, request.signal,
+            );
+            if (request.signal.aborted) return;
+
+            const cart = useCartStore.getState();
+            items.forEach(item => cart.addItem(item));
+            if (!items.length) {
+                setReorderNotice("Nenhum item deste pedido está disponível no momento.");
+            } else if (skipped.length) {
+                setReorderNotice(skipped.length === 1
+                    ? "Item indisponível: " + skipped[0]
+                    : skipped.length + " itens indisponíveis ficaram fora da sacola.");
+            }
+        } catch {
+            if (!request.signal.aborted) setReorderNotice("Não foi possível repetir o pedido. Tente novamente.");
+        } finally {
+            if (activeReorder.current === request) activeReorder.current = null;
+        }
+    }
+
     const showClosedStatus = !readOnly && availabilityChecked && (onVacation || (restaurant.preorder_only !== true && (!isRestaurantOpen || closedForToday)));
     const closedThroughToday = closedForToday && (!nextStoreOpening || getOrderScheduleDate(nextStoreOpening) !== getOrderScheduleDate(now));
     const schedulingMessage = isTableOrder ? null : onVacation
@@ -1380,6 +1419,7 @@ export default function MenuClientPage({
                 />
             </div>
 
+            {reorderNotice && <Toast type="error" message={reorderNotice} onClose={clearReorderNotice} />}
             {missingProduct && <Toast type="info" message="Este produto está indisponível no momento." onClose={() => setMissingProduct(false)} />}
             {openedItem && (
                 <ItemModal
@@ -1468,18 +1508,7 @@ export default function MenuClientPage({
                 />
             )}
 
-            <ReorderContext.Provider value={canOrderFromMenu && !readOnly && !isTableOrder ? {
-                prepare: (phone, orderId) => prepareReorder(restaurant.id, phone, orderId,
-                    promotionProducts, restaurant.pizza_settings, loadItemOptions),
-                add: items => {
-                    const cart = useCartStore.getState();
-                    items.forEach(item => cart.addItem(item));
-                    setHistoryOpen(false);
-                    setRestaurantInfoOpen(false);
-                    setCartStep("cart");
-                    setCartOpen(true);
-                },
-            } : null}>
+            <ReorderContext.Provider value={canOrderFromMenu && !readOnly && !isTableOrder ? repeatOrder : null}>
             {!readOnly && !isTableOrder && (
                 <HistoryModal
                     key={historyView}
