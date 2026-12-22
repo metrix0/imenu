@@ -3,6 +3,9 @@ jest.mock("@/lib/push/server", () => ({ notifyOrderReady: jest.fn() }));
 jest.mock("@/lib/delivery/integrations", () => ({ dispatchCourier: jest.fn() }));
 jest.mock("@/lib/services/whatsappNotification", () => ({ notifyOrderStatusUpdate: jest.fn() }));
 import { POST } from "./route";
+import { NextResponse } from "next/server";
+import { checkoutSignature, customerCookie, parseCheckoutProfile, trustCustomer } from "@/lib/services/checkoutCustomer";
+import { menuCookie } from "@/lib/services/menuOrdering";
 import type { CategorySchedule } from "@/lib/menu/categorySchedule";
 import { query, withTransaction } from "@/lib/database/sql";
 import { createMercadoPagoPixCharge } from "@/lib/payments/mercadoPagoPix";
@@ -51,6 +54,37 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 const send = (patch: Record<string, unknown> = {}) => POST(new Request("https://preview.imenuapp.com.br/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, ...patch }) }));
+it.each(["dinheiro", "pix"])("remembers up to eight same-customer menu receipts after %s checkout", async paymentMethod => {
+    const secret = process.env.CRON_SECRET;
+    process.env.CRON_SECRET = "local-test-secret";
+    try {
+        const visit = [restaurant, a, b, "sales", Date.now() + 60000].join(".");
+        const token = visit + "." + checkoutSignature("menu-order:" + visit);
+        const history = Array.from({ length: 8 }, (_, i) => "previous-" + i);
+        const saved = trustCustomer(NextResponse.json({}), restaurant, payload.customer_phone,
+            { name: "Teste", address: null }, history).cookies.get(customerCookie(restaurant))!;
+        const checkout = async (phone: string, sortToken: string) => {
+            const response = await POST(new Request("https://test.invalid/api/orders", {
+                method: "POST", headers: { "Content-Type": "application/json",
+                    cookie: `${saved.name}=${saved.value}; ${menuCookie(restaurant)}=${sortToken}` },
+                body: JSON.stringify({ ...payload, paymentMethod, customer_phone: phone }),
+            }));
+            expect(response.status).toBe(200);
+            const cookie = response.cookies.get(saved.name)!;
+            expect(cookie.httpOnly).toBe(true);
+            return parseCheckoutProfile(cookie.value, restaurant);
+        };
+        expect(await checkout(payload.customer_phone, token)).toMatchObject({
+            verified: false, recentOrders: ["order-test", ...history.slice(0, 7)],
+        });
+        expect((await checkout("11999992222", token))?.recentOrders).toEqual(["order-test"]);
+        expect((await checkout(payload.customer_phone, "invalid"))?.recentOrders).toBeUndefined();
+    } finally {
+        if (secret === undefined) delete process.env.CRON_SECRET;
+        else process.env.CRON_SECRET = secret;
+    }
+});
+
 it.each(["entrega", "retirada", "mesa"])("persists one combined line and final price for %s", async channel => {
     const response = await send({ is_delivery: channel, ...(channel === "mesa" ? { table_token: table, table_id: table } : {}) });
     expect(response.status).toBe(200);

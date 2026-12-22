@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 import { cookies } from "next/headers";
 import { query } from "@/lib/database/sql";
 import { chooseVariant, type Samples, type Signal, type Variant } from "@/lib/menu/automaticOrder";
-import { checkoutSignature, sameSignature } from "./checkoutCustomer";
+import { checkoutSignature, customerCookie, parseCheckoutProfile, sameSignature } from "./checkoutCustomer";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 
 export const menuCookie = (id: string) => `imenu_sort_${id}`;
@@ -62,18 +62,54 @@ export function parseMenuVisit(token: string) {
     return { id, revision, visitor, variant: arm as Variant };
 }
 
+const menuHour = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit" });
+
+// Only signed receipts from this restaurant, never a phone-based history search.
+// Count each product once per order, including both halves of a pizza.
+const favoritesSql = `ARRAY(
+    SELECT product.id
+    FROM orders o JOIN order_items i ON i.order_id=o.id
+    CROSS JOIN LATERAL (
+        SELECT i.item_id::text AS id
+        UNION ALL
+        SELECT flavor->>'item_id' FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(i.pizza->'flavors')='array' THEN i.pizza->'flavors' ELSE '[]'::jsonb END
+        ) AS flavor
+    ) product
+    WHERE o.restaurant_id=s.restaurant_id AND o.id=ANY($2::uuid[]) AND o.status='done'
+        AND o.is_delivery IN ('entrega','retirada') AND o.created_at >= now()-interval '90 days'
+        AND product.id IS NOT NULL
+    GROUP BY product.id
+    ORDER BY count(DISTINCT o.id) DESC,
+        count(DISTINCT o.id) FILTER (WHERE extract(hour FROM o.created_at AT TIME ZONE 'America/Sao_Paulo')::int / 4 = $3) DESC,
+        max(o.created_at) DESC, product.id
+    LIMIT 6
+)`;
+
 export async function menuExperiment(id: string) {
-    const settings = await menuSettings(id);
-    if (!settings?.enabled || !(await hasIMenuPlusAccess(id))) return null;
-    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit" }).format());
-    const signals = await menuSignals(id, Math.floor(hour / 4));
-    if (!process.env.CRON_SECRET) return { ...settings, signals, variant: "sales" as const, token: null };
-    const existing = (await cookies()).get(menuCookie(id))?.value ?? "";
-    const visit = parseMenuVisit(existing);
-    if (visit?.id === id && visit.revision === settings.revision) {
-        return { ...settings, signals, variant: visit.variant, token: null };
-    }
-    const variant = chooseVariant(await menuSamples(id, settings.revision), Math.random());
+    const jar = process.env.CRON_SECRET ? await cookies() : null;
+    const visit = parseMenuVisit(jar?.get(menuCookie(id))?.value ?? "");
+    const profile = jar?.get(customerCookie(id))?.value;
+    const orders = profile ? parseCheckoutProfile(profile, id)?.recentOrders : undefined;
+    const period = Math.floor(Number(menuHour.format()) / 4);
+    // Keep private preferences out of both shared caches. Gate them in the
+    // same round trip as settings and omit the history query for new visitors.
+    const { rows: [settings] } = await query<{ pinned: string[]; revision: string; favorites: string[] }>(
+        `SELECT s.pinned, s.revision, ${orders?.length ? favoritesSql : "ARRAY[]::text[]"} AS favorites
+         FROM imenu_private.menu_order_settings s
+         WHERE s.restaurant_id=$1 AND s.enabled AND EXISTS (
+            SELECT 1 FROM restaurant_addons a WHERE a.restaurant_id=s.restaurant_id
+                AND a.product_key='ia_plus' AND public.imenu_plus_has_access(a, NOW())
+         )`, orders?.length ? [id, orders, period] : [id]);
+    if (!settings) return null;
+    const assigned = visit?.id === id && visit.revision === settings.revision ? visit.variant : null;
+    if (assigned === "manual") return { pinned: settings.pinned, favorites: [], signals: [], variant: assigned, token: null };
+    const [signals, samples] = await Promise.all([
+        menuSignals(id, period),
+        jar && !assigned ? menuSamples(id, settings.revision) : null,
+    ]);
+    if (!samples) return { ...settings, signals, variant: assigned ?? "sales" as const, token: null };
+    const variant = chooseVariant(samples, Math.random());
     const payload = [id, settings.revision, randomUUID(), variant, Date.now() + 30 * 86400000].join(".");
     return { ...settings, signals, variant, token: payload + "." + checkoutSignature("menu-order:" + payload) };
 }

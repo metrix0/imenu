@@ -29,7 +29,7 @@ export function positiveLift({ automatic, manual }: Samples) {
 
 // Only send the resulting order to the browser, never the restaurant's sales.
 export function rankMenu(categories: Category[], groups: ItemsByCategory, pinned: string[],
-    signals: Signal[], variant: Variant): MenuOrder | null {
+    signals: Signal[], variant: Variant, favorites: string[] = []): MenuOrder | null {
     if (variant === "manual") return null;
     const byId = new Map(signals.map(row => [row.id, row[variant]]));
     const scores = new Map<string, number>();
@@ -52,6 +52,22 @@ export function rankMenu(categories: Category[], groups: ItemsByCategory, pinned
         itemIds.push(...[...items].sort((a, b) => score(b.id) - score(a.id)).map(item => item.id));
     }
     const categoryIds = [...categories].sort((a, b) => scores.get(b.id)! - scores.get(a.id)!).map(c => c.id);
+    if (favorites.length) {
+        // Give repeat choices priority within their own sections. Move at most
+        // one unpinned section and preserve the general ranking everywhere else.
+        const preferred = new Set(favorites);
+        const sections = new Map<string, string>();
+        for (const c of categories) {
+            for (const item of groups[c.id] ?? []) {
+                if (preferred.has(item.id)) sections.set(item.id, c.id);
+            }
+        }
+        const first = favorites.map(id => sections.get(id)).find(id => id && !pinned.includes(id));
+        if (first) categoryIds.unshift(...categoryIds.splice(categoryIds.indexOf(first), 1));
+        return { pinned, categoryIds, itemIds: [
+            ...favorites.filter(id => sections.has(id)), ...itemIds.filter(id => !preferred.has(id)),
+        ] };
+    }
     return { pinned, categoryIds, itemIds };
 }
 

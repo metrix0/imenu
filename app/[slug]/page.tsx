@@ -451,7 +451,7 @@ export default async function Page({
           brandColor={brandColor}
           restaurant={restaurant}
           categories={categoriesWithItems}
-          menuOrder={experiment && rankMenu(categoriesWithItems, itemsByCategory, experiment.pinned, experiment.signals, experiment.variant)}
+          menuOrder={experiment && rankMenu(categoriesWithItems, itemsByCategory, experiment.pinned, experiment.signals, experiment.variant, experiment.favorites)}
           visitToken={experiment?.token}
           itemsByCategory={itemsByCategory}
           initialMenuTime={now}

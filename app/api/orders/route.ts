@@ -11,8 +11,8 @@ import {
     discardMetaPixPurchase, metaContext, metaCustomerFromOrder, metaDestination,
     saveMetaPixPurchase, sendMetaEvent,
 } from "@/lib/analytics/metaServer";
-import { readCookie, checkoutCookie, structuredAddress, trustCustomer, trustedPhone } from "@/lib/services/checkoutCustomer";
-import { attributeMenuOrder, menuCookie } from "@/lib/services/menuOrdering";
+import { readCookie, checkoutCookie, structuredAddress, trustCustomer, savedCheckoutProfile } from "@/lib/services/checkoutCustomer";
+import { attributeMenuOrder, menuCookie, parseMenuVisit } from "@/lib/services/menuOrdering";
 import { normalizeCustomerPhone } from "@/lib/services/crmRules";
 // app/api/orders/route.ts
 import { after, NextResponse } from "next/server";
@@ -1343,12 +1343,25 @@ export async function POST(request: Request) {
         } = transactionResult;
         if (reused) return NextResponse.json({ order_id: orderId });
 
-        if (!whatsapp && !panel_order && !isTableOrder && !isCounterOrder) {
-            const visit = readCookie(request, menuCookie(restaurantId));
-            if (visit) after(() => attributeMenuOrder(restaurantId, orderId, visit).catch(error => {
-                console.error("[MENU_ORDER] Attribution failed", error);
-            }));
-        }
+        const visit = !whatsapp && !panel_order && !isTableOrder && !isCounterOrder
+            ? readCookie(request, menuCookie(restaurantId)) : "";
+        if (visit) after(() => attributeMenuOrder(restaurantId, orderId, visit).catch(error => {
+            console.error("[MENU_ORDER] Attribution failed", error);
+        }));
+
+        const rememberCheckout = (response: NextResponse) => {
+            const saved = savedCheckoutProfile(request, restaurantId);
+            const sameCustomer = saved?.phone === normalizeCustomerPhone(customer_phone);
+            const snapshot = sameCustomer && saved?.verified ? undefined : {
+                name: String(customer_name || "").slice(0, 100),
+                address: structuredAddress(body.customer_address_details),
+            };
+            // Remember only orders actually created by this browser. Entering a
+            // phone number must never grant access to that number's history.
+            const recent = visit && process.env.CRON_SECRET && parseMenuVisit(visit)?.id === restaurantId
+                ? [orderId, ...(sameCustomer ? saved?.recentOrders ?? [] : [])] : [];
+            return trustCustomer(response, restaurantId, customer_phone, snapshot, recent);
+        };
 
         let metaPurchase: MetaCommerceData | undefined;
         let savedPixAttribution = false;
@@ -1396,12 +1409,12 @@ export async function POST(request: Request) {
                 }
                 if (autoAccepted) await runAutomaticAcceptanceEffects(orderId);
             });
-            return trustCustomer(NextResponse.json({
+            return rememberCheckout(NextResponse.json({
                 order_id: orderId,
                 payment_type: "offline",
                 ...(metaPurchase ? { meta_purchase: metaPurchase } : {}),
                 redirect: `/${slug}/${orderId}`,
-            }),restaurantId,customer_phone,trustedPhone(request,restaurantId)===normalizeCustomerPhone(customer_phone) ? undefined : {name:String(customer_name || "").slice(0,100),address:structuredAddress(body.customer_address_details)});
+            }));
         }
 
         let payment;
@@ -1460,11 +1473,11 @@ export async function POST(request: Request) {
             ]
         );
 
-        return trustCustomer(NextResponse.json({
+        return rememberCheckout(NextResponse.json({
             id: orderId,
             payment_type: "pix",
             ...(metaPurchase ? { meta_purchase: metaPurchase } : {}),
-        }),restaurantId,customer_phone,trustedPhone(request,restaurantId)===normalizeCustomerPhone(customer_phone) ? undefined : {name:String(customer_name || "").slice(0,100),address:structuredAddress(body.customer_address_details)});
+        }));
     } catch (error) {
         console.error(
             "[ORDERS] Falha ao criar pedido:",

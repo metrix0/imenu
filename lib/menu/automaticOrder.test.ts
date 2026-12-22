@@ -21,6 +21,24 @@ test("pins visible slots, sorts products and never edits the manual menu", () =>
     expect(rankMenu(categories, groups, [], signals, "revenue")?.categoryIds).toEqual(["c","a","d","b"]);
 });
 
+test.each(["sales", "revenue"] as const)("personalizes %s while preserving pins and unavailable items", variant => {
+    const order = rankMenu(categories, groups, ["b"], signals, variant, ["removed", "3", "1", "4"]);
+    expect(order?.itemIds).not.toContain("removed");
+    const result = applyMenuOrder(categories, groups, order);
+    expect(result.categories.map(c => c.id)).toEqual(variant === "sales" ? ["a","b","d","c"] : ["a","b","c","d"]);
+    expect(result.itemsByCategory.a.map(i => i.id)).toEqual(["1","2"]);
+    expect(applyMenuOrder(categories, { ...groups, a: [item("2")] }, order).itemsByCategory.a).toEqual([item("2")]);
+    expect(rankMenu(categories, groups, [], signals, "manual", ["1"])).toBeNull();
+    expect(rankMenu(categories, groups, [], signals, variant, ["removed"]))
+        .toEqual(rankMenu(categories, groups, [], signals, variant));
+});
+
+test("a low volume restaurant can prioritize different purchases for two customers", () => {
+    expect(rankMenu(categories, groups, [], [], "sales", ["4"])?.categoryIds).toEqual(["c","a","b","d"]);
+    expect(rankMenu(categories, groups, [], [], "sales", ["5"])?.categoryIds).toEqual(["d","a","b","c"]);
+    expect(rankMenu(categories, groups, [], [], "sales")?.categoryIds).toEqual(["a","b","c","d"]);
+});
+
 test("sparse data preserves tabs and promotes a neighboring item with a photo", () => {
     const order = rankMenu(categories, groups, [], [], "sales");
     expect(order?.categoryIds).toEqual(["a","b","c","d"]);
