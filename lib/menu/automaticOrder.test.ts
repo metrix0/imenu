@@ -39,6 +39,15 @@ test("a low volume restaurant can prioritize different purchases for two custome
     expect(rankMenu(categories, groups, [], [], "sales")?.categoryIds).toEqual(["a","b","c","d"]);
 });
 
+test("a cache miss preserves the manual order and can still promote signed favorites", () => {
+    expect(rankMenu(categories, groups, [], null, "sales")).toBeNull();
+    const order = rankMenu(categories, groups, ["b"], null, "sales", ["4"]);
+    const result = applyMenuOrder(categories, groups, order);
+    expect(result.categories.map(c => c.id)).toEqual(["c","b","a","d"]);
+    expect(result.itemsByCategory.a).toEqual(groups.a);
+    expect(rankMenu(categories, groups, [], null, "manual", ["4"])).toBeNull();
+});
+
 test("sparse data preserves tabs and promotes a neighboring item with a photo", () => {
     const order = rankMenu(categories, groups, [], [], "sales");
     expect(order?.categoryIds).toEqual(["a","b","c","d"]);

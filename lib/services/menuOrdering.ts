@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { unstable_cache } from "next/cache";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { query } from "@/lib/database/sql";
 import { chooseVariant, type Samples, type Signal, type Variant } from "@/lib/menu/automaticOrder";
 import { checkoutSignature, customerCookie, parseCheckoutProfile, sameSignature } from "./checkoutCustomer";
@@ -53,13 +54,44 @@ const menuSignals = unstable_cache(async (id: string, period: number) => {
     return rows;
 }, ["menu-order-signals"], { revalidate: 900 });
 
+// Share only public, in-flight reads. The Next cache still owns the 15-minute
+// lifetime and serves the previous result during background revalidation.
+function shareRead<T, R>(load: (id: string, key: T) => Promise<R>) {
+    const pending = new Map<string, Promise<R>>();
+    return (id: string, key: T) => {
+        const name = `${id}:${key}`;
+        const existing = pending.get(name);
+        if (existing) return existing;
+        const read = load(id, key).finally(() => pending.delete(name));
+        pending.set(name, read);
+        return read;
+    };
+}
+
+const readSignals = shareRead(menuSignals);
+const readSamples = shareRead(menuSamples);
+
+// Warm and stale reads normally take 1–5 ms. Give a miss a short budget,
+// then let it populate the cache without changing this rendered menu.
+async function withinMenuBudget<T>(read: Promise<T>): Promise<T | null> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 10); });
+    try {
+        const value = await Promise.race([read, timeout]);
+        if (value === null) after(read);
+        return value;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 export function parseMenuVisit(token: string) {
     const [id, revision, visitor, arm, expires, signature, extra] = token.split(".");
     if (extra !== undefined || !signature || !/^[a-f0-9]{64}$/.test(signature) ||
-        !["manual", "sales", "revenue"].includes(arm) || !(Number(expires) > Date.now())) return null;
+        !["manual", "sales", "revenue", "pending"].includes(arm) || !(Number(expires) > Date.now())) return null;
     const payload = [id, revision, visitor, arm, expires].join(".");
     if (!sameSignature(signature, checkoutSignature("menu-order:" + payload))) return null;
-    return { id, revision, visitor, variant: arm as Variant };
+    return { id, revision, visitor, variant: arm === "pending" ? null : arm as Variant };
 }
 
 const menuHour = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit" });
@@ -105,18 +137,21 @@ export async function menuExperiment(id: string) {
     const assigned = visit?.id === id && visit.revision === settings.revision ? visit.variant : null;
     if (assigned === "manual") return { pinned: settings.pinned, favorites: [], signals: [], variant: assigned, token: null };
     const [signals, samples] = await Promise.all([
-        menuSignals(id, period),
-        jar && !assigned ? menuSamples(id, settings.revision) : null,
+        withinMenuBudget(readSignals(id, period)),
+        jar && !assigned ? withinMenuBudget(readSamples(id, settings.revision)) : null,
     ]);
-    if (!samples) return { ...settings, signals, variant: assigned ?? "sales" as const, token: null };
-    const variant = chooseVariant(samples, Math.random());
-    const payload = [id, settings.revision, randomUUID(), variant, Date.now() + 30 * 86400000].join(".");
+    if (!jar || assigned) return { ...settings, signals, variant: assigned ?? "sales" as const, token: null };
+    // Unranked opens still need signed checkout receipts, but must not enter
+    // either experiment arm. With sales but no samples use the initial split.
+    const arm = signals ? chooseVariant(samples ?? {}, Math.random()) : "pending";
+    const variant: Variant = arm === "pending" ? "sales" : arm;
+    const payload = [id, settings.revision, randomUUID(), arm, Date.now() + 30 * 86400000].join(".");
     return { ...settings, signals, variant, token: payload + "." + checkoutSignature("menu-order:" + payload) };
 }
 
 export async function attributeMenuOrder(id: string, orderId: string, token: string) {
     const visit = parseMenuVisit(token);
-    if (visit?.id !== id || !(await hasIMenuPlusAccess(id))) return;
+    if (visit?.id !== id || !visit.variant || !(await hasIMenuPlusAccess(id))) return;
     await query(`INSERT INTO imenu_private.menu_order_conversions (visitor_id, order_id)
         SELECT v.id,$1 FROM imenu_private.menu_order_visitors v
         JOIN imenu_private.menu_order_settings s USING (restaurant_id,revision)
