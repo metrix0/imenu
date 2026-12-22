@@ -9,9 +9,10 @@ import { getPublicMenuRestaurant } from "@/app/[slug]/restaurant-data";
 let mockAddons: Array<{ product_key: string; status: string; current_period_ends_at: string | null }> = [];
 let mockAddonError: Error | null = null;
 
-jest.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/vitrine/test", notFound: () => { throw new Error("NOT_FOUND"); } }));
+jest.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/vitrine/test", useParams: () => ({ slug: "test" }), notFound: () => { throw new Error("NOT_FOUND"); } }));
 jest.mock("next/image", () => ({ __esModule: true, default: ({ fill, preload, ...props }: any) => <img {...props} /> }));
 jest.mock("@/lib/database/supabaseClient", () => ({ supabase: {} }));
+jest.mock("@/lib/database/sql", () => ({ query: jest.fn().mockResolvedValue({ rows: [] }) }));
 jest.mock("@/app/[slug]/restaurant-data", () => ({ getPublicMenuRestaurant: jest.fn() }));
 jest.mock("@/components/ui/HybridModal", () => ({ __esModule: true, default: ({ children, open }: any) => <div data-modal-open={String(open)}>{children}</div> }));
 jest.mock("@/components/ui/Tooltip", () => ({ __esModule: true, default: ({ children }: any) => <div>{children}</div> }));
