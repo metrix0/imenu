@@ -5,6 +5,7 @@ import { Minus, Plus, Search } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import { StatusFilter } from "@/components/ui/FilterControls";
 import Dropdown from "@/components/ui/Dropdown";
 import Input from "@/components/ui/Input";
@@ -13,13 +14,13 @@ import { PanelIcon } from "@/components/ui/PanelIcon";
 import SaveStatus from "@/components/ui/SaveStatus";
 import ScrollLoading, { countGroupedItems, visibleGroups } from "@/components/ui/ScrollLoading";
 import TextButton from "@/components/ui/TextButton";
-import Tabs from "@/components/ui/Tabs";
 import Switch from "@/components/ui/Switch";
 import type { MenuItemType } from "../MenuItemRow";
 import { maxQuantity, type StockUpdate, useStockEdits } from "./useStockEdits";
 
 type Category = { id: string; name: string };
-type Group = { category: Category; items: MenuItemType[] };
+type Group = { category: Category; items: MenuItemType[]; allItems: MenuItemType[] };
+type Batch = { category: Category; items: MenuItemType[]; action: "restock" | "enable" | "disable" };
 type Props = {
     items: MenuItemType[];
     categories: Category[];
@@ -43,16 +44,27 @@ function stockState(quantity: number) {
     return quantity <= 5 ? "low" : "normal";
 }
 
+function toggleUpdate(item: MenuItemType): StockUpdate {
+    return {
+        stock_enabled: !item.stock_enabled,
+        stock_quantity: item.stock_enabled ? null : item.stock_quantity ?? 0,
+    };
+}
+
 function StockCategory({ group, disabled, onBatch, children }: {
     group: Group;
     disabled: boolean;
-    onBatch: () => void;
+    onBatch: (batch: Batch) => void;
     children: ReactNode;
 }) {
     const { expanded, triggerProps, contentId } = useCollapsible({ defaultOpen: true });
+    const { category, items, allItems } = group;
+    const tracked = items.filter(item => item.stock_enabled);
+    const untracked = allItems.filter(item => !item.stock_enabled);
+    const checked = untracked.length === 0 ? true : untracked.length === allItems.length ? false : "mixed";
     return (
         <section>
-            <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center justify-between gap-2 pl-1 pr-3 sm:pr-4">
                 <h3 className="min-w-0 text-xl panel-type-xl font-bold panel-weight-medium text-gray-800 panel-text-primary tracking-tight">
                     <button {...triggerProps} className="flex min-h-9 max-w-full cursor-pointer items-center gap-2 text-left" title={group.category.name}>
                         <CollapsibleChevron expanded={expanded} size="md"
@@ -60,8 +72,21 @@ function StockCategory({ group, disabled, onBatch, children }: {
                         <span className="min-w-0 break-words">{group.category.name}</span>
                     </button>
                 </h3>
-                <TextButton className="min-h-9 shrink-0 text-xs panel-type-xs font-medium hover:text-brand"
-                    disabled={disabled} onClick={onBatch}>Ajustar em lote</TextButton>
+                <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+                    {tracked.length > 0 && (
+                        <TextButton className="min-h-9 text-xs panel-type-xs font-medium hover:text-brand"
+                            aria-label="Ajustar em lote" disabled={disabled}
+                            onClick={() => onBatch({ category, items: tracked, action: "restock" })}>
+                            <span className="@max-[420px]:hidden">Ajustar em lote</span>
+                            <span className="@min-[420px]:hidden">Repor</span>
+                        </TextButton>
+                    )}
+                    <Switch checked={checked}
+                        aria-label={`Controlar estoque da categoria ${category.name}`} disabled={disabled}
+                        onClick={() => onBatch(checked === true
+                            ? { category, items: allItems, action: "disable" }
+                            : { category, items: untracked, action: "enable" })} />
+                </div>
             </div>
             <CollapsibleContent id={contentId} expanded={expanded} className="[overflow-anchor:none]">
                 <div className="pt-2">
@@ -74,10 +99,6 @@ function StockCategory({ group, disabled, onBatch, children }: {
     );
 }
 
-const restockAction = "Repor estoque";
-const enableAction = "Ativar controle";
-const batchActions = [restockAction, enableAction];
-
 export default function EstoqueTab({ items, categories, restaurantId, onStockUpdated, onToast }: Props) {
     const stock = useStockEdits(restaurantId, onStockUpdated, onToast);
     const list = useRef<HTMLDivElement>(null);
@@ -85,8 +106,7 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
     const [categoryId, setCategoryId] = useState("");
     const [filter, setFilter] = useState<Filter>("all");
     const [focused, setFocused] = useState<string>();
-    const [bulk, setBulk] = useState<Group>();
-    const [action, setAction] = useState(restockAction);
+    const [bulk, setBulk] = useState<Batch>();
     const [amount, setAmount] = useState("");
     const [applying, setApplying] = useState(false);
 
@@ -101,15 +121,16 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
         return categories.flatMap(category => {
             if (categoryId && category.id !== categoryId) return [];
             const categoryMatches = normalize(category.name).includes(query);
-            const products = (byCategory.get(category.id) ?? [])
+            const allItems = byCategory.get(category.id) ?? [];
+            const products = allItems
                 .filter(item => categoryMatches || normalize(item.name).includes(query))
                 .sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || a.name.localeCompare(b.name));
-            return products.length ? [{ category, items: products }] : [];
+            return products.length ? [{ category, items: products, allItems }] : [];
         });
     }, [categories, categoryId, items, query]);
 
     const counts = { low: 0, empty: 0 };
-    const groups = matches.flatMap(({ category, items }) => {
+    const groups = matches.flatMap(({ category, items, allItems }) => {
         const products = items.filter(item => {
             if (!item.stock_enabled) return filter === "all";
             const state = stockState(item.stock_quantity ?? 0);
@@ -117,7 +138,7 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
             // Keep a row in place while entering a multi-digit quantity under a filter.
             return filter === "all" || filter === state || focused === item.id;
         });
-        return products.length ? [{ category, items: products }] : [];
+        return products.length ? [{ category, items: products, allItems }] : [];
     });
     const groupSize = (group: Group) => group.items.length;
 
@@ -128,22 +149,21 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
         else input.blur();
     }
 
-    const tracked = bulk?.items.filter(item => item.stock_enabled) ?? [];
-    const untracked = bulk?.items.filter(item => !item.stock_enabled) ?? [];
-    const restocking = action === restockAction;
-    const targets = restocking ? tracked : untracked;
+    const restocking = bulk?.action === "restock";
+    const enabling = bulk?.action === "enable";
+    const targets = bulk?.items ?? [];
     const targetLabel = targets.length === 1 ? "1 item" : `${targets.length} itens`;
     const units = Number(amount);
     const invalidAmount = !/^\d+$/.test(amount) || units < 1 || units > maxQuantity ||
-        (restocking && targets.some(item => (item.stock_quantity ?? 0) + units > maxQuantity));
+        targets.some(item => (item.stock_quantity ?? 0) + units > maxQuantity);
 
     async function applyBatch() {
-        if (applying || invalidAmount || !targets.length) return;
+        if (applying || (restocking && invalidAmount) || !targets.length) return;
         setApplying(true);
         // Bound parallel requests even when the category extends past the rendered batch.
         for (let index = 0; index < targets.length; index += 5) {
             await Promise.all(targets.slice(index, index + 5).map(item => {
-                if (!restocking) return stock.schedule(item, { stock_enabled: true, stock_quantity: units }, true);
+                if (!restocking) return stock.schedule(item, toggleUpdate(item), true);
                 const previous = item.stock_quantity ?? 0;
                 return stock.schedule(item, {
                     stock_quantity: previous + units,
@@ -221,10 +241,7 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
                     )}
                     <Switch checked={!!item.stock_enabled} disabled={disabled || stock.pending(item.id)}
                         aria-label={`Controlar estoque de ${item.name}`}
-                        onClick={() => stock.schedule(item, {
-                            stock_enabled: !item.stock_enabled,
-                            stock_quantity: item.stock_enabled ? null : item.stock_quantity ?? 0,
-                        }, true)} />
+                        onClick={() => stock.schedule(item, toggleUpdate(item), true)} />
                 </div>
             </div>
         );
@@ -259,36 +276,33 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
                     total={countGroupedItems(groups, groupSize)} batchSize={30}>
                     {limit => visibleGroups(groups, groupSize, limit).map(({ group, count }) => (
                         <StockCategory key={group.category.id} group={group}
-                            disabled={applying || group.items.some(item => stock.pending(item.id))}
-                            onBatch={() => {
-                                setBulk(group);
+                            disabled={applying || group.allItems.some(item => stock.pending(item.id))}
+                            onBatch={batch => {
+                                setBulk(batch);
                                 setAmount("");
-                                setAction(group.items.some(item => item.stock_enabled) ? restockAction : enableAction);
                             }}>
                             {group.items.slice(0, count).map(renderProduct)}
                         </StockCategory>
                     ))}
                 </ScrollLoading>
             </div>
-            <Modal open={!!bulk} height={580} className="max-w-md" showCloseButton onClose={() => { if (!applying) setBulk(undefined); }}>
+            <ConfirmModal open={!!bulk && !restocking} isLoading={applying} inlineActions
+                onClose={() => { if (!applying) setBulk(undefined); }} onConfirm={applyBatch}
+                variant={enabling ? "primary" : "danger"}
+                title={enabling ? "Ativar o controle de estoque em toda a categoria?" : "Desativar o controle de estoque em toda a categoria?"}
+                description={enabling
+                    ? `O controle será ativado em ${targetLabel} de “${bulk?.category.name}”. Itens com saldo zero ficam indisponíveis.`
+                    : `As quantidades de ${targetLabel} de “${bulk?.category.name}” serão apagadas.`}
+                confirmLabel={enabling ? "Ativar" : "Desativar"} />
+            <Modal open={restocking} height={580} className="max-w-md" showCloseButton onClose={() => { if (!applying) setBulk(undefined); }}>
                 <div className="space-y-4 p-4 sm:p-5">
                     <h3 className="break-words pr-9 text-lg font-semibold">{bulk?.category.name}</h3>
-                    {tracked.length > 0 && untracked.length > 0 && (
-                        <div inert={applying}>
-                            <Tabs tabs={batchActions} active={action} onChange={next => {
-                                if (next !== action) {
-                                    setAction(next);
-                                    setAmount("");
-                                }
-                            }} />
-                        </div>
-                    )}
-                    <Input label={restocking ? "Quantas unidades adicionar a cada item?" : "Com quantas unidades cada item começa?"}
+                    <Input label="Quantas unidades adicionar a cada item?"
                         inputMode="numeric" placeholder="Ex. 10" value={amount} disabled={applying}
                         onChange={event => { if (/^\d*$/.test(event.target.value)) setAmount(event.target.value); }} />
                     <div>
                         <p className="mb-2 text-sm font-medium">
-                            {restocking ? `Reposição para ${targetLabel}` : `Ativar controle de estoque para ${targetLabel}`}
+                            Reposição para {targetLabel}
                         </p>
                         <ul className="max-h-44 divide-y divide-[#e2e5e9] overflow-y-auto rounded-lg border border-[#e2e5e9] px-3">
                             {targets.map(item => {
@@ -297,9 +311,9 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
                                     <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
                                         <span className="min-w-0 flex-1 basis-28 [overflow-wrap:anywhere]">{item.name}</span>
                                         <span className="ml-auto tabular-nums">
-                                            {restocking && <span className="text-gray-500 panel-text-secondary">{previous} un.</span>}
+                                            <span className="text-gray-500 panel-text-secondary">{previous} un.</span>
                                             {!invalidAmount && (
-                                                <strong className="font-medium">{restocking ? ` → ${previous + units}` : units} un.</strong>
+                                                <strong className="font-medium"> → {previous + units} un.</strong>
                                             )}
                                         </span>
                                     </li>
@@ -307,13 +321,10 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
                             })}
                         </ul>
                     </div>
-                    {restocking && targets.some(item => !item.stock_quantity) && (
-                        <p className="text-sm text-gray-500 panel-text-secondary">Os itens esgotados voltarão a ficar disponíveis.</p>
-                    )}
                     <div className="flex flex-wrap justify-end gap-2">
                         <Button variant="secondary" disabled={applying} onClick={() => setBulk(undefined)}>Cancelar</Button>
                         <Button loading={applying} disabled={invalidAmount || !targets.length} onClick={applyBatch}>
-                            {restocking ? `Repor ${targetLabel}` : `Ativar em ${targetLabel}`}
+                            Repor {targetLabel}
                         </Button>
                     </div>
                 </div>
