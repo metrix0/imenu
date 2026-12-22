@@ -162,13 +162,17 @@ test("retrieves only scoped, available menu data and limits its size", async () 
         expect(params).toEqual(["restaurant", "%pizza%", false, ["pizza"]]);
         expect(sql).toMatch(/i.restaurant_id=\$1 AND i.is_available/);
         expect(sql).toMatch(/stock_quantity/);
-        return { rows: [{ name: "Oculto", availability_schedule: [] }, ...Array.from({ length: 30 }, () => ({ name: "Pizza", price_cents: 3000, availability_schedule: null }))] };
+        expect(sql).toContain("SUM(oi.quantity)::int AS units_sold_30d");
+        expect(sql).toContain("o.restaurant_id=$1 AND o.status='done' AND o.created_at>=now()-interval '30 days'");
+        expect(sql).toContain("units_sold_30d DESC, c.position,i.position,i.id");
+        return { rows: [{ name: "Oculto", availability_schedule: [] }, ...Array.from({ length: 30 }, () => ({ name: "Pizza", price_cents: 3000, units_sold_30d: 12, availability_schedule: null }))] };
     });
     expect(await getWhatsAppAiReply(input)).toEqual({ text: "Temos pizza a partir de R$ 30." });
     const sent = create.mock.calls[1][0].input.find((item: any) => item.type === "function_call_output");
     const data = JSON.parse(sent.output);
     expect(data.items).toHaveLength(16);
     expect(data.items.every((item: any) => item.name === "Pizza")).toBe(true);
+    expect(data.items[0].units_sold_30d).toBe(12);
 });
 test("provides available category names for broad requests and keeps the restaurant voice", async () => {
     const available = { availability_schedule: null, item_schedule: null };

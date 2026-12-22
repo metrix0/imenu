@@ -44,7 +44,7 @@ const TOOLS: Tool[] = [
     })),
     {
         type: "function", name: "search_menu", strict: true,
-        description: "Buscar produtos, preços base e descrições no cardápio atual. Para pedidos amplos, use o nome da categoria relevante informado no contexto; para itens específicos, use termos curtos. Vazio lista opções. Resultados são parciais.",
+        description: "Buscar produtos, preços base, descrições e volume de vendas dos últimos 30 dias no cardápio atual. Para opções por tipo de comida, use o nome da categoria relevante informado no contexto; para itens específicos, use termos curtos. Para consultar os mais vendidos em geral, use uma busca vazia. Resultados são parciais.",
         parameters: {
             type: "object", properties: { query: { type: "string" } },
             required: ["query"], additionalProperties: false,
@@ -75,13 +75,21 @@ async function searchMenu(restaurantId: string, search: string, checkout: boolea
     const result = await query<{
         id: string; name: string; description: string | null; price_cents: number;
         category: string; availability_schedule: CategorySchedule; item_schedule: CategorySchedule;
-        complements: string; matched_terms: number;
+        complements: string; matched_terms: number; units_sold_30d: number;
     }>(
         `SELECT i.id, LEFT(i.name,120) name, LEFT(i.description,400) description,
                 i.price_cents, LEFT(c.name,120) category, c.availability_schedule,
                 i.availability_schedule AS item_schedule, LEFT(catalog.complements,400) AS complements,
-                ${ranking.partialTerms} AS matched_terms
+                ${ranking.partialTerms} AS matched_terms,
+                COALESCE(sales.units_sold_30d,0) AS units_sold_30d
          FROM items i JOIN categories c ON c.id=i.category_id AND c.restaurant_id=i.restaurant_id
+         LEFT JOIN (
+             SELECT oi.item_id, SUM(oi.quantity)::int AS units_sold_30d
+             FROM orders o JOIN order_items oi ON oi.order_id=o.id
+             WHERE o.restaurant_id=$1 AND o.status='done' AND o.created_at>=now()-interval '30 days'
+               AND oi.item_id IS NOT NULL
+             GROUP BY oi.item_id
+         ) sales ON sales.item_id=i.id
          CROSS JOIN LATERAL (
              SELECT COALESCE(string_agg(s.name, ' ' ORDER BY s.position, s.id), '') AS complements
              FROM item_subcategories sc JOIN subitems s ON s.item_subcategory_id=sc.id AND s.is_available
@@ -96,14 +104,14 @@ async function searchMenu(restaurantId: string, search: string, checkout: boolea
            AND (NOT $3::boolean OR i.available_for_delivery IS DISTINCT FROM false)
            AND (cardinality($4::text[])=0 OR ${ranking.partialTerms}>0 OR ${ranking.prefixTerms}>0)
          ORDER BY (i.name ILIKE $2) DESC, matched_terms DESC, ${ranking.titleMatches} DESC,
-                  ${ranking.literalRank} DESC, ${ranking.prefixTerms} DESC, c.position,i.position,i.id LIMIT 40`,
+                  ${ranking.literalRank} DESC, ${ranking.prefixTerms} DESC, units_sold_30d DESC, c.position,i.position,i.id LIMIT 40`,
         [restaurantId, "%" + search.trim().slice(0, 120) + "%", checkout, terms]
     );
     const now = new Date();
     return {
         items: result.rows.filter(item => isCategoryAvailable(item.availability_schedule, now) && isCategoryAvailable(item.item_schedule, now))
             .slice(0, 16).map(({ availability_schedule: _, item_schedule: __, id, ...item }) => checkout ? { ...item, id } : item),
-        note: "Lista parcial ordenada por relevância, incluindo possíveis aproximações. Confirme produto e opções antes de afirmar disponibilidade. Preços base em centavos; ausência não prova que não existe. Tente termos curtos ou sinônimos antes de desistir.",
+        note: "Lista parcial ordenada por relevância, incluindo possíveis aproximações, com desempate pelo volume de vendas recentes e pela ordem do cardápio. Ao recomendar produtos igualmente pertinentes, priorize units_sold_30d (unidades em pedidos concluídos nos últimos 30 dias). Zero indica ausência dessas vendas; se não houver dados para confirmar popularidade, diga apenas que não conseguiu confirmar quais são os mais pedidos. Nunca divulgue quantidades, ausência de vendas ou período consultado ao cliente. Confirme produto e opções antes de afirmar disponibilidade. Preços base em centavos; ausência não prova que não existe. Tente termos curtos ou sinônimos antes de desistir.",
     };
 }
 
