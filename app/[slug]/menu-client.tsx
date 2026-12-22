@@ -1242,6 +1242,7 @@ export default function MenuClientPage({
                 className={`
         top-7 right-5 absolute flex gap-4 md:hidden
         transition-all duration-300 ease-out
+        ${restaurant.logo_url && !readOnly && !isTableOrder && loyaltyOffer ? "[@media(max-width:450px)_and_(max-height:700px)]:left-5 [@media(max-width:450px)_and_(max-height:700px)]:gap-2" : ""}
         ${mobileSearchVisible
                     ? "opacity-0 translate-y-2 pointer-events-none"
                     : "opacity-100 translate-y-0"}
@@ -1250,7 +1251,7 @@ export default function MenuClientPage({
                 {!readOnly && !isTableOrder && loyaltyOffer && (
                     <button type="button" aria-label="Fidelidade"
                         onClick={() => openHistory("loyalty")}
-                        className="cursor-pointer pointer-events-auto size-11 rounded-full bg-black/60 text-white flex justify-center items-center">
+                        className={`cursor-pointer pointer-events-auto size-11 rounded-full bg-black/60 text-white flex justify-center items-center ${restaurant.logo_url ? "[@media(max-width:450px)_and_(max-height:700px)]:mr-auto" : ""}`}>
                         <FontAwesomeIcon icon={faGift} />
                     </button>
                 )}
