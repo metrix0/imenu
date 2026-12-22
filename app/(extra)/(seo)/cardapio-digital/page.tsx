@@ -44,9 +44,9 @@ const comparisonRows = [
         name: "iMenu",
         href: "/cardapio-digital-gratuito",
         logo: "/logos/LogoMark_Brand.png",
-        features: "Robô de WhatsApp, gestão, analytics, QR Code na mesa, e mais! Inteligência artificial de ponta.",
+        features: "Robô de WhatsApp, gestão, analytics, QR Code na mesa, e muito mais! Inteligência artificial de ponta.",
         offer: "Grátis, sem limites, sem taxas",
-        price: "totalmente gratuito para sempre",
+        price: "Totalmente gratuito, para sempre",
     },
     {
         name: "Anota AI",
@@ -112,14 +112,6 @@ const comparisonRows = [
         price: "Planos a partir de R$ 199,90/mês.",
         features: "PDV, QR Code para mesas, cardápio para delivery e integração com marketplaces.",
     },
-    {
-        name: "Delivery Direto",
-        href: "/delivery-direto",
-        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://deliverydireto.com.br",
-        offer: "Mensalidade sob consulta",
-        price: "Pedidos ilimitados, sem comissão.",
-        features: "Cardápio para delivery, vendas por WhatsApp, QR Code e pagamento online.",
-    },
 ];
 
 export const metadata = {
@@ -156,7 +148,7 @@ export default function Page() {
 
             <FreeMenuHero
                 heading={<>Top 5 Cardápios Digitais <span className="text-[#c43700]">Gratuitos</span> no Brasil</>}
-                description="Compare os cinco destaques e mais cinco opções para delivery e salão. Veja quais são grátis e teste como seu cliente monta um pedido pelo celular."
+                description="Compare os cinco destaques e mais quatro opções para delivery e salão. Veja quais são grátis e teste como seu cliente monta um pedido pelo celular."
                 signupLabel="Criar meu cardápio grátis"
                 comparisonHref="#comparacao"
             />
