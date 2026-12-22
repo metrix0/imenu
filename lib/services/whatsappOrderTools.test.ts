@@ -232,6 +232,72 @@ async function prepare(payment = "pix", destination = "retirada") {
     return { checkout, code, summary: result.reply };
 }
 
+it("provides the restaurant's category restriction when checking pizza choices", async () => {
+    Object.assign(restaurant, { pizza_settings: { enabled: true, category_ids: ["pizzas"], same_category_only: true } });
+    Object.assign(item, { category_id: "pizzas" });
+    const checkout = await loadWhatsAppOrderTools(context);
+    expect(await checkout.execute("order_options", { item_id: productId })).toMatchObject({
+        output: { max_flavors: 2, category_id: "pizzas", same_category_only: true },
+    });
+});
+
+it("applies a payment correction during review and retires the cash code", async () => {
+    const { checkout, code } = await prepare("dinheiro");
+    expect(await checkout.execute("order_review", { payment: "debito-entrega", skip_upsell: true }))
+        .toMatchObject({ reply: expect.stringContaining("Pagamento: Débito (Na retirada)") });
+    expect(draft?.payment).toBe("debito-entrega");
+    expect(await checkout.confirm(code)).toContain("não corresponde");
+    expect(orderInsert).toBeNull();
+});
+
+it("keeps valid details but blocks review and confirmation after an unavailable payment change", async () => {
+    const { checkout, code } = await prepare("dinheiro");
+    expect(await checkout.execute("order_set_details", { name: "Rita", payment: "credito-entrega" }))
+        .toMatchObject({ output: { error: expect.stringContaining("formas de pagamento") } });
+    expect(draft?.name).toBe("Rita");
+    expect(draft?.payment).toBeUndefined();
+    expect(await checkout.execute("order_review", { payment: null })).toMatchObject({ output: { error: expect.any(String) } });
+    expect(await checkout.confirm(code)).toContain("não corresponde");
+    expect(orderInsert).toBeNull();
+});
+
+it("answers a cart contents question without tracking an order or replacing its confirmation code", async () => {
+    jest.replaceProperty(process, "env", { ...process.env, OPENAI_API_KEY: "test-key" });
+    const { summary } = await prepare("dinheiro");
+    const order = { draft };
+    const reply = await getWhatsAppAiReply({
+        ...context, sessionName: "fixture", messageId: "fixture", body: "Já coloquei hambúrguer?",
+        variables: { LINK_DO_CARDAPIO: context.menuLink },
+        restaurantHours: { availability_json: store.availability_json, is_closed: null, manual_open_until: null, preorder_only: false },
+        demo: { order, history: [{ id: "summary", body: summary, fromMe: true, timestamp: Date.now() / 1000 }] },
+    });
+    expect(reply).toEqual({ text: expect.stringContaining("2× Hambúrguer · Grande") });
+    expect(order.draft).toBe(draft);
+    expect(OpenAI).not.toHaveBeenCalled();
+});
+
+it("allows the official review on the last checkout round without another model call", async () => {
+    await prepareOffer();
+    jest.replaceProperty(process, "env", { ...process.env, OPENAI_API_KEY: "test-key" });
+    const create = jest.fn();
+    (OpenAI as unknown as jest.Mock).mockImplementation(() => ({ responses: { create } }));
+    const call = (name: string, args = {}) => create.mockResolvedValueOnce({
+        output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: "call" }],
+    });
+    for (let i = 0; i < 8; i++) call("order_options", { item_id: productId });
+    call("order_set_details", { name: "Rita", payment: "dinheiro", schedule: "agora", destination: "retirada" });
+    call("order_review", { payment: null, skip_upsell: false });
+    const reply = await getWhatsAppAiReply({
+        ...context, sessionName: "fixture", messageId: "fixture", body: "Pode mandar o resumo?",
+        variables: { LINK_DO_CARDAPIO: context.menuLink },
+        restaurantHours: { availability_json: store.availability_json, is_closed: null, manual_open_until: null, preorder_only: false },
+    });
+    expect(reply).toEqual({ text: expect.stringMatching(/Nome: Rita[\s\S]+CONFIRMAR \d{6}/) });
+    expect(create).toHaveBeenCalledTimes(10);
+    expect(create.mock.calls[9][0]).toMatchObject({ tool_choice: "auto", tools: [{ name: "order_review" }] });
+    expect(orderInsert).toBeNull();
+});
+
 it("monta pedido, calcula taxa pelo endereço e gera o Pix oficial somente após confirmação", async () => {
     const { checkout, code, summary } = await prepare("pix", "entrega");
     expect(summary).toContain("2× Hambúrguer");

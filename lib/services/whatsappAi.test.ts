@@ -174,6 +174,15 @@ test("retrieves only scoped, available menu data and limits its size", async () 
     expect(data.items.every((item: any) => item.name === "Pizza")).toBe(true);
     expect(data.items[0].units_sold_30d).toBe(12);
 });
+test("reuses the same search only within a single message", async () => {
+    for (let turn = 0; turn < 2; turn++) {
+        create.mockResolvedValueOnce(call("search_menu", { query: "pizza" }))
+            .mockResolvedValueOnce(call("search_menu", { query: " Pizza " }));
+        await getWhatsAppAiReply(input);
+    }
+    expect((query as jest.Mock).mock.calls.filter(([sql]) => sql.includes("units_sold_30d"))).toHaveLength(2);
+});
+
 test("provides available category names for broad requests and keeps the restaurant voice", async () => {
     const available = { availability_schedule: null, item_schedule: null };
     (query as jest.Mock).mockImplementation(async (sql: string, params: unknown[]) => {

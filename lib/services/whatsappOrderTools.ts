@@ -1,4 +1,5 @@
 import { structuredAddress } from "./checkoutCustomer";
+import { CHECKOUT_PAYMENT_METHODS } from "@/lib/payments/deliveryMethods";
 import { rankAutomaticUpsells, type AutomaticUpsellRecommendations } from "@/lib/upsell/recommendations";
 import { formatPrice, promotionPrice } from "@/lib/utils/formatPrice";
 import { randomInt, randomUUID } from "node:crypto";
@@ -24,6 +25,10 @@ import {
 const MAX_LINES = 12;
 const lineSchema = { type: ["string", "null"], description: "ID da linha existente, ou null para adicionar uma linha." };
 const nullable = { type: ["string", "null"] };
+const paymentSchema = {
+    ...nullable, enum: [...CHECKOUT_PAYMENT_METHODS, null],
+    description: "Forma escolhida expressamente nesta mensagem ou null. Mesmo na retirada, use debito-entrega para débito e credito-entrega para crédito. Perguntar se aceita não é escolher.",
+};
 const number = { type: "integer", minimum: 1, maximum: 99 };
 
 function tool(name: string, description: string, properties: Record<string, unknown> = {}): Tool {
@@ -60,13 +65,14 @@ export const WHATSAPP_ORDER_TOOLS = [
         name: nullable,
         destination: { type: ["string", "null"], enum: ["entrega", "retirada", null] },
         schedule: { ...nullable, description: "'agora' ou data e hora ISO com fuso -03:00." },
-        payment: nullable,
+        payment: paymentSchema,
         ...Object.fromEntries(ADDRESS_KEYS.map(key => [key, nullable])),
     }),
     tool("order_validate_address", "Valida internamente o endereço de entrega registrado e retorna a taxa. Use quando a etapa de endereço estiver completa, antes de avançar para pagamento. Se forem apresentadas áreas cadastradas alternativas, pergunte qual se aplica e informe a área confirmada pelo cliente.", {
         delivery_zone: { ...nullable, description: "Nome exato da área cadastrada confirmada pelo cliente, ou null quando não houver escolha de faixa." },
     }),
-    tool("order_review", "Mostra o resumo oficial e pode oferecer um único extra. Encerra o turno imediatamente. Antes de chamar, aplique as alterações solicitadas e verifique o resultado. Para dúvidas sobre a oferta, responda sem chamar esta ferramenta.", {
+    tool("order_review", "Aplica a escolha de pagamento, mostra o resumo oficial e pode oferecer um único extra. Encerra o turno. Aplique as demais alterações antes. Para dúvidas sobre a oferta, responda sem chamar esta ferramenta.", {
+        payment: paymentSchema,
         skip_upsell: { type: "boolean", description: "Padrão false. Use true somente se o cliente pediu apenas o resumo, dispensou sugestões ou indicou limite de gastos. Escolher um produto sem borda ou sem outro complemento não dispensa sugestões." },
     }),
     tool("order_receipt", "Reenvia o comprovante do pedido deste chat, com Pix copia e cola se ainda estiver pendente."),
@@ -78,13 +84,17 @@ type ToolResult = { output: unknown } | { reply: string } | { handoff: true };
 const ORDER_INSTRUCTIONS = [
     "Você pode montar a sacola e guiar o cliente até a confirmação neste chat. Para ver o cardápio visual, use menu_link.",
     "Se o cliente quer pedir e ainda não citou produtos, pergunte o que deseja. Para pedir, encontre IDs com search_menu e descubra complementos com order_options. Pergunte por produto, quantidade, sabores e complementos obrigatórios se houver dúvida. Nunca escolha substituições ou adicionais por conta própria.",
-    "Use order_set_pending_items para guardar todos os produtos ainda não registrados e suas escolhas pendentes. Não avance para fechamento enquanto houver escolha de produto pendente. Nunca afirme que adicionou ou anotou na sacola sem sucesso de order_set_item. A sacola atual é a fonte de verdade; evite duplicar itens já registrados.",
+    "Reaproveite resultados de busca e opções deste turno. Se o nome ou sabor informado corresponde a um único produto, não peça reconfirmação pela descrição dos ingredientes. Registre juntos os dados já informados em order_set_details.",
+    "Para pizza meio a meio, consulte order_options de cada sabor. Se same_category_only for true, só combine category_id iguais. Se forem diferentes, explique que só combinamos sabores da mesma categoria e pergunte qual sabor manter. Para combinações permitidas, use uma linha com os dois IDs e os complementos do primeiro sabor.",
+    "Registre itens completos diretamente com order_set_item. Antes de responder, use order_set_pending_items para guardar todos os produtos ainda não registrados e limpar pendências resolvidas. Não avance para fechamento enquanto houver escolha de produto pendente. Nunca afirme que adicionou ou anotou na sacola sem sucesso de order_set_item. A sacola atual é a fonte de verdade; evite duplicar itens já registrados.",
     "Registre nome, tipo de atendimento e horário. Para entrega, complete a etapa do endereço antes de pedir a forma de pagamento. Consulte order_checkout_options para saber se o CEP é obrigatório e quais modalidades estão disponíveis. Use o CEP informado pelo cliente para preencher o endereço.",
     "Quando o cliente escolher entrega, consulte order_previous_address se ainda não houver endereço. Ofereça usar o endereço anterior e peça confirmação; só registre com order_set_details após o cliente confirmar. Não reutilize automaticamente. Registre os dados conforme chegam, peça somente o que falta e, quando o endereço estiver completo, chame order_validate_address. Só avance ao pagamento quando o sistema confirmar endereco_validado. Quando a validação for bem-sucedida, avance diretamente para a próxima informação necessária, por exemplo, 'Qual forma de pagamento você prefere?'. Mantenha o resultado da validação interno, salvo se o cliente perguntar a respeito. Se o cliente já informou o pagamento, registre-o após validar, sem perguntar novamente.",
     "Se a validação apresentar áreas do mesmo bairro com taxas diferentes, pergunte qual faixa ou avenida corresponde ao endereço. Use a resposta do cliente para selecionar uma área cadastrada com order_validate_address. Não invente nem escolha a taxa por conta própria. Se faltar informação ou o cliente não conseguir resolver, ofereça atendente.",
     "Se o cliente desistir claramente do pedido em andamento, use order_discard_cart imediatamente para encaminhar ao atendente. Não confunda remover um produto, trocar uma opção ou recusar uma promoção com desistir de todo o pedido.",
     "As ferramentas validam preços, estoque, complementos, mínimo, endereço, taxa, horário e pagamento. Quando a sacola estiver completa e as dúvidas resolvidas, chame order_review. Somente o código de confirmação do resumo, enviado pelo próprio cliente, autoriza o envio. Nunca afirme que criou um pedido sem resultado do sistema.",
-    "Apenas order_review oferece extras. Com uma oferta pendente (upsell), responda à dúvida do cliente e aguarde, inclusive se ele também recusar. Para informar o preço do extra, use upsell.priceCents em centavos. Registre alterações antes do resumo, inclusive pagamento via order_set_details. Só inclua o extra via order_set_item após aceitação explícita. Se o cliente recusar sem outras perguntas ou quiser seguir, chame order_review sem incluir o extra.",
+    "Se só falta escolher ou trocar o pagamento, passe a escolha diretamente a order_review. Nunca mantenha a forma anterior após uma troca recusada. Para dúvidas de pagamento na retirada, consulte order_checkout_options. Nunca prometa um resumo futuro.",
+    "Se a pessoa pergunta se já incluiu algo, responda diretamente com os nomes e quantidades da sacola atual, sem chamar order_status nem gerar outro resumo. A sacola aguardando confirmação ainda não foi enviada.",
+    "Apenas order_review oferece extras. Com uma oferta pendente (upsell), responda à dúvida do cliente e aguarde, inclusive se ele também recusar. Para informar o preço do extra, use upsell.priceCents em centavos. Só inclua o extra via order_set_item após aceitação explícita. Se o cliente recusar sem outras perguntas ou quiser seguir, chame order_review sem incluir o extra.",
     "Mesmo que a pessoa diga sim, aceitar ou confirmar, não presuma que o pedido foi enviado. Mostre um resumo oficial se ainda não foi enviado. Se já foi enviado, peça que a pessoa responda exatamente com o comando do resumo.",
     "Em caso de dúvida sobre Pix, chame order_receipt para o último pedido deste chat ou order_status para o acompanhamento. Nunca confirme pagamento com base em foto ou texto do cliente.",
 ].join("\n");
@@ -289,9 +299,11 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                     const item = products.get(args.item_id);
                     if (!item?.is_available) throw new WhatsAppOrderError("Produto indisponível.");
                     const settings = parsePizzaSettings(store.pizza_settings);
+                    const pizza = isPizzaItem(item, settings);
                     return { output: {
                         item: item.name, price_cents: item.price_cents,
-                        max_flavors: isPizzaItem(item, settings) ? settings.max_flavors : 1,
+                        max_flavors: pizza ? settings.max_flavors : 1,
+                        ...(pizza ? { category_id: item.category_id, same_category_only: settings.same_category_only } : {}),
                         groups: item.subcategories.map(group => ({
                             name: group.name, min: group.min_select,
                             max: group.max_select === 0 && !group.allow_multiple_units ? 1 : group.max_select,
@@ -386,10 +398,6 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                         if (!Number.isFinite(date.getTime())) throw new WhatsAppOrderError("Informe data e horário válidos.");
                         next.schedule = date.toISOString();
                     }
-                    const payment = typeof args.payment === "string" ? args.payment : undefined;
-                    if (payment !== undefined && !whatsappPaymentOptions(await restaurant(), next.destination).some(option => option.method === payment)) {
-                        throw new WhatsAppOrderError("Escolha uma das formas de pagamento disponíveis.");
-                    }
                     if (ADDRESS_KEYS.some(key => typeof args[key] === "string")) {
                         const cep = cleanText(args.cep).replace(/\D/g, "");
                         const address = { ...next.address } as DraftAddress;
@@ -417,6 +425,16 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                             next.deliveryValidation = undefined;
                         }
                         next.address = address;
+                    }
+                    const payment = typeof args.payment === "string" ? args.payment : undefined;
+                    if (payment !== undefined) {
+                        // A rejected change must not leave the old payment or confirmation code usable.
+                        next.payment = undefined;
+                        const options = whatsappPaymentOptions(await restaurant(), next.destination);
+                        if (!options.some(option => option.method === payment)) {
+                            if (draft || name || next.destination || next.address || next.schedule !== undefined) await update(next);
+                            return { output: { draft: draftForModel(), error: "Escolha uma das formas de pagamento disponíveis.", pagamentos: options } };
+                        }
                     }
                     if (payment && next.destination === "entrega" && !next.deliveryValidation) {
                         try {
@@ -468,7 +486,16 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
             return execute(name, args);
         });
     };
-    return { instructions: ORDER_INSTRUCTIONS, draftForModel, execute: executeWithRetry, confirm, answerUpsell };
+    async function runTool(name: string, args: Record<string, unknown>) {
+        const draft = activeDraft();
+        if (name === "order_review" && draft && typeof args.payment === "string" && args.payment !== draft.payment) {
+            // Keep the payment write and the review in separate retry scopes.
+            const result = await executeWithRetry("order_set_details", { payment: args.payment });
+            if (activeDraft()?.payment !== args.payment) return result;
+        }
+        return executeWithRetry(name, args);
+    }
+    return { instructions: ORDER_INSTRUCTIONS, draftForModel, execute: runTool, confirm, answerUpsell };
 }
 
 function cleanText(value: unknown, length = 120) {
