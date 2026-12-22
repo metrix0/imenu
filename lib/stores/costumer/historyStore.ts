@@ -9,6 +9,16 @@ let requestVersion = 0;
 
 type HistoryStep = "input_phone" | "view_history";
 
+export type HistoryOrder = Order & {
+    items?: {
+        id: string;
+        name: string;
+        quantity: number;
+        total_cents: number;
+        extras: { name: string; quantity: number }[];
+    }[];
+};
+
 type HistoryStore = {
     isOpen: boolean;
     step: HistoryStep;
@@ -19,7 +29,7 @@ type HistoryStore = {
     loyaltyBalance: LoyaltyBalance | null;
     program: LoyaltyOffer | null;
     restaurantId: string | null;
-    orders: Order[];
+    orders: HistoryOrder[];
 
     openModal: () => void;
     closeModal: () => void;

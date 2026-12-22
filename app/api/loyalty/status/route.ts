@@ -95,7 +95,25 @@ export async function POST(request: Request) {
                 total_cents,
                 created_at,
                 loyalty_credited,
-                loyalty_points_used
+                loyalty_points_used,
+                subtotal_cents,
+                delivery_cents,
+                is_delivery,
+                ARRAY(
+                    SELECT json_build_object(
+                        'id', line.id, 'name', line.name, 'quantity', line.quantity,
+                        'total_cents', line.total_cents,
+                        'extras', ARRAY(
+                            SELECT json_build_object('name', extra.name, 'quantity', extra.quantity)
+                            FROM order_item_subitems extra
+                            WHERE extra.order_item_id = line.id
+                            ORDER BY extra.id
+                        )
+                    )
+                    FROM order_items line
+                    WHERE line.order_id = orders.id
+                    ORDER BY line.id
+                ) AS items
             FROM orders
             WHERE restaurant_id = $1
               AND regexp_replace(

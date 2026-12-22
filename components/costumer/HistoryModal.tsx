@@ -246,8 +246,18 @@ export default function HistoryModal({
                     </div>
                 )}
 
-                {program && (
-                    <h2 className="text-[22px]/7 font-semibold text-[var(--im-menu-text,#111827)] md:pr-8">{program.closing ? "Fidelidade em encerramento" : "Peça e Ganhe com Fidelidade"}</h2>
+                {(program || visibleStep === "view_history") && (
+                    <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-[var(--im-menu-surface,#fff)] py-1 md:pr-9">
+                        <h2 className={program ? "text-[22px]/7 font-semibold" : "text-base/7 font-semibold"}>
+                            {program ? program.closing ? "Fidelidade em encerramento" : "Peça e Ganhe com Fidelidade" : "Histórico recente"}
+                        </h2>
+                        {visibleStep === "view_history" && (
+                            <button type="button" onClick={reset} disabled={checkingReward}
+                                className="min-h-7 shrink-0 cursor-pointer text-xs font-medium text-[var(--im-menu-link,#f14400)] hover:underline">
+                                Trocar número
+                            </button>
+                        )}
+                    </div>
                 )}
 
                 {program && (
@@ -313,22 +323,9 @@ export default function HistoryModal({
                 )}
 
                 {visibleStep === "view_history" && (
-                    <div className="space-y-4 animate-fadeIn">
-                        <div>
-                            <h3 className="mb-3 text-base font-semibold">
-                                Histórico recente
-                            </h3>
-
-                            <HistoryOrderList orders={orders} showLoyalty={Boolean(activeOffer)} />
-                        </div>
-
-                        <Button
-                            variant="secondary"
-                            onClick={reset}
-                            className="w-full text-xs text-[var(--im-menu-subtle,#9ca3af)] hover:text-[var(--im-menu-muted,#4b5563)]"
-                        >
-                            Sair / Trocar número
-                        </Button>
+                    <div className="animate-fadeIn">
+                        {program && <h3 className="mb-3 text-base font-semibold">Histórico recente</h3>}
+                        <HistoryOrderList orders={orders} showLoyalty={Boolean(activeOffer)} />
                     </div>
                 )}
             </div>
