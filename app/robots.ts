@@ -39,6 +39,11 @@ export default function robots(): MetadataRoute.Robots {
                 allow: "/",
             },
             {
+                userAgent: ["facebookexternalhit", "Facebot"],
+                allow: ["/$", "/restaurante/dados/privacidade", "/restaurante/dados/exclusao-de-dados"],
+                disallow: "/",
+            },
+            {
                 // AI training must stay excluded independently of search.
                 userAgent: [
                     "GPTBot",

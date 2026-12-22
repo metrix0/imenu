@@ -49,6 +49,11 @@ test.each([
     expect(groupFor(agent)?.disallow).toBe("/");
 });
 
+test.each(["facebookexternalhit", "Facebot"])("allows Meta verification and legal pages for %s", agent => {
+    expect(groupFor(agent)?.allow).toEqual(["/$", "/restaurante/dados/privacidade", "/restaurante/dados/exclusao-de-dados"]);
+    expect(groupFor(agent)?.disallow).toBe("/");
+});
+
 test("keeps unknown bots blocked and the canonical sitemap unchanged", () => {
     expect(groupFor("*")?.disallow).toBe("/");
     expect(robots().sitemap).toBe("https://www.imenuapp.com.br/sitemap.xml");

@@ -921,7 +921,9 @@ export async function runChat(args: {
       round = args.resume?.round || 0;
     const deadline = batched ? Infinity : deep ? analysisDeadline : Date.now() + 220000;
     const analysisRepairInstruction = "Etapa excepcional de correção: corrija uma única vez somente as propostas que falharam na verificação, usando os erros retornados e os dados já lidos. Preserve as propostas válidas e nunca repita uma que já foi registrada. Se não for possível corrigir com segurança, encerre a verificação. Recalcule uma única projeção conjunta após as propostas corrigidas, incluindo somente oportunidades sustentadas.";
-    const resumedRepair = deep && input.some(m => m.role === "developer" && m.content === analysisRepairInstruction);
+    const analysisEstimateRepairInstruction = "Etapa excepcional de correção: a estimativa falhou. Corrija as propostas que falharam e prepare com propose_action as propostas válidas que faltam para as oportunidades verificadas. Preserve as propostas válidas e nunca repita uma que já foi registrada. Envie estimate_revenue uma única vez com todas as oportunidades sustentadas, após as propostas. Se não for possível corrigir com segurança, encerre a verificação.";
+    const resumedRepair = deep && input.some(m => m.role === "developer" &&
+      [analysisRepairInstruction, analysisEstimateRepairInstruction].includes(m.content));
     let maxOutput = deep ? LIMITS.analysisOutput + (resumedRepair ? LIMITS.analysisVerificationOutput : 0) : LIMITS.chatOutput;
     const chatTools = isChatConversation
       ? assistantTools.filter(({ name }) => !focusedImageRequest(message) ||
@@ -1116,11 +1118,11 @@ export async function runChat(args: {
             )).rows : [];
           }
           if (!report.potential_estimate.available) {
+            const requested = input.filter(item => item.type === "function_call" && item.name === "estimate_revenue").reverse();
             let projection = estimateAnalysisFromProposals(ctx, pending, projectionDays);
             let phase = "projection_fallback";
             if (!projection.available) {
               phase = "projection_reviews";
-              const requested = input.filter(item => item.type === "function_call" && item.name === "estimate_revenue").reverse();
               let recovered: Data | null = null;
               for (const call of requested) {
                 let request: Data;
@@ -1132,9 +1134,16 @@ export async function runChat(args: {
             }
             report.potential_estimate = { type: "potential", ...projection };
             projectionChanged = true;
-            if (projection.available) await recordTokens(restaurant, run, 0, 0, {
-              round, phase, status: "completed", available: true,
-            });
+            if (projection.available) {
+              await recordTokens(restaurant, run, 0, 0, { round, phase, status: "completed", available: true });
+              const lastEstimate = requested[0];
+              if (lastEstimate && input.some(item => item.type === "function_call_output" &&
+                item.call_id === lastEstimate.call_id && typeof item.output === "string" && JSON.parse(item.output)?.error)) {
+                await recordTokens(restaurant, run, 0, 0, {
+                  round, phase: "tool", name: "estimate_revenue", status: "recovered", recovery: phase,
+                });
+              }
+            }
           }
           const conditional = conditionalMarketingEstimate(ctx, report.potential_estimate, projectionDays);
           if (conditional) {
@@ -1182,6 +1191,7 @@ export async function runChat(args: {
       }
       let repairInstruction: string | null = null;
       let failedAnalysisProposal = false;
+      let failedAnalysisEstimate = false;
       const failedAssistantTools = new Set<string>();
       // Reads are replayed in every remaining round. Reserve room for the
       // verification output and the final report before accepting more pages.
@@ -1615,6 +1625,7 @@ export async function runChat(args: {
           };
         }
         if (deep && call.name === "propose_action" && result?.error) failedAnalysisProposal = true;
+        if (deep && call.name === "estimate_revenue" && result?.error) failedAnalysisEstimate = true;
         let output = JSON.stringify(result);
         if (["read_data", "read_proposals", "read_report", "sales_metrics", "measure_actions", "search_imenu_knowledge"]
           .includes(call.name) && !result?.error) {
@@ -1656,7 +1667,11 @@ export async function runChat(args: {
       if (deep && failedAnalysisProposal && round < LIMITS.analysisRounds - 1) {
         input.push({ role: "developer", content: "Uma ou mais propostas falharam. Na próxima verificação, corrija apenas os registros que falharam usando os erros e dados verificados, sem repetir propostas confirmadas." });
       }
-      if (deep && failedAnalysisProposal && round === LIMITS.analysisRounds - 1 && maxRounds === LIMITS.analysisRounds) {
+      const needsEstimateRepair = failedAnalysisEstimate && !estimated;
+      if (deep && needsEstimateRepair && round < LIMITS.analysisRounds - 1) {
+        input.push({ role: "developer", content: "A estimativa falhou. Na próxima verificação, prepare as propostas válidas que faltam e corrija a estimativa com os erros retornados e os dados verificados." });
+      }
+      if (deep && (failedAnalysisProposal || needsEstimateRepair) && round === LIMITS.analysisRounds - 1 && maxRounds === LIMITS.analysisRounds) {
         // One extra tool round only when a validation/persistence failure occurs.
         // Reserve the normal synthesis budget and keep the checkpoint resumable.
         const repairContext = estimateInputTokens(input.map(item => item.type === "reasoning" ? { ...item, encrypted_content: undefined } : item)) +
@@ -1667,7 +1682,7 @@ export async function runChat(args: {
           estimated = false;
           const index = cards.findIndex(card => card.type === "potential");
           if (index !== -1) cards.splice(index, 1);
-          input.push({ role: "developer", content: analysisRepairInstruction });
+          input.push({ role: "developer", content: needsEstimateRepair ? analysisEstimateRepairInstruction : analysisRepairInstruction });
         }
       }
       if (deep) {

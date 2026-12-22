@@ -40,8 +40,8 @@ function menuFixtureRows(url) {
 
 const rowSelector = id => `[data-menu-item-id="${id}"] .panel-menu-row`;
 
-async function measure(page, selector, editing) {
-    return page.evaluate(({ selector, editing }) => {
+async function measure(page, selector) {
+    return page.evaluate(selector => {
         const row = document.querySelector(selector);
         if (!row) throw new Error("Menu item row is missing");
         const rowRect = row.getBoundingClientRect();
@@ -82,30 +82,26 @@ async function measure(page, selector, editing) {
             return [style.fontSize, style.fontWeight, style.lineHeight, style.color];
         };
         const compact = innerWidth < 1024;
-        const units = elements("span").filter(element => element.textContent === "un.");
+        const units = elements("span").filter(element => element.children.length === 0 && element.textContent === "un.");
         const unit = units[0], stockBox = unit?.parentElement;
-        const prices = editing ? elements('input[aria-label="Preço do item"]') : elements("span")
-            .filter(element => element.children.length === 0 && /^R\$\s*\d/.test(element.textContent.trim()));
+        const prices = elements('input[aria-label="Preço do item"]');
         const price = prices[0];
-        const stockInputs = elements('input[type="number"]');
-        const priceBox = compact && stockBox ? stockBox.previousElementSibling : editing ? price?.parentElement : price;
+        const stockInputs = elements('input[aria-label="Estoque do item"]');
+        const priceBox = price?.closest("label");
         const stock = stockInputs[0];
-        const quantity = editing ? stock : compact ? unit?.previousElementSibling?.firstElementChild : unit?.previousElementSibling;
-        const name = editing ? elements('input[placeholder="Nome do item"]')[0] : elements('span.truncate.font-medium')[0];
-        const buttons = elements("button");
-        const cancel = buttons.find(button => button.textContent.trim() === "Cancelar");
-        const save = buttons.find(button => button.textContent.trim() === "Salvar");
-        const desc = editing ? elements('input[placeholder="Adicionar uma descrição..."]')[0] : null;
+        const name = elements('input[aria-label="Nome do item"]')[0];
+        const desc = elements('input[aria-label="Descrição do item"]')[0];
         return {
             compact, rowWidth: rowRect.width, rowHeight: rowRect.height,
             priceCount: prices.length, unitCount: units.length, stockCount: stockInputs.length,
             name: box(name), desc: box(desc), price: box(price), priceBox: box(priceBox),
             stock: box(stock), stockBox: box(stockBox), unit: box(unit),
-            cancel: box(cancel), save: box(save), unitFont: font(unit), quantityFont: font(quantity),
+            unitFont: font(unit), quantityFont: font(stock),
             nameWrap: name && getComputedStyle(name).whiteSpace,
             badges: elements('[data-ui="badge"]').map(badge => badge.textContent.trim()),
+            focusedField: row.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null,
         };
-    }, { selector, editing });
+    }, selector);
 }
 
 function assertUsable(box, minimumWidth, label, row) {
@@ -148,39 +144,35 @@ async function settleRow(page, selector) {
 
 async function checkScenario(page, scenario, width, sidebar) {
     const selector = rowSelector(scenario.id), label = `${width}px (${sidebar} sidebar), ${scenario.name}`;
-    const viewSelector = `${selector}:not(.panel-menu-editor)`, editorSelector = `${selector}.panel-menu-editor`;
+    const viewSelector = `${selector}:not(.panel-menu-editor)`;
     await page.waitForSelector(viewSelector);
     await settleRow(page, viewSelector);
-    const view = await measure(page, viewSelector, false);
-    assert.equal(view.priceCount, 1, `${label}: expected one visible price`);
+    const view = await measure(page, viewSelector);
+    assert.equal(view.priceCount, 1, `${label}: expected one visible inline price input`);
     assert.equal(view.nameWrap, "nowrap", `${label}: product name must stay on one line`);
     assert.deepEqual(view.badges, scenario.stock === 0 ? ["Sem estoque"] : scenario.paused ? ["Pausado"] : [], `${label}: incorrect badges`);
     assert.equal(view.unitCount, scenario.stock === null ? 0 : 1, `${label}: incorrect visible stock count`);
-    if (scenario.stock !== null) assertStockPosition(view, label);
-
-    await page.locator(`${viewSelector} button[title="Editar item"]`).click();
-    await page.waitForSelector(editorSelector);
-    await settleRow(page, editorSelector);
-    const editor = await measure(page, editorSelector, true);
-    assert.equal(editor.priceCount, 1, `${label}: expected one visible price input`);
-    for (const [value, min, name] of [[editor.name, 24, "name"], [editor.desc, 24, "description"],
-        [editor.price, 12, "price"], [editor.cancel, 36, "cancel"], [editor.save, 36, "save"]]) {
-        assertUsable(value, min, `${label}: ${name}`, editor);
-    }
-    assert.equal(editor.stockCount, scenario.stock === null ? 0 : 1, `${label}: incorrect visible stock input count`);
-    assert.equal(editor.unitCount, scenario.stock === null ? 0 : 1, `${label}: incorrect visible stock unit count`);
+    assert.equal(view.stockCount, scenario.stock === null ? 0 : 1, `${label}: incorrect visible stock input count`);
+    const fields = [[view.name, 24, "Nome do item"], [view.desc, 24, "Descrição do item"], [view.price, 12, "Preço do item"]];
     if (scenario.stock !== null) {
-        assertUsable(editor.stock, 5, `${label}: stock`, editor);
-        assertStockPosition(editor, label);
-        assert.deepEqual(editor.unitFont, view.unitFont, `${label}: stock unit font changed`);
-        assert.deepEqual(editor.quantityFont, view.quantityFont, `${label}: stock number font changed`);
-        assert.ok(Math.abs(view.unit.left - editor.unit.left) <= 1, `${label}: stock moved horizontally during editing`);
+        fields.push([view.stock, 5, "Estoque do item"]);
+        assertStockPosition(view, label);
     }
-    assertNoOverlap([["name", editor.name], ["description", editor.desc], ["price", editor.priceBox],
-        ["stock", editor.stockBox], ["cancel", editor.cancel], ["save", editor.save]], label);
-
-    await page.mouse.click(editor.cancel.x, editor.cancel.y);
-    await page.waitForSelector(viewSelector);
+    for (const [value, min, field] of fields) {
+        assertUsable(value, min, `${label}: ${field}`, view);
+        await page.mouse.click(value.x, value.y);
+        const focused = await measure(page, viewSelector);
+        assert.equal(focused.focusedField, field, `${label}: ${field} failed to receive focus`);
+        assert.equal(focused.priceCount, 1, `${label}: editing created another price input`);
+        if (scenario.stock !== null) {
+            assertStockPosition(focused, label);
+            assert.deepEqual(focused.unitFont, view.unitFont, `${label}: stock unit font changed`);
+            assert.deepEqual(focused.quantityFont, view.quantityFont, `${label}: stock number font changed`);
+            assert.ok(Math.abs(view.unit.left - focused.unit.left) <= 1, `${label}: stock moved horizontally during editing`);
+        }
+        await page.keyboard.press("Escape");
+    }
+    assertNoOverlap([["name", view.name], ["description", view.desc], ["price", view.priceBox], ["stock", view.stockBox]], label);
 }
 
 async function verifyMenuEditorLayout(page, setViewport) {

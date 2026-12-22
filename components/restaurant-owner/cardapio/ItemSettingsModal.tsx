@@ -91,7 +91,7 @@ export default function ItemSettingsModal({ item, restaurantId, open, onClose, o
                         <p className="mt-1 min-w-0 break-words text-sm panel-type-sm text-gray-500 panel-text-secondary md:mt-0">{item.name}</p>
                     </div>
                 </div>
-                {onDuplicate && <div className="hidden max-[375px]:block">
+                {onDuplicate && <div>
                     <Button variant="secondary" disabled={isBusy || plusSalesOpen} onClick={() => { onClose(); onDuplicate(); }} leftIcon={<PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />}>Duplicar item</Button>
                 </div>}
                 <ItemMediaSettings item={item} restaurantId={restaurantId} onUpdated={onUpdated} onBusyChange={setMediaBusy}

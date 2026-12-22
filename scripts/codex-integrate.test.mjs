@@ -348,3 +348,17 @@ test('legacy reconciliation archives only patch-equivalent tasks and preserves u
     assert.equal(fs.existsSync(idle), true);
     assert.equal(git(f.repo, 'rev-parse', 'refs/codex/accepted/' + source), source);
 });
+
+test('cleanup removes standard ignored Next.js type stub but preserves customized stub', t => {
+    const f = fixture(t);
+    fs.appendFileSync(path.join(f.repo, '.git', 'info', 'exclude'), '\nnext-env.d.ts\n');
+    const standard = '/// <reference types="next" />\n/// <reference types="next/image-types/global" />\nimport "./.next/types/routes.d.ts";\n\n// NOTE: This file should not be edited\n// see https://nextjs.org/docs/app/api-reference/config/typescript for more information.\n';
+    const first = acceptedWorktree(f, 'next-env-generated');
+    fs.writeFileSync(path.join(first.task, 'next-env.d.ts'), standard);
+    assert.match(cleanupFixture(f).join(' '), /Removed clean accepted worktree/);
+    assert.equal(fs.existsSync(first.task), false);
+    const second = acceptedWorktree(f, 'next-env-custom');
+    fs.writeFileSync(path.join(second.task, 'next-env.d.ts'), standard + 'declare const important: string;\n');
+    assert.match(cleanupFixture(f).join(' '), /Preserved ignored files/);
+    assert.equal(fs.readFileSync(path.join(path.dirname(f.repo), 'archive', 'next-env-custom-' + second.source.slice(0, 12), 'next-env.d.ts'), 'utf8'), standard + 'declare const important: string;\n');
+});
