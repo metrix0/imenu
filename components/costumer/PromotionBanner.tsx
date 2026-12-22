@@ -7,6 +7,14 @@ import {
   type PromotionProduct,
 } from "@/lib/promotions/automatic";
 
+export function PromotionBadge({ children }: { children: React.ReactNode }) {
+  return (
+    <Badge variant="success" className="[&&]:!bg-[var(--im-menu-success-raised,#f0fdf4)] [&&]:!text-[var(--im-menu-success-text,#15803d)] [&&]:!ring-[var(--im-menu-success-border,#bbf7d0)]">
+      {children}
+    </Badge>
+  );
+}
+
 export default function PromotionBanner({
   promotion,
   products,
@@ -31,16 +39,16 @@ export default function PromotionBanner({
       <div className="min-w-0 break-words">
         <div className="flex flex-wrap items-center gap-2">
           <p
-            className={`text-sm panel-type-sm font-extrabold panel-weight-medium tracking-wider sm:text-base ${applied ? "text-[var(--im-menu-success-text,#15803d)]" : "text-[var(--im-menu-link,#f14400)]"}`}
+            className={`text-xs panel-type-sm font-semibold panel-weight-medium tracking-wide sm:text-sm ${applied ? "text-[var(--im-menu-success-text,#15803d)]" : "text-[var(--im-menu-link,#f14400)]"}`}
           >
             PROMOÇÃO
           </p>
           {applied && (
-            <Badge variant="success" className="relative -top-px">Aplicada</Badge>
+            <PromotionBadge>Aplicada</PromotionBadge>
           )}
         </div>
         <div className="mt-1">
-          <p className="text-base panel-type-base font-bold panel-weight-medium leading-snug text-[var(--im-menu-text,#111827)] sm:text-lg md:inline">
+          <p className="text-base panel-type-base font-semibold panel-weight-medium leading-snug text-[var(--im-menu-text,#111827)] sm:text-lg md:inline">
             {description.benefits.charAt(0).toUpperCase() +
               description.benefits.slice(1)}
           </p>

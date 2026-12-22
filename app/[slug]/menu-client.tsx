@@ -82,6 +82,22 @@ function formatStoreReopening(opening: Date, now: Date): string {
     return `Abre ${preposition} ${weekday} às ${time}`;
 }
 
+function ProductPrice({ item }: { item: Item }) {
+    const discounted = item.promotion && item.promotion.value > 0;
+    return (
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-1 text-sm font-semibold tabular-nums 2xl:text-lg">
+            <span className={discounted ? "text-[var(--im-menu-success-text,#15803d)]" : undefined}>
+                <MenuDisplayPrice item={item} />
+            </span>
+            {discounted && (
+                <del className="text-xs font-normal text-[var(--im-menu-muted,#6b7280)] 2xl:text-sm">
+                    <MenuDisplayPrice item={item} original />
+                </del>
+            )}
+        </p>
+    );
+}
+
 export default function MenuClientPage({
                                            slug,
                                            restaurant,
@@ -935,38 +951,31 @@ export default function MenuClientPage({
         ? (canScheduleFuture ? "Agende seu pedido para hoje ou outro dia." : "Agende seu pedido para hoje.")
         : canScheduleFuture ? "Agende seu pedido para outro dia." : null;
 
-    const catalog = useMemo(() => matchingGroups.filter(({ items }) => items.length > 0).map(({ category: cat, items }) => (
+    const catalog = useMemo(() => matchingGroups.filter(({ items }) => items.length > 0).map(({ category: cat, items }, index) => (
             <div key={cat.id}>
             {cat.position === 1
                 ?
                 <div key={cat.id}>
 
-                    <h2 className="text-xl 2xl:text-2xl font-medium mb-4 md:mb-8">
+                    <h2 className={`text-xl 2xl:text-2xl font-semibold mb-4 break-words ${index === 0 ? "md:pr-96 md:min-h-11 md:pt-2" : ""}`}>
                         <div id={`cat-${cat.id}`} />
                         {cat.name}
                     </h2>
-                    <div data-menu-featured-grid className="grid grid-cols-3 md:grid-cols-4 gap-[4dvw] w-full relative ">
+                    <div data-menu-featured-grid className="grid grid-cols-3 md:grid-cols-4 gap-x-3 gap-y-6 md:gap-6 w-full">
                         {items.map((item) => (
                             <button
                                 key={item.id}
                                 onPointerEnter={event => { if (event.pointerType === "mouse") void preloadMenuDetailImage(item.image_public_url); }}
                                 onPointerDown={() => void preloadMenuDetailImage(item.image_public_url)}
                                 onClick={() => handleItemClick(item)}
-                                className="text-left cursor-pointer"
+                                className="flex min-w-0 flex-col items-stretch text-left cursor-pointer"
                             >
                                 <MenuCardMedia item={item} className="w-full aspect-square rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm" />
 
-                                <div className="mt-3 flex flex-col h-[55px] justify-start ">
-                                    <p className="font-semibold text-sm 2xl:text-lg">
-                                        {(item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><MenuDisplayPrice item={item} /></span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}><MenuDisplayPrice item={item} original /></span></>
-                                            : <><MenuDisplayPrice item={item} /></>
-                                        }
-                                    </p>
-
-                                    <p className="text-sm 2xl:text-lg text-[var(--im-menu-text-soft,#374151)] line-clamp-2 leading-snug">
-                                        {item.name}
-                                    </p>
-                                </div>
+                                <p className="mt-2 line-clamp-2 text-sm font-medium leading-snug break-words 2xl:text-lg">
+                                    {item.name}
+                                </p>
+                                <ProductPrice item={item} />
                             </button>
                         ))}
                     </div>
@@ -974,12 +983,12 @@ export default function MenuClientPage({
                 :
                 <div key={cat.id}>
 
-                    <h2 className="text-xl 2xl:text-2xl font-medium mb-6 md:mb-8">
+                    <h2 className={`text-xl 2xl:text-2xl font-semibold mb-4 break-words ${index === 0 ? "md:pr-96 md:min-h-11 md:pt-2" : ""}`}>
                         <div id={`cat-${cat.id}`} />
                         {cat.name}
                     </h2>
 
-                    <div className="space-y-6 md:space-y-0 w-full md:grid md:grid-cols-2 md:gap-x-[4dvw] md:gap-y-[2dvw]">
+                    <div className="space-y-6 md:space-y-0 w-full md:grid md:grid-cols-2 md:gap-x-8 md:gap-y-6">
                         {items.map((item) => (
                             <button
                                 key={item.id}
@@ -989,7 +998,7 @@ export default function MenuClientPage({
                                 className="cursor-pointer w-full flex justify-between items-start text-left border-b-1 pb-4 border-[var(--im-menu-border,#e5e7eb)]"
                             >
                                 <div className="flex flex-col pr-4 flex-1 items-start justify-start max-w-[70%] ">
-                                    <p className="text-sm 2xl:text-lg font-semibold leading-tight">
+                                    <p className="text-sm 2xl:text-lg font-medium leading-snug break-words">
                                         {item.name}
                                     </p>
 
@@ -997,14 +1006,10 @@ export default function MenuClientPage({
                                         {(item.description ?? "").slice(0, 60)}{item.description && item.description.length > 60 ? "…" : ""}
                                     </p>
 
-                                    <p className="text-sm 2xl:text-lg font-bold mt-2">
-                                        {(item.promotion && item.promotion.value > 0) ? <><span className={"text-[var(--im-menu-success-text,#15b058)]"}><MenuDisplayPrice item={item} /></span> <span className={"font-normal text-[var(--im-menu-subtle,#9ca3af)] line-through text-xs"}><MenuDisplayPrice item={item} original /></span></>
-                                            : <><MenuDisplayPrice item={item} /></>
-                                            }
-                                    </p>
+                                    <ProductPrice item={item} />
                                 </div>
 
-                                <MenuCardMedia item={item} className="w-[22vw] h-[22vw] md:w-[10vw] md:h-[10vw] rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm flex-shrink-0" />
+                                <MenuCardMedia item={item} className="w-[22vw] h-[22vw] md:size-24 lg:size-28 rounded-2xl overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)] shadow-sm flex-shrink-0" />
                             </button>
                         ))}
                     </div>
@@ -1044,7 +1049,7 @@ export default function MenuClientPage({
                             fill
                             sizes="100vw"
                             preload
-                            className="object-cover"
+                            className={restaurant.banner_url === "/placeholders/banner.webp" ? "object-cover opacity-30" : "object-cover"}
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/0 to-transparent pointer-events-none" />
                     </>
@@ -1076,16 +1081,16 @@ export default function MenuClientPage({
                             setRestaurantInfoOpen(true);
                         }
                     }}
-                    className="bg-[var(--im-menu-surface,#fff)] mx-5 md:mx-48 2xl:mx-80 px-5 py-4 2xl:py-7 rounded-3xl shadow-[0_2px_10px_rgba(0,0,0,0.08)] cursor-pointer"
+                    className="bg-[var(--im-menu-surface,#fff)] mx-auto w-[calc(100%-2rem)] md:w-[calc(100%-4rem)] max-w-5xl px-5 py-4 2xl:py-7 rounded-3xl shadow-[0_2px_10px_rgba(0,0,0,0.08)] cursor-pointer"
                 >
-                    <div className="mt-6 flex items-center justify-between gap-4">
-                        <h1 className="text-[1.2rem] 2xl:text-2xl font-semibold md:max-w-[45%]">
+                    <div className={`flex items-center justify-between gap-4 ${restaurant.logo_url ? "mt-7 md:mt-12" : ""}`}>
+                        <h1 className="text-[1.2rem] 2xl:text-2xl font-semibold break-words min-w-0">
                             {restaurant.name}
                         </h1>
                         <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-sm text-[var(--im-menu-subtle,#9ca3af)] 2xl:text-base" />
                     </div>
 
-                    <p className="text-[var(--im-menu-muted,#4b5563)] text-xs 2xl:text-[1rem] mt-1 border-b border-[var(--im-menu-border,#e5e7eb)] pb-2">
+                    <p className="text-[var(--im-menu-muted,#4b5563)] text-sm 2xl:text-[1rem] mt-1 border-b border-[var(--im-menu-border,#e5e7eb)] pb-2">
                         {onVacation ? "Em férias" : (isRestaurantOpen && !closedForToday) ? "Aberto" : "Fechado" }
                         {readOnly ? " • Somente visualização" : isTableOrder ? (
                             <> • {selectedTable?.name || tableOrder?.tableName || "Atendimento na mesa"}</>
@@ -1098,14 +1103,14 @@ export default function MenuClientPage({
                         )}
                     </p>
 
-                    <div className={"block md:flex justify-between mt-3"}>
+                    <div className={"flex flex-wrap items-center justify-between gap-2 mt-3"}>
                         {readOnly ? null : isTableOrder ? (
                             <div className="flex items-center gap-2 text-xs font-bold 2xl:text-[1rem]">
                                 <FontAwesomeIcon icon={faChair} />
                                 <span>Pedido direto da mesa</span>
                             </div>
                         ) : restaurant.delivery_disabled === true ? (
-                            <div className="flex items-center gap-2 text-xs 2xl:text-[1rem] font-bold">
+                            <div className="flex items-center flex-wrap gap-2 text-sm 2xl:text-[1rem] font-medium">
                                 <span>{`Retirada${pickupStreet ? ` ${pickupStreet}` : ""}`}</span>
                                 {deliveryText() && (
                                     <>
@@ -1115,7 +1120,7 @@ export default function MenuClientPage({
                                 )}
                             </div>
                         ) : (deliveryText() || taxText()) ? (
-                            <div className="flex items-center gap-2 text-xs 2xl:text-[1rem] font-bold">
+                            <div className="flex items-center flex-wrap gap-2 text-sm 2xl:text-[1rem] font-medium">
                                 <span>Entrega</span>
                                 {deliveryText() && (
                                     <>
@@ -1126,7 +1131,7 @@ export default function MenuClientPage({
                                 {taxText() && (
                                     <>
                                         <span>•</span>
-                                        <span className={"text-[var(--im-menu-success-text,#15b058)]"}>{taxText()}</span>
+                                        <span className={"text-[var(--im-menu-success-text,#15803d)]"}>{taxText()}</span>
                                     </>
                                 )}
                             </div>
@@ -1150,7 +1155,7 @@ export default function MenuClientPage({
             )}
 
             {showClosedStatus && (
-                <div role="status" data-menu-closed-status className="mt-6 mx-5 md:mx-48 2xl:mx-80 flex items-start gap-3 rounded-2xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] px-4 py-3.5">
+                <div role="status" data-menu-closed-status className="mt-6 mx-auto w-[calc(100%-2rem)] md:w-[calc(100%-4rem)] max-w-5xl flex items-start gap-3 rounded-2xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] px-4 py-3.5">
                     <span aria-hidden="true" className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-[var(--im-menu-muted,#6b7280)]" />
                     <div className="min-w-0 space-y-0.5 text-sm 2xl:text-base leading-snug">
                         <p className="font-semibold text-[var(--im-menu-text,#111827)]">
@@ -1175,7 +1180,7 @@ export default function MenuClientPage({
             <div
                 inert={mobileSearchVisible}
                 className={`
-        top-7 right-5 fixed flex gap-4 md:hidden
+        top-7 right-5 absolute flex gap-4 md:hidden
         transition-all duration-300 ease-out
         ${mobileSearchVisible
                     ? "opacity-0 translate-y-2 pointer-events-none"
@@ -1185,7 +1190,7 @@ export default function MenuClientPage({
                 {!readOnly && !isTableOrder && (
                     <button type="button" aria-label={loyaltyOffer ? "Fidelidade" : "Histórico de pedidos"}
                         onClick={() => setHistoryOpen(true)}
-                        className="cursor-pointer pointer-events-auto h-10 w-10 rounded-full bg-black/50 text-white flex justify-center items-center">
+                        className="cursor-pointer pointer-events-auto size-11 rounded-full bg-black/60 text-white flex justify-center items-center">
                         <FontAwesomeIcon icon={loyaltyOffer ? faGift : icons.faHistory} />
                     </button>
                 )}
@@ -1199,7 +1204,7 @@ export default function MenuClientPage({
                         mobileSearchInput.current?.focus({ preventScroll: true });
                         scrollToMenuStart();
                     }}
-                    className="cursor-pointer h-10 w-10 rounded-full bg-black/50 text-white flex justify-center items-center"
+                    className="cursor-pointer size-11 rounded-full bg-black/60 text-white flex justify-center items-center"
                 >
                     <FontAwesomeIcon icon={icons.faMagnifyingGlass} />
                 </button>
@@ -1227,7 +1232,7 @@ export default function MenuClientPage({
                             inputMode="search"
                             enterKeyHint="search"
                             value={mobileDraft ?? searchText}
-                            className="focus:outline-none focus:border-[var(--im-menu-border,#d1d5db)]"
+                            className="!rounded-xl bg-[var(--im-menu-soft,#f9fafb)] !border-[var(--im-menu-border,#d1d5db)] focus:!border-[var(--im-menu-link,#f14400)]"
                             onFocus={() => setMobileSearchFocused(true)}
                             onBlur={() => setMobileSearchFocused(false)}
                             onChange={(event) => {
@@ -1247,7 +1252,7 @@ export default function MenuClientPage({
                     </div>
                 </div>
 
-                {matchingGroups.length > 0 && <div className="hidden-x-scroll mt-1 px-2 overflow-x-auto">
+                {matchingGroups.length > 1 && <div className="hidden-x-scroll mt-1 px-4 overflow-x-auto">
                     <Tabs
                         tabs={matchingGroups.map(({ category }) => category.name)}
                         active={activeTab}
@@ -1260,13 +1265,13 @@ export default function MenuClientPage({
 
 
             {!readOnly && !query && visiblePromotions.length > 0 && (
-                <div className={`${showClosedStatus ? "mt-4" : "mt-8"} mx-5 md:mx-48 2xl:mx-80 space-y-3`}>
+                <div className={`${showClosedStatus ? "mt-4" : "mt-8"} mx-auto w-[calc(100%-2rem)] md:w-[calc(100%-4rem)] max-w-5xl space-y-3`}>
                     {visiblePromotions.map(p => <PromotionBanner key={p.id} promotion={p} products={promotionProducts} categories={categories} applied={promotionResult?.promotion?.id === p.id} />)}
                 </div>
             )}
 
-            <div ref={menuCards} className={`mt-8 px-4 md:mx-44 space-y-12 pb-20 2xl:mx-80 2xl:mt-12 relative ${query ? "min-h-[calc(100svh-7rem)] md:min-h-0" : ""}`}>
-                <div className="absolute top-0 right-4 hidden md:flex justify-end gap-[8px]!">
+            <div ref={menuCards} className={`mt-8 mx-auto w-[calc(100%-2rem)] md:w-[calc(100%-4rem)] max-w-5xl space-y-10 pb-28 relative ${query ? "min-h-[calc(100svh-7rem)] md:min-h-0" : ""}`}>
+                <div className="absolute top-0 right-0 hidden md:flex justify-end gap-2">
                     {!readOnly && !isTableOrder && loyaltyOffer && (
                         <Button
                             type="button"
@@ -1274,7 +1279,7 @@ export default function MenuClientPage({
                             aria-label="Fidelidade"
                             title="Fidelidade"
                             onClick={() => setHistoryOpen(true)}
-                            className="border border-[var(--im-menu-border,#d1d5db)]"
+                            className="!rounded-xl border border-[var(--im-menu-border,#d1d5db)]"
                         >
                             <FontAwesomeIcon icon={faGift} className="text-[var(--im-menu-muted,#6b7280)]" />
                         </Button>
@@ -1289,7 +1294,7 @@ export default function MenuClientPage({
                                 setMobileDraft(null);
                                 setSearchText(e.target.value);
                             }}
-                            className="!py-2 pr-10"
+                            className="!py-2 pr-10 !rounded-xl bg-[var(--im-menu-soft,#f9fafb)] !border-[var(--im-menu-border,#d1d5db)] focus:!border-[var(--im-menu-link,#f14400)]"
                         />
                         <button
                             type="button"
@@ -1314,8 +1319,16 @@ export default function MenuClientPage({
 
                 {query && Object.values(filteredItemsByCat).every(arr => arr.length === 0) && (
                     <div className="flex flex-col items-center justify-center text-center mx-10 pt-16">
-                        <img src="/images/meh_emoji.png" alt="Nada encontrado" className="w-38 h-38 mb-4 2xl:w-46 2xl:h-46" />
-                        <p className="text-[var(--im-menu-muted,#6b7280)] text-md 2xl:text-xl">Nenhum item encontrado para <b>{searchText}</b>.</p>
+                        <img src="/images/meh_emoji.png" alt="Nada encontrado" className="size-20 mb-4" />
+                        <p className="text-[var(--im-menu-muted,#6b7280)] text-base break-words max-w-full">Nenhum item encontrado para <b>{searchText}</b>.</p>
+                        <button type="button" className="mt-3 min-h-11 cursor-pointer px-4 text-sm font-semibold text-[var(--im-menu-link,#d93d00)]" onClick={() => {
+                            setMobileDraft(null);
+                            setSearchText("");
+                            mobileSearchInput.current?.focus({ preventScroll: true });
+                            desktopSearchInput.current?.focus({ preventScroll: true });
+                        }}>
+                            Limpar busca
+                        </button>
                     </div>
                 )}
 
