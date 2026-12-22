@@ -29,13 +29,19 @@ export function positiveLift({ automatic, manual }: Samples) {
 
 // Only send the resulting order to the browser, never the restaurant's sales.
 export function rankMenu(categories: Category[], groups: ItemsByCategory, pinned: string[],
-    signals: Signal[], variant: Variant, favorites: string[] = []): MenuOrder | null {
-    if (variant === "manual") return null;
-    const byId = new Map(signals.map(row => [row.id, row[variant]]));
+    signals: Signal[] | null, variant: Variant, favorites: string[] = []): MenuOrder | null {
+    if (variant === "manual" || (signals === null && !favorites.length)) return null;
+    const byId = new Map(signals?.map(row => [row.id, row[variant]]));
     const scores = new Map<string, number>();
     const itemIds: string[] = [];
     for (const category of categories) {
         const items = groups[category.id] ?? [];
+        // Missing rankings keep the owner's order as the base for favorites.
+        if (signals === null) {
+            scores.set(category.id, 0);
+            itemIds.push(...items.map(item => item.id));
+            continue;
+        }
         // With fewer than five orders, only promote nearby items with a
         // photo or description. Leave the owner's category sequence intact.
         if (!signals.length) {

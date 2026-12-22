@@ -1006,6 +1006,10 @@ export default function ConfiguracoesPage() {
                                 )}
                             </ConfigurationCard>
 
+                            <PanelSection id="otimizacao-cardapio" label="Otimização de cardápio automática com IA" hideHeading>
+                                <MenuOrderingSection key={restaurant.id} restaurantId={restaurant.id} />
+                            </PanelSection>
+
                             <div id="nfce" className="scroll-mt-20">
                                 {pdfAccess === null ? <Card><ListLoader lines={2} /></Card> : <NfceSettings key={pdfAccess ? "plus" : "locked"} restaurant={restaurant.id} address={restaurant.address} locked={!pdfAccess} />}
                             </div>
@@ -1040,7 +1044,6 @@ export default function ConfiguracoesPage() {
                                 action="Personalizar"
                                 onClick={() => router.push("/painel/loja#personalizar-cardapio")}
                             />
-                            <MenuOrderingSection key={restaurant.id} restaurantId={restaurant.id} />
                         </SettingsSection>
                     )}
 

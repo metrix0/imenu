@@ -353,7 +353,7 @@ export default function HistoricoPage() {
                 titleContainerClassName="min-w-0 flex-[1_1_9rem]"
                 actionsClassName="flex max-w-full items-center gap-2 whitespace-nowrap max-[360px]:[&_button]:px-1.5"
                 actions={restaurantId && <>
-                    <OrdersExportButton key={restaurantId} restaurantId={restaurantId}
+                    <OrdersExportButton key={restaurantId} restaurantId={restaurantId} variant="secondary"
                         currentRange={range.startDate && range.endDate ? range : getDateRangeForDays(7)} />
                     <NfceHistoryButton restaurant={restaurantId} history={fiscal}
                         onPaid={() => setNfceRefresh(value => value + 1)} />

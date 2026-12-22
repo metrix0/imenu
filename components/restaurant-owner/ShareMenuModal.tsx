@@ -26,7 +26,7 @@ export function ShareMenuWhatsAppButton({ url, inline = false }: { url: string; 
             variant="secondary"
             size="field"
             className={inline ? "col-span-3 shrink-0 whitespace-nowrap" : "mt-2 w-full"}
-            leftIcon={<WhatsAppButtonIcon className="text-green-600" />}
+            leftIcon={<WhatsAppButtonIcon className={inline ? "max-lg:text-green-600" : "text-green-600"} />}
             onClick={() => window.open(`https://wa.me/?text=${message}`, "_blank", "noopener,noreferrer")}
         >
             {inline ? "WhatsApp" : "Compartilhar no WhatsApp"}

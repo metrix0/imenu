@@ -397,3 +397,36 @@ test("excluded contacts never reach AI, CRM, typing or outgoing bot messages", a
     expect(sendWahaText).not.toHaveBeenCalled();
     expect(sendWahaList).not.toHaveBeenCalled();
 });
+
+test.each([true, false])("blocks official iMenu contacts from bot replies (AI=%s)", async (enabled) => {
+    aiEnabled = enabled;
+    const officialPhone = "5511991234567";
+    (resolveWahaChatPhone as jest.Mock).mockResolvedValue(officialPhone);
+    const original = (query as jest.Mock).getMockImplementation()!;
+    (query as jest.Mock).mockImplementation(async (sql: string, args: unknown[]) => {
+        if (sql.includes("AS excluded")) {
+            return { rows: [{ excluded: sql.includes("support_whatsapp_connection") && args[2] === officialPhone }] };
+        }
+        return original(sql, args);
+    });
+    await processIncomingWhatsAppMessage(input);
+    expect(getCrmReply).not.toHaveBeenCalled();
+    expect(getWhatsAppAiReply).not.toHaveBeenCalled();
+    expect(startWahaTyping).not.toHaveBeenCalled();
+    expect(sendWahaText).not.toHaveBeenCalled();
+    expect(sendWahaList).not.toHaveBeenCalled();
+});
+
+test("blocks an official number known by the inbox even before resolving its LID", async () => {
+    const original = (query as jest.Mock).getMockImplementation()!;
+    (query as jest.Mock).mockImplementation(async (sql: string, args: unknown[]) => {
+        if (sql.includes("AS excluded")) {
+            return { rows: [{ excluded: sql.includes("support_whatsapp_connection") && sql.includes("bc.inbox_phone") && args[2] === null }] };
+        }
+        return original(sql, args);
+    });
+    await processIncomingWhatsAppMessage({ ...input, chatId: "123@lid" });
+    expect(resolveWahaChatPhone).not.toHaveBeenCalled();
+    expect(getWhatsAppAiReply).not.toHaveBeenCalled();
+    expect(sendWahaText).not.toHaveBeenCalled();
+});

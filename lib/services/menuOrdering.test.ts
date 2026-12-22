@@ -1,6 +1,6 @@
-import { menuExperiment, attributeMenuOrder, menuCookie } from "./menuOrdering";
+import { menuExperiment, attributeMenuOrder, menuCookie, parseMenuVisit } from "./menuOrdering";
 import { customerCookie, trustCustomer } from "./checkoutCustomer";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { query } from "@/lib/database/sql";
 import { POST as recordVisit } from "@/app/api/menu-order-visit/route";
@@ -8,6 +8,7 @@ import { POST as recordVisit } from "@/app/api/menu-order-visit/route";
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
 jest.mock("@/lib/addons/access", () => ({ hasIMenuPlusAccess: jest.fn() }));
 jest.mock("next/cache", () => ({ unstable_cache: (load: unknown) => load }));
+jest.mock("next/server", () => ({ ...jest.requireActual("next/server"), after: jest.fn() }));
 jest.mock("next/headers", () => ({ cookies: jest.fn(async () => ({ get: () => undefined })) }));
 
 const id = "11111111-1111-4111-8111-111111111111";
@@ -26,6 +27,7 @@ beforeEach(() => {
     jest.requireMock("next/headers").cookies.mockResolvedValue({ get: () => undefined });
 });
 afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
     if (originalSecret === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = originalSecret;
@@ -79,6 +81,55 @@ test("a forged receipt cannot load history and a returning manual visitor skips 
     expect(await menuExperiment(id)).toMatchObject({ variant: "manual", favorites: [], signals: [] });
     expect(query).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith(expect.not.stringContaining("order_items"), [id]);
+});
+
+test("cold opens share work and finish before ranking, without recording a false exposure", async () => {
+    jest.useFakeTimers();
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    (query as jest.Mock).mockImplementation(async sql => {
+        if (sql.includes("SELECT s.pinned")) return { rows: [{ ...settings, favorites: ["pizza"] }] };
+        await pending;
+        return { rows: sql.includes("WITH recent") ? [{ id: "pizza", sales: 12, revenue: 50 }] : [] };
+    });
+    const opens = Promise.all([menuExperiment(id), menuExperiment(id)]);
+    await jest.advanceTimersByTimeAsync(10);
+    const [first, second] = await opens;
+    expect(query).toHaveBeenCalledTimes(4); // Two private reads, one sales read and one A/B read.
+    expect(first).toMatchObject({ signals: null, favorites: ["pizza"] });
+    expect(second?.signals).toBeNull();
+    expect(parseMenuVisit(first!.token!)).toMatchObject({ id, variant: null });
+    expect(after).toHaveBeenCalled();
+    release();
+    await Promise.all((after as jest.Mock).mock.calls.map(([task]) => task));
+    expect(first?.signals).toBeNull();
+    (query as jest.Mock).mockClear();
+    const response = await recordVisit(new Request("http://test/api/menu-order-visit", { method: "POST", body: first!.token }));
+    expect(response.cookies.get(menuCookie(id))?.value).toBe(first!.token);
+    await attributeMenuOrder(id, "order", first!.token!);
+    expect(query).not.toHaveBeenCalled();
+    jest.requireMock("next/headers").cookies.mockResolvedValue({
+        get: (name: string) => name === menuCookie(id) ? { value: first!.token } : undefined,
+    });
+    const next = await menuExperiment(id);
+    expect(next?.signals).toEqual([{ id: "pizza", sales: 12, revenue: 50 }]);
+    expect(parseMenuVisit(next!.token!)?.variant).toBe("revenue");
+});
+
+test("slow A/B stats do not discard a ready ranking or block assignment", async () => {
+    jest.useFakeTimers();
+    (query as jest.Mock).mockImplementation(async sql => {
+        if (sql.includes("SELECT s.pinned")) return { rows: [settings] };
+        if (sql.includes("WITH visitors")) await new Promise(resolve => setTimeout(resolve, 100));
+        return { rows: [] };
+    });
+    const opening = menuExperiment(id);
+    await jest.advanceTimersByTimeAsync(10);
+    const menu = await opening;
+    expect(menu?.signals).toEqual([]);
+    expect(parseMenuVisit(menu!.token!)?.variant).toBe("revenue");
+    expect(after).toHaveBeenCalledTimes(1);
+    await jest.runAllTimersAsync();
 });
 
 test("an old experiment token cannot attribute purchases after Plus expiry", async () => {

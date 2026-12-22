@@ -12,6 +12,11 @@ test("matches canonical phone and cached chat identity within one restaurant", a
     expect(guard).toContain("bc.inbox_phone");
     expect(guard).toContain("bc.handoff_phone");
     expect(guard).not.toContain("FROM support_blacklist");
+    expect(guard).not.toContain("support_whatsapp_connection");
+    const botGuard = restaurantChatBlacklistSql("$2", "$3::text", "$5::text", "bot");
+    expect(botGuard).toContain("support_whatsapp_connection");
+    expect(botGuard).toContain("bc.inbox_phone");
+    expect(botGuard).toContain("bc.handoff_phone");
 });
 test("lists, adds and removes exclusions within one restaurant", async () => {
     const contacts = [{ phone: "5511991234567", created_at: "2026-12-16" }];

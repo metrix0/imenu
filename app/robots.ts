@@ -5,6 +5,9 @@ const SITE_URL = "https://www.imenuapp.com.br";
 export default function robots(): MetadataRoute.Robots {
     return {
         rules: [
+            // Meta link-preview crawlers also validate the app's public legal URLs.
+            { userAgent: "facebookexternalhit", allow: "/" },
+            { userAgent: "Facebot", allow: "/" },
             {
                 userAgent: [
                     "Googlebot",
@@ -53,10 +56,8 @@ export default function robots(): MetadataRoute.Robots {
                 allow: "/",
             },
             {
-                // Social link previews and Meta website verification.
+                // Social link previews.
                 userAgent: [
-                    "facebookexternalhit",
-                    "Facebot",
                     "Twitterbot",
                     "LinkedInBot",
                     "WhatsApp",
@@ -90,6 +91,8 @@ export default function robots(): MetadataRoute.Robots {
             },
             {
                 userAgent: "*",
+                // Public legal information must also be reachable by unclassified review crawlers.
+                allow: ["/$", "/restaurante/dados/"],
                 disallow: "/",
             },
         ],

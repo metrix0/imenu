@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
 import FreeMenuHero, { FreeMenuSignupLink } from "@/components/landing/FreeMenuHero";
+import { WhatsAppDemoSurface } from "@/components/landing/DemoSurface";
 import RestaurantToolsCta from "@/components/common/restaurant-tools/RestaurantToolsCta";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -44,18 +44,25 @@ const comparisonRows = [
         name: "iMenu",
         href: "/cardapio-digital-gratuito",
         logo: "/logos/LogoMark_Brand.png",
-        features: "Robô de WhatsApp, delivery, retirada e pedidos por QR Code na mesa.",
-        offer: "Grátis com pedidos ilimitados",
-        price: "Sem mensalidade nem comissão por pedido.",
+        features: "Robô de WhatsApp, gestão, analytics, QR Code na mesa, e muito mais! Inteligência artificial de ponta.",
+        offer: "Grátis, sem limites, sem taxas",
+        price: "Totalmente gratuito, para sempre",
     },
     {
-        name: "Goomer",
-        href: "/goomer",
-        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://goomer.com.br",
-        offer: "30 pedidos grátis por mês",
-        price: "R$ 1,39 por pedido extra no delivery.",
-        features: "Pedidos pelo WhatsApp. QR Code para o salão à parte nos planos pagos de delivery.",
-        source: "https://goomer.com.br/planos",
+        name: "Anota AI",
+        href: "/anota-ai",
+        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://anota.ai",
+        offer: "Teste grátis por 7 dias",
+        price: "R$ 99,99/mês para até 150 pedidos.",
+        features: "Robô para receber pedidos no WhatsApp e painel de vendas.",
+    },
+    {
+        name: "OlaClick",
+        href: "/olaclick",
+        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://olaclick.com",
+        offer: "Teste grátis por 14 dias",
+        price: "R$ 75,30/mês para até 75 pedidos.",
+        features: "Cardápio digital, PDV, robô de WhatsApp e ferramentas de fidelização.",
     },
     {
         name: "Consumer",
@@ -64,16 +71,6 @@ const comparisonRows = [
         offer: "30 pedidos grátis por mês",
         price: "Planos do MenuDino a partir de R$ 59,90/mês.",
         features: "Cardápio MenuDino com link para WhatsApp e QR Code para consulta.",
-        source: "https://consumer.com.br/criar-cardapio-online-gratis",
-    },
-    {
-        name: "Anota Ai",
-        href: "/anota-ai",
-        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://anota.ai",
-        offer: "Teste grátis por 7 dias",
-        price: "R$ 99,99/mês para até 150 pedidos.",
-        features: "Robô para receber pedidos no WhatsApp e painel de vendas.",
-        source: "https://anota.ai/home/funcionalidade/cardapio-digital-online/",
     },
     {
         name: "Saipos",
@@ -82,14 +79,45 @@ const comparisonRows = [
         offer: "A partir de R$ 240,79/mês",
         price: "Valor do módulo de QR Code sob consulta.",
         features: "QR Code para consultar o cardápio (Standard) ou pedir na mesa (Premium).",
-        source: "https://saipos.com/planos-e-precos",
+    },
+    {
+        name: "Goomer",
+        href: "/goomer",
+        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://goomer.com.br",
+        offer: "30 pedidos grátis por mês",
+        price: "R$ 1,39 por pedido extra no delivery.",
+        features: "Pedidos pelo WhatsApp. QR Code para o salão à parte nos planos pagos de delivery.",
+    },
+    {
+        name: "Cardápio Web",
+        href: "/cardapio-web",
+        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://cardapioweb.com",
+        offer: "Delivery por R$ 209,99/mês",
+        price: "Plano para mesas a R$ 169,99/mês.",
+        features: "Cardápio, gestão de delivery e chatbot no WhatsApp nos planos compatíveis.",
+    },
+    {
+        name: "Simpliza",
+        href: "/simpliza",
+        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://simpliza.com.br",
+        offer: "Até 150 vendas grátis por mês",
+        price: "Planos pagos conforme o faturamento.",
+        features: "Cardápio digital, PDV, comandas, delivery e fechamento de caixa.",
+    },
+    {
+        name: "GrandChef",
+        href: "/grandchef",
+        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://grandchef.com.br",
+        offer: "Teste grátis por 15 dias",
+        price: "Planos a partir de R$ 199,90/mês.",
+        features: "PDV, QR Code para mesas, cardápio para delivery e integração com marketplaces.",
     },
 ];
 
 export const metadata = {
     title: "Top 5 Cardápios Digitais Gratuitos no Brasil | iMenu",
     description:
-        "Compare 5 cardápios digitais para restaurantes. Veja quais são grátis, quantos pedidos incluem e como montar um cardápio online para WhatsApp e QR Code.",
+        "Compare os 5 destaques e outras opções de cardápio digital. Veja quais são grátis, os limites de pedidos e como montar um cardápio para WhatsApp e QR Code.",
     alternates: {
         canonical: "https://www.imenuapp.com.br/cardapio-digital",
     },
@@ -120,7 +148,7 @@ export default function Page() {
 
             <FreeMenuHero
                 heading={<>Top 5 Cardápios Digitais <span className="text-[#c43700]">Gratuitos</span> no Brasil</>}
-                description="Compare cinco opções para delivery e salão. Veja quais são grátis e teste como seu cliente escolhe os produtos e monta um pedido pelo celular."
+                description="Compare os cinco destaques e mais quatro opções para delivery e salão. Veja quais são grátis e teste como seu cliente monta um pedido pelo celular."
                 signupLabel="Criar meu cardápio grátis"
                 comparisonHref="#comparacao"
             />
@@ -132,7 +160,8 @@ export default function Page() {
                     <p className="mt-3 mb-6 text-gray-600">
                         O <strong className="text-gray-900">iMenu oferece pedidos ilimitados</strong> sem mensalidade.
                         Goomer e Consumer (MenuDino) incluem 30 pedidos online grátis por mês.
-                        A Anota Ai oferece sete dias de teste e a Saipos cobra mensalidade.
+                        O Simpliza oferece até 150 vendas grátis por mês.
+                        Depois do iMenu, a ordem considera a quantidade aproximada de clientes divulgada pelas plataformas.
                     </p>
                     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
                         <table aria-labelledby="titulo-comparacao" className="block w-full text-left text-sm leading-5 md:table">
@@ -162,17 +191,7 @@ export default function Page() {
                             </tbody>
                         </table>
                     </div>
-                    <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
-                        <span>Preços consultados em <time dateTime="2026-12-22">22/12/2026</time></span>
-                        {comparisonRows.map(item => item.source && (
-                            <a key={item.name} href={item.source} target="_blank" rel="noopener"
-                                aria-label={`Consultar preços de ${item.name} em outra aba`}
-                                className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:text-[#b63500]">
-                                {item.name} <ExternalLink size={13} aria-hidden="true" />
-                            </a>
-                        ))}
-                    </p>
-                    <h3 className="mt-8 text-xl font-bold">Quanto custam 100 pedidos de delivery por mês?</h3>
+                    <h3 className="mt-12 text-xl font-bold">Quanto custam 100 pedidos de delivery por mês?</h3>
                     <p className="mt-2 text-gray-600">
                         No iMenu, o custo do cardápio para 100 pedidos é <strong className="text-gray-900">R$ 0</strong>.
                         Na opção gratuita da Goomer, os primeiros 30 pedidos são grátis e os outros 70 custam
@@ -209,7 +228,8 @@ export default function Page() {
                         <li>
                             <strong className="text-gray-900">Compartilhe o link pelo WhatsApp.</strong> Inclua o link
                             na mensagem de boas-vindas. Quando você atualizar os preços, seus clientes verão os novos
-                            valores sem precisar pedir outro cardápio.
+                            valores sem precisar pedir outro cardápio. Experimente o{" "}
+                            <a href="#testar-robo" className="text-brand underline">robô de WhatsApp</a>.
                         </li>
                     </ol>
                     <p className="mt-5 text-gray-600">
@@ -326,6 +346,23 @@ export default function Page() {
                     </p>
 
                     <FreeMenuSignupLink className="mt-6">Criar meu cardápio grátis</FreeMenuSignupLink>
+                </section>
+
+                <section id="testar-robo" aria-labelledby="titulo-robo-whatsapp" className="grid scroll-mt-5 items-center gap-6 rounded-2xl bg-[#f7f8fa] p-4 sm:p-8 md:grid-cols-2 md:gap-10">
+                    <div>
+                        <h2 id="titulo-robo-whatsapp" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                            Teste o robô de WhatsApp com IA
+                        </h2>
+                        <p className="mt-3 max-w-md leading-relaxed text-gray-600">
+                            Converse com a Pizzaria La Grucia e simule um pedido.
+                        </p>
+                        <Link href="/blog/robo-whatsapp-para-restaurante" className="mt-4 inline-block font-semibold text-brand underline">
+                            Saiba como funciona o robô de WhatsApp para restaurantes
+                        </Link>
+                    </div>
+                    <div className="min-w-0">
+                        <WhatsAppDemoSurface />
+                    </div>
                 </section>
 
                 <section>

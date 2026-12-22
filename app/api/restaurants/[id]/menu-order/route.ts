@@ -22,17 +22,14 @@ export async function GET(request: Request, context: Context) {
         await requireRestaurantOwner(request, id);
         if (!(await hasIMenuPlusAccess(id))) return plusRequired();
         const [settings, categories] = await Promise.all([
-            menuSettings(id, true),
+            menuSettings(id),
             query<{ id: string; name: string }>("SELECT id,name FROM categories WHERE restaurant_id=$1 ORDER BY position,id", [id]),
         ]);
         const ids = new Set(categories.rows.map(c => c.id));
-        const demoSamples = settings?.demo_samples;
-        const demo = demoSamples != null;
-        const lift = demoSamples ? positiveLift(demoSamples) :
-            settings?.enabled ? positiveLift(await menuSamples(id, settings.revision)) : null;
+        const lift = settings?.enabled ? positiveLift(await menuSamples(id, settings.revision)) : null;
         return NextResponse.json({
             enabled: settings?.enabled ?? false, pinned: settings?.pinned.filter(key => ids.has(key)) ?? [],
-            categories: categories.rows, lift, demo, configured: Boolean(settings),
+            categories: categories.rows, lift, configured: Boolean(settings),
         });
     } catch (error) { return failure(error); }
 }

@@ -45,14 +45,34 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      - name: Verify signed local checks
+        id: local_proof
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Only trust the verifier already on main. Policy changes get full CI.
+          if ! git diff --quiet "$BASE_SHA" HEAD -- .github/workflows/validate-build.yml .github/scripts/verify-local-checks.mjs ||
+             ! git show "$BASE_SHA:.github/scripts/verify-local-checks.mjs" > "$RUNNER_TEMP/verify-local-checks.mjs" ||
+             ! git fetch --quiet --no-tags --depth=1 origin refs/notes/imenu-local-checks:refs/notes/imenu-local-checks; then
+            echo 'Signed checks unavailable or policy changed. Running full validation.'
+            exit 0
+          fi
+          node "$RUNNER_TEMP/verify-local-checks.mjs"
 
       - name: Setup Node.js
+        if: steps.local_proof.outcome != 'success' || steps.local_proof.outputs.verified != 'true'
         uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
 
       - name: Cache Next.js build data
+        if: steps.local_proof.outcome != 'success' || steps.local_proof.outputs.verified != 'true'
         uses: actions/cache@v4
         with:
           path: .next/cache
@@ -61,6 +81,7 @@ jobs:
             ${{ runner.os }}-next-${{ hashFiles('package-lock.json') }}-
 
       - name: Install dependencies
+        if: steps.local_proof.outcome != 'success' || steps.local_proof.outputs.verified != 'true'
         run: |
           if command -v google-chrome >/dev/null; then
             export PUPPETEER_SKIP_DOWNLOAD=1
@@ -68,15 +89,19 @@ jobs:
           npm ci
 
       - name: Critical-flow, payment and PostgreSQL regression tests
+        if: steps.local_proof.outcome != 'success' || steps.local_proof.outputs.verified != 'true'
         run: npx jest --maxWorkers=2
 
       - name: Typecheck (including generated Next.js route types)
+        if: steps.local_proof.outcome != 'success' || steps.local_proof.outputs.verified != 'true'
         run: npx next typegen && npx tsc --noEmit
 
       - name: Build
+        if: steps.local_proof.outcome != 'success' || steps.local_proof.outputs.verified != 'true'
         run: IMENU_CI_TYPECHECKED=1 npx next build
 
       - name: Browser E2E — signup, menu, pickup checkout, payment selection
+        if: steps.local_proof.outcome != 'success' || steps.local_proof.outputs.verified != 'true'
         run: |
           if command -v google-chrome >/dev/null; then
             export PUPPETEER_EXECUTABLE_PATH="$(command -v google-chrome)"

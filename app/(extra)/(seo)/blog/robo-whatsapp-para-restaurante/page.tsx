@@ -1,6 +1,8 @@
 import { IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
 import Link from "next/link";
 import { faRobot } from "@fortawesome/free-solid-svg-icons";
+import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
+import demoStyles from "@/components/landing/LandingRevamp.module.css";
 
 import BlogArticle, {
     BlogCallout,
@@ -27,6 +29,7 @@ const sections = [
     { id: "configurar", label: "Como configurar" },
     { id: "erros", label: "Erros comuns" },
     { id: "metricas", label: "O que medir" },
+    { id: "testar-robo", label: "Testar o robô" },
     { id: "perguntas-frequentes", label: "Perguntas frequentes" },
 ];
 
@@ -49,7 +52,7 @@ const faq = [
     {
         question: "Como testar um robô de WhatsApp antes de conectar meu número?",
         answer:
-            "Experimente a demonstração em /testar-robo com um cardápio de exemplo. Para simular com o seu próprio cardápio, abra Robô WhatsApp no painel e clique em Testar meu robô. Você pode ligar ou desligar a IA dentro da simulação, que não envia mensagens pelo WhatsApp nem cria pedidos reais.",
+            "Experimente a demonstração nesta página com um cardápio de exemplo. Para simular com o seu próprio cardápio, abra Robô WhatsApp no painel e clique em Testar meu robô. Na simulação do painel, você pode ligar ou desligar a IA. Os testes não enviam mensagens pelo WhatsApp nem criam pedidos reais.",
     },
     {
         question: "O robô de WhatsApp entende áudios e imagens?",
@@ -254,7 +257,7 @@ export default function RoboWhatsappParaRestaurantePage() {
                 />
                 <p>
                     Quer experimentar antes de configurar? Abra a {" "}
-                    <Link href="/testar-robo" className="font-semibold text-brand underline">demonstração do robô</Link>
+                    <a href="#testar-robo" className="font-semibold text-brand underline">demonstração do robô</a>
                     {" "}e use um cardápio de exemplo para simular o atendimento.
                 </p>
                 <p>
@@ -315,6 +318,15 @@ export default function RoboWhatsappParaRestaurantePage() {
                             <tr><td className="px-5 py-4 font-semibold text-gray-900">Tempo até o pedido</td><td className="px-5 py-4">Se o cliente consegue sair da dúvida e chegar ao checkout mais rápido.</td></tr>
                         </tbody>
                     </table>
+                </div>
+            </BlogSection>
+
+            <BlogSection id="testar-robo" title="Teste o robô de WhatsApp com IA">
+                <p>
+                    Simule um pedido com a Pizzaria La Grucia.
+                </p>
+                <div className={`${demoStyles.surface} leading-normal`}>
+                    <PublicWhatsAppDemo suggestMessages />
                 </div>
             </BlogSection>
         </BlogArticle>

@@ -1062,7 +1062,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                 onClose={() => { setConnectionOpen(false); refresh(); }} onConnected={refresh} />}
             {instagramEnabled && <ConfirmModal open={instagramOpen} onClose={() => { if (!instagramBusy) setInstagramOpen(false); }}
                 title={instagramConnected ? "Desconectar Instagram?" : `${connectorPresentation[instagramConnectionState ?? "not_connected"].action || "Conectar"} Instagram`} icon={faInstagram}
-                description={instagramConnected ? `Desconectar @${instagramUsername || "Instagram"}? Você deixará de receber novas mensagens.` : "Conecte sua conta profissional do Instagram para receber e responder mensagens."}
+                description={instagramConnected ? `Desconectar @${instagramUsername || "Instagram"}? Você deixará de receber novas mensagens.` : "Entre com sua conta profissional do Instagram e selecione o portfólio empresarial na Meta para receber e responder mensagens."}
                 variant={instagramConnected ? "danger" : "primary"} confirmLabel={instagramConnected ? "Desconectar" : connectorPresentation[instagramConnectionState ?? "not_connected"].action || "Conectar"}
                 isLoading={instagramBusy} onConfirm={() => void manageInstagram()}
                 content={instagramError ? <p role="alert" className="text-sm text-red-700">{instagramError}</p> : undefined} />}

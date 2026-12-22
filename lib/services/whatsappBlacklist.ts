@@ -7,17 +7,20 @@ export function restaurantBlacklistMatchSql(restaurantSql: string, phoneSql: str
     return supportBlacklistMatchSql(phoneSql, chatSql, restaurantSql);
 }
 
-export function restaurantChatBlacklistSql(restaurantSql: string, chatSql: string, phoneSql = "NULL::text"): string {
-    return "(" + restaurantBlacklistMatchSql(restaurantSql, phoneSql, chatSql) +
+type RestaurantExclusionScope = "restaurant" | "bot";
+
+export function restaurantChatBlacklistSql(restaurantSql: string, chatSql: string, phoneSql = "NULL::text", scope: RestaurantExclusionScope = "restaurant"): string {
+    const match = (phone: string, chat: string) => supportBlacklistMatchSql(phone, chat, restaurantSql, scope === "bot");
+    return "(" + match(phoneSql, chatSql) +
         " OR EXISTS (SELECT 1 FROM whatsapp_conversations bc WHERE bc.restaurant_id = " + restaurantSql +
         " AND bc.chat_id = " + chatSql + " AND (" +
-        restaurantBlacklistMatchSql(restaurantSql, "bc.inbox_phone", "bc.chat_id") + " OR " +
-        restaurantBlacklistMatchSql(restaurantSql, "bc.handoff_phone", "bc.chat_id") + ")))";
+        match("bc.inbox_phone", "bc.chat_id") + " OR " +
+        match("bc.handoff_phone", "bc.chat_id") + ")))";
 }
 
-export async function isRestaurantContactExcluded(restaurantId: string, chatId: string, phone?: string | null): Promise<boolean> {
+export async function isRestaurantContactExcluded(restaurantId: string, chatId: string, phone?: string | null, scope: RestaurantExclusionScope = "restaurant"): Promise<boolean> {
     const result = await query<{ excluded: boolean }>(
-        `SELECT ${restaurantChatBlacklistSql("$1", "$2::text", "$3::text")} AS excluded`,
+        `SELECT ${restaurantChatBlacklistSql("$1", "$2::text", "$3::text", scope)} AS excluded`,
         [restaurantId, chatId, phone ?? null]
     );
     return result.rows[0]?.excluded === true;
