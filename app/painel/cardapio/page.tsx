@@ -49,6 +49,7 @@ function MenuManagerContent() {
 
     const [activeTab, setActiveTab] = useState("Cardápio");
     const [settingsVisited, setSettingsVisited] = useState(false);
+    const [stockVisited, setStockVisited] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [categories, setCategories] = useState<Category[]>([]);
     const [items, setItems] = useState<MenuItemType[]>([]);
@@ -80,6 +81,7 @@ function MenuManagerContent() {
 
     const changeTab = (tab: string) => {
         setActiveTab(tab);
+        if (tab === "Estoque") setStockVisited(true);
         if (tab === "Configurações") {
             setSettingsVisited(true);
             window.history.replaceState(window.history.state, "", "#configuracoes");
@@ -305,17 +307,20 @@ function MenuManagerContent() {
                     <UpsellTab restaurantId={restaurantId} items={items} />
                 )}
 
-                {activeTab === "Estoque" && (
-                    <EstoqueTab
-                        items={items}
-                        categories={categories}
-                        restaurantId={restaurantId}
-                        onStockUpdated={handleStockUpdated}
-                        onToast={(
-                            message: string,
-                            type: "success" | "error" | "info" = "info"
-                        ) => setToast({ message, type })}
-                    />
+                {stockVisited && (
+                    <div hidden={activeTab !== "Estoque"}>
+                        <EstoqueTab
+                            key={restaurantId}
+                            items={items}
+                            categories={categories}
+                            restaurantId={restaurantId}
+                            onStockUpdated={handleStockUpdated}
+                            onToast={(
+                                message: string,
+                                type: "success" | "error" | "info" = "info"
+                            ) => setToast({ message, type })}
+                        />
+                    </div>
                 )}
 
                 {/* Keep the editors mounted after their first visit so pending saves can finish between tabs. */}
