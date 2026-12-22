@@ -16,6 +16,8 @@ import CardapioTab from "@/components/restaurant-owner/cardapio/tabs/CardapioTab
 import ComplementosTab from "@/components/restaurant-owner/cardapio/tabs/ComplementosTab";
 import UpsellTab from "@/components/restaurant-owner/cardapio/tabs/UpsellTab";
 import EstoqueTab from "@/components/restaurant-owner/cardapio/tabs/EstoqueTabs";
+import PizzaSettingsSection from "@/components/restaurant-owner/configuracoes/PizzaSettingsSection";
+import MenuOrderingSection from "@/components/restaurant-owner/configuracoes/MenuOrderingSection";
 
 import ManageCategoryModal from "@/components/restaurant-owner/cardapio/ManageCategoryModal";
 import ItemDetailsModal from "@/components/restaurant-owner/cardapio/ItemDetailsModal";
@@ -23,13 +25,14 @@ import ScanMenuModal from "@/components/restaurant-owner/ScanMenuImageModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import type { Category } from "@/lib/types/types";
 import type { ItemOrderChange } from "@/lib/menu/itemOrder";
-import { ExternalLink as LucideExternalLink } from "lucide-react";
+import { ExternalLink as LucideExternalLink, Settings as LucideSettings } from "lucide-react";
 
 const TABS = [
     "Cardápio",
     "Complementos",
     "Upsells",
     "Estoque",
+    "Configurações",
 ];
 
 export default function MenuManagerPage() {
@@ -40,6 +43,7 @@ function MenuManagerContent() {
     const { restaurantId, restaurantSlug, setRestaurantId, setRestaurantSlug } = useCreationStore();
 
     const [activeTab, setActiveTab] = useState("Cardápio");
+    const [settingsVisited, setSettingsVisited] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [categories, setCategories] = useState<Category[]>([]);
     const [items, setItems] = useState<MenuItemType[]>([]);
@@ -54,6 +58,30 @@ function MenuManagerContent() {
     const [itemToEditDetails, setItemToEditDetails] =
         useState<MenuItemType | null>(null);
     const [aiModalOpen, setAiModalOpen] = useState(false);
+
+    useEffect(() => {
+        const syncSettingsTab = () => {
+            if (window.location.hash === "#configuracoes") {
+                setSettingsVisited(true);
+                setActiveTab("Configurações");
+            } else {
+                setActiveTab(current => current === "Configurações" ? "Cardápio" : current);
+            }
+        };
+        syncSettingsTab();
+        window.addEventListener("hashchange", syncSettingsTab);
+        return () => window.removeEventListener("hashchange", syncSettingsTab);
+    }, []);
+
+    const changeTab = (tab: string) => {
+        setActiveTab(tab);
+        if (tab === "Configurações") {
+            setSettingsVisited(true);
+            window.history.replaceState(window.history.state, "", "#configuracoes");
+        } else if (window.location.hash === "#configuracoes") {
+            window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+        }
+    };
 
     const loadMenuData = async (id: string, initialLoad = false) => {
         if (initialLoad) setIsLoading(true);
@@ -163,11 +191,11 @@ function MenuManagerContent() {
                 message: "Crie uma categoria antes de adicionar produtos.",
                 type: "info",
             });
-            setActiveTab("Cardápio");
+            changeTab("Cardápio");
             return;
         }
 
-        setActiveTab("Cardápio");
+        changeTab("Cardápio");
         setToast({
             message: "Adicione o produto na categoria desejada.",
             type: "info",
@@ -233,8 +261,13 @@ function MenuManagerContent() {
                 <Tabs
                     tabs={TABS}
                     active={activeTab}
-                    onChange={setActiveTab}
-                    className="!border-b-0 shadow-[inset_0_-1px_0_var(--im-menu-border,#e2e5e9)]"
+                    onChange={changeTab}
+                    className="!gap-1 justify-between sm:!gap-5 sm:justify-start !border-b-0 shadow-[inset_0_-1px_0_var(--im-menu-border,#e2e5e9)]"
+                    childClassName="min-h-11 max-[359px]:!text-[12px]"
+                    renderLabel={tab => tab === "Configurações" ? <>
+                        <span className="flex w-10 items-center justify-center sm:hidden"><PanelIcon icon={LucideSettings} iconSize={18} /></span>
+                        <span className="hidden sm:inline">{tab}</span>
+                    </> : tab}
                 />
             </div>
 
@@ -255,6 +288,7 @@ function MenuManagerContent() {
                         onOpenItemDetails={handleOpenItemDetails}
                         onNewCategory={handleNewCategory}
                         onAIScanMenu={openScanner}
+                        onOpenSettings={() => changeTab("Configurações")}
                     />
                 )}
 
@@ -278,6 +312,14 @@ function MenuManagerContent() {
                         ) => setToast({ message, type })}
                     />
                 )}
+
+                {/* Keep the editors mounted after their first visit so pending saves can finish between tabs. */}
+                {settingsVisited && (
+                    <div hidden={activeTab !== "Configurações"} className="space-y-4">
+                        <PizzaSettingsSection key={restaurantId} restaurantId={restaurantId} categories={categories} />
+                        <MenuOrderingSection key={`menu-order-${restaurantId}`} restaurantId={restaurantId} categories={categories} />
+                    </div>
+                )}
             </div>
 
             <ManageCategoryModal
@@ -296,7 +338,7 @@ function MenuManagerContent() {
                 restaurantId={restaurantId}
                 onOpenBulkComplements={() => {
                     setIsItemDetailsOpen(false);
-                    setActiveTab("Complementos");
+                    changeTab("Complementos");
                 }}
             />
 

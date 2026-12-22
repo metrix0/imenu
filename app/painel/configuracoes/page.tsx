@@ -33,8 +33,6 @@ import VacationSettings from "@/components/restaurant-owner/configuracoes/Vacati
 import type { VacationPeriod } from "@/lib/menu/storeHoursOverride";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
-import PizzaSettingsSection from "@/components/restaurant-owner/configuracoes/PizzaSettingsSection";
-import MenuOrderingSection from "@/components/restaurant-owner/configuracoes/MenuOrderingSection";
 import AddressForm, { saveRestaurantAddress, saveRestaurantSmallCityMode, SmallCityModeConfirmModal } from "@/components/restaurant-owner/configuracoes/AddressForm";
 import StoreWhatsappField, { ResponsiblePhoneField } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
@@ -337,6 +335,14 @@ async function playOrderDingleWithDuration(
 
 export default function ConfiguracoesPage() {
     const router = useRouter();
+    useEffect(() => {
+        const redirectMenuSettings = () => {
+            if (window.location.hash === "#otimizacao-cardapio") router.replace("/painel/cardapio#configuracoes");
+        };
+        redirectMenuSettings();
+        window.addEventListener("hashchange", redirectMenuSettings);
+        return () => window.removeEventListener("hashchange", redirectMenuSettings);
+    }, [router]);
     const { restaurantId, setRestaurantId, clear } = useCreationStore();
     const [user, setUser] = useState<User | null>(null);
     const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
@@ -982,7 +988,6 @@ export default function ConfiguracoesPage() {
 
                     {restaurant && (
                         <SettingsSection id="modos">
-                            <PizzaSettingsSection restaurantId={restaurant.id} />
 
                             <ConfigurationCard
                                 title="Modo Vitrine"
@@ -1005,10 +1010,6 @@ export default function ConfiguracoesPage() {
                                     />
                                 )}
                             </ConfigurationCard>
-
-                            <PanelSection id="otimizacao-cardapio" label="Otimização de cardápio automática com IA" hideHeading>
-                                <MenuOrderingSection key={restaurant.id} restaurantId={restaurant.id} />
-                            </PanelSection>
 
                             <div id="nfce" className="scroll-mt-20">
                                 {pdfAccess === null ? <Card><ListLoader lines={2} /></Card> : <NfceSettings key={pdfAccess ? "plus" : "locked"} restaurant={restaurant.id} address={restaurant.address} locked={!pdfAccess} />}

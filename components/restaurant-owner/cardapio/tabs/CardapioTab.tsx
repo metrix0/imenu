@@ -52,6 +52,7 @@ interface CardapioTabProps {
     onOpenItemDetails: (item: MenuItemType) => void;
     onNewCategory: () => void;
     onAIScanMenu?: React.Dispatch<React.SetStateAction<boolean>> | (() => void);
+    onOpenSettings?: () => void;
 }
 
 export default function CardapioTab({
@@ -66,6 +67,7 @@ export default function CardapioTab({
     onOpenItemDetails,
     onNewCategory,
     onAIScanMenu,
+    onOpenSettings,
 }: CardapioTabProps) {
     const router = useRouter();
     const aiMenuId = useId();
@@ -631,7 +633,7 @@ export default function CardapioTab({
                 { label: "Scanear cardápio", icon: LucideScanLine, onClick: () => { aiMenuRef.current?.hidePopover(); onAIScanMenu?.(true); }, disabled: false },
                 { label: "Melhorar descrições", icon: LucideFileText, onClick: () => openAssistant("Melhorar descrições dos meus produtos"), disabled: categories.length === 0 },
                 { label: "Melhorar imagens", icon: LucideImage, onClick: () => openAssistant("Melhore as imagens dos meus produtos"), disabled: items.length === 0 },
-                { label: "Otimização de cardápio automática", icon: IA_PLUS_MENU_ORDERING.icon, onClick: () => { aiMenuRef.current?.hidePopover(); router.push("/painel/configuracoes#otimizacao-cardapio"); }, disabled: false },
+                { label: "Otimização de cardápio automática", icon: IA_PLUS_MENU_ORDERING.icon, onClick: () => { aiMenuRef.current?.hidePopover(); if (onOpenSettings) onOpenSettings(); else router.push("/painel/cardapio#configuracoes"); }, disabled: false },
             ].map(({ label, icon, onClick, disabled }) => (
                 <button key={label} type="button" onClick={onClick} disabled={disabled}
                     className="flex min-h-10 w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-[5px] px-2.5 py-[9px] text-left text-sm panel-type-sm text-[#1d1d1d] hover:bg-[#f1f3f5] focus-visible:bg-[#f1f3f5] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45">

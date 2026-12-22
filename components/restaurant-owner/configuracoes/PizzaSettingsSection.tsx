@@ -12,9 +12,9 @@ import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown";
 import ChoiceCardGroup from "@/components/ui/ChoiceCardGroup";
 
-export default function PizzaSettingsSection({ restaurantId }: { restaurantId: string }) {
-    const [settings, setSettings] = useState<PizzaSettings>(DEFAULT_PIZZA_SETTINGS);
-    const [categories, setCategories] = useState<Category[]>([]);
+export default function PizzaSettingsSection({ restaurantId, categories }: { restaurantId: string; categories: Category[] }) {
+    const [savedSettings, setSettings] = useState<PizzaSettings>(DEFAULT_PIZZA_SETTINGS);
+    const settings = { ...savedSettings, category_ids: savedSettings.category_ids.filter(id => categories.some(category => category.id === id)) };
     const [loaded, setLoaded] = useState(false);
     const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
     const [error, setError] = useState("");
@@ -23,22 +23,10 @@ export default function PizzaSettingsSection({ restaurantId }: { restaurantId: s
     const load = async (signal?: AbortSignal) => {
         try {
             setError("");
-            const [restaurantResult, categoriesResult] = await Promise.all([
-                supabase.from("restaurants").select("pizza_settings").eq("id", restaurantId).single(),
-                supabase.from("categories").select("id, name, position").eq("restaurant_id", restaurantId).order("position").order("id"),
-            ]);
+            const restaurantResult = await supabase.from("restaurants").select("pizza_settings").eq("id", restaurantId).single();
             if (signal?.aborted) return;
             if (restaurantResult.error) throw restaurantResult.error;
-            if (categoriesResult.error) throw categoriesResult.error;
-
-            const availableCategories = categoriesResult.data || [];
-            const categoryIds = new Set(availableCategories.map(category => category.id));
-            const currentSettings = parsePizzaSettings(restaurantResult.data.pizza_settings);
-            setSettings({
-                ...currentSettings,
-                category_ids: currentSettings.category_ids.filter(id => categoryIds.has(id)),
-            });
-            setCategories(availableCategories);
+            setSettings(parsePizzaSettings(restaurantResult.data.pizza_settings));
             setLoaded(true);
         } catch (e) {
             if (signal?.aborted) return;
