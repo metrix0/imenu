@@ -649,7 +649,7 @@ export default function ItemModal({
             <div ref={modalStart} className={"md:grid md:grid-cols-2"}>
 
             <div className="relative w-full h-[260px] md:h-auto md:aspect-square">
-                {slug && channel === "delivery" && <ShareProduct key={shownItem.id} slug={slug} item={shownItem} />}
+                {slug && channel === "delivery" && <ShareProduct key={`share-${shownItem.id}`} slug={slug} item={shownItem} />}
                 <ItemMediaGallery key={shownItem.id} name={shownItem.name} image={shownItem.image_public_url} media={shownItem.gallery_media} />
 
                 <button

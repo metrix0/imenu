@@ -1,11 +1,10 @@
 import Link from "next/link";
-import Script from "next/script";
+import FreeMenuHero, { FreeMenuSignupLink } from "@/components/landing/FreeMenuHero";
 import {
-    ArrowRight, ChevronDown, ClipboardCheck, FileUp, Link2, MousePointerClick, QrCode, ShoppingBag,
+    ArrowRight, ChevronDown, ClipboardCheck, FileUp, Link2, QrCode, ShoppingBag,
 } from "lucide-react";
 import PublicWhatsAppDemo from "@/components/landing/PublicWhatsAppDemo";
 import { IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
-import { PUBLIC_DEMO_RESTAURANT } from "@/lib/services/whatsappPublicDemo";
 
 export const metadata = {
     title: "Cardápio Digital Gratuito para Restaurantes | iMenu",
@@ -15,11 +14,6 @@ export const metadata = {
         canonical: "https://www.imenuapp.com.br/cardapio-digital-gratuito",
     },
 };
-
-const signup = "/restaurante/registrar";
-const exampleMenu = `/${PUBLIC_DEMO_RESTAURANT.slug}`;
-const primaryLink = "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#d93d00] px-5 py-3 font-semibold text-white transition-colors hover:bg-[#c43700] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d93d00]";
-const secondaryLink = "inline-flex min-h-12 items-center justify-center rounded-lg border border-[#e2e5e9] bg-white px-5 py-3 font-semibold text-[#1d1d1d] transition-colors hover:bg-[#f1f3f5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#626973]";
 
 const benefits = [
     {
@@ -75,59 +69,11 @@ const questions = [
 export default function Page() {
     return (
         <div className="bg-white text-[#1d1d1d]">
-            <section className="bg-[#fff4ed]">
-                <div className="relative mx-auto grid max-w-6xl items-center gap-5 px-5 pt-6 pb-8 sm:px-8 md:grid-cols-2 md:gap-8 lg:gap-16">
-                    <div className="min-w-0">
-                        <h1 className="max-w-2xl text-balance text-[clamp(2.25rem,5vw,4rem)] font-extrabold leading-[1.04] tracking-[-0.045em]">
-                            Crie seu cardápio digital <span className="text-[#c43700]">grátis</span>
-                        </h1>
-                        <p className="mt-5 max-w-md text-lg leading-relaxed text-gray-700">
-                            Publique seu cardápio com link e QR Code. Receba pedidos ilimitados sem mensalidade ou comissão por pedido.
-                        </p>
-                        <div className="mt-7 flex flex-wrap gap-3">
-                            <Link href={signup} className={primaryLink}>
-                                Criar meu cardápio
-                                <ArrowRight aria-hidden="true" size={18} />
-                            </Link>
-                            <Link href={exampleMenu} target="_blank" rel="noopener" className={secondaryLink}>
-                                Abrir cardápio de exemplo
-                            </Link>
-                        </div>
-                    </div>
-                    <figure className="mx-auto w-full min-w-0 max-w-[28rem] md:mx-0">
-                        <figcaption
-                            id="free-menu-demo-hint"
-                            className="mb-3 flex items-center justify-center gap-2 font-bold text-[#c43700]"
-                        >
-                            <MousePointerClick aria-hidden="true" size={20} />
-                            Pode clicar e testar!
-                        </figcaption>
-                        <iframe
-                            id="free-menu-demo"
-                            src={exampleMenu}
-                            title="Cardápio da Pizzaria La Grucia"
-                            aria-describedby="free-menu-demo-hint"
-                            className="block h-[30rem] w-full rounded-2xl border border-[#e2e5e9] bg-white shadow-[0_20px_55px_-36px_rgba(144,47,9,0.5)] sm:h-[37rem]"
-                        />
-                    </figure>
-                    <Script id="free-menu-demo-scrollbar" strategy="afterInteractive">{`
-                        (() => {
-                            const reserveScrollbar = (frame) => {
-                                if (frame?.id !== "free-menu-demo") return;
-                                try {
-                                    const root = frame.contentDocument?.documentElement;
-                                    if (root) {
-                                        root.style.scrollbarGutter = "auto";
-                                        root.style.scrollbarWidth = "none";
-                                    }
-                                } catch { /* The frame may be navigating. */ }
-                            };
-                            document.addEventListener("load", (event) => reserveScrollbar(event.target), true);
-                            reserveScrollbar(document.getElementById("free-menu-demo"));
-                        })();
-                    `}</Script>
-                </div>
-            </section>
+            <FreeMenuHero
+                heading={<>Crie seu cardápio digital <span className="text-[#c43700]">grátis</span></>}
+                description="Publique seu cardápio com link e QR Code. Receba pedidos ilimitados sem mensalidade ou comissão por pedido."
+                signupLabel="Criar meu cardápio"
+            />
 
             <section aria-labelledby="recursos-gratis" className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16 md:py-20">
                 <h2 id="recursos-gratis" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
@@ -206,10 +152,7 @@ export default function Page() {
                 <h2 id="criar-cardapio" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
                     Crie o cardápio do seu restaurante
                 </h2>
-                <Link href={signup} className={`mt-5 ${primaryLink}`}>
-                    Criar meu cardápio
-                    <ArrowRight aria-hidden="true" size={18} />
-                </Link>
+                <FreeMenuSignupLink className="mt-5">Criar meu cardápio</FreeMenuSignupLink>
             </section>
         </div>
     );

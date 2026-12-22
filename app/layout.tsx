@@ -4,10 +4,8 @@ import "./globals.css";
 import "@/lib/utils/fontawesome";
 import PosthogProvider from "@/components/common/PosthogProvider";
 import { AutoPopupProvider } from "@/components/common/AutoPopupProvider";
-import RestaurantDirectoryProvider from "@/components/common/RestaurantDirectoryProvider";
 import AddonPaymentSuccess from "@/components/payments/AddonPaymentSuccess";
 import { ToastProvider } from "@/components/ui/Toast";
-import { getRestaurantCityLinks } from "@/lib/seo/restaurantDirectory";
 
 export async function generateMetadata(): Promise<Metadata> {
     const h = await headers();
@@ -60,7 +58,6 @@ export default async function RootLayout({
 }: {
     children: React.ReactNode;
 }) {
-    const restaurantCities = await getRestaurantCityLinks();
     const host = (await headers()).get("host")?.split(":")[0].toLowerCase();
     const isVerificationHost = ["imenuapp.com.br", "www.imenuapp.com.br", "preview.imenuapp.com.br", "localhost", "127.0.0.1"].includes(host ?? "");
 
@@ -77,9 +74,7 @@ export default async function RootLayout({
                 <AutoPopupProvider>
                     <AddonPaymentSuccess />
                     <PosthogProvider>
-                        <RestaurantDirectoryProvider cities={restaurantCities}>
-                            <ToastProvider>{children}</ToastProvider>
-                        </RestaurantDirectoryProvider>
+                        <ToastProvider>{children}</ToastProvider>
                     </PosthogProvider>
                 </AutoPopupProvider>
             </body>
