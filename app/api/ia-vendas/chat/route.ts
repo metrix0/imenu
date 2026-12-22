@@ -52,6 +52,7 @@ export async function POST(request: Request) {
           deep: false,
           report_id: b.report_id,
           opportunity_id: b.opportunity_id,
+          earlyImagePreviews: true,
           send,
         }).finally(() => {
           clearInterval(heartbeat);

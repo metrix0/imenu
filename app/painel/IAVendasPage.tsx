@@ -38,6 +38,7 @@ import PanelTabCard from "@/components/restaurant-owner/ia-vendas/PanelTabCard";
 import SalesAnalysisSuggestionCard from "@/components/restaurant-owner/ia-vendas/SalesAnalysisSuggestionCard";
 import {
   ActionCard,
+  PendingImageCard,
   ActionPreview,
   DataCard,
 } from "@/components/restaurant-owner/ia-vendas/SalesWidgets";
@@ -254,21 +255,22 @@ export default function SalesPage() {
     }
     input.current.style.height = `${input.current.scrollHeight}px`;
   }, [text, wideAnalysis, analysisChatOpen]);
+  const imagePreviewsPending = sales.messages.some(message => message.cards.some(card => card.type === "image_pending"));
   useEffect(() => {
     const waiting = isAnalysisRoute
       ? sales.running?.kind === "analysis" || !!sales.analysis_requested_at
-      : !!sales.running;
+      : !!sales.running || imagePreviewsPending;
     if (!waiting || sales.busy || sales.acting) return;
     let polling = false;
     const timer = setInterval(() => {
       const current = useSalesStore.getState();
       if (polling || current.loading || current.acting || current.busy || current.restaurant_id !== restaurant) return;
       polling = true;
-      void current.load(restaurant, current.conversation_id || undefined, false, isAnalysisRoute, isAnalysisRoute)
+      void current.load(restaurant, current.conversation_id || undefined, false, isAnalysisRoute, isAnalysisRoute || imagePreviewsPending)
         .finally(() => { polling = false; });
-    }, 10000);
+    }, imagePreviewsPending ? 1500 : 10000);
     return () => clearInterval(timer);
-  }, [sales.running?.id, sales.running?.kind, sales.busy, sales.acting, sales.conversation_id, sales.analysis_requested_at, isAnalysisRoute, restaurant]);
+  }, [sales.running?.id, sales.running?.kind, sales.busy, sales.acting, sales.conversation_id, sales.analysis_requested_at, isAnalysisRoute, restaurant, imagePreviewsPending]);
   const conversation = sales.conversations.find(
       (c) => c.id === sales.conversation_id,
     ),
@@ -670,6 +672,11 @@ export default function SalesPage() {
                       if (part.type === "action") {
                         const action = actionById.get(part.id),
                           marker = `action:${part.id}`;
+                        const imageCard = m.cards.find(card => card.id === part.id && (card.type === "image_pending" || card.type === "image_failed"));
+                        if (imageCard && !placed.has(marker)) {
+                          placed.add(marker);
+                          return <PendingImageCard key={marker} card={imageCard} />;
+                        }
                         if (!action || placed.has(marker) || nestedGenerated.has(action.id)) return null;
                         placed.add(marker);
                         return (
@@ -721,12 +728,14 @@ export default function SalesPage() {
                     {m.cards.map((card, i) => {
                       if (card.type === "quota_notice") return null;
                       const marker =
-                        card.type === "action"
+                        card.type === "action" || card.type === "image_pending" || card.type === "image_failed"
                           ? `action:${card.id}`
                           : card.type === "panel_tab"
                             ? `tab:${card.tab}`
                             : `card:${card.type}`;
                       if (placed.has(marker)) return null;
+                      if (card.type === "image_pending" || card.type === "image_failed")
+                        return <PendingImageCard key={marker} card={card} />;
                       const action =
                         card.type === "action"
                           ? sales.actions.find((a) => a.id === card.id)
@@ -811,7 +820,7 @@ export default function SalesPage() {
                   </article>
                 );
               })}
-              {(sales.busy || sales.acting || sales.running) && !analysisRunning && (
+              {(sales.acting || (!imagePreviewsPending && (sales.busy || sales.running))) && !analysisRunning && (
                 <p
                   role="status"
                   className="flex animate-pulse items-center gap-2 py-3 text-sm panel-type-sm text-gray-500 panel-text-secondary"

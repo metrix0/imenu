@@ -23,7 +23,9 @@ import { actionValuesSchema, key, isUuid } from "./catalog";
 import { analysisModelContext, context, readData, metrics, measure, VISIBLE_PROPOSAL_RUN } from "./data";
 import { propose, proposeSplit } from "./actions";
 import { applyProposal } from "./application";
-import { previewImage, analysisPhotos } from "./images";
+import { previewImage, prepareImagePreview, analysisPhotos } from "./images";
+import { completeImagePreviews, type ImagePreviewJob } from "./imagePreviews";
+import type { PoolClient } from "pg";
 import { requestedImageStyle } from "./imagePolicy";
 export { requestedImageStyle } from "./imagePolicy";
 import { attachment, download } from "./files";
@@ -467,7 +469,7 @@ const MISSING_PROPOSAL_CARD_REPLY =
 
 async function proposalReply(reply: string, cards: Data[], restaurant: string, conversation: string) {
   const ids = new Set([...reply.matchAll(/\[\[action:([^\]]+)\]\]/g)].map(match => match[1]));
-  const shown = new Set(cards.filter(card => card.type === "action").map(card => card.id));
+  const shown = new Set(cards.filter(card => card.type === "action" || card.type === "image_pending").map(card => card.id));
   const referenced = [...ids].filter(id => !shown.has(id));
   if (referenced.length) {
     if (!referenced.every(isUuid)) return MISSING_PROPOSAL_CARD_REPLY;
@@ -558,6 +560,7 @@ export async function runChat(args: {
   batchLocked?: boolean;
   report_id?: string;
   opportunity_id?: string;
+  earlyImagePreviews?: boolean;
   send: (event: string, data: any) => void;
 }) {
   if (args.deep && !args.immediate && !args.batchLocked) {
@@ -583,11 +586,37 @@ export async function runChat(args: {
   let reportContext: Data | null = null,
     report: Data | null = null;
   const cards: Data[] = args.resume?.cards || [];
+  const imageJobs: ImagePreviewJob[] = [];
+  const preparedImages: ImagePreviewJob["prepared"][] = [];
+  let earlyReplyId: string | undefined;
   const batched = args.deep && !args.immediate;
   let imageLimitNotice: Promise<boolean> | undefined;
   const saveImageLimitNoticeOnce = async () => {
     imageLimitNotice ??= saveImageLimitNotice(restaurant, conversation);
     if (!(await imageLimitNotice)) imageLimitNotice = undefined;
+  };
+  const saveReplyRun = async (client: PoolClient, result: Data, error?: string) => {
+    if (!imageJobs.length) return finishRun(restaurant, run, result, error, client);
+    await client.query(
+      "UPDATE public.ia_vendas_runs SET result=coalesce(result,'{}'::jsonb)||$3::jsonb WHERE restaurant_id=$1 AND id=$2 AND status='running'",
+      [restaurant, run, JSON.stringify({ ...result, image_previews_pending: true })],
+    );
+  };
+  const deliverReply = async (id: string, reply: string, messageCards: Data[], result: Data, error?: string) => {
+    if (imageJobs.length) {
+      earlyReplyId = id;
+      send("reply", { message: { id, role: "assistant", content: reply, cards: messageCards,
+        created_at: new Date().toISOString(), ...(args.report_id ? { report_id: args.report_id } : {}),
+        ...(args.opportunity_id ? { opportunity_id: args.opportunity_id } : {}) } });
+      try {
+        await completeImagePreviews(restaurant, conversation, run, id, imageJobs, send);
+        await saveImageLimitNoticeOnce();
+      } catch {
+        error ||= "Uma ou mais prévias não foram concluídas.";
+      }
+      await finishRun(restaurant, run, { ...result, image_previews_pending: false }, error);
+    }
+    send("done", { id });
   };
   try {
     if (args.reservedRun && !(await query(
@@ -1173,8 +1202,15 @@ export async function runChat(args: {
           if (imageRequest.attachment_id && !isUuid(imageRequest.attachment_id))
             delete imageRequest.attachment_id;
           const style = requestedImageStyle(imageRequestText);
-          const action = await previewImage(restaurant, conversation, run,
-            { ...imageRequest, ...(Object.keys(style).length ? { style } : {}) }, run, false);
+          const request = { ...imageRequest, ...(Object.keys(style).length ? { style } : {}) };
+          if (args.earlyImagePreviews) {
+            const prepared = await prepareImagePreview(restaurant, conversation, run, request);
+            preparedImages.push(prepared);
+            return { status: "generating" as const, prepared, target: imageTargetKey(request),
+              card: { type: "image_pending", id: randomUUID(), run_id: run, label: prepared.label, before: prepared.before },
+              durationMs: Date.now() - started };
+          }
+          const action = await previewImage(restaurant, conversation, run, request, run, false);
           return { status: "completed" as const, action, durationMs: Date.now() - started };
         } catch (error) {
           return { status: "failed" as const, error, durationMs: Date.now() - started };
@@ -1372,8 +1408,16 @@ export async function runChat(args: {
                 if (generated.status === "failed") throw generated.error;
                 checkImageLimit = true;
                 example = true;
-                cards.push({ type: "action", id: generated.action.id });
-                result = { id: generated.action.id, status: "pending" };
+                if (generated.status === "generating") {
+                  cards.push(generated.card);
+                  imageJobs.push({ card: generated.card, target: generated.target, prepared: generated.prepared,
+                    round, callId: call.call_id, arguments: call.arguments });
+                  result = { id: generated.card.id, status: "generating",
+                    message: "A prévia está em geração. Responda agora e inclua o marcador [[action:" + generated.card.id + "]]. A imagem aparecerá quando estiver pronta; não a descreva como já concluída." };
+                } else {
+                  cards.push({ type: "action", id: generated.action.id });
+                  result = { id: generated.action.id, status: "pending" };
+                }
                 break;
               }
               case "estimate_revenue": {
@@ -1550,7 +1594,7 @@ export async function runChat(args: {
             duration_ms: toolDuration ?? Date.now() - toolStarted,
             status: assistantToolFailure
               ? retryTools.has(call.name) ? "retry_failed" : "retry_pending"
-              : result?.error ? "failed" : "completed",
+              : result?.error ? "failed" : result?.status === "generating" ? "queued" : "completed",
             ...(result?.error
               ? {
                   error:
@@ -1594,7 +1638,7 @@ export async function runChat(args: {
       }
       // Reservations made by concurrent requests can still be refunded if a
       // generation fails. Check the actual remaining allowance after they settle.
-      if (checkImageLimit) await saveImageLimitNoticeOnce();
+      if (checkImageLimit && !imageJobs.length) await saveImageLimitNoticeOnce();
       if (repairInstruction) input.push({ role: "developer", content: repairInstruction });
       if (assistantRetryFailed) {
         maxRounds = round + 1;
@@ -1697,6 +1741,12 @@ export async function runChat(args: {
       }
     }
     const id = randomUUID();
+    const replyResult = {
+      reply,
+      message_id: id,
+      user_message_id: userMessageId,
+      ...(deep ? { report } : { report_id: args.report_id || null, opportunity_id: args.opportunity_id || null }),
+    };
     await withTransaction(async (c) => {
       if (deep) {
         const current = (await c.query("SELECT status FROM public.ia_vendas_runs WHERE restaurant_id=$1 AND id=$2 FOR UPDATE", [restaurant, run])).rows[0];
@@ -1714,26 +1764,15 @@ export async function runChat(args: {
         "UPDATE public.ia_vendas_conversations SET summary=$3,updated_at=now(),title=CASE WHEN kind='chat' AND title='Nova conversa' THEN $4 ELSE title END WHERE restaurant_id=$1 AND id=$2",
         [restaurant, conversation, summary, message.slice(0, 60)],
       );
-      await finishRun(
-        restaurant,
-        run,
-        {
-          reply,
-          message_id: id,
-          user_message_id: userMessageId,
-          ...(deep
-            ? { report }
-            : {
-                report_id: args.report_id || null,
-                opportunity_id: args.opportunity_id || null,
-              }),
-        },
-        undefined,
-        c,
-      );
+      await saveReplyRun(c, replyResult);
     });
-    send("done", { id });
+    await deliverReply(id, reply, cards, replyResult);
   } catch (e) {
+    if (earlyReplyId) {
+      await finishRun(restaurant, run, { image_previews_pending: false }, "Uma ou mais prévias não foram concluídas.");
+      send("done", { id: earlyReplyId });
+      return;
+    }
     if (isDeep && e instanceof SalesError &&
         (e.message.startsWith("A análise atingiu o orçamento máximo desta execução.") ||
          e.message.startsWith("A análise atingiu o limite de resposta desta execução."))) {
@@ -1781,7 +1820,7 @@ export async function runChat(args: {
       send("done", { id: assistantMessageId, duplicate: !saved });
       return;
     }
-    const recoverProposals = !isDeep && cards.some(card => card.type === "action");
+    const recoverProposals = !isDeep && cards.some(card => card.type === "action" || card.type === "image_pending");
     if (
       (e instanceof IaMessageLimitReached ||
         e instanceof IaResponseLimitReached ||
@@ -1796,6 +1835,15 @@ export async function runChat(args: {
         reply = interrupted
           ? "A resposta foi interrompida. Confira as propostas salvas nesta conversa."
           : e instanceof Error ? e.message : FREE_RESPONSE_LIMIT_MESSAGE;
+      const replyResult = {
+        reply,
+        message_id: id,
+        user_message_id: userMessageId,
+        report_id: args.report_id || null,
+        opportunity_id: args.opportunity_id || null,
+        ...(!interrupted && !(e instanceof IaTurnBudgetReached) ? { quota_exempt: true } : {}),
+      };
+      const runError = interrupted ? (e instanceof SalesError ? e.message : reply) : undefined;
       await withTransaction(async (c) => {
         await c.query(
           "INSERT INTO public.ia_vendas_messages (id,restaurant_id,conversation_id,role,content,cards) VALUES ($1,$2,$3,'assistant',$4,$5::jsonb)",
@@ -1810,22 +1858,9 @@ export async function runChat(args: {
           "UPDATE public.ia_vendas_conversations SET updated_at=now(),title=CASE WHEN kind='chat' AND title='Nova conversa' THEN $3 ELSE title END WHERE restaurant_id=$1 AND id=$2",
           [restaurant, conversation, message.slice(0, 60)],
         );
-        await finishRun(
-          restaurant,
-          run,
-          {
-            reply,
-            message_id: id,
-            user_message_id: userMessageId,
-            report_id: args.report_id || null,
-            opportunity_id: args.opportunity_id || null,
-            ...(!interrupted && !(e instanceof IaTurnBudgetReached) ? { quota_exempt: true } : {}),
-          },
-          interrupted ? (e instanceof SalesError ? e.message : reply) : undefined,
-          c,
-        );
+        await saveReplyRun(c, replyResult, runError);
       });
-      send("done", { id });
+      await deliverReply(id, reply, messageCards, replyResult, runError);
       return;
     }
     const error =
@@ -1850,5 +1885,7 @@ export async function runChat(args: {
       );
     }
     send("error", { message: error, ...(e instanceof IaPlusRequired ? { code: e.code } : {}) });
+  } finally {
+    await Promise.allSettled(preparedImages.map(prepared => prepared.cancel()));
   }
 }

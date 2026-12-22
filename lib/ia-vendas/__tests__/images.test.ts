@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { analysisPhotos, previewImage } from "../images";
+import { analysisPhotos, previewImage, prepareImagePreview } from "../images";
 import OpenAI, { toFile } from "openai";
 import { query } from "@/lib/database/sql";
 import { recordImageGenerationFailure } from "@/lib/dev/health";
@@ -129,6 +129,18 @@ test("expected image allowance exhaustion does not record a generation failure",
   (reserveImage as jest.Mock).mockRejectedValueOnce(new IaImageLimitReached(true));
   await expect(previewImage("restaurant", "conversation", "run", imageRequest)).rejects.toBeInstanceOf(IaImageLimitReached);
   expect(recordImageGenerationFailure).not.toHaveBeenCalled();
+});
+
+test("preparing an image reserves its credit without calling the provider and cancellation refunds once", async () => {
+  mockGeneration(new Error("not called"));
+  const prepared = await prepareImagePreview("restaurant", "conversation", "run", imageRequest);
+  expect(reserveImage).toHaveBeenCalledWith("restaurant", "run");
+  expect(OpenAI).not.toHaveBeenCalled();
+  await prepared.cancel();
+  await prepared.cancel();
+  expect(releaseImage).toHaveBeenCalledTimes(1);
+  await expect(prepared.generate()).rejects.toThrow("Geração já iniciada.");
+  expect(OpenAI).not.toHaveBeenCalled();
 });
 
 test.each([false, true])("low-quality Sunburst requests use the compatible Images API (reference=%s)", async (reference) => {
