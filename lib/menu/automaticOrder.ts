@@ -1,0 +1,71 @@
+import type { Category, ItemsByCategory } from "@/lib/types/types";
+
+export type Variant = "manual" | "sales" | "revenue";
+export type Sample = { visitors: number; buyers: number; mean: number; variance: number };
+export type Samples = Partial<Record<Variant | "automatic", Sample>>;
+export type Signal = { id: string; sales: number; revenue: number };
+export type MenuOrder = { pinned: string[]; categoryIds: string[]; itemIds: string[] };
+
+// Keep a fixed manual holdout. Within the treatment, learn which ranking
+// earns more per visitor while continuing to sample both policies.
+function difference(a?: Sample, b?: Sample) {
+    if (!a || !b || Math.min(a.visitors, b.visitors) < 100 || Math.min(a.buyers, b.buyers) < 20) return 0;
+    const error = Math.sqrt(a.variance / a.visitors + b.variance / b.visitors);
+    return error > 0 ? (a.mean - b.mean) / error : 0;
+}
+
+export function chooseVariant(samples: Samples, draw: number): Variant {
+    if (draw < 0.2) return "manual";
+    const z = difference(samples.sales, samples.revenue);
+    const salesShare = z > 1.96 ? 0.9 : z < -1.96 ? 0.1 : 0.5;
+    return draw < 0.2 + 0.8 * salesShare ? "sales" : "revenue";
+}
+
+export function positiveLift({ automatic, manual }: Samples) {
+    if (!automatic || !manual || manual.mean <= 0 || difference(automatic, manual) <= 2.58) return null;
+    const percent = Math.round((automatic.mean / manual.mean - 1) * 1000) / 10;
+    return percent > 0 ? percent : null;
+}
+
+// Only send the resulting order to the browser, never the restaurant's sales.
+export function rankMenu(categories: Category[], groups: ItemsByCategory, pinned: string[],
+    signals: Signal[], variant: Variant): MenuOrder | null {
+    if (variant === "manual") return null;
+    const byId = new Map(signals.map(row => [row.id, row[variant]]));
+    const scores = new Map<string, number>();
+    const itemIds: string[] = [];
+    for (const category of categories) {
+        const items = groups[category.id] ?? [];
+        // With fewer than five orders, only promote nearby items with a
+        // photo or description. Leave the owner's category sequence intact.
+        if (!signals.length) {
+            scores.set(category.id, 0);
+            const quality = (item: typeof items[number]) => Number(!!item.image_path) * 2 + Number(!!item.description?.trim());
+            for (let i = 0; i < items.length; i += 2) {
+                const pair = items.slice(i, i + 2);
+                itemIds.push(...pair.sort((a, b) => quality(b) - quality(a)).map(item => item.id));
+            }
+            continue;
+        }
+        const score = (id: string) => byId.get(id) ?? 0;
+        scores.set(category.id, items.reduce((sum, item) => sum + score(item.id), 0));
+        itemIds.push(...[...items].sort((a, b) => score(b.id) - score(a.id)).map(item => item.id));
+    }
+    const categoryIds = [...categories].sort((a, b) => scores.get(b.id)! - scores.get(a.id)!).map(c => c.id);
+    return { pinned, categoryIds, itemIds };
+}
+
+// Fill only unpinned slots after the channel and schedule filters have run.
+export function applyMenuOrder(categories: Category[], itemsByCategory: ItemsByCategory, order?: MenuOrder | null) {
+    if (!order) return { categories, itemsByCategory };
+    const pinned = new Set(order.pinned);
+    const ranks = new Map(order.categoryIds.map((id, i) => [id, i]));
+    const products = new Map(order.itemIds.map((id, i) => [id, i]));
+    const movable = categories.filter(c => !pinned.has(c.id)).sort((a, b) => ranks.get(a.id)! - ranks.get(b.id)!);
+    let index = 0;
+    const groups = { ...itemsByCategory };
+    for (const c of categories) {
+        groups[c.id] = [...groups[c.id]].sort((a, b) => products.get(a.id)! - products.get(b.id)!);
+    }
+    return { categories: categories.map(c => pinned.has(c.id) ? c : movable[index++]), itemsByCategory: groups };
+}

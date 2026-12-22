@@ -1,4 +1,6 @@
 import { getPublicItemMedia } from "@/lib/menu/itemMedia";
+import { menuExperiment } from "@/lib/services/menuOrdering";
+import { rankMenu } from "@/lib/menu/automaticOrder";
 import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
 import { isItemAvailableForChannel } from "@/lib/menu/itemAvailability";
 // app/[slug]/page.tsx
@@ -287,6 +289,7 @@ export default async function Page({
     promotionsResult,
     startingPriceItems,
     deliveryCpfRequired,
+    experiment,
   ] = await Promise.all([
     supabase
       .from("loyalty_programs")
@@ -314,6 +317,10 @@ export default async function Page({
       .or(`ends_at.gte.${now},ends_at.is.null`),
     startingPrices,
     !readOnly && !tableOrder ? deliveryFiscalEnvironment(restaurant.id).then(Boolean).catch(() => false) : false,
+    readOnly || tableOrder ? null : menuExperiment(restaurant.id).catch(error => {
+      console.error("[MENU_ORDER] Using manual order", error);
+      return null;
+    }),
   ]);
 
   const loyaltyProgram = loyaltyResult.data;
@@ -412,6 +419,8 @@ export default async function Page({
           brandColor={brandColor}
           restaurant={restaurant}
           categories={categoriesWithItems}
+          menuOrder={experiment && rankMenu(categoriesWithItems, itemsByCategory, experiment.pinned, experiment.signals, experiment.variant)}
+          visitToken={experiment?.token}
           itemsByCategory={itemsByCategory}
           initialMenuTime={now}
           openedProductId={p.p}

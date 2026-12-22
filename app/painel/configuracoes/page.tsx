@@ -33,6 +33,7 @@ import type { VacationPeriod } from "@/lib/menu/storeHoursOverride";
 import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import PizzaSettingsSection from "@/components/restaurant-owner/configuracoes/PizzaSettingsSection";
+import MenuOrderingSection from "@/components/restaurant-owner/configuracoes/MenuOrderingSection";
 import AddressForm, { saveRestaurantAddress, saveRestaurantSmallCityMode, SmallCityModeConfirmModal } from "@/components/restaurant-owner/configuracoes/AddressForm";
 import StoreWhatsappField, { ResponsiblePhoneField } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
@@ -1037,6 +1038,7 @@ export default function ConfiguracoesPage() {
                                 action="Personalizar"
                                 onClick={() => router.push("/painel/loja#personalizar-cardapio")}
                             />
+                            <MenuOrderingSection key={restaurant.id} restaurantId={restaurant.id} />
                         </SettingsSection>
                     )}
 

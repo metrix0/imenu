@@ -37,6 +37,7 @@ import { parseNeighborhoodDeliveryRules } from "@/lib/delivery/neighborhood";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
 import { formatVacationDate, isManualOpeningActive, isStoreManuallyClosed, isStoreOnVacation, parseVacationPeriod } from "@/lib/menu/storeHoursOverride";
 import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
+import { applyMenuOrder, type MenuOrder } from "@/lib/menu/automaticOrder";
 import { getNextStoreOpening, getOrderScheduleDate, hasOrderDateAfterVacation, hasOrderHours } from "@/lib/menu/orderAvailability";
 import { createMenuSearch } from "@/lib/menu/search";
 
@@ -104,6 +105,8 @@ export default function MenuClientPage({
                                            categories: sourceCategories,
                                            itemsByCategory: sourceItemsByCategory,
                                            initialMenuTime,
+    menuOrder,
+    visitToken,
     selectedCouponCode,
     openedProductId,
     tableOrder,
@@ -120,6 +123,8 @@ export default function MenuClientPage({
     categories: Category[];
     itemsByCategory: ItemsByCategory;
     initialMenuTime?: string;
+    menuOrder?: MenuOrder | null;
+    visitToken?: string | null;
     openedProductId?: string | null;
     selectedCouponCode?: string | null;
     tableOrder?: QrTableMenuContext | null;
@@ -150,6 +155,10 @@ export default function MenuClientPage({
     }, [brandColor, darkTheme]);
 
     const router = useRouter();
+    useEffect(() => {
+        if (!visitToken) return;
+        void fetch("/api/menu-order-visit", { method: "POST", body: visitToken, keepalive: true }).catch(() => {});
+    }, [visitToken]);
     const [menuTime, setMenuTime] = useState(initialMenuTime ?? new Date().toISOString());
     const hasSchedules = useMemo(() => sourceCategories.some(category =>
         category.availability_schedule != null ||
@@ -172,8 +181,8 @@ export default function MenuClientPage({
             visibleItems[category.id] = items;
         }
 
-        return { categories: visibleCategories, itemsByCategory: visibleItems };
-    }, [sourceCategories, sourceItemsByCategory, scheduleTime, initialMenuTime, hasSchedules]);
+        return applyMenuOrder(visibleCategories, visibleItems, menuOrder);
+    }, [sourceCategories, sourceItemsByCategory, scheduleTime, initialMenuTime, hasSchedules, menuOrder]);
 
     useEffect(() => {
         const refresh = () => setMenuTime(new Date().toISOString());

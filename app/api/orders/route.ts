@@ -12,6 +12,7 @@ import {
     saveMetaPixPurchase, sendMetaEvent,
 } from "@/lib/analytics/metaServer";
 import { readCookie, checkoutCookie, structuredAddress, trustCustomer, trustedPhone } from "@/lib/services/checkoutCustomer";
+import { attributeMenuOrder, menuCookie } from "@/lib/services/menuOrdering";
 import { normalizeCustomerPhone } from "@/lib/services/crmRules";
 // app/api/orders/route.ts
 import { after, NextResponse } from "next/server";
@@ -1341,6 +1342,13 @@ export async function POST(request: Request) {
             autoAccepted,
         } = transactionResult;
         if (reused) return NextResponse.json({ order_id: orderId });
+
+        if (!whatsapp && !panel_order && !isTableOrder && !isCounterOrder) {
+            const visit = readCookie(request, menuCookie(restaurantId));
+            if (visit) after(() => attributeMenuOrder(restaurantId, orderId, visit).catch(error => {
+                console.error("[MENU_ORDER] Attribution failed", error);
+            }));
+        }
 
         let metaPurchase: MetaCommerceData | undefined;
         let savedPixAttribution = false;

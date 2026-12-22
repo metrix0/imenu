@@ -1,0 +1,88 @@
+import { randomUUID } from "node:crypto";
+import { unstable_cache } from "next/cache";
+import { cookies } from "next/headers";
+import { query } from "@/lib/database/sql";
+import { chooseVariant, type Samples, type Signal, type Variant } from "@/lib/menu/automaticOrder";
+import { checkoutSignature, sameSignature } from "./checkoutCustomer";
+
+export const menuCookie = (id: string) => `imenu_sort_${id}`;
+
+export async function menuSettings(id: string) {
+    const { rows } = await query<{ enabled: boolean; pinned: string[]; revision: string }>(
+        "SELECT enabled, pinned, revision FROM imenu_private.menu_order_settings WHERE restaurant_id=$1", [id]);
+    return rows[0];
+}
+
+// Compare complete 24-hour windows, including visitors with no purchases.
+// Aggregate before computing variance so repeat orders are not independent samples.
+export const menuSamples = unstable_cache(async (id: string, revision: string): Promise<Samples> => {
+    const { rows } = await query(`
+        WITH visitors AS (
+            SELECT v.id, v.variant, coalesce(sum(o.total_cents - coalesce(o.delivery_cents,0)),0) AS amount
+            FROM imenu_private.menu_order_visitors v
+            LEFT JOIN imenu_private.menu_order_conversions c ON c.visitor_id=v.id
+            LEFT JOIN orders o ON o.id=c.order_id AND o.restaurant_id=v.restaurant_id
+                AND o.status='done' AND o.created_at BETWEEN v.viewed_at AND v.viewed_at + interval '24 hours'
+            WHERE v.restaurant_id=$1 AND v.revision=$2
+                AND v.viewed_at BETWEEN now()-interval '31 days' AND now()-interval '1 day'
+            GROUP BY v.id
+        )
+        SELECT arm, count(*)::int AS visitors, count(*) FILTER (WHERE amount>0)::int AS buyers,
+            avg(amount)::float AS mean, coalesce(var_samp(amount),0)::float AS variance
+        FROM visitors CROSS JOIN LATERAL unnest(CASE WHEN variant='manual' THEN ARRAY[variant]
+            ELSE ARRAY[variant,'automatic'] END) AS arms(arm) GROUP BY arm`, [id, revision]);
+    return Object.fromEntries(rows.map(row => [row.arm, row]));
+}, ["menu-order-samples"], { revalidate: 900 });
+
+const menuSignals = unstable_cache(async (id: string, period: number) => {
+    // Shrink sparse meal-period demand toward all-day sales. Ignore one-off
+    // purchases until the store has at least five fulfilled orders.
+    const { rows } = await query<Signal>(`
+        WITH recent AS (
+            SELECT id, CASE WHEN extract(hour FROM created_at AT TIME ZONE 'America/Sao_Paulo')::int / 4 = $2
+                THEN 2 ELSE 1 END AS weight
+            FROM orders WHERE restaurant_id=$1 AND status='done' AND is_delivery IN ('entrega','retirada')
+                AND created_at >= now()-interval '60 days'
+            ORDER BY created_at DESC LIMIT 3000
+        )
+        SELECT i.item_id AS id, sum(i.quantity*r.weight)::float AS sales, sum(i.total_cents*r.weight)::float AS revenue
+        FROM recent r JOIN order_items i ON i.order_id=r.id
+        WHERE i.item_id IS NOT NULL AND (SELECT count(*) FROM recent)>=5
+        GROUP BY i.item_id ORDER BY sales DESC LIMIT 3000`, [id, period]);
+    return rows;
+}, ["menu-order-signals"], { revalidate: 900 });
+
+export function parseMenuVisit(token: string) {
+    const [id, revision, visitor, arm, expires, signature, extra] = token.split(".");
+    if (extra !== undefined || !signature || !/^[a-f0-9]{64}$/.test(signature) ||
+        !["manual", "sales", "revenue"].includes(arm) || !(Number(expires) > Date.now())) return null;
+    const payload = [id, revision, visitor, arm, expires].join(".");
+    if (!sameSignature(signature, checkoutSignature("menu-order:" + payload))) return null;
+    return { id, revision, visitor, variant: arm as Variant };
+}
+
+export async function menuExperiment(id: string) {
+    const settings = await menuSettings(id);
+    if (!settings?.enabled) return null;
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit" }).format());
+    const signals = await menuSignals(id, Math.floor(hour / 4));
+    if (!process.env.CRON_SECRET) return { ...settings, signals, variant: "sales" as const, token: null };
+    const existing = (await cookies()).get(menuCookie(id))?.value ?? "";
+    const visit = parseMenuVisit(existing);
+    if (visit?.id === id && visit.revision === settings.revision) {
+        return { ...settings, signals, variant: visit.variant, token: null };
+    }
+    const variant = chooseVariant(await menuSamples(id, settings.revision), Math.random());
+    const payload = [id, settings.revision, randomUUID(), variant, Date.now() + 30 * 86400000].join(".");
+    return { ...settings, signals, variant, token: payload + "." + checkoutSignature("menu-order:" + payload) };
+}
+
+export async function attributeMenuOrder(id: string, orderId: string, token: string) {
+    const visit = parseMenuVisit(token);
+    if (visit?.id !== id) return;
+    await query(`INSERT INTO imenu_private.menu_order_conversions (visitor_id, order_id)
+        SELECT v.id,$1 FROM imenu_private.menu_order_visitors v
+        JOIN imenu_private.menu_order_settings s USING (restaurant_id,revision)
+        WHERE v.restaurant_id=$2 AND v.id=$3 AND s.enabled AND v.viewed_at >= now()-interval '24 hours'
+        ON CONFLICT DO NOTHING`, [orderId, id, visit.visitor]);
+}
