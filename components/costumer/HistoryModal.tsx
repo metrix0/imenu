@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
     faStar,
     faTrophy,
@@ -51,6 +51,33 @@ function loyaltyRules(program: LoyaltyOffer, goal: number) {
         rules.push(`Depois, você tem ${days(program.reward_expiry_days)} para resgatá-la.`);
     }
     return rules.join(" ");
+}
+
+const loyaltyTitle = "Peça e Ganhe com Fidelidade";
+
+function LoyaltyTitle() {
+    const fullTitle = useRef<HTMLSpanElement>(null);
+    const [compact, setCompact] = useState(false);
+
+    useLayoutEffect(() => {
+        const text = fullTitle.current;
+        const container = text?.parentElement;
+        if (!text || !container) return;
+
+        const measure = () => setCompact(text.getBoundingClientRect().width > container.getBoundingClientRect().width);
+        const observer = new ResizeObserver(measure);
+        measure();
+        observer.observe(container);
+        observer.observe(text);
+        return () => observer.disconnect();
+    }, []);
+
+    return (
+        <span className="relative block overflow-hidden whitespace-nowrap">
+            <span ref={fullTitle} aria-hidden="true" className="invisible absolute w-max">{loyaltyTitle}</span>
+            {compact ? "Peça e Ganhe!" : loyaltyTitle}
+        </span>
+    );
 }
 
 function LoyaltyStampRows({ goal, current }: { goal: number; current: number }) {
@@ -251,7 +278,7 @@ export default function HistoryModal({
         <ModalMobile
             open={open}
             onClose={onClose}
-            title={program ? program.closing ? "Fidelidade" : "Peça e Ganhe com Fidelidade" : "Histórico"}
+            title={program ? program.closing ? "Fidelidade" : loyaltyTitle : "Histórico"}
             height={0.93}
             className={program ? "flex flex-col md:!h-[85dvh]" : "!h-auto max-h-[93dvh] flex flex-col md:!max-w-lg md:!max-h-[86dvh]"}
             xPadding={false}
@@ -272,8 +299,8 @@ export default function HistoryModal({
 
                 {(program || visibleStep === "view_history") && (
                     <div className="sticky top-0 z-10 flex items-start justify-between gap-3 bg-[var(--im-menu-surface,#fff)] py-1 md:mb-0 md:min-h-[60px] md:items-center md:pr-10 md:py-3">
-                        <h2 className={program ? "text-[22px]/7 font-semibold" : "text-base/7 font-semibold md:text-lg"}>
-                            {program ? program.closing ? "Fidelidade em encerramento" : "Peça e Ganhe com Fidelidade" : "Histórico recente"}
+                        <h2 className={program ? "min-w-0 flex-1 text-[22px]/7 font-semibold" : "text-base/7 font-semibold md:text-lg"}>
+                            {program ? program.closing ? "Fidelidade em encerramento" : <LoyaltyTitle /> : "Histórico recente"}
                         </h2>
                         {!program && changeNumber}
                     </div>
@@ -281,7 +308,7 @@ export default function HistoryModal({
 
                 {program && (program.rewards.length > 0 || canRedeem) && (
                     <section className="space-y-3">
-                        <h3 className="text-base font-semibold">Sua recompensa</h3>
+                        <h3 className="text-base font-semibold">Recompensa grátis com {goal} {goal === 1 ? "pedido" : "pedidos"}</h3>
                         {program.rewards.length > 0 && (
                             <ul className="space-y-2">
                                 {program.rewards.map(reward => (
