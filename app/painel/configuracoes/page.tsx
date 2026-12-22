@@ -37,7 +37,7 @@ import AddressForm, { saveRestaurantAddress, saveRestaurantSmallCityMode, SmallC
 import StoreWhatsappField, { ResponsiblePhoneField } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import type { AddressData } from "@/lib/types/types";
-import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, Palette as LucidePalette, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
+import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
 
 type Restaurant = {
     id: string;
@@ -54,7 +54,6 @@ type Restaurant = {
     force_whatsapp_order_confirmation?: boolean | null;
     auto_accept_orders?: boolean | null;
     vitrine_enabled?: boolean;
-    menu_watermark_disabled?: boolean;
     delivery_fee_mode?: "radius" | "neighborhood" | null;
     small_city_mode_enabled?: boolean | null;
 };
@@ -364,8 +363,6 @@ export default function ConfiguracoesPage() {
     const [isExportingMenu, setIsExportingMenu] = useState(false);
     const pdfAccess = useRestaurantPlus(restaurant?.id ?? restaurantId);
     const [pdfSalesOpen, setPdfSalesOpen] = useState(false);
-    const [watermarkSalesOpen, setWatermarkSalesOpen] = useState(false);
-    const [isSavingWatermark, setIsSavingWatermark] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -429,7 +426,7 @@ export default function ConfiguracoesPage() {
                     const { data: restData } = await supabase
                         .from("restaurants")
                         .select(
-                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, vitrine_enabled, menu_watermark_disabled, delivery_fee_mode, small_city_mode_enabled, paused_at, vacation_period",
+                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, vitrine_enabled, delivery_fee_mode, small_city_mode_enabled, paused_at, vacation_period",
                         )
                         .eq("id", targetId)
                         .single();
@@ -562,43 +559,6 @@ export default function ConfiguracoesPage() {
             setToast({ message: "Erro ao salvar o Modo Vitrine.", type: "error" });
         } finally {
             setIsSavingVitrine(false);
-        }
-    };
-
-    const saveWatermarkMode = async (enabled: boolean) => {
-        if (!restaurant || isSavingWatermark) return;
-        if (pdfAccess === null) return;
-        if (!pdfAccess) {
-            setWatermarkSalesOpen(true);
-            return;
-        }
-
-        setIsSavingWatermark(true);
-        setSaveErrors(previous => ({ ...previous, watermark: false }));
-        try {
-            const response = await qrTableAuthenticatedFetch("/api/menu/watermark", {
-                method: "PATCH",
-                body: JSON.stringify({ restaurantId: restaurant.id, enabled }),
-            });
-            const result = await response.json() as { enabled?: boolean; error?: string };
-            if (!response.ok) {
-                if (response.status === 403) {
-                    void useSalesStore.getState().refreshPlus(restaurant.id);
-                    setWatermarkSalesOpen(true);
-                }
-                throw new Error(result.error || "Não foi possível salvar a marca d'água.");
-            }
-            setRestaurant((current) => current
-                ? { ...current, menu_watermark_disabled: result.enabled === true }
-                : current);
-        } catch (error) {
-            setSaveErrors(previous => ({ ...previous, watermark: true }));
-            setToast({
-                message: error instanceof Error ? error.message : "Erro ao salvar a marca d'água.",
-                type: "error",
-            });
-        } finally {
-            setIsSavingWatermark(false);
         }
     };
 
@@ -895,15 +855,13 @@ export default function ConfiguracoesPage() {
             />
 
             {restaurant && <IaPlusSalesModal
-                open={pdfSalesOpen || watermarkSalesOpen}
-                onClose={() => { setPdfSalesOpen(false); setWatermarkSalesOpen(false); }}
+                open={pdfSalesOpen}
+                onClose={() => setPdfSalesOpen(false)}
                 restaurantId={restaurant.id}
-                contextFeature={watermarkSalesOpen ? "menu_watermark" : "menu_pdf"}
-                contextMessage={watermarkSalesOpen ? "Com o iMenu Plus, remova a marca d’água do iMenu do seu cardápio."
-                    : "Com o iMenu Plus, exporte seu cardápio em PDF para imprimir ou compartilhar."}
+                contextFeature="menu_pdf"
+                contextMessage="Com o iMenu Plus, exporte seu cardápio em PDF para imprimir ou compartilhar."
                 onPaid={() => {
                     setPdfSalesOpen(false);
-                    setWatermarkSalesOpen(false);
                     return useSalesStore.getState().refreshPlus(restaurant.id);
                 }}
             />}
@@ -1016,17 +974,6 @@ export default function ConfiguracoesPage() {
                             </div>
 
                             <ConfigurationCard
-                                title="Desativar marca d’água no cardápio"
-                                plus={pdfAccess ?? undefined}
-                                description="Remova a assinatura do iMenu no rodapé do cardápio."
-                                checked={restaurant.menu_watermark_disabled === true && pdfAccess === true}
-                                disabled={isSavingWatermark || pdfAccess === null}
-                                onChange={enabled => void saveWatermarkMode(enabled)}
-                                toggleTooltip={pdfAccess === false ? "Disponível com iMenu Plus. Assine o plano para remover a marca d’água." : undefined}
-                                footer={<SaveStatus status={saveErrors.watermark ? "error" : isSavingWatermark ? "saving" : "saved"} />}
-                            />
-
-                            <ConfigurationCard
                                 title="Modo Cidade CEP único (CEP opcional)"
                                 description="Permite pedidos sem CEP, calculando a entrega pelo bairro e oferecendo um campo de ponto de referência."
                                 checked={restaurant.small_city_mode_enabled === true}
@@ -1038,13 +985,6 @@ export default function ConfiguracoesPage() {
                                 footer={<SaveStatus status={saveErrors.smallCity ? "error" : isSavingSmallCityMode ? "saving" : "saved"} />}
                             />
 
-                            <SettingsShortcut
-                                icon={LucidePalette}
-                                title="Personalize seu cardápio"
-                                description="Escolha o tema e a cor de destaque."
-                                action="Personalizar"
-                                onClick={() => router.push("/painel/loja#personalizar-cardapio")}
-                            />
                         </SettingsSection>
                     )}
 

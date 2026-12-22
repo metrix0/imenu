@@ -3,6 +3,7 @@
 import { getMenuItemImageUrl } from "@/lib/menu/itemImages";
 import { PageHeader, PageSaveStatusProvider } from "@/components/ui/SaveStatus";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -10,6 +11,7 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import Button from "@/components/ui/Button";
 import { PageLoader } from "@/components/ui/Loader";
 import Tabs from "@/components/ui/Tabs";
+import SettingsShortcut from "@/components/ui/SettingsShortcut";
 import Toast from "@/components/ui/Toast";
 
 import CardapioTab from "@/components/restaurant-owner/cardapio/tabs/CardapioTab";
@@ -18,6 +20,7 @@ import UpsellTab from "@/components/restaurant-owner/cardapio/tabs/UpsellTab";
 import EstoqueTab from "@/components/restaurant-owner/cardapio/tabs/EstoqueTabs";
 import PizzaSettingsSection from "@/components/restaurant-owner/configuracoes/PizzaSettingsSection";
 import MenuOrderingSection from "@/components/restaurant-owner/configuracoes/MenuOrderingSection";
+import MenuWatermarkSection from "@/components/restaurant-owner/cardapio/MenuWatermarkSection";
 
 import ManageCategoryModal from "@/components/restaurant-owner/cardapio/ManageCategoryModal";
 import ItemDetailsModal from "@/components/restaurant-owner/cardapio/ItemDetailsModal";
@@ -25,7 +28,7 @@ import ScanMenuModal from "@/components/restaurant-owner/ScanMenuImageModal";
 import { MenuItemType } from "@/components/restaurant-owner/cardapio/MenuItemRow";
 import type { Category } from "@/lib/types/types";
 import type { ItemOrderChange } from "@/lib/menu/itemOrder";
-import { ExternalLink as LucideExternalLink, Settings as LucideSettings } from "lucide-react";
+import { ExternalLink as LucideExternalLink, Settings as LucideSettings, Palette as LucidePalette } from "lucide-react";
 
 const TABS = [
     "Cardápio",
@@ -40,6 +43,7 @@ export default function MenuManagerPage() {
 }
 
 function MenuManagerContent() {
+    const router = useRouter();
     const { restaurantId, restaurantSlug, setRestaurantId, setRestaurantSlug } = useCreationStore();
 
     const [activeTab, setActiveTab] = useState("Cardápio");
@@ -316,8 +320,16 @@ function MenuManagerContent() {
                 {/* Keep the editors mounted after their first visit so pending saves can finish between tabs. */}
                 {settingsVisited && (
                     <div hidden={activeTab !== "Configurações"} className="space-y-4">
-                        <PizzaSettingsSection key={restaurantId} restaurantId={restaurantId} categories={categories} />
                         <MenuOrderingSection key={`menu-order-${restaurantId}`} restaurantId={restaurantId} categories={categories} />
+                        <PizzaSettingsSection key={restaurantId} restaurantId={restaurantId} categories={categories} />
+                        <MenuWatermarkSection key={`watermark-${restaurantId}`} restaurantId={restaurantId} />
+                        <SettingsShortcut
+                            icon={LucidePalette}
+                            title="Personalize seu cardápio"
+                            description="Escolha o tema e a cor de destaque."
+                            action="Personalizar"
+                            onClick={() => router.push("/painel/loja#personalizar-cardapio")}
+                        />
                     </div>
                 )}
             </div>

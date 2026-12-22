@@ -27,6 +27,7 @@ const IA_PLUS_RETURN_PATHS = [
     "/painel/vendas-ia",
     "/painel/configuracoes",
     "/painel/planos",
+    "/painel/cardapio",
     "/painel/marketing",
 ] as const;
 
