@@ -568,10 +568,8 @@ export default function LandingPage() {
             <Footer compactDesktop />
             <SupportButton
                 ref={supportBtnRef}
+                showFloating={!loading}
                 floatingClassName="!z-[60]"
-                bottomClassName={`!transition-normal duration-300 ${
-                    loading ? "-bottom-24" : "bottom-6"
-                }`}
             />
 
         </div>

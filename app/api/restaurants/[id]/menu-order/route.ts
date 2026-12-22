@@ -26,7 +26,10 @@ export async function GET(request: Request, context: Context) {
             query<{ id: string; name: string }>("SELECT id,name FROM categories WHERE restaurant_id=$1 ORDER BY position,id", [id]),
         ]);
         const ids = new Set(categories.rows.map(c => c.id));
-        const lift = settings?.enabled ? positiveLift(await menuSamples(id, settings.revision)) : null;
+        const lift = settings?.enabled ? await menuSamples(id, settings.revision).then(positiveLift).catch(error => {
+            console.warn("[MENU_ORDER] Unable to load experiment results", error);
+            return null;
+        }) : null;
         return NextResponse.json({
             enabled: settings?.enabled ?? false, pinned: settings?.pinned.filter(key => ids.has(key)) ?? [],
             categories: categories.rows, lift, configured: Boolean(settings),

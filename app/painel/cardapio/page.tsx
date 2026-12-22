@@ -11,6 +11,7 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import Button from "@/components/ui/Button";
 import { PageLoader } from "@/components/ui/Loader";
 import Tabs from "@/components/ui/Tabs";
+import styles from "./menuTabs.module.css";
 import SettingsShortcut from "@/components/ui/SettingsShortcut";
 import Toast from "@/components/ui/Toast";
 
@@ -21,6 +22,7 @@ import EstoqueTab from "@/components/restaurant-owner/cardapio/tabs/EstoqueTabs"
 import PizzaSettingsSection from "@/components/restaurant-owner/configuracoes/PizzaSettingsSection";
 import MenuOrderingSection from "@/components/restaurant-owner/configuracoes/MenuOrderingSection";
 import MenuWatermarkSection from "@/components/restaurant-owner/cardapio/MenuWatermarkSection";
+import MenuPublishingSettings from "@/components/restaurant-owner/cardapio/MenuPublishingSettings";
 
 import ManageCategoryModal from "@/components/restaurant-owner/cardapio/ManageCategoryModal";
 import ItemDetailsModal from "@/components/restaurant-owner/cardapio/ItemDetailsModal";
@@ -48,6 +50,7 @@ function MenuManagerContent() {
 
     const [activeTab, setActiveTab] = useState("Cardápio");
     const [settingsVisited, setSettingsVisited] = useState(false);
+    const [stockVisited, setStockVisited] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [categories, setCategories] = useState<Category[]>([]);
     const [items, setItems] = useState<MenuItemType[]>([]);
@@ -79,6 +82,7 @@ function MenuManagerContent() {
 
     const changeTab = (tab: string) => {
         setActiveTab(tab);
+        if (tab === "Estoque") setStockVisited(true);
         if (tab === "Configurações") {
             setSettingsVisited(true);
             window.history.replaceState(window.history.state, "", "#configuracoes");
@@ -247,16 +251,17 @@ function MenuManagerContent() {
         <div className="mx-auto w-full min-w-0 max-w-full overflow-x-clip px-4 pb-32 pt-8 space-y-4 md:max-w-6xl 2xl:max-w-8xl">
 
             <PageHeader
-                title="Cardápio"
+                title={<span key={activeTab} className={styles.title}>{activeTab}</span>}
                 actions={restaurantSlug && (
                     <Button
                         type="button"
                         variant="primary"
-                        className="shrink-0 whitespace-nowrap"
+                        aria-label="Abrir cardápio"
+                        className="shrink-0 whitespace-nowrap max-[380px]:!w-11 max-[380px]:!px-0"
                         rightIcon={<PanelIcon icon={LucideExternalLink} aria-hidden="true" />}
                         onClick={() => window.open(`/${encodeURIComponent(restaurantSlug)}`, "_blank", "noopener,noreferrer")}
                     >
-                        Abrir cardápio
+                        <span className="max-[380px]:hidden">Abrir cardápio</span>
                     </Button>
                 )}
             />
@@ -275,7 +280,7 @@ function MenuManagerContent() {
                 />
             </div>
 
-            <div className="min-w-0 max-w-full overflow-x-clip">
+            <div className={`${styles.content} min-w-0 max-w-full overflow-x-clip`}>
                 {activeTab === "Cardápio" && (
                     <CardapioTab
                         categories={categories}
@@ -304,25 +309,30 @@ function MenuManagerContent() {
                     <UpsellTab restaurantId={restaurantId} items={items} />
                 )}
 
-                {activeTab === "Estoque" && (
-                    <EstoqueTab
-                        items={items}
-                        categories={categories}
-                        restaurantId={restaurantId}
-                        onStockUpdated={handleStockUpdated}
-                        onToast={(
-                            message: string,
-                            type: "success" | "error" | "info" = "info"
-                        ) => setToast({ message, type })}
-                    />
+                {stockVisited && (
+                    <div hidden={activeTab !== "Estoque"}>
+                        <EstoqueTab
+                            key={restaurantId}
+                            items={items}
+                            categories={categories}
+                            restaurantId={restaurantId}
+                            onStockUpdated={handleStockUpdated}
+                            onToast={(
+                                message: string,
+                                type: "success" | "error" | "info" = "info"
+                            ) => setToast({ message, type })}
+                        />
+                    </div>
                 )}
 
                 {/* Keep the editors mounted after their first visit so pending saves can finish between tabs. */}
                 {settingsVisited && (
                     <div hidden={activeTab !== "Configurações"} className="space-y-4">
-                        <MenuOrderingSection key={`menu-order-${restaurantId}`} restaurantId={restaurantId} categories={categories} />
+                        <MenuOrderingSection key={`menu-order-${restaurantId}`} restaurantId={restaurantId} categories={categories} active={activeTab === "Configurações"} />
                         <PizzaSettingsSection key={restaurantId} restaurantId={restaurantId} categories={categories} />
                         <MenuWatermarkSection key={`watermark-${restaurantId}`} restaurantId={restaurantId} />
+                        <MenuPublishingSettings key={`publishing-${restaurantId}`} restaurantId={restaurantId}
+                            restaurantSlug={restaurantSlug ?? null} active={activeTab === "Configurações"} />
                         <SettingsShortcut
                             icon={LucidePalette}
                             title="Personalize seu cardápio"

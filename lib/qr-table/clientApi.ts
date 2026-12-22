@@ -16,12 +16,23 @@ async function getAccessToken(): Promise<string> {
     return session.access_token;
 }
 
+let refreshInFlight: Promise<string | null> | null = null;
+
+function refreshAccessToken(): Promise<string | null> {
+    if (!refreshInFlight) {
+        refreshInFlight = supabase.auth.refreshSession()
+            .then(({ data, error }) => error ? null : data.session?.access_token ?? null)
+            .catch(() => null)
+            .finally(() => { refreshInFlight = null; });
+    }
+    return refreshInFlight;
+}
+
 export async function qrTableAuthenticatedFetch(
     input: string,
     init: RequestInit = {}
 ): Promise<Response> {
-    const token = await getAccessToken();
-    return fetch(input, {
+    const request = (token: string) => fetch(input, {
         ...init,
         headers: {
             ...(init.body ? { "Content-Type": "application/json" } : {}),
@@ -29,6 +40,12 @@ export async function qrTableAuthenticatedFetch(
             Authorization: `Bearer ${token}`,
         },
     });
+    const response = await request(await getAccessToken());
+    // A locally cached session can be rejected by the server. Refresh once
+    // for safe reads, without repeating any write or checkout.
+    if (response.status !== 401 || (init.method ?? "GET").toUpperCase() !== "GET" || init.signal?.aborted) return response;
+    const refreshed = await refreshAccessToken();
+    return refreshed && !init.signal?.aborted ? request(refreshed) : response;
 }
 
 export type QrTableCheckoutResult = {

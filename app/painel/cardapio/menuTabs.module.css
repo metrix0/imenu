@@ -1,0 +1,11 @@
+@media (prefers-reduced-motion: no-preference) {
+    .title,
+    .content > :not([hidden]) {
+        animation: enterTab 200ms ease-out;
+    }
+}
+
+@keyframes enterTab {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}

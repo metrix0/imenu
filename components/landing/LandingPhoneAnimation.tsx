@@ -116,11 +116,19 @@ export default function LandingPhoneAnimation({ hd = false }: { hd?: boolean } =
 
     return (
         <div ref={containerRef} className="pointer-events-none absolute inset-0" aria-hidden="true">
-            {(hd ? status === "still" : status !== "playing") && (
+            {status === "still" && (
                 <Image src={media.poster} alt="" fill unoptimized sizes="100vw" className="object-cover" />
             )}
             {status === "fallback" ? (
-                <Image src={media.fallback} alt="" fill unoptimized sizes="100vw" className="object-cover" />
+                <Image
+                    src={media.fallback}
+                    alt=""
+                    fill
+                    unoptimized
+                    sizes="100vw"
+                    className="object-cover"
+                    onError={hd ? undefined : () => setStatus("still")}
+                />
             ) : (
                 <video
                     ref={videoRef}

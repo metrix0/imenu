@@ -2,16 +2,14 @@
 
 import { PageSaveHeader } from "@/components/ui/SaveStatus";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { PanelIcon, iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
-import { ShareMenuWhatsAppButton } from "@/components/restaurant-owner/ShareMenuModal";
 
 import { clearCachedAuthSession, supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
-import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import ListLoader from "@/components/ui/ListLoader";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
@@ -31,13 +29,12 @@ import NfceSettings from "@/components/restaurant-owner/configuracoes/NfceSettin
 import ResetOrderCountSection from "@/components/restaurant-owner/configuracoes/ResetOrderCountSection";
 import VacationSettings from "@/components/restaurant-owner/configuracoes/VacationSettings";
 import type { VacationPeriod } from "@/lib/menu/storeHoursOverride";
-import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import AddressForm, { saveRestaurantAddress, saveRestaurantSmallCityMode, SmallCityModeConfirmModal } from "@/components/restaurant-owner/configuracoes/AddressForm";
 import StoreWhatsappField, { ResponsiblePhoneField } from "@/components/restaurant-owner/loja/StoreWhatsappField";
 import { CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import type { AddressData } from "@/lib/types/types";
-import { Settings as LucideSettings, Receipt as LucideReceipt, Copy as LucideCopy, QrCode as LucideQrCode, Download as LucideDownload, LogOut as LucideLogOut, Crown as LucideCrown, Volume2 as LucideVolume2, Info as LucideInfo, Lock as LucideLock, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
+import { Settings as LucideSettings, Palette as LucidePalette, Receipt as LucideReceipt, LogOut as LucideLogOut, Crown as LucideCrown, Volume2 as LucideVolume2, Info as LucideInfo, Trash2 as LucideTrash2, PauseCircle as LucidePauseCircle, PlayCircle as LucidePlayCircle, TriangleAlert as LucideTriangleAlert, Lock as BadgeLockIcon, Check as BadgeCheckIcon } from "lucide-react";
 
 type Restaurant = {
     id: string;
@@ -53,7 +50,6 @@ type Restaurant = {
     longitude: number | null;
     force_whatsapp_order_confirmation?: boolean | null;
     auto_accept_orders?: boolean | null;
-    vitrine_enabled?: boolean;
     delivery_fee_mode?: "radius" | "neighborhood" | null;
     small_city_mode_enabled?: boolean | null;
 };
@@ -142,53 +138,6 @@ function StoreDetails({ restaurant, onSaveAddress, onSmallCityModeActivated }: {
     );
 }
 
-function MenuShareControls({ url, label, onCopy, onDownload }: {
-    url: string;
-    label: "delivery" | "vitrine";
-    onCopy: () => Promise<void>;
-    onDownload: () => Promise<void>;
-}) {
-    const [showQr, setShowQr] = useState(false);
-    const qrId = useId();
-
-    return (
-        <>
-            <div className={`${label === "delivery" ? "mt-6" : ""} grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] gap-2 sm:grid-cols-3 sm:gap-3 lg:flex`}>
-                <div className="col-span-3 min-w-0 flex-1">
-                    <Input value={url} readOnly aria-label={`Link do cardápio ${label}`} className="min-w-0" />
-                </div>
-                <Button variant="secondary" size="field" onClick={() => void onCopy()} className="shrink-0 whitespace-nowrap px-2 sm:px-[14px]" leftIcon={<PanelIcon icon={LucideCopy} />}>
-
-                    Copiar link
-                </Button>
-                <Button variant="secondary" size="field" onClick={() => window.open(url, "_blank", "noopener,noreferrer")} aria-label="Abrir cardápio" className="shrink-0 whitespace-nowrap px-2 sm:px-[14px]">
-                    <span className="max-[374px]:hidden">Abrir cardápio</span><span className="hidden max-[374px]:inline">Abrir</span>
-                </Button>
-                <Button variant="secondary" size="field" aria-label="QR Code" aria-expanded={showQr} aria-controls={qrId}
-                    onClick={() => setShowQr((current) => !current)} className="shrink-0 whitespace-nowrap px-2 sm:px-[14px]" leftIcon={<PanelIcon icon={LucideQrCode} />}>
-
-                    <span className="sm:hidden">QR</span><span className="hidden sm:inline">QR Code</span>
-                </Button>
-                <ShareMenuWhatsAppButton url={url} inline />
-            </div>
-            <div id={qrId} hidden={!showQr}>
-                {showQr && (
-                    <div className="mt-4 flex flex-col items-center rounded-lg panel-radius-card border panel-control-border border-gray-200 panel-border-standard bg-gray-50 panel-bg-canvas p-6">
-                        <img
-                            src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`}
-                            alt={`QR Code do cardápio ${label}`}
-                            className="mb-4 h-48 w-48 rounded-md panel-control-radius border panel-control-border border-gray-200 panel-border-standard"
-                        />
-                        <Button variant="secondary" onClick={() => void onDownload()} leftIcon={<PanelIcon icon={LucideDownload} />}>
-
-                            Baixar Imagem
-                        </Button>
-                    </div>
-                )}
-            </div>
-        </>
-    );
-}
 
 type OrderDingleDuration = "short" | "medium" | "long";
 
@@ -355,28 +304,20 @@ export default function ConfiguracoesPage() {
         useState(false);
     const [isSavingWhatsappConfirmation, setIsSavingWhatsappConfirmation] =
         useState(false);
-    const [isSavingVitrine, setIsSavingVitrine] = useState(false);
-    const [vitrineDetailsOpen, setVitrineDetailsOpen] = useState(false);
     const [confirmAutoAcceptOpen, setConfirmAutoAcceptOpen] = useState(false);
     const [isSavingSmallCityMode, setIsSavingSmallCityMode] = useState(false);
     const [confirmSmallCityModeOpen, setConfirmSmallCityModeOpen] = useState(false);
-    const [isExportingMenu, setIsExportingMenu] = useState(false);
     const pdfAccess = useRestaurantPlus(restaurant?.id ?? restaurantId);
-    const [pdfSalesOpen, setPdfSalesOpen] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [pauseModalOpen, setPauseModalOpen] = useState(false);
     const [isPausing, setIsPausing] = useState(false);
-    const [shareableUrl, setShareableUrl] = useState("");
     const [toast, setToast] = useState<{
         message: string;
         type: "success" | "error" | "info";
     } | null>(null);
 
-    const vitrineUrl = shareableUrl && restaurant?.url_slug
-        ? new URL(`/vitrine/${restaurant.url_slug}`, shareableUrl).href
-        : "";
 
     useEffect(() => {
         const audio = new Audio("/sounds/new-order.mp3");
@@ -426,7 +367,7 @@ export default function ConfiguracoesPage() {
                     const { data: restData } = await supabase
                         .from("restaurants")
                         .select(
-                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, vitrine_enabled, delivery_fee_mode, small_city_mode_enabled, paused_at, vacation_period",
+                            "id, name, url_slug, user_id, phone, store_whatsapp, address, latitude, longitude, force_whatsapp_order_confirmation, auto_accept_orders, delivery_fee_mode, small_city_mode_enabled, paused_at, vacation_period",
                         )
                         .eq("id", targetId)
                         .single();
@@ -436,11 +377,6 @@ export default function ConfiguracoesPage() {
                         setForceWhatsappOrderConfirmation(
                             restData.force_whatsapp_order_confirmation === true,
                         );
-                        if (restData.url_slug) {
-                            setShareableUrl(
-                                `${window.location.origin}/${restData.url_slug}`,
-                            );
-                        }
                     }
                 }
             } catch (error) {
@@ -533,86 +469,6 @@ export default function ConfiguracoesPage() {
         setConfirmSmallCityModeOpen(false);
     };
 
-    const saveVitrineMode = async (enabled: boolean) => {
-        if (!restaurant || isSavingVitrine) return;
-        setIsSavingVitrine(true);
-        setSaveErrors(previous => ({ ...previous, vitrine: false }));
-        try {
-            const { data, error } = await supabase
-                .from("restaurants")
-                .update({ vitrine_enabled: enabled })
-                .eq("id", restaurant.id)
-                .select("vitrine_enabled")
-                .single();
-            if (error) throw error;
-
-            setRestaurant((current) => current
-                ? { ...current, vitrine_enabled: data.vitrine_enabled }
-                : current);
-            setToast({
-                message: enabled ? "Modo Vitrine ativado." : "Modo Vitrine desativado.",
-                type: "success",
-            });
-        } catch (error) {
-            setSaveErrors(previous => ({ ...previous, vitrine: true }));
-            console.error("Erro ao salvar modo vitrine:", error);
-            setToast({ message: "Erro ao salvar o Modo Vitrine.", type: "error" });
-        } finally {
-            setIsSavingVitrine(false);
-        }
-    };
-
-    const exportPrintableMenu = async () => {
-        if (!restaurant || isExportingMenu) return;
-        if (pdfAccess === null) return;
-        if (!pdfAccess) {
-            setPdfSalesOpen(true);
-            return;
-        }
-
-        setIsExportingMenu(true);
-        try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session?.access_token) throw new Error("Sua sessão expirou. Entre novamente.");
-            const response = await fetch(
-                `/api/menu/export-pdf?restaurantId=${encodeURIComponent(restaurant.id)}`,
-                { headers: { Authorization: `Bearer ${session.access_token}` } },
-            );
-            if (!response.ok) {
-                const result = await response.json().catch(() => null);
-                throw new Error(result?.error || "Não foi possível exportar o cardápio.");
-            }
-
-            const file = await response.blob();
-            const url = URL.createObjectURL(file);
-            try {
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = `cardapio-${(restaurant.url_slug || "imenu").replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-            } finally {
-                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-            }
-        } catch (error) {
-            setToast({
-                message: error instanceof Error ? error.message : "Erro ao exportar cardápio.",
-                type: "error",
-            });
-        } finally {
-            setIsExportingMenu(false);
-        }
-    };
-
-    const copyLink = async (url: string, message: string) => {
-        try {
-            await navigator.clipboard.writeText(url);
-            setToast({ message, type: "success" });
-        } catch {
-            setToast({ message: "Não foi possível copiar o link.", type: "error" });
-        }
-    };
 
     const saveOrderDingleDuration = (
         nextDuration: OrderDingleDuration,
@@ -789,22 +645,6 @@ export default function ConfiguracoesPage() {
         }
     };
 
-    const downloadQr = async (url: string, filename: string) => {
-        if (!url) return;
-        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(url)}`;
-        try {
-            const response = await fetch(qrUrl);
-            const blob = await response.blob();
-            const objectUrl = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = objectUrl;
-            link.download = `qrcode-${filename}.png`;
-            link.click();
-            URL.revokeObjectURL(objectUrl);
-        } catch {
-            setToast({ message: "Erro ao baixar QR Code.", type: "error" });
-        }
-    };
 
     if (loading) {
         return (
@@ -854,17 +694,6 @@ export default function ConfiguracoesPage() {
                 variant="danger"
             />
 
-            {restaurant && <IaPlusSalesModal
-                open={pdfSalesOpen}
-                onClose={() => setPdfSalesOpen(false)}
-                restaurantId={restaurant.id}
-                contextFeature="menu_pdf"
-                contextMessage="Com o iMenu Plus, exporte seu cardápio em PDF para imprimir ou compartilhar."
-                onPaid={() => {
-                    setPdfSalesOpen(false);
-                    return useSalesStore.getState().refreshPlus(restaurant.id);
-                }}
-            />}
             {toast && (
                 <Toast
                     eventKey={toast}
@@ -946,29 +775,6 @@ export default function ConfiguracoesPage() {
 
                     {restaurant && (
                         <SettingsSection id="modos">
-
-                            <ConfigurationCard
-                                title="Modo Vitrine"
-                                description="Crie um cardápio separado dos demais, exclusivo para visualização. Seus clientes podem consultar produtos e preços, mas não realizar pedidos."
-                                checked={restaurant.vitrine_enabled === true}
-                                disabled={isSavingVitrine}
-                                onChange={enabled => {
-                                    if (enabled) setVitrineDetailsOpen(true);
-                                    void saveVitrineMode(enabled);
-                                }}
-                                collapse={{ open: Boolean(restaurant.vitrine_enabled && vitrineUrl && vitrineDetailsOpen), onOpenChange: setVitrineDetailsOpen, disabled: !restaurant.vitrine_enabled || !vitrineUrl }}
-                                footer={<SaveStatus status={saveErrors.vitrine ? "error" : isSavingVitrine ? "saving" : "saved"} />}
-                            >
-                                {restaurant.vitrine_enabled && vitrineUrl && (
-                                    <MenuShareControls
-                                        url={vitrineUrl}
-                                        label="vitrine"
-                                        onCopy={() => copyLink(vitrineUrl, "Link da vitrine copiado!")}
-                                        onDownload={() => downloadQr(vitrineUrl, `vitrine-${restaurant.url_slug || "cardapio"}`)}
-                                    />
-                                )}
-                            </ConfigurationCard>
-
                             <div id="nfce" className="scroll-mt-20">
                                 {pdfAccess === null ? <Card><ListLoader lines={2} /></Card> : <NfceSettings key={pdfAccess ? "plus" : "locked"} restaurant={restaurant.id} address={restaurant.address} locked={!pdfAccess} />}
                             </div>
@@ -984,7 +790,20 @@ export default function ConfiguracoesPage() {
                                 }}
                                 footer={<SaveStatus status={saveErrors.smallCity ? "error" : isSavingSmallCityMode ? "saving" : "saved"} />}
                             />
-
+                            <SettingsShortcut
+                                icon={LucidePalette}
+                                title="Personalize seu cardápio"
+                                description="Escolha o tema e a cor de destaque."
+                                action="Personalizar"
+                                onClick={() => router.push("/painel/loja#personalizar-cardapio")}
+                            />
+                            <SettingsShortcut
+                                icon={LucideSettings}
+                                title="Mais configurações do cardápio"
+                                description="Gerencie a otimização, os modos e o compartilhamento do cardápio."
+                                action="Configurar"
+                                onClick={() => router.push("/painel/cardapio#configuracoes")}
+                            />
                         </SettingsSection>
                     )}
 
@@ -1063,58 +882,6 @@ export default function ConfiguracoesPage() {
                             />
                         )}
 
-                        {restaurant && (
-                            <Card className="border panel-control-border border-gray-200 panel-border-standard">
-                                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                                    <div>
-                                        <ConfigurationCard
-                                            embedded
-                                            title="Exportar Cardápio para Impressão"
-                                            plus={pdfAccess ?? undefined}
-                                            description="Baixe um PDF pronto para imprimir, com suas categorias, produtos, descrições e preços."
-                                        />
-                                    </div>
-                                    <div className="flex shrink-0 items-start">
-                                        {pdfAccess === null ? (
-                                            <Button variant="secondary" disabled>Exportar PDF</Button>
-                                        ) : pdfAccess ? (
-                                            <Button
-                                                variant="secondary"
-                                                onClick={() => void exportPrintableMenu()}
-                                                loading={isExportingMenu}
-                                                className="gap-2"
-                                             leftIcon={<PanelIcon icon={LucideDownload} />}>
-
-                                                Exportar PDF
-                                            </Button>
-                                        ) : (
-                                            <Tooltip text="Disponível com iMenu Plus. Assine o plano para exportar o cardápio." parentClassName="!block">
-                                                <Button onClick={() => setPdfSalesOpen(true)} className="gap-2" rightIcon={<PanelIcon icon={LucideLock} />}>
-                                                    Desbloquear exportação
-
-                                                </Button>
-                                            </Tooltip>
-                                        )}
-                                    </div>
-                                </div>
-                            </Card>
-                        )}
-
-                        {restaurant && shareableUrl && (
-                            <Card className="border panel-control-border border-gray-200 panel-border-standard">
-                                <ConfigurationCard
-                                    embedded
-                                    title="Compartilhar Cardápio Delivery"
-                                    description="Divulgue seu link ou use o QR Code."
-                                />
-                                <MenuShareControls
-                                    url={shareableUrl}
-                                    label="delivery"
-                                    onCopy={() => copyLink(shareableUrl, "Link copiado!")}
-                                    onDownload={() => downloadQr(shareableUrl, restaurant.url_slug || "cardapio")}
-                                />
-                            </Card>
-                        )}
 
                         {restaurant && <ResetOrderCountSection restaurantId={restaurant.id} />}
                     </SettingsSection>
