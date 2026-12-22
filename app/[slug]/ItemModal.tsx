@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { faShareNodes } from "@fortawesome/free-solid-svg-icons";
 import Image from "next/image";
 import { Restaurant, Item, Subitem, Subcategory, CartItem, PizzaCatalogItem, Category, ItemsByCategory } from "@/lib/types/types";
 import { useCartStore } from "@/lib/stores/costumer/cartStore";
@@ -19,6 +20,47 @@ import SearchModal from "./SearchModal";
 import ItemMediaGallery from "./ItemMediaGallery";
 import { MenuDisplayPrice } from "./StartingPriceLabels";
 import { isPizzaItem, parsePizzaSettings, pricePizza } from "@/lib/pizza/pricing";
+
+function ShareProduct({ slug, item }: { slug: string; item: Item }) {
+    const [feedback, setFeedback] = useState<"copied" | "manual" | null>(null);
+    const url = "https://www.imenuapp.com.br/" + encodeURIComponent(slug) + "?p=" + encodeURIComponent(item.id);
+    useEffect(() => {
+        if (feedback !== "copied") return;
+        const timeout = setTimeout(() => setFeedback(null), 2500);
+        return () => clearTimeout(timeout);
+    }, [feedback]);
+
+    async function share() {
+        setFeedback(null);
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: item.name, url });
+                return;
+            } catch (error) {
+                if (error instanceof Error && error.name === "AbortError") return;
+            }
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            setFeedback("copied");
+        } catch {
+            setFeedback("manual");
+        }
+    }
+
+    return <div className="absolute right-4 top-6 z-40 flex flex-col items-end gap-2 text-[#1d1d1d]">
+        <button type="button" aria-label="Compartilhar produto" title="Compartilhar produto" onClick={share}
+            className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/95 shadow-sm">
+            <FontAwesomeIcon icon={faShareNodes} />
+        </button>
+        {feedback && <div role="status" className="rounded-lg bg-white px-3 py-2 text-sm font-medium shadow-md">
+            {feedback === "copied" ? "Link copiado!" : <label>Copie o link do produto
+                <input className="mt-1 block w-52 rounded border border-gray-300 p-2 text-base" readOnly value={url}
+                    onFocus={event => event.target.select()} onClick={event => event.currentTarget.select()} />
+            </label>}
+        </div>}
+    </div>;
+}
 
 type Props = {
     readOnly?: boolean;
@@ -607,6 +649,7 @@ export default function ItemModal({
             <div ref={modalStart} className={"md:grid md:grid-cols-2"}>
 
             <div className="relative w-full h-[260px] md:h-auto md:aspect-square">
+                {slug && channel === "delivery" && <ShareProduct key={shownItem.id} slug={slug} item={shownItem} />}
                 <ItemMediaGallery key={shownItem.id} name={shownItem.name} image={shownItem.image_public_url} media={shownItem.gallery_media} />
 
                 <button

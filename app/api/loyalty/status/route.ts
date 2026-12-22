@@ -59,6 +59,22 @@ export async function POST(request: Request) {
             `55${cleanPhone}`,
         ];
 
+        if (body?.reorder_id) {
+            // Only return the catalog choices needed to rebuild a completed purchase.
+            const result = await query(`
+                SELECT line.item_id, line.quantity, line.name,
+                       (SELECT json_agg(flavor->>'item_id')
+                        FROM json_array_elements(line.pizza::json->'flavors') flavor) AS flavors,
+                       (SELECT json_agg(json_build_object('id', extra.subitem_id, 'quantity', extra.quantity))
+                        FROM order_item_subitems extra WHERE extra.order_item_id = line.id) AS extras
+                FROM orders o JOIN order_items line ON line.order_id = o.id
+                WHERE o.restaurant_id = $1 AND o.id = $3 AND o.status = 'done'
+                  AND regexp_replace(o.customer_phone, '[^0-9]', '', 'g') = ANY($2::text[])
+                  AND line.total_cents > 0
+            `, [restaurantId, phoneCandidates, body.reorder_id]);
+            return NextResponse.json(result.rows);
+        }
+
         const balanceQuery = `
             SELECT b.id, b.restaurant_id, b.customer_phone,
                 ${loyaltyCount} AS current_count, b.total_lifetime_count, b.last_order_at, cycle.expires_at

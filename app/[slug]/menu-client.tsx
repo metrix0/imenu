@@ -27,6 +27,9 @@ import CartBar from "@/components/costumer/CartBar"
 import CartModal from "./CartModal"
 import Tabs from "@/components/ui/Tabs";
 import { MenuDisplayPrice } from "./StartingPriceLabels";
+import { ReorderContext } from "@/components/costumer/OrderHistory";
+import { prepareReorder } from "@/lib/menu/reorder";
+import Toast from "@/components/ui/Toast";
 import HistoryModal from "@/components/costumer/HistoryModal";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
 import type { LoyaltyOffer } from "@/lib/types/types";
@@ -199,6 +202,7 @@ export default function MenuClientPage({
     useEffect(() => scheduleMenuDetailPreload(categories.flatMap(category =>
         itemsByCategory[category.id] ?? []).slice(0, 10).map(item => item.image_public_url)), [categories, itemsByCategory]);
 
+    const [missingProduct, setMissingProduct] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [restaurantInfoOpen, setRestaurantInfoOpen] = useState(false);
     const [restaurantWhatsapp, setRestaurantWhatsapp] = useState<{
@@ -563,6 +567,8 @@ export default function MenuClientPage({
             const item = allItems.find(i => i.id === openedProductId);
             if (item) {
                 handleItemClick(item);
+            } else {
+                setMissingProduct(true);
             }
         }
     }, []);
@@ -1350,6 +1356,7 @@ export default function MenuClientPage({
                 />
             </div>
 
+            {missingProduct && <Toast type="info" message="Este produto está indisponível no momento." onClose={() => setMissingProduct(false)} />}
             {openedItem && (
                 <ItemModal
                     channel={isTableOrder ? "mesa" : "delivery"}
@@ -1437,6 +1444,18 @@ export default function MenuClientPage({
                 />
             )}
 
+            <ReorderContext.Provider value={canOrderFromMenu && !readOnly && !isTableOrder ? {
+                prepare: (phone, orderId) => prepareReorder(restaurant.id, phone, orderId,
+                    promotionProducts, restaurant.pizza_settings, loadItemOptions),
+                add: items => {
+                    const cart = useCartStore.getState();
+                    items.forEach(item => cart.addItem(item));
+                    setHistoryOpen(false);
+                    setRestaurantInfoOpen(false);
+                    setCartStep("cart");
+                    setCartOpen(true);
+                },
+            } : null}>
             {!readOnly && !isTableOrder && (
                 <HistoryModal
                     open={historyOpen}
@@ -1462,6 +1481,8 @@ export default function MenuClientPage({
                     setHistoryOpen(true);
                 }}
             />
+
+            </ReorderContext.Provider>
 
             <ModalMobile
                 open={!readOnly && restaurantCartWarningVisible}

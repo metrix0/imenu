@@ -1,3 +1,5 @@
+import type { Metadata, ResolvingMetadata } from "next";
+import { isCategoryAvailable } from "@/lib/menu/categorySchedule";
 import { getPublicItemMedia } from "@/lib/menu/itemMedia";
 import { menuExperiment } from "@/lib/services/menuOrdering";
 import { rankMenu } from "@/lib/menu/automaticOrder";
@@ -107,6 +109,36 @@ const normalizeEndOfDayAvailability = (value: unknown) => {
     ]),
   );
 };
+
+export async function generateMetadata(
+  { params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ p?: string }> },
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
+  const { p } = await searchParams;
+  if (typeof p !== "string" || !/^[a-f0-9-]{36}$/i.test(p)) return {};
+  const { slug } = await params;
+  const restaurant = await getPublicMenuRestaurant(slug);
+  if (!restaurant || restaurant.paused_at) return {};
+  const supabase = createSupabaseServerClient();
+  const { data: item } = await supabase.from("items")
+    .select("name,description,image_path,available_for_delivery,availability_schedule,category:category_id!inner(is_paused,availability_schedule)")
+    .eq("restaurant_id", restaurant.id).eq("id", p).eq("is_available", true).maybeSingle();
+  const category = Array.isArray(item?.category) ? item.category[0] : item?.category;
+  const now = new Date();
+  if (!item || !category || category.is_paused || !isItemAvailableForChannel(item, "entrega") ||
+      !isCategoryAvailable(category.availability_schedule, now) || !isCategoryAvailable(item.availability_schedule, now)) return {};
+  const title = item.name + " | " + restaurant.name;
+  const image = getMenuItemImageUrl(supabase, item.image_path);
+  const url = "https://www.imenuapp.com.br/" + encodeURIComponent(slug) + "?p=" + p;
+  return {
+    title,
+    openGraph: {
+      type: "website", locale: "pt_BR", siteName: "iMenu", title, url,
+      description: item.description || restaurant.name,
+      images: image ? [{ url: new URL(image, url).href, alt: item.name }] : (await parent).openGraph?.images,
+    },
+  };
+}
 
 export default async function Page({
   params,
