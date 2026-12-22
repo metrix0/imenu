@@ -123,7 +123,15 @@ function InlineField({ field, item, className, onSave, onEditingChange, onInvali
             placeholder={field === "description" ? "Sem descrição..." : undefined}
             inputMode={price ? "decimal" : stock ? "numeric" : "text"}
             className={`cursor-text [field-sizing:content] bg-transparent p-0 focus:outline-none! focus:ring-0 focus:shadow-[inset_0_-1px_0_currentColor] ${className}`}
-            onFocus={() => { setDraft(editable); onEditingChange?.(true); }}
+            onFocus={event => {
+                setDraft(editable);
+                onEditingChange?.(true);
+                if (stock) {
+                    event.currentTarget.value = editable;
+                    event.currentTarget.select();
+                }
+            }}
+            onClick={stock ? event => event.currentTarget.select() : undefined}
             onChange={event => setDraft(price ? sanitizePriceInput(event.target.value) : event.target.value)}
             onKeyDown={event => {
                 if (event.key === "Escape") { event.currentTarget.value = editable; event.currentTarget.blur(); }
@@ -451,6 +459,7 @@ export default function MenuItemRow({
             inputMode="numeric"
             value={stockInput}
             onFocus={(e) => e.currentTarget.select()}
+            onClick={(e) => e.currentTarget.select()}
             onChange={(e) => setStockInput(e.target.value)}
             onKeyDown={handleKeyDown}
             className={`bg-transparent p-0 text-right font-medium outline-none ring-0 focus:outline-none focus:ring-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${className}`}
@@ -462,11 +471,12 @@ export default function MenuItemRow({
         if (!item.stock_enabled || isNew) return null;
 
         const quantity = Number(stockInput || 0).toLocaleString("pt-BR");
+        const editableStock = isEditing || desktopInlineEdit;
+        const StockLabel = editableStock ? "label" : "span";
 
         if (compact) {
-            const StockLabel = isEditing ? "label" : "span";
             return (
-                <StockLabel className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary tabular-nums">
+                <StockLabel className={`flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary tabular-nums ${editableStock ? "cursor-text" : ""}`}>
                     <span className="relative inline-grid min-w-[1ch]">
                         <span className={isEditing ? "invisible" : undefined}>{desktopInlineEdit && !isEditing ? inlineField("stock_quantity", "min-w-[1ch] text-right") : quantity}</span>
                         {isEditing && renderStockInput("panel-menu-stock-input absolute inset-0 h-full w-full text-xs panel-type-xs leading-4")}
@@ -478,12 +488,12 @@ export default function MenuItemRow({
 
         return (
             <div className={`hidden w-20 shrink-0 items-center justify-end ${desktopInlineEdit ? "lg:flex" : "md:flex"}`}>
-                <div className={`${isEditing ? editFieldClassName : "panel-menu-stock-value flex h-10 shrink-0 items-center border border-transparent px-2"} w-full gap-1 whitespace-nowrap text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary tabular-nums`}>
+                <StockLabel className={`${isEditing ? editFieldClassName : "panel-menu-stock-value flex h-10 shrink-0 items-center border border-transparent px-2"} w-full gap-1 whitespace-nowrap text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary tabular-nums ${editableStock ? "cursor-text" : ""}`}>
                     {isEditing ? renderStockInput("min-w-0 flex-1") : (
                         <span className="min-w-0 flex-1 text-right">{desktopInlineEdit ? inlineField("stock_quantity", "max-w-full text-right") : quantity}</span>
                     )}
                     <span className="shrink-0">un.</span>
-                </div>
+                </StockLabel>
             </div>
         );
     };

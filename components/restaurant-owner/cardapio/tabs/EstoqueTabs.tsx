@@ -333,11 +333,14 @@ export default function EstoqueTab({
                                                         <div className="flex w-32 items-center gap-2">
                                                             <div className="min-w-0 flex-1">
                                                                 <Input aria-label={`Estoque de ${item.name}`}
+                                                                    id={`stock-quantity-${item.id}`}
                                                                     type="number"
                                                                     min={0}
                                                                     step={1}
                                                                     inputMode="numeric"
                                                                     value={getDraftValue(item)}
+                                                                    onFocus={(e) => e.currentTarget.select()}
+                                                                    onClick={(e) => e.currentTarget.select()}
                                                                     onChange={(e) => {
                                                                         const value = e.target.value;
                                                                         setDraftStock((prev) => ({
@@ -361,7 +364,7 @@ export default function EstoqueTab({
                                                                     className="text-right tabular-nums"
                                                                 />
                                                             </div>
-                                                            <span className="shrink-0 text-sm panel-type-sm text-gray-500 panel-text-secondary">un.</span>
+                                                            <label htmlFor={`stock-quantity-${item.id}`} className="shrink-0 cursor-text text-sm panel-type-sm text-gray-500 panel-text-secondary">un.</label>
                                                         </div>
                                                     )}
 
