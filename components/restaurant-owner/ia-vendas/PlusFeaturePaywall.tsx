@@ -21,8 +21,8 @@ const presets = {
         footer: "personalize mensagens e ofertas e acompanhe os envios.",
     },
     conversas: {
-        title: "Centralize o atendimento aos seus clientes",
-        description: "Acompanhe e responda às conversas do WhatsApp em um só lugar, direto pelo painel do iMenu.",
+        title: "Sua caixa de entrada do WhatsApp no iMenu",
+        description: "Envie e receba mensagens, tire dúvidas e confirme pedidos sem sair do painel.",
         benefits: [
             { icon: MessageCircle, title: "Todas as conversas em um só lugar", description: "Organize seus atendimentos e consulte o histórico de mensagens dos últimos 60 dias." },
             { icon: Paperclip, title: "Envie mensagens e anexos", description: "Troque textos, imagens e arquivos com seus clientes. Anexos ficam disponíveis por 3 dias." },
@@ -33,13 +33,12 @@ const presets = {
     },
 } as const;
 
-export default function PlusFeaturePaywall({ feature, children, onUpgrade, locked = true, showOffer = true, secondaryAction, className = "", contentClassName = "" }: {
+export default function PlusFeaturePaywall({ feature, children, onUpgrade, locked = true, showOffer = true, className = "", contentClassName = "" }: {
     feature: keyof typeof presets;
     children: ReactNode;
     onUpgrade: () => void;
     locked?: boolean;
     showOffer?: boolean;
-    secondaryAction?: ReactNode;
     className?: string;
     contentClassName?: string;
 }) {
@@ -61,10 +60,7 @@ export default function PlusFeaturePaywall({ feature, children, onUpgrade, locke
                             <p className="mt-2 text-sm panel-type-sm leading-6 text-gray-600 panel-text-secondary">{description}</p>
                             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex items-baseline gap-1.5"><strong className="text-3xl font-bold tracking-tight text-gray-900">{IA_PLUS_PRICE_LABEL}</strong><span className="text-xs text-gray-600">/mês</span></div>
-                                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                                    <Button type="button" className="w-full sm:w-auto" onClick={onUpgrade} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Quero iMenu Plus</Button>
-                                    {secondaryAction}
-                                </div>
+                                <Button type="button" className="w-full sm:w-auto" onClick={onUpgrade} rightIcon={<PanelIcon icon={ArrowRight} aria-hidden="true" />}>Quero iMenu Plus</Button>
                             </div>
                         </div>
                         <div className="p-5 sm:p-6">
