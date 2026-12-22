@@ -938,6 +938,75 @@ test("failed product projection can be corrected after a real proposal without c
   expect(create.mock.calls[1][0].input.find((i: any) => i.type === "function_call_output" && i.call_id === "invalid").output).toContain("quais produtos");
 });
 
+test.each([true, false])("a missing proposal gets one estimate correction before synthesis (immediate=%s)", async (immediate) => {
+  (context as jest.Mock).mockResolvedValue(namedContext());
+  const operations = [{ entity: "items", kind: "update", id: "first", before: { description: "Carne" }, values: { description: "Carne 180g" } }];
+  const originalQuery = (query as jest.Mock).getMockImplementation()!;
+  (query as jest.Mock).mockImplementation((sql: string, ...params: any[]) => sql.includes("SELECT operations,image_jobs")
+    ? Promise.resolve({ rows: (propose as jest.Mock).mock.calls.length ? [{ operations }] : [] })
+    : originalQuery(sql, ...params));
+  (propose as jest.Mock).mockResolvedValue({ id: "proposal", operations });
+  const call = (name: string, call_id: string, params: object) => ({ type: "function_call", name, call_id, arguments: JSON.stringify(params) });
+  const response = (...output: any[]) => ({ status: "completed", output, usage: { input_tokens: 1000, output_tokens: 100 } });
+  const intent = { opportunities: [{ kind: "menu_clarity", item_ids: ["first"] }] };
+  const first = response(call("diagnose_revenue", "diagnosis", { opportunities: [], reads: [] }));
+  const second = response(call("estimate_revenue", "invalid", intent));
+  const repair = response(call("estimate_revenue", "valid", intent), call("propose_action", "proposal", { operations }));
+  const synthesis = { ...response(), output_text: JSON.stringify(namedResult()) };
+  let repairRequest: any, finalRequest: any;
+  if (immediate) {
+    create.mockResolvedValueOnce(first).mockResolvedValueOnce(second).mockResolvedValueOnce(repair).mockResolvedValueOnce(synthesis);
+    await runChat(args);
+    expect(create).toHaveBeenCalledTimes(4);
+    repairRequest = create.mock.calls[2][0];
+    finalRequest = create.mock.calls[3][0];
+  } else {
+    (batchResponse as jest.Mock).mockResolvedValueOnce(first).mockResolvedValueOnce(second).mockRejectedValueOnce(new BatchPending());
+    await runChat({ ...args, immediate });
+    const checkpoint = structuredClone((batchResponse as jest.Mock).mock.calls.at(-1)[4]);
+    expect(checkpoint.round).toBe(2);
+    repairRequest = (batchResponse as jest.Mock).mock.calls.at(-1)[3];
+    (batchResponse as jest.Mock).mockResolvedValueOnce(repair).mockResolvedValueOnce(synthesis);
+    await runChat({ ...args, immediate, resume: checkpoint });
+    finalRequest = (batchResponse as jest.Mock).mock.calls.at(-1)[3];
+    expect(batchResponse).toHaveBeenCalledTimes(5);
+  }
+  expect(repairRequest.tool_choice.tools.map((tool: any) => tool.name)).toEqual(["propose_action", "estimate_revenue", "finish_verification"]);
+  expect(repairRequest.input).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type: "function_call_output", call_id: "invalid", output: expect.stringContaining("Estime somente produtos") }),
+    expect.objectContaining({ role: "developer", content: expect.stringContaining("prepare com propose_action") }),
+  ]));
+  expect(finalRequest.tool_choice).toBe("none");
+  expect(propose).toHaveBeenCalledTimes(1);
+  expect(potential).toHaveBeenCalledTimes(1);
+  expect((finishRun as jest.Mock).mock.calls.at(-1)[2].report.potential_estimate).toMatchObject({ min_cents: 10000, max_cents: 25000, available: true });
+});
+
+test.each([true, false])("an estimate is marked recovered only if fallback succeeds (available=%s)", async available => {
+  const fixture = namedContext();
+  if (!available) fixture.sales.orders = 1;
+  (context as jest.Mock).mockResolvedValue(fixture);
+  const final = namedResult();
+  if (available) {
+    Object.assign(final.product_reviews[0], { name: { status: "improve", note: "Destacar o produto" } });
+    (final.opportunities as any[]).push({ title: "Destacar o produto", explanation: "Melhoria fundamentada", impact: "high", confidence: "medium", effort: "low", risk: "low",
+      evidence: [{ source: "sales", detail: "Vendas observadas", entity_ids: ["first"] }], action_ids: [] });
+  }
+  const response = (name: string, call_id: string, params: object) => ({ status: "completed", output: [{ type: "function_call", name, call_id, arguments: JSON.stringify(params) }], usage: { input_tokens: 1000, output_tokens: 100 } });
+  const intent = { opportunities: [{ kind: "menu_clarity", item_ids: ["first"] }] };
+  create.mockResolvedValueOnce(response("diagnose_revenue", "diagnosis", { opportunities: [], reads: [] }))
+    .mockResolvedValueOnce(response("estimate_revenue", "invalid", intent))
+    .mockResolvedValueOnce(response("estimate_revenue", "retry", intent))
+    .mockResolvedValueOnce({ status: "completed", output: [], output_text: JSON.stringify(final), usage: { input_tokens: 1000, output_tokens: 100 } });
+  await runChat(args);
+  expect(create).toHaveBeenCalledTimes(4);
+  expect(create.mock.calls[3][0].tool_choice).toBe("none");
+  const cycles = (recordTokens as jest.Mock).mock.calls.map(([, , , , cycle]) => cycle)
+    .filter(cycle => cycle?.phase === "tool" && cycle.name === "estimate_revenue");
+  expect(cycles.map(cycle => cycle.status)).toEqual(available ? ["failed", "failed", "recovered"] : ["failed", "failed"]);
+  expect((finishRun as jest.Mock).mock.calls.at(-1)[2].report.potential_estimate.available).toBe(available);
+});
+
 test("a confirmed revenue recommendation survives a skipped proposal without a fourth request", async () => {
   const fixture = namedContext();
   fixture.items.rows.push({ id: "fries", name: "Batata frita", description: "Porção", price_cents: 3200, category_id: "cat", position: 2 });
@@ -966,6 +1035,9 @@ test("a confirmed revenue recommendation survives a skipped proposal without a f
   expect((finishRun as jest.Mock).mock.calls.at(-1)[2].report.potential_estimate).toMatchObject({
     min_cents: 30016, max_cents: 60800, floor_applied: false, available: true,
   });
+  expect(recordTokens).toHaveBeenCalledWith("owner", "run", 0, 0, expect.objectContaining({
+    phase: "tool", name: "estimate_revenue", status: "recovered", recovery: "projection_reviews",
+  }));
 });
 
 test("a completed analysis calculates a revenue projection even when Sol only proposes actions", async () => {
