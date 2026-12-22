@@ -66,8 +66,21 @@ function sharedDependency(roots, target) {
     });
 }
 const generated = new Set(['node_modules', '.next']);
-function generatedOnly(entries) {
-    return entries.every(entry => entry.startsWith('!! ') && generated.has(entry.slice(3).replace(/\/$/, '')));
+function isGeneratedNextEnv(worktree) {
+    try {
+        const file = path.join(worktree, 'next-env.d.ts');
+        const stat = fs.lstatSync(file);
+        if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 2048) return false;
+        const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').trimEnd();
+        return /^\/\/\/ <reference types="next" \/>\n\/\/\/ <reference types="next\/image-types\/global" \/>\n(?:import "\.\/\.next\/(?:dev\/)?types\/routes\.d\.ts";\n)?\n\/\/ NOTE: This file should not be edited\n\/\/ see https:\/\/nextjs\.org\/docs\/app\/api-reference\/config\/typescript for more information\.$/.test(text);
+    } catch { return false; }
+}
+function generatedOnly(entries, worktree) {
+    return entries.every(entry => {
+        if (!entry.startsWith('!! ')) return false;
+        const name = entry.slice(3).replace(/\/$/, '');
+        return generated.has(name) || (name === 'next-env.d.ts' && isGeneratedNextEnv(worktree));
+    });
 }
 
 // Old integration helpers did not write acceptance records. Reconcile bounded batches
@@ -218,7 +231,7 @@ export function cleanupAcceptedWorktrees({ primary, common, archiveRoot, now = D
                 continue;
             }
             // Unknown ignored material may be valuable. Preserve the entire archive.
-            if (!generatedOnly(entries)) {
+            if (!generatedOnly(entries, current.path)) {
                 fs.unlinkSync(file);
                 results.push('Preserved ignored files in ' + current.path);
                 continue;
@@ -230,7 +243,11 @@ export function cleanupAcceptedWorktrees({ primary, common, archiveRoot, now = D
                 if (git(current.path, 'ls-files', '--', relative)) throw new Error('Generated path has tracked files; preserved');
                 const target = path.join(current.path, relative);
                 const stat = fs.lstatSync(target);
-                if (stat.isSymbolicLink()) {
+                if (relative === 'next-env.d.ts') {
+                    // Re-check the exact generated template immediately before removal.
+                    if (!isGeneratedNextEnv(current.path)) throw new Error('Non-generated next-env.d.ts; preserved');
+                    fs.unlinkSync(target);
+                } else if (stat.isSymbolicLink()) {
                     // On Windows a junction must be removed without traversing it.
                     if (process.platform === 'win32') fs.rmdirSync(target);
                     else fs.unlinkSync(target);
