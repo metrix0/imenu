@@ -17,7 +17,7 @@ export const IA_PLUS_WHATSAPP_ORDERING = {
 export const IA_PLUS_MENU_ORDERING = {
   id: "menu_ordering",
   title: "Otimização de cardápio automática com IA",
-  description: "A IA ajusta a ordem das categorias e dos produtos com base nas vendas e no horário.",
+  description: "A IA ajusta a ordem das categorias e dos produtos com base nas vendas, horário e comportamento de vendas automaticamente.",
   icon: ListOrdered,
 } as const;
 
