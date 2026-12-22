@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import DataTable from "@/components/ui/DataTable";
+import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import Pagination from "@/components/ui/Pagination";
 import { WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
 import { formatPhone } from "@/components/restaurant-owner/WhatsAppConnectionPanel";
@@ -71,10 +72,14 @@ export default function WhatsAppPendingHandoffs({ restaurantId }: { restaurantId
                     {
                         key: "customer", label: "Cliente", render: handoff => {
                             const phone = getHandoffPhone(handoff);
-                            return <div className="min-w-0">
-                                <p className="break-words font-semibold panel-weight-medium text-gray-900 panel-text-primary">{handoff.customer_name || "Cliente"}</p>
-                                <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">{phone ? formatPhone(phone) : "Telefone indisponível"}</p>
-                                <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary sm:hidden">{dateFormat.format(new Date(handoff.handoff_requested_at))}</p>
+                            const name = handoff.customer_name || "Cliente";
+                            return <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                                <InitialsAvatar name={name} colorKey={phone || handoff.chat_id} />
+                                <div className="min-w-0 flex-1">
+                                    <p className="break-words font-medium text-gray-900 panel-text-primary">{name}</p>
+                                    <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">{phone ? formatPhone(phone) : "Telefone indisponível"}</p>
+                                    <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary sm:hidden">{dateFormat.format(new Date(handoff.handoff_requested_at))}</p>
+                                </div>
                             </div>;
                         },
                     },
