@@ -217,6 +217,34 @@ test("automatic upsell cannot be enabled by AI without iMenu Plus", async () => 
   expect(calls.some(({ sql }) => sql.includes("UPDATE public.automatic_upsell"))).toBe(false);
 });
 
+test("AI can propose and apply menu ordering without replacing pins", async () => {
+  current = { restaurant_id: restaurant, enabled: false, pinned: [id], revision: id };
+  const draft = {
+    title: "Ativar Ordenação automática com IA", reason: "Melhorar a descoberta de produtos",
+    operations: [{ entity: "menu_order_settings", kind: "update", id: restaurant, values: { enabled: true } }],
+  };
+  const proposal = await propose(restaurant, id, id, draft);
+  expect(proposal.operations[0].before).toEqual({ enabled: false });
+  expect(calls.some(({sql}) => sql.includes("UPDATE imenu_private.menu_order_settings"))).toBe(false);
+  action.operations = proposal.operations;
+  await execute(restaurant, id, false);
+  const change = calls.find(({sql}) => sql.includes("UPDATE imenu_private.menu_order_settings"));
+  expect(change?.params).toEqual([restaurant, restaurant, true]);
+  expect(change?.sql).toContain("revision=CASE");
+  expect(change?.sql).not.toContain("pinned=");
+});
+
+test("AI cannot apply automatic ordering after Plus expires", async () => {
+  plus = false;
+  current = { restaurant_id: restaurant, enabled: false };
+  action.operations = [{
+    entity: "menu_order_settings", kind: "update", id: restaurant,
+    values: { enabled: true }, before: { enabled: false },
+  }];
+  await expect(execute(restaurant, id, false)).rejects.toThrow("iMenu Plus");
+  expect(calls.some(({sql}) => sql.includes("UPDATE imenu_private.menu_order_settings"))).toBe(false);
+});
+
 test("marketing cannot be enabled by AI without iMenu Plus", async () => {
   plus = false;
   const { DEFAULT_AUTOMATIONS } = await import("@/lib/services/crmRules");

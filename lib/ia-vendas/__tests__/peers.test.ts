@@ -334,6 +334,15 @@ describe("automatic analysis projection", () => {
     expect(mergeAiRevenueEstimates(restaurant, conditional.projection, [loyalty], [{ ...estimate, min_cents: 10_000, max_cents: 20_000 }], 28)).toBeNull();
   });
 
+  test("automatic ordering activation cannot fabricate an unmeasured revenue projection", () => {
+    const action = { id: "ordering", title: "Ativar ordenação automática", operations: [
+      { entity: "menu_order_settings", kind: "update", values: { enabled: true } },
+    ] };
+    const estimate = { action_id: "ordering", effect: "conversion", basis_metric: "orders", basis_value: 100,
+      min_cents: 1000, max_cents: 2000, assumptions: "Hipótese sem teste concluído." };
+    expect(mergeAiRevenueEstimates(ctx, { available: false }, [action], [estimate], 28)).toBeNull();
+  });
+
   test("ranks proven complementary items by eligible revenue and combines independent gains", () => {
     const restaurant = {
       ...ctx,

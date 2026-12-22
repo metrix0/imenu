@@ -5,13 +5,20 @@ export const ADDON_PRODUCTS = {
 export type AddonProduct = (typeof ADDON_PRODUCTS)[keyof typeof ADDON_PRODUCTS];
 export const IA_PLUS = ADDON_PRODUCTS.ia_plus;
 export const IA_PLUS_FEATURE_MESSAGE = "Essa é uma função do plano iMenu Plus";
-import { Bot, Eraser, FileDown, FileBadge, FileSpreadsheet, Film, Headset, Megaphone, MessageCircle, Palette, ShoppingCart, Sparkles, TrendingUp } from "lucide-react";
+import { Bot, Eraser, FileDown, FileBadge, FileSpreadsheet, Film, Headset, Megaphone, MessageCircle, Palette, ShoppingCart, Sparkles, TrendingUp, ListOrdered } from "lucide-react";
 
 export const IA_PLUS_WHATSAPP_ORDERING = {
   id: "whatsapp_ai",
   title: "Robô WhatsApp com IA",
   description: "IA que finaliza pedidos pelo WhatsApp, responde sobre o cardápio e conversa com clientes.",
   icon: Bot,
+} as const;
+
+export const IA_PLUS_MENU_ORDERING = {
+  id: "menu_ordering",
+  title: "Ordenação automática com IA",
+  description: "A IA ajusta a ordem das categorias e dos produtos com base nas vendas e no horário.",
+  icon: ListOrdered,
 } as const;
 
 export const IA_PLUS_BENEFITS = [
@@ -27,6 +34,7 @@ export const IA_PLUS_BONUSES = [
   { id: "exclusive_support", title: "Atendimento exclusivo", description: "Solicite integrações e novas funcionalidades com atendimento exclusivo e entrega em até 3 dias úteis.", icon: Headset },
   { id: "menu_media", title: "Múltiplas fotos e vídeo no cardápio", description: "Mostre cada produto com até três mídias no total, com múltiplas fotos e até um vídeo.", icon: Film },
   { id: "automatic_upsell", title: "Upsells automáticos", description: "Sugira automaticamente produtos que combinam com o pedido para aumentar o ticket médio.", icon: ShoppingCart },
+  IA_PLUS_MENU_ORDERING,
   { id: "order_notifications", title: "Atualizações de pedidos pelo WhatsApp", description: "Notificações automáticas desde o aceite até a chegada/retirada, com mensagens personalizáveis.", icon: MessageCircle },
   { id: "menu_pdf", title: "Download Cardápio em PDF", description: "Baixe seu cardápio em PDF para imprimir ou compartilhar.", icon: FileDown },
   { id: "orders_export", title: "Planilha de pedidos", description: "Exporte seus pedidos para uma planilha customizável.", icon: FileSpreadsheet },

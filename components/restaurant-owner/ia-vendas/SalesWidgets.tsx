@@ -209,6 +209,7 @@ const entities: Record<string, string> = {
   item_subcategories: "Grupo de complementos",
   subitems: "Complemento",
   upsell: "Upsell",
+  menu_order_settings: "Ordenação automática com IA",
   promotions: "Promoção",
   coupons: "Cupom",
   loyalty_programs: "Fidelidade",

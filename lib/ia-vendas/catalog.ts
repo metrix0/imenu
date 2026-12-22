@@ -14,6 +14,7 @@ export const SINGLETONS = [
   "tracking_integrations",
   "whatsapp_bot_settings",
   "automatic_upsell",
+  "menu_order_settings",
 ];
 export const PARENTS: Record<string, Record<string, string>> = {
   items: { category_id: "categories" },
@@ -418,7 +419,11 @@ export function actionValuesSchema(): Data {
 }
 
 export const key = (e: string) =>
-  ["whatsapp_bot_settings", "automatic_upsell"].includes(e) ? "restaurant_id" : "id";
+  ["whatsapp_bot_settings", "automatic_upsell", "menu_order_settings"].includes(e) ? "restaurant_id" : "id";
+export function entityTable(entity: string) {
+  fields(entity);
+  return entity === "menu_order_settings" ? "imenu_private.menu_order_settings" : `public.${entity}`;
+}
 export function scope(entity: string, alias = "t"): string {
   fields(entity);
   if (entity === "restaurants") return `${alias}.id=$1`;

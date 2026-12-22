@@ -74,6 +74,8 @@ test("growth settings are included in complete tenant-scoped analysis snapshots"
   expect(sql.some(statement => statement.includes("FROM public.automatic_upsell t WHERE t.restaurant_id=$1"))).toBe(true);
   expect(sql.some(statement => statement.includes("FROM public.whatsapp_bot_settings t WHERE t.restaurant_id=$1"))).toBe(true);
   expect(ctx.growth_settings.upsell_automatico.enabled).toBe(false);
+  expect(sql.some(statement => statement.includes("FROM imenu_private.menu_order_settings t WHERE t.restaurant_id=$1"))).toBe(true);
+  expect(ctx.growth_settings.ordenacao_automatica).toMatchObject({ configured: false, enabled: false });
   expect(ctx.growth_settings.marketing.settings.cart.enabled).toBe(false);
   expect(ctx.sales.marketing).toEqual({ cart: 0, reactivation: 0, habit: 0, habit_product: 0, loyalty: 0, loyalty_paid: 0, loyalty_paid_7d: 0 });
   expect(sql.some(statement => statement.includes("FROM public.checkout_sessions s") && statement.includes("loyalty_customers") && statement.includes("s.expires_at>s.updated_at+interval '30 minutes'"))).toBe(true);

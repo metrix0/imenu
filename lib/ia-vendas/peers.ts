@@ -608,7 +608,8 @@ export function mergeAiRevenueEstimates(ctx: Data, base: Data, actions: Data[], 
     // Preserve the explicit exclusion of penny-pricing gains and unavailable automation audiences.
     const pennyPricing = operations.every(op => op.entity === "items" && op.kind === "update" &&
       Object.keys(op.values || {}).length === 1 && Number(op.before?.price_cents) - Number(op.values?.price_cents) === 1);
-    if (pennyPricing || operations.some(op => op.entity === "whatsapp_bot_settings" && Object.hasOwn(op.values || {}, "automations"))) continue;
+    if (pennyPricing || operations.some(op => op.entity === "menu_order_settings" ||
+        (op.entity === "whatsapp_bot_settings" && Object.hasOwn(op.values || {}, "automations")))) continue;
     const dedicated = estimateAnalysisFromProposals(ctx, [action], days);
     if (dedicated.available && Number(dedicated.max_cents ?? dedicated.cents) > 0) continue;
 

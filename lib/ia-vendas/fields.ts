@@ -453,6 +453,9 @@ export const FIELDS = {
   automatic_upsell: {
     enabled: { type: "boolean", nullable: false, required: false },
   },
+  menu_order_settings: {
+    enabled: { type: "boolean", nullable: false, required: true },
+  },
   whatsapp_bot_settings: {
     automations: { type: "jsonb", nullable: false, required: false },
     message_templates: {

@@ -4,18 +4,26 @@ import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
 import SaveStatus from "@/components/ui/SaveStatus";
+import IaPlusSalesModal from "@/components/restaurant-owner/ia-vendas/IaPlusSalesModal";
+import { IA_PLUS_MENU_ORDERING } from "@/lib/addons/products";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
+import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
+import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 
 type Settings = { enabled: boolean; pinned: string[] };
-type Data = Settings & { categories: { id: string; name: string }[]; lift: number | null };
+type Data = Settings & { categories: { id: string; name: string }[]; lift: number | null; demo: boolean };
 
 async function requestSettings(id: string, settings?: Settings) {
+    const checkedAt = Date.now();
     const response = await qrTableAuthenticatedFetch(`/api/restaurants/${id}/menu-order`, {
         method: settings ? "PATCH" : "GET",
         body: settings ? JSON.stringify(settings) : undefined,
     });
-    if (!response.ok) throw new Error("Não foi possível acessar a ordenação do cardápio.");
+    if (response.status === 403 && (await response.clone().json().catch(() => null))?.code === "PLUS_REQUIRED") {
+        useCreationStore.getState().rememberPlus(id, false, checkedAt);
+        void useSalesStore.getState().refreshPlus(id, true);
+    }
     return response;
 }
 
@@ -23,55 +31,78 @@ export default function MenuOrderingSection({ restaurantId }: { restaurantId: st
     const [data, setData] = useState<Data | null>(null);
     const [failed, setFailed] = useState(false);
     const [pending, setPending] = useState<boolean | null>(null);
-    const save = useAutoSave<Settings>(restaurantId, settings => requestSettings(restaurantId, settings));
+    const plus = useRestaurantPlus(restaurantId);
+    const [salesOpen, setSalesOpen] = useState(false);
+    const save = useAutoSave<Settings>(plus === true ? restaurantId : null, async settings => {
+        const response = await requestSettings(restaurantId, settings);
+        if (response.status === 403 && (await response.clone().json().catch(() => null))?.code === "PLUS_REQUIRED") setSalesOpen(true);
+        if (!response.ok) throw new Error("Não foi possível salvar a ordenação do cardápio.");
+    });
 
     useEffect(() => {
+        if (plus !== true) {
+            setData(null);
+            setPending(null);
+            setFailed(false);
+            return;
+        }
         if (failed) return;
         let active = true;
-        requestSettings(restaurantId).then(response => response.json())
+        requestSettings(restaurantId).then(async response => {
+            if (!response.ok) throw new Error("Não foi possível carregar a ordenação.");
+            return response.json();
+        })
             .then(value => { if (active) setData(value); })
             .catch(() => { if (active) setFailed(true); });
         return () => { active = false; };
-    }, [restaurantId, failed]);
+    }, [restaurantId, failed, plus]);
 
     function change(enabled: boolean, pinned: string[]) {
+        if (plus === false) {
+            setSalesOpen(true);
+            return;
+        }
+        if (plus !== true) return;
         if (!data) {
             setPending(enabled);
             return;
         }
-        setData({ ...data, enabled, pinned, lift: null });
+        setData({ ...data, enabled, pinned, lift: data.demo ? data.lift : null });
         save.schedule({ enabled, pinned });
     }
 
     // Wait for the saved pins before applying an early switch click.
     useEffect(() => {
-        if (!data || pending === null) return;
+        if (plus !== true || !data || pending === null) return;
         setPending(null);
         change(pending, data.pinned);
-    }, [data, pending]);
+    }, [data, pending, plus]);
 
-    return <ConfigurationCard
-        title="Ordenação automática com IA"
+    return <><ConfigurationCard
+        title={IA_PLUS_MENU_ORDERING.title}
         mobileTitle={<span className="block text-balance">Ordenação automática com&nbsp;IA</span>}
+        plus={plus ?? undefined}
         description={<>
-            A IA ajusta a ordem das categorias e dos produtos com base nas vendas e no horário.
-            {data?.enabled && data.lift !== null && <span className="mt-1 block font-medium text-green-700">
-                +{data.lift.toLocaleString("pt-BR")}% em faturamento por visitante
+            {IA_PLUS_MENU_ORDERING.description}
+            {plus === true && data?.enabled && data.lift !== null && <span className="mt-1 block font-medium text-green-700">
+                +{data.lift.toLocaleString("pt-BR")}% em faturamento por visitante{data.demo && " (exemplo)"}
             </span>}
         </>}
-        checked={pending ?? data?.enabled ?? false}
-        disabled={failed}
+        checked={plus === true && (pending ?? data?.enabled ?? false)}
+        disabled={plus === null || (plus === true && failed)}
         onChange={enabled => change(enabled, data?.pinned ?? [])}
         collapse={{}}
+        toggleTooltip={plus === false ? "Disponível com iMenu Plus. Assine o plano para ativar a ordenação automática." : undefined}
         footer={<>
-            {failed && <div className="mt-3 space-y-2">
+            {plus === true && failed && <div className="mt-3 space-y-2">
                 <p role="alert" className="text-sm panel-type-sm text-red-700">Não foi possível carregar a ordenação.</p>
                 <Button variant="secondary" onClick={() => setFailed(false)}>Tentar novamente</Button>
             </div>}
-            <SaveStatus status={failed ? "error" : pending !== null ? "saving" : save.status} />
+            <SaveStatus status={plus !== true ? "idle" : failed ? "error" : pending !== null ? "saving" : save.status} />
         </>}
     >
-        {data && <fieldset>
+        {plus === false && <Button variant="secondary" onClick={() => setSalesOpen(true)}>Desbloquear ordenação automática</Button>}
+        {plus === true && data && <fieldset>
             <legend className="font-medium">Fixar categorias</legend>
             <p className="mt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">
                 {data.categories.length ? "As abas marcadas ficam na posição atual. A IA ainda ordena os produtos dentro delas." : "Cadastre as categorias no cardápio para começar."}
@@ -86,5 +117,11 @@ export default function MenuOrderingSection({ restaurantId }: { restaurantId: st
                 </label>)}
             </div>
         </fieldset>}
-    </ConfigurationCard>;
+    </ConfigurationCard>
+    <IaPlusSalesModal open={salesOpen} onClose={() => setSalesOpen(false)}
+        restaurantId={restaurantId} contextFeature={IA_PLUS_MENU_ORDERING.id}
+        contextMessage="Com o iMenu Plus, organize seu cardápio automaticamente para vender mais."
+        onPaid={() => { setSalesOpen(false); return useSalesStore.getState().refreshPlus(restaurantId, true); }}
+    />
+    </>;
 }

@@ -18,7 +18,7 @@ import ListLoader from "@/components/ui/ListLoader";
 import ModalFlowStep from "@/components/ui/ModalFlowStep";
 import SaveStatus from "@/components/ui/SaveStatus";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
-import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_WHATSAPP_ORDERING } from "@/lib/addons/products";
+import { IA_PLUS_BENEFITS, IA_PLUS_BONUSES, IA_PLUS_WHATSAPP_ORDERING, IA_PLUS_MENU_ORDERING } from "@/lib/addons/products";
 import { DEFAULT_MENU_BRAND_COLOR, normalizeMenuBrandColor } from "@/lib/menu/brandColor";
 import { crmRequest } from "@/lib/api/crm";
 import { supabase } from "@/lib/database/supabaseClient";
@@ -43,6 +43,7 @@ const SETTINGS = [
     { key: "aiEnabled", title: IA_PLUS_WHATSAPP_ORDERING.title, description: IA_PLUS_WHATSAPP_ORDERING.description, icon: IA_PLUS_WHATSAPP_ORDERING.icon, step: 2 },
     { key: "orderNotificationsEnabled", title: "Atualizações de pedidos", description: "Avise quando o pedido estiver pronto ou sair para entrega.", icon: PackageCheck, step: 2 },
     { key: "upsell", title: "Upsell Automático", description: "Sugira itens complementares no carrinho.", icon: TrendingUp, step: 3 },
+    { key: "menuOrdering", title: IA_PLUS_MENU_ORDERING.title, description: IA_PLUS_MENU_ORDERING.description, icon: IA_PLUS_MENU_ORDERING.icon, step: 3 },
 ] as const;
 
 const EXPLORE_GROUPS = [
@@ -68,26 +69,29 @@ type MarketingReview = {
     choices: Pick<Values, AutomationKind>;
     unconfigured: AutomationKind[];
 };
-type Setup = { values: Values; connected: boolean; marketingReview: MarketingReview | null; profile: StoreProfilePreview };
+type Setup = { values: Values; connected: boolean; marketingReview: MarketingReview | null; profile: StoreProfilePreview; menuOrderingConfigured: boolean };
 
 function isMarketingSetting(key: SettingKey): key is AutomationKind {
     return AUTOMATION_KINDS.some((kind) => kind === key);
 }
 
 async function loadSetup(id: string): Promise<Setup> {
-    const [marketing, whatsapp, upsell, restaurant] = await Promise.all([
+    const [marketing, whatsapp, upsell, restaurant, menuOrderingResponse] = await Promise.all([
         crmRequest("/api/automations", id) as Promise<{ plus: boolean; settings: AutomationSettings; configuredKinds: AutomationKind[]; connected: boolean }>,
         crmRequest("/api/whatsapp/settings", id) as Promise<{ plus: boolean; aiEnabled: boolean; orderNotificationsEnabled: boolean }>,
         supabase.from("automatic_upsell").select("enabled").eq("restaurant_id", id).maybeSingle(),
         supabase.from("restaurants").select("dark_menu_enabled,menu_brand_color,name,logo_url,banner_url").eq("id", id).single(),
+        qrTableAuthenticatedFetch(`/api/restaurants/${id}/menu-order`),
     ]);
     if (!marketing.plus || !whatsapp.plus) throw new Error("Os ajustes rápidos estão disponíveis com o iMenu Plus ativo.");
-    if (upsell.error || restaurant.error) throw new Error("Não foi possível carregar as configurações do cardápio.");
+    if (upsell.error || restaurant.error || !menuOrderingResponse.ok) throw new Error("Não foi possível carregar as configurações do cardápio.");
+    const menuOrdering = await menuOrderingResponse.json() as { configured: boolean; enabled: boolean };
 
     const unconfigured = AUTOMATION_KINDS.filter((kind) => !marketing.configuredKinds.includes(kind));
     const suggested = (kind: AutomationKind) => unconfigured.includes(kind) || marketing.settings[kind].enabled;
     return {
         connected: marketing.connected,
+        menuOrderingConfigured: menuOrdering.configured,
         profile: {
             name: restaurant.data.name ?? "Sua loja",
             logoUrl: restaurant.data.logo_url ? supabase.storage.from("restaurant-logos").getPublicUrl(restaurant.data.logo_url).data.publicUrl : null,
@@ -105,6 +109,7 @@ async function loadSetup(id: string): Promise<Setup> {
             aiEnabled: whatsapp.aiEnabled,
             orderNotificationsEnabled: whatsapp.orderNotificationsEnabled,
             upsell: upsell.data?.enabled === true,
+            menuOrdering: !menuOrdering.configured || menuOrdering.enabled,
             darkMenu: restaurant.data.dark_menu_enabled === true,
             brandColor: normalizeMenuBrandColor(restaurant.data.menu_brand_color) ?? DEFAULT_MENU_BRAND_COLOR,
         },
@@ -131,6 +136,14 @@ async function saveSetting(id: string, key: keyof Values, value: Values[keyof Va
             { onConflict: "restaurant_id" },
         );
         if (error) throw new Error("Não foi possível salvar o Upsell Automático.");
+        return;
+    }
+    if (key === "menuOrdering") {
+        const response = await qrTableAuthenticatedFetch(`/api/restaurants/${id}/menu-order`, {
+            method: "PATCH",
+            body: JSON.stringify({ enabled }),
+        });
+        if (!response.ok) throw new Error("Não foi possível salvar a ordenação do cardápio.");
         return;
     }
     if (key === "darkMenu") {
@@ -174,6 +187,10 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
             if (!active) return;
             persisted.current = { ...data.values };
             setSetup(data);
+            if (!data.menuOrderingConfigured) {
+                delete persisted.current.menuOrdering;
+                save.schedule(data.values);
+            }
         }).catch((error) => {
             if (active) setLoadError(error instanceof Error ? error.message : "Não foi possível carregar as configurações.");
         });
@@ -290,6 +307,7 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                             )}
                             {SETTINGS.filter((setting) => setting.step === step).map(({ key, title, description, icon: Icon }) => (
                                 <ConfigurationCard key={key} title={title} className={step === 3 ? "!p-3" : undefined}
+                                    mobileTitle={key === "menuOrdering" ? <span className="block text-balance">Ordenação automática com&nbsp;IA</span> : undefined}
                                     description={description}
                                     checked={reviewingMarketing && isMarketingSetting(key) ? reviewingMarketing.choices[key] : setup.values[key]}
                                     onChange={(checked) => toggle(key, checked)}

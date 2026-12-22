@@ -25,8 +25,9 @@ const measures: Record<Feature, string> = {
     conversas: "Uso não mensurado",
     menu_watermark: "Uso não mensurado",
     orders_export: "Downloads não registrados",
+    menu_ordering: "Uso não mensurado",
 };
-const untracked = new Set<Feature>(["exclusive_support", "conversas", "menu_pdf", "menu_watermark", "orders_export"]);
+const untracked = new Set<Feature>(["exclusive_support", "conversas", "menu_pdf", "menu_watermark", "orders_export", "menu_ordering"]);
 
 export default function PlusUsageSection() {
     const [restaurants, setRestaurants] = useState<Restaurant[] | null>(null);

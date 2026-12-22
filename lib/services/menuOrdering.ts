@@ -4,12 +4,13 @@ import { cookies } from "next/headers";
 import { query } from "@/lib/database/sql";
 import { chooseVariant, type Samples, type Signal, type Variant } from "@/lib/menu/automaticOrder";
 import { checkoutSignature, sameSignature } from "./checkoutCustomer";
+import { hasIMenuPlusAccess } from "@/lib/addons/access";
 
 export const menuCookie = (id: string) => `imenu_sort_${id}`;
 
-export async function menuSettings(id: string) {
-    const { rows } = await query<{ enabled: boolean; pinned: string[]; revision: string }>(
-        "SELECT enabled, pinned, revision FROM imenu_private.menu_order_settings WHERE restaurant_id=$1", [id]);
+export async function menuSettings(id: string, includeDemo = false) {
+    const { rows } = await query<{ enabled: boolean; pinned: string[]; revision: string; demo_samples?: Samples | null }>(
+        `SELECT enabled, pinned, revision${includeDemo ? ", demo_samples" : ""} FROM imenu_private.menu_order_settings WHERE restaurant_id=$1`, [id]);
     return rows[0];
 }
 
@@ -63,7 +64,7 @@ export function parseMenuVisit(token: string) {
 
 export async function menuExperiment(id: string) {
     const settings = await menuSettings(id);
-    if (!settings?.enabled) return null;
+    if (!settings?.enabled || !(await hasIMenuPlusAccess(id))) return null;
     const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit" }).format());
     const signals = await menuSignals(id, Math.floor(hour / 4));
     if (!process.env.CRON_SECRET) return { ...settings, signals, variant: "sales" as const, token: null };
@@ -79,7 +80,7 @@ export async function menuExperiment(id: string) {
 
 export async function attributeMenuOrder(id: string, orderId: string, token: string) {
     const visit = parseMenuVisit(token);
-    if (visit?.id !== id) return;
+    if (visit?.id !== id || !(await hasIMenuPlusAccess(id))) return;
     await query(`INSERT INTO imenu_private.menu_order_conversions (visitor_id, order_id)
         SELECT v.id,$1 FROM imenu_private.menu_order_visitors v
         JOIN imenu_private.menu_order_settings s USING (restaurant_id,revision)

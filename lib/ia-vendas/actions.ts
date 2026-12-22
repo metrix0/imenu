@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { query, withTransaction } from "@/lib/database/sql";
 import {
   fields,
+  entityTable,
   key,
   scope,
   validate,
@@ -15,7 +16,7 @@ import {
 import { LIMITS } from "./config";
 import { requireApplicationAccess } from "./access";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
-import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
+import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_MENU_ORDERING } from "@/lib/addons/products";
 import { AUTOMATION_KINDS, readAutomationSettings } from "@/lib/services/crmRules";
 import { automationOffers } from "@/lib/services/crmAutomations";
 import { loyaltyPendingExists } from "@/lib/services/loyaltyCycles";
@@ -50,7 +51,7 @@ async function row(
   if (!isUuid(id)) throw new SalesError("Identificador inválido.");
   return normalizeNumbers(entity, (
     await c.query(
-      `SELECT t.* FROM public.${entity} t WHERE ${scope(entity)} AND t.${key(entity)}=$2 FOR UPDATE`,
+      `SELECT t.* FROM ${entityTable(entity)} t WHERE ${scope(entity)} AND t.${key(entity)}=$2 FOR UPDATE`,
       [restaurant, id],
     )
   ).rows[0]);
@@ -102,7 +103,7 @@ async function deletable(c: PoolClient, entity: string, id: string) {
   // Never cascade into orders, history, balances, or unrelated records.
   const refs = await c.query(
     `SELECT ns.nspname AS schema, cl.relname AS table_name, a.attname AS column_name FROM pg_constraint k JOIN pg_class cl ON cl.oid=k.conrelid JOIN pg_namespace ns ON ns.oid=cl.relnamespace JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=k.conkey[1] WHERE k.contype='f' AND k.confrelid=$1::regclass`,
-    [`public.${entity}`],
+    [entityTable(entity)],
   );
   for (const r of refs.rows) {
     if (
@@ -170,7 +171,7 @@ async function write(c: PoolClient, restaurant: string, op: Operation) {
   if (op.kind === "delete") {
     await deletable(c, op.entity, op.id);
     await c.query(
-      `DELETE FROM public.${op.entity} t WHERE ${scope(op.entity)} AND t.${key(op.entity)}=$2`,
+      `DELETE FROM ${entityTable(op.entity)} t WHERE ${scope(op.entity)} AND t.${key(op.entity)}=$2`,
       [restaurant, op.id],
     );
     return null;
@@ -180,11 +181,12 @@ async function write(c: PoolClient, restaurant: string, op: Operation) {
     if (!entries.length) throw new SalesError("Alteração vazia.");
     const updateTimestamp = op.entity === "loyalty_programs" || (op.entity === "restaurants" &&
       ["dark_menu_enabled", "menu_brand_color", "vacation_period"].some(key => Object.hasOwn(op.values, key)));
+    const updateRevision = op.entity === "menu_order_settings" ? ",revision=CASE WHEN t.enabled=$3 THEN t.revision ELSE gen_random_uuid() END" : "";
     return (
       await c.query(
-        `UPDATE public.${op.entity} t SET ${entries.map(([k], i) => op.entity === "whatsapp_bot_settings" && k === "automations"
+        `UPDATE ${entityTable(op.entity)} t SET ${entries.map(([k], i) => op.entity === "whatsapp_bot_settings" && k === "automations"
           ? `"${k}"=COALESCE(t."${k}",'{}'::jsonb) || $${i + 3}::jsonb`
-          : `"${k}"=$${i + 3}`).join(",")}${updateTimestamp ? ",updated_at=NOW()" : ""} WHERE ${scope(op.entity)} AND t.${key(op.entity)}=$2 RETURNING t.*`,
+          : `"${k}"=$${i + 3}`).join(",")}${updateTimestamp ? ",updated_at=NOW()" : ""}${updateRevision} WHERE ${scope(op.entity)} AND t.${key(op.entity)}=$2 RETURNING t.*`,
         [
           restaurant,
           op.id,
@@ -194,14 +196,14 @@ async function write(c: PoolClient, restaurant: string, op: Operation) {
     ).rows[0];
   }
   const values: Data = { ...op.values, [key(op.entity)]: op.id };
-  if (!["item_subcategories", "subitems", "restaurants", "whatsapp_bot_settings", "automatic_upsell"].includes(op.entity))
+  if (!["item_subcategories", "subitems", "restaurants", "whatsapp_bot_settings", "automatic_upsell", "menu_order_settings"].includes(op.entity))
     values.restaurant_id = restaurant;
   const entries = Object.entries(values);
   if (entries.some(([k]) => !/^[a-z_]+$/.test(k)))
     throw new SalesError("Campo inválido.");
   return (
     await c.query(
-      `INSERT INTO public.${op.entity} (${entries.map(([k]) => `"${k}"`).join(",")}) VALUES (${entries.map((_, i) => `$${i + 1}`).join(",")}) RETURNING *`,
+      `INSERT INTO ${entityTable(op.entity)} (${entries.map(([k]) => `"${k}"`).join(",")}) VALUES (${entries.map((_, i) => `$${i + 1}`).join(",")}) RETURNING *`,
       entries.map(([k, v]) => parameter(op.entity, k, v)),
     )
   ).rows[0];
@@ -322,7 +324,7 @@ async function createProposals(
         throw new SalesError("Use uma atualização nesta configuração.");
       const id =
         d.kind === "create"
-          ? ["whatsapp_bot_settings", "automatic_upsell"].includes(d.entity)
+          ? ["whatsapp_bot_settings", "automatic_upsell", "menu_order_settings"].includes(d.entity)
             ? restaurant
             : randomUUID()
           : d.id;
@@ -361,6 +363,8 @@ async function createProposals(
       if (d.kind === "delete") await deletable(c, d.entity, id);
       else {
         await requireMenuAppearanceAccess(c, restaurant, d.entity, values);
+        if (d.entity === "menu_order_settings" && !(await hasIMenuPlusAccess(restaurant, c)))
+          throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
         if (d.entity === "loyalty_programs") await validateLoyaltyTransition(c, restaurant, old ?? null, values);
         validateMerged(d.entity, { ...old, ...values });
         await references(c, restaurant, d.entity, { ...old, ...values }, ops);
@@ -376,7 +380,7 @@ async function createProposals(
             : selectFields(old, Object.keys(values))
           : null,
         label: String(
-          old?.name || old?.code || values.name || values.code || (d.entity === "loyalty_programs" ? "Programa de fidelidade" : d.entity),
+          old?.name || old?.code || values.name || values.code || (d.entity === "loyalty_programs" ? "Programa de fidelidade" : d.entity === "menu_order_settings" ? IA_PLUS_MENU_ORDERING.title : d.entity),
         ).slice(0, 180),
       });
       if (d.create_ref !== undefined) createdRefs.set(d.create_ref, { entity: d.entity, id });
@@ -473,6 +477,9 @@ async function mutateOperations(c: PoolClient, restaurant: string, operations: O
     if (op.kind !== "delete") {
       await requireMenuAppearanceAccess(c, restaurant, op.entity, op.values);
       if (op.entity === "automatic_upsell" && op.values.enabled === true &&
+        !(await hasIMenuPlusAccess(restaurant, c)))
+        throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
+      if (op.entity === "menu_order_settings" && (!undo || op.values.enabled === true) &&
         !(await hasIMenuPlusAccess(restaurant, c)))
         throw new SalesError(IA_PLUS_FEATURE_MESSAGE, 402);
       if (op.entity === "whatsapp_bot_settings" && op.values.automations) {
