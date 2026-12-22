@@ -569,6 +569,12 @@ async function crmPanels(browser) {
             return request.respond({status:200,contentType:"application/json",body:JSON.stringify(request.method()==="PUT" ? {settings:saved} : {settings,plus:true,offers:[{value:"coupon:10000000-0000-4000-8000-000000000001",label:"Cupom: VOLTE10"}],connected:true})});
         }
         if(url.origin===BASE && url.pathname==="/api/addons/billing") return request.respond({status:200,contentType:"application/json",body:JSON.stringify({addons:plusResponse.active===true?[{addon:{product_key:"ia_plus"},active:true}]:[]})});
+        if(url.origin===BASE && url.pathname===`/api/restaurants/${restaurantId}/menu-order`) {
+            const active=plusResponse.active===true;
+            return request.respond({status:active?200:403,contentType:"application/json",body:JSON.stringify(active
+                ? {enabled:false,pinned:[],categories:data.categories.map(({id,name})=>({id,name})),lift:null,demo:false,configured:false}
+                : {error:"A otimização automática do cardápio com IA é exclusiva do iMenu Plus.",code:"PLUS_REQUIRED"})});
+        }
         if(url.origin===BASE && url.pathname==="/api/ia-vendas") {
             if(url.searchParams.get("plus_only")==="1") {
                 plusRequests++;
