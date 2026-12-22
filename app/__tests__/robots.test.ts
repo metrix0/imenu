@@ -49,9 +49,9 @@ test.each([
     expect(groupFor(agent)?.disallow).toBe("/");
 });
 
-test.each(["facebookexternalhit", "Facebot"])("allows Meta verification and legal pages for %s", agent => {
-    expect(groupFor(agent)?.allow).toEqual(["/$", "/restaurante/dados/privacidade", "/restaurante/dados/exclusao-de-dados"]);
-    expect(groupFor(agent)?.disallow).toBe("/");
+test.each(["facebookexternalhit", "Facebot"])("allows Meta link preview and website verification crawler %s", agent => {
+    expect(groupFor(agent)?.allow).toBe("/");
+    expect(groupFor(agent)?.disallow).toBeUndefined();
 });
 
 test("keeps unknown bots blocked and the canonical sitemap unchanged", () => {
