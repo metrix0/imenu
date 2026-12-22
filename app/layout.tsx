@@ -61,11 +61,14 @@ export default async function RootLayout({
     children: React.ReactNode;
 }) {
     const restaurantCities = await getRestaurantCityLinks();
+    const host = (await headers()).get("host")?.split(":")[0].toLowerCase();
+    const isVerificationHost = ["imenuapp.com.br", "www.imenuapp.com.br", "preview.imenuapp.com.br", "localhost", "127.0.0.1"].includes(host ?? "");
 
     return (
         <html lang="pt-BR">
             <head>
                 <meta name="color-scheme" content="light" />
+                {isVerificationHost && <meta name="facebook-domain-verification" content="fsuivmif07bhejar23bprqvbcb9b1o" />}
             </head>
             <body
                 className="min-h-screen bg-white text-gray-900"
