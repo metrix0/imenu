@@ -41,7 +41,7 @@ function tool(name: string, description: string, properties: Record<string, unkn
 const ADDRESS_KEYS = ["cep", "rua", "numero", "bairro", "cidade", "estado", "complemento", "referencia"] as const;
 export const WHATSAPP_ORDER_TOOLS = [
     tool("order_options", "Carrega complementos obrigatórios, preços, opções e quantidade de sabores de um produto.", { item_id: { type: "string" } }),
-    tool("order_set_item", "Adiciona ou substitui uma linha da sacola. Use IDs retornados pelas ferramentas e todas as escolhas do cliente.", {
+    tool("order_set_item", "Adiciona ou substitui uma linha da sacola. Para options, copie o id curto de order_options do primeiro produto ou mantenha o id já registrado na linha.", {
         line_id: lineSchema, item_ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 8 },
         quantity: number,
         options: {
@@ -110,6 +110,18 @@ function offerText(offer: Upsell) {
 export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo?: WhatsAppDemoOrder) {
     let state = demo ? { revision: demo.draft?.revision ?? null, draft: demo.draft } : await readWhatsAppOrderDraft(context);
     const activeDraft = () => state.draft?.receipt ? null : state.draft;
+    // The model can splice similar UUIDs. Short references live only for this turn,
+    // and always resolve to the original catalog ID, never a menu position.
+    const optionRefs = new Map<string, Map<string, string>>();
+    let nextOptionRef = 1;
+    function optionRef(itemId: string, id: string) {
+        const refs = optionRefs.get(itemId) ?? new Map<string, string>();
+        const ref = "op" + nextOptionRef++;
+        refs.set(ref, id);
+        refs.set(id, id); // Existing cart lines still expose canonical IDs.
+        optionRefs.set(itemId, refs);
+        return ref;
+    }
     async function update(draft: Omit<WhatsAppOrderDraft, "revision" | "expiresAt"> | null) {
         // Editing a cart closes any outstanding offer without making it eligible again.
         if (draft?.upsell && activeDraft()?.upsell) draft = { ...draft, upsell: null };
@@ -308,7 +320,7 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                             name: group.name, min: group.min_select,
                             max: group.max_select === 0 && !group.allow_multiple_units ? 1 : group.max_select,
                             max_per_option: group.allow_multiple_units ? group.max_per_option : 1,
-                            options: group.subitems.map(option => ({ id: option.id, name: option.name, price_cents: option.price_cents })),
+                            options: group.subitems.map(option => ({ id: optionRef(item.id, option.id), name: option.name, price_cents: option.price_cents })),
                         })),
                     } };
                 }
@@ -318,14 +330,22 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                     if (!Array.isArray(item_ids) || !item_ids.length || item_ids.length > 8 ||
                         !item_ids.every(isUuid) || new Set(item_ids).size !== item_ids.length ||
                         !validQuantity(quantity) || !Array.isArray(options) || options.length > 30 ||
-                        !options.every(option => option && isUuid(option.id) && validQuantity(option.quantity)) ||
+                        !options.every(option => option && typeof option.id === "string" && validQuantity(option.quantity)) ||
                         (line_id !== null && !items.some(item => item.id === line_id))) {
                         throw new WhatsAppOrderError("Confira o produto, a quantidade e os complementos selecionados.");
                     }
                     if (!line_id && items.length >= MAX_LINES) throw new WhatsAppOrderError("A sacola atingiu o limite de produtos para pedidos pelo WhatsApp.");
+                    const refs = optionRefs.get(item_ids[0]);
+                    const selected = options.map(({ id, quantity }) => {
+                        const optionId = refs ? refs.get(id) : id;
+                        if (!isUuid(optionId)) {
+                            throw new WhatsAppOrderError("Referência inválida. Confira o id em order_options e tente novamente sem anunciar indisponibilidade.");
+                        }
+                        return { id: optionId, quantity };
+                    });
                     const line: DraftLine = {
                         id: typeof line_id === "string" ? line_id : randomUUID(),
-                        itemIds: item_ids, quantity, options: options.map(({ id, quantity }) => ({ id, quantity })),
+                        itemIds: item_ids, quantity, options: selected,
                         observation: cleanText(observation, 160),
                     };
                     const [store, products] = await Promise.all([restaurant(), catalog(item_ids)]);

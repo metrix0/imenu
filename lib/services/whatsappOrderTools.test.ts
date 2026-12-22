@@ -232,6 +232,36 @@ async function prepare(payment = "pix", destination = "retirada") {
     return { checkout, code, summary: result.reply };
 }
 
+it("keeps Broto and Grande distinct even when options reorder, and persists only catalog IDs", async () => {
+    const broto = { id: "562aeb67-4a5e-4353-afe4-35f62cb0ef35", name: "Broto", price_cents: 0, is_available: true };
+    const grande = { ...broto, id: "9c6f96b6-3165-4400-a0dd-25ab8ba9c6e4", name: "Grande", price_cents: 1990 };
+    item = { ...product, subcategories: [{ ...product.subcategories[0], subitems: [broto, grande] }] };
+    const checkout = await loadWhatsAppOrderTools(context);
+    const result = await checkout.execute("order_options", { item_id: productId });
+    if (!result || !("output" in result)) throw new Error("Expected size choices");
+    const [small, large] = (result.output as { groups: { options: { id: string }[] }[] }).groups[0].options;
+    expect(small.id).not.toBe(large.id);
+    expect(small.id.length).toBeLessThan(12);
+    expect(await checkout.execute("order_set_item", { ...add, item_ids: [giftId], options: [{ id: small.id, quantity: 1 }] }))
+        .toMatchObject({ output: { error: expect.stringContaining("order_options") } });
+    const choose = (id: string) => checkout.execute("order_set_item", { ...add, quantity: 1, options: [{ id, quantity: 1 }] });
+    // A model combined the start of Broto's ID with the end of Grande's ID.
+    expect(await choose("562aeb67-4a5e-4353-afe4-35ab8ba9c6e4")).toMatchObject({
+        output: { error: expect.stringContaining("order_options") },
+    });
+    expect(draft).toBeNull();
+    item.subcategories[0].subitems.reverse();
+    expect(await choose(small.id)).toMatchObject({ output: { line: { unit_price_cents: 1500 } } });
+    expect(await choose(large.id)).toMatchObject({ output: { line: { unit_price_cents: 3490 } } });
+    expect(draft?.items.map(line => line.options[0].id)).toEqual([broto.id, grande.id]);
+    const next = await loadWhatsAppOrderTools(context);
+    expect(await next.execute("order_set_item", { ...add, options: [{ id: small.id, quantity: 1 }] }))
+        .toMatchObject({ output: { error: expect.stringContaining("order_options") } });
+    item.subcategories[0].subitems = [grande];
+    expect(await choose(small.id)).toMatchObject({ output: { error: expect.stringContaining("não está mais disponível") } });
+    expect(draft?.items).toHaveLength(2);
+});
+
 it("provides the restaurant's category restriction when checking pizza choices", async () => {
     Object.assign(restaurant, { pizza_settings: { enabled: true, category_ids: ["pizzas"], same_category_only: true } });
     Object.assign(item, { category_id: "pizzas" });
