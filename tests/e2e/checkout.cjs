@@ -384,6 +384,12 @@ async function cachedPanelSession(browser) {
                 const url = new URL(request.url());
                 const respond = (status, body) => request.respond({ status, contentType: "application/json",
                     headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(body) });
+                // The settings page reads this status with the authenticated fetch helper.
+                // An unmocked 401 would refresh and invalidate the synthetic session before logout.
+                if (url.origin === BASE && url.pathname === "/api/whatsapp/connection" &&
+                    url.searchParams.get("statusOnly") === "1" && request.method() === "GET") {
+                    return respond(200, { connected: false });
+                }
                 if (url.port === String(SUPABASE_PORT) && request.method() !== "OPTIONS") {
                     if (url.pathname === "/auth/v1/user") {
                         verificationRequests++;
@@ -409,6 +415,8 @@ async function cachedPanelSession(browser) {
             await page.waitForFunction(() => location.pathname === "/painel");
             assert.ok(verificationRequests > 0, "A valid cached session must be verified before redirect");
             await page.goto(BASE + "/painel/configuracoes", { waitUntil: "networkidle2" });
+            assert.ok(await page.evaluate(key => localStorage.getItem(key) !== null, authStorageKey),
+                "The valid fixture session must still exist before logout");
             await click(page, "Sair da conta");
             await page.waitForFunction(path => location.pathname === path, {}, loginPath);
             assert.ok(logoutRequests > 0, "Logout must attempt to revoke the session");
@@ -638,16 +646,16 @@ async function crmPanels(browser) {
         await screenshot(page,"clientes-mobile");
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"Mobile customer page must not overflow horizontally");
         plusResponse={active:false,periodEndsAt:null};
-        await page.goto(BASE+"/painel/configuracoes",{waitUntil:"networkidle2"});
-        await page.waitForFunction(()=>document.body.textContent.includes("Desbloquear exportação"));
+        await page.goto(BASE+"/painel/cardapio#configuracoes",{waitUntil:"networkidle2"});
+        await page.waitForFunction(()=>Array.from(document.querySelectorAll("button")).some(b=>b.textContent.includes("Desbloquear exportação") && b.offsetWidth>0));
         await page.evaluate(()=>Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes("Desbloquear exportação"))?.scrollIntoView({block:"center",behavior:"instant"}));
         await screenshot(page,"pdf-locked-mobile");
         await click(page,"Desbloquear exportação");
         await page.waitForFunction(()=>document.body.textContent.includes("Com o iMenu Plus, exporte seu cardápio em PDF"));
         await screenshot(page,"pdf-sales-mobile");
         plusResponse={active:true,periodEndsAt:paidPeriodEnd};
-        await page.goto(BASE+"/painel/configuracoes",{waitUntil:"networkidle2"});
-        await page.waitForFunction(()=>Array.from(document.querySelectorAll("button")).some(b=>b.textContent.trim()==="Exportar PDF" && !b.disabled));
+        await page.reload({waitUntil:"networkidle2"});
+        await page.waitForFunction(()=>Array.from(document.querySelectorAll("button")).some(b=>b.textContent.trim()==="Exportar PDF" && !b.disabled && b.offsetWidth>0));
         await page.setViewport({width:1280,height:900});
     page.on("pageerror",error=>console.error("BROWSER_ERROR",error.message));
         await page.evaluate(()=>Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Exportar PDF")?.scrollIntoView({block:"center",behavior:"instant"}));
