@@ -43,7 +43,7 @@ function ProgressiveCover({ src, alt, className }: { src: string; alt: string; c
                 onError={() => setState("failed")}
             />
             {slow && state === "loading" && (
-                <div role="status" aria-label="Carregando foto em alta resolução" className="pointer-events-none absolute top-7 right-16 flex h-8 w-8 items-center justify-center rounded-full bg-black/50">
+                <div role="status" aria-label="Carregando foto em alta resolução" className="pointer-events-none absolute top-6 right-4 flex h-8 w-8 items-center justify-center rounded-full bg-black/50">
                     <Loader className="!h-4 !w-4 !border-2" />
                 </div>
             )}

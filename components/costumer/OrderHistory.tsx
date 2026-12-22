@@ -104,28 +104,30 @@ function RepeatOrder({ orderId }: { orderId: string }) {
                     setLoading(false);
                 }
             }}>
-            {failed ? "Tentar novamente" : "Pedir novamente"}
+            {loading ? "Conferindo itens…" : failed ? "Tentar novamente" : "Pedir novamente"}
         </TextButton>
     </div>;
 
-    return <div className="mt-3 space-y-2 text-sm">
+    return <div className="mt-2 space-y-2 border-t border-[var(--im-menu-border,#e5e7eb)] pt-2 text-sm">
         {review.items.map(item => <div key={item.id}>
             <p className="flex justify-between gap-2 font-medium">
                 <span>{item.qty}× {item.name}</span>
                 <span className="shrink-0">{formatPrice(promotionPrice(item) ?? item.total_cents)}</span>
             </p>
-            {item.selectedSubitems.map(extra => <p key={extra.subitemId} className="text-xs">
+            {item.selectedSubitems.map(extra => <p key={extra.subitemId} className="text-xs text-[var(--im-menu-muted,#626973)]">
                 {extra.quantity ?? 1}× {extra.subitemName}
             </p>)}
         </div>)}
-        {review.skipped.length > 0 && <p role="status" className="text-[var(--im-menu-warning-text,#92400e)]">
-            Indisponível com as opções anteriores: {review.skipped.join(", ")}.
+        {review.skipped.length > 0 && <p role="status" className="text-xs text-[var(--im-menu-warning-text,#92400e)]">
+            {review.skipped.join(", ")} — {review.skipped.length === 1 ? "indisponível" : "indisponíveis"} com as opções escolhidas.
         </p>}
-        {review.items.length ? <>
-            <p className="text-xs text-[var(--im-menu-muted,#626973)]">Preços atuais. Confira os itens e inclua suas observações na sacola.</p>
-            <Button type="button" className="w-full" onClick={() => reorder.add(review.items)}>Adicionar à sacola</Button>
-        </> : <p>Nenhum item disponível para repetir.</p>}
-        <Button type="button" variant="secondary" className="w-full" onClick={() => setReview(null)}>Voltar</Button>
+        {review.items.length ? (
+            <p className="text-xs text-[var(--im-menu-muted,#626973)]">Preços atuais. Observações anteriores não incluídas.</p>
+        ) : <p>Nenhum item disponível para repetir.</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+            <TextButton unstyled className="min-h-9 cursor-pointer text-sm font-medium text-[var(--im-menu-muted,#626973)] hover:underline" onClick={() => setReview(null)}>Voltar</TextButton>
+            {review.items.length > 0 && <Button type="button" className="text-sm" onClick={() => reorder.add(review.items)}>Adicionar à sacola</Button>}
+        </div>
     </div>;
 }
 

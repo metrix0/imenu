@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { faShareNodes } from "@fortawesome/free-solid-svg-icons";
+import { Share } from "lucide-react";
 import Image from "next/image";
 import { Restaurant, Item, Subitem, Subcategory, CartItem, PizzaCatalogItem, Category, ItemsByCategory } from "@/lib/types/types";
 import { useCartStore } from "@/lib/stores/costumer/cartStore";
@@ -32,7 +32,7 @@ function ShareProduct({ slug, item }: { slug: string; item: Item }) {
 
     async function share() {
         setFeedback(null);
-        if (navigator.share) {
+        if (typeof navigator.share === "function") {
             try {
                 await navigator.share({ title: item.name, url });
                 return;
@@ -48,18 +48,18 @@ function ShareProduct({ slug, item }: { slug: string; item: Item }) {
         }
     }
 
-    return <div className="absolute right-4 top-6 z-40 flex flex-col items-end gap-2 text-[#1d1d1d]">
+    return <>
         <button type="button" aria-label="Compartilhar produto" title="Compartilhar produto" onClick={share}
-            className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/95 shadow-sm">
-            <FontAwesomeIcon icon={faShareNodes} />
+            className="-my-1.5 -mr-2 flex size-11 cursor-pointer items-center justify-center justify-self-end rounded-full text-[var(--im-menu-muted,#626973)] hover:bg-[var(--im-menu-soft,#f3f4f6)]">
+            <Share aria-hidden size={20} strokeWidth={1.8} />
         </button>
-        {feedback && <div role="status" className="rounded-lg bg-white px-3 py-2 text-sm font-medium shadow-md">
+        {feedback && <div role="status" className="col-span-2 mt-1 text-sm font-medium text-[var(--im-menu-muted,#626973)]">
             {feedback === "copied" ? "Link copiado!" : <label>Copie o link do produto
-                <input className="mt-1 block w-52 rounded border border-gray-300 p-2 text-base" readOnly value={url}
+                <input className="mt-1 block w-full rounded border border-[var(--im-menu-border,#e5e7eb)] bg-transparent p-2 text-base" readOnly value={url}
                     onFocus={event => event.target.select()} onClick={event => event.currentTarget.select()} />
             </label>}
         </div>}
-    </div>;
+    </>;
 }
 
 type Props = {
@@ -649,7 +649,6 @@ export default function ItemModal({
             <div ref={modalStart} className={"md:grid md:grid-cols-2"}>
 
             <div className="relative w-full h-[260px] md:h-auto md:aspect-square">
-                {slug && channel === "delivery" && <ShareProduct key={`share-${shownItem.id}`} slug={slug} item={shownItem} />}
                 <ItemMediaGallery key={shownItem.id} name={shownItem.name} image={shownItem.image_public_url} media={shownItem.gallery_media} />
 
                 <button
@@ -697,7 +696,10 @@ export default function ItemModal({
                 <div className={" md:pb-62"}>
                     <div className="mt-3 px-4">
 
-                        <h1 className="text-[22px] 2xl:text-3xl font-semibold mb-2">{shownItem.name}</h1>
+                        <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
+                            <h1 className="break-words text-[22px] font-semibold 2xl:text-3xl">{shownItem.name}</h1>
+                            {slug && channel === "delivery" && <ShareProduct key={shownItem.id} slug={slug} item={shownItem} />}
+                        </div>
 
                         {shownItem.description && (
                             <p className="text-[15px] 2xl:text-lg text-[var(--im-menu-text-soft,#374151)] mb-3">
