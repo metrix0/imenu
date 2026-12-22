@@ -163,7 +163,7 @@ const connectorPresentation = {
 };
 
 const connectorRowClass = "flex h-[19px] w-full items-center justify-between gap-2";
-const connectorStatusClass = "inline-flex w-[116px] shrink-0 items-center gap-1.5 whitespace-nowrap text-[var(--panel-muted)]";
+const connectorStatusClass = "inline-flex w-[116px] shrink-0 items-center justify-end gap-1.5 whitespace-nowrap text-[var(--panel-muted)]";
 
 function InboxConnectors({ connectionState, instagramEnabled, instagramConnectionState, instagramInteractive, onConnect, onInstagram, onBlacklist }: {
     connectionState: WhatsAppInboxConnectionState | null; instagramEnabled: boolean | null; instagramConnectionState: WhatsAppInboxConnectionState | null; instagramInteractive: boolean; onConnect: () => void; onInstagram: () => void; onBlacklist: () => void;
@@ -199,7 +199,7 @@ function InboxConnectors({ connectionState, instagramEnabled, instagramConnectio
                     {whatsapp.label}
                 </span>
             </button>
-            {instagramEnabled !== false ? <button type="button" onClick={onInstagram} disabled={!instagramInteractive} aria-label="Gerenciar conexão do Instagram"
+            {instagramEnabled ? <button type="button" onClick={onInstagram} disabled={!instagramInteractive} aria-label="Gerenciar conexão do Instagram"
                 className={`${connectorRowClass} enabled:cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}>
                 <span className="flex min-w-0 items-center gap-2">
                     <span className="inline-flex shrink-0 items-center gap-2 font-medium text-[var(--panel-text)]">
@@ -213,7 +213,7 @@ function InboxConnectors({ connectionState, instagramEnabled, instagramConnectio
                 </span>
             </button> : <div className={`${connectorRowClass} panel-text-secondary`}>
                 <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} className="text-[15px]" /></span>Instagram</span>
-                <span className={connectorStatusClass}><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />{instagramLabel}</span>
+                <span className={connectorStatusClass}><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />{instagramEnabled === null ? instagram.label : instagramLabel}</span>
             </div>}
             <div className={`${connectorRowClass} panel-text-secondary`}>
                 <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faFacebookMessenger} className="text-[15px]" /></span>Messenger</span>
