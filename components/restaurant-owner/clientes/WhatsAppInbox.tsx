@@ -185,11 +185,11 @@ function InboxConnectors({ connectionState, instagramEnabled, instagramConnectio
     }, []);
 
     return (
-        <div aria-label="Status dos canais" className="shrink-0 space-y-1.5 border-t border-[#e2e5e9] panel-border-standard px-4 py-2.5 text-xs panel-type-xs">
+        <div aria-label="Status dos canais" className="shrink-0 space-y-1.5 border-t border-[#e2e5e9] panel-border-standard px-4 py-2.5 text-xs font-normal panel-type-xs">
             <button type="button" onClick={onConnect} aria-label="Gerenciar conexão do WhatsApp"
                 className={`${connectorRowClass} cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}>
                 <span className="flex min-w-0 items-center gap-2">
-                    <span className="inline-flex shrink-0 items-center gap-2 font-medium text-[var(--panel-text)]">
+                    <span className="inline-flex shrink-0 items-center gap-2 text-[var(--panel-text)]">
                         <span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={WhatsApp} iconSize={16} className="text-green-600" /></span>WhatsApp
                     </span>
                     {whatsapp.action && <Badge variant="warning">{whatsapp.action}</Badge>}
@@ -202,8 +202,8 @@ function InboxConnectors({ connectionState, instagramEnabled, instagramConnectio
             {instagramEnabled ? <button type="button" onClick={onInstagram} disabled={!instagramInteractive} aria-label="Gerenciar conexão do Instagram"
                 className={`${connectorRowClass} enabled:cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}>
                 <span className="flex min-w-0 items-center gap-2">
-                    <span className="inline-flex shrink-0 items-center gap-2 font-medium text-[var(--panel-text)]">
-                        <span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} iconSize={16} className="text-pink-600" /></span>Instagram
+                    <span className="inline-flex shrink-0 items-center gap-2 text-[var(--panel-text)]">
+                        <span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} className="text-[12px] text-pink-600" /></span>Instagram
                     </span>
                     {instagram.action && <Badge variant="warning">{instagram.action}</Badge>}
                 </span>
@@ -212,7 +212,7 @@ function InboxConnectors({ connectionState, instagramEnabled, instagramConnectio
                     {instagram.label}
                 </span>
             </button> : <div className={`${connectorRowClass} panel-text-secondary`}>
-                <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} className="text-[15px]" /></span>Instagram</span>
+                <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} className="text-[12px]" /></span>Instagram</span>
                 <span className={connectorStatusClass}><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />{instagramEnabled === null ? instagram.label : instagramLabel}</span>
             </div>}
             <div className={`${connectorRowClass} panel-text-secondary`}>
