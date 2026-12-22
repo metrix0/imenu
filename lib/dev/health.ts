@@ -37,6 +37,7 @@ export type DevAlertInput = {
     incidentKey?: string;
     deliveryKey?: string;
     repeatAlarm?: boolean;
+    maxAlarmOccurrences?: number;
     notificationDelayMinutes?: number;
 };
 
@@ -112,6 +113,7 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
     // Repeated monitoring alarms ring on each qualifying detection. Individual
     // AI failures opt out and use an event-specific delivery key instead.
     const repeatedAlarm = input.repeatAlarm !== false && trigger === "alarm" && ["waha", "openai", "menu-scan", "ibge"].includes(source);
+    const cappedAlarm = repeatedAlarm && Boolean(incidentKey) && input.maxAlarmOccurrences !== undefined;
     let alertId: string | undefined;
     let storageFailed = false;
     try {
@@ -125,6 +127,9 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
               AND (dev_alerts.trigger_type IS DISTINCT FROM 'notification'
                    OR dev_alerts.delivery_error IS NOT NULL
                    OR dev_alerts.last_seen_at < NOW() - INTERVAL '2 minutes')`
+            : cappedAlarm ? `ON CONFLICT (incident_key) WHERE incident_key IS NOT NULL AND resolved_at IS NULL
+                DO UPDATE SET occurrences=dev_alerts.occurrences+1,last_seen_at=NOW(),message=excluded.message,http_status=excluded.http_status
+                WHERE dev_alerts.occurrences < $10::int`
             : input.deliveryKey && !repeatedAlarm ? `ON CONFLICT (fingerprint) DO UPDATE SET
                 delivery_error=NULL, last_seen_at=NOW(), occurrences=dev_alerts.occurrences+1
             WHERE NOT dev_alerts.phone_notified
@@ -135,12 +140,13 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
              VALUES ($1,$2,$3,$4,$9,false,false,$5,$6,$7,$8,NOW())`;
         const params = [source, title.slice(0, 200), input.message.slice(0, 4000), severity, delayedNotification ? "none" : trigger,
             input.operation?.slice(0, 150) || null, input.httpStatus ?? null, incidentKey, input.deliveryKey ?? null,
-            ...(delayedNotification ? [input.notificationDelayMinutes] : [])];
+            ...(delayedNotification ? [input.notificationDelayMinutes] : cappedAlarm ? [input.maxAlarmOccurrences] : [])];
         const claimed = await query<{ id: string; trigger_type?: AlertTrigger }>(`${insert} ${conflict} RETURNING id,trigger_type`, params);
         alertId = claimed.rows[0]?.id;
         if (delayedNotification && alertId && claimed.rows[0]?.trigger_type !== "notification") {
             return { phoneNotified: false, deliveryError: null };
         }
+        if (!alertId && cappedAlarm) return { phoneNotified: false, deliveryError: null };
         if (!alertId && repeatedAlarm) {
             const existing = await query<{ id: string }>(
                 `UPDATE public.dev_alerts SET occurrences=occurrences+1,last_seen_at=NOW(),message=$2,http_status=$3,
@@ -173,8 +179,8 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
         }
     } catch (error) {
         if (input.deliveryKey && !repeatedAlarm) throw error;
-        // Without persistent evidence of the delay, do not notify early.
-        if (delayedNotification) return { phoneNotified: false, deliveryError: null };
+        // Delayed and capped deliveries require persistent evidence before sending.
+        if (delayedNotification || cappedAlarm) return { phoneNotified: false, deliveryError: null };
         // If PostgreSQL is unavailable, still attempt the urgent notification.
         storageFailed = true;
         console.error("[DEV_HEALTH] Não foi possível registrar alerta:", error instanceof Error ? error.name : "unknown");

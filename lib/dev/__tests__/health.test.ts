@@ -103,6 +103,26 @@ test.each([
     expect((global.fetch as jest.Mock).mock.calls[0][1].headers.Priority).toBe("5");
 });
 
+test("daily spend alarm atomically claims up to three occurrences and then stops", async () => {
+    const input = { source: "openai", title: "ALARM TRIGGER", message: "Daily spend", trigger: "alarm" as const,
+        incidentKey: "openai:daily-cost:2026-12-21", maxAlarmOccurrences: 3 };
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: "unit-alert" }] });
+    await expect(recordDevAlert(input)).resolves.toMatchObject({ phoneNotified: true });
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("WHERE dev_alerts.occurrences < $10::int"),
+        expect.arrayContaining([input.incidentKey, 3]));
+
+    mockQuery.mockClear().mockResolvedValueOnce({ rows: [] });
+    (global.fetch as jest.Mock).mockClear();
+    // PostgreSQL returns no row once the limit has been reached, including an existing incident above the cap.
+    await expect(recordDevAlert(input)).resolves.toMatchObject({ phoneNotified: false });
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    mockQuery.mockRejectedValueOnce(new Error("Database unavailable"));
+    await expect(recordDevAlert(input)).resolves.toMatchObject({ phoneNotified: false });
+    expect(global.fetch).not.toHaveBeenCalled();
+});
+
 test("a resolved hourly fingerprint does not mute a new alarm incident", async () => {
     mockQuery.mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })

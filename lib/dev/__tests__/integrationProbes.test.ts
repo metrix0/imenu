@@ -30,7 +30,7 @@ const mockQuery = query as jest.Mock;
 const mockProbe = recordIntegrationProbe as jest.Mock;
 const mockCnefe = checkCnefe as jest.Mock;
 const originalFetch = global.fetch;
-const keys = ["NEXT_PUBLIC_TOMTOM_API_KEY", "NEXT_PUBLIC_ARCGIS_API_KEY", "NTFY_TOPIC", "OPENAI_API_KEY", "OPENAI_ASSISTANT_API_KEY", "OPENAI_SUPPORT_API_KEY", "JINA_API_KEY"] as const;
+const keys = ["NEXT_PUBLIC_TOMTOM_API_KEY", "NEXT_PUBLIC_ARCGIS_API_KEY", "NTFY_TOPIC", "OPENAI_API_KEY", "OPENAI_ADMIN_KEY", "OPENAI_ASSISTANT_API_KEY", "OPENAI_SUPPORT_API_KEY", "JINA_API_KEY"] as const;
 const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
 let previousCheck: string | null = null;
 let lastDeliveryError: string | null = null;
@@ -46,6 +46,7 @@ beforeEach(() => {
     process.env.NEXT_PUBLIC_ARCGIS_API_KEY = "arcgis-key";
     process.env.NTFY_TOPIC = "test-topic";
     delete process.env.JINA_API_KEY;
+    delete process.env.OPENAI_ADMIN_KEY;
     previousCheck = null;
     lastDeliveryError = null;
     posthogStatus = 200;
@@ -306,4 +307,34 @@ test.each([
     await runIntegrationChecks();
     expect(observed("viacep")).toMatchObject({ state: expected });
     expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).includes("viacep.com.br/ws/"))).toHaveLength(requests);
+});
+
+test.each([1.99, 2])("daily spend only alarms on confirmed iMenu key usage ($%s)", async ownSpend => {
+    process.env.OPENAI_ADMIN_KEY = "admin-test";
+    const fallbackFetch = global.fetch;
+    const day = Math.floor(Date.now() / 86400000) * 86400 - 86400;
+    global.fetch = jest.fn(async (input: string | URL, init?: RequestInit) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("/projects")) return Response.json({ data: [{ id: "project" }], has_more: false });
+        if (url.pathname.endsWith("/api_keys")) return Response.json({ data: [
+            { id: "ours", name: "imenu-assistant" }, { id: "other", name: "Other service" },
+        ], has_more: false });
+        if (url.pathname.endsWith("/costs")) {
+            expect(url.searchParams.getAll("group_by")).toContain("api_key_id");
+            return Response.json({ has_more: false, data: [{ start_time: day, results: [
+                { api_key_id: "ours", amount: { value: ownSpend, currency: "usd" } },
+                { api_key_id: "other", line_item: "gpt-4.1, input", amount: { value: 10, currency: "usd" } },
+                { api_key_id: null, line_item: "gpt-4.1, input", amount: { value: 100, currency: "usd" } },
+            ] }] });
+        }
+        return fallbackFetch(input, init);
+    }) as typeof fetch;
+    await runIntegrationChecks();
+    const alarms = (recordDevAlert as jest.Mock).mock.calls.map(([alert]) => alert)
+        .filter(alert => alert.incidentKey?.startsWith("openai:daily-cost:"));
+    expect(recordDevAlert).not.toHaveBeenCalledWith(expect.objectContaining({ incidentKey: expect.stringContaining("gemini:possible-fallback-cost:") }));
+    if (ownSpend < 2) expect(alarms).toHaveLength(0);
+    else expect(alarms).toEqual([expect.objectContaining({
+        maxAlarmOccurrences: 3, message: expect.stringContaining("US$ 2.00"),
+    })]);
 });
