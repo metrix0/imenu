@@ -58,6 +58,7 @@ type ThreadResult = {
     hasOlder: boolean;
 };
 type ListResult = { connected: boolean; connectionState: WhatsAppInboxConnectionState; instagramEnabled?: boolean; instagramConnectionState?: WhatsAppInboxConnectionState; instagramConnected?: boolean; instagramUsername?: string | null; conversations: WhatsAppInboxContact[]; hasMore: boolean };
+type InboxChannelStatus = { connectionState: WhatsAppInboxConnectionState; instagramEnabled: boolean; instagramConnectionState: WhatsAppInboxConnectionState };
 
 // The locked view uses illustrative data only; never load a free account's history.
 function createInboxPreview(): { list: ListResult; thread: ThreadResult } {
@@ -161,8 +162,11 @@ const connectorPresentation = {
     verifying: { label: "Verificando", dot: "bg-gray-400", action: null },
 };
 
-function InboxConnectors({ connectionState, instagramEnabled, instagramConnectionState, onConnect, onInstagram, onBlacklist }: {
-    connectionState: WhatsAppInboxConnectionState | null; instagramEnabled?: boolean; instagramConnectionState: WhatsAppInboxConnectionState | null; onConnect: () => void; onInstagram: () => void; onBlacklist: () => void;
+const connectorRowClass = "flex h-5 w-full items-center justify-between gap-2";
+const connectorStatusClass = "inline-flex w-[116px] shrink-0 items-center gap-1.5 whitespace-nowrap text-[var(--panel-muted)]";
+
+function InboxConnectors({ connectionState, instagramEnabled, instagramConnectionState, instagramInteractive, onConnect, onInstagram, onBlacklist }: {
+    connectionState: WhatsAppInboxConnectionState | null; instagramEnabled: boolean | null; instagramConnectionState: WhatsAppInboxConnectionState | null; instagramInteractive: boolean; onConnect: () => void; onInstagram: () => void; onBlacklist: () => void;
 }) {
     const whatsapp = connectorPresentation[connectionState ?? "verifying"];
     const instagram = connectorPresentation[instagramConnectionState ?? "verifying"];
@@ -183,39 +187,39 @@ function InboxConnectors({ connectionState, instagramEnabled, instagramConnectio
     return (
         <div aria-label="Status dos canais" className="shrink-0 space-y-2 border-t border-[#e2e5e9] panel-border-standard px-4 py-3 text-xs panel-type-xs">
             <button type="button" onClick={onConnect} aria-label="Gerenciar conexão do WhatsApp"
-                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                className={`${connectorRowClass} cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}>
                 <span className="flex min-w-0 items-center gap-2">
                     <span className="inline-flex shrink-0 items-center gap-2 font-medium text-[var(--panel-text)]">
                         <span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={WhatsApp} iconSize={16} className="text-green-600" /></span>WhatsApp
                     </span>
                     {whatsapp.action && <Badge variant="warning">{whatsapp.action}</Badge>}
                 </span>
-                <span className="inline-flex shrink-0 items-center gap-1.5 text-[var(--panel-muted)]">
+                <span className={connectorStatusClass}>
                     <span className={`size-1.5 rounded-full ${whatsapp.dot}`} aria-hidden="true" />
                     {whatsapp.label}
                 </span>
             </button>
-            {instagramEnabled ? <button type="button" onClick={onInstagram} aria-label="Gerenciar conexão do Instagram"
-                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            {instagramEnabled !== false ? <button type="button" onClick={onInstagram} disabled={!instagramInteractive} aria-label="Gerenciar conexão do Instagram"
+                className={`${connectorRowClass} enabled:cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}>
                 <span className="flex min-w-0 items-center gap-2">
                     <span className="inline-flex shrink-0 items-center gap-2 font-medium text-[var(--panel-text)]">
                         <span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} iconSize={16} className="text-pink-600" /></span>Instagram
                     </span>
                     {instagram.action && <Badge variant="warning">{instagram.action}</Badge>}
                 </span>
-                <span className="inline-flex shrink-0 items-center gap-1.5 text-[var(--panel-muted)]">
+                <span className={connectorStatusClass}>
                     <span className={`size-1.5 rounded-full ${instagram.dot}`} aria-hidden="true" />
                     {instagram.label}
                 </span>
-            </button> : <div className="flex items-center justify-between gap-2 panel-text-secondary">
+            </button> : <div className={`${connectorRowClass} panel-text-secondary`}>
                 <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} className="text-[15px]" /></span>Instagram</span>
-                <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />{instagramLabel}</span>
+                <span className={connectorStatusClass}><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />{instagramLabel}</span>
             </div>}
-            <div className="flex items-center justify-between gap-2 panel-text-secondary">
+            <div className={`${connectorRowClass} panel-text-secondary`}>
                 <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faFacebookMessenger} className="text-[15px]" /></span>Messenger</span>
-                <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
+                <span className={connectorStatusClass}><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
             </div>
-            <TextButton onClick={onBlacklist} className="w-full gap-2 text-left font-normal"
+            <TextButton onClick={onBlacklist} className="h-5 w-full gap-2 text-left font-normal"
                 leftIcon={<span className="inline-flex size-4 items-center justify-center"><PanelIcon icon={Ban} iconSize={15} /></span>}>
                 Números bloqueados
             </TextButton>
@@ -859,13 +863,15 @@ export function CustomerWhatsAppConversation({ restaurantId, selection, onBack }
 
 export default function WhatsAppInbox({ restaurantId, preview = false }: { restaurantId: string; preview?: boolean }) {
     const [sample] = useState(() => preview ? createInboxPreview() : null);
+    const cache = usePanelModalCache(preview ? null : restaurantId);
+    const cachedChannels = cache?.read<InboxChannelStatus>("inbox-channels", "status");
     const [list, setList] = useState<ListResult | null>(sample?.list ?? null);
     const [connectionState, setConnectionState] = useState<WhatsAppInboxConnectionState | null>(sample ? "connected" : null);
-    const [instagramEnabled, setInstagramEnabled] = useState(false);
+    const [instagramEnabled, setInstagramEnabled] = useState<boolean | null>(sample ? false : null);
     const [instagramConnectionState, setInstagramConnectionState] = useState<WhatsAppInboxConnectionState | null>(null);
     const instagramConnected = instagramConnectionState === "connected";
     const [instagramUsername, setInstagramUsername] = useState<string | null>(null);
-    const { revision, refresh } = useInboxRefresh(preview ? "" : restaurantId, instagramEnabled);
+    const { revision, refresh } = useInboxRefresh(preview ? "" : restaurantId, Boolean(instagramEnabled));
     const [connectionOpen, setConnectionOpen] = useState(false);
     const [instagramOpen, setInstagramOpen] = useState(false);
     const [instagramBusy, setInstagramBusy] = useState(false);
@@ -910,6 +916,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
             });
             if (result.url) { window.location.assign(result.url); return; }
             setInstagramConnectionState("not_connected");
+            if (connectionState) cache?.write("inbox-channels", "status", { connectionState, instagramEnabled, instagramConnectionState: "not_connected" } satisfies InboxChannelStatus);
             setInstagramUsername(null);
             setInstagramOpen(false);
             refresh();
@@ -954,9 +961,15 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                 };
                 loaded.current = { filterKey, revision, page, result };
                 setError("");
-                setConnectionState(result.connectionState);
-                setInstagramEnabled(Boolean(result.instagramEnabled));
-                setInstagramConnectionState(result.instagramConnectionState ?? (result.instagramConnected ? "connected" : "not_connected"));
+                const channels: InboxChannelStatus = {
+                    connectionState: result.connectionState,
+                    instagramEnabled: Boolean(result.instagramEnabled),
+                    instagramConnectionState: result.instagramConnectionState ?? (result.instagramConnected ? "connected" : "not_connected"),
+                };
+                setConnectionState(channels.connectionState);
+                setInstagramEnabled(channels.instagramEnabled);
+                setInstagramConnectionState(channels.instagramConnectionState);
+                cache?.write("inbox-channels", "status", channels);
                 setInstagramUsername(result.instagramUsername || null);
                 setList(result);
             })
@@ -968,7 +981,7 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                 }
             });
         return () => controller.abort();
-    }, [restaurantId, term, unread, revision, page, preview]);
+    }, [restaurantId, term, unread, revision, page, preview, cache]);
 
     const reconnectWarning = connectionState === "disconnected" ? { instagram: false, onConnect: openConnection }
         : instagramEnabled && instagramConnectionState === "disconnected" ? { instagram: true, onConnect: openInstagram } : undefined;
@@ -1050,7 +1063,10 @@ export default function WhatsAppInbox({ restaurantId, preview = false }: { resta
                         {list?.hasMore && !loading && !error && <ScrollLoadTrigger rootRef={listScroller} onLoadMore={loadMore} />}
                     </div>
                     {reconnectWarning && <div className="shrink-0 px-3 pb-3"><DisconnectedBanner {...reconnectWarning} /></div>}
-                    <InboxConnectors connectionState={connectionState} instagramEnabled={instagramEnabled} instagramConnectionState={instagramConnectionState}
+                    <InboxConnectors connectionState={connectionState ?? cachedChannels?.connectionState ?? null}
+                        instagramEnabled={instagramEnabled ?? cachedChannels?.instagramEnabled ?? null}
+                        instagramConnectionState={instagramConnectionState ?? cachedChannels?.instagramConnectionState ?? null}
+                        instagramInteractive={instagramEnabled === true}
                         onConnect={openConnection} onInstagram={openInstagram} onBlacklist={() => { if (!preview) setBlacklistOpen(true); }} />
                 </aside>
                 <div className={`h-full min-h-0 min-w-0 bg-[var(--panel-surface)] lg:block ${selected && !preview ? "block" : "hidden"}`}>

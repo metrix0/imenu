@@ -6,11 +6,11 @@ import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-own
 import { ORDER_REALTIME_EVENT } from "@/components/restaurant-owner/OrderSoundProvider";
 
 type Kind = "customer" | "order" | "conversation";
-type CacheKind = "customer" | "order" | "thread";
+type CacheKind = "customer" | "order" | "thread" | "inbox-channels";
 type ModalElement = ReactElement<{ open?: boolean; isOpen?: boolean; onClose?: () => void }>;
 type Entry = { kind: Kind; owner: string; element: ModalElement; open: boolean };
 const EMPTY: Entry[] = [];
-const TTL: Record<CacheKind, number> = { customer: 300_000, order: 300_000, thread: 60_000 };
+const TTL: Record<CacheKind, number> = { customer: 300_000, order: 300_000, thread: 60_000, "inbox-channels": 60_000 };
 
 // Layout-scoped memory only. Never persist customer or conversation data to storage.
 class PanelModalStore {
@@ -105,7 +105,10 @@ export default function PanelModalProvider({ children }: { children: ReactNode }
     }, []);
     const store = useMemo(() => new PanelModalStore(restaurantId, Boolean(userId && restaurantId)), [restaurantId, userId]);
     useEffect(() => {
-        if (plus !== true) store.clear("thread");
+        if (plus !== true) {
+            store.clear("thread");
+            store.clear("inbox-channels");
+        }
     }, [plus, store]);
     useEffect(() => {
         const invalidate = () => store.invalidateOrders();
