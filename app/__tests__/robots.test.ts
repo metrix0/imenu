@@ -105,7 +105,7 @@ test.each(["GPTBot", "ClaudeBot", "Applebot-Extended", "CCBot", "Amazonbot"])("t
 
 test("allows only the homepage and public legal pages for unclassified review crawlers", () => {
     expect(groupFor("*")?.disallow).toBe("/");
-    expect(groupFor("*")?.allow).toEqual(["/$", "/restaurante/dados/"]);
+    expect(groupFor("*")?.allow).toEqual(["/$", "/restaurante/dados/", "/dados/privacidade$", "/dados/exclusao-de-dados$"]);
     expect(groupFor("facebookexternalhit")?.userAgent).toBe("facebookexternalhit");
     expect(groupFor("Facebot")?.userAgent).toBe("Facebot");
     expect(robots().sitemap).toBe("https://www.imenuapp.com.br/sitemap.xml");

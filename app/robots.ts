@@ -92,7 +92,7 @@ export default function robots(): MetadataRoute.Robots {
             {
                 userAgent: "*",
                 // Public legal information must also be reachable by unclassified review crawlers.
-                allow: ["/$", "/restaurante/dados/"],
+                allow: ["/$", "/restaurante/dados/", "/dados/privacidade$", "/dados/exclusao-de-dados$"],
                 disallow: "/",
             },
         ],

@@ -2,10 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import InstagramDataDeletionInstructions from "../InstagramDataDeletionInstructions";
 
+const canonical = "https://www.imenuapp.com.br/dados/exclusao-de-dados";
+const title = "Exclusão de Dados do Instagram | iMenu";
+const description = "Como solicitar a exclusão dos dados do Instagram armazenados pelo iMenu.";
+
 export const metadata: Metadata = {
-    title: "Exclusão de Dados do Instagram | iMenu",
-    description: "Como solicitar a exclusão dos dados do Instagram armazenados pelo iMenu.",
-    alternates: { canonical: "https://www.imenuapp.com.br/restaurante/dados/exclusao-de-dados" },
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+        title,
+        description,
+        url: canonical,
+        siteName: "iMenu",
+        type: "website",
+        images: [{ url: "/logos/LogoMark_Background_Brand_White.png", width: 500, height: 500, alt: "iMenu" }],
+    },
 };
 
 export default function ExclusaoDeDadosPage() {
@@ -15,7 +27,7 @@ export default function ExclusaoDeDadosPage() {
             <InstagramDataDeletionInstructions />
             <p className="mt-6">
                 Consulte também a{" "}
-                <Link className="underline" href="/restaurante/dados/privacidade">Política de Privacidade do iMenu</Link>.
+                <Link className="underline" href="/dados/privacidade">Política de Privacidade do iMenu</Link>.
             </p>
         </main>
     );
