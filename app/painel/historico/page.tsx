@@ -8,7 +8,8 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore"; 
 import Pagination from "@/components/ui/Pagination";
 import PanelFeatureCallout from "@/components/ui/PanelFeatureCallout";
 import { EMPTY_HISTORY_FILTERS, HISTORY_ORDER_TYPE_FILTERS, HISTORY_PAYMENT_FILTERS, orderSearchFilter } from "@/lib/utils/orderSearch";
-import type { DateRange } from "@/lib/utils/dateRange";
+import { getDateRangeForDays, type DateRange } from "@/lib/utils/dateRange";
+import OrdersExportButton from "@/components/restaurant-owner/exibicoes/OrdersExportButton";
 import OrdersFilter from "@/components/restaurant-owner/pedidos/OrdersFilter";
 import OrdersTable, { Order } from "@/components/restaurant-owner/pedidos/OrdersTable";
 import OrderDetailsModal from "@/components/restaurant-owner/pedidos/OrderDetailsModal";
@@ -348,11 +349,15 @@ export default function HistoricoPage() {
                     {shortHistoryTitle ? "Histórico" : "Histórico de Pedidos"}
                 </>}
                 titleProps={{ ref: historyTitleRef, "aria-label": "Histórico de Pedidos", className: "relative min-w-0 overflow-hidden whitespace-nowrap text-3xl panel-type-3xl font-bold panel-weight-medium text-gray-900 panel-text-primary" }}
-                rowClassName="flex flex-nowrap items-center justify-between gap-2 sm:gap-3"
-                titleContainerClassName="min-w-0 flex-1"
-                actionsClassName="flex shrink-0 flex-wrap items-center gap-2 whitespace-nowrap"
-                actions={restaurantId && <NfceHistoryButton restaurant={restaurantId} history={fiscal}
-                    onPaid={() => setNfceRefresh(value => value + 1)} />}
+                rowClassName="flex flex-wrap items-center justify-between gap-3"
+                titleContainerClassName="min-w-0 flex-[1_1_9rem]"
+                actionsClassName="flex max-w-full items-center gap-2 whitespace-nowrap max-[360px]:[&_button]:px-1.5"
+                actions={restaurantId && <>
+                    <OrdersExportButton key={restaurantId} restaurantId={restaurantId}
+                        currentRange={range.startDate && range.endDate ? range : getDateRangeForDays(7)} />
+                    <NfceHistoryButton restaurant={restaurantId} history={fiscal}
+                        onPaid={() => setNfceRefresh(value => value + 1)} />
+                </>}
             />
 
             <OrdersFilter

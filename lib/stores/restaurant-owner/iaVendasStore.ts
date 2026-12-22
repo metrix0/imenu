@@ -331,7 +331,7 @@ export const useSalesStore = create<State>((set, get) => ({
         });
       // An approved or reverted hours proposal is the only AI action that needs a new hours snapshot.
       if (current.restaurant_id && (command === "apply" || command === "undo") && data.results?.some((result: Data) => result.ok && current.actions.find(action => action.id === result.id)?.operations?.some((op, index) =>
-        (extra.operation_index === undefined || extra.operation_index === index) && (Object.hasOwn(op.values, "availability_json") || Object.hasOwn(op.values, "is_closed"))))) {
+        (extra.operation_index === undefined || extra.operation_index === index) && ["availability_json", "is_closed", "vacation_period"].some(key => Object.hasOwn(op.values, key))))) {
         const id = current.restaurant_id;
         try { updatePanelHours(id, await readPanelHours(id, true)); } catch { /* A failed refresh does not undo a confirmed action. */ }
       }

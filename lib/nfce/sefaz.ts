@@ -3,6 +3,8 @@ import { request as httpsRequest } from "node:https";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import forge from "node-forge";
 import { SignedXml } from "xml-crypto";
+import { fiscalEndpoint, publicUrls, type FiscalService } from "./authorizers";
+import { fiscalState, type FiscalState } from "./states";
 import type { FiscalChannels } from "./channels";
 import { fiscalCpf } from "./cpf";
 
@@ -123,9 +125,10 @@ export function controlDigit(base: string) {
     return digit >= 10 ? 0 : digit;
 }
 
-function address(data: FiscalAddress) {
+function address(data: FiscalAddress, uf: FiscalState) {
+    if (fiscalState(data.cityCode) !== uf) throw new Error("O município deve pertencer à UF do emitente.");
     return tag("xLgr", data.street) + tag("nro", data.number) + tag("xBairro", data.district)
-        + tag("cMun", data.cityCode) + tag("xMun", data.city) + tag("UF", "SP") + (data.cep ? tag("CEP", data.cep) : "")
+        + tag("cMun", data.cityCode) + tag("xMun", data.city) + tag("UF", uf) + (data.cep ? tag("CEP", data.cep) : "")
         + tag("cPais", "1058") + tag("xPais", "BRASIL");
 }
 
@@ -147,7 +150,10 @@ export function paymentCode(method: string) {
 export function buildNote(issuer: Issuer, sale: Sale, identity: Identity, env: FiscalEnvironment, number: number, offline = false) {
     const type = offline ? 9 : 1;
     const random = padded(randomInt(1, 100_000_000), 8);
-    const base = "35" + sale.issuedAt.slice(2, 7).replace("-", "") + issuer.cnpj + "65" + padded(issuer.series, 3) + padded(number, 9) + type + random;
+    const uf = fiscalState(issuer.cityCode);
+    if (!uf) throw new Error("Código IBGE do município inválido.");
+    const code = issuer.cityCode.slice(0, 2);
+    const base = code + sale.issuedAt.slice(2, 7).replace("-", "") + issuer.cnpj + "65" + padded(issuer.series, 3) + padded(number, 9) + type + random;
     const digit = controlDigit(base);
     const key = base + digit;
     const payment = paymentCode(sale.payment);
@@ -159,7 +165,7 @@ export function buildNote(issuer: Issuer, sale: Sale, identity: Identity, env: F
     if (products <= 0 || sale.totalCents <= 0 || discount < 0 || discount > products) throw new Error("Os totais do pedido precisam de revisão fiscal.");
     const discounts = allocate(discount, values);
     const freight = allocate(sale.deliveryCents, values);
-    const ide = tag("cUF", 35) + tag("cNF", random) + tag("natOp", "VENDA") + tag("mod", 65) + tag("serie", issuer.series)
+    const ide = tag("cUF", code) + tag("cNF", random) + tag("natOp", "VENDA") + tag("mod", 65) + tag("serie", issuer.series)
         + tag("nNF", number) + tag("dhEmi", sale.issuedAt) + tag("tpNF", 1) + tag("idDest", 1) + tag("cMunFG", issuer.cityCode)
         + tag("tpImp", 4) + tag("tpEmis", type) + tag("cDV", digit) + tag("tpAmb", env) + tag("finNFe", 1) + tag("indFinal", 1)
         + tag("indPres", sale.delivery ? 4 : 1) + tag("indIntermed", 0) + tag("procEmi", 0) + tag("verProc", "iMenu 1.0")
@@ -168,7 +174,7 @@ export function buildNote(issuer: Issuer, sale: Sale, identity: Identity, env: F
     const recipientCpf = sale.delivery ? fiscalCpf(sale.recipientCpf) : null;
     if (sale.delivery) {
         if (!sale.recipientAddress || !sale.recipientName || !recipientCpf) throw new Error("Informe o CPF, nome e endereço do destinatário para a NFC-e.");
-        dest = `<dest>${tag("CPF", recipientCpf)}${tag("xNome", sale.recipientName)}<enderDest>${address(sale.recipientAddress)}</enderDest>${tag("indIEDest", 9)}</dest>`;
+        dest = `<dest>${tag("CPF", recipientCpf)}${tag("xNome", sale.recipientName)}<enderDest>${address(sale.recipientAddress, uf)}</enderDest>${tag("indIEDest", 9)}</dest>`;
     }
     const items = sale.items.map((item, index) => {
         const unit = (item.cents / item.quantity / 100).toFixed(10).replace(/0+$/, "").replace(/\.$/, "");
@@ -181,26 +187,21 @@ export function buildNote(issuer: Issuer, sale: Sale, identity: Identity, env: F
         qr = [qr, sale.issuedAt.slice(8, 10), currency(sale.totalCents), recipientCpf ? "2" : "", recipientCpf ?? ""].join("|");
         qr += "|" + sign("RSA-SHA1", Buffer.from(qr), identity.key).toString("base64");
     }
-    const { qrBase, lookup } = urls(env);
+    const { qrBase, lookup } = publicUrls(uf, env);
     const qrCode = qrBase + "?p=" + qr;
     const transport = sale.delivery
-        ? `${tag("modFrete", 3)}<transporta>${tag("CNPJ", issuer.cnpj)}${tag("xNome", issuer.name)}${tag("xMun", issuer.city)}${tag("UF", "SP")}</transporta>`
+        ? `${tag("modFrete", 3)}<transporta>${tag("CNPJ", issuer.cnpj)}${tag("xNome", issuer.name)}${tag("xMun", issuer.city)}${tag("UF", uf)}</transporta>`
         : tag("modFrete", 9);
-    const body = `<NFe xmlns="${NF}"><infNFe Id="NFe${key}" versao="4.00"><ide>${ide}</ide><emit>${tag("CNPJ", issuer.cnpj)}${tag("xNome", issuer.name)}<enderEmit>${address(issuer)}</enderEmit>${tag("IE", issuer.ie)}${tag("CRT", 1)}</emit>${dest}${items}${total}<transp>${transport}</transp><pag><detPag>${tag("tPag", payment)}${tag("vPag", currency(sale.totalCents))}${["03", "04", "17", "20"].includes(payment) ? "<card><tpIntegra>2</tpIntegra></card>" : ""}</detPag></pag></infNFe><infNFeSupl>${tag("qrCode", qrCode)}${tag("urlChave", lookup)}</infNFeSupl></NFe>`;
+    const body = `<NFe xmlns="${NF}"><infNFe Id="NFe${key}" versao="4.00"><ide>${ide}</ide><emit>${tag("CNPJ", issuer.cnpj)}${tag("xNome", issuer.name)}<enderEmit>${address(issuer, uf)}</enderEmit>${tag("IE", issuer.ie)}${tag("CRT", 1)}</emit>${dest}${items}${total}<transp>${transport}</transp><pag><detPag>${tag("tPag", payment)}${tag("vPag", currency(sale.totalCents))}${["03", "04", "17", "20"].includes(payment) ? "<card><tpIntegra>2</tpIntegra></card>" : ""}</detPag></pag></infNFe><infNFeSupl>${tag("qrCode", qrCode)}${tag("urlChave", lookup)}</infNFeSupl></NFe>`;
     return { key, xml: signed(body, "infNFe", identity), qr: qrCode };
 }
 
-function urls(env: FiscalEnvironment) {
-    const host = env === 2 ? "homologacao.nfce.fazenda.sp.gov.br" : "nfce.fazenda.sp.gov.br";
-    return { host, qrBase: `https://${env === 2 ? host : "www." + host}/qrcode`, lookup: `https://${env === 2 ? host : "www." + host}/consulta` };
-}
-
-async function call(env: FiscalEnvironment, identity: Identity, service: string, method: string, payload: string): Promise<string> {
+async function call(key: string, env: FiscalEnvironment, identity: Identity, service: FiscalService, method: string, payload: string): Promise<string> {
     const namespace = `${NF}/wsdl/${service}`;
     const soap = `<?xml version="1.0" encoding="utf-8"?><soap12:Envelope xmlns:soap12="http://www.w3.org/2003/05/soap-envelope"><soap12:Body><nfeDadosMsg xmlns="${namespace}">${payload}</nfeDadosMsg></soap12:Body></soap12:Envelope>`;
     return new Promise((resolve, reject) => {
         const req = httpsRequest({
-            hostname: urls(env).host, path: `/ws/${service}.asmx`, method: "POST",
+            ...fiscalEndpoint(key, env, service), method: "POST",
             pfx: identity.pfx, passphrase: identity.password, rejectUnauthorized: true,
             signal: AbortSignal.timeout(8_000),
             headers: { "Content-Type": `application/soap+xml; charset=utf-8; action="${namespace}/${method}"`, "Content-Length": Buffer.byteLength(soap) },
@@ -233,17 +234,18 @@ function response(xml: string, root: string, protocol: string) {
 }
 
 export async function sendNote(env: FiscalEnvironment, identity: Identity, number: number, xml: string) {
-    return response(await call(env, identity, "NFeAutorizacao4", "nfeAutorizacaoLote", `<enviNFe xmlns="${NF}" versao="4.00">${tag("idLote", number)}${tag("indSinc", 1)}${xml}</enviNFe>`), "retEnviNFe", "protNFe");
+    const key = elements(xml, "infNFe")[0]?.getAttribute("Id")?.replace(/^NFe/, "") ?? "";
+    return response(await call(key, env, identity, "NFeAutorizacao4", "nfeAutorizacaoLote", `<enviNFe xmlns="${NF}" versao="4.00">${tag("idLote", number)}${tag("indSinc", 1)}${xml}</enviNFe>`), "retEnviNFe", "protNFe");
 }
 
 export async function consultNote(env: FiscalEnvironment, identity: Identity, key: string) {
-    return response(await call(env, identity, "NFeConsultaProtocolo4", "nfeConsultaNF", `<consSitNFe xmlns="${NF}" versao="4.00">${tag("tpAmb", env)}${tag("xServ", "CONSULTAR")}${tag("chNFe", key)}</consSitNFe>`), "retConsSitNFe", "protNFe");
+    return response(await call(key, env, identity, "NFeConsultaProtocolo4", "nfeConsultaNF", `<consSitNFe xmlns="${NF}" versao="4.00">${tag("tpAmb", env)}${tag("xServ", "CONSULTAR")}${tag("chNFe", key)}</consSitNFe>`), "retConsSitNFe", "protNFe");
 }
 
 export const authorizedXml = (xml: string, protocol: string) => `<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="${NF}" versao="4.00">${xml}${protocol}</nfeProc>`;
 
 export async function cancelNote(env: FiscalEnvironment, identity: Identity, issuer: Issuer, key: string, protocol: string, at: string, reason: string) {
-    const event = signed(`<evento xmlns="${NF}" versao="1.00"><infEvento Id="ID110111${key}01">${tag("cOrgao", 35)}${tag("tpAmb", env)}${tag("CNPJ", issuer.cnpj)}${tag("chNFe", key)}${tag("dhEvento", at)}${tag("tpEvento", 110111)}${tag("nSeqEvento", 1)}${tag("verEvento", "1.00")}<detEvento versao="1.00">${tag("descEvento", "Cancelamento")}${tag("nProt", protocol)}${tag("xJust", reason)}</detEvento></infEvento></evento>`, "infEvento", identity);
-    const data = response(await call(env, identity, "NFeRecepcaoEvento4", "nfeRecepcaoEventoNF", `<envEvento xmlns="${NF}" versao="1.00">${tag("idLote", 1)}${event}</envEvento>`), "retEnvEvento", "retEvento");
+    const event = signed(`<evento xmlns="${NF}" versao="1.00"><infEvento Id="ID110111${key}01">${tag("cOrgao", key.slice(0, 2))}${tag("tpAmb", env)}${tag("CNPJ", issuer.cnpj)}${tag("chNFe", key)}${tag("dhEvento", at)}${tag("tpEvento", 110111)}${tag("nSeqEvento", 1)}${tag("verEvento", "1.00")}<detEvento versao="1.00">${tag("descEvento", "Cancelamento")}${tag("nProt", protocol)}${tag("xJust", reason)}</detEvento></infEvento></evento>`, "infEvento", identity);
+    const data = response(await call(key, env, identity, "NFeRecepcaoEvento4", "nfeRecepcaoEvento", `<envEvento xmlns="${NF}" versao="1.00">${tag("idLote", 1)}${event}</envEvento>`), "retEnvEvento", "retEvento");
     return { ...data, xml: `<?xml version="1.0" encoding="UTF-8"?><procEventoNFe xmlns="${NF}" versao="1.00">${event}${data.protocol ?? ""}</procEventoNFe>` };
 }

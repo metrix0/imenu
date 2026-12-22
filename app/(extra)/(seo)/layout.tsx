@@ -32,7 +32,7 @@ export default function SeoLayout({
                             alt="iMenu Logo"
                             width={200}
                             height={42}
-                            className="h-6 w-auto max-w-[120px] cursor-pointer 2xl:h-10 2xl:max-w-none"
+                            className="h-6 w-auto max-w-[120px] cursor-pointer max-[360px]:h-auto max-[360px]:w-[115px] max-[360px]:max-w-full 2xl:h-10 2xl:max-w-none"
                         />
                     </Link>
 

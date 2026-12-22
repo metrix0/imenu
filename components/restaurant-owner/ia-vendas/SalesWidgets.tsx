@@ -8,10 +8,11 @@ import styles from "./AnalysisReport.module.css";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import Tooltip from "@/components/ui/Tooltip";
-import { IA_PLUS_FEATURE_MESSAGE } from "@/lib/addons/products";
+import { IA_PLUS_FEATURE_MESSAGE, IA_PLUS_MENU_ORDERING } from "@/lib/addons/products";
 import { operationReviewStatus, supportsIndividualReview, type Action, type Data, type Operation } from "@/lib/ia-vendas/types";
 import { recommendMenuBrandColor } from "@/lib/menu/brandColor";
 import { categoryScheduleDetails } from "@/lib/menu/categorySchedule";
+import { formatVacationDate, parseVacationPeriod } from "@/lib/menu/storeHoursOverride";
 import { descriptionDiff } from "@/lib/ia-vendas/descriptionDiff";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 export function SalesDisclosure({ label, children }: { label: string; children: ReactNode }) {
@@ -155,6 +156,7 @@ const labels: Record<string, string> = {
   url_slug: "Link público",
   min_order_cents: "Pedido mínimo",
   availability_json: "Horários",
+  vacation_period: "Férias da loja",
   availability_schedule: "Horários de exibição do item",
   is_closed: "Fechamento manual até",
   pickup_enabled: "Retirada",
@@ -207,6 +209,7 @@ const entities: Record<string, string> = {
   item_subcategories: "Grupo de complementos",
   subitems: "Complemento",
   upsell: "Upsell",
+  menu_order_settings: IA_PLUS_MENU_ORDERING.title,
   promotions: "Promoção",
   coupons: "Cupom",
   loyalty_programs: "Fidelidade",
@@ -256,6 +259,10 @@ function display(
   refs: Record<string, string>,
   op?: Data,
 ): string {
+  if (k === "vacation_period") {
+    const period = parseVacationPeriod(v);
+    return period ? `${formatVacationDate(period.startDate)} a ${formatVacationDate(period.endDate)}` : "Sem férias";
+  }
   if (k === "availability_schedule") return categoryScheduleDetails(v) ?? "Sem agendamento no item";
   if (k === "dark_menu_enabled") return v === true ? "Escuro" : "Claro";
   if (k === "completion_expiry_days" || k === "reward_expiry_days") return v == null ? "Sem prazo" : `${v} ${v === 1 ? "dia" : "dias"}`;
@@ -705,6 +712,14 @@ function operationCopy(
   const [field, next] = entries[0];
   const previous = op.before?.[field];
 
+  if (field === "vacation_period")
+    return {
+      heading: "Editar férias da loja",
+      summary: next
+        ? "A loja não recebe novos pedidos para essas datas. Depois do último dia, os horários cadastrados voltam a valer."
+        : "Cancelar as férias e voltar aos horários cadastrados.",
+      hideDetails: false,
+    };
   if (field === "availability_json")
     return {
       heading: "Editar Horários",

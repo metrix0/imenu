@@ -30,7 +30,7 @@ const faq = [
     },
     {
         question: "O iMenu emite NFC-e em São Paulo?",
-        answer: "O iMenu Plus oferece a configuração de emissão de NFC-e para empresas do Simples Nacional em São Paulo, conforme os requisitos fiscais e a disponibilidade do ambiente de emissão.",
+        answer: "Sim. Para emitir pelo iMenu Plus, a empresa precisa estar no Simples Nacional e ter configuração fiscal válida e certificado A1.",
     },
     {
         question: "Preciso de certificado digital A1 para emitir?",
@@ -91,7 +91,7 @@ export default function NfceParaRestaurantesSaoPauloPage() {
             <BlogSection id="quem-pode" title="Quem pode configurar NFC-e pelo iMenu em São Paulo">
                 <p>
                     O recurso de <strong>Notas Fiscais do iMenu Plus</strong> é direcionado a restaurantes
-                    do <strong>Simples Nacional no estado de São Paulo</strong>. A emissão depende
+                    do <strong>Simples Nacional</strong>. A emissão depende
                     dos dados fiscais da empresa, de um certificado digital A1 válido e das condições
                     do ambiente de emissão configurado.
                 </p>

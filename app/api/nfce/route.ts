@@ -4,6 +4,7 @@ import { Zip, ZipDeflate } from "fflate/browser";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import { requireRestaurantOwner, RestaurantOwnerAuthError } from "@/lib/auth/restaurantOwner";
 import { query, withTransaction } from "@/lib/database/sql";
+import { completeRegistration, fiscalState } from "@/lib/nfce/states";
 import { fiscalChannels, type FiscalChannels } from "@/lib/nfce/channels";
 import { certificateIdentity, fiscalEnvironment, paymentCode, sealCertificate, type FiscalAddress, type FiscalTax, type Issuer } from "@/lib/nfce/sefaz";
 import { archiveSnapshot, cancelIssued, enabledFiscalChannelSql, FiscalError, processNote, unzipXml, uuid, type NoteSummary, type FiscalHistoryRow } from "@/lib/nfce/service";
@@ -194,8 +195,8 @@ function address(value: Record<string, unknown>, requireCep = true): FiscalAddre
         street: text(value.street, 60), number: text(value.number, 60), district: text(value.district, 60),
         cityCode: digits(value.cityCode), city: text(value.city, 60), cep: digits(value.cep),
     };
-    if (!result.street || !result.number || !result.district || !result.city || !/^35\d{5}$/.test(result.cityCode) || ((requireCep || result.cep) && !/^\d{8}$/.test(result.cep))) {
-        throw new FiscalError("Revise o endereço em São Paulo e o código IBGE do município.");
+    if (!result.street || !result.number || !result.district || !result.city || !fiscalState(result.cityCode) || ((requireCep || result.cep) && !/^\d{8}$/.test(result.cep))) {
+        throw new FiscalError("Revise o endereço e o código IBGE do município.");
     }
     return result;
 }
@@ -257,7 +258,7 @@ export async function POST(request: Request) {
             const requestedNext = Number(raw.nextNumber);
             const next = Number.isInteger(requestedNext) && requestedNext >= 1 && requestedNext <= 999999999
                 ? requestedNext : 1;
-            let complete = /^\d{14}$/.test(config.cnpj) && /^\d{12}$/.test(config.ie)
+            let complete = /^\d{14}$/.test(config.cnpj) && completeRegistration(config.cityCode, config.ie)
                 && config.name.length >= 2 && Number.isInteger(config.series)
                 && config.series >= 0 && config.series <= 889 && next === requestedNext;
             try {

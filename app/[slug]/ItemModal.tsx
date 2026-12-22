@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Share } from "lucide-react";
 import Image from "next/image";
 import { Restaurant, Item, Subitem, Subcategory, CartItem, PizzaCatalogItem, Category, ItemsByCategory } from "@/lib/types/types";
 import { useCartStore } from "@/lib/stores/costumer/cartStore";
@@ -19,6 +20,47 @@ import SearchModal from "./SearchModal";
 import ItemMediaGallery from "./ItemMediaGallery";
 import { MenuDisplayPrice } from "./StartingPriceLabels";
 import { isPizzaItem, parsePizzaSettings, pricePizza } from "@/lib/pizza/pricing";
+
+function ShareProduct({ slug, item }: { slug: string; item: Item }) {
+    const [feedback, setFeedback] = useState<"copied" | "manual" | null>(null);
+    const url = "https://www.imenuapp.com.br/" + encodeURIComponent(slug) + "?p=" + encodeURIComponent(item.id);
+    useEffect(() => {
+        if (feedback !== "copied") return;
+        const timeout = setTimeout(() => setFeedback(null), 2500);
+        return () => clearTimeout(timeout);
+    }, [feedback]);
+
+    async function share() {
+        setFeedback(null);
+        if (typeof navigator.share === "function") {
+            try {
+                await navigator.share({ title: item.name, url });
+                return;
+            } catch (error) {
+                if (error instanceof Error && error.name === "AbortError") return;
+            }
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            setFeedback("copied");
+        } catch {
+            setFeedback("manual");
+        }
+    }
+
+    return <>
+        <button type="button" aria-label="Compartilhar produto" title="Compartilhar produto" onClick={share}
+            className="-my-1.5 -mr-2 flex size-11 cursor-pointer items-center justify-center justify-self-end rounded-full text-[var(--im-menu-muted,#626973)] hover:bg-[var(--im-menu-soft,#f3f4f6)]">
+            <Share aria-hidden size={20} strokeWidth={1.8} />
+        </button>
+        {feedback && <div role="status" className="col-span-2 mt-1 text-sm font-medium text-[var(--im-menu-muted,#626973)]">
+            {feedback === "copied" ? "Link copiado!" : <label>Copie o link do produto
+                <input className="mt-1 block w-full rounded border border-[var(--im-menu-border,#e5e7eb)] bg-transparent p-2 text-base" readOnly value={url}
+                    onFocus={event => event.target.select()} onClick={event => event.currentTarget.select()} />
+            </label>}
+        </div>}
+    </>;
+}
 
 type Props = {
     readOnly?: boolean;
@@ -475,17 +517,17 @@ export default function ItemModal({
                                                                     scrollToNextSubcategory(sc);
                                                                 }
                                                             }}
-                                                            className="cursor-pointer w-7 h-7 2xl:w-10 2xl:h-10 rounded-full border border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-soft,#f3f4f6)] text-[var(--im-menu-muted,#6b7280)] flex items-center justify-center disabled:cursor-default disabled:opacity-40"
+                                                            className="cursor-pointer size-11 shrink-0 rounded-full border border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-soft,#f3f4f6)] text-[var(--im-menu-muted,#6b7280)] flex items-center justify-center disabled:cursor-default disabled:opacity-40"
                                                         >
                                                             <FontAwesomeIcon icon={icons.faPlus} className="text-xs 2xl:text-lg" />
                                                         </button>
                                                     ) : (
-                                                        <div className="flex shrink-0 items-center gap-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] px-2 py-1.5">
+                                                        <div className="flex shrink-0 items-center rounded-xl border border-[var(--im-menu-border,#e5e7eb)]">
                                                             <button
                                                                 type="button"
                                                                 aria-label={`Remover ${si.name}`}
                                                                 onClick={() => changeSubitemQuantity(sc, si, -1)}
-                                                                className="w-6 h-6 2xl:w-9 2xl:h-9 flex items-center justify-center text-[var(--im-menu-subtle,#9ca3af)] cursor-pointer"
+                                                                className="size-11 shrink-0 flex items-center justify-center text-[var(--im-menu-subtle,#9ca3af)] cursor-pointer"
                                                             >
                                                                 <FontAwesomeIcon icon={icons.faMinus} />
                                                             </button>
@@ -500,7 +542,7 @@ export default function ItemModal({
                                                                         scrollToNextSubcategory(sc);
                                                                     }
                                                                 }}
-                                                                className="w-6 h-6 2xl:w-9 2xl:h-9 flex items-center justify-center text-[var(--im-menu-link,#f14400)] cursor-pointer disabled:cursor-default disabled:opacity-40"
+                                                                className="size-11 shrink-0 flex items-center justify-center text-[var(--im-menu-link,#f14400)] cursor-pointer disabled:cursor-default disabled:opacity-40"
                                                             >
                                                                 <FontAwesomeIcon icon={icons.faPlus} />
                                                             </button>
@@ -538,7 +580,7 @@ export default function ItemModal({
                                             <div className="flex items-center ">
                                                 {isSingle ? (
                                                     <span
-                                                        className={`cursor-pointer w-7 h-7 2xl:w-10 2xl:h-10 rounded-full border flex items-center justify-center ${
+                                                        className={`cursor-pointer size-11 shrink-0 rounded-full border flex items-center justify-center ${
                                                             isSelected
                                                                 ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)] text-white"
                                                                 : "border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-soft,#f3f4f6)] text-[var(--im-menu-subtle,#9ca3af)]"
@@ -548,7 +590,7 @@ export default function ItemModal({
                                                     </span>
                                                 ) : (
                                                     <span
-                                                        className={`w-7 h-7 2xl:w-10 2xl:h-10 rounded-full border flex items-center justify-center 2xl:text-lg ${
+                                                        className={`size-11 shrink-0 rounded-full border flex items-center justify-center 2xl:text-lg ${
                                                             isSelected
                                                                 ? "border-[var(--im-menu-action,#f14400)] bg-[var(--im-menu-action,#f14400)] text-white"
                                                                 : "border-[var(--im-menu-border,#d1d5db)] bg-[var(--im-menu-soft,#f3f4f6)] text-[var(--im-menu-subtle,#9ca3af)]"
@@ -654,7 +696,10 @@ export default function ItemModal({
                 <div className={" md:pb-62"}>
                     <div className="mt-3 px-4">
 
-                        <h1 className="text-[22px] 2xl:text-3xl font-semibold mb-2">{shownItem.name}</h1>
+                        <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
+                            <h1 className="break-words text-[22px] font-semibold 2xl:text-3xl">{shownItem.name}</h1>
+                            {slug && channel === "delivery" && <ShareProduct key={shownItem.id} slug={slug} item={shownItem} />}
+                        </div>
 
                         {shownItem.description && (
                             <p className="text-[15px] 2xl:text-lg text-[var(--im-menu-text-soft,#374151)] mb-3">
@@ -676,10 +721,11 @@ export default function ItemModal({
             </div>
 
             {!readOnly && <div className="absolute left-0 right-0 bottom-0 bg-[var(--im-menu-surface,#fff)] border-t border-[var(--im-menu-border,#e5e7eb)] pt-5 pb-14 md:pb-8 px-4 flex items-center gap-3">
-                <div className="flex items-center border border-[var(--im-menu-border,#e5e7eb)] rounded-xl px-3 2xl:px-6 py-2 w-[110px] 2xl:w-[180px] justify-between">
+                <div className="flex items-center border border-[var(--im-menu-border,#e5e7eb)] rounded-xl shrink-0 min-w-28 justify-between">
                     <button
+                        aria-label="Diminuir quantidade"
                         onClick={() => changeQty(-1)}
-                        className="w-6 h-6 2xl:w-10 2xl:h-10 flex items-center justify-center text-[var(--im-menu-subtle,#9ca3af)] cursor-pointer  2xl:text-lg"
+                        className="size-11 shrink-0 flex items-center justify-center text-[var(--im-menu-subtle,#9ca3af)] cursor-pointer  2xl:text-lg"
                     >
                         <FontAwesomeIcon icon={icons.faMinus} />
                     </button>
@@ -687,8 +733,9 @@ export default function ItemModal({
                     <span className="text-[16px]  2xl:text-lg">{qty}</span>
 
                     <button
+                        aria-label="Aumentar quantidade"
                         onClick={() => changeQty(1)}
-                        className="w-6 h-6 2xl:w-10 2xl:h-10 flex items-center justify-center text-[var(--im-menu-link,#f14400)] cursor-pointer  2xl:text-lg"
+                        className="size-11 shrink-0 flex items-center justify-center text-[var(--im-menu-link,#f14400)] cursor-pointer  2xl:text-lg"
                     >
                         <FontAwesomeIcon icon={icons.faPlus} />
                     </button>
@@ -705,7 +752,7 @@ export default function ItemModal({
                     <button
                         aria-disabled={!canAdd || !canOrder}
                         onClick={handleAdd}
-                        className={`cursor-pointer w-full 2xl:text-lg rounded-xl px-5 py-3 flex items-center justify-between text-[15px] font-semibold ${
+                        className={`cursor-pointer w-full 2xl:text-lg rounded-xl px-2 sm:px-5 min-h-11 py-3 flex flex-wrap gap-x-1 items-center justify-between text-sm font-semibold ${
                             !canOrder
                                 ? "bg-[var(--im-menu-raised,#e5e7eb)] text-[var(--im-menu-subtle,#9ca3af)]"
                                 : canAdd

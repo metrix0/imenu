@@ -5,8 +5,8 @@ import { captureAffiliateEvent } from "@/lib/analytics/affiliateAttribution";
 import { getSignupOriginCookie } from "@/lib/analytics/signupOrigin";
 import { query } from "@/lib/database/sql";
 
-const NON_GOOGLE_INDEXING_CRAWLER =
-  /(bytespider|adidxbot|bingpreview|duckduckbot|baiduspider|yandexbot|yandeximages|applebot|petalbot|seznambot|sogou|exabot|qwantify|ahrefsbot|semrushbot|mj12bot|dotbot|serpstatbot|ccbot|gptbot|claudebot|anthropic-ai|perplexitybot|cohere-ai|amazonbot|omgilibot|diffbot|imagesiftbot)/i;
+const BLOCKED_CRAWLER =
+  /(bytespider|applebot-extended|exabot|mj12bot|dotbot|serpstatbot|ccbot|gptbot|claudebot|anthropic-ai|cohere-ai|amazonbot|omgilibot|diffbot|imagesiftbot)/i;
 
 export async function proxy(req: Request, event: NextFetchEvent) {
   const url = new URL(req.url);
@@ -17,7 +17,7 @@ export async function proxy(req: Request, event: NextFetchEvent) {
 
   if (
     pathname !== "/robots.txt" &&
-    NON_GOOGLE_INDEXING_CRAWLER.test(userAgent) &&
+    BLOCKED_CRAWLER.test(userAgent) &&
     !/google/i.test(userAgent)
   ) {
     return new Response("Forbidden", {

@@ -6,7 +6,7 @@ import {
     useCartStore,
 } from "@/lib/stores/costumer/cartStore";
 import Button from "@/components/ui/Button";
-import Badge from "@/components/ui/Badge";
+import { PromotionBadge } from "./PromotionBanner";
 import Tooltip from "@/components/ui/Tooltip";
 import HybridModal from "@/components/ui/HybridModal";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
@@ -708,13 +708,13 @@ export default function CartBar({
                 {promotionResult?.promotion && (
                     <div className="mb-2 flex flex-wrap gap-1.5 md:hidden" aria-live="polite">
                         {promotionResult.promotion.benefits.map((benefit, index) => (
-                            <Badge key={index} variant="success">
+                            <PromotionBadge key={index}>
                                 Promoção: {benefit.label}
-                            </Badge>
+                            </PromotionBadge>
                         ))}
                     </div>
                 )}
-                <div className="relative z-10 flex items-center justify-between w-full md:px-7 2xl:px-12">
+                <div className="relative z-10 flex items-center justify-between gap-3 w-full md:px-7 2xl:px-12">
                     <div className="flex flex-col text-left text-[12px] 2xl:text-lg text-[var(--im-menu-muted,#4b5563)]">
                         <span>
                             {isTableOrder
@@ -725,19 +725,19 @@ export default function CartBar({
                             {promotionResult?.promotion && (
                                 <span className="ml-2 hidden md:inline-flex items-center gap-1.5 whitespace-nowrap align-middle" aria-live="polite">
                                     {promotionResult.promotion.benefits.map((benefit, index) => (
-                                        <Badge key={index} variant="success">
+                                        <PromotionBadge key={index}>
                                             Promoção: {benefit.label}
-                                        </Badge>
+                                        </PromotionBadge>
                                     ))}
                                 </span>
                             )}
                         </span>
-                        <span>
-                            <span className={`${hasDiscount && "line-through text-[var(--im-menu-subtle,#9ca3af)] !text-sm 2xl:!text-base"} font-semibold text-[var(--im-menu-text,#000)] text-lg 2xl:text-xl leading-tight tracking-tighter`}>
-                                {formatPrice(displayTotalCents)}
-                            </span>
-                            {hasDiscount && <span className="ml-1 font-semibold text-[var(--im-menu-text,#000)] text-lg 2xl:text-xl leading-tight tracking-tighter">{formatPrice(finalTotalCents)}</span>}
-                            <span> / {itemCount} {itemCount === 1 ? "item" : "itens"}</span>
+                        <span className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                            <strong className="whitespace-nowrap text-lg leading-tight text-[var(--im-menu-text,#111827)] 2xl:text-xl">
+                                {formatPrice(hasDiscount ? finalTotalCents : displayTotalCents)}
+                            </strong>
+                            {hasDiscount && <del className="whitespace-nowrap">{formatPrice(displayTotalCents)}</del>}
+                            <span className="whitespace-nowrap">{itemCount} {itemCount === 1 ? "item" : "itens"}</span>
                         </span>
                     </div>
 
@@ -747,7 +747,7 @@ export default function CartBar({
                             onClick={handleClick}
                             loading={isContinueBlocked}
                             disabled={disabledContinue}
-                            className={`relative z-10 py-3 px-10 2xl:px-15 2xl:py-4 text-[13px] 2xl:text-lg tracking-wide font-normal ${disabledContinue ? "!bg-[var(--im-menu-raised,#d1d5db)] focus:ring-transparent" : ""}`}
+                            className={`relative z-10 !rounded-xl shrink-0 min-h-11 py-3 !px-4 sm:!px-10 2xl:!px-15 2xl:py-4 text-sm 2xl:text-lg !font-semibold ${disabledContinue ? "!bg-[var(--im-menu-raised,#d1d5db)] focus:ring-transparent" : ""}`}
                         >
                             {isTableOrder && step === "info"
                                 ? "Confirmar pedido"

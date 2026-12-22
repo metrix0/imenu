@@ -148,10 +148,10 @@ export function CrmList({ search = "", plan = "all", activity, title, range, sho
                 },
                 ...(showBlast ? [{
                     key: "blast", label: "Blast",
-                    header: showFeedback ? <BlastColumnHeader label="Blast" detail="WhatsApp de feedback previsto para 7 dias antes do fim do primeiro mês pago do Plus e de recuperação após o fim do período pago, quando a conta segue sem acesso." /> : undefined,
+                    header: showFeedback ? <BlastColumnHeader label="Blast" detail="WhatsApp de feedback previsto para 7 dias antes do fim do primeiro mês pago do Plus e de recuperação 3 dias após o vencimento, se a conta continuar sem acesso." /> : undefined,
                     render: (row: CrmRow) => showFeedback ? <BlastSummaryBadge complete={row.blast_status === "sent" && row.feedback_blast_status === "sent"} details={<>
                         <div>7d: {formatBlastDetail(row.feedback_blast_status, row.feedback_blast_at, row.feedback_blast_error, true)}</div>
-                        <div>Dia do churn: {formatBlastDetail(row.blast_status, row.blast_at, row.blast_error)}</div>
+                        <div>Recuperação: {formatBlastDetail(row.blast_status, row.blast_at, row.blast_error)}</div>
                     </>} /> : <BlastStatusBadge status={row.blast_status} timestamp={row.blast_at} error={row.blast_error} />,
                 }] : []),
                 { key: "open", label: "", render: r => <button type="button" title="Ver detalhes" aria-label={`Ver detalhes de ${r.name}`} onClick={e => { e.stopPropagation(); openProfile(r); }} className="cursor-pointer rounded-md panel-control-radius p-2 text-gray-500 panel-text-secondary transition-colors hover:bg-gray-100 hover:text-brand"><Eye size={16} aria-hidden="true" /></button> },

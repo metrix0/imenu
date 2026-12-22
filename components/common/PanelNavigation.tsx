@@ -533,10 +533,10 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     </span>
                                     <span>{item.label}</span>
                                     {item.notification && (
-                                        <Badge mode="pill" className="ml-auto" title={item.notificationTitle}>{item.notification}</Badge>
+                                        <Badge key={item.notification} mode="pill" className="ml-auto panel-nav-badge-enter" title={item.notificationTitle}>{item.notification}</Badge>
                                     )}
                                     {(item.isNew || item.pill) && (
-                                        <Badge mode="pill" className="ml-auto">{item.isNew ? "Novo" : item.pill}</Badge>
+                                        <Badge mode="pill" className="ml-auto panel-nav-badge-enter">{item.isNew ? "Novo" : item.pill}</Badge>
                                     )}
                                 </Link>
                                 {renderSections(item, true)}
@@ -658,7 +658,7 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                     title={!expanded ? (item.notification ? (item.notificationTitle || item.label) : item.label) : ""}
                                     aria-current={active ? "page" : undefined}
                                     style={{ outlineColor: "#d93d00" }}
-                                    className={`panel-nav-link group relative flex cursor-pointer items-center transition-colors duration-200 ${(item.isNew || item.pill) && expanded ? "!gap-1.5" : ""}`}
+                                    className="panel-nav-link group relative flex cursor-pointer items-center transition-colors duration-200"
                                 >
                                     <div className="relative flex h-6 w-6 shrink-0 items-center justify-center 2xl:h-10 2xl:w-12">
                                         <PanelIcon
@@ -672,11 +672,11 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                         {item.isNew && !expanded && (
                                             <span
                                                 aria-label="Novo"
-                                                className="absolute bottom-0 right-0 h-1.5 w-1.5 rounded-full bg-brand panel-primary-action"
+                                                className="absolute bottom-0 right-0 h-1.5 w-1.5 rounded-full bg-brand panel-primary-action panel-nav-badge-enter"
                                             />
                                         )}
                                         {item.notification && !expanded && (
-                                            <span role="img" aria-label={item.notificationTitle || item.notification} className="absolute bottom-0 right-0 h-1.5 w-1.5 rounded-full bg-brand panel-primary-action" />
+                                            <span key={item.notification} role="img" aria-label={item.notificationTitle || item.notification} className="absolute bottom-0 right-0 h-1.5 w-1.5 rounded-full bg-brand panel-primary-action panel-nav-badge-enter" />
                                         )}
                                     </div>
                                     <span
@@ -689,10 +689,10 @@ export default function PanelNavigation({ children, base, menuItems, onNavigate,
                                         {item.label}
                                     </span>
                                     {(item.isNew || item.pill) && expanded && (
-                                        <Badge mode="pill" className="ml-auto">{item.isNew ? "Novo" : item.pill}</Badge>
+                                        <Badge mode="pill" className="ml-auto panel-nav-badge-enter">{item.isNew ? "Novo" : item.pill}</Badge>
                                     )}
                                     {item.notification && expanded && (
-                                        <Badge mode="pill" className="ml-auto" title={item.notificationTitle}>{item.notification}</Badge>
+                                        <Badge key={item.notification} mode="pill" className="ml-auto panel-nav-badge-enter" title={item.notificationTitle}>{item.notification}</Badge>
                                     )}
                                 </Link>
                                 {renderSections(item, false)}

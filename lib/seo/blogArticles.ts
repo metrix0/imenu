@@ -17,6 +17,30 @@ export type BlogArticleDefinition = {
 
 export const BLOG_ARTICLES: BlogArticleDefinition[] = [
     {
+        slug: "monitor-de-cozinha-kds",
+        title: "Como usar o iMenu como monitor de cozinha (KDS)",
+        shortTitle: "Monitor de cozinha no iMenu",
+        metaTitle: "Monitor de Cozinha (KDS) Grátis para Restaurantes | iMenu",
+        metaDescription: "Veja como usar Pedidos Ativos no monitor da cozinha para acompanhar o preparo, conferir adicionais e organizar a saída dos pedidos no iMenu.",
+        excerpt: "Monte uma tela de pedidos na cozinha e combine com a equipe quem confere cada item e quem atualiza o status na hora da saída.",
+        category: "Gestão",
+        readingTime: "2 min de leitura",
+        publishedAt: "2026-12-22",
+        updatedAt: "2026-12-22",
+    },
+    {
+        slug: "pedidos-restaurantes-fim-de-semana-antes-natal-2026",
+        title: "O movimento aumentou no fim de semana antes do Natal de 2026?",
+        shortTitle: "Pedidos no fim de semana antes do Natal",
+        metaTitle: "Pedidos em restaurantes antes do Natal de 2026 | Pesquisa iMenu",
+        metaDescription: "Em 110 restaurantes, a sexta antes do Natal teve 12,8% mais pedidos, mas o sábado caiu 12,6%. Veja a comparação de três fins de semana de dezembro.",
+        excerpt: "A sexta-feira ganhou movimento e o sábado perdeu. Veja o que 7.227 pedidos em 110 restaurantes revelam sobre os três fins de semana antes do Natal.",
+        category: "Vendas",
+        readingTime: "3 min de leitura",
+        publishedAt: "2026-12-22",
+        updatedAt: "2026-12-22",
+    },
+    {
         slug: "centralizar-atendimento-whatsapp-restaurante",
         title: "Como centralizar o atendimento pelo WhatsApp do seu restaurante",
         shortTitle: "Centralizar atendimento pelo WhatsApp",

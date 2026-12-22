@@ -15,7 +15,7 @@ export function danfePdf(xml: string) {
     ]);
     const lines = [
         field(issuer, "xNome"), `CNPJ: ${field(issuer, "CNPJ")}  IE: ${field(issuer, "IE")}`,
-        `${field(issuer, "xLgr")}, ${field(issuer, "nro")}, ${field(issuer, "xBairro")}`, `${field(issuer, "xMun")}/SP`,
+        `${field(issuer, "xLgr")}, ${field(issuer, "nro")}, ${field(issuer, "xBairro")}`, `${field(issuer, "xMun")}/${field(issuer, "UF")}`,
         "", "DANFE NFC-e - Documento Auxiliar", "da Nota Fiscal de Consumidor Eletrônica",
         ...(field(elements(xml, "ide")[0], "tpAmb") === "2" ? ["HOMOLOGAÇÃO - SEM VALOR FISCAL"] : []),
         ...(protocol ? [] : ["EMITIDA EM CONTINGÊNCIA", "Pendente de autorização"]),
@@ -28,7 +28,7 @@ export function danfePdf(xml: string) {
         (key.match(/.{1,4}/g) ?? []).join(" "), "",
         ...(recipientCpf ? [`Consumidor CPF: ${recipientCpf}`, field(recipient, "xNome"),
             `${field(recipient, "xLgr")}, ${field(recipient, "nro")}, ${field(recipient, "xBairro")}`,
-            `${field(recipient, "xMun")}/SP ${field(recipient, "CEP")}`] : ["Consumidor não identificado"]),
+            `${field(recipient, "xMun")}/${field(recipient, "UF")} ${field(recipient, "CEP")}`] : ["Consumidor não identificado"]),
         `NFC-e ${field(elements(xml, "ide")[0], "nNF")} Série ${field(elements(xml, "ide")[0], "serie")}`,
         `Emissão: ${field(elements(xml, "ide")[0], "dhEmi")}`,
         ...(protocol ? [`Protocolo: ${field(protocol, "nProt")}`, field(protocol, "dhRecbto")] : []),

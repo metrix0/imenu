@@ -16,13 +16,12 @@ export default function ConversasPage() {
     if (!plus) return (
         <div className="h-full min-h-0 overflow-y-auto">
             <h1 className="sr-only">Conversas</h1>
-            <PlusFeaturePaywall feature="conversas" onUpgrade={() => setPlusOpen(true)}
-                secondaryAction={<WhatsAppPendingHandoffs key={restaurantId} restaurantId={restaurantId} />}
-                className="min-h-full" contentClassName="min-h-[650px]">
+            <WhatsAppPendingHandoffs key={restaurantId} restaurantId={restaurantId} />
+            <PlusFeaturePaywall feature="conversas" onUpgrade={() => setPlusOpen(true)} contentClassName="min-h-[650px]">
                 <WhatsAppInbox key="preview" restaurantId="" preview />
             </PlusFeaturePaywall>
             <IaPlusSalesModal open={plusOpen} onClose={() => setPlusOpen(false)} restaurantId={restaurantId}
-                contextFeature="conversas" contextMessage="Centralize o atendimento aos seus clientes pelo WhatsApp com o iMenu Plus."
+                contextFeature="conversas" contextMessage="Com o iMenu Plus, envie e receba mensagens do WhatsApp direto no painel."
                 onPaid={() => window.location.reload()} />
         </div>
     );

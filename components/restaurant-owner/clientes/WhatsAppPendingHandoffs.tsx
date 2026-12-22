@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import DataTable from "@/components/ui/DataTable";
-import Modal from "@/components/ui/Modal";
+import InitialsAvatar from "@/components/ui/InitialsAvatar";
 import Pagination from "@/components/ui/Pagination";
 import { WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
 import { formatPhone } from "@/components/restaurant-owner/WhatsAppConnectionPanel";
@@ -32,9 +32,9 @@ function getHandoffPhone(handoff: PendingHandoff): string {
 
 export default function WhatsAppPendingHandoffs({ restaurantId }: { restaurantId: string }) {
     const { revision, refresh } = useInboxRefresh(restaurantId);
+    const section = useRef<HTMLElement>(null);
     const [handoffs, setHandoffs] = useState<PendingHandoff[] | null>(null);
     const [error, setError] = useState(false);
-    const [open, setOpen] = useState(false);
     const [page, setPage] = useState(0);
 
     useEffect(() => {
@@ -52,61 +52,59 @@ export default function WhatsAppPendingHandoffs({ restaurantId }: { restaurantId
 
     const count = handoffs?.length;
     return (
-        <>
-            <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={() => {
-                setPage(0);
-                setOpen(true);
-                refresh();
-            }}>
-                Atendimentos pendentes{count !== undefined ? ` (${count})` : ""}
-            </Button>
-            <Modal open={open} onClose={() => setOpen(false)} height={640} className="!max-w-2xl" showCloseButton>
-                <div className="space-y-4 p-5 sm:p-6">
-                    <div className="pr-8">
-                        <h2 className="text-lg panel-type-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">Atendimentos pendentes</h2>
-                        <p className="mt-1 text-sm panel-type-sm text-gray-600 panel-text-secondary">Responda aos clientes que aguardam atendimento humano pelo WhatsApp.</p>
-                    </div>
-                    {error && <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p role="alert" className="text-sm text-red-700">Não foi possível atualizar os atendimentos.</p>
-                        <Button variant="secondary" onClick={refresh}>Tentar novamente</Button>
-                    </div>}
-                    {(!error || handoffs) && <DataTable
-                        rows={(handoffs ?? []).slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)}
-                        loading={!handoffs}
-                        emptyMessage="Nenhum cliente aguardando atendimento no momento."
-                        rowKey={handoff => handoff.chat_id}
-                        columns={[
-                            {
-                                key: "customer", label: "Cliente", render: handoff => {
-                                    const phone = getHandoffPhone(handoff);
-                                    return <div className="min-w-0">
-                                        <p className="break-words font-semibold panel-weight-medium text-gray-900 panel-text-primary">{handoff.customer_name || "Cliente"}</p>
-                                        <p className="mt-0.5 text-xs panel-type-xs text-gray-500 panel-text-secondary">{phone ? formatPhone(phone) : "Telefone indisponível"}</p>
-                                        <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary sm:hidden">{dateFormat.format(new Date(handoff.handoff_requested_at))}</p>
-                                    </div>;
-                                },
-                            },
-                            {
-                                key: "requested", label: "Encaminhado", className: "hidden whitespace-nowrap sm:table-cell",
-                                render: handoff => dateFormat.format(new Date(handoff.handoff_requested_at)),
-                            },
-                            {
-                                key: "action", label: "Ação", className: "w-20 whitespace-nowrap text-right sm:w-44",
-                                render: handoff => {
-                                    const phone = getHandoffPhone(handoff);
-                                    return <Button variant="secondary" disabled={!phone} aria-label="Abrir WhatsApp" title="Abrir WhatsApp"
-                                        onClick={() => { if (phone) window.open(`https://wa.me/${phone}`, "_blank", "noopener,noreferrer"); }}
-                                        leftIcon={<WhatsAppButtonIcon />}>
-                                        <span className="hidden sm:inline">Abrir WhatsApp</span>
-                                    </Button>;
-                                },
-                            },
-                        ]}
-                    />}
-                    {count !== undefined && count > PAGE_SIZE &&
-                        <Pagination page={page} pageCount={Math.ceil(count / PAGE_SIZE)} onChange={setPage} />}
-                </div>
-            </Modal>
-        </>
+        <section ref={section} aria-labelledby="pending-handoffs" className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+            <div>
+                <h2 id="pending-handoffs" className="text-lg panel-type-lg max-[360px]:!text-lg font-semibold panel-weight-medium text-gray-900 panel-text-primary">
+                    Atendimentos pendentes{count !== undefined ? ` (${count})` : ""}
+                </h2>
+                <p className="mt-1 text-sm panel-type-sm text-gray-600 panel-text-secondary">Responda aos clientes que aguardam atendimento humano pelo WhatsApp.</p>
+            </div>
+            {error && <div className="flex flex-wrap items-center justify-between gap-2">
+                <p role="alert" className="text-sm text-red-700">Não foi possível atualizar os atendimentos.</p>
+                <Button variant="secondary" onClick={refresh}>Tentar novamente</Button>
+            </div>}
+            {(!error || handoffs) && <DataTable
+                rows={(handoffs ?? []).slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)}
+                loading={!handoffs}
+                emptyMessage="Nenhum cliente aguardando atendimento no momento."
+                rowKey={handoff => handoff.chat_id}
+                columns={[
+                    {
+                        key: "customer", label: "Cliente", render: handoff => {
+                            const phone = getHandoffPhone(handoff);
+                            const name = handoff.customer_name || "Cliente";
+                            return <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                                <InitialsAvatar name={name} colorKey={phone || handoff.chat_id} />
+                                <div className="min-w-0 flex-1">
+                                    <p className="break-words font-medium text-gray-900 panel-text-primary">{name}</p>
+                                    <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary">{phone ? formatPhone(phone) : "Telefone indisponível"}</p>
+                                    <p className="mt-1 text-xs panel-type-xs text-gray-500 panel-text-secondary sm:hidden">{dateFormat.format(new Date(handoff.handoff_requested_at))}</p>
+                                </div>
+                            </div>;
+                        },
+                    },
+                    {
+                        key: "requested", label: "Encaminhado", className: "hidden whitespace-nowrap sm:table-cell",
+                        render: handoff => dateFormat.format(new Date(handoff.handoff_requested_at)),
+                    },
+                    {
+                        key: "action", label: "Ação", className: "w-20 whitespace-nowrap text-right sm:w-44",
+                        render: handoff => {
+                            const phone = getHandoffPhone(handoff);
+                            return <Button variant="secondary" disabled={!phone} aria-label="Abrir WhatsApp" title="Abrir WhatsApp"
+                                onClick={() => { if (phone) window.open(`https://wa.me/${phone}`, "_blank", "noopener,noreferrer"); }}
+                                leftIcon={<WhatsAppButtonIcon />}>
+                                <span className="hidden sm:inline">Abrir WhatsApp</span>
+                            </Button>;
+                        },
+                    },
+                ]}
+            />}
+            {count !== undefined && count > PAGE_SIZE &&
+                <Pagination page={page} pageCount={Math.ceil(count / PAGE_SIZE)} onChange={next => {
+                    setPage(next);
+                    section.current?.scrollIntoView({ block: "start" });
+                }} />}
+        </section>
     );
 }

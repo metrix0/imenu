@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { SeoPage } from "@/components/common/SeoPage";
-import Button from "@/components/ui/Button";
+import { ExternalLink } from "lucide-react";
+import FreeMenuHero, { FreeMenuSignupLink } from "@/components/landing/FreeMenuHero";
+import RestaurantToolsCta from "@/components/common/restaurant-tools/RestaurantToolsCta";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faChartSimple,
@@ -12,9 +13,9 @@ import {
 
 const faq = [
     {
-        question: "Qual é o melhor cardápio digital grátis para restaurante?",
+        question: "Como funciona o cardápio digital grátis para WhatsApp?",
         answer:
-            "Para quem quer começar sem mensalidade, o iMenu oferece cardápio digital gratuito, pedidos ilimitados e criação rápida. A melhor opção depende do nível de gestão, PDV e integrações que o restaurante precisa.",
+            "Você pode enviar o link do cardápio na conversa ou configurar o robô do iMenu para enviá-lo. O cliente abre o link, escolhe os produtos e finaliza o pedido no cardápio. A equipe recebe os itens e os adicionais no painel do restaurante.",
     },
     {
         question: "Como criar um cardápio digital grátis?",
@@ -22,9 +23,9 @@ const faq = [
             "Você pode criar uma conta no iMenu, cadastrar os produtos ou importar seu cardápio com IA e publicar um link para compartilhar com os clientes. Também há uma ferramenta gratuita para montar um rascunho de cardápio digital.",
     },
     {
-        question: "Cardápio digital funciona por QR Code e WhatsApp?",
+        question: "Preciso gerar outro QR Code quando mudar os preços?",
         answer:
-            "Sim. O mesmo cardápio pode ser compartilhado por link no WhatsApp, Instagram e Google ou aberto por um QR Code impresso no restaurante.",
+            "Não. No iMenu, você pode alterar preços, fotos e produtos sem mudar o link do cardápio. Quem abrir o QR Code da mesa ou o link do WhatsApp verá o cardápio atualizado.",
     },
     {
         question: "Cardápio digital e cardápio online são a mesma coisa?",
@@ -32,54 +33,63 @@ const faq = [
             "Na prática, os termos costumam ser usados como sinônimos. Ambos descrevem um menu acessado pela internet, normalmente por link ou QR Code, com produtos, preços e informações atualizadas.",
     },
     {
-        question: "Preciso pagar mensalidade para ter um cardápio digital?",
+        question: "O cardápio digital do iMenu tem limite de pedidos?",
         answer:
-            "Não necessariamente. Existem opções gratuitas, como o iMenu, e plataformas pagas que incluem módulos adicionais de PDV, estoque, financeiro, autoatendimento e gestão.",
+            "Não. O iMenu permite receber pedidos de delivery, retirada e consumo no salão sem limite mensal. O restaurante não paga mensalidade pelo cardápio nem comissão ao iMenu por pedido.",
     },
 ];
 
 const comparisonRows = [
     {
         name: "iMenu",
-        href: "/",
+        href: "/cardapio-digital-gratuito",
         logo: "/logos/LogoMark_Brand.png",
-        includes: "Cardápio digital + pedidos + automação",
-        price: "Grátis sem limites (sem taxas nem mensalidade)",
-    },
-    {
-        name: "Anota Ai",
-        href: "/anota-ai",
-        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://anota.ai",
-        includes: "Cardápio + pedidos + automação",
-        price: "Mensalidade",
+        features: "Robô de WhatsApp, delivery, retirada e pedidos por QR Code na mesa.",
+        offer: "Grátis com pedidos ilimitados",
+        price: "Sem mensalidade nem comissão por pedido.",
     },
     {
         name: "Goomer",
         href: "/goomer",
         logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://goomer.com.br",
-        includes: "Cardápio + pedidos",
-        price: "Grátis limitado + planos pagos",
-    },
-    {
-        name: "Saipos",
-        href: "/saipos",
-        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://saipos.com",
-        includes: "Cardápio + PDV + gestão",
-        price: "Mensalidade",
+        offer: "30 pedidos grátis por mês",
+        price: "R$ 1,39 por pedido extra no delivery.",
+        features: "Pedidos pelo WhatsApp. QR Code para o salão à parte nos planos pagos de delivery.",
+        source: "https://goomer.com.br/planos",
     },
     {
         name: "Consumer",
         href: "/consumer",
         logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://consumer.com.br",
-        includes: "Cardápio + PDV + gestão",
-        price: "Grátis limitado + planos pagos",
+        offer: "30 pedidos grátis por mês",
+        price: "Planos do MenuDino a partir de R$ 59,90/mês.",
+        features: "Cardápio MenuDino com link para WhatsApp e QR Code para consulta.",
+        source: "https://consumer.com.br/criar-cardapio-online-gratis",
+    },
+    {
+        name: "Anota Ai",
+        href: "/anota-ai",
+        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://anota.ai",
+        offer: "Teste grátis por 7 dias",
+        price: "R$ 99,99/mês para até 150 pedidos.",
+        features: "Robô para receber pedidos no WhatsApp e painel de vendas.",
+        source: "https://anota.ai/home/funcionalidade/cardapio-digital-online/",
+    },
+    {
+        name: "Saipos",
+        href: "/saipos",
+        logo: "https://www.google.com/s2/favicons?sz=64&domain_url=https://saipos.com",
+        offer: "A partir de R$ 240,79/mês",
+        price: "Valor do módulo de QR Code sob consulta.",
+        features: "QR Code para consultar o cardápio (Standard) ou pedir na mesa (Premium).",
+        source: "https://saipos.com/planos-e-precos",
     },
 ];
 
 export const metadata = {
     title: "Top 5 Cardápios Digitais Gratuitos no Brasil | iMenu",
     description:
-        "Compare 5 opções de cardápio digital para restaurantes em 2026, incluindo alternativas grátis e pagas. Veja recursos, custos e qual faz mais sentido para sua operação.",
+        "Compare 5 cardápios digitais para restaurantes. Veja quais são grátis, quantos pedidos incluem e como montar um cardápio online para WhatsApp e QR Code.",
     alternates: {
         canonical: "https://www.imenuapp.com.br/cardapio-digital",
     },
@@ -108,19 +118,69 @@ export default function Page() {
                 }}
             />
 
-            <SeoPage
-                h1="Top 5 Cardápios Digitais Gratuitos no Brasil"
-                description={
-                    <>
-                        Compare opções de <strong>cardápio digital</strong> grátis e pagas,
-                        entenda as diferenças e escolha a melhor para o seu restaurante.
-                    </>
-                }
-                imageSrc="/images/Top-5-Cardapios-Digitais.png"
-                imageAlt="Comparação dos melhores cardápios digitais para restaurantes"
-                ctaLabel="Criar meu cardápio grátis"
-                ctaHref="/cardapio-digital-gratuito"
-            >
+            <FreeMenuHero
+                heading={<>Top 5 Cardápios Digitais <span className="text-[#c43700]">Gratuitos</span> no Brasil</>}
+                description="Compare cinco opções para delivery e salão. Veja quais são grátis e teste como seu cliente escolhe os produtos e monta um pedido pelo celular."
+                signupLabel="Criar meu cardápio grátis"
+                comparisonHref="#comparacao"
+            />
+            <div className="mx-auto w-full max-w-6xl space-y-14 px-5 py-12 sm:px-8 md:space-y-20 md:py-16">
+                <section id="comparacao" aria-labelledby="titulo-comparacao" className="scroll-mt-6">
+                    <h2 id="titulo-comparacao" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                        Qual cardápio digital oferece pedidos grátis?
+                    </h2>
+                    <p className="mt-3 mb-6 text-gray-600">
+                        O <strong className="text-gray-900">iMenu oferece pedidos ilimitados</strong> sem mensalidade.
+                        Goomer e Consumer (MenuDino) incluem 30 pedidos online grátis por mês.
+                        A Anota Ai oferece sete dias de teste e a Saipos cobra mensalidade.
+                    </p>
+                    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+                        <table aria-labelledby="titulo-comparacao" className="block w-full text-left text-sm leading-5 md:table">
+                            <thead className="sr-only bg-gray-50 text-gray-900 md:not-sr-only">
+                                <tr>
+                                    <th scope="col" className="px-5 py-4 font-semibold">Plataforma</th>
+                                    <th scope="col" className="px-5 py-4 font-semibold">O que inclui</th>
+                                    <th scope="col" className="px-5 py-4 font-semibold">Preço e limite de pedidos</th>
+                                </tr>
+                            </thead>
+                            <tbody className="block divide-y divide-gray-200 md:table-row-group">
+                                {comparisonRows.map(item => (
+                                    <tr key={item.name} className="block p-5 align-middle first:bg-orange-50/70 first:[&_strong]:text-[#b63500] md:table-row md:p-0">
+                                        <th scope="row" className="block pb-2 md:table-cell md:px-5 md:py-4">
+                                            <Link href={item.href} className="inline-flex items-center gap-3 align-middle font-semibold text-gray-900 hover:text-brand">
+                                                <img src={item.logo} alt="" width={32} height={32} loading="lazy" className="size-8 rounded-lg object-contain" />
+                                                {item.name}
+                                            </Link>
+                                        </th>
+                                        <td className="block text-gray-700 md:table-cell md:w-[40%] md:px-5 md:py-4">{item.features}</td>
+                                        <td className="block pt-2 text-gray-600 md:table-cell md:w-[39%] md:px-5 md:py-4">
+                                            <strong className="block text-gray-900">{item.offer}</strong>
+                                            {item.price}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
+                        <span>Preços consultados em <time dateTime="2026-12-22">22/12/2026</time></span>
+                        {comparisonRows.map(item => item.source && (
+                            <a key={item.name} href={item.source} target="_blank" rel="noopener"
+                                aria-label={`Consultar preços de ${item.name} em outra aba`}
+                                className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:text-[#b63500]">
+                                {item.name} <ExternalLink size={13} aria-hidden="true" />
+                            </a>
+                        ))}
+                    </p>
+                    <h3 className="mt-8 text-xl font-bold">Quanto custam 100 pedidos de delivery por mês?</h3>
+                    <p className="mt-2 text-gray-600">
+                        No iMenu, o custo do cardápio para 100 pedidos é <strong className="text-gray-900">R$ 0</strong>.
+                        Na opção gratuita da Goomer, os primeiros 30 pedidos são grátis e os outros 70 custam
+                        R$ 1,39 cada, um total de <strong className="text-gray-900">R$ 97,30</strong>.
+                        No MenuDino, esse volume exige um plano pago.
+                    </p>
+                </section>
+
                 <section>
                     <h2 className="mb-4 text-2xl font-bold">
                         O que é um cardápio digital?
@@ -135,111 +195,37 @@ export default function Page() {
 
                 <section>
                     <h2 className="mb-4 text-2xl font-bold">
-                        Comparação rápida das plataformas
+                        Como montar um cardápio online grátis para WhatsApp
                     </h2>
-
-                    <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
-                        <table className="w-full min-w-[620px] text-left text-sm">
-                            <thead className="bg-gray-50 text-gray-900">
-                                <tr>
-                                    <th className="px-5 py-4 font-semibold">Plataforma</th>
-                                    <th className="px-5 py-4 font-semibold">Inclui</th>
-                                    <th className="px-5 py-4 font-semibold">Preço</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-200">
-                                {comparisonRows.map((item) => (
-                                    <tr key={item.name}>
-                                        <td className="px-5 py-4">
-                                            <Link
-                                                href={item.href}
-                                                className="inline-flex items-center gap-3 font-semibold text-gray-900 hover:text-brand"
-                                            >
-                                                <img
-                                                    src={item.logo}
-                                                    alt=""
-                                                    className="h-8 w-8 rounded-lg object-contain"
-                                                    loading="lazy"
-                                                />
-                                                {item.name}
-                                            </Link>
-                                        </td>
-                                        <td className="px-5 py-4 text-gray-600">{item.includes}</td>
-                                        <td className="px-5 py-4 font-medium text-gray-700">{item.price}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <p className="mt-4 text-sm text-gray-500">
-                        Planos e condições de plataformas de terceiros podem mudar. Confirme
-                        sempre os valores e recursos atuais antes de contratar.
-                    </p>
-                </section>
-
-                <section>
-                    <h2 className="mb-4 text-2xl font-bold">
-                        Comparando os melhores cardápios digitais
-                    </h2>
-                    <p className="mb-6 text-gray-600">
-                        Ao comparar plataformas de cardápio digital, vale olhar principalmente
-                        para custo, facilidade de uso e quanto de gestão extra sua operação
-                        realmente precisa.
-                    </p>
-
-                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                        <div className="rounded-xl bg-gray-50 p-5">
-                            <h3 className="mb-2 text-lg font-semibold">
-                                Plataformas mais completas
-                            </h3>
-                            <ul className="space-y-2 text-gray-600 list-disc list-inside">
-                                <li>Planos gratuitos costumam ter limites</li>
-                                <li>Recursos avançados geralmente ficam nos planos pagos</li>
-                                <li>Mais módulos de PDV, gestão e autoatendimento</li>
-                                <li>Mais configuração para começar</li>
-                            </ul>
-                        </div>
-
-                        <div className="rounded-xl border border-green-200 bg-green-50 p-5">
-                            <h3 className="mb-2 text-lg font-semibold text-green-700">
-                                iMenu
-                            </h3>
-                            <ul className="space-y-2 text-gray-700 list-disc list-inside">
-                                <li>Grátis, sem mensalidade nem taxa</li>
-                                <li>Pedidos e acessos ilimitados</li>
-                                <li>Configuração em minutos</li>
-                                <li>Foco em cardápio, pedidos e simplicidade</li>
-                            </ul>
-                        </div>
-                    </div>
-                </section>
-
-                <section>
-                    <h2 className="mb-4 text-2xl font-bold">
-                        Como escolher um cardápio digital para restaurante
-                    </h2>
-                    <ul className="space-y-3 text-gray-600 list-disc list-inside">
-                        <li>Teste o pedido completo no celular do cliente.</li>
-                        <li>Compare mensalidade, taxas e custos de implantação.</li>
-                        <li>Veja se você realmente precisa de PDV, estoque e financeiro no mesmo sistema.</li>
-                        <li>Confira se o cardápio funciona bem por link, WhatsApp e QR Code.</li>
-                        <li>Priorize uma solução que sua equipe consiga atualizar sem depender de suporte.</li>
-                    </ul>
+                    <ol className="list-decimal space-y-3 pl-5 text-gray-600 marker:font-semibold">
+                        <li>
+                            <strong className="text-gray-900">Cadastre os produtos.</strong> Crie sua conta no iMenu e
+                            importe uma foto ou um PDF do cardápio. Se preferir, digite os itens e preços.
+                        </li>
+                        <li>
+                            <strong className="text-gray-900">Publique e teste no celular.</strong> Abra o link do cardápio
+                            e confira se o cliente consegue escolher o tamanho, incluir adicionais e ver o total com a taxa de entrega.
+                        </li>
+                        <li>
+                            <strong className="text-gray-900">Compartilhe o link pelo WhatsApp.</strong> Inclua o link
+                            na mensagem de boas-vindas. Quando você atualizar os preços, seus clientes verão os novos
+                            valores sem precisar pedir outro cardápio.
+                        </li>
+                    </ol>
                     <p className="mt-5 text-gray-600">
-                        Para montar o conteúdo do menu antes de publicar, use nosso{" "}
+                        Para organizar os itens antes de publicar, use o{" "}
                         <Link
                             href="/ferramentas/gerador-cardapio-digital"
                             className="text-brand underline"
                         >
                             gerador gratuito de cardápio digital
                         </Link>
-                        . Para o salão, você também pode criar um código na{" "}
+                        . Para imprimir um código que abre o mesmo link, use o{" "}
                         <Link
                             href="/ferramentas/gerador-qr-code-cardapio"
                             className="text-brand underline"
                         >
-                            ferramenta gratuita de QR Code
+                            gerador de QR Code
                         </Link>
                         .
                     </p>
@@ -261,9 +247,9 @@ export default function Page() {
                                     Leitura automática de cardápio com IA
                                 </h3>
                                 <p className="leading-relaxed text-gray-600">
-                                    Envie fotos, imagens ou PDFs, ou cole o link de um cardápio
-                                    público compatível. A IA identifica produtos, categorias e
-                                    preços para você revisar antes de salvar.
+                                    Para <Link href="/blog/criar-cardapio-com-ia" className="text-brand underline">criar seu cardápio com IA</Link>,
+                                    envie uma foto, um PDF ou um link público compatível. Revise os produtos,
+                                    as categorias e os preços antes de salvar.
                                 </p>
                             </div>
                         </div>
@@ -275,12 +261,11 @@ export default function Page() {
                             />
                             <div>
                                 <h3 className="mb-2 text-lg font-semibold">
-                                    Gratuito para começar
+                                    Pedidos ilimitados
                                 </h3>
                                 <p className="leading-relaxed text-gray-600">
-                                    Sem mensalidade para o cardápio digital e com pedidos
-                                    ilimitados, o restaurante pode começar sem adicionar um
-                                    novo custo fixo à operação.
+                                    Receba pedidos de delivery, retirada e salão sem mensalidade
+                                    ou comissão por pedido, mesmo nos meses de maior movimento.
                                 </p>
                             </div>
                         </div>
@@ -295,8 +280,8 @@ export default function Page() {
                                     Um link para todos os canais
                                 </h3>
                                 <p className="leading-relaxed text-gray-600">
-                                    Compartilhe o cardápio no WhatsApp, Instagram, Google ou
-                                    QR Code sem criar versões diferentes para cada canal.
+                                    Compartilhe o mesmo link no WhatsApp, no Instagram e no Google.
+                                    No salão, use o <Link href="/blog/cardapio-digital-qr-code-restaurante" className="text-brand underline">QR Code nas mesas</Link> para receber pedidos.
                                 </p>
                             </div>
                         </div>
@@ -308,11 +293,11 @@ export default function Page() {
                             />
                             <div>
                                 <h3 className="mb-2 text-lg font-semibold">
-                                    Experiência focada em pedidos
+                                    Pedidos no painel do restaurante
                                 </h3>
                                 <p className="leading-relaxed text-gray-600">
-                                    O fluxo é pensado para facilitar a escolha do cliente e
-                                    reduzir etapas desnecessárias até a conclusão do pedido.
+                                    Veja os produtos, as quantidades e os adicionais de cada
+                                    pedido no painel, sem precisar copiar os itens da conversa do WhatsApp.
                                 </p>
                             </div>
                         </div>
@@ -324,11 +309,10 @@ export default function Page() {
                         Qual é o melhor cardápio digital gratuito?
                     </h2>
                     <p className="text-gray-600">
-                        Para restaurantes que querem publicar um cardápio online e receber
-                        pedidos sem assumir uma mensalidade, o iMenu é uma opção direta:
-                        cardápio digital gratuito, pedidos ilimitados e configuração rápida.
-                        Quem precisa de uma suíte completa de PDV, estoque, financeiro ou
-                        autoatendimento pode preferir uma plataforma mais ampla.
+                        A escolha depende de como seu restaurante recebe pedidos. Para delivery, compare
+                        o limite mensal com o volume do seu mês mais movimentado. No salão, confira se
+                        o QR Code permite pedir da mesa ou apenas consultar os pratos. O iMenu permite
+                        fazer pedidos nos dois canais gratuitamente, sem limite mensal.
                     </p>
                     <p className="mt-4 text-gray-600">
                         Se ainda está estruturando seu menu, veja também{" "}
@@ -341,23 +325,7 @@ export default function Page() {
                         .
                     </p>
 
-                    <Link href="/restaurante/registrar">
-                        <Button className="mt-6 px-8 py-3">
-                            Criar meu cardápio grátis
-                        </Button>
-                    </Link>
-                </section>
-
-                <section className="border-l-4 border-brand pl-5">
-                    <p className="text-sm font-semibold text-gray-600">
-                        100% grátis
-                    </p>
-                    <p className="mt-2 text-2xl font-bold text-gray-900">
-                        Sim, o iMenu é o primeiro cardápio totalmente grátis do Brasil!
-                    </p>
-                    <p className="mt-2 text-gray-600">
-                        Sem limites. Sem taxas. Sem mensalidade.
-                    </p>
+                    <FreeMenuSignupLink className="mt-6">Criar meu cardápio grátis</FreeMenuSignupLink>
                 </section>
 
                 <section>
@@ -382,7 +350,8 @@ export default function Page() {
                         ))}
                     </div>
                 </section>
-            </SeoPage>
+                <RestaurantToolsCta title="Leve essas ideias para a operação" />
+            </div>
         </>
     );
 }

@@ -138,6 +138,68 @@ const add = {
     line_id: null, item_ids: [productId], quantity: 2, options: [{ id: optionId, quantity: 1 }], observation: "Sem cebola",
 };
 
+async function prepareOffer(automatic = false) {
+    const original = (query as jest.Mock).getMockImplementation()!;
+    (query as jest.Mock).mockImplementation(async (sql: string, args: unknown[]) => {
+        if (!sql.includes("FROM automatic_upsell")) return original(sql, args);
+        expect(sql).toContain("enabled AND public.automatic_upsell_has_plus(restaurant_id)");
+        expect(args[0]).toBe(context.restaurantId);
+        return { rows: [{
+            automatic: automatic ? { items: [{ source: productId, target: giftId, orders: 6 }] } : null,
+            manual: automatic ? [] : [productId, giftId], categories: [],
+        }] };
+    });
+    const checkout = await loadWhatsAppOrderTools(context);
+    await checkout.execute("order_set_item", add);
+    await checkout.execute("order_set_details", { name: "Cliente", payment: "pix", schedule: "agora", destination: "retirada" });
+    return checkout;
+}
+
+it.each([true, false])("offers once and recalculates only after acceptance (automatic %s)", async automatic => {
+    const checkout = await prepareOffer(automatic);
+    const offer = await checkout.execute("order_review", {});
+    if (!offer || !("reply" in offer)) throw new Error("Expected an offer");
+    expect(offer.reply).toMatch(/Suco por R\$\s*6,50/);
+    expect(draft?.items).toHaveLength(1);
+    expect(draft?.quote).toBeUndefined();
+    const next = await loadWhatsAppOrderTools(context);
+    expect(await next.answerUpsell("sim", "Outra pergunta?")).toBeNull();
+    expect(await next.answerUpsell("Quanto custa?", offer.reply)).toBeNull();
+    expect(await next.answerUpsell("Sim!", offer.reply)).toMatch(/Total: R\$\s*40,50/);
+    expect(draft?.items).toHaveLength(2);
+    expect(await next.answerUpsell("Sim!", offer.reply)).toBeNull();
+    expect(await next.execute("order_review", {})).toMatchObject({ reply: expect.stringContaining("CONFIRMAR") });
+    expect(orderInsert).toBeNull();
+    expect(createMercadoPagoPixCharge).not.toHaveBeenCalled();
+});
+
+it("keeps the original cart after a refusal and never offers twice", async () => {
+    const checkout = await prepareOffer();
+    const offer = await checkout.execute("order_review", {});
+    if (!offer || !("reply" in offer)) throw new Error("Expected an offer");
+    expect(await checkout.answerUpsell("Não, obrigado!", offer.reply)).toMatch(/Total: R\$\s*34,00/);
+    expect(draft?.items).toHaveLength(1);
+    await checkout.execute("order_set_details", { name: "Maria" });
+    expect(await checkout.execute("order_review", {})).toMatchObject({ reply: expect.stringContaining("CONFIRMAR") });
+});
+
+it.each(["skip", "stock", "duplicate"])("skips ineligible offers: %s", async reason => {
+    const checkout = await prepareOffer();
+    if (reason === "stock") {
+        const original = (query as jest.Mock).getMockImplementation()!;
+        (query as jest.Mock).mockImplementation(async (sql: string, args: unknown[]) => {
+            const result = await original(sql, args);
+            if (sql.includes("FROM items i JOIN categories")) {
+                for (const row of result.rows) if (row.id === giftId) row.stock_quantity = 0;
+            }
+            return result;
+        });
+    }
+    if (reason === "duplicate") await checkout.execute("order_set_item", { ...add, item_ids: [giftId], options: [] });
+    expect(await checkout.execute("order_review", { skip_upsell: reason === "skip" }))
+        .toMatchObject({ reply: expect.stringContaining("CONFIRMAR") });
+});
+
 test("recovers a committed cart update whose database response was lost without adding it twice", async () => {
     const checkout = await loadWhatsAppOrderTools(context);
     const original = (query as jest.Mock).getMockImplementation()!;
@@ -169,6 +231,102 @@ async function prepare(payment = "pix", destination = "retirada") {
     if (!code) throw new Error("Resumo sem código");
     return { checkout, code, summary: result.reply };
 }
+
+it("keeps Broto and Grande distinct even when options reorder, and persists only catalog IDs", async () => {
+    const broto = { id: "562aeb67-4a5e-4353-afe4-35f62cb0ef35", name: "Broto", price_cents: 0, is_available: true };
+    const grande = { ...broto, id: "9c6f96b6-3165-4400-a0dd-25ab8ba9c6e4", name: "Grande", price_cents: 1990 };
+    item = { ...product, subcategories: [{ ...product.subcategories[0], subitems: [broto, grande] }] };
+    const checkout = await loadWhatsAppOrderTools(context);
+    const result = await checkout.execute("order_options", { item_id: productId });
+    if (!result || !("output" in result)) throw new Error("Expected size choices");
+    const [small, large] = (result.output as { groups: { options: { id: string }[] }[] }).groups[0].options;
+    expect(small.id).not.toBe(large.id);
+    expect(small.id.length).toBeLessThan(12);
+    expect(await checkout.execute("order_set_item", { ...add, item_ids: [giftId], options: [{ id: small.id, quantity: 1 }] }))
+        .toMatchObject({ output: { error: expect.stringContaining("order_options") } });
+    const choose = (id: string) => checkout.execute("order_set_item", { ...add, quantity: 1, options: [{ id, quantity: 1 }] });
+    // A model combined the start of Broto's ID with the end of Grande's ID.
+    expect(await choose("562aeb67-4a5e-4353-afe4-35ab8ba9c6e4")).toMatchObject({
+        output: { error: expect.stringContaining("order_options") },
+    });
+    expect(draft).toBeNull();
+    item.subcategories[0].subitems.reverse();
+    expect(await choose(small.id)).toMatchObject({ output: { line: { unit_price_cents: 1500 } } });
+    expect(await choose(large.id)).toMatchObject({ output: { line: { unit_price_cents: 3490 } } });
+    expect(draft?.items.map(line => line.options[0].id)).toEqual([broto.id, grande.id]);
+    const next = await loadWhatsAppOrderTools(context);
+    expect(await next.execute("order_set_item", { ...add, options: [{ id: small.id, quantity: 1 }] }))
+        .toMatchObject({ output: { error: expect.stringContaining("order_options") } });
+    item.subcategories[0].subitems = [grande];
+    expect(await choose(small.id)).toMatchObject({ output: { error: expect.stringContaining("não está mais disponível") } });
+    expect(draft?.items).toHaveLength(2);
+});
+
+it("provides the restaurant's category restriction when checking pizza choices", async () => {
+    Object.assign(restaurant, { pizza_settings: { enabled: true, category_ids: ["pizzas"], same_category_only: true } });
+    Object.assign(item, { category_id: "pizzas" });
+    const checkout = await loadWhatsAppOrderTools(context);
+    expect(await checkout.execute("order_options", { item_id: productId })).toMatchObject({
+        output: { max_flavors: 2, category_id: "pizzas", same_category_only: true },
+    });
+});
+
+it("applies a payment correction during review and retires the cash code", async () => {
+    const { checkout, code } = await prepare("dinheiro");
+    expect(await checkout.execute("order_review", { payment: "debito-entrega", skip_upsell: true }))
+        .toMatchObject({ reply: expect.stringContaining("Pagamento: Débito (Na retirada)") });
+    expect(draft?.payment).toBe("debito-entrega");
+    expect(await checkout.confirm(code)).toContain("não corresponde");
+    expect(orderInsert).toBeNull();
+});
+
+it("keeps valid details but blocks review and confirmation after an unavailable payment change", async () => {
+    const { checkout, code } = await prepare("dinheiro");
+    expect(await checkout.execute("order_set_details", { name: "Rita", payment: "credito-entrega" }))
+        .toMatchObject({ output: { error: expect.stringContaining("formas de pagamento") } });
+    expect(draft?.name).toBe("Rita");
+    expect(draft?.payment).toBeUndefined();
+    expect(await checkout.execute("order_review", { payment: null })).toMatchObject({ output: { error: expect.any(String) } });
+    expect(await checkout.confirm(code)).toContain("não corresponde");
+    expect(orderInsert).toBeNull();
+});
+
+it("answers a cart contents question without tracking an order or replacing its confirmation code", async () => {
+    jest.replaceProperty(process, "env", { ...process.env, OPENAI_API_KEY: "test-key" });
+    const { summary } = await prepare("dinheiro");
+    const order = { draft };
+    const reply = await getWhatsAppAiReply({
+        ...context, sessionName: "fixture", messageId: "fixture", body: "Já coloquei hambúrguer?",
+        variables: { LINK_DO_CARDAPIO: context.menuLink },
+        restaurantHours: { availability_json: store.availability_json, is_closed: null, manual_open_until: null, preorder_only: false },
+        demo: { order, history: [{ id: "summary", body: summary, fromMe: true, timestamp: Date.now() / 1000 }] },
+    });
+    expect(reply).toEqual({ text: expect.stringContaining("2× Hambúrguer · Grande") });
+    expect(order.draft).toBe(draft);
+    expect(OpenAI).not.toHaveBeenCalled();
+});
+
+it("allows the official review on the last checkout round without another model call", async () => {
+    await prepareOffer();
+    jest.replaceProperty(process, "env", { ...process.env, OPENAI_API_KEY: "test-key" });
+    const create = jest.fn();
+    (OpenAI as unknown as jest.Mock).mockImplementation(() => ({ responses: { create } }));
+    const call = (name: string, args = {}) => create.mockResolvedValueOnce({
+        output: [{ type: "function_call", name, arguments: JSON.stringify(args), call_id: "call" }],
+    });
+    for (let i = 0; i < 8; i++) call("order_options", { item_id: productId });
+    call("order_set_details", { name: "Rita", payment: "dinheiro", schedule: "agora", destination: "retirada" });
+    call("order_review", { payment: null, skip_upsell: false });
+    const reply = await getWhatsAppAiReply({
+        ...context, sessionName: "fixture", messageId: "fixture", body: "Pode mandar o resumo?",
+        variables: { LINK_DO_CARDAPIO: context.menuLink },
+        restaurantHours: { availability_json: store.availability_json, is_closed: null, manual_open_until: null, preorder_only: false },
+    });
+    expect(reply).toEqual({ text: expect.stringMatching(/Nome: Rita[\s\S]+CONFIRMAR \d{6}/) });
+    expect(create).toHaveBeenCalledTimes(10);
+    expect(create.mock.calls[9][0]).toMatchObject({ tool_choice: "auto", tools: [{ name: "order_review" }] });
+    expect(orderInsert).toBeNull();
+});
 
 it("monta pedido, calcula taxa pelo endereço e gera o Pix oficial somente após confirmação", async () => {
     const { checkout, code, summary } = await prepare("pix", "entrega");

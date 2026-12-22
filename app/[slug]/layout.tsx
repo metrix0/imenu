@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "@fortawesome/fontawesome-svg-core/styles.css";
 import { cache, Suspense } from "react";
 import { notFound } from "next/navigation";
 import MenuSkeleton from "./MenuSkeleton";

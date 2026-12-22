@@ -225,6 +225,13 @@
 .panel-essencial .panel-nav-link:hover { background: var(--panel-background); color: var(--panel-text); }
 .panel-essencial .panel-nav-link[aria-current="page"] { background: var(--panel-tint); color: var(--panel-accent-text); }
 .panel-essencial .panel-sidebar .panel-nav-link { justify-content: flex-start; overflow: hidden; }
+@keyframes panel-nav-badge-enter {
+    from { opacity: 0; transform: scale(.75); }
+    to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .panel-essencial .panel-nav-badge-enter { animation: panel-nav-badge-enter 200ms ease-out both; }
+}
 .panel-essencial .panel-mobile-header { border-color: var(--panel-border); background: var(--panel-surface); }
 .panel-essencial .panel-store-status { border-radius: 9999px; font-size: 12px; padding: 3px 12px; }
 

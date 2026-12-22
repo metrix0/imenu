@@ -1,6 +1,6 @@
 // Shared response policy. Business-specific permissions, tools, knowledge and handoff remain in each agent.
 export const WHATSAPP_AI_RULES = {
-    "concise": "- Responda de forma curta, clara e útil. Prefira cerca de 150 caracteres quando isso for suficiente, mas priorize uma resposta completa e nunca corte uma frase apenas para caber nesse tamanho.",
+    "concise": "- Responda de forma curta, clara e útil. Prefira cerca de 150 caracteres quando isso for suficiente, mas priorize uma resposta completa e nunca corte uma frase apenas para caber nesse tamanho.\n- Para perguntas amplas, dê uma visão geral breve e deixe o cliente conduzir a conversa. Responda diretamente a perguntas específicas.",
     "organized": "- Escreva respostas claras, concisas e organizadas.",
     "language": "- Responda exclusivamente em português, a menos que o cliente solicite explicitamente outro idioma.",
     "natural": "- Use português brasileiro simples, natural e conversacional, como uma pessoa prestativa falando no WhatsApp. Prefira frases curtas e palavras comuns.",

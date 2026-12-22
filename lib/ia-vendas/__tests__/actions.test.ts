@@ -217,6 +217,34 @@ test("automatic upsell cannot be enabled by AI without iMenu Plus", async () => 
   expect(calls.some(({ sql }) => sql.includes("UPDATE public.automatic_upsell"))).toBe(false);
 });
 
+test("AI can propose and apply menu ordering without replacing pins", async () => {
+  current = { restaurant_id: restaurant, enabled: false, pinned: [id], revision: id };
+  const draft = {
+    title: "Ativar Otimização de cardápio automática com IA", reason: "Melhorar a descoberta de produtos",
+    operations: [{ entity: "menu_order_settings", kind: "update", id: restaurant, values: { enabled: true } }],
+  };
+  const proposal = await propose(restaurant, id, id, draft);
+  expect(proposal.operations[0].before).toEqual({ enabled: false });
+  expect(calls.some(({sql}) => sql.includes("UPDATE imenu_private.menu_order_settings"))).toBe(false);
+  action.operations = proposal.operations;
+  await execute(restaurant, id, false);
+  const change = calls.find(({sql}) => sql.includes("UPDATE imenu_private.menu_order_settings"));
+  expect(change?.params).toEqual([restaurant, restaurant, true]);
+  expect(change?.sql).toContain("revision=CASE");
+  expect(change?.sql).not.toContain("pinned=");
+});
+
+test("AI cannot apply automatic ordering after Plus expires", async () => {
+  plus = false;
+  current = { restaurant_id: restaurant, enabled: false };
+  action.operations = [{
+    entity: "menu_order_settings", kind: "update", id: restaurant,
+    values: { enabled: true }, before: { enabled: false },
+  }];
+  await expect(execute(restaurant, id, false)).rejects.toThrow("iMenu Plus");
+  expect(calls.some(({sql}) => sql.includes("UPDATE imenu_private.menu_order_settings"))).toBe(false);
+});
+
 test("marketing cannot be enabled by AI without iMenu Plus", async () => {
   plus = false;
   const { DEFAULT_AUTOMATIONS } = await import("@/lib/services/crmRules");
@@ -272,6 +300,36 @@ test("Marketing apply and undo preserve independent order notification settings"
     expect(current.automations.order_notifications_enabled).toBe(false);
     expect(current.automations.cart.message).toBe(DEFAULT_AUTOMATIONS.cart.message);
   } finally { c.query.mockImplementation(originalImpl); }
+});
+
+test("vacation proposals check for changes and undo with SQL NULL without rewriting weekly hours", async () => {
+  const period = { startDate: "2099-12-24", endDate: "2099-12-26" };
+  current = { id: restaurant, vacation_period: null };
+  action = await propose(restaurant, id, id, {
+    title: "Programar férias", reason: "Recesso",
+    operations: [{ entity: "restaurants", kind: "update", id: restaurant, values: { vacation_period: period } }],
+  });
+  expect(action.status).toBe("pending");
+  expect(calls.some(x => x.sql.includes("UPDATE public.restaurants"))).toBe(false);
+  action.status = "applying";
+  current.vacation_period = period;
+  await expect(execute(restaurant, id, false)).rejects.toThrow("registro mudou");
+  current.vacation_period = null;
+  const originalQuery = c.query.getMockImplementation()!;
+  await c.query.withImplementation(async (sql, params = []) => {
+    if (!sql.includes('SET "vacation_period"=')) return originalQuery(sql, params);
+    expect(sql).not.toContain("availability_json");
+    expect(sql).toContain("t.id=$1");
+    expect(params.slice(0, 2)).toEqual([restaurant, restaurant]);
+    current.vacation_period = params[2] === null ? null : JSON.parse(params[2]);
+    return { rows: [structuredClone(current)] };
+  }, async () => {
+    action = await execute(restaurant, id, false);
+    expect(current.vacation_period).toEqual(period);
+    await execute(restaurant, id, true);
+    expect(current.vacation_period).toBeNull();
+    expect(c.query.mock.calls.some(([sql, params]) => sql.includes('SET "vacation_period"=') && params?.[2] === null)).toBe(true);
+  });
 });
 
 test("item display schedules apply and undo through the existing proposal", async () => {

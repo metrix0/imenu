@@ -37,18 +37,18 @@ export function trustCustomer(
   restaurantId: string,
   value: unknown,
   snapshot?: { name: string | null; address: Record<string, string> | null },
+  recentOrders: string[] = [],
 ) {
   const phone = normalizeCustomerPhone(value);
   if (!phone || !process.env.CRON_SECRET) return response;
-  const payload = Buffer.from(
-    JSON.stringify({
-      phone,
-      restaurantId,
-      exp: Date.now() + 180 * 86400000,
-      verified: !snapshot,
-      ...(snapshot ? { snapshot } : {}),
-    }),
-  ).toString("base64url");
+  const profile = { phone, restaurantId, exp: Date.now() + 180 * 86400000,
+    verified: !snapshot, ...(snapshot ? { snapshot } : {}) };
+  const encode = (data: object) => Buffer.from(JSON.stringify(data)).toString("base64url");
+  let payload = recentOrders.length
+    ? encode({ ...profile, recentOrders: recentOrders.slice(0, 8) })
+    : encode(profile);
+  // Leave room for the signature, cookie name and attributes on large addresses.
+  if (recentOrders.length && payload.length > 3800) payload = encode(profile);
   response.cookies.set(
     customerCookie(restaurantId),
     `${payload}.${checkoutSignature(payload)}`,
@@ -59,17 +59,19 @@ export function trustCustomer(
 export function savedCheckoutProfile(
   request: Request,
   restaurantId: string,
-): {
+) {
+  return parseCheckoutProfile(readCookie(request, customerCookie(restaurantId)), restaurantId);
+}
+
+export function parseCheckoutProfile(value: string, restaurantId: string): {
+  recentOrders?: string[];
   phone: string;
   verified: boolean;
   snapshot?: { name: string | null; address: Record<string, string> | null };
 } | null {
   try {
-    const [payload, sig] = readCookie(
-      request,
-      customerCookie(restaurantId),
-    ).split(".");
-    if (!payload || !sig || !sameSignature(checkoutSignature(payload), sig))
+    const [payload, sig, extra] = value.split(".");
+    if (!payload || !sig || extra !== undefined || !sameSignature(checkoutSignature(payload), sig))
       return null;
     const data = JSON.parse(Buffer.from(payload, "base64url").toString());
     return data.restaurantId === restaurantId &&

@@ -4,7 +4,7 @@ import { query, withTransaction } from "@/lib/database/sql";
 import { createSupabaseServerClient } from "@/lib/database/supabaseServerClient";
 import { FIELDS } from "./fields";
 import { LIMITS } from "./config";
-import { fields, isUuid, key, scope } from "./catalog";
+import { entityTable, fields, isUuid, key, scope } from "./catalog";
 import { SalesError, type Data } from "./types";
 import { BEVERAGE_PATTERN, SIDE_PATTERN, COMBO_PATTERN, cartAddOnCandidates, productReviewTargets } from "./products";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
@@ -63,7 +63,7 @@ export async function readData(
   const filter = ids ? ` AND t.${key(entity)}=ANY($${complete ? 2 : 3}::uuid[])` : "";
   const rows = (
     await execute(
-      `SELECT ${cols.map((k) => `t.${k}`).join(",")}${loyalty ? `, ${loyaltyPendingExists("t.restaurant_id")} AS has_pending` : ""}${categoryPause ? ", (SELECT c.is_paused FROM public.categories c WHERE c.id=t.category_id AND c.restaurant_id=t.restaurant_id) AS category_is_paused" : ""} FROM public.${entity} t WHERE ${scope(entity)}${filter} ORDER BY ${order} ${complete ? "" : `LIMIT ${limit + 1} OFFSET $2`}`,
+      `SELECT ${cols.map((k) => `t.${k}`).join(",")}${loyalty ? `, ${loyaltyPendingExists("t.restaurant_id")} AS has_pending` : ""}${categoryPause ? ", (SELECT c.is_paused FROM public.categories c WHERE c.id=t.category_id AND c.restaurant_id=t.restaurant_id) AS category_is_paused" : ""} FROM ${entityTable(entity)} t WHERE ${scope(entity)}${filter} ORDER BY ${order} ${complete ? "" : `LIMIT ${limit + 1} OFFSET $2`}`,
       complete ? [restaurant, ...(ids ? [ids] : [])] : [restaurant, offset, ...(ids ? [ids] : [])],
     )
   ).rows;
@@ -219,7 +219,7 @@ export const VISIBLE_PROPOSAL_RUN = `NOT EXISTS (
 export async function context(restaurant: string, deep = false, includeAnalysis = true, conversation?: string) {
   if (deep) return analysisContext(restaurant);
   const w = window28();
-  const [r, items, categories, sales, memory, actions, last, upsellSettings, marketingSettings, marketingAccess, whatsapp] =
+  const [r, items, categories, sales, memory, actions, last, upsellSettings, marketingSettings, marketingAccess, whatsapp, menuOrdering] =
     await Promise.all([
       readData(restaurant, "restaurants"),
       readData(restaurant, "items", 0, false, undefined, { limit: 15 }),
@@ -244,6 +244,7 @@ export async function context(restaurant: string, deep = false, includeAnalysis 
       readData(restaurant, "whatsapp_bot_settings"),
       hasIMenuPlusAccess(restaurant),
       query("SELECT EXISTS(SELECT 1 FROM public.whatsapp_connections WHERE restaurant_id=$1 AND status='WORKING' AND desired_state='connected') AS connected", [restaurant]),
+      readData(restaurant, "menu_order_settings"),
     ]);
   return {
     restaurant: r.rows[0],
@@ -255,6 +256,7 @@ export async function context(restaurant: string, deep = false, includeAnalysis 
     last_analysis: last.rows[0] || null,
     growth_settings: {
       upsell_automatico: { configured: !!upsellSettings.rows.length, enabled: upsellSettings.rows[0]?.enabled === true, plus: marketingAccess },
+      ordenacao_automatica: { configured: !!menuOrdering.rows.length, enabled: menuOrdering.rows[0]?.enabled === true, plus: marketingAccess },
       marketing: { configured: !!marketingSettings.rows.length, settings: readAutomationSettings(marketingSettings.rows[0]?.automations), plus: marketingAccess, whatsapp_connected: whatsapp.rows[0]?.connected === true },
     },
   };
@@ -472,6 +474,7 @@ export function analysisModelContext(ctx: Data): Data {
       sales: { ...compact.sales, other_products: undefined },
       growth_settings: {
         upsell_automatico: ctx.growth_settings?.upsell_automatico,
+        ordenacao_automatica: ctx.growth_settings?.ordenacao_automatica,
         marketing: { ...ctx.growth_settings?.marketing, settings: undefined },
       },
       catalog: {
@@ -520,6 +523,7 @@ async function analysisContext(restaurant: string): Promise<Data> {
     const marketingAccess = await hasIMenuPlusAccess(restaurant, c);
     const whatsapp = await c.query("SELECT EXISTS(SELECT 1 FROM public.whatsapp_connections WHERE restaurant_id=$1 AND status='WORKING' AND desired_state='connected') AS connected", [restaurant]);
     const upsell = entities.automatic_upsell.rows[0];
+    const menuOrdering = entities.menu_order_settings.rows[0];
     const bot = entities.whatsapp_bot_settings.rows[0];
     const marketingSettings = readAutomationSettings(bot?.automations);
     const marketing = await marketingCohorts(restaurant, c, marketingSettings);
@@ -527,6 +531,7 @@ async function analysisContext(restaurant: string): Promise<Data> {
       restaurant: entities.restaurants.rows[0],
       growth_settings: {
         upsell_automatico: { configured: !!upsell, enabled: upsell?.enabled === true, plus: marketingAccess },
+        ordenacao_automatica: { configured: !!menuOrdering, enabled: menuOrdering?.enabled === true, plus: marketingAccess },
         marketing: { configured: !!bot, settings: marketingSettings, plus: marketingAccess, whatsapp_connected: whatsapp.rows[0]?.connected === true },
       },
       items: entities.items,

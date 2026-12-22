@@ -33,6 +33,7 @@ export const FIELDS = {
       nullable: true,
       required: false,
     },
+    vacation_period: { type: "jsonb", nullable: true, required: false },
     availability_json: {
       type: "jsonb",
       nullable: true,
@@ -451,6 +452,9 @@ export const FIELDS = {
   },
   automatic_upsell: {
     enabled: { type: "boolean", nullable: false, required: false },
+  },
+  menu_order_settings: {
+    enabled: { type: "boolean", nullable: false, required: true },
   },
   whatsapp_bot_settings: {
     automations: { type: "jsonb", nullable: false, required: false },

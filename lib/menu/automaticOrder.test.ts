@@ -1,0 +1,63 @@
+import { applyMenuOrder, chooseVariant, positiveLift, rankMenu } from "./automaticOrder";
+import type { Item } from "@/lib/types/types";
+
+const categories = ["a","b","c","d"].map((id, position) => ({ id, name: id, position }));
+const item = (id: string, image_path = "") => ({ id, image_path } as Item);
+const groups = { a: [item("1"),item("2","photo")], b: [item("3")], c: [item("4")], d: [item("5")] };
+const signals = [
+    { id: "5", sales: 15, revenue: 5 },
+    { id: "2", sales: 2, revenue: 20 },
+    { id: "4", sales: 10, revenue: 40 },
+];
+
+test("pins visible slots, sorts products and never edits the manual menu", () => {
+    const order = rankMenu(categories, groups, ["b"], signals, "sales");
+    const result = applyMenuOrder(categories, groups, order);
+    expect(result.categories.map(c => c.id)).toEqual(["d","b","c","a"]);
+    expect(result.itemsByCategory.a.map(i => i.id)).toEqual(["2","1"]);
+    expect(applyMenuOrder(categories.slice(1), groups, order).categories.map(c => c.id)).toEqual(["b","d","c"]);
+    expect(groups.a[0].id).toBe("1");
+    expect(rankMenu(categories, groups, [], signals, "manual")).toBeNull();
+    expect(rankMenu(categories, groups, [], signals, "revenue")?.categoryIds).toEqual(["c","a","d","b"]);
+});
+
+test.each(["sales", "revenue"] as const)("personalizes %s while preserving pins and unavailable items", variant => {
+    const order = rankMenu(categories, groups, ["b"], signals, variant, ["removed", "3", "1", "4"]);
+    expect(order?.itemIds).not.toContain("removed");
+    const result = applyMenuOrder(categories, groups, order);
+    expect(result.categories.map(c => c.id)).toEqual(variant === "sales" ? ["a","b","d","c"] : ["a","b","c","d"]);
+    expect(result.itemsByCategory.a.map(i => i.id)).toEqual(["1","2"]);
+    expect(applyMenuOrder(categories, { ...groups, a: [item("2")] }, order).itemsByCategory.a).toEqual([item("2")]);
+    expect(rankMenu(categories, groups, [], signals, "manual", ["1"])).toBeNull();
+    expect(rankMenu(categories, groups, [], signals, variant, ["removed"]))
+        .toEqual(rankMenu(categories, groups, [], signals, variant));
+});
+
+test("a low volume restaurant can prioritize different purchases for two customers", () => {
+    expect(rankMenu(categories, groups, [], [], "sales", ["4"])?.categoryIds).toEqual(["c","a","b","d"]);
+    expect(rankMenu(categories, groups, [], [], "sales", ["5"])?.categoryIds).toEqual(["d","a","b","c"]);
+    expect(rankMenu(categories, groups, [], [], "sales")?.categoryIds).toEqual(["a","b","c","d"]);
+});
+
+test("sparse data preserves tabs and promotes a neighboring item with a photo", () => {
+    const order = rankMenu(categories, groups, [], [], "sales");
+    expect(order?.categoryIds).toEqual(["a","b","c","d"]);
+    expect(order?.itemIds).toEqual(["2","1","3","4","5"]);
+});
+
+const manual = { visitors: 400, buyers: 100, mean: 100, variance: 10000 };
+const better = { ...manual, mean: 130 };
+test("keeps a manual holdout and explores both policies after learning", () => {
+    const samples = { sales: better, revenue: manual };
+    expect(chooseVariant(samples, 0.19)).toBe("manual");
+    expect(chooseVariant({}, 0.75)).toBe("revenue");
+    expect(chooseVariant(samples, 0.75)).toBe("sales");
+    expect(chooseVariant(samples, 0.99)).toBe("revenue");
+});
+test("only shows reliable positive lift against a nonzero baseline", () => {
+    expect(positiveLift({ manual, automatic: better })).toBe(30);
+    expect(positiveLift({ manual: better, automatic: manual })).toBeNull();
+    expect(positiveLift({ manual, automatic: { ...better, buyers: 1 } })).toBeNull();
+    expect(positiveLift({ manual, automatic: { ...better, mean: 101 } })).toBeNull();
+    expect(positiveLift({ manual: { ...manual, mean: 0 }, automatic: better })).toBeNull();
+});

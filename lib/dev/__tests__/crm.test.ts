@@ -1,6 +1,6 @@
 import { query } from "@/lib/database/sql";
 import { getCrm } from "../crm";
-import { getTodayRecoveryForecast } from "../abandonedBlastPlan";
+import { dailyCampaignId, getTodayRecoveryForecast } from "../abandonedBlastPlan";
 import { PLUS_FIRST_MONTH_FEEDBACK_MESSAGE } from "../plusFeedbackBlast";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
@@ -186,7 +186,7 @@ test.each([
     const feedback = activity === "churned_plus";
     expect(listArgs).toHaveLength((hasPeriod ? 7 : 5) + Number(feedback));
     const [templates, patterns] = listArgs.slice(hasPeriod ? 5 : 3);
-    const expectedCopy = feedback ? ["vence amanhã!", "venceu!", "atendimento exclusivo do Plus", "chegou ao fim"] : [message];
+    const expectedCopy = feedback ? ["venceu há alguns dias", "vence amanhã!", "venceu!", "atendimento exclusivo do Plus", "chegou ao fim"] : [message];
     for (const copy of expectedCopy) {
         expect(templates).toContainEqual(expect.stringContaining(copy));
         expect(patterns).toContainEqual(expect.stringContaining(copy));
@@ -209,6 +209,31 @@ test.each([
     expect(listSql).toContain("ORDER BY sort_at DESC NULLS LAST");
     expect(countSql).not.toContain("support_blast_recipients");
     expect(countArgs).toHaveLength(hasPeriod ? 3 : 1);
+});
+
+test("Plus recovery uses the restaurant and D+3 campaign even when the contact or message changed", async () => {
+    const sentAt = "2026-12-06T22:02:00Z";
+    sqlQuery.mockReset()
+        .mockResolvedValueOnce({ rows: [
+            { id: "a", recovery_day: "2026-12-06", blast_status: null, feedback_blast_status: "sent" },
+            { id: "b", recovery_day: "2026-12-07", blast_status: "failed", blast_error: "Falha" },
+        ] })
+        .mockResolvedValueOnce({ rows: [{ total: 2 }] })
+        .mockResolvedValueOnce({ rows: [{ restaurant_id: "a", sent_at: sentAt }] });
+    const page = await getCrm(new URLSearchParams({
+        activity: "churned_plus", includeBlast: "1", startDate: "2026-12-01", endDate: "2026-12-07",
+    }));
+    expect(sqlQuery.mock.calls[0][0]).toContain("(churn.event_at AT TIME ZONE 'America/Sao_Paulo')::date + 3");
+    const [sql, args] = sqlQuery.mock.calls[2];
+    expect(args).toEqual([["a", "b"], ["2026-12-06", "2026-12-07"].map(day => dailyCampaignId(day, "abandoned_plus"))]);
+    expect(sql).toContain("outbound.restaurant_id = target.restaurant_id");
+    expect(sql).toContain("outbound.status = 'sent'");
+    expect(sql).toContain("'support:bulk:abandoned:' || target.campaign_id");
+    expect(page).toMatchObject({ rows: [
+        { id: "a", blast_status: "sent", blast_at: sentAt, blast_error: null, feedback_blast_status: "sent" },
+        { id: "b", blast_status: "failed", blast_error: "Falha" },
+    ] });
+    expect("rows" in page && page.rows[0]).not.toHaveProperty("recovery_day");
 });
 
 test("Churn displays a forecast without replacing today's confirmed delivery status", async () => {

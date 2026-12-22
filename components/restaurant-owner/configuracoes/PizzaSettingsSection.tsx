@@ -1,7 +1,6 @@
 "use client";
 
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
-import ListLoader from "@/components/ui/ListLoader";
 
 import { useEffect, useState } from "react";
 import type { Category, PizzaSettings } from "@/lib/types/types";
@@ -19,16 +18,16 @@ export default function PizzaSettingsSection({ restaurantId }: { restaurantId: s
     const [loaded, setLoaded] = useState(false);
     const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
     const [error, setError] = useState("");
-    const [detailsOpen, setDetailsOpen] = useState(false);
-    const canExpand = loaded && settings.enabled;
+    const [pending, setPending] = useState<boolean | null>(null);
 
-    const load = async () => {
+    const load = async (signal?: AbortSignal) => {
         try {
             setError("");
             const [restaurantResult, categoriesResult] = await Promise.all([
                 supabase.from("restaurants").select("pizza_settings").eq("id", restaurantId).single(),
                 supabase.from("categories").select("id, name, position").eq("restaurant_id", restaurantId).order("position").order("id"),
             ]);
+            if (signal?.aborted) return;
             if (restaurantResult.error) throw restaurantResult.error;
             if (categoriesResult.error) throw categoriesResult.error;
 
@@ -41,9 +40,16 @@ export default function PizzaSettingsSection({ restaurantId }: { restaurantId: s
             });
             setCategories(availableCategories);
             setLoaded(true);
-        } catch (e) { setError(e instanceof Error ? e.message : "Erro ao carregar o Modo Pizza."); }
+        } catch (e) {
+            if (signal?.aborted) return;
+            setError(e instanceof Error ? e.message : "Erro ao carregar o Modo Pizza.");
+        }
     };
-    useEffect(() => { void load(); }, [restaurantId]);
+    useEffect(() => {
+        const controller = new AbortController();
+        void load(controller.signal);
+        return () => controller.abort();
+    }, [restaurantId]);
     const save = async (next: PizzaSettings) => {
         if (status === "saving") return;
         setStatus("saving"); setError("");
@@ -62,20 +68,21 @@ export default function PizzaSettingsSection({ restaurantId }: { restaurantId: s
         } catch (e) { setStatus("error"); setError(e instanceof Error ? e.message : "Erro ao salvar."); }
     };
 
+    useEffect(() => {
+        if (!loaded || pending === null) return;
+        void save({ ...settings, enabled: pending }).finally(() => setPending(null));
+    }, [loaded, pending]);
+
     return <ConfigurationCard
         title="Modo Pizza"
         description="Permita combinar sabores das categorias escolhidas em uma única pizza."
-        checked={settings.enabled}
-        disabled={!loaded || status === "saving"}
-        onChange={enabled => {
-            if (enabled) setDetailsOpen(true);
-            void save({ ...settings, enabled });
-        }}
-        collapse={{ open: canExpand && detailsOpen, onOpenChange: setDetailsOpen, disabled: !canExpand }}
+        checked={pending ?? settings.enabled}
+        disabled={loaded ? status === "saving" : !!error}
+        onChange={enabled => loaded ? void save({ ...settings, enabled }) : setPending(enabled)}
+        collapse={{}}
         footer={<>
-            {!loaded && !error && <div className="mt-3" role="status" aria-label="Carregando"><ListLoader lines={2} /></div>}
             {error && <div className="mt-3"><p role="alert" className="text-sm panel-type-sm text-red-700">{error}</p>{!loaded && <Button variant="secondary" onClick={() => void load()}>Tentar novamente</Button>}</div>}
-            <SaveStatus status={status} />
+            <SaveStatus status={error ? "error" : pending !== null ? "saving" : status} />
         </>}
     >
             {loaded && <fieldset className="space-y-5">

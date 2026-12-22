@@ -5,7 +5,7 @@ import Image from "next/image";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import { PanelIcon } from "@/components/ui/PanelIcon";
+import { PanelIcon, WhatsAppButtonIcon } from "@/components/ui/PanelIcon";
 
 import { Check as LucideCheck, Copy as LucideCopy, Link as LucideLink, QrCode as LucideQrCode } from "lucide-react";
 
@@ -15,6 +15,23 @@ interface ShareMenuModalProps {
     restaurantId: string;
     restaurantSlug?: string;
     variant?: "share" | "welcome";
+}
+
+export function ShareMenuWhatsAppButton({ url, inline = false }: { url: string; inline?: boolean }) {
+    const message = encodeURIComponent(`Confira nosso cardápio!\n${url}`);
+
+    return (
+        <Button
+            type="button"
+            variant="secondary"
+            size="field"
+            className={inline ? "col-span-3 shrink-0 whitespace-nowrap" : "mt-2 w-full"}
+            leftIcon={<WhatsAppButtonIcon className="text-green-600" />}
+            onClick={() => window.open(`https://wa.me/?text=${message}`, "_blank", "noopener,noreferrer")}
+        >
+            {inline ? "WhatsApp" : "Compartilhar no WhatsApp"}
+        </Button>
+    );
 }
 
 export default function ShareMenuModal({
@@ -121,6 +138,7 @@ export default function ShareMenuModal({
                                 {copied ? "Copiado!" : "Copiar"}
                             </Button>
                         </div>
+                        <ShareMenuWhatsAppButton url={menuUrl} />
                     </div>
                 </div>
             </Modal>
@@ -128,7 +146,7 @@ export default function ShareMenuModal({
     }
 
     return (
-        <Modal height={showQr ? 650 : 440} open={isOpen} onClose={handleClose} className="max-w-sm">
+        <Modal height={showQr ? 710 : 500} open={isOpen} onClose={handleClose} className="max-w-sm">
             <div className="p-6 text-center flex flex-col items-center">
                 <div className="w-12 h-12 bg-brand/10 text-brand panel-accent rounded-full flex items-center justify-center mb-4">
                     <PanelIcon icon={LucideLink} className="text-xl panel-type-xl" />
@@ -139,8 +157,8 @@ export default function ShareMenuModal({
                     Envie este link para seus clientes ou peça para eles escanearem o código.
                 </p>
 
-                <div className="w-full flex gap-2 mb-4">
-                    <div className="flex-1">
+                <div className="w-full flex gap-2">
+                    <div className="min-w-0 flex-1">
                         <Input
                             readOnly
                             value={menuUrl}
@@ -151,10 +169,11 @@ export default function ShareMenuModal({
 
                     </Button>
                 </div>
+                <ShareMenuWhatsAppButton url={menuUrl} />
 
                 <button
                     onClick={() => setShowQr(!showQr)}
-                    className="cursor-pointer text-brand panel-accent text-sm panel-type-sm font-medium mb-6 hover:underline flex items-center gap-2"
+                    className="mt-4 cursor-pointer text-brand panel-accent text-sm panel-type-sm font-medium mb-6 hover:underline flex items-center gap-2"
                 >
                     <PanelIcon icon={LucideQrCode} />
                     {showQr ? "Ocultar QR Code" : "Gerar QR Code"}

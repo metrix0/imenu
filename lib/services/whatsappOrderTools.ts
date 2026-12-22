@@ -1,4 +1,7 @@
 import { structuredAddress } from "./checkoutCustomer";
+import { CHECKOUT_PAYMENT_METHODS } from "@/lib/payments/deliveryMethods";
+import { rankAutomaticUpsells, type AutomaticUpsellRecommendations } from "@/lib/upsell/recommendations";
+import { formatPrice, promotionPrice } from "@/lib/utils/formatPrice";
 import { randomInt, randomUUID } from "node:crypto";
 import type { Tool } from "openai/resources/responses/responses";
 import { POST as createOrder } from "@/app/api/orders/route";
@@ -6,7 +9,7 @@ import { fetchAddressByCEP } from "@/lib/api/geocodingBase";
 import { lookupCnefePostalAddress } from "@/lib/delivery/cnefe";
 import { query, withTransaction } from "@/lib/database/sql";
 import { getCheckoutFulfillment } from "@/lib/delivery/restaurantLocation";
-import { parsePizzaSettings, isPizzaItem, PizzaPricingError } from "@/lib/pizza/pricing";
+import { parsePizzaSettings, isPizzaItem, PizzaPricingError, pizzaStockItemIds } from "@/lib/pizza/pricing";
 import { PromotionPricingError } from "@/lib/promotions/orderPricing";
 import { isUuid } from "@/lib/promotions/automatic";
 import { retryWhatsAppInternalStep, WhatsAppInternalStepError } from "./whatsappAiRuntime";
@@ -22,6 +25,10 @@ import {
 const MAX_LINES = 12;
 const lineSchema = { type: ["string", "null"], description: "ID da linha existente, ou null para adicionar uma linha." };
 const nullable = { type: ["string", "null"] };
+const paymentSchema = {
+    ...nullable, enum: [...CHECKOUT_PAYMENT_METHODS, null],
+    description: "Forma escolhida expressamente nesta mensagem ou null. Mesmo na retirada, use debito-entrega para débito e credito-entrega para crédito. Perguntar se aceita não é escolher.",
+};
 const number = { type: "integer", minimum: 1, maximum: 99 };
 
 function tool(name: string, description: string, properties: Record<string, unknown> = {}): Tool {
@@ -34,7 +41,7 @@ function tool(name: string, description: string, properties: Record<string, unkn
 const ADDRESS_KEYS = ["cep", "rua", "numero", "bairro", "cidade", "estado", "complemento", "referencia"] as const;
 export const WHATSAPP_ORDER_TOOLS = [
     tool("order_options", "Carrega complementos obrigatórios, preços, opções e quantidade de sabores de um produto.", { item_id: { type: "string" } }),
-    tool("order_set_item", "Adiciona ou substitui uma linha da sacola. Use IDs retornados pelas ferramentas e todas as escolhas do cliente.", {
+    tool("order_set_item", "Adiciona ou substitui uma linha da sacola. Para options, copie o id curto de order_options do primeiro produto ou mantenha o id já registrado na linha.", {
         line_id: lineSchema, item_ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 8 },
         quantity: number,
         options: {
@@ -58,13 +65,16 @@ export const WHATSAPP_ORDER_TOOLS = [
         name: nullable,
         destination: { type: ["string", "null"], enum: ["entrega", "retirada", null] },
         schedule: { ...nullable, description: "'agora' ou data e hora ISO com fuso -03:00." },
-        payment: nullable,
+        payment: paymentSchema,
         ...Object.fromEntries(ADDRESS_KEYS.map(key => [key, nullable])),
     }),
     tool("order_validate_address", "Valida internamente o endereço de entrega registrado e retorna a taxa. Use quando a etapa de endereço estiver completa, antes de avançar para pagamento. Se forem apresentadas áreas cadastradas alternativas, pergunte qual se aplica e informe a área confirmada pelo cliente.", {
         delivery_zone: { ...nullable, description: "Nome exato da área cadastrada confirmada pelo cliente, ou null quando não houver escolha de faixa." },
     }),
-    tool("order_review", "Mostra o resumo oficial e como confirmar. Use quando os dados estiverem completos ou quando o cliente pedir para rever."),
+    tool("order_review", "Aplica a escolha de pagamento, mostra o resumo oficial e pode oferecer um único extra. Encerra o turno. Aplique as demais alterações antes. Para dúvidas sobre a oferta, responda sem chamar esta ferramenta.", {
+        payment: paymentSchema,
+        skip_upsell: { type: "boolean", description: "Padrão false. Use true somente se o cliente pediu apenas o resumo, dispensou sugestões ou indicou limite de gastos. Escolher um produto sem borda ou sem outro complemento não dispensa sugestões." },
+    }),
     tool("order_receipt", "Reenvia o comprovante do pedido deste chat, com Pix copia e cola se ainda estiver pendente."),
 ];
 
@@ -74,22 +84,47 @@ type ToolResult = { output: unknown } | { reply: string } | { handoff: true };
 const ORDER_INSTRUCTIONS = [
     "Você pode montar a sacola e guiar o cliente até a confirmação neste chat. Para ver o cardápio visual, use menu_link.",
     "Se o cliente quer pedir e ainda não citou produtos, pergunte o que deseja. Para pedir, encontre IDs com search_menu e descubra complementos com order_options. Pergunte por produto, quantidade, sabores e complementos obrigatórios se houver dúvida. Nunca escolha substituições ou adicionais por conta própria.",
-    "Use order_set_pending_items para guardar todos os produtos ainda não registrados e suas escolhas pendentes. Não avance para fechamento enquanto houver escolha de produto pendente. Nunca afirme que adicionou ou anotou na sacola sem sucesso de order_set_item. A sacola atual é a fonte de verdade; evite duplicar itens já registrados.",
+    "Reaproveite resultados de busca e opções deste turno. Se o nome ou sabor informado corresponde a um único produto, não peça reconfirmação pela descrição dos ingredientes. Registre juntos os dados já informados em order_set_details.",
+    "Para pizza meio a meio, consulte order_options de cada sabor. Se same_category_only for true, só combine category_id iguais. Se forem diferentes, explique que só combinamos sabores da mesma categoria e pergunte qual sabor manter. Para combinações permitidas, use uma linha com os dois IDs e os complementos do primeiro sabor.",
+    "Registre itens completos diretamente com order_set_item. Antes de responder, use order_set_pending_items para guardar todos os produtos ainda não registrados e limpar pendências resolvidas. Não avance para fechamento enquanto houver escolha de produto pendente. Nunca afirme que adicionou ou anotou na sacola sem sucesso de order_set_item. A sacola atual é a fonte de verdade; evite duplicar itens já registrados.",
     "Registre nome, tipo de atendimento e horário. Para entrega, complete a etapa do endereço antes de pedir a forma de pagamento. Consulte order_checkout_options para saber se o CEP é obrigatório e quais modalidades estão disponíveis. Use o CEP informado pelo cliente para preencher o endereço.",
     "Quando o cliente escolher entrega, consulte order_previous_address se ainda não houver endereço. Ofereça usar o endereço anterior e peça confirmação; só registre com order_set_details após o cliente confirmar. Não reutilize automaticamente. Registre os dados conforme chegam, peça somente o que falta e, quando o endereço estiver completo, chame order_validate_address. Só avance ao pagamento quando o sistema confirmar endereco_validado. Quando a validação for bem-sucedida, avance diretamente para a próxima informação necessária, por exemplo, 'Qual forma de pagamento você prefere?'. Mantenha o resultado da validação interno, salvo se o cliente perguntar a respeito. Se o cliente já informou o pagamento, registre-o após validar, sem perguntar novamente.",
     "Se a validação apresentar áreas do mesmo bairro com taxas diferentes, pergunte qual faixa ou avenida corresponde ao endereço. Use a resposta do cliente para selecionar uma área cadastrada com order_validate_address. Não invente nem escolha a taxa por conta própria. Se faltar informação ou o cliente não conseguir resolver, ofereça atendente.",
     "Se o cliente desistir claramente do pedido em andamento, use order_discard_cart imediatamente para encaminhar ao atendente. Não confunda remover um produto, trocar uma opção ou recusar uma promoção com desistir de todo o pedido.",
-    "As ferramentas validam preços, estoque, complementos, mínimo, endereço, taxa, horário e pagamento. Quando a sacola estiver completa, chame order_review. Somente o código de confirmação do resumo, enviado pelo próprio cliente, autoriza o envio. Nunca afirme que criou um pedido sem resultado do sistema.",
+    "As ferramentas validam preços, estoque, complementos, mínimo, endereço, taxa, horário e pagamento. Quando a sacola estiver completa e as dúvidas resolvidas, chame order_review. Somente o código de confirmação do resumo, enviado pelo próprio cliente, autoriza o envio. Nunca afirme que criou um pedido sem resultado do sistema.",
+    "Se só falta escolher ou trocar o pagamento, passe a escolha diretamente a order_review. Nunca mantenha a forma anterior após uma troca recusada. Para dúvidas de pagamento na retirada, consulte order_checkout_options. Nunca prometa um resumo futuro.",
+    "Se a pessoa pergunta se já incluiu algo, responda diretamente com os nomes e quantidades da sacola atual, sem chamar order_status nem gerar outro resumo. A sacola aguardando confirmação ainda não foi enviada.",
+    "Apenas order_review oferece extras. Com uma oferta pendente (upsell), responda à dúvida do cliente e aguarde, inclusive se ele também recusar. Para informar o preço do extra, use upsell.priceCents em centavos. Só inclua o extra via order_set_item após aceitação explícita. Se o cliente recusar sem outras perguntas ou quiser seguir, chame order_review sem incluir o extra.",
     "Mesmo que a pessoa diga sim, aceitar ou confirmar, não presuma que o pedido foi enviado. Mostre um resumo oficial se ainda não foi enviado. Se já foi enviado, peça que a pessoa responda exatamente com o comando do resumo.",
     "Em caso de dúvida sobre Pix, chame order_receipt para o último pedido deste chat ou order_status para o acompanhamento. Nunca confirme pagamento com base em foto ou texto do cliente.",
 ].join("\n");
 
 export type WhatsAppDemoOrder = { draft: WhatsAppOrderDraft | null };
 
+type Upsell = NonNullable<WhatsAppOrderDraft["upsell"]>;
+
+function offerText(offer: Upsell) {
+    return `Quer adicionar 1× ${offer.name} por ${formatPrice(offer.priceCents)} ao pedido?`;
+}
+
 export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo?: WhatsAppDemoOrder) {
     let state = demo ? { revision: demo.draft?.revision ?? null, draft: demo.draft } : await readWhatsAppOrderDraft(context);
     const activeDraft = () => state.draft?.receipt ? null : state.draft;
+    // The model can splice similar UUIDs. Short references live only for this turn,
+    // and always resolve to the original catalog ID, never a menu position.
+    const optionRefs = new Map<string, Map<string, string>>();
+    let nextOptionRef = 1;
+    function optionRef(itemId: string, id: string) {
+        const refs = optionRefs.get(itemId) ?? new Map<string, string>();
+        const ref = "op" + nextOptionRef++;
+        refs.set(ref, id);
+        refs.set(id, id); // Existing cart lines still expose canonical IDs.
+        optionRefs.set(itemId, refs);
+        return ref;
+    }
     async function update(draft: Omit<WhatsAppOrderDraft, "revision" | "expiresAt"> | null) {
+        // Editing a cart closes any outstanding offer without making it eligible again.
+        if (draft?.upsell && activeDraft()?.upsell) draft = { ...draft, upsell: null };
         const saved = demo
             ? draft && { ...draft, revision: randomUUID(), expiresAt: Date.now() + WHATSAPP_DRAFT_TTL }
             : await saveWhatsAppOrderDraft(context, state.revision, draft);
@@ -116,12 +151,94 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
         return { quote, point };
     }
 
-    async function review(draft: WhatsAppOrderDraft, current?: Awaited<ReturnType<typeof currentQuote>>) {
+    async function selectUpsell(draft: WhatsAppOrderDraft, cartIds: string[]) {
+        const { rows: [config] } = await query<{
+            automatic: AutomaticUpsellRecommendations | null; manual: string[]; categories: string[];
+        }>(
+            `SELECT (SELECT recommendations FROM automatic_upsell
+                     WHERE restaurant_id=$1 AND enabled AND public.automatic_upsell_has_plus(restaurant_id)) AS automatic,
+                    ARRAY(SELECT item_id FROM upsell WHERE restaurant_id=$1 ORDER BY position,id) AS manual,
+                    ARRAY(SELECT DISTINCT category_id FROM items WHERE restaurant_id=$1 AND id=ANY($2::uuid[])) AS categories`,
+            [context.restaurantId, cartIds],
+        );
+        if (!config) return null;
+        const { automatic, manual, categories } = config;
+        const targets = [
+            ...(automatic?.items ?? []).filter(pair => cartIds.includes(pair.source)),
+            ...(automatic?.categories ?? []).filter(pair => categories.includes(pair.source)),
+            ...(automatic?.popular ?? []),
+        ].map(pair => pair.target);
+        const ids = [...new Set([...targets, ...manual])].filter(id => isUuid(id) && !cartIds.includes(id));
+        if (!ids.length) return null;
+        const products = await catalog(ids);
+        const at = draft.schedule ? new Date(draft.schedule) : new Date();
+        const available = new Map<string, Upsell>();
+        for (const product of products.values()) {
+            if (product.stock_enabled && Number(product.stock_quantity) < 1) continue;
+            try {
+                const line = priceWhatsAppLine({
+                    id: product.id, itemIds: [product.id], quantity: 1, options: [], observation: "",
+                }, products, null, at);
+                const priceCents = promotionPrice(line) ?? line.total_cents;
+                if (priceCents > 0) available.set(product.id, { itemId: product.id, name: line.name, priceCents });
+            } catch (error) {
+                // Skip unavailable products and those requiring additional choices.
+                if (!(error instanceof WhatsAppOrderError || error instanceof PizzaPricingError)) throw error;
+            }
+        }
+        const [best] = rankAutomaticUpsells(automatic, cartIds, categories, new Set(available.keys()), 1);
+        const selected = best ?? manual.find(id => available.has(id));
+        return selected ? available.get(selected) : null;
+    }
+
+    async function review(draft: WhatsAppOrderDraft, current?: Awaited<ReturnType<typeof currentQuote>>, skipUpsell = false) {
         if (draft.pendingItems?.length) throw new WhatsAppOrderError("Ainda há produtos ou escolhas pendentes na sacola. Confirme esses itens antes de finalizar.");
         const { quote } = current ?? await currentQuote(draft);
+        if (!skipUpsell && !draft.quote && draft.upsell === undefined && draft.items.length < MAX_LINES) {
+            const offer = await selectUpsell(draft, quote.body.items.flatMap(pizzaStockItemIds)).catch(() => {
+                console.warn("[WHATSAPP_ORDER] upsell unavailable", { restaurantId: context.restaurantId });
+                return null;
+            });
+            if (offer) {
+                await update({ ...draft, upsell: offer });
+                return offerText(offer);
+            }
+        }
         const code = String(randomInt(100000, 1000000));
-        await update({ ...draft, quote: { code, hash: quote.hash } });
+        await update({ ...draft, upsell: null, quote: { code, hash: quote.hash } });
         return `${quote.summary}\n\nPara enviar o pedido, responda *CONFIRMAR ${code}*.`;
+    }
+
+    async function answerUpsell(text: string, previousReply?: string) {
+        const draft = activeDraft();
+        const offer = draft?.upsell;
+        if (!draft || !offer || previousReply !== offerText(offer)) return null;
+        const response = text.trim().toLowerCase().replace(/[.!]+$/, "");
+        const accepted = /^(sim|quero|pode adicionar|pode incluir|pode colocar)$/.test(response);
+        if (!accepted && !/^n[aã]o(,? obrigad[oa])?$/.test(response)) return null;
+        const next = { ...draft, upsell: null };
+        try {
+            if (!accepted) return await review(next);
+            const line: DraftLine = {
+                id: randomUUID(), itemIds: [offer.itemId], quantity: 1, options: [], observation: "", displayName: offer.name,
+            };
+            const updated = { ...next, items: [...draft.items, line] };
+            const current = await currentQuote(updated).catch(error => {
+                if (error instanceof WhatsAppOrderError || error instanceof PizzaPricingError || error instanceof PromotionPricingError) return null;
+                throw error;
+            });
+            if (!current) return "Não consegui incluir o extra.\n\n" + await review(next);
+            const added = current.quote.body.items.find(item => item.id === line.id);
+            if (!added || added.name !== offer.name || (promotionPrice(added) ?? added.total_cents) !== offer.priceCents) {
+                return "A oferta mudou. Mantive o pedido original.\n\n" + await review(next);
+            }
+            return await review(updated, current);
+        } catch (error) {
+            if (error instanceof WhatsAppOrderError || error instanceof PizzaPricingError || error instanceof PromotionPricingError) {
+                return error.message;
+            }
+            throw error;
+        }
     }
 
     async function receipt(orderId: string) {
@@ -194,14 +311,16 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                     const item = products.get(args.item_id);
                     if (!item?.is_available) throw new WhatsAppOrderError("Produto indisponível.");
                     const settings = parsePizzaSettings(store.pizza_settings);
+                    const pizza = isPizzaItem(item, settings);
                     return { output: {
                         item: item.name, price_cents: item.price_cents,
-                        max_flavors: isPizzaItem(item, settings) ? settings.max_flavors : 1,
+                        max_flavors: pizza ? settings.max_flavors : 1,
+                        ...(pizza ? { category_id: item.category_id, same_category_only: settings.same_category_only } : {}),
                         groups: item.subcategories.map(group => ({
                             name: group.name, min: group.min_select,
                             max: group.max_select === 0 && !group.allow_multiple_units ? 1 : group.max_select,
                             max_per_option: group.allow_multiple_units ? group.max_per_option : 1,
-                            options: group.subitems.map(option => ({ id: option.id, name: option.name, price_cents: option.price_cents })),
+                            options: group.subitems.map(option => ({ id: optionRef(item.id, option.id), name: option.name, price_cents: option.price_cents })),
                         })),
                     } };
                 }
@@ -211,14 +330,22 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                     if (!Array.isArray(item_ids) || !item_ids.length || item_ids.length > 8 ||
                         !item_ids.every(isUuid) || new Set(item_ids).size !== item_ids.length ||
                         !validQuantity(quantity) || !Array.isArray(options) || options.length > 30 ||
-                        !options.every(option => option && isUuid(option.id) && validQuantity(option.quantity)) ||
+                        !options.every(option => option && typeof option.id === "string" && validQuantity(option.quantity)) ||
                         (line_id !== null && !items.some(item => item.id === line_id))) {
                         throw new WhatsAppOrderError("Confira o produto, a quantidade e os complementos selecionados.");
                     }
                     if (!line_id && items.length >= MAX_LINES) throw new WhatsAppOrderError("A sacola atingiu o limite de produtos para pedidos pelo WhatsApp.");
+                    const refs = optionRefs.get(item_ids[0]);
+                    const selected = options.map(({ id, quantity }) => {
+                        const optionId = refs ? refs.get(id) : id;
+                        if (!isUuid(optionId)) {
+                            throw new WhatsAppOrderError("Referência inválida. Confira o id em order_options e tente novamente sem anunciar indisponibilidade.");
+                        }
+                        return { id: optionId, quantity };
+                    });
                     const line: DraftLine = {
                         id: typeof line_id === "string" ? line_id : randomUUID(),
-                        itemIds: item_ids, quantity, options: options.map(({ id, quantity }) => ({ id, quantity })),
+                        itemIds: item_ids, quantity, options: selected,
                         observation: cleanText(observation, 160),
                     };
                     const [store, products] = await Promise.all([restaurant(), catalog(item_ids)]);
@@ -291,10 +418,6 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                         if (!Number.isFinite(date.getTime())) throw new WhatsAppOrderError("Informe data e horário válidos.");
                         next.schedule = date.toISOString();
                     }
-                    const payment = typeof args.payment === "string" ? args.payment : undefined;
-                    if (payment !== undefined && !whatsappPaymentOptions(await restaurant(), next.destination).some(option => option.method === payment)) {
-                        throw new WhatsAppOrderError("Escolha uma das formas de pagamento disponíveis.");
-                    }
                     if (ADDRESS_KEYS.some(key => typeof args[key] === "string")) {
                         const cep = cleanText(args.cep).replace(/\D/g, "");
                         const address = { ...next.address } as DraftAddress;
@@ -322,6 +445,16 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                             next.deliveryValidation = undefined;
                         }
                         next.address = address;
+                    }
+                    const payment = typeof args.payment === "string" ? args.payment : undefined;
+                    if (payment !== undefined) {
+                        // A rejected change must not leave the old payment or confirmation code usable.
+                        next.payment = undefined;
+                        const options = whatsappPaymentOptions(await restaurant(), next.destination);
+                        if (!options.some(option => option.method === payment)) {
+                            if (draft || name || next.destination || next.address || next.schedule !== undefined) await update(next);
+                            return { output: { draft: draftForModel(), error: "Escolha uma das formas de pagamento disponíveis.", pagamentos: options } };
+                        }
                     }
                     if (payment && next.destination === "entrega" && !next.deliveryValidation) {
                         try {
@@ -352,7 +485,7 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
                 }
                 case "order_review":
                     if (!draft) throw new WhatsAppOrderError("Adicione um produto à sacola.");
-                    return { reply: await review(draft) };
+                    return { reply: await review(draft, undefined, args.skip_upsell === true) };
                 case "order_receipt":
                     if (!state.draft?.receipt) throw new WhatsAppOrderError("Não há um pedido recente finalizado por este chat.");
                     return { reply: await receipt(state.draft.receipt.orderId) };
@@ -373,7 +506,16 @@ export async function loadWhatsAppOrderTools(context: WhatsAppOrderContext, demo
             return execute(name, args);
         });
     };
-    return { instructions: ORDER_INSTRUCTIONS, draftForModel, execute: executeWithRetry, confirm };
+    async function runTool(name: string, args: Record<string, unknown>) {
+        const draft = activeDraft();
+        if (name === "order_review" && draft && typeof args.payment === "string" && args.payment !== draft.payment) {
+            // Keep the payment write and the review in separate retry scopes.
+            const result = await executeWithRetry("order_set_details", { payment: args.payment });
+            if (activeDraft()?.payment !== args.payment) return result;
+        }
+        return executeWithRetry(name, args);
+    }
+    return { instructions: ORDER_INSTRUCTIONS, draftForModel, execute: runTool, confirm, answerUpsell };
 }
 
 function cleanText(value: unknown, length = 120) {
