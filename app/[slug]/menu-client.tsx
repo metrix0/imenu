@@ -930,7 +930,7 @@ export default function MenuClientPage({
     const showClosedStatus = !readOnly && availabilityChecked && (onVacation || (restaurant.preorder_only !== true && (!isRestaurantOpen || closedForToday)));
     const closedThroughToday = closedForToday && (!nextStoreOpening || getOrderScheduleDate(nextStoreOpening) !== getOrderScheduleDate(now));
     const schedulingMessage = isTableOrder ? null : onVacation
-        ? (canScheduleFuture ? "Agende seu pedido para depois das férias." : null)
+        ? (canScheduleFuture ? "Agende seu pedido para quando voltarmos." : null)
         : canScheduleToday
         ? (canScheduleFuture ? "Agende seu pedido para hoje ou outro dia." : "Agende seu pedido para hoje.")
         : canScheduleFuture ? "Agende seu pedido para outro dia." : null;
