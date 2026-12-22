@@ -1050,9 +1050,9 @@ export default function MenuClientPage({
                             fill
                             sizes="100vw"
                             preload
-                            className={defaultBanner ? "object-cover opacity-65 [.imenu-menu-theme-dark_&]:invert" : "object-cover"}
+                            className={defaultBanner ? "object-cover [.imenu-menu-theme-dark_&]:invert" : "object-cover"}
                         />
-                        {!defaultBanner && <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/0 to-transparent pointer-events-none" />}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/0 to-transparent pointer-events-none" />
                     </>
                 )}
             </div>
