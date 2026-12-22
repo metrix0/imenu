@@ -3,7 +3,8 @@ import { onRequestError } from "../../../instrumentation";
 import { query } from "@/lib/database/sql";
 import { SCAN_REPORTING_EXCLUDED_RESTAURANTS } from "../scanReporting";
 import { checkAiFunctionalFailureAlarms } from "../aiFunctionalHealth";
-import { checkMenuScanSuccessRate, recordDevAlert, recordGeminiMenuFallback, recordImageGenerationFailure, recordAiRequestFailure, recordIntegrationProbe, resolveDevIncident, IMAGE_GENERATION_FAILURE_OPERATION } from "../health";
+import { menuLinkErrors } from "@/lib/menu/menuLinkErrors";
+import { checkMenuScanFailures, recordDevAlert, recordGeminiMenuFallback, recordImageGenerationFailure, recordAiRequestFailure, recordIntegrationProbe, resolveDevIncident, IMAGE_GENERATION_FAILURE_OPERATION } from "../health";
 
 jest.mock("@/lib/database/sql", () => ({
     query: jest.fn().mockResolvedValue({rows:[{id:"unit-alert"}],rowCount:1}),
@@ -412,44 +413,62 @@ test("expired maintenance cannot prevent a WAHA alarm", async () => {
     expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"), expect.arrayContaining(["waha:api","alarm"]));
 });
 
-describe("hourly menu scan success-rate alarm", () => {
-    const hour = new Date("2026-12-16T18:02:00Z");
-    test("skips preview and the other three quarter-hour invocations", async () => {
+describe("consecutive menu scan failure alarm", () => {
+    const failures = Array.from({ length: 5 }, (_, i) => ({
+        id: String(10 - i), restaurant_id: `restaurant-${i}`, outcome: "failed",
+    }));
+
+    test("skips preview", async () => {
         deploymentEnvironment = "preview\n";
-        await checkMenuScanSuccessRate(hour);
-        deploymentEnvironment = "production\n";
-        for (const minute of [17, 32, 47]) {
-            await checkMenuScanSuccessRate(new Date(`2026-12-16T18:${minute}:00Z`));
-        }
+        await checkMenuScanFailures();
         expect(mockQuery).not.toHaveBeenCalled();
         expect(global.fetch).not.toHaveBeenCalled();
     });
 
-    test("does not alert or resolve an incident on fewer than five completed scans", async () => {
-        mockQuery.mockResolvedValueOnce({ rows: [{ total: 4, successful: 0 }] });
-        await checkMenuScanSuccessRate(hour);
+    test("selects only eligible completed scans using shared link-error codes and legacy codes", async () => {
+        mockQuery.mockResolvedValueOnce({ rows: [] });
+        await checkMenuScanFailures();
         expect(mockQuery).toHaveBeenCalledTimes(1);
-        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("restaurant_id <> ALL($1::uuid[])"), [SCAN_REPORTING_EXCLUDED_RESTAURANTS]);
+        const [sql, params] = mockQuery.mock.calls[0];
+        expect(sql).toContain("analysis_finished_at IS NOT NULL");
+        expect(sql).toContain("reused_from_attempt_id IS NULL");
+        expect(sql).toContain("restaurant_id <> ALL($1::uuid[])");
+        expect(sql).toContain("outcome = 'success' OR (");
+        expect(sql).toContain("outcome = 'failed'");
+        expect(sql).toContain("error_code IS NOT NULL OR gemini_error IS NOT NULL OR openai_error IS NOT NULL");
+        expect(sql).toContain("coalesce(error_code, '') <> ALL($2::text[])");
+        expect(sql).toContain("^link_http_[0-9]{3}$");
+        expect(sql).toContain("LIMIT 5");
+        expect(params).toEqual([SCAN_REPORTING_EXCLUDED_RESTAURANTS,
+            [...Object.keys(menuLinkErrors), "invalid_files", "scan_result_unavailable"]]);
         expect(global.fetch).not.toHaveBeenCalled();
     });
 
-    test.each([5, 6, 10])("resolves with %i of 10 successful scans (at or above 50%)", async (successful) => {
-        mockQuery.mockResolvedValueOnce({ rows: [{ total: 10, successful }] });
-        await checkMenuScanSuccessRate(hour);
-        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("resolved_at=NOW()"), ["menu-scan:success-rate"]);
+    test.each([
+        ["fewer than five scans", failures.slice(0, 4)],
+        ["a successful scan", [{ ...failures[0], outcome: "success" }, ...failures.slice(1)]],
+        ["a repeated restaurant", [{ ...failures[0], restaurant_id: failures[1].restaurant_id }, ...failures.slice(1)]],
+    ])("does not alarm for %s", async (_description, rows) => {
+        mockQuery.mockResolvedValueOnce({ rows });
+        await checkMenuScanFailures();
+        expect(mockQuery).toHaveBeenCalledTimes(1);
         expect(global.fetch).not.toHaveBeenCalled();
     });
 
-    test("triggers a critical alarm below 50% and reuses the existing incident key", async () => {
-        mockQuery.mockResolvedValueOnce({ rows: [{ total: 5, successful: 2 }] })
-            .mockResolvedValueOnce({ rows: [{ fingerprint: "existing-scan-alarm" }] });
-        await checkMenuScanSuccessRate(hour);
+    test("triggers a critical alarm for five distinct restaurant failures", async () => {
+        mockQuery.mockResolvedValueOnce({ rows: failures });
+        await checkMenuScanFailures();
         expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO public.dev_alerts"),
-            expect.arrayContaining(["critical", "alarm", "menu-scan:success-rate", "existing-scan-alarm"]));
+            expect.arrayContaining(["critical", "alarm", "menu-scan:five-failures:10:9:8:7:6"]));
         expect((global.fetch as jest.Mock).mock.calls[0][1].headers.Priority).toBe("5");
-        expect((global.fetch as jest.Mock).mock.calls[0][1].body).toContain("2/5");
-        expect((global.fetch as jest.Mock).mock.calls[0][1].body).toContain("Últimas 6 horas");
-        expect((global.fetch as jest.Mock).mock.calls[0][1].body).toContain("Limite: 50%");
-        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("interval '6 hours'"), [SCAN_REPORTING_EXCLUDED_RESTAURANTS]);
+        expect((global.fetch as jest.Mock).mock.calls[0][1].body).toContain("5 restaurantes diferentes");
+    });
+
+    test("does not ring again for an already-delivered group of scans", async () => {
+        mockQuery.mockResolvedValueOnce({ rows: failures }).mockResolvedValueOnce({ rows: [] });
+        await checkMenuScanFailures();
+        expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining("ON CONFLICT (fingerprint) DO UPDATE"),
+            expect.arrayContaining(["menu-scan:five-failures:10:9:8:7:6"]));
+        expect(global.fetch).not.toHaveBeenCalled();
     });
 });
