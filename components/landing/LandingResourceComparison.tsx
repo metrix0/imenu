@@ -66,7 +66,7 @@ const RESOURCE_SECTIONS: readonly ResourceSection[] = [
             ["Inbox Omnichannel: Central de Conversas com IA", "iMenu Plus", "limited", "Centralize as conversas no WhatsApp e alterne entre o robô e o atendimento humano."],
             ["Rastreio de hábitos de consumo com IA", "iMenu Plus", "limited", "Identifique hábitos de compra para incentivar novos pedidos."],
             ["Gestor de pedidos (balcão)", "check", "limited", "Registre vendas presenciais e gerencie os pedidos em um só painel."],
-            ["Monitor de cozinha (KDS)", "check", "Varia por plano", "Abra Pedidos Ativos no monitor da cozinha. Acompanhe os pedidos em tempo real, confira adicionais e observações nos detalhes e atualize o status do preparo."],
+            ["Monitor de cozinha (KDS)", "check", "limited", "Abra Pedidos Ativos no monitor da cozinha. Acompanhe os pedidos em tempo real, confira adicionais e observações nos detalhes e atualize o status do preparo."],
             ["Impressão automática de pedidos", "check", "-", "Envie os pedidos automaticamente para a impressora da cozinha.", { only: true }],
             ["Comanda customizável", "check", "-", "Customize os campos, ordem, tamanho e mensagens na sua comanda!", { only: true }],
             ["Suporte humanizado", "support", "limited", "Fale com nossa equipe de suporte todos os dias."],
