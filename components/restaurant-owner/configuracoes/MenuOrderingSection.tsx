@@ -19,6 +19,7 @@ async function requestSettings(id: string, settings?: Settings) {
     const checkedAt = Date.now();
     const response = await qrTableAuthenticatedFetch(`/api/restaurants/${id}/menu-order`, {
         method: settings ? "PATCH" : "GET",
+        cache: "no-store",
         body: settings ? JSON.stringify(settings) : undefined,
     });
     if (response.status === 403 && (await response.clone().json().catch(() => null))?.code === "PLUS_REQUIRED") {
@@ -28,10 +29,10 @@ async function requestSettings(id: string, settings?: Settings) {
     return response;
 }
 
-export default function MenuOrderingSection({ restaurantId, categories }: { restaurantId: string; categories: Category[] }) {
+export default function MenuOrderingSection({ restaurantId, categories, active }: { restaurantId: string; categories: Category[]; active: boolean }) {
     const [data, setData] = useState<Data | null>(null);
     const [failed, setFailed] = useState(false);
-    const [pending, setPending] = useState<boolean | null>(null);
+    const [loadAttempt, setLoadAttempt] = useState(0);
     const plus = useRestaurantPlus(restaurantId);
     const [salesOpen, setSalesOpen] = useState(false);
     const save = useAutoSave<Settings>(plus === true ? restaurantId : null, async settings => {
@@ -43,42 +44,58 @@ export default function MenuOrderingSection({ restaurantId, categories }: { rest
     useEffect(() => {
         if (plus !== true) {
             setData(null);
-            setPending(null);
             setFailed(false);
             return;
         }
-        if (failed) return;
-        let active = true;
-        requestSettings(restaurantId).then(async response => {
-            if (!response.ok) throw new Error("Não foi possível carregar a ordenação.");
-            return response.json();
-        })
-            .then(value => { if (active) setData(value); })
-            .catch(() => { if (active) setFailed(true); });
-        return () => { active = false; };
-    }, [restaurantId, failed, plus]);
+        if (!active || data) return;
+        let cancelled = false;
+        let retryTimer: ReturnType<typeof setTimeout>;
+        setFailed(false);
+        const load = async (attempt = 0) => {
+            const retry = () => {
+                if (cancelled) return;
+                if (attempt < 2) retryTimer = setTimeout(() => void load(attempt + 1), 500 * (attempt + 1));
+                else setFailed(true);
+            };
+            try {
+                const response = await requestSettings(restaurantId);
+                if (cancelled) return;
+                if (!response.ok) {
+                    if (response.status >= 500 || response.status === 429 || response.status === 408) retry();
+                    else setFailed(true);
+                    return;
+                }
+                const value = await response.json() as Data;
+                if (!cancelled) setData(value);
+            } catch {
+                retry();
+            }
+        };
+        void load();
+        return () => { cancelled = true; clearTimeout(retryTimer); };
+    }, [restaurantId, plus, active, data, loadAttempt]);
+
+    useEffect(() => {
+        if (!active || !failed) return;
+        const retry = () => setLoadAttempt(value => value + 1);
+        window.addEventListener("focus", retry);
+        window.addEventListener("online", retry);
+        return () => {
+            window.removeEventListener("focus", retry);
+            window.removeEventListener("online", retry);
+        };
+    }, [active, failed]);
 
     function change(enabled: boolean, pinned: string[]) {
         if (plus === false) {
             setSalesOpen(true);
             return;
         }
-        if (plus !== true) return;
-        if (!data) {
-            setPending(enabled);
-            return;
-        }
+        if (plus !== true || !data) return;
         const validPins = pinned.filter(id => categories.some(category => category.id === id));
         setData({ ...data, enabled, pinned: validPins, lift: null });
         save.schedule({ enabled, pinned: validPins });
     }
-
-    // Wait for the saved pins before applying an early switch click.
-    useEffect(() => {
-        if (plus !== true || !data || pending === null) return;
-        setPending(null);
-        change(pending, data.pinned);
-    }, [data, pending, plus]);
 
     return <><ConfigurationCard
         title={IA_PLUS_MENU_ORDERING.title}
@@ -90,18 +107,12 @@ export default function MenuOrderingSection({ restaurantId, categories }: { rest
                 +{data.lift.toLocaleString("pt-BR")}% em faturamento por visitante
             </span>}
         </>}
-        checked={plus === true && (pending ?? data?.enabled ?? false)}
-        disabled={plus === null || (plus === true && failed)}
+        checked={plus === true && data?.enabled === true}
+        disabled={plus === null || (plus === true && !data)}
         onChange={enabled => change(enabled, data?.pinned ?? [])}
-        collapse={{}}
-        toggleTooltip={plus === false ? "Disponível com iMenu Plus. Assine o plano para ativar a otimização automática do cardápio." : undefined}
-        footer={<>
-            {plus === true && failed && <div className="mt-3 space-y-2">
-                <p role="alert" className="text-sm panel-type-sm text-red-700">Não foi possível carregar a ordenação.</p>
-                <Button variant="secondary" onClick={() => setFailed(false)}>Tentar novamente</Button>
-            </div>}
-            <SaveStatus status={plus !== true ? "idle" : failed ? "error" : pending !== null ? "saving" : save.status} />
-        </>}
+        collapse={{ disabled: plus === null || (plus === true && !data) }}
+        toggleTooltip={plus === false ? "Disponível com iMenu Plus. Assine o plano para ativar a otimização automática do cardápio." : failed ? "Reabra esta aba para carregar as configurações." : undefined}
+        footer={<SaveStatus status={plus !== true ? "idle" : save.status} />}
     >
         {plus === false && <Button variant="secondary" onClick={() => setSalesOpen(true)}>Desbloquear otimização de cardápio</Button>}
         {plus === true && data && <fieldset>

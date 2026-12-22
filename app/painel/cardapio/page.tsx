@@ -21,6 +21,7 @@ import EstoqueTab from "@/components/restaurant-owner/cardapio/tabs/EstoqueTabs"
 import PizzaSettingsSection from "@/components/restaurant-owner/configuracoes/PizzaSettingsSection";
 import MenuOrderingSection from "@/components/restaurant-owner/configuracoes/MenuOrderingSection";
 import MenuWatermarkSection from "@/components/restaurant-owner/cardapio/MenuWatermarkSection";
+import MenuPublishingSettings from "@/components/restaurant-owner/cardapio/MenuPublishingSettings";
 
 import ManageCategoryModal from "@/components/restaurant-owner/cardapio/ManageCategoryModal";
 import ItemDetailsModal from "@/components/restaurant-owner/cardapio/ItemDetailsModal";
@@ -320,7 +321,7 @@ function MenuManagerContent() {
                 {/* Keep the editors mounted after their first visit so pending saves can finish between tabs. */}
                 {settingsVisited && (
                     <div hidden={activeTab !== "Configurações"} className="space-y-4">
-                        <MenuOrderingSection key={`menu-order-${restaurantId}`} restaurantId={restaurantId} categories={categories} />
+                        <MenuOrderingSection key={`menu-order-${restaurantId}`} restaurantId={restaurantId} categories={categories} active={activeTab === "Configurações"} />
                         <PizzaSettingsSection key={restaurantId} restaurantId={restaurantId} categories={categories} />
                         <MenuWatermarkSection key={`watermark-${restaurantId}`} restaurantId={restaurantId} />
                         <SettingsShortcut
@@ -330,6 +331,8 @@ function MenuManagerContent() {
                             action="Personalizar"
                             onClick={() => router.push("/painel/loja#personalizar-cardapio")}
                         />
+                        <MenuPublishingSettings key={`publishing-${restaurantId}`} restaurantId={restaurantId}
+                            restaurantSlug={restaurantSlug ?? null} active={activeTab === "Configurações"} />
                     </div>
                 )}
             </div>

@@ -48,6 +48,13 @@ test("the paid dashboard shows reliable positive uplift and saved pins", async (
     expect(await response.json()).toMatchObject({ enabled: true, pinned: [pin], configured: true, lift: 30 });
 });
 
+test("unavailable experiment results do not prevent loading enabled settings and pins", async () => {
+    (menuSamples as jest.Mock).mockRejectedValue(new Error("temporary database timeout"));
+    const response = await GET(request(), context);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ enabled: true, pinned: [pin], configured: true, lift: null });
+});
+
 test.each([70, 101])("negative and inconclusive gains (%s) are hidden", async mean => {
     (menuSamples as jest.Mock).mockResolvedValue({ manual: sample, automatic: { ...sample, mean } });
     expect(await (await GET(request(), context)).json()).toMatchObject({ lift: null });
