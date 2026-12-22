@@ -5,17 +5,17 @@ import { trackMetaFunnel } from "@/lib/analytics/metaBrowser";
 import { metaCommerceData, type TrackMetaFunnelEvent } from "@/lib/analytics/metaEvents";
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { flushSync } from "react-dom";
 import { getMenuBrandTokens } from "@/lib/menu/brandColor";
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { Restaurant, Menu, Category, ItemsByCategory, Item, Subitem, Subcategory } from "@/lib/types/types";
-import { cardAtDeliveryLabel, isCardAtDeliveryMethod, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
 import { useCheckoutStore } from "@/lib/stores/costumer/checkoutStore";
 import { useCartStore } from "@/lib/stores/costumer/cartStore";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { icons } from "@/lib/utils/fontawesome";
 import { faChair, faChevronRight, faGift, faStar } from "@fortawesome/free-solid-svg-icons";
-import RestaurantWhatsappBadge from "@/components/costumer/RestaurantWhatsappBadge";
+import RestaurantInfoSheet from "@/components/costumer/RestaurantInfoSheet";
 import { supabase } from "@/lib/database/supabaseClient";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
@@ -26,7 +26,6 @@ import { MenuCardMedia, MenuVideoPreviews } from "./menuVideoPreviews";
 import CartBar from "@/components/costumer/CartBar"
 import CartModal from "./CartModal"
 import Tabs from "@/components/ui/Tabs";
-import SearchModal from "./SearchModal";
 import { MenuDisplayPrice } from "./StartingPriceLabels";
 import HistoryModal from "@/components/costumer/HistoryModal";
 import { useHistoryStore } from "@/lib/stores/costumer/historyStore";
@@ -51,23 +50,6 @@ const loadItemOptions = createMenuRequestCache(async (itemId: string): Promise<S
     if (!response.ok) throw new Error("Não foi possível carregar os complementos. Tente novamente.");
     return response.json();
 });
-
-const RESTAURANT_INFO_DAYS = [
-    { day: 1, label: "Segunda-feira" },
-    { day: 2, label: "Terça-feira" },
-    { day: 3, label: "Quarta-feira" },
-    { day: 4, label: "Quinta-feira" },
-    { day: 5, label: "Sexta-feira" },
-    { day: 6, label: "Sábado" },
-    { day: 0, label: "Domingo" },
-];
-
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-    pix: "Pix (Online)",
-    "pix-entrega": "Pix (Na entrega)",
-    dinheiro: "Dinheiro",
-    cartao: "Cartão (Online)",
-};
 
 function formatStoreWhatsapp(value: unknown) {
     const rawDigits = String(value ?? "").replace(/\D/g, "");
@@ -238,7 +220,7 @@ export default function MenuClientPage({
     const [loyalty, setLoyalty] = useState<{ restaurantId: string; offer: LoyaltyOffer | null } | null>(null);
     const loyaltyOffer = loyalty?.restaurantId === restaurant.id ? loyalty.offer : null;
     const savedPhone = useCheckoutStore(state => state.celular);
-    const showLoyaltyLookup = historyOpen || (cartOpen && Boolean(loyaltyOffer));
+    const showLoyaltyLookup = historyOpen || restaurantInfoOpen || (cartOpen && Boolean(loyaltyOffer));
 
     useEffect(() => {
         if (readOnly || isTableOrder) return;
@@ -281,16 +263,20 @@ export default function MenuClientPage({
     }, [restaurant.manual_open_until]);
     const [searchText, setSearchText] = useState("");
     const desktopSearchInput = useRef<HTMLInputElement>(null);
-    const [searchOpen, setSearchOpen] = useState(false);
+    const mobileSearchInput = useRef<HTMLInputElement>(null);
+    const mobileSearchHeader = useRef<HTMLDivElement>(null);
+    const [mobileDraft, setMobileDraft] = useState<string | null>(null);
     const [showMobileSearch, setShowMobileSearch] = useState(false);
+    const [mobileSearchFocused, setMobileSearchFocused] = useState(false);
     const [activeTab, setActiveTab] = useState(categories[0]?.name ?? "");
-    useEffect(() => {
-        if (!categories.some(category => category.name === activeTab)) {
-            setActiveTab(categories[0]?.name ?? "");
-        }
-    }, [categories, activeTab]);
     const [manualScrollLock, setManualScrollLock] = useState(false);
     const query = searchText.trim();
+    const mobileSearchVisible = showMobileSearch || mobileSearchFocused || Boolean(mobileDraft?.trim() || query);
+    useEffect(() => {
+        if (mobileDraft === null) return;
+        const timer = window.setTimeout(() => setSearchText(mobileDraft), 200);
+        return () => window.clearTimeout(timer);
+    }, [mobileDraft]);
     const [couponUsed, setCouponUsed] = useState("");
     const menuCards = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -615,9 +601,34 @@ export default function MenuClientPage({
         category, items: itemsByCategory[category.id] ?? [],
     }))), [categories, itemsByCategory]);
     const matchingGroups = useMemo(() => searchMenu(query), [searchMenu, query]);
+    useEffect(() => {
+        if (!matchingGroups.some(({ category }) => category.name === activeTab)) {
+            setActiveTab(matchingGroups[0]?.category.name ?? "");
+        }
+    }, [matchingGroups, activeTab]);
     const filteredItemsByCat = useMemo(() => Object.fromEntries(
         matchingGroups.map(({ category, items }) => [category.id, items]),
     ), [matchingGroups]);
+    const scrollToMenuStart = useCallback(() => {
+        const menu = menuCards.current;
+        const header = mobileSearchHeader.current;
+        if (!menu || !header?.offsetHeight) return;
+
+        const top = Math.max(0, window.scrollY + menu.getBoundingClientRect().top - header.offsetHeight - 16);
+        if (Math.abs(window.scrollY - top) < 2) return;
+        window.scrollTo({
+            top,
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        });
+    }, []);
+
+    const mobileQuery = mobileDraft === null ? "" : query;
+    const firstCategory = matchingGroups[0]?.category.name ?? "";
+    useEffect(() => {
+        if (!mobileQuery) return;
+        setActiveTab(firstCategory);
+        scrollToMenuStart();
+    }, [mobileQuery, firstCategory, scrollToMenuStart]);
     const taxText = () => {
         if (!deliveryTax) return null;
 
@@ -874,7 +885,7 @@ export default function MenuClientPage({
             }
         );
 
-        categories.forEach((cat) => {
+        matchingGroups.forEach(({ category: cat }) => {
             const el = document.getElementById(`cat-${cat.id}`);
             if (el) {
                 el.setAttribute("data-cat", cat.id.toString());
@@ -883,7 +894,7 @@ export default function MenuClientPage({
         });
 
         return () => observer.disconnect();
-    }, [categories, manualScrollLock]);
+    }, [categories, matchingGroups, manualScrollLock]);
 
     const canScheduleToday = (() => {
         if (!nextOpening || closedForToday || manuallyOpen) return false;
@@ -919,12 +930,10 @@ export default function MenuClientPage({
     const showClosedStatus = !readOnly && availabilityChecked && (onVacation || (restaurant.preorder_only !== true && (!isRestaurantOpen || closedForToday)));
     const closedThroughToday = closedForToday && (!nextStoreOpening || getOrderScheduleDate(nextStoreOpening) !== getOrderScheduleDate(now));
     const schedulingMessage = isTableOrder ? null : onVacation
-        ? (canScheduleFuture ? "Agende seu pedido para depois das férias." : null)
+        ? (canScheduleFuture ? "Agende seu pedido para quando voltarmos." : null)
         : canScheduleToday
         ? (canScheduleFuture ? "Agende seu pedido para hoje ou outro dia." : "Agende seu pedido para hoje.")
         : canScheduleFuture ? "Agende seu pedido para outro dia." : null;
-
-    const infoPaymentMethods = normalizeAllowedPaymentMethods(restaurant.allowed_payment_methods);
 
     const catalog = useMemo(() => matchingGroups.filter(({ items }) => items.length > 0).map(({ category: cat, items }) => (
             <div key={cat.id}>
@@ -1009,7 +1018,6 @@ export default function MenuClientPage({
         backLayers.push({ close: closeOpenedItem });
         if (flavorSearch) backLayers.push({ close: () => setFlavorSearch(false) });
     }
-    if (searchOpen) backLayers.push({ close: () => setSearchOpen(false) });
     if (!readOnly && canOrderFromMenu && cartOpen) {
         backLayers.push({ close: () => {
             setCartOpen(false);
@@ -1165,10 +1173,11 @@ export default function MenuClientPage({
             )}
 
             <div
+                inert={mobileSearchVisible}
                 className={`
         top-7 right-5 fixed flex gap-4 md:hidden
         transition-all duration-300 ease-out
-        ${showMobileSearch
+        ${mobileSearchVisible
                     ? "opacity-0 translate-y-2 pointer-events-none"
                     : "opacity-100 translate-y-0"}
     `}
@@ -1181,49 +1190,72 @@ export default function MenuClientPage({
                     </button>
                 )}
 
-                <div
-                    onClick={() => setSearchOpen(true)}
-                    className="h-10 w-10 rounded-full bg-black/50 text-white flex justify-center items-center"
+                <button
+                    type="button"
+                    aria-label="Buscar no cardápio"
+                    onClick={() => {
+                        // Remove inert before focusing within the tap that opens the mobile keyboard.
+                        flushSync(() => setMobileSearchFocused(true));
+                        mobileSearchInput.current?.focus({ preventScroll: true });
+                        scrollToMenuStart();
+                    }}
+                    className="cursor-pointer h-10 w-10 rounded-full bg-black/50 text-white flex justify-center items-center"
                 >
                     <FontAwesomeIcon icon={icons.faMagnifyingGlass} />
-                </div>
+                </button>
             </div>
 
 
             <div
+                ref={mobileSearchHeader}
+                inert={!mobileSearchVisible}
                 className={`
         md:hidden fixed w-full top-0 bg-[var(--im-menu-surface,#fff)] z-[40] border-b border-[var(--im-menu-border,#f3f4f6)]
         transition-all duration-300 ease-out
-        ${showMobileSearch
+        ${mobileSearchVisible
                     ? "opacity-100 translate-y-0"
                     : "opacity-0 -translate-y-2 pointer-events-none"}
     `}
             >
                 <div className="px-4 py-2 shadow-sm flex items-center gap-3">
-                    <button
-                        onClick={() => setSearchOpen(true)}
-                        className="flex-1 focus:outline-none"
-                        onFocus={(e) => e.preventDefault()}
-                    >
+                    <div className="flex-1 min-w-0">
                         <Input
+                            ref={mobileSearchInput}
                             icon={<FontAwesomeIcon icon={icons.faMagnifyingGlass} />}
                             placeholder="Buscar no cardápio..."
-                            readOnly
+                            aria-label="Buscar no cardápio"
+                            inputMode="search"
+                            enterKeyHint="search"
+                            value={mobileDraft ?? searchText}
                             className="focus:outline-none focus:border-[var(--im-menu-border,#d1d5db)]"
-                            onFocus={(e) => e.preventDefault()}
+                            onFocus={() => setMobileSearchFocused(true)}
+                            onBlur={() => setMobileSearchFocused(false)}
+                            onChange={(event) => {
+                                const value = event.target.value;
+                                setMobileDraft(value || null);
+                                if (!value) setSearchText("");
+                            }}
+                            onKeyDown={(event) => {
+                                if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+                            }}
+                            onClear={() => {
+                                setMobileDraft(null);
+                                setSearchText("");
+                                mobileSearchInput.current?.focus({ preventScroll: true });
+                            }}
                         />
-                    </button>
+                    </div>
                 </div>
 
-                <div className="hidden-x-scroll mt-1 px-2 overflow-x-auto">
+                {matchingGroups.length > 0 && <div className="hidden-x-scroll mt-1 px-2 overflow-x-auto">
                     <Tabs
-                        tabs={categories.map((c) => c.name)}
+                        tabs={matchingGroups.map(({ category }) => category.name)}
                         active={activeTab}
                         onChange={handleTabChange}
                         className="border-none"
                         childClassName="whitespace-nowrap"
                     />
-                </div>
+                </div>}
             </div>
 
 
@@ -1233,7 +1265,7 @@ export default function MenuClientPage({
                 </div>
             )}
 
-            <div ref={menuCards} className="mt-8 px-4 md:mx-44 space-y-12 pb-20 2xl:mx-80 2xl:mt-12 relative">
+            <div ref={menuCards} className={`mt-8 px-4 md:mx-44 space-y-12 pb-20 2xl:mx-80 2xl:mt-12 relative ${query ? "min-h-[calc(100svh-7rem)] md:min-h-0" : ""}`}>
                 <div className="absolute top-0 right-4 hidden md:flex justify-end gap-[8px]!">
                     {!readOnly && !isTableOrder && loyaltyOffer && (
                         <Button
@@ -1253,7 +1285,10 @@ export default function MenuClientPage({
                             icon={<FontAwesomeIcon icon={icons.faMagnifyingGlass} />}
                             placeholder="Buscar..."
                             value={searchText}
-                            onChange={(e) => setSearchText(e.target.value)}
+                            onChange={(e) => {
+                                setMobileDraft(null);
+                                setSearchText(e.target.value);
+                            }}
                             className="!py-2 pr-10"
                         />
                         <button
@@ -1266,6 +1301,7 @@ export default function MenuClientPage({
                             }`}
                             onPointerDown={(event) => event.preventDefault()}
                             onClick={() => {
+                                setMobileDraft(null);
                                 setSearchText("");
                                 desktopSearchInput.current?.focus();
                             }}
@@ -1287,7 +1323,7 @@ export default function MenuClientPage({
                 <MenuVideoPreviews
                     menu={menuCards}
                     visibleItems={filteredItemsByCat}
-                    enabled={!openedItem && !cartOpen && !searchOpen && !historyOpen && !restaurantInfoOpen && !restaurantCartWarningVisible}
+                    enabled={!openedItem && !cartOpen && !historyOpen && !restaurantInfoOpen && !restaurantCartWarningVisible}
                 />
             </div>
 
@@ -1310,15 +1346,6 @@ export default function MenuClientPage({
                     deliveryTime={deliveryTime}
                     trackMeta={trackMeta}
                     slug={slug}
-                />
-            )}
-
-            {searchOpen && (
-                <SearchModal
-                    categories={categories}
-                    itemsByCategory={itemsByCategory}
-                    onClose={() => setSearchOpen(false)}
-                    onSelect={(item) => { setSearchOpen(false); void handleItemClick(item); }}
                 />
             )}
 
@@ -1397,77 +1424,21 @@ export default function MenuClientPage({
                 />
             )}
 
-            <ModalMobile
+            <RestaurantInfoSheet
                 open={restaurantInfoOpen}
                 onClose={() => setRestaurantInfoOpen(false)}
-                height={0.93}
-                handle={true}
-                xPadding={false}
-                className="md:!h-[76dvh] md:!max-w-xl 2xl:!max-w-2xl"
-            >
-                <div className="px-5 pb-8 pt-2 md:px-6 md:pt-6 2xl:px-8">
-                    <div className="flex items-center gap-3 border-b border-[var(--im-menu-border,#e5e7eb)] pb-4">
-                        {restaurant.logo_url && (
-                            <Image
-                                src={restaurant.logo_url}
-                                alt=""
-                                width={56}
-                                height={56}
-                                className="h-12 w-12 rounded-full border border-[var(--im-menu-border,#e5e7eb)] object-cover 2xl:h-14 2xl:w-14"
-                            />
-                        )}
-                        <div className="min-w-0">
-                            <h2 className="truncate text-lg font-semibold 2xl:text-2xl">{restaurant.name}</h2>
-                            <p className="mt-0.5 text-sm text-[var(--im-menu-muted,#6b7280)] 2xl:text-base">
-                                {(isRestaurantOpen && !closedForToday) ? "Aberto agora" : "Fechado agora"}
-                            </p>
-                        </div>
-                    </div>
-
-                    {!isTableOrder && restaurantWhatsapp && (
-                        <div className="mt-4">
-                            <RestaurantWhatsappBadge whatsapp={restaurantWhatsapp} />
-                        </div>
-                    )}
-
-                    <section className="mt-6">
-                        <h3 className="text-base font-semibold 2xl:text-xl">Horários de atendimento</h3>
-                        <div className="mt-3 divide-y divide-[var(--im-menu-border,#f3f4f6)] rounded-xl border border-[var(--im-menu-border,#e5e7eb)] px-4">
-                            {RESTAURANT_INFO_DAYS.map(({ day, label }) => {
-                                const slots: { open: string; close: string }[] = Array.isArray(restaurant.availability_json?.[day])
-                                    ? restaurant.availability_json[day]
-                                    : [];
-                                return (
-                                    <div key={day} className="flex items-start justify-between gap-4 py-3 text-sm 2xl:text-base">
-                                        <span className="font-medium text-[var(--im-menu-text-soft,#1f2937)]">{label}</span>
-                                        <span className={`text-right ${slots.length ? "text-[var(--im-menu-muted,#4b5563)]" : "text-[var(--im-menu-subtle,#9ca3af)]"}`}>
-                                            {slots.length
-                                                ? slots.map((slot) => `${slot.open} - ${slot.close}`).join(" · ")
-                                                : "Fechado"}
-                                        </span>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </section>
-
-                    <section className="mt-6">
-                        <h3 className="text-base font-semibold 2xl:text-xl">Formas de pagamento</h3>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                            {infoPaymentMethods.map((method) => (
-                                <span
-                                    key={method}
-                                    className="rounded-full border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)] px-3 py-1.5 text-sm text-[var(--im-menu-text-soft,#374151)] 2xl:text-base"
-                                >
-                                    {isCardAtDeliveryMethod(method)
-                                        ? cardAtDeliveryLabel(method, restaurant.delivery_disabled ? "retirada" : null)
-                                        : restaurant.delivery_disabled === true && method === "pix-entrega" ? "Pix (Na retirada)" : PAYMENT_METHOD_LABELS[method] || method}
-                                </span>
-                            ))}
-                        </div>
-                    </section>
-                </div>
-            </ModalMobile>
+                restaurant={restaurant}
+                now={now}
+                isOpen={isRestaurantOpen && !closedForToday}
+                nextOpening={nextStoreOpening ? formatStoreReopening(nextStoreOpening, now) : null}
+                whatsapp={restaurantWhatsapp}
+                tableOrder={isTableOrder}
+                showOrders={!readOnly && !isTableOrder}
+                onOpenHistory={() => {
+                    setRestaurantInfoOpen(false);
+                    setHistoryOpen(true);
+                }}
+            />
 
             <ModalMobile
                 open={!readOnly && restaurantCartWarningVisible}

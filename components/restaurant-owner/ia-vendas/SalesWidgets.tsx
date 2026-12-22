@@ -1,7 +1,7 @@
 "use client";
 import { CARD_AT_DELIVERY_LABELS, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpRight, Lock, TrendingUp } from "lucide-react";
 import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import styles from "./AnalysisReport.module.css";
@@ -29,6 +29,79 @@ export function SalesDisclosure({ label, children }: { label: string; children: 
         {children}
       </CollapsibleContent>
     </div>
+  );
+}
+
+export function imagePreviewProgress(elapsedMs: number) {
+  const elapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+  return Math.min(99, Math.floor(elapsed <= 9000 ? elapsed * 95 / 9000 : 95 + (elapsed - 9000) / 2500));
+}
+
+function ImagePreviewComparison({ title, before, after, pending = false, startedAt, failed = false }: {
+  title: string;
+  before?: string | null;
+  after?: string | null;
+  pending?: boolean;
+  startedAt?: string;
+  failed?: boolean;
+}) {
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    if (!pending || !startedAt) return;
+    const update = () => setProgress(imagePreviewProgress(Date.now() - Date.parse(startedAt)));
+    update();
+    const timer = window.setInterval(update, 100);
+    return () => window.clearInterval(timer);
+  }, [pending, startedAt]);
+  return (
+    <div className="grid grid-cols-2 gap-3 min-[1920px]:gap-5">
+      {([["Antes", before], ["Depois", after]] as const).map(([label, url]) => {
+        const generated = label === "Depois";
+        const loading = generated && pending;
+        const percent = startedAt ? progress : 0;
+        return (
+          <figure key={label}>
+            <div className="relative aspect-square overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft">
+              {url ? (
+                <Image src={url} alt={`${label}: ${title}`} fill unoptimized className="object-contain" />
+              ) : loading ? (
+                <div className="absolute inset-0 overflow-hidden bg-[var(--im-menu-raised,#e5e7eb)]">
+                  <div className="absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] ease-linear bg-gradient-to-r from-transparent via-[var(--im-menu-shimmer,rgba(255,255,255,0.6))] to-transparent motion-reduce:animate-none" />
+                </div>
+              ) : (
+                <span className="flex h-full items-center justify-center text-xs panel-type-xs text-gray-500 panel-text-secondary">
+                  {generated && failed ? "Imagem indisponível" : "Sem imagem"}
+                </span>
+              )}
+              {loading && (
+                <span role="progressbar" aria-label={`Geração da imagem: ${title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}
+                  className="absolute bottom-2 right-2 rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-gray-700">
+                  {percent}%
+                </span>
+              )}
+            </div>
+            <figcaption className="mt-1 text-center text-xs panel-type-xs text-gray-500 panel-text-secondary min-[1920px]:mt-2 min-[1920px]:text-sm">
+              {label}
+            </figcaption>
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PendingImageCard({ card }: { card: Data }) {
+  const failed = card.type === "image_failed";
+  const title = `Atualizar imagem: ${card.label}`;
+  return (
+    <article className="my-4 rounded-[12px] border panel-control-border border-[var(--panel-border)] bg-[var(--panel-background)] p-3 min-[1920px]:px-6 min-[1920px]:py-5">
+      <div className="mb-2 flex flex-wrap items-start justify-between gap-2 min-[1920px]:mb-3 min-[1920px]:gap-4">
+        <h3 className="font-semibold panel-weight-medium text-gray-900 panel-text-primary min-[1920px]:text-lg">{title}</h3>
+        <Badge variant="neutral">{failed ? "Não concluído" : "Gerando imagem…"}</Badge>
+      </div>
+      <ImagePreviewComparison title={title} before={card.before} pending={!failed} startedAt={card.started_at} failed={failed} />
+      {failed && <p role="status" className="mt-3 text-xs panel-type-xs text-red-700">{card.error}</p>}
+    </article>
   );
 }
 
@@ -885,33 +958,7 @@ export function ActionPreview({
   return (
     <div className={flat ? styles.flatOperations : "space-y-2"}>
       {action.image && (
-        <div className="grid grid-cols-2 gap-3 min-[1920px]:gap-5">
-          {[
-            ["Antes", action.image.before],
-            ["Depois", action.image.after],
-          ].map(([label, url]) => (
-            <figure key={label}>
-              <div className="relative aspect-square overflow-hidden rounded-lg panel-radius-card bg-gray-100 panel-bg-soft">
-                {url ? (
-                  <Image
-                    src={url}
-                    alt={`${label}: ${action.title}`}
-                    fill
-                    unoptimized
-                    className="object-contain"
-                  />
-                ) : (
-                  <span className="flex h-full items-center justify-center text-xs panel-type-xs text-gray-500 panel-text-secondary">
-                    Sem imagem
-                  </span>
-                )}
-              </div>
-              <figcaption className="mt-1 text-center text-xs panel-type-xs text-gray-500 panel-text-secondary min-[1920px]:mt-2 min-[1920px]:text-sm">
-                {label}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+        <ImagePreviewComparison title={action.title} before={action.image.before} after={action.image.after} />
       )}
       {action.image_jobs?.map((job, i) => (
         <div key={i} className="rounded-lg panel-radius-card bg-gray-50 panel-bg-canvas p-3 text-sm panel-type-sm">

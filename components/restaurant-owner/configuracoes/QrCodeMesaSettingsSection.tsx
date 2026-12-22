@@ -353,13 +353,13 @@ export default function QrCodeMesaSettingsSection({
             const payload = (await response.json()) as { error?: string };
             if (!response.ok) {
                 throw new Error(
-                    payload.error || "Não foi possível cancelar a assinatura."
+                    payload.error || "Não foi possível cancelar a renovação."
                 );
             }
 
             setCancelAddonId(null);
             setToast({
-                message: "Assinatura cancelada.",
+                message: "Renovação cancelada.",
                 type: "success",
             });
             void useSalesStore.getState().refreshPlus(restaurantId, true);
@@ -369,7 +369,7 @@ export default function QrCodeMesaSettingsSection({
                 message:
                     error instanceof Error
                         ? error.message
-                        : "Não foi possível cancelar a assinatura.",
+                        : "Não foi possível cancelar a renovação.",
                 type: "error",
             });
         } finally {
@@ -547,15 +547,16 @@ export default function QrCodeMesaSettingsSection({
                 onConfirm={() => void cancelSubscription()}
                 title={
                     cancelAddon
-                        ? `Descadastrar ${addonProductName(cancelAddon.product_key)}?`
-                        : "Descadastrar adicional?"
+                        ? `Cancelar renovação do ${addonProductName(cancelAddon.product_key)}?`
+                        : "Cancelar renovação?"
                 }
                 description={
                     cancelAddon?.current_period_ends_at
-                        ? `A assinatura será cancelada. O acesso atual continua até ${formatDate(cancelAddon.current_period_ends_at)} e o histórico de pagamentos será mantido.`
-                        : "A assinatura será cancelada e o histórico de pagamentos será mantido."
+                        ? "A renovação automática será cancelada. Seu acesso continua até o fim do período já pago e o histórico de pagamentos será mantido."
+                        : "A renovação automática será cancelada e o histórico de pagamentos será mantido."
                 }
-                confirmLabel="Descadastrar"
+                cancelLabel="Manter renovação"
+                confirmLabel="Cancelar renovação"
                 isLoading={canceling}
                 variant="danger"
             />
@@ -661,7 +662,7 @@ export default function QrCodeMesaSettingsSection({
                                                         )
                                                     }
                                                 >
-                                                    Descadastrar do plano
+                                                    Cancelar renovação
                                                 </Button>
                                             )}
                                         </div>

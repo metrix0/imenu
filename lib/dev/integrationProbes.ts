@@ -1,5 +1,5 @@
 import { OPENAI_FEATURES, openAiFeatureKey, type OpenAIFeature } from "@/lib/api/openAiFeatureKeys";
-import { loadFeatureKeys } from "@/lib/api/openAiCostKeys";
+import { loadFeatureKeys, SHARED_OPENAI_KEY_LABEL } from "@/lib/api/openAiCostKeys";
 import { checkAiFunctionalFailureAlarms, readAiFunctionalFailures } from "@/lib/dev/aiFunctionalHealth";
 import { query } from "@/lib/database/sql";
 import { checkCnefe } from "@/lib/delivery/cnefe";
@@ -95,7 +95,10 @@ async function checkOpenAiDailySpend(): Promise<void> {
         limit: "2",
     }).toString();
 
+    url.searchParams.append("group_by", "api_key_id");
+
     try {
+        const featureKeys = await loadFeatureKeys(adminKey);
         const response = await fetch(url, {
             headers: { Authorization: `Bearer ${adminKey}`, Accept: "application/json" },
             cache: "no-store",
@@ -103,7 +106,7 @@ async function checkOpenAiDailySpend(): Promise<void> {
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = await response.json() as {
-            data?: { start_time: number; results?: { amount?: { value?: number; currency?: string } }[] }[];
+            data?: { start_time: number; results?: { api_key_id?: string | null; amount?: { value?: number; currency?: string } }[] }[];
             has_more?: boolean;
         };
         if (!Array.isArray(payload.data) || payload.has_more !== false) throw new Error("Resposta incompleta.");
@@ -116,6 +119,7 @@ async function checkOpenAiDailySpend(): Promise<void> {
             }
             let usd = 0;
             for (const item of bucket.results) {
+                if (!item.api_key_id || !featureKeys.has(item.api_key_id)) continue;
                 const amount = item.amount;
                 if (amount?.currency?.toLowerCase() !== "usd" || !Number.isFinite(amount.value)) {
                     throw new Error("Valor de cobrança inválido.");
@@ -136,6 +140,7 @@ async function checkOpenAiDailySpend(): Promise<void> {
                 trigger: "alarm",
                 operation: "Gasto diário OpenAI",
                 incidentKey: `openai:daily-cost:${date}`,
+                maxAlarmOccurrences: 3,
             });
         }
     } catch (error) {
@@ -198,7 +203,7 @@ async function geminiRelatedCost(): Promise<string> {
     url.searchParams.append("group_by", "line_item");
     url.searchParams.append("group_by", "api_key_id");
     try {
-        const featureKeys = await loadFeatureKeys(adminKey).catch(() => new Map<string, string>());
+        const featureKeys = await loadFeatureKeys(adminKey);
         const scanKeys = new Set([...featureKeys].filter(([, label]) => label === OPENAI_FEATURES.menuScan.label).map(([id]) => id));
         const response = await fetch(url, {
             headers: { Authorization: `Bearer ${adminKey}`, Accept: "application/json" },
@@ -219,7 +224,7 @@ async function geminiRelatedCost(): Promise<string> {
             for (const item of day.results || []) {
                 if (item.amount?.currency?.toLowerCase() !== "usd" || !Number.isFinite(item.amount.value)) continue;
                 if (item.api_key_id && scanKeys.has(item.api_key_id)) usd += Number(item.amount.value);
-                else if (!item.api_key_id || !featureKeys.has(item.api_key_id)) {
+                else if (item.api_key_id && featureKeys.get(item.api_key_id) === SHARED_OPENAI_KEY_LABEL) {
                     if (/\bgpt-4\.1(?:-[0-9]{4}-[0-9]{2}-[0-9]{2})?(?![a-z0-9._-])/i.test(item.line_item || "")) legacyUsd += Number(item.amount.value);
                 }
             }
@@ -489,9 +494,54 @@ async function publicServices(): Promise<ProbeResult[]> {
         brasilapi(),
         viacep(),
         remote("jina", "Leitura pública", "https://r.jina.ai/https://example.com/", { Accept: "text/plain" }),
+        checkJinaTokenBalance(),
     ]);
     return [nominatim, brasilapiResult, viacepResult, jinaResult,
         missing("google", "Geocodificação", "Consulta de chave não executada para evitar cobrança.")];
+}
+
+const JINA_LOW_BALANCE_TOKENS = 1_000_000; // 10% of Jina's initial 10M-token allowance.
+const JINA_BALANCE_INCIDENT = "integration:jina:token-balance";
+
+async function checkJinaTokenBalance(): Promise<void> {
+    const key = configured("JINA_API_KEY");
+    if (!key) return;
+
+    try {
+        // Use the billing endpoint used by Jina's own dashboard. The key is
+        // submitted in the request body, never in the URL or diagnostic logs.
+        const response = await fetch("https://billing.jina.ai/api/v1/api_keys/lookup", {
+            method: "POST",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({ api_keys: [key] }),
+            cache: "no-store",
+            redirect: "error",
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+        if (!response.ok) {
+            await response.body?.cancel();
+            throw new Error("Saldo indisponível.");
+        }
+        const payload = await response.json() as { data?: ({ wallet?: { total_balance?: number } } | null)[] };
+        const balance = payload.data?.[0]?.wallet?.total_balance;
+        if (typeof balance !== "number" || !Number.isFinite(balance)) throw new Error("Saldo inválido.");
+
+        if (balance > JINA_LOW_BALANCE_TOKENS) {
+            await resolveDevIncident(JINA_BALANCE_INCIDENT);
+            return;
+        }
+        await recordDevAlert({
+            source: "jina",
+            title: "Jina Reader: saldo de tokens baixo",
+            message: `Restam ${Math.max(0, balance).toLocaleString("pt-BR")} tokens. Limite de alerta: 1.000.000 de tokens (10% da franquia inicial).`,
+            operation: "Saldo de tokens Jina",
+            severity: "warning",
+            trigger: "notification",
+            incidentKey: JINA_BALANCE_INCIDENT,
+        });
+    } catch {
+        console.warn("[JINA_TOKEN_BALANCE] Não foi possível verificar o saldo.");
+    }
 }
 
 export async function runIntegrationChecks(): Promise<ProbeResult[]> {

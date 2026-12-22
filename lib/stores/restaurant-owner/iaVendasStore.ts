@@ -257,6 +257,21 @@ export const useSalesStore = create<State>((set, get) => ({
           if (!raw) continue;
           const data = JSON.parse(raw);
           if (event === "status") set({ status: data.message });
+          if (event === "reply") {
+            set(state => state.restaurant_id === current.restaurant_id && state.conversation_id === conversation
+              ? { messages: [...state.messages.filter(message => message.id !== data.message.id), data.message], status: "" }
+              : state);
+          }
+          if (event === "image") {
+            set(state => state.restaurant_id === current.restaurant_id && state.conversation_id === conversation
+              ? {
+                  messages: state.messages.map(message => message.id === data.message_id
+                    ? { ...message, cards: message.cards.map(card => card.id === data.card.id && card.type === "image_pending" ? data.card : card) }
+                    : message),
+                  actions: data.action ? [...state.actions.filter(action => action.id !== data.action.id), data.action] : state.actions,
+                }
+              : state);
+          }
           if (event === "error") {
             if (data.code === "IA_PLUS_REQUIRED") set({ upgradeRequired: true });
             else error = data.message;
@@ -274,7 +289,8 @@ export const useSalesStore = create<State>((set, get) => ({
     } catch (e) {
       error = (e as Error).message;
     } finally {
-      await get().load(current.restaurant_id, conversation);
+      if (get().restaurant_id === current.restaurant_id && get().conversation_id === conversation)
+        await get().load(current.restaurant_id, conversation);
       set({ busy: false, status: "", error });
     }
     return delivered && error === null;

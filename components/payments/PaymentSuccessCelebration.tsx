@@ -13,7 +13,7 @@ import {
     useAutoPopup,
 } from "@/components/common/AutoPopupProvider";
 import Button from "@/components/ui/Button";
-import Modal from "@/components/ui/Modal";
+import Modal, { useModalExitSnapshot } from "@/components/ui/Modal";
 import { Check as LucideCheck, Gift as LucideGift } from "lucide-react";
 
 const CHECKOUT_RECONCILE_ATTEMPTS = 40;
@@ -169,8 +169,7 @@ export default function PaymentSuccessCelebration({
     const [purchasedRestaurantId, setPurchasedRestaurantId] = useState<string | null>(null);
     const [savingSetup, setSavingSetup] = useState(false);
     const [setupLayout, setSetupLayout] = useState<"default" | "marketing" | "personalize" | "explore">("default");
-    const wideSetup = setupLayout === "personalize" || setupLayout === "explore";
-    const setupHeight = setupLayout === "personalize" ? 720 : setupLayout === "explore" ? 650 : setupLayout === "marketing" ? 760 : 560;
+    const [reloadPending, setReloadPending] = useState(false);
     const savingSetupRef = useRef(false);
     const setupHandoffKey = renderSetup ? `payment-success:${successEventName}` : null;
     const changeSetupSaving = useCallback((saving: boolean) => {
@@ -183,8 +182,20 @@ export default function PaymentSuccessCelebration({
         enabled: requested,
         bypassSessionLimit: true,
     });
+    const displayedSetup = useModalExitSnapshot(popup.open, {
+        present: popup.open,
+        layout: setupLayout,
+        restaurantId: purchasedRestaurantId ?? restaurantId,
+    });
+    const layout = displayedSetup.layout;
+    const wideSetup = layout === "personalize" || layout === "explore";
+    const setupHeight = layout === "personalize" ? 720 : layout === "explore" ? 650 : layout === "marketing" ? 760 : 560;
     const partyCleanupRef = useRef<(() => void) | null>(null);
     const reloadAfterCloseRef = useRef(false);
+
+    useEffect(() => {
+        if (reloadPending && !displayedSetup.present) window.location.reload();
+    }, [reloadPending, displayedSetup.present]);
 
     useEffect(() => {
         const checkoutState = new URLSearchParams(window.location.search).get(
@@ -321,7 +332,7 @@ export default function PaymentSuccessCelebration({
 
         if (reloadAfterCloseRef.current) {
             reloadAfterCloseRef.current = false;
-            window.location.reload();
+            setReloadPending(true);
         }
     };
 
@@ -329,13 +340,13 @@ export default function PaymentSuccessCelebration({
         <Modal height={renderSetup ? setupHeight : 560}
             open={popup.open}
             onClose={() => closeCelebration()}
-            className={renderSetup ? (setupLayout === "personalize" ? "max-w-4xl overflow-y-hidden!" : wideSetup ? "max-w-3xl overflow-y-hidden! md:!h-[490px]" : "max-w-xl overflow-y-hidden!") : "max-w-xl"}
+            className={renderSetup ? (layout === "personalize" ? "max-w-4xl overflow-y-hidden!" : wideSetup ? "max-w-3xl overflow-y-hidden! md:!h-[490px]" : "max-w-xl overflow-y-hidden!") : "max-w-xl"}
             bodyClassName={renderSetup ? "h-full min-h-0" : undefined}
             fixedHeight={Boolean(renderSetup)}
             showCloseButton={!savingSetup}
         >
-            {renderSetup ? popup.open && renderSetup({
-                restaurantId: purchasedRestaurantId ?? restaurantId,
+            {renderSetup ? displayedSetup.present && renderSetup({
+                restaurantId: displayedSetup.restaurantId,
                 onClose: closeCelebration,
                 onSavingChange: changeSetupSaving,
                 onLayoutChange: setSetupLayout,

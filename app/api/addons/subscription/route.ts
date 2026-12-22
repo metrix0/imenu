@@ -148,7 +148,7 @@ async function subscriptionAction(request: Request, action: "cancel" | "reactiva
         }
 
         return NextResponse.json(
-            { error: action === "cancel" ? "Não foi possível cancelar a assinatura." : "Não foi possível reativar a assinatura." },
+            { error: action === "cancel" ? "Não foi possível cancelar a renovação." : "Não foi possível reativar a assinatura." },
             { status: 500 }
         );
     }

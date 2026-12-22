@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { query } from "@/lib/database/sql";
 import { SCAN_REPORTING_EXCLUDED_RESTAURANTS } from "@/lib/dev/scanReporting";
+import { menuLinkErrors } from "@/lib/menu/menuLinkErrors";
 
 export const INTEGRATIONS = [
     { id: "asaas", name: "Asaas", priority: 1 },
@@ -36,6 +37,7 @@ export type DevAlertInput = {
     incidentKey?: string;
     deliveryKey?: string;
     repeatAlarm?: boolean;
+    maxAlarmOccurrences?: number;
     notificationDelayMinutes?: number;
 };
 
@@ -111,6 +113,7 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
     // Repeated monitoring alarms ring on each qualifying detection. Individual
     // AI failures opt out and use an event-specific delivery key instead.
     const repeatedAlarm = input.repeatAlarm !== false && trigger === "alarm" && ["waha", "openai", "menu-scan", "ibge"].includes(source);
+    const cappedAlarm = repeatedAlarm && Boolean(incidentKey) && input.maxAlarmOccurrences !== undefined;
     let alertId: string | undefined;
     let storageFailed = false;
     try {
@@ -124,6 +127,9 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
               AND (dev_alerts.trigger_type IS DISTINCT FROM 'notification'
                    OR dev_alerts.delivery_error IS NOT NULL
                    OR dev_alerts.last_seen_at < NOW() - INTERVAL '2 minutes')`
+            : cappedAlarm ? `ON CONFLICT (incident_key) WHERE incident_key IS NOT NULL AND resolved_at IS NULL
+                DO UPDATE SET occurrences=dev_alerts.occurrences+1,last_seen_at=NOW(),message=excluded.message,http_status=excluded.http_status
+                WHERE dev_alerts.occurrences < $10::int`
             : input.deliveryKey && !repeatedAlarm ? `ON CONFLICT (fingerprint) DO UPDATE SET
                 delivery_error=NULL, last_seen_at=NOW(), occurrences=dev_alerts.occurrences+1
             WHERE NOT dev_alerts.phone_notified
@@ -134,12 +140,13 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
              VALUES ($1,$2,$3,$4,$9,false,false,$5,$6,$7,$8,NOW())`;
         const params = [source, title.slice(0, 200), input.message.slice(0, 4000), severity, delayedNotification ? "none" : trigger,
             input.operation?.slice(0, 150) || null, input.httpStatus ?? null, incidentKey, input.deliveryKey ?? null,
-            ...(delayedNotification ? [input.notificationDelayMinutes] : [])];
+            ...(delayedNotification ? [input.notificationDelayMinutes] : cappedAlarm ? [input.maxAlarmOccurrences] : [])];
         const claimed = await query<{ id: string; trigger_type?: AlertTrigger }>(`${insert} ${conflict} RETURNING id,trigger_type`, params);
         alertId = claimed.rows[0]?.id;
         if (delayedNotification && alertId && claimed.rows[0]?.trigger_type !== "notification") {
             return { phoneNotified: false, deliveryError: null };
         }
+        if (!alertId && cappedAlarm) return { phoneNotified: false, deliveryError: null };
         if (!alertId && repeatedAlarm) {
             const existing = await query<{ id: string }>(
                 `UPDATE public.dev_alerts SET occurrences=occurrences+1,last_seen_at=NOW(),message=$2,http_status=$3,
@@ -172,8 +179,8 @@ export async function recordDevAlert(input: DevAlertInput): Promise<DevAlertResu
         }
     } catch (error) {
         if (input.deliveryKey && !repeatedAlarm) throw error;
-        // Without persistent evidence of the delay, do not notify early.
-        if (delayedNotification) return { phoneNotified: false, deliveryError: null };
+        // Delayed and capped deliveries require persistent evidence before sending.
+        if (delayedNotification || cappedAlarm) return { phoneNotified: false, deliveryError: null };
         // If PostgreSQL is unavailable, still attempt the urgent notification.
         storageFailed = true;
         console.error("[DEV_HEALTH] Não foi possível registrar alerta:", error instanceof Error ? error.name : "unknown");
@@ -273,43 +280,35 @@ export async function recordAiRequestFailure(feature: string, detail: string, st
     }
 }
 
-const MENU_SCAN_RATE_INCIDENT = "menu-scan:success-rate";
-
-// The integration-health timer runs at minutes 02, 17, 32 and 47.
-// Sample only its first invocation of the hour, with no additional cron.
-export async function checkMenuScanSuccessRate(now = new Date()): Promise<void> {
-    if (now.getUTCMinutes() >= 15 || !isProductionAlertRuntime()) return;
-    const { rows } = await query<{ total: number; successful: number }>(
-        `SELECT count(*)::int AS total,
-                count(*) FILTER (WHERE outcome = 'success')::int AS successful
+// The integration-health timer checks the latest five completed, eligible scans every 15 minutes.
+export async function checkMenuScanFailures(): Promise<void> {
+    if (!isProductionAlertRuntime()) return;
+    const { rows } = await query<{ id: string; restaurant_id: string; outcome: string }>(
+        `SELECT id::text AS id, restaurant_id, outcome
          FROM public.menu_scan_events
-         WHERE created_at >= now() - interval '6 hours'
-           AND (analysis_finished_at IS NOT NULL OR (attempt_id IS NULL AND elapsed_ms > 0))
+         WHERE (analysis_finished_at IS NOT NULL OR (attempt_id IS NULL AND elapsed_ms > 0))
            AND reused_from_attempt_id IS NULL
-           AND outcome IN ('success', 'failed', 'empty')
-           AND coalesce(error_code, '') NOT IN ('invalid_files', 'invalid_link_input', 'scan_result_unavailable')
-           AND (restaurant_id IS NULL OR restaurant_id <> ALL($1::uuid[]))`,
-        [SCAN_REPORTING_EXCLUDED_RESTAURANTS]
+           AND restaurant_id <> ALL($1::uuid[])
+           AND (outcome = 'success' OR (
+                outcome = 'failed'
+                AND (error_code IS NOT NULL OR gemini_error IS NOT NULL OR openai_error IS NOT NULL)
+                AND coalesce(error_code, '') <> ALL($2::text[])
+                AND coalesce(error_code, '') !~ '^link_http_[0-9]{3}$'
+           ))
+         ORDER BY COALESCE(analysis_finished_at, created_at + elapsed_ms * interval '1 millisecond') DESC, menu_scan_events.id DESC
+         LIMIT 5`,
+        [SCAN_REPORTING_EXCLUDED_RESTAURANTS, [...Object.keys(menuLinkErrors), "invalid_files", "scan_result_unavailable"]]
     );
-    const total = Number(rows[0]?.total ?? 0);
-    const successful = Number(rows[0]?.successful ?? 0);
-    // Small samples neither trigger a new alarm nor imply recovery.
-    if (total < 5) return;
-    if (successful * 2 >= total) {
-        await resolveDevIncident(MENU_SCAN_RATE_INCIDENT);
-        return;
-    }
-    const previous = await query<{ fingerprint: string | null }>(
-        "SELECT fingerprint FROM public.dev_alerts WHERE incident_key=$1 AND resolved_at IS NULL LIMIT 1",
-        [MENU_SCAN_RATE_INCIDENT],
-    );
+    if (rows.length !== 5 || rows.some(scan => scan.outcome !== "failed") ||
+        new Set(rows.map(scan => scan.restaurant_id)).size !== 5) return;
+
     await recordDevAlert({
         source: "menu-scan",
-        title: "ALARM TRIGGER - Baixa taxa de sucesso do scanner",
-        message: `Últimas 6 horas: ${successful}/${total} scans bem-sucedidos (${(100 * successful / total).toFixed(1)}%). Limite: 50%. Consulte /dev/health.`,
+        title: "ALARM TRIGGER - 5 falhas consecutivas no scanner",
+        message: "Os últimos 5 scans válidos falharam em 5 restaurantes diferentes. Consulte /dev/health.",
         severity: "critical", trigger: "alarm", operation: "Importação de cardápio",
-        incidentKey: MENU_SCAN_RATE_INCIDENT,
-        deliveryKey: previous.rows[0]?.fingerprint ?? `${MENU_SCAN_RATE_INCIDENT}:${now.toISOString().slice(0, 13)}`,
+        repeatAlarm: false,
+        deliveryKey: `menu-scan:five-failures:${rows.map(scan => scan.id).join(":")}`,
     });
 }
 

@@ -183,7 +183,21 @@ export async function previewImage(
   run: string,
   input: Data,
   sourceRun = run,
+  notifyLimit = true,
 ): Promise<Action> {
+  const prepared = await prepareImagePreview(restaurant, conversation, run, input, sourceRun);
+  return prepared.generate({ notifyLimit });
+}
+
+type PreviewOptions = { id?: string; notifyLimit?: boolean; startedAt?: string };
+
+export async function prepareImagePreview(
+  restaurant: string,
+  conversation: string,
+  run: string,
+  input: Data,
+  sourceRun = run,
+) {
   const t = await target(restaurant, input);
   if (!(await imageAllowed(restaurant, sourceRun, input, t.row.name)))
     throw new SalesError("Esta imagem já foi aplicada. Para refazê-la, peça explicitamente a alteração e o nome do produto.", 409);
@@ -211,6 +225,34 @@ export async function previewImage(
     reference = Buffer.from(await data.arrayBuffer());
   }
   const purchasedImageCredit = await reserveImage(restaurant, run);
+  let consumed = false;
+  return {
+    label: String(t.row.name),
+    before: imageUrl(t.row[t.field] || null, t.bucket),
+    async generate(options: PreviewOptions = {}) {
+      if (consumed) throw new SalesError("Geração já iniciada.", 409);
+      consumed = true;
+      return generatePreparedImage(restaurant, conversation, run, input, t, style, reference, purchasedImageCredit, options);
+    },
+    async cancel() {
+      if (consumed) return;
+      consumed = true;
+      await releaseImage(restaurant, run, purchasedImageCredit);
+    },
+  };
+}
+
+async function generatePreparedImage(
+  restaurant: string,
+  conversation: string,
+  run: string,
+  input: Data,
+  t: Awaited<ReturnType<typeof target>>,
+  style: Data,
+  reference: Buffer | undefined,
+  purchasedImageCredit: boolean | undefined,
+  { id, notifyLimit = true, startedAt }: PreviewOptions,
+): Promise<Action> {
   const prompt = `Crie uma imagem comercial realista para ${t.row.name}. ${input.target === "item" ? "Fotografia gastronômica profissional. Preserve exatamente ingredientes, porção, quantidade e identidade do produto de referência. Não invente acompanhamentos ou ingredientes. Melhore iluminação, nitidez, enquadramento e composição para valorizar o produto. A referência define o produto, não o ambiente: substitua fundos distrativos e remova mãos e objetos alheios ao produto quando necessário, respeitando as preferências explícitas do proprietário. Texto sobreposto somente quando solicitado no pedido ou definido no estilo aprovado." : "Preserve a identidade da marca."} Pedido do proprietário: ${input.prompt}.${Object.keys(style).length ? ` Preferências explicitamente escolhidas ou já aprovadas: ${JSON.stringify(style)}.` : ""}`;
   const generationSize =
       t.profile === "banner" ? "1536x1024" : "816x816",
@@ -280,7 +322,7 @@ export async function previewImage(
         values: { [t.field]: after },
       },
     ],
-  });
+  }, id);
   if ((action.operations[0].before?.[t.field] || null) !== before) {
     await query(
       "UPDATE public.ia_vendas_actions SET status='conflict',error='A imagem original mudou.' WHERE restaurant_id=$1 AND id=$2",
@@ -290,6 +332,7 @@ export async function previewImage(
   }
   const image = {
     profile: input.target,
+    ...(startedAt ? { generation_started_at: startedAt } : {}),
     ...(Object.keys(style).length ? { style } : {}),
     // Explicit owner choices stay distinct from inherited visual preferences.
     ...(input.style && Object.keys(input.style).length ? { explicit_style: input.style } : {}),
@@ -303,7 +346,7 @@ export async function previewImage(
     [restaurant, action.id, JSON.stringify(image)],
   );
   const afterUrl = (await signedAttachment(restaurant, saved.id)).url;
-  await saveImageLimitNotice(restaurant, conversation);
+  if (notifyLimit) await saveImageLimitNotice(restaurant, conversation);
   return {
     ...action,
     image: {

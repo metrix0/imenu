@@ -1,6 +1,13 @@
 import { OPENAI_FEATURES } from "./openAiFeatureKeys";
 
-type NamedApiKey = { id: string; name?: string | null };
+export const SHARED_OPENAI_KEY_LABEL = "Chave compartilhada iMenu";
+
+type NamedApiKey = { id: string; name?: string | null; redacted_value?: string | null };
+
+function matchesRedactedKey(redacted: string | null | undefined, secret: string): boolean {
+    const mask = redacted?.match(/^(.+?)(?:\.{3,}|\*+|\u2026)([^.*\u2026]{4,})$/);
+    return Boolean(mask && secret.startsWith(mask[1]) && secret.endsWith(mask[2]));
+}
 
 async function listAdminObjects<T>(adminKey: string, endpoint: string): Promise<T[]> {
     const objects: T[] = [];
@@ -28,14 +35,22 @@ async function listAdminObjects<T>(adminKey: string, endpoint: string): Promise<
 export async function loadFeatureKeys(adminKey: string): Promise<Map<string, string>> {
     const labels = new Map<string, string>(Object.values(OPENAI_FEATURES).map(feature => [feature.name, feature.label]));
     const keys = new Map<string, string>();
+    const sharedKeyMatches = new Set<string>();
+    const sharedKey = process.env.OPENAI_API_KEY?.trim();
     const projects = await listAdminObjects<{ id: string }>(adminKey, "projects");
     for (const project of projects) {
         const projectKeys = await listAdminObjects<NamedApiKey>(adminKey, `projects/${encodeURIComponent(project.id)}/api_keys`);
         for (const key of projectKeys) {
             const label = key.name ? labels.get(key.name) : undefined;
             if (label) keys.set(key.id, label);
+            if (sharedKey && matchesRedactedKey(key.redacted_value, sharedKey)) sharedKeyMatches.add(key.id);
         }
     }
+    if (sharedKeyMatches.size === 1) {
+        const id = [...sharedKeyMatches][0];
+        if (!keys.has(id)) keys.set(id, SHARED_OPENAI_KEY_LABEL);
+    }
+    if (!keys.size) throw new Error("No identified iMenu OpenAI API keys");
     return keys;
 }
 

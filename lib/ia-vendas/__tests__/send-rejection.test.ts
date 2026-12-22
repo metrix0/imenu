@@ -63,3 +63,27 @@ test("a completed SSE response is marked as delivered", async () => {
   expect(sent).toBe(true);
   expect(useSalesStore.getState().error).toBeNull();
 });
+
+test("the streamed answer is visible during image generation and updates only its matching card", async () => {
+  const event = (name: string, data: unknown) => ({ done: false, value: new TextEncoder().encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`) });
+  const card = { type: "image_pending", id: "photo", label: "Pizza" };
+  const message = { id: "answer", role: "assistant", content: "Preparando sua foto.", cards: [card, { type: "item", id: "other" }], created_at: "2026-12-21T19:00:00Z" };
+  const action = { id: "photo", status: "pending", image: { after: "https://example.com/photo.png" } };
+  useSalesStore.setState({ actions: [], load: async () => {} });
+  const reader = { read: jest.fn()
+    .mockResolvedValueOnce(event("reply", { message }))
+    .mockImplementationOnce(async () => {
+      expect(useSalesStore.getState().messages.at(-1)).toEqual(message);
+      expect(useSalesStore.getState().busy).toBe(true);
+      return event("image", { message_id: "answer", card: { type: "action", id: "photo" }, action });
+    })
+    .mockImplementationOnce(async () => {
+      expect(useSalesStore.getState().messages.at(-1)?.cards).toEqual([{ type: "action", id: "photo" }, { type: "item", id: "other" }]);
+      expect(useSalesStore.getState().actions).toEqual([action]);
+      return event("done", { id: "answer" });
+    })
+    .mockResolvedValueOnce({ done: true }) };
+  globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, body: { getReader: () => reader } }) as typeof fetch;
+  expect(await useSalesStore.getState().send("Gere uma foto", [], false)).toBe(true);
+  expect(useSalesStore.getState().busy).toBe(false);
+});

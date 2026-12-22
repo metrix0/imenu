@@ -11,6 +11,7 @@ import { PanelIcon, MotorRacingHelmet } from "@/components/ui/PanelIcon";
 
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
+import Badge from "@/components/ui/Badge";
 import { formatVacationDate, isManualOpeningActive, isStoreManuallyClosed, isStoreOnVacation, parseVacationPeriod, type VacationPeriod } from "@/lib/menu/storeHoursOverride";
 import { Palmtree as LucidePalmtree } from "lucide-react";
 import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
@@ -641,6 +642,18 @@ export default function PainelLayout({
                             >
                                 {canResumeSchedule ? "Voltar aos horários cadastrados" : storeStatus === "open" ? "Manter aberto até 23h59" : "Manter fechado hoje"}
                             </Button>
+                        )}
+                        {storeStatus !== "paused" && (
+                            <div className="flex flex-wrap items-center justify-center gap-2">
+                                <button type="button" disabled={isTogglingStore} className="inline-flex min-h-8 cursor-pointer items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-600 disabled:opacity-50"
+                                    onClick={() => { setShowStoreModal(false); router.push("/painel/configuracoes#tirar-ferias"); }}>
+                                    <Badge variant="pink" icon={LucidePalmtree}>Tirar férias</Badge>
+                                </button>
+                                <button type="button" disabled={isTogglingStore} className="inline-flex min-h-8 cursor-pointer items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-600 disabled:opacity-50"
+                                    onClick={() => { setShowStoreModal(false); router.push("/painel/configuracoes#pausar-conta"); }}>
+                                    <Badge variant="warning" icon={LucideCirclePause}>Pausar conta</Badge>
+                                </button>
+                            </div>
                         )}
                         </>}
                     </div>

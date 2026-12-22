@@ -4,6 +4,7 @@ import { apply, reviewOperation } from "../actions";
 import { runChat } from "../chat";
 import { beginRun } from "../runs";
 import { after } from "next/server";
+import { signedAttachment } from "../files";
 import { IaPlusRequired } from "../access";
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn(), withTransaction: jest.fn() }));
 jest.mock("../http", () => ({ ...jest.requireActual("../http"), authorize: jest.fn().mockResolvedValue("restaurant") }));
@@ -58,6 +59,35 @@ test("free API response returns the complete report while keeping chat and inter
   expect(data.messages).toEqual([]);
   expect(JSON.stringify(data)).toMatch(/OPORTUNIDADE PRIVADA|REVISÃO PRIVADA|sales_snapshot/);
   expect(JSON.stringify(data)).not.toMatch(/TRANSCRIÇÃO PRIVADA|CONVERSA PRIVADA/);
+});
+
+test("refresh restores running image cards, ready previews, and interrupted generations", async () => {
+  const interrupted = "44444444-4444-4444-8444-444444444444";
+  const cards = [
+    { type: "image_pending", id: first, run_id: "active-run", label: "Pizza" },
+    { type: "image_pending", id: second, run_id: "finished-run", label: "Suco" },
+    { type: "image_pending", id: interrupted, run_id: "interrupted-run", label: "Açaí" },
+  ];
+  analysis = false;
+  plus = true;
+  (signedAttachment as jest.Mock).mockResolvedValue({ url: "https://example.test/preview" });
+  const base = (query as jest.Mock).getMockImplementation()!;
+  (query as jest.Mock).mockImplementation(async (sql: string, params: any[]) => {
+    if (sql.startsWith("SELECT id,kind,title")) return { rows: [{ id: conversation, kind: "chat" }] };
+    if (sql.startsWith("SELECT * FROM public.ia_vendas_messages")) return { rows: [{ id: "message", content: "Preparando fotos", attachment_ids: [], cards }] };
+    if (sql.startsWith("SELECT * FROM public.ia_vendas_actions")) return { rows: [{ id: second, image: { attachment_id: "file" }, operations: [], status: "pending" }] };
+    if (sql.startsWith("SELECT id,conversation_id,created_at,kind")) return { rows: [{ id: "active-run", kind: "chat" }] };
+    if (sql.startsWith("SELECT cards FROM public.ia_vendas_messages")) return { rows: [{ cards }] };
+    return base(sql, params);
+  });
+  const response = await GET(new Request("https://example.test/api/ia-vendas?conversation_id=" + conversation));
+  expect(response.status).toBe(200);
+  const data = await response.json();
+  expect(data.messages[0].cards).toEqual([
+    cards[0], { type: "action", id: second },
+    expect.objectContaining({ type: "image_failed", id: interrupted }),
+  ]);
+  expect(data.actions[0].image.after).toBe("https://example.test/preview");
 });
 test("Plus returns the complete report and proposals", async () => {
   plus = true;

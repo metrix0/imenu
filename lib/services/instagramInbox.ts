@@ -1,7 +1,7 @@
 import { query, withTransaction } from "@/lib/database/sql";
 import { hasIMenuPlusAccess } from "@/lib/addons/access";
 import {
-    decryptInstagramToken, encryptInstagramToken, getInstagramParticipant, instagramChatId,
+    decryptInstagramToken, encryptInstagramToken, getInstagramParticipant, instagramChatId, instagramMessageIdentity,
     InstagramInboxError, isInstagramId, sendInstagramDirect, setInstagramSubscription,
 } from "@/lib/api/instagram";
 import type { WhatsAppInboxConnectionState, WhatsAppInboxContact, WhatsAppInboxMessage } from "./whatsappInbox";
@@ -182,10 +182,13 @@ export async function recordInstagramInboxEvent(accountId: string, event: Messag
     const { rows: [connection] } = await query<Connection>(
         `SELECT * FROM instagram_connections WHERE account_id = $1 AND ${currentConnection}`, [accountId]);
     if (!connection || !(await hasIMenuPlusAccess(connection.restaurant_id))) return;
+    const identity = instagramMessageIdentity(message.mid);
     if (message.is_deleted) {
         await query(`DELETE FROM instagram_messages WHERE restaurant_id = $1 AND chat_id = $2
-            AND (provider_message_id = $3 OR left(provider_message_id, length($3) + 12) = $3 || ':attachment:')`,
-            [connection.restaurant_id, chatId, message.mid]);
+            AND (provider_message_id = ANY($3::text[]) OR EXISTS (
+                SELECT 1 FROM unnest($3::text[]) AS alias
+                WHERE left(provider_message_id, length(alias) + 12) = alias || ':attachment:'))`,
+            [connection.restaurant_id, chatId, identity.aliases]);
         return;
     }
     const text = typeof message.text === "string" ? message.text.slice(0, 16384) : "";
@@ -194,12 +197,13 @@ export async function recordInstagramInboxEvent(accountId: string, event: Messag
     const parts = attachments.length ? attachments.map((attachment, index) => {
         const url = attachmentUrl(attachment?.payload?.url);
         const mediaName = attachment?.type === "image" ? "Imagem" : attachment?.type === "audio" ? "Áudio" : attachment?.type === "video" ? "Vídeo" : "Anexo";
-        return { providerId: index ? message.mid + ":attachment:" + index : message.mid,
+        const suffix = index ? ":attachment:" + index : "";
+        return { providerId: identity.canonical + suffix, aliases: identity.aliases.map(id => id + suffix),
             body: (index ? "" : text) || (url ? "" : mediaName), url, mediaName };
-    }) : [{ providerId: message.mid, body: text, url: null, mediaName: null }];
+    }) : [{ providerId: identity.canonical, aliases: identity.aliases, body: text, url: null, mediaName: null }];
     const restaurantId = connection.restaurant_id;
     const saved = await withTransaction(async client => {
-        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["instagram-message:" + message.mid]);
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["instagram-message:" + identity.canonical]);
         const { rows: [active] } = await client.query("SELECT restaurant_id FROM instagram_connections WHERE restaurant_id = $1 AND account_id = $2 AND " + currentConnection + " FOR SHARE", [restaurantId, accountId]);
         if (!active) return [];
         await client.query(
@@ -210,9 +214,12 @@ export async function recordInstagramInboxEvent(accountId: string, event: Messag
         for (const part of parts) {
             const { rows: [row] } = await client.query<{ id: string }>(
                 `INSERT INTO instagram_messages (restaurant_id, chat_id, provider_message_id, actor, body, has_media, media_name, created_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                 SELECT $1, $2, $3, $4, $5, $6, $7, $8
+                 WHERE NOT EXISTS (
+                     SELECT 1 FROM instagram_messages WHERE restaurant_id = $1 AND chat_id = $2 AND provider_message_id = ANY($9::text[])
+                 )
                  ON CONFLICT (restaurant_id, chat_id, provider_message_id) DO NOTHING RETURNING id::text`,
-                [restaurantId, chatId, part.providerId, echo ? "human" : "customer", part.body, Boolean(part.url), part.url ? part.mediaName : null, createdAt]);
+                [restaurantId, chatId, part.providerId, echo ? "human" : "customer", part.body, Boolean(part.url), part.url ? part.mediaName : null, createdAt, part.aliases]);
             if (!row) continue;
             if (part.url) await client.query("INSERT INTO instagram_media (restaurant_id, message_id, source_url) VALUES ($1, $2, $3)", [restaurantId, row.id, part.url]);
             result.push({ id: row.id, url: part.url });
@@ -252,10 +259,13 @@ export async function sendInstagramInboxMessage({ restaurantId, chatId }: Chat, 
     }
     try {
         const providerId = await sendInstagramDirect(decryptInstagramToken(connection.encrypted_token), connection.account_id, connection.participant_id, body);
+        const identity = instagramMessageIdentity(providerId);
         await withTransaction(async client => {
-            await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["instagram-message:" + providerId]);
-            await client.query("DELETE FROM instagram_messages WHERE restaurant_id = $1 AND chat_id = $2 AND provider_message_id = $3 AND id <> $4", [restaurantId, chatId, providerId, pending.id]);
-            await client.query("UPDATE instagram_messages SET provider_message_id = $2, send_status = 'sent' WHERE id = $1", [pending.id, providerId]);
+            await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["instagram-message:" + identity.canonical]);
+            await client.query(`DELETE FROM instagram_messages
+                WHERE restaurant_id = $1 AND chat_id = $2 AND provider_message_id = ANY($3::text[])
+                  AND id <> $4 AND request_id IS NULL AND actor = 'human'`, [restaurantId, chatId, identity.aliases, pending.id]);
+            await client.query("UPDATE instagram_messages SET provider_message_id = $2, send_status = 'sent' WHERE id = $1", [pending.id, identity.canonical]);
         });
     } catch (error) {
         await query("UPDATE instagram_messages SET send_status = 'unconfirmed' WHERE id = $1", [pending.id]);

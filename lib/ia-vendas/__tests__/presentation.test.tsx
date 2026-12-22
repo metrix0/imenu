@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import AnalysisReport from "@/components/restaurant-owner/ia-vendas/AnalysisReport";
 import SalesMarkdown from "@/components/restaurant-owner/ia-vendas/SalesMarkdown";
-import { ActionCard, ActionPreview, DataCard } from "@/components/restaurant-owner/ia-vendas/SalesWidgets";
+import { ActionCard, ActionPreview, DataCard, PendingImageCard, imagePreviewProgress } from "@/components/restaurant-owner/ia-vendas/SalesWidgets";
 import SalesAnalysisSuggestionCard from "@/components/restaurant-owner/ia-vendas/SalesAnalysisSuggestionCard";
 import { SupportWhatsappBadge } from "@/components/common/SupportButton";
 import { hasNestedReviewBatches, type Action } from "../types";
@@ -35,6 +35,19 @@ const action: Action = {
     values: { min_select: 5 },
   }],
 };
+test("image loading progress reaches 95% around nine seconds and waits at 99% until completion", () => {
+  expect([0, 4500, 9000, 11500, 19000, 60000].map(imagePreviewProgress)).toEqual([0, 47, 95, 96, 99, 99]);
+  const pending = renderToStaticMarkup(<PendingImageCard card={{ type: "image_pending", id: "photo", label: "Pizza" }} />);
+  expect(pending).toContain('aria-valuenow="0"');
+  expect(pending).toContain("Gerando imagem");
+  expect(pending).toContain("animate-[shimmer_2s_infinite]");
+  const failed = renderToStaticMarkup(<PendingImageCard card={{ type: "image_failed", id: "photo", label: "Pizza", error: "Peça uma nova prévia." }} />);
+  expect(failed).toContain("Peça uma nova prévia.");
+  expect(failed).not.toContain('role="progressbar"');
+  const complete = renderToStaticMarkup(<ActionPreview action={{ ...action, operations: [], image: { generation_started_at: "2026-12-21T19:00:00Z", after: "https://example.com/photo.png" } }} />);
+  expect(complete).not.toContain('role="progressbar"');
+  expect(complete).not.toContain("animate-[shimmer_2s_infinite]");
+});
 test("loyalty previews show deadline changes and distinguish gradual and immediate closure", () => {
   const loyalty = (before: Record<string, unknown>, values: Record<string, unknown>) => ({ ...action, operations: [{ entity: "loyalty_programs", kind: "update" as const, id: "program", label: "Programa de fidelidade", before, values }] });
   const validity = renderToStaticMarkup(<ActionPreview action={loyalty({ completion_expiry_days: null, reward_expiry_days: 15 }, { completion_expiry_days: 30, reward_expiry_days: null })} />);

@@ -1,6 +1,6 @@
 import { runIntegrationChecks } from "../integrationProbes";
 import { query } from "@/lib/database/sql";
-import { recordIntegrationProbe } from "../health";
+import { recordDevAlert, recordIntegrationProbe, resolveDevIncident } from "../health";
 import { checkCnefe } from "@/lib/delivery/cnefe";
 
 jest.mock("@/lib/database/sql", () => ({ query: jest.fn() }));
@@ -30,13 +30,14 @@ const mockQuery = query as jest.Mock;
 const mockProbe = recordIntegrationProbe as jest.Mock;
 const mockCnefe = checkCnefe as jest.Mock;
 const originalFetch = global.fetch;
-const keys = ["NEXT_PUBLIC_TOMTOM_API_KEY", "NEXT_PUBLIC_ARCGIS_API_KEY", "NTFY_TOPIC", "OPENAI_API_KEY", "OPENAI_ASSISTANT_API_KEY", "OPENAI_SUPPORT_API_KEY"] as const;
+const keys = ["NEXT_PUBLIC_TOMTOM_API_KEY", "NEXT_PUBLIC_ARCGIS_API_KEY", "NTFY_TOPIC", "OPENAI_API_KEY", "OPENAI_ADMIN_KEY", "OPENAI_ASSISTANT_API_KEY", "OPENAI_SUPPORT_API_KEY", "JINA_API_KEY"] as const;
 const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
 let previousCheck: string | null = null;
 let lastDeliveryError: string | null = null;
 let posthogStatus = 200;
 let functionalRows: { feature: string; last_hour: number; last_day: number }[] = [];
 let functionalQueryFails = false;
+let jinaBalance: number | null = null;
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -44,11 +45,14 @@ beforeEach(() => {
     process.env.NEXT_PUBLIC_TOMTOM_API_KEY = "tomtom-key";
     process.env.NEXT_PUBLIC_ARCGIS_API_KEY = "arcgis-key";
     process.env.NTFY_TOPIC = "test-topic";
+    delete process.env.JINA_API_KEY;
+    delete process.env.OPENAI_ADMIN_KEY;
     previousCheck = null;
     lastDeliveryError = null;
     posthogStatus = 200;
     functionalRows = [];
     functionalQueryFails = false;
+    jinaBalance = null;
 
     mockQuery.mockImplementation(async (sql: string, params?: unknown[]) => {
         if (sql.includes("FROM failures GROUP BY feature")) {
@@ -70,6 +74,8 @@ beforeEach(() => {
 
     global.fetch = jest.fn(async (url: string | URL) => {
         const address = String(url);
+        if (address === "https://billing.jina.ai/api/v1/api_keys/lookup")
+            return new Response(JSON.stringify({ data: [jinaBalance === null ? null : { wallet: { total_balance: jinaBalance } }] }), { status: 200 });
         if (address.includes("/api/projects/1/query/"))
             return new Response(
                 posthogStatus === 200 ? JSON.stringify({ results: [[1]] }) : "Forbidden",
@@ -161,6 +167,35 @@ test("checks Jina using one small public reader request", async () => {
     await runIntegrationChecks();
     expect(observed("jina")).toMatchObject({ state: "connected", status: 200 });
     expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).startsWith("https://r.jina.ai/"))).toHaveLength(1);
+    expect((global.fetch as jest.Mock).mock.calls.some(([url]) => String(url).includes("billing.jina.ai"))).toBe(false);
+});
+
+test.each([1_000_000, 999_999, 0])("notifies at or below the Jina 90%% usage threshold (%i tokens remaining)", async balance => {
+    process.env.JINA_API_KEY = "test-reader-key";
+    jinaBalance = balance;
+    await runIntegrationChecks();
+    const lookup = (global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url) === "https://billing.jina.ai/api/v1/api_keys/lookup");
+    expect(lookup).toHaveLength(1);
+    expect(lookup[0][1]).toMatchObject({ method: "POST", body: JSON.stringify({ api_keys: ["test-reader-key"] }), redirect: "error" });
+    expect(recordDevAlert).toHaveBeenCalledWith(expect.objectContaining({
+        source: "jina", trigger: "notification", incidentKey: "integration:jina:token-balance",
+        message: expect.stringContaining(balance.toLocaleString("pt-BR")),
+    }));
+});
+
+test("resolves a Jina balance alert when tokens have been replenished", async () => {
+    process.env.JINA_API_KEY = "test-reader-key";
+    jinaBalance = 1_000_001;
+    await runIntegrationChecks();
+    expect(resolveDevIncident).toHaveBeenCalledWith("integration:jina:token-balance");
+    expect(recordDevAlert).not.toHaveBeenCalledWith(expect.objectContaining({ source: "jina", operation: "Saldo de tokens Jina" }));
+});
+
+test("does not report a low Jina balance when the key could not be looked up", async () => {
+    process.env.JINA_API_KEY = "test-reader-key";
+    await runIntegrationChecks();
+    expect(recordDevAlert).not.toHaveBeenCalledWith(expect.objectContaining({ source: "jina", operation: "Saldo de tokens Jina" }));
+    expect(resolveDevIncident).not.toHaveBeenCalledWith("integration:jina:token-balance");
 });
 
 
@@ -272,4 +307,34 @@ test.each([
     await runIntegrationChecks();
     expect(observed("viacep")).toMatchObject({ state: expected });
     expect((global.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).includes("viacep.com.br/ws/"))).toHaveLength(requests);
+});
+
+test.each([1.99, 2])("daily spend only alarms on confirmed iMenu key usage ($%s)", async ownSpend => {
+    process.env.OPENAI_ADMIN_KEY = "admin-test";
+    const fallbackFetch = global.fetch;
+    const day = Math.floor(Date.now() / 86400000) * 86400 - 86400;
+    global.fetch = jest.fn(async (input: string | URL, init?: RequestInit) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("/projects")) return Response.json({ data: [{ id: "project" }], has_more: false });
+        if (url.pathname.endsWith("/api_keys")) return Response.json({ data: [
+            { id: "ours", name: "imenu-assistant" }, { id: "other", name: "Other service" },
+        ], has_more: false });
+        if (url.pathname.endsWith("/costs")) {
+            expect(url.searchParams.getAll("group_by")).toContain("api_key_id");
+            return Response.json({ has_more: false, data: [{ start_time: day, results: [
+                { api_key_id: "ours", amount: { value: ownSpend, currency: "usd" } },
+                { api_key_id: "other", line_item: "gpt-4.1, input", amount: { value: 10, currency: "usd" } },
+                { api_key_id: null, line_item: "gpt-4.1, input", amount: { value: 100, currency: "usd" } },
+            ] }] });
+        }
+        return fallbackFetch(input, init);
+    }) as typeof fetch;
+    await runIntegrationChecks();
+    const alarms = (recordDevAlert as jest.Mock).mock.calls.map(([alert]) => alert)
+        .filter(alert => alert.incidentKey?.startsWith("openai:daily-cost:"));
+    expect(recordDevAlert).not.toHaveBeenCalledWith(expect.objectContaining({ incidentKey: expect.stringContaining("gemini:possible-fallback-cost:") }));
+    if (ownSpend < 2) expect(alarms).toHaveLength(0);
+    else expect(alarms).toEqual([expect.objectContaining({
+        maxAlarmOccurrences: 3, message: expect.stringContaining("US$ 2.00"),
+    })]);
 });

@@ -161,7 +161,6 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
     const [step, setStep] = useState(0);
     const [reverse, setReverse] = useState(false);
     const [animate, setAnimate] = useState(false);
-    const [skippedSetup, setSkippedSetup] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [setup, setSetup] = useState<Setup | null>(null);
     const [loadError, setLoadError] = useState("");
@@ -241,7 +240,6 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
 
     const advance = () => {
         if (final) { onClose(); return; }
-        if (step === 0) setSkippedSetup(false);
         if (setup && reviewingMarketing) {
             // An explicit off choice must persist even for a rule that had no saved value.
             for (const kind of reviewingMarketing.unconfigured) delete persisted.current[kind];
@@ -360,9 +358,9 @@ export default function IMenuPlusSetup({ restaurantId, onClose, onSavingChange, 
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-gray-200 bg-white px-4 py-4 sm:gap-3 sm:px-8">
                     {step === 0 ? (
-                        <Button type="button" variant="secondary" onClick={() => { setSkippedSetup(true); goToStep(FINAL_STEP); }}>Configurar depois</Button>
+                        <Button type="button" variant="secondary" onClick={onClose}>Configurar depois</Button>
                     ) : (
-                        <Button type="button" variant="secondary" onClick={() => goToStep(final && skippedSetup ? 0 : step - 1)}
+                        <Button type="button" variant="secondary" onClick={() => goToStep(step - 1)}
                             leftIcon={<ArrowLeft size={16} aria-hidden="true" />}>Voltar</Button>
                     )}
                     <Button type="button"

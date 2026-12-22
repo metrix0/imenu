@@ -97,21 +97,37 @@ export async function GET(request: Request) {
           : Promise.resolve({ rows: [] }),
         analysisConversation ? null : assistantConversationLimit(restaurant, id),
       ]);
+    const activeRuns = new Set(running.rows.map(run => run.id));
+    const readyImages = new Set(actions.rows.filter(action => !!action.image).map(action => action.id));
     const hydrated = await Promise.all(
       messages.rows
         .slice(0, 50)
         .reverse()
-        .map(async (m) => ({
-          ...m,
-          attachments: await Promise.all(
-            m.attachment_ids.map((a: string) =>
-              signedAttachment(restaurant, a),
-            ),
-          ),
-          cards: m.cards.map((c: any) =>
-            c.type === "item" ? { ...c, image_url: imageUrl(c.image_path) } : c,
-          ),
-        })),
+        .map(async (m) => {
+          const pending = m.cards.filter((card: any) => card.type === "image_pending" && !activeRuns.has(card.run_id));
+          // A completed run can race the initial read of its message. Re-read
+          // the final card state before deciding a preview was interrupted.
+          const latest = pending.length ? (await query(
+            "SELECT cards FROM public.ia_vendas_messages WHERE restaurant_id=$1 AND conversation_id=$2 AND id=$3",
+            [restaurant, id, m.id],
+          )).rows[0]?.cards : null;
+          const messageCards = m.cards.map((card: any) => {
+            if (card.type === "item") return { ...card, image_url: imageUrl(card.image_path) };
+            if (card.type !== "image_pending") return card;
+            if (readyImages.has(card.id)) return { type: "action", id: card.id };
+            if (activeRuns.has(card.run_id)) return card;
+            const updated = latest?.find((entry: any) => entry.id === card.id);
+            if (updated?.type === "image_failed") return updated;
+            // The action query may have preceded the final message update.
+            if (updated?.type === "action") return card;
+            return { ...card, type: "image_failed", error: "Geração interrompida. Peça uma nova prévia." };
+          });
+          return {
+            ...m,
+            attachments: await Promise.all(m.attachment_ids.map((a: string) => signedAttachment(restaurant, a))),
+            cards: messageCards,
+          };
+        }),
     );
     const hydratedActions = await Promise.all(
       actions.rows.map(async (a) => ({

@@ -1,12 +1,14 @@
 import puppeteer, { type Browser, type Frame } from "puppeteer";
 import { randomUUID } from "node:crypto";
 import { get as httpGet } from "node:http";
-import { get as httpsGet } from "node:https";
+import { get as httpsGet, request as httpsRequest } from "node:https";
 import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
 import { MenuLinkError } from "./menuLinkErrors";
 import { isPublicMenuHostname, resolvePublicMenuIpv4, startPublicMenuBrowserNetwork } from "./publicMenuBrowserNetwork";
+import { collectMenuClickCandidates, parseReaderMenuNavigation, readerMenuNavigationScript, type MenuClickCandidate } from "./publicMenuNavigation";
 
 export { MenuLinkError } from "./menuLinkErrors";
+export type { MenuClickCandidate } from "./publicMenuNavigation";
 
 const SHORT_LINK_HOSTS = new Set(["encurta.anota.ai", "bit.ly", "tinyurl.com", "t.co", "cutt.ly", "is.gd", "ow.ly"]);
 function isShortLinkUrl(url: URL): boolean {
@@ -55,7 +57,6 @@ function validateUrl(raw: string): URL {
 }
 
 export type MenuPhoto = { url: string; names: string[]; area: number };
-export type MenuClickCandidate = { id: number; label: string; kind: "menu" | "more" | "choice" };
 export type MenuPage = {
     text: string;
     images: MenuPhoto[];
@@ -76,17 +77,20 @@ type PageResponse = {
 async function getPage(
     url: URL,
     requestHeaders: Record<string, string> = {},
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    postBody?: string,
 ): Promise<PageResponse> {
     const publicIp = await resolvePublicMenuIpv4(url.hostname).catch(() => {
         throw new MenuLinkError("link_unreachable");
     });
     if (!publicIp) throw new MenuLinkError("invalid_link_url");
     return new Promise((resolve, reject) => {
-        const get = url.protocol === "https:" ? httpsGet : httpGet;
+        // The only POST caller is the fixed HTTPS Reader API endpoint.
+        const get = postBody !== undefined ? httpsRequest : url.protocol === "https:" ? httpsGet : httpGet;
         const request = get(url, {
             family: 4,
-            timeout: 15_000,
+            timeout: postBody === undefined ? 15_000 : 35_000,
+            ...(postBody !== undefined ? { method: "POST" } : {}),
             signal,
             headers: {
                 Accept: "text/html,application/xhtml+xml,application/json;q=0.9",
@@ -127,6 +131,7 @@ async function getPage(
             new MenuLinkError("link_timeout")
         ));
         request.on("error", reject);
+        if (postBody !== undefined) request.end(postBody);
     });
 }
 
@@ -420,36 +425,7 @@ async function renderPublicPage(url: URL, allowClicks: boolean): Promise<MenuPag
             };
             if (allowClicks) {
                 const token = randomUUID();
-                const candidates = await mainFrame.evaluate(token => {
-                    const result: MenuClickCandidate[] = [];
-                    const clean = (text: string) => text.trim().replace(/\s+/g, " ");
-                    const chooser = /escolh[ae]\s+(?:de onde pedir|(?:a |uma )?(?:loja|unidade|marca|restaurante))|selecione\s+(?:a |uma )?(?:loja|unidade|marca|restaurante)|(?:choose|select)\s+(?:a |your )?(?:store|location|restaurant|brand)/i;
-                    const more = /(?:ver|mostrar|carregar|exibir)\s+(?:mais|todos? os?)\s+(?:produtos|itens|pratos|categorias)|(?:show|load|view|see)\s+(?:all|more)\s+(?:items|products|dishes|categories)/i;
-                    const menu = /^(?:(?:ver|abrir|acessar|explorar|consultar|veja|conheça)\s+(?:o |nosso )?)?(?:cardápio|menu|catálogo)(?:\s+(?:completo|digital))?$|^(?:view|see|open|browse)\s+(?:the |our )?menu$/i;
-                    const choiceContainers = [...document.querySelectorAll("h1,h2,h3,h4,[role='heading']")]
-                        .filter(element => chooser.test(element.textContent || ""))
-                        .map(element => element.closest("section,[role='dialog'],main") || element.parentElement?.parentElement)
-                        .filter(Boolean);
-                    for (const element of document.querySelectorAll<HTMLElement>("a[href],button,[role='button'],[role='link'],[tabindex='0'],div,li,article")) {
-                        if (result.length >= 12) break;
-                        const semantic = element.matches("a[href],button,[role='button'],[role='link'],[tabindex='0']");
-                        if (!semantic && (getComputedStyle(element).cursor !== "pointer" ||
-                            getComputedStyle(element.parentElement || element).cursor === "pointer")) continue;
-                        const label = clean(element.getAttribute("aria-label") || element.innerText || "");
-                        if (!label || label.length > 110 || !element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
-                            element.matches(":disabled,[aria-disabled='true'],[download]") || element.closest("form,[aria-hidden='true']") ||
-                            /\b(?:checkout|carrinho|pagamento|finalizar|comprar|adicionar|login|entrar|cupom|cashback|cart|payment|order now)\b/i.test(label)) continue;
-                        const href = element.getAttribute("href");
-                        if (href && !/^https?:$/.test(URL.parse(href, document.baseURI)?.protocol || "")) continue;
-                        const kind = more.test(label) ? "more" : menu.test(label) ? "menu" :
-                            choiceContainers.some(container => container?.contains(element)) ? "choice" : null;
-                        if (!kind || result.some(candidate => candidate.label === label)) continue;
-                        const id = result.length + 1;
-                        element.setAttribute("data-imenu-menu-click", `${token}:${id}`);
-                        result.push({ id, label, kind });
-                    }
-                    return result;
-                }, token);
+                const candidates = await mainFrame.evaluate(collectMenuClickCandidates, token);
                 if (candidates.length) {
                     result.candidates = candidates;
                     result.close = close;
@@ -524,10 +500,59 @@ async function resolveShortLinkInBrowser(url: URL): Promise<URL> {
     }
 }
 
+async function readReaderNavigation(publicUrl: URL, apiKey: string, selected: MenuClickCandidate[] = []): Promise<MenuPage | null> {
+    const token = randomUUID();
+    const allowedHosts = [publicUrl.hostname];
+    if (isAnotaMenuUrl(publicUrl) && !allowedHosts.includes("pedido.anota.ai")) allowedHosts.push("pedido.anota.ai");
+    const body = JSON.stringify({
+        url: publicUrl.toString(),
+        engine: "browser",
+        respondWith: "text",
+        injectPageScript: [readerMenuNavigationScript(token, allowedHosts, selected)],
+        waitForSelector: [`#imenu-reader-${token}`],
+        timeout: 25,
+    });
+    const response = await getPage(new URL("https://r.jina.ai/"), {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "Content-Length": String(Buffer.byteLength(body)),
+    }, AbortSignal.timeout(35_000), body);
+    if (response.status !== 200) return null;
+    const { data } = JSON.parse(decodePage(response)) as { data?: { text?: string; finalUrl?: string; httpStatus?: number } };
+    if (!data || typeof data.text !== "string" || (data.httpStatus ?? 200) >= 400) return null;
+    if (data.finalUrl && !allowedHosts.includes(validateUrl(data.finalUrl).hostname)) return null;
+    const snapshot = parseReaderMenuNavigation(data.text, token, selected.length);
+    if (!snapshot || snapshot.text.length < 80 || UNAVAILABLE_PAGE.test(snapshot.text)) return null;
+    const page: MenuPage = {
+        text: "Texto público do cardápio:\n" + snapshot.text.slice(0, MAX_TEXT_LENGTH - 40),
+        images: [],
+        readerFallback: true,
+    };
+    if (snapshot.candidates.length && selected.length < 2) {
+        page.candidates = snapshot.candidates;
+        page.click = async id => {
+            const candidate = snapshot.candidates.find(value => value.id === id);
+            if (!candidate) return null;
+            try { return await readReaderNavigation(publicUrl, apiKey, [...selected, candidate]); }
+            catch { return null; }
+        };
+    }
+    return page;
+}
+
 // The reader is a fallback only after the isolated browser cannot open a public page.
-async function readMenuViaReader(url: URL, onExtracted?: (text: string) => void): Promise<MenuPage> {
+async function readMenuViaReader(url: URL, onExtracted?: (text: string) => void, allowClicks = false): Promise<MenuPage> {
     // Never forward short-lived access tokens or query parameters to a third party.
     const publicUrl = new URL(url.pathname, url.origin);
+    const apiKey = process.env.JINA_API_KEY?.trim();
+    if (allowClicks && apiKey) {
+        const interactive = await readReaderNavigation(publicUrl, apiKey).catch(() => null);
+        if (interactive) {
+            onExtracted?.(interactive.text);
+            return wrapMenuPage(interactive);
+        }
+    }
     const readerUrl = validateUrl("https://r.jina.ai/" + publicUrl.toString());
     let response: PageResponse;
     try {
@@ -605,7 +630,7 @@ export async function readPublicMenuLink(raw: string, onExtracted?: (text: strin
             (response.status === 200 || [401, 403, 429].includes(response.status))) {
             try { url = await resolveShortLinkInBrowser(url); }
             catch (error) {
-                if (blocked && isAnotaMenuUrl(url) && !(error instanceof MenuLinkError && error.status === 400)) return readMenuViaReader(url, onExtracted);
+                if (blocked && isAnotaMenuUrl(url) && !(error instanceof MenuLinkError && error.status === 400)) return readMenuViaReader(url, onExtracted, allowClicks);
                 if (error instanceof MenuLinkError) throw error;
                 throw new MenuLinkError("link_shortener_failed");
             }
@@ -627,7 +652,7 @@ export async function readPublicMenuLink(raw: string, onExtracted?: (text: strin
             try {
                 page = await renderPublicPage(url, allowClicks);
             } catch (error) {
-                if (blocked || error instanceof MenuBrowserBlockedError || isAnotaMenuUrl(url)) return readMenuViaReader(url, onExtracted);
+                if (blocked || error instanceof MenuBrowserBlockedError || isAnotaMenuUrl(url)) return readMenuViaReader(url, onExtracted, allowClicks);
                 if (error instanceof MenuLinkError) throw error;
                 throw new MenuLinkError("link_render_failed");
             }
