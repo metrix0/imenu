@@ -45,8 +45,8 @@ const comparisonRows = [
         href: "/cardapio-digital-gratuito",
         logo: "/logos/LogoMark_Brand.png",
         features: "Robô de WhatsApp, delivery, retirada e pedidos por QR Code na mesa.",
-        offer: "Grátis com pedidos ilimitados",
-        price: "Sem mensalidade nem comissão por pedido.",
+        offer: "Grátis, sem limites, sem taxas",
+        price: "totalmente gratuito para sempre",
     },
     {
         name: "Goomer",
@@ -209,7 +209,10 @@ export default function Page() {
                         <li>
                             <strong className="text-gray-900">Compartilhe o link pelo WhatsApp.</strong> Inclua o link
                             na mensagem de boas-vindas. Quando você atualizar os preços, seus clientes verão os novos
-                            valores sem precisar pedir outro cardápio.
+                            valores sem precisar pedir outro cardápio. Experimente o{" "}
+                            <Link href="/blog/robo-whatsapp-para-restaurante#testar-robo" className="text-brand underline">
+                                robô de WhatsApp para restaurantes
+                            </Link>.
                         </li>
                     </ol>
                     <p className="mt-5 text-gray-600">
