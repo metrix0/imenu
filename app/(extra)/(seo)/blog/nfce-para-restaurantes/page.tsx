@@ -42,7 +42,7 @@ const faq = [
     },
     {
         question: "O iMenu emite nota fiscal automaticamente?",
-        answer: "Sim, o iMenu Plus oferece emissão automática de NFC-e para restaurantes do Simples Nacional em São Paulo, desde que a configuração fiscal esteja válida e o pedido seja elegível. Consulte a disponibilidade antes de contratar.",
+        answer: "Sim, o iMenu Plus oferece emissão automática de NFC-e para restaurantes do Simples Nacional, desde que a configuração fiscal esteja válida e o pedido seja elegível. Consulte a disponibilidade antes de contratar.",
     },
 ];
 
@@ -153,9 +153,8 @@ export default function NfceParaRestaurantesPage() {
                 <p>
                     O <Link href="/painel/planos" className="font-semibold text-brand underline">iMenu Plus</Link>
                     {" "} inclui emissão automática de NFC-e para pedidos elegíveis, sem limite de
-                    notas, atualmente para empresas do Simples Nacional em São Paulo. A emissão
-                    depende de configuração fiscal válida. Restaurantes de outros estados devem
-                    verificar a disponibilidade de um emissor compatível com sua operação.
+                    notas, para empresas do Simples Nacional. Confira o código IBGE do município
+                    e a inscrição estadual do restaurante com a contabilidade antes de ativar a emissão.
                 </p>
                 <p>
                     Se seu restaurante atende aos requisitos do iMenu, abra

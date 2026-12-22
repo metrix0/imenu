@@ -101,6 +101,25 @@ test.each([[true, false], [false, false], [true, true]])("history exposes reques
     expect(jest.mocked(query).mock.calls[1][0]).toContain("requestedEnabled");
 });
 
+test.each([
+    ["3106200", "1234567890123", true],
+    ["3304557", "12345678", true],
+    ["3550308", "123456789012", true],
+    ["3550308", "12345678", false],
+    ["9900000", "123456789012", false],
+])("validates the issuer registration for municipality %s and IE %s", async (cityCode, ie, expected) => {
+    jest.mocked(hasIMenuPlusAccess).mockResolvedValue(true);
+    jest.mocked(query).mockReset().mockResolvedValue({ rows: [{ enabled: false }], rowCount: 1 });
+    const body = new FormData();
+    body.set("settings", JSON.stringify({
+        enabled: true, name: "Teste", street: "Rua A", number: "1", district: "Centro",
+        city: "Cidade", cityCode, cep: "12345678", cnpj: "11222333000181", ie, series: 1, nextNumber: 1,
+        defaultTax: { cfop: "5102", ncm: "21069090", csosn: "102", origin: "0" },
+    }));
+    expect((await POST(new Request(request("action=settings"), { method: "POST", body }))).status).toBe(200);
+    expect(jest.mocked(query).mock.calls[0][1]![6]).toBe(expected);
+});
+
 test("saves the separately selected salon, pickup and delivery choices", async () => {
     jest.mocked(hasIMenuPlusAccess).mockResolvedValue(true);
     jest.mocked(query).mockReset().mockResolvedValue({ rows: [{ enabled: false }], rowCount: 1 });

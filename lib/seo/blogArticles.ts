@@ -17,6 +17,18 @@ export type BlogArticleDefinition = {
 
 export const BLOG_ARTICLES: BlogArticleDefinition[] = [
     {
+        slug: "monitor-de-cozinha-kds",
+        title: "Como usar o iMenu como monitor de cozinha (KDS)",
+        shortTitle: "Monitor de cozinha no iMenu",
+        metaTitle: "Monitor de Cozinha (KDS) Grátis para Restaurantes | iMenu",
+        metaDescription: "Veja como usar Pedidos Ativos no monitor da cozinha para acompanhar o preparo, conferir adicionais e organizar a saída dos pedidos no iMenu.",
+        excerpt: "Monte uma tela de pedidos na cozinha e combine com a equipe quem confere cada item e quem atualiza o status na hora da saída.",
+        category: "Gestão",
+        readingTime: "2 min de leitura",
+        publishedAt: "2026-12-22",
+        updatedAt: "2026-12-22",
+    },
+    {
         slug: "pedidos-restaurantes-fim-de-semana-antes-natal-2026",
         title: "O movimento aumentou no fim de semana antes do Natal de 2026?",
         shortTitle: "Pedidos no fim de semana antes do Natal",

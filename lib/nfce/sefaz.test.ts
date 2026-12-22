@@ -7,9 +7,11 @@ import { SignedXml } from "xml-crypto";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import {
     authorizedXml, buildNote, certificateIdentity, controlDigit, elements, field, fiscalEnvironment,
-    readCertificate, sealCertificate, sendNote, consultNote,
+    readCertificate, sealCertificate, sendNote, consultNote, cancelNote,
     type Issuer, type Sale,
 } from "./sefaz";
+import { fiscalEndpoint, fiscalNow } from "./authorizers";
+import { fiscalState, fiscalStates } from "./states";
 import { danfePdf } from "./danfe";
 import { parseFiscalDeliveryAddress } from "./service";
 
@@ -57,6 +59,51 @@ test("signs the exact NFC-e payload and preserves it in the compressed authorize
     const authorized = authorizedXml(note.xml, "<protNFe><infProt><nProt>123456</nProt></infProt></protNFe>");
     expect(gunzipSync(gzipSync(authorized)).toString()).toBe(authorized);
     expect(danfePdf(authorized).subarray(0, 8).toString()).toBe("%PDF-1.4");
+});
+
+test("routes signed invoices by IBGE prefix for every UF and both environments", () => {
+    expect(Object.keys(fiscalStates)).toHaveLength(27);
+    for (const [code, uf] of Object.entries(fiscalStates)) {
+        const local = { ...issuer, cityCode: code + "12345" };
+        for (const env of [1, 2] as const) {
+            const note = buildNote(local, sale, identity, env, 1);
+            expect(note.key.slice(0, 2)).toBe(code);
+            expect(field(elements(note.xml, "ide")[0], "cUF")).toBe(code);
+            expect(field(elements(note.xml, "enderEmit")[0], "UF")).toBe(uf);
+            expect(note.qr).toContain("?p=" + note.key + "|3|" + env);
+            expect(field(elements(note.xml, "infNFeSupl")[0], "urlChave")).toBeTruthy();
+            for (const service of ["NFeAutorizacao4", "NFeConsultaProtocolo4", "NFeRecepcaoEvento4"] as const) {
+                const endpoint = fiscalEndpoint(note.key, env, service);
+                expect(endpoint.hostname).toMatch(/\.gov\.br$/);
+                expect(endpoint.hostname).not.toBe(fiscalEndpoint(note.key, env === 1 ? 2 : 1, service).hostname);
+                expect(endpoint.path).toMatch(/^\//);
+            }
+        }
+    }
+});
+
+test("uses the issuer UF in delivery XML and rejects mismatched addresses before signing", () => {
+    const local = { ...issuer, city: "Belo Horizonte", cityCode: "3106200", ie: "1234567890123" };
+    const recipientAddress = parseFiscalDeliveryAddress("Rua A, 10, Centro, Belo Horizonte - MG, 30130000, Brasil", local)!;
+    const delivery = { ...sale, delivery: true, recipientAddress, recipientName: "Cliente", recipientCpf: "52998224725" };
+    const note = buildNote(local, delivery, identity, 2, 7);
+    expect(note.qr).toMatch(/^https:\/\/portalsped\.fazenda\.mg\.gov\.br\//);
+    expect(elements(note.xml, "UF").map(node => node.textContent)).toEqual(["MG", "MG", "MG"]);
+    expect(fiscalEndpoint(note.key, 2, "NFeAutorizacao4")).toEqual({
+        hostname: "hnfce.fazenda.mg.gov.br", path: "/nfce/services/NFeAutorizacao4",
+    });
+    expect(() => buildNote(local, { ...delivery, recipientAddress: address }, identity, 1, 8)).toThrow("UF");
+    expect(() => buildNote({ ...issuer, cityCode: "9900000" }, sale, identity, 1, 9)).toThrow("IBGE");
+    expect(fiscalState("3500")).toBeUndefined();
+    expect(() => fiscalEndpoint("99" + note.key.slice(2), 1, "NFeAutorizacao4")).toThrow("inválida");
+});
+
+test("uses local calendar dates at month boundaries", () => {
+    const time = Date.parse("2026-12-01T03:15:00Z");
+    expect(fiscalNow("3550308", time)).toBe("2026-12-01T00:15:00-03:00");
+    expect(fiscalNow("1302603", time)).toBe("2026-11-30T23:15:00-04:00");
+    expect(fiscalNow("1304062", time)).toBe("2026-11-30T22:15:00-05:00");
+    expect(fiscalNow("2605459", time)).toBe("2026-12-01T01:15:00-02:00");
 });
 
 test("adds the signed QR parameters for offline NFC-e", () => {
@@ -110,7 +157,7 @@ test("exercises direct authorization and key-based recovery against a simulated 
                 (listener as (data: typeof response) => void)(response);
                 const action = String((options as unknown as { path: string }).path);
                 const consultation = action.includes("Consulta");
-                const tag = consultation ? "retConsSitNFe" : "retEnviNFe";
+                const tag = action.includes("evento") ? "retEnvEvento" : consultation ? "retConsSitNFe" : "retEnviNFe";
                 const protocol = `<protNFe versao="4.00"><infProt><chNFe>${note.key}</chNFe><nProt>135260000000001</nProt><cStat>100</cStat><xMotivo>Autorizado</xMotivo></infProt></protNFe>`;
                 response.emit("data", `<${tag} xmlns="http://www.portalfiscal.inf.br/nfe"><cStat>${consultation ? 100 : 104}</cStat>${protocol}</${tag}>`);
                 response.emit("end");
@@ -133,6 +180,18 @@ test("exercises direct authorization and key-based recovery against a simulated 
         hostname: "nfce.fazenda.sp.gov.br", path: "/ws/NFeConsultaProtocolo4.asmx",
     }), expect.any(Function));
     expect(requestBody).toContain(`<chNFe>${note.key}</chNFe>`);
+
+    const rio = { ...issuer, city: "Rio de Janeiro", cityCode: "3304557", ie: "12345678" };
+    const local = buildNote(rio, sale, identity, 2, 30);
+    await sendNote(2, identity, 30, local.xml);
+    expect(mockSefaz).toHaveBeenLastCalledWith(expect.objectContaining({
+        hostname: "nfce-homologacao.svrs.rs.gov.br", path: "/ws/NfeAutorizacao/NFeAutorizacao4.asmx",
+    }), expect.any(Function));
+    await cancelNote(2, identity, rio, local.key, "133260000000001", sale.issuedAt, "Cancelamento do pedido de teste");
+    expect(requestBody).toContain("<cOrgao>33</cOrgao>");
+    expect(mockSefaz).toHaveBeenLastCalledWith(expect.objectContaining({
+        hostname: "nfce-homologacao.svrs.rs.gov.br", path: "/ws/recepcaoevento/recepcaoevento4.asmx",
+    }), expect.any(Function));
 });
 
 test.each([

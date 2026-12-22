@@ -1,3 +1,5 @@
+import { fiscalNow } from "./authorizers";
+import { fiscalState } from "./states";
 import { gzip, gunzip } from "node:zlib";
 import { promisify } from "node:util";
 import type { PoolClient } from "pg";
@@ -38,8 +40,6 @@ type OrderRow = {
 export class FiscalError extends Error {
     constructor(message: string, public status = 422) { super(message); }
 }
-
-export const spNow = () => new Date(Date.now() - 10_800_000).toISOString().slice(0, 19) + "-03:00";
 
 export async function activeFiscalIssuer(restaurant: string, client?: PoolClient) {
     const environment = fiscalEnvironment();
@@ -107,7 +107,7 @@ export function parseFiscalDeliveryAddress(value: string | null, issuer: Issuer,
         fields.pop();
         const [numberValue, districtValue, locality, cep] = fields.splice(-4);
         const cityAndState = /^(.*) - ([A-Z]{2})$/.exec(locality.trim());
-        if (cityAndState?.[2] !== "SP" || cityNames.compare(cityAndState[1].trim(), issuer.city.trim()) !== 0) return null;
+        if (!cityAndState || cityAndState[2] !== fiscalState(issuer.cityCode) || cityNames.compare(cityAndState[1].trim(), issuer.city.trim()) !== 0) return null;
         street = fields.join(", ").trim();
         number = numberValue.trim();
         district = districtValue.trim();
@@ -132,13 +132,14 @@ export function parseFiscalDeliveryAddress(value: string | null, issuer: Issuer,
 async function deliveryMunicipality(address: FiscalAddress, recipient: FiscalRecipient) {
     const city = recipient.city?.trim();
     const state = recipient.state?.trim().toUpperCase();
-    if (state && state !== "SP") throw new FiscalError("A emissão de NFC-e está disponível para entregas dentro de São Paulo.");
+    const uf = fiscalState(address.cityCode);
+    if (!uf || (state && state !== uf)) throw new FiscalError("A entrega deve ocorrer na mesma UF do emitente da NFC-e.");
     if (!city || cityNames.compare(city, address.city) === 0) return address;
     if (address.cep) {
         const postal = await fetch(`https://viacep.com.br/ws/${address.cep}/json/`, { signal: AbortSignal.timeout(3000) })
             .then(response => response.ok ? response.json() : null).catch(() => null);
-        if (postal?.uf === "SP" && typeof postal.localidade === "string"
-            && /^35\d{5}$/.test(String(postal.ibge)) && cityNames.compare(city, postal.localidade) === 0) {
+        if (postal?.uf === uf && typeof postal.localidade === "string"
+            && fiscalState(String(postal.ibge)) === uf && cityNames.compare(city, postal.localidade) === 0) {
             return { ...address, city: postal.localidade, cityCode: String(postal.ibge) };
         }
     }
@@ -217,7 +218,7 @@ async function getSale(job: Job, issuer: Issuer): Promise<StoredSale> {
             uuid: row.item_id, name: row.name.trim().slice(0, 120), quantity: row.quantity,
             cents: row.total_cents, tax: issuer.itemTaxes?.[row.item_id] ?? issuer.defaultTax,
         })),
-        issuedAt: spNow(), deliveryCents: Number(order.delivery_cents ?? 0), totalCents: Number(order.total_cents), payment, delivery,
+        issuedAt: fiscalNow(issuer.cityCode), deliveryCents: Number(order.delivery_cents ?? 0), totalCents: Number(order.total_cents), payment, delivery,
         ...(delivery ? { recipientAddress: recipientAddress ?? undefined, recipientName, encryptedCpf: encryptedCpf ?? undefined } : {}),
     };
 }
@@ -293,7 +294,7 @@ export async function processNote(orderId?: string) {
         const xml = (await unzipXml(job.signed_xml!)).toString();
         if (!result || result.code === "217") result = await sendNote(env, identity, job.number!, xml);
         if (["108", "109"].includes(result.code) && !job.offline && job.sale) {
-            job = await storePendingXml(job, config, { ...job.sale, issuedAt: spNow() }, identity, true);
+            job = await storePendingXml(job, config, { ...job.sale, issuedAt: fiscalNow(config.data.cityCode) }, identity, true);
             await finish(job, "contingency", result.message);
             return true;
         }
@@ -334,7 +335,7 @@ export async function cancelIssued(restaurant: string, order: string, reason: st
         || new Date(doc.issued_at).valueOf() + 30 * 60_000 < Date.now()) {
         throw new FiscalError("Confira se o pedido foi cancelado sem saída da mercadoria e se a nota está no prazo para cancelamento.");
     }
-    const response = await cancelNote(env, readCertificate(restaurant, doc.certificate), doc.data, doc.access_key, doc.protocol, spNow(), reason);
+    const response = await cancelNote(env, readCertificate(restaurant, doc.certificate), doc.data, doc.access_key, doc.protocol, fiscalNow(doc.data.cityCode), reason);
     if (response.key !== doc.access_key || !["135", "155"].includes(response.code)) throw new FiscalError(response.message || "A SEFAZ não confirmou o cancelamento.");
     await query(`
         UPDATE public.nfce_documents SET status='canceled',cancellation_xml=$4

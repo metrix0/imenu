@@ -19,6 +19,7 @@ import Tooltip from "@/components/ui/Tooltip";
 import CollapsibleSection, { useCollapsible } from "@/components/ui/CollapsibleSection";
 import { nfceRequest } from "@/components/restaurant-owner/pedidos/NfceHistory";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
+import { completeRegistration, fiscalState } from "@/lib/nfce/states";
 import { fiscalChannels, type FiscalChannels } from "@/lib/nfce/channels";
 import type { AddressData } from "@/lib/types/types";
 import type { FiscalTax, Issuer } from "@/lib/nfce/sefaz";
@@ -76,9 +77,9 @@ function fiscalFieldsValid(value: Settings): boolean {
         && ["102", "103", "300", "400"].includes(digits(tax.csosn))
         && /^[0-8]$/.test(digits(tax.origin))
         && (!tax.cest || /^\d{7}$/.test(digits(tax.cest)));
-    return /^\d{14}$/.test(digits(value.cnpj)) && /^\d{12}$/.test(digits(value.ie))
+    return /^\d{14}$/.test(digits(value.cnpj)) && completeRegistration(digits(value.cityCode), digits(value.ie))
         && value.name.trim().length >= 2 && [value.street, value.number, value.district, value.city].every(Boolean)
-        && /^35\d{5}$/.test(digits(value.cityCode)) && /^\d{8}$/.test(digits(value.cep))
+        && /^\d{8}$/.test(digits(value.cep))
         && Number.isInteger(Number(value.series)) && Number(value.series) >= 0 && Number(value.series) <= 889
         && Number.isInteger(Number(value.nextNumber)) && Number(value.nextNumber) >= 1
         && Number(value.nextNumber) <= 999999999
@@ -149,7 +150,7 @@ export default function NfceSettings({ restaurant, address, locked = false }: { 
         void fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: controller.signal })
             .then(response => response.ok ? response.json() : null)
             .then(data => {
-                if (!data || !/^35\d{5}$/.test(String(data.ibge ?? ""))) return;
+                if (!data || !data.uf || fiscalState(String(data.ibge ?? "")) !== data.uf) return;
                 const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
                 if (address?.city && normalize(String(data.localidade ?? "")) !== normalize(address.city)) return;
                 setValue(current => current.cityCode ? current : { ...current, cityCode: String(data.ibge) });
