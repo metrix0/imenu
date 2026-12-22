@@ -362,3 +362,41 @@ test('cleanup removes standard ignored Next.js type stub but preserves customize
     assert.match(cleanupFixture(f).join(' '), /Preserved ignored files/);
     assert.equal(fs.readFileSync(path.join(path.dirname(f.repo), 'archive', 'next-env-custom-' + second.source.slice(0, 12), 'next-env.d.ts'), 'utf8'), standard + 'declare const important: string;\n');
 });
+
+test('checked publish sends the frozen revision and keeps newer accepted changes', t => {
+    const f = fixture(t);
+    const newer = f.commit('new untested changes\n', 'New work');
+    const result = integrate(f.repo, 'publish', f.local);
+    assert.equal(result.status, 0, result.output);
+    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/preview'), f.local);
+    assert.equal(git(f.repo, 'rev-parse', 'HEAD'), newer);
+    assert.match(result.output, /Newer local changes remain unpublished/);
+    f.assertCleanAndUnlocked();
+});
+
+test('checked publish reconciles a preview squash without publishing newer local files', t => {
+    const f = fixture(t);
+    const newer = f.commit('new untested changes\n', 'New work');
+    const remote = f.snapshot();
+    const result = integrate(f.repo, 'publish', f.local);
+    assert.equal(result.status, 0, result.output);
+    const published = git(f.remote, 'rev-parse', 'refs/heads/preview');
+    assert.equal(git(f.repo, 'show', '-s', '--format=%P', published), f.local + ' ' + remote);
+    assert.equal(git(f.repo, 'rev-parse', published + '^{tree}'), git(f.repo, 'rev-parse', f.local + '^{tree}'));
+    assert.equal(git(f.repo, 'rev-parse', 'HEAD^{tree}'), git(f.repo, 'rev-parse', newer + '^{tree}'));
+    git(f.repo, 'merge-base', '--is-ancestor', published, 'HEAD');
+    // Next ordinary publication still works.
+    assert.equal(f.publish().status, 0);
+    f.assertCleanAndUnlocked();
+});
+
+test('checked publish refuses to roll back a newer remote revision', t => {
+    const f = fixture(t);
+    const newer = f.commit('new changes\n', 'New work');
+    assert.equal(f.publish().status, 0);
+    const result = integrate(f.repo, 'publish', f.local);
+    assert.equal(result.status, 1, result.output);
+    assert.equal(git(f.remote, 'rev-parse', 'refs/heads/preview'), newer);
+    assert.equal(git(f.repo, 'rev-parse', 'HEAD'), newer);
+    f.assertCleanAndUnlocked();
+});

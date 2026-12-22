@@ -106,9 +106,7 @@ function ancestor(a, b) {
     if (result.code !== 0 && result.code !== 1) fail('Unable to verify Git ancestry.');
     return result.code === 0;
 }
-function reconcilePublishedSnapshot(remote, trackedBeforeFetch) {
-    const local = head();
-    if (ancestor(remote, local)) return;
+function equivalentRemoteAncestor(remote, trackedBeforeFetch, local) {
 
     // A squash merge to main replaces preview's commit IDs. Only reconcile
     // automatically when the new remote tree is identical to the last known
@@ -121,6 +119,15 @@ function reconcilePublishedSnapshot(remote, trackedBeforeFetch) {
     if (!previous || ancestor(previous, remote) || tree(previous) !== tree(remote)) {
         fail('Remote preview has different or unverified contents. Reconcile manually; never force-push.');
     }
+
+    return previous;
+}
+
+function reconcilePublishedSnapshot(remote, trackedBeforeFetch) {
+    const local = head();
+    if (ancestor(remote, local)) return;
+    const previous = equivalentRemoteAncestor(remote, trackedBeforeFetch, local);
+    const tree = revision => git(primary, 'rev-parse', revision + '^{tree}');
 
     // Both histories are preserved, so tasks based on the old local commits
     // can still integrate. The existing, accepted local file tree stays exact.
@@ -141,6 +148,36 @@ function reconcilePublishedSnapshot(remote, trackedBeforeFetch) {
     }
     console.log('RECONCILED ' + integrated + '; accepted local files are unchanged.');
 }
+// Publish exactly the accepted snapshot selected before local checks began.
+function frozenPublication(target, remote, trackedBeforeFetch) {
+    const local = head();
+    if (!ancestor(target, local)) fail('Tested revision is no longer in accepted local preview.');
+    if (ancestor(remote, target)) return target;
+    if (ancestor(target, remote)) fail('Remote preview already contains newer commits. No older revision was published.');
+    const previous = equivalentRemoteAncestor(remote, trackedBeforeFetch, target);
+    const tree = revision => git(primary, 'rev-parse', revision + '^{tree}');
+    const published = git(primary, 'commit-tree', tree(target), '-p', target, '-p', remote,
+        '-m', 'Reconcile remote preview snapshot with accepted local commits');
+    console.log('Reconciling tested snapshot with remote preview (same tree as previously published ' + previous + ').');
+
+    // Keep newer local commits and their file tree intact while connecting the
+    // reconciled snapshot. The push below still names only the checked commit.
+    const merge = attempt(primary, 'merge', ...(local === target ? ['--ff-only'] :
+        ['--no-ff', '-s', 'ours', '-m', 'Reconcile remote preview snapshot with accepted local commits']), published);
+    if (merge.code !== 0) {
+        if (attempt(primary, 'rev-parse', '--verify', 'MERGE_HEAD').code === 0 &&
+            attempt(primary, 'merge', '--abort').code !== 0)
+            fail('Snapshot reconciliation could not be aborted safely; inspect before retrying.');
+        fail('Snapshot reconciliation failed: ' + (merge.err || merge.out));
+    }
+    assertClean();
+    if (!ancestor(local, head()) || !ancestor(published, head()) ||
+        tree(local) !== tree(head()) || tree(target) !== tree(published))
+        fail('Cannot verify preservation of local and tested file trees; no push.');
+    console.log('RECONCILED ' + published + '; newer accepted local files are unchanged.');
+    return published;
+}
+
 function assertOwnedCandidate(source) {
     const state = readState();
     if (state.phase !== 'integrated' || state.source !== source) fail('Candidate does not own an integrated lease.');
@@ -259,14 +296,21 @@ try {
             git(primary, 'fetch', '--no-tags', 'origin', '+refs/heads/preview:refs/remotes/origin/preview');
             assertClean();
             const remote = git(primary, 'rev-parse', 'refs/remotes/origin/preview');
-            reconcilePublishedSnapshot(remote, trackedBeforeFetch);
-            git(primary, 'push', 'origin', 'HEAD:refs/heads/preview');
-            console.log('PUBLISHED ' + head() + ' to origin/preview.');
+            let published;
+            if (input) {
+                published = frozenPublication(sha(input), remote, trackedBeforeFetch);
+            } else {
+                reconcilePublishedSnapshot(remote, trackedBeforeFetch);
+                published = head();
+            }
+            git(primary, 'push', 'origin', published + ':refs/heads/preview');
+            console.log('PUBLISHED ' + published + ' to origin/preview.');
+            if (published !== head()) console.log('Newer local changes remain unpublished.');
         } finally {
             release();
         }
     } else {
-        fail('Usage: node scripts/codex-integrate.mjs status|submit <candidate-sha> <reviewed-preview-sha>|publish|begin <sha>|accept <sha>|reject <sha>');
+        fail('Usage: node scripts/codex-integrate.mjs status|submit <candidate-sha> <reviewed-preview-sha>|publish [tested-sha]|begin <sha>|accept <sha>|reject <sha>');
     }
 } catch (error) {
     console.error(error.message);
