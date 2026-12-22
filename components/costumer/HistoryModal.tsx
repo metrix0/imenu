@@ -9,7 +9,6 @@ import {
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 import Button from "@/components/ui/Button";
-import { CollapsibleChevron, CollapsibleContent, useCollapsible } from "@/components/ui/CollapsibleSection";
 import RewardBadge from "@/components/common/RewardBadge";
 import { HistoryOrderList, HistoryPhoneLookup } from "./OrderHistory";
 import ModalMobile from "@/components/ui/HybridModal";
@@ -34,6 +33,25 @@ type ToastState = {
     message: string;
     type: "success" | "error" | "info";
 };
+
+function loyaltyRules(program: LoyaltyOffer, goal: number) {
+    const days = (count: number) => count === 1 ? "1 dia" : `${count} dias`;
+    const minimum = program.min_order_value_cents > 0 ? ` de pelo menos ${formatPrice(program.min_order_value_cents)}` : "";
+    const rules = [`Cada pedido concluído${minimum} vale 1 selo.`];
+    if (program.closing) {
+        rules.unshift("Só quem já tem selos válidos pode concluir a meta e resgatar a recompensa.");
+    }
+    if (goal === 1) {
+        rules.push("Com 1 selo, você ganha a recompensa.");
+    } else {
+        const deadline = program.completion_expiry_days ? ` em até ${days(program.completion_expiry_days)} a partir do primeiro selo` : "";
+        rules.push(`Junte ${goal} selos${deadline} para ganhar a recompensa.`);
+    }
+    if (program.reward_expiry_days) {
+        rules.push(`Depois, você tem ${days(program.reward_expiry_days)} para resgatá-la.`);
+    }
+    return rules.join(" ");
+}
 
 function LoyaltyStampRows({ goal, current }: { goal: number; current: number }) {
     const container = useRef<HTMLDivElement>(null);
@@ -119,7 +137,6 @@ export default function HistoryModal({
     const [rewardWarning, setRewardWarning] = useState(false);
     const [checkingReward, setCheckingReward] = useState(false);
     const rewardCheck = useRef<AbortController | null>(null);
-    const { expanded: rulesExpanded, contentId: rulesId, triggerProps: rulesTrigger } = useCollapsible();
 
     useEffect(() => {
         if (open) {
@@ -261,27 +278,32 @@ export default function HistoryModal({
                 )}
 
                 {program && (
-                    <section className="space-y-4 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] p-4" aria-label="Sua fidelidade">
-                        {visibleStep === "view_history" ? (
-                            <div className="space-y-3">
-                                <h3 className="flex items-center justify-between gap-2 text-base font-semibold">
-                                    Seus selos <span className="text-lg tabular-nums">{current}/{goal}</span>
-                                </h3>
-                                <LoyaltyStampRows goal={goal} current={current} />
-                                <div className="space-y-1 text-center">
-                                    {canRedeem ? <p className="font-semibold text-[var(--im-menu-success-text,#16a34a)]">Meta atingida! Você ganhou um prêmio.</p>
-                                        : <p className="text-sm font-medium">Faltam {Math.max(goal - current, 0)} pedidos para sua recompensa.</p>}
-                                    {current > 0 && expiryDate && <p className="text-xs text-[var(--im-menu-muted,#6b7280)]">
-                                        {current >= goal ? "Resgate até" : "Complete até"} {new Date(expiryDate).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}
-                                    </p>}
-                                </div>
-                            </div>
-                        ) : <p className="text-base font-semibold">{program.closing ? "Consulte seus selos" : `Junte ${goal} ${goal === 1 ? "selo" : "selos"} para ganhar sua recompensa`}</p>}
+                    <section className="space-y-1">
+                        <h3 className="text-sm font-semibold">Como funciona</h3>
+                        <p className="text-[13px]/5 text-[var(--im-menu-muted,#4b5563)]">{loyaltyRules(program, goal)}</p>
+                    </section>
+                )}
 
-                        {program.closing && <p className="text-sm text-[var(--im-menu-muted,#4b5563)]">Novos ciclos não serão iniciados. Clientes com selos válidos podem concluir seu ciclo e resgatar a recompensa.</p>}
+                {program && visibleStep === "view_history" && (
+                    <section className="space-y-3 rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-surface,#fff)] p-4" aria-label="Sua fidelidade">
+                        <h3 className="flex items-center justify-between gap-2 text-base font-semibold">
+                            Seus selos <span className="text-lg tabular-nums">{current}/{goal}</span>
+                        </h3>
+                        <LoyaltyStampRows goal={goal} current={current} />
+                        <div className="space-y-1 text-center">
+                            {canRedeem ? <p className="font-semibold text-[var(--im-menu-success-text,#16a34a)]">Meta atingida! Você ganhou um prêmio.</p>
+                                : <p className="text-sm font-medium">{goal - current === 1 ? "Falta 1 pedido" : `Faltam ${Math.max(goal - current, 0)} pedidos`} para sua recompensa.</p>}
+                            {current > 0 && expiryDate && <p className="text-xs text-[var(--im-menu-muted,#6b7280)]">
+                                {current >= goal ? "Resgate até" : "Complete até"} {new Date(expiryDate).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}
+                            </p>}
+                        </div>
+                    </section>
+                )}
 
-                        {program.rewards.length > 0 && <div className="space-y-3 border-t border-[var(--im-menu-border,#e5e7eb)] pt-4">
-                            <h4 className="text-sm font-semibold">Sua recompensa</h4>
+                {program && (program.rewards.length > 0 || canRedeem) && (
+                    <section className="space-y-3">
+                        <h3 className="text-base font-semibold">Sua recompensa</h3>
+                        {program.rewards.length > 0 && (
                             <ul className="space-y-2">
                                 {program.rewards.map(reward => (
                                     <li key={reward.id} className="flex items-center gap-3 text-sm font-medium">
@@ -291,7 +313,7 @@ export default function HistoryModal({
                                     </li>
                                 ))}
                             </ul>
-                        </div>}
+                        )}
 
                         {canRedeem && <div className="space-y-2 animate-fadeUp">
                             <Button variant="primary" onClick={handleRedeem} loading={checkingReward} className="w-full">
@@ -302,21 +324,6 @@ export default function HistoryModal({
                         </div>}
                     </section>
                 )}
-
-                {program && <section className="rounded-xl border border-[var(--im-menu-border,#e5e7eb)] bg-[var(--im-menu-soft,#f9fafb)]">
-                    <button {...rulesTrigger} className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left font-semibold">
-                        Como funciona
-                        <CollapsibleChevron expanded={rulesExpanded} size="md" className="text-[var(--im-menu-muted,#6b7280)]" />
-                    </button>
-                    <CollapsibleContent id={rulesId} expanded={rulesExpanded}>
-                        <p className="px-4 pb-4 text-sm leading-relaxed text-[var(--im-menu-text-soft,#374151)]">
-                            {program.closing ? "Clientes com selos válidos ganham 1 selo por pedido concluído" : "Ganhe 1 selo por pedido concluído"}{program.min_order_value_cents > 0
-                                ? ` a partir de ${formatPrice(program.min_order_value_cents)}` : ""}.
-                            {" "}Junte {goal} {goal === 1 ? "selo" : "selos"}{program.completion_expiry_days ? ` em até ${program.completion_expiry_days} dias a partir do primeiro selo` : ""} e ganhe a recompensa completa.
-                            {program.reward_expiry_days ? ` Resgate em até ${program.reward_expiry_days} dias após conquistá-la.` : ""}
-                        </p>
-                    </CollapsibleContent>
-                </section>}
 
                 {visibleStep === "input_phone" && (
                     <HistoryPhoneLookup restaurantId={restaurantId} loyalty={Boolean(program)} />
