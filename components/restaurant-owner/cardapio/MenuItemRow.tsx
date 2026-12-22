@@ -174,6 +174,30 @@ export default function MenuItemRow({
         : "contents";
 
     const [isEditing, setIsEditing] = useState(isNew);
+    const actionsRef = useRef<HTMLDivElement>(null);
+    const [duplicateWrapped, setDuplicateWrapped] = useState(false);
+    useEffect(() => {
+        const actions = actionsRef.current;
+        if (!desktopInlineEdit || !actions || isEditing) return;
+        const duplicate = actions.querySelector<HTMLElement>('[title="Duplicar item"]');
+        if (!duplicate) return;
+        const buttons = Array.from(actions.querySelectorAll("button"));
+        const measure = () => {
+            if (!actions.clientWidth) return;
+            // Measure the complete toolbar even when Duplicar currently lives in settings.
+            duplicate.style.display = "flex";
+            const first = buttons[0].getBoundingClientRect();
+            const last = buttons[buttons.length - 1].getBoundingClientRect();
+            const wrapped = first.bottom <= last.top;
+            duplicate.style.display = wrapped ? "none" : "";
+            setDuplicateWrapped(wrapped);
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(actions);
+        buttons.filter(button => button !== duplicate).forEach(button => observer.observe(button));
+        return () => observer.disconnect();
+    }, [desktopInlineEdit, isEditing]);
     const [isLoading, setIsLoading] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -596,7 +620,7 @@ export default function MenuItemRow({
                             e.stopPropagation();
                             if (onDuplicate) onDuplicate(item);
                         }}
-                        className={`cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors ${compactDuplicate ? "max-[375px]:hidden" : ""}`}
+                        className={`cursor-pointer w-8 h-8 2xl:text-2xl flex items-center justify-center text-gray-400 hover:text-brand hover:bg-gray-50 rounded-full transition-colors`}
                         title="Duplicar item"
                     >
                         <PanelIcon icon={iconVariants(LucideCopy, icons.faCopy)} />
@@ -706,7 +730,7 @@ export default function MenuItemRow({
                         {renderStockQuantity()}
                     </div>
 
-                    <div className={`flex items-center gap-4 2xl:gap-6 pl-4 2xl:text-lg ${compactDuplicate ? "max-[375px]:!gap-1.5" : ""} ${desktopInlineEdit ? "md:max-lg:ml-auto md:max-lg:max-w-full lg:max-xl:min-w-0 lg:max-xl:!flex-nowrap" : ""}`}>
+                    <div ref={actionsRef} className={`flex items-center gap-4 2xl:gap-6 pl-4 2xl:text-lg ${compactDuplicate ? "max-[375px]:!gap-1.5" : ""} ${desktopInlineEdit ? "md:max-lg:ml-auto md:max-lg:max-w-full lg:max-xl:min-w-0 lg:max-xl:!flex-nowrap" : ""}`}>
                         <AvailabilityScheduleLabel schedule={item.availability_schedule} className={`hidden ${desktopInlineEdit ? "lg:inline-flex" : "md:inline-flex"}`} />
                         <div className={desktopActionClassName}>
                             <span className={`hidden shrink-0 font-medium text-gray-900 panel-text-primary whitespace-nowrap ${desktopInlineEdit ? "lg:inline" : "md:inline"}`}>
@@ -728,7 +752,7 @@ export default function MenuItemRow({
                     onClose={() => setSettingsOpen(false)}
                     onUpdated={(updatedItem) => onSettingsUpdated?.(updatedItem)}
                     onOpenComplements={onOpenDetails}
-                    onDuplicate={compactDuplicate && onDuplicate ? () => onDuplicate(item) : undefined}
+                    onDuplicate={duplicateWrapped && onDuplicate ? () => onDuplicate(item) : undefined}
                 />}
 
                 <ConfirmModal
