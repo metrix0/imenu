@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import ConfigurationCard from "@/components/ui/ConfigurationCard";
-import ListLoader from "@/components/ui/ListLoader";
 import SaveStatus from "@/components/ui/SaveStatus";
 import { qrTableAuthenticatedFetch } from "@/lib/qr-table/clientApi";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
@@ -23,7 +22,7 @@ async function requestSettings(id: string, settings?: Settings) {
 export default function MenuOrderingSection({ restaurantId }: { restaurantId: string }) {
     const [data, setData] = useState<Data | null>(null);
     const [failed, setFailed] = useState(false);
-    const [open, setOpen] = useState(false);
+    const [pending, setPending] = useState<boolean | null>(null);
     const save = useAutoSave<Settings>(restaurantId, settings => requestSettings(restaurantId, settings));
 
     useEffect(() => {
@@ -36,10 +35,20 @@ export default function MenuOrderingSection({ restaurantId }: { restaurantId: st
     }, [restaurantId, failed]);
 
     function change(enabled: boolean, pinned: string[]) {
-        if (!data) return;
+        if (!data) {
+            setPending(enabled);
+            return;
+        }
         setData({ ...data, enabled, pinned, lift: null });
         save.schedule({ enabled, pinned });
     }
+
+    // Wait for the saved pins before applying an early switch click.
+    useEffect(() => {
+        if (!data || pending === null) return;
+        setPending(null);
+        change(pending, data.pinned);
+    }, [data, pending]);
 
     return <ConfigurationCard
         title="Ordenação automática com IA"
@@ -50,17 +59,16 @@ export default function MenuOrderingSection({ restaurantId }: { restaurantId: st
                 +{data.lift.toLocaleString("pt-BR")}% em faturamento por visitante
             </span>}
         </>}
-        checked={data?.enabled ?? false}
-        disabled={!data}
-        onChange={enabled => { setOpen(enabled); change(enabled, data?.pinned ?? []); }}
-        collapse={{ open, onOpenChange: setOpen, disabled: !data?.enabled }}
+        checked={pending ?? data?.enabled ?? false}
+        disabled={failed}
+        onChange={enabled => change(enabled, data?.pinned ?? [])}
+        collapse={{}}
         footer={<>
-            {!data && !failed && <ListLoader lines={2} />}
             {failed && <div className="mt-3 space-y-2">
                 <p role="alert" className="text-sm panel-type-sm text-red-700">Não foi possível carregar a ordenação.</p>
                 <Button variant="secondary" onClick={() => setFailed(false)}>Tentar novamente</Button>
             </div>}
-            <SaveStatus status={save.status} />
+            <SaveStatus status={failed ? "error" : pending !== null ? "saving" : save.status} />
         </>}
     >
         {data && <fieldset>
