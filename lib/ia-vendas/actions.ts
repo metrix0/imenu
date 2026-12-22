@@ -138,7 +138,7 @@ const selectFields = (r: Data, names: string[]) =>
   Object.fromEntries(names.map((k) => [k, k === "automations" && r[k]
     ? readAutomationSettings(r[k]) : r[k] ?? null]));
 const parameter = (e: string, k: string, v: any) =>
-  (k !== "availability_schedule" || v !== null) && fields(e)[k]?.type === "jsonb"
+  (v !== null || (k !== "availability_schedule" && k !== "vacation_period")) && fields(e)[k]?.type === "jsonb"
     ? JSON.stringify(v) : v;
 async function requireMenuAppearanceAccess(c: PoolClient, restaurant: string, entity: string, values: Data) {
   if (entity !== "restaurants") return;
@@ -179,7 +179,7 @@ async function write(c: PoolClient, restaurant: string, op: Operation) {
     const entries = Object.entries(op.values);
     if (!entries.length) throw new SalesError("Alteração vazia.");
     const updateTimestamp = op.entity === "loyalty_programs" || (op.entity === "restaurants" &&
-      (Object.hasOwn(op.values, "dark_menu_enabled") || Object.hasOwn(op.values, "menu_brand_color")));
+      ["dark_menu_enabled", "menu_brand_color", "vacation_period"].some(key => Object.hasOwn(op.values, key)));
     return (
       await c.query(
         `UPDATE public.${op.entity} t SET ${entries.map(([k], i) => op.entity === "whatsapp_bot_settings" && k === "automations"
@@ -357,7 +357,7 @@ async function createProposals(
       const values =
         d.kind === "delete"
           ? {}
-          : validate(d.entity, inputValues, d.kind === "create");
+          : validate(d.entity, inputValues, d.kind === "create", old?.vacation_period);
       if (d.kind === "delete") await deletable(c, d.entity, id);
       else {
         await requireMenuAppearanceAccess(c, restaurant, d.entity, values);
@@ -488,7 +488,7 @@ async function mutateOperations(c: PoolClient, restaurant: string, operations: O
         }
       }
       if (!(undo && op.kind === "create"))
-        validate(op.entity, op.values, op.kind === "create");
+        validate(op.entity, op.values, op.kind === "create", undo ? original.before?.vacation_period : current?.vacation_period);
       if (!undo && op.entity === "loyalty_programs") await validateLoyaltyTransition(c, restaurant, current ?? null, op.values);
       validateMerged(op.entity, { ...current, ...op.values });
       await references(c, restaurant, op.entity, {

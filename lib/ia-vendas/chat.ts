@@ -346,7 +346,7 @@ export function compactAssistantContext(ctx: Data, conversation?: string): Data 
   const marketing = ctx.growth_settings?.marketing;
   return {
     restaurant: ctx.restaurant && select(ctx.restaurant, [
-      "id", "name", "url_slug", "min_order_cents", "is_closed", "pickup_enabled",
+      "id", "name", "url_slug", "min_order_cents", "is_closed", "vacation_period", "pickup_enabled",
     ]),
     instructions: ctx.instructions,
     growth_settings: ctx.growth_settings && {

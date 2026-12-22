@@ -33,6 +33,7 @@ export const FIELDS = {
       nullable: true,
       required: false,
     },
+    vacation_period: { type: "jsonb", nullable: true, required: false },
     availability_json: {
       type: "jsonb",
       nullable: true,

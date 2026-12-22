@@ -17,6 +17,20 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 
+test("vacation review displays inclusive dates instead of JSON", () => {
+  const proposal: Action = { ...action, operations: [{
+    entity: "restaurants", kind: "update", id: "restaurant", label: "Loja",
+    before: { vacation_period: null },
+    values: { vacation_period: { startDate: "2099-12-24", endDate: "2099-12-26" } },
+  }] };
+  for (const compact of [true, false]) {
+    const html = renderToStaticMarkup(<ActionCard action={proposal} refs={{}} disabled={false} onAction={jest.fn()} compact={compact} />);
+    expect(html).toContain("Sem férias");
+    expect(html).toContain("24/12/2099 a 26/12/2099");
+    expect(html).not.toContain("startDate");
+  }
+});
+
 const action: Action = {
   id: "proposal",
   restaurant_id: "restaurant",

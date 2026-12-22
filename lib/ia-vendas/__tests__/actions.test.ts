@@ -274,6 +274,36 @@ test("Marketing apply and undo preserve independent order notification settings"
   } finally { c.query.mockImplementation(originalImpl); }
 });
 
+test("vacation proposals check for changes and undo with SQL NULL without rewriting weekly hours", async () => {
+  const period = { startDate: "2099-12-24", endDate: "2099-12-26" };
+  current = { id: restaurant, vacation_period: null };
+  action = await propose(restaurant, id, id, {
+    title: "Programar férias", reason: "Recesso",
+    operations: [{ entity: "restaurants", kind: "update", id: restaurant, values: { vacation_period: period } }],
+  });
+  expect(action.status).toBe("pending");
+  expect(calls.some(x => x.sql.includes("UPDATE public.restaurants"))).toBe(false);
+  action.status = "applying";
+  current.vacation_period = period;
+  await expect(execute(restaurant, id, false)).rejects.toThrow("registro mudou");
+  current.vacation_period = null;
+  const originalQuery = c.query.getMockImplementation()!;
+  await c.query.withImplementation(async (sql, params = []) => {
+    if (!sql.includes('SET "vacation_period"=')) return originalQuery(sql, params);
+    expect(sql).not.toContain("availability_json");
+    expect(sql).toContain("t.id=$1");
+    expect(params.slice(0, 2)).toEqual([restaurant, restaurant]);
+    current.vacation_period = params[2] === null ? null : JSON.parse(params[2]);
+    return { rows: [structuredClone(current)] };
+  }, async () => {
+    action = await execute(restaurant, id, false);
+    expect(current.vacation_period).toEqual(period);
+    await execute(restaurant, id, true);
+    expect(current.vacation_period).toBeNull();
+    expect(c.query.mock.calls.some(([sql, params]) => sql.includes('SET "vacation_period"=') && params?.[2] === null)).toBe(true);
+  });
+});
+
 test("item display schedules apply and undo through the existing proposal", async () => {
   const schedule = [{ days: [5], start: "18:00", end: "01:00" }];
   current.availability_schedule = null;

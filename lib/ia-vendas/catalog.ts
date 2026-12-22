@@ -1,6 +1,8 @@
 import { CHECKOUT_PAYMENT_METHODS, LEGACY_CARD_METHOD, normalizeAllowedPaymentMethods } from "@/lib/payments/deliveryMethods";
 import { normalizeMenuBrandColor } from "@/lib/menu/brandColor";
 import { validateCategorySchedule } from "@/lib/menu/categorySchedule";
+import { getOrderScheduleDate } from "@/lib/menu/orderAvailability";
+import { parseVacationPeriod } from "@/lib/menu/storeHoursOverride";
 import { FIELDS } from "./fields";
 import { object, SalesError, type Data } from "./types";
 import { isUuid, validateAutomaticPromotion } from "@/lib/promotions/automatic";
@@ -144,6 +146,13 @@ const ACTION_SPECIAL_SCHEMAS: Record<string, Data> = {
       required: ["days", "start", "end"],
       additionalProperties: false,
     },
+  },
+  vacation_period: {
+    type: "object",
+    description: "Férias ou recesso da loja. Leia restaurants antes. Datas inclusivas em Brasília (AAAA-MM-DD). Use null para encerrar. Preserve os horários semanais e o fechamento manual.",
+    properties: { startDate: { type: "string" }, endDate: { type: "string" } },
+    required: ["startDate", "endDate"],
+    additionalProperties: false,
   },
   availability_json: {
     type: "object",
@@ -419,7 +428,7 @@ export function scope(entity: string, alias = "t"): string {
     return `EXISTS (SELECT 1 FROM public.item_subcategories g JOIN public.items p ON p.id=g.item_id WHERE g.id=${alias}.item_subcategory_id AND p.restaurant_id=$1)`;
   return `${alias}.restaurant_id=$1`;
 }
-export function validate(entity: string, input: unknown, create = false): Data {
+export function validate(entity: string, input: unknown, create = false, previousVacation?: unknown): Data {
   const defs = fields(entity),
     value = object(input);
   if (!Object.keys(value).length || JSON.stringify(value).length > 60000)
@@ -531,6 +540,13 @@ export function validate(entity: string, input: unknown, create = false): Data {
           throw new SalesError("Bairro obrigatório.");
       }
     }
+  if (value.vacation_period != null) {
+    const period = parseVacationPeriod(value.vacation_period);
+    const today = getOrderScheduleDate(new Date());
+    if (!period || Object.keys(value.vacation_period).length !== 2 || period.endDate < today ||
+        (period.startDate < today && period.startDate !== parseVacationPeriod(previousVacation)?.startDate))
+      throw new SalesError("Selecione um período de férias válido.");
+  }
   if (value.availability_schedule !== undefined) {
     const error = validateCategorySchedule(value.availability_schedule);
     if (error) throw new SalesError(error);

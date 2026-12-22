@@ -21,6 +21,7 @@ const samples: Record<string, unknown> = {
   url_slug: "teste",
   min_order_cents: 100,
   availability_json: week,
+  vacation_period: { startDate: "2099-12-24", endDate: "2099-12-26" },
   availability_schedule: [{ days: [5], start: "19:00", end: "01:00" }],
   is_closed: "2026-10-04T18:00:00",
   pickup_enabled: true,
@@ -149,6 +150,22 @@ test("loyalty validity accepts independent nullable deadlines and rejects invali
     expect(() => validate("loyalty_programs", { completion_expiry_days: days })).toThrow();
   expect(() => validate("loyalty_programs", { active: false, closing: true })).toThrow("programa ativo");
   expect(() => validate("loyalty_programs", { active: true, closing: true }, true)).toThrow("programa ativo");
+});
+
+test("vacations follow Brasília dates, allow cancellation and preserve an ongoing start", () => {
+  jest.useFakeTimers().setSystemTime(new Date("2026-12-25T02:59:59Z"));
+  try {
+    const period = { startDate: "2026-12-24", endDate: "2026-12-26" };
+    const check = (vacation_period: unknown) => validate("restaurants", { vacation_period });
+    expect(check(period)).toEqual({ vacation_period: period });
+    expect(check(null)).toEqual({ vacation_period: null });
+    for (const endDate of ["2026-12-23", "2026-12-32", "2027-02-29"])
+      expect(() => check({ ...period, endDate })).toThrow("férias");
+    expect(() => check({ ...period, extra: true })).toThrow("férias");
+    jest.advanceTimersByTime(1000);
+    expect(() => check(period)).toThrow("férias");
+    expect(() => validate("restaurants", { vacation_period: period }, false, period)).not.toThrow();
+  } finally { jest.useRealTimers(); }
 });
 
 test("operating-hours proposals require the full seven-day schedule and HH:MM slots", () => {
