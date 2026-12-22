@@ -10,11 +10,10 @@ import { PageLoader } from "@/components/ui/Loader";
 import { PageHeader } from "@/components/ui/SaveStatus";
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/Button";
-import Badge from "@/components/ui/Badge";
 import TextButton from "@/components/ui/TextButton";
 import Input from "@/components/ui/Input";
 import { useCollapsible } from "@/components/ui/CollapsibleSection";
-import { FilterButton, FilterPanel } from "@/components/ui/FilterControls";
+import { FilterButton, FilterPanel, StatusFilter } from "@/components/ui/FilterControls";
 import { PanelIcon } from "@/components/ui/PanelIcon";
 import { Inbox, Bell as LucideBell, BellOff as LucideBellOff, Plus as LucidePlus, Armchair as LucideArmchair, Share2 as LucideShare2, Search, X as LucideX } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -349,24 +348,12 @@ export default function PainelPedidosAtivosPage() {
         <>
             {!mobile && clearFilterControl()}
             {filterOptions.map(({ value, name, label, badge, count }) => {
-                const selected = orderFilters.includes(value);
-                const selectionRing = { warning: "after:outline-yellow-500", info: "after:outline-blue-400", purple: "after:outline-purple-400" }[badge];
                 return (
-                    <TextButton
-                        key={value}
-                        unstyled
-                        aria-label={label}
-                        aria-pressed={selected}
-                        disabled={mobile && Boolean(search.trim())}
-                        onClick={() => toggleOrderFilter(value)}
-                        className={`group inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45 ${mobile ? "min-h-10" : "min-h-[26px]"}`}
-                    >
-                        <Badge variant={badge} className={`relative h-[26px] ${mobile ? "!px-2 max-[350px]:[&&]:text-[11px]!" : "!px-2.5"} [&&]:text-[12px]! gap-1 whitespace-nowrap tabular-nums transition-[background-color,filter] duration-120 motion-reduce:transition-none group-enabled:group-hover:brightness-[0.985] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:outline-2 after:outline-offset-2 ${selectionRing} after:transition-opacity after:duration-200 after:ease-out motion-reduce:after:transition-none ${selected ? "after:opacity-100" : "after:opacity-0"}`}>
-                            <span>{name}</span>
-                            <span aria-hidden="true" className="size-[3px] shrink-0 rounded-full bg-current" />
-                            {ordersLoadStatus === "failed" ? <span>–</span> : <AnimatedOrderCount count={count} />}
-                        </Badge>
-                    </TextButton>
+                    <StatusFilter key={value} name={name} label={label} variant={badge} mobile={mobile}
+                        selected={orderFilters.includes(value)} disabled={mobile && Boolean(search.trim())}
+                        onClick={() => toggleOrderFilter(value)}>
+                        {ordersLoadStatus === "failed" ? <span>–</span> : <AnimatedOrderCount count={count} />}
+                    </StatusFilter>
                 );
             })}
         </>

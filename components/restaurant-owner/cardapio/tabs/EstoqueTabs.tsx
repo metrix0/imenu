@@ -4,7 +4,8 @@ import { useMemo, useRef, useState } from "react";
 import { Minus, PackagePlus, Plus, Search, SlidersHorizontal } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
-import { CollapsibleChevron } from "@/components/ui/CollapsibleSection";
+import { CollapsibleChevron, useCollapsible } from "@/components/ui/CollapsibleSection";
+import { FilterButton, FilterPanel, StatusFilter } from "@/components/ui/FilterControls";
 import Dropdown from "@/components/ui/Dropdown";
 import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
@@ -25,13 +26,12 @@ type Props = {
     onToast: (message: string, type: "success" | "error" | "info") => void;
 };
 
-const filters = {
-    all: "Todos",
-    tracked: "Controlados",
-    low: "Estoque baixo",
-    empty: "Esgotados",
-};
-type Filter = keyof typeof filters;
+const filters = [
+    { value: "tracked", label: "Controlados", variant: "info" },
+    { value: "low", label: "Estoque baixo", variant: "warning" },
+    { value: "empty", label: "Esgotados", variant: "danger" },
+] as const;
+type Filter = "all" | typeof filters[number]["value"];
 
 function normalize(value: string) {
     return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -55,6 +55,7 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
     const list = useRef<HTMLDivElement>(null);
     const [search, setSearch] = useState("");
     const [categoryId, setCategoryId] = useState("");
+    const mobileFilters = useCollapsible();
     const [filter, setFilter] = useState<Filter>("all");
     const [collapsed, setCollapsed] = useState<string[]>([]);
     const [focused, setFocused] = useState<string>();
@@ -84,10 +85,9 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
         });
     }, [categories, categoryId, items, query]);
 
-    const counts = { all: 0, tracked: 0, low: 0, empty: 0 };
+    const counts = { tracked: 0, low: 0, empty: 0 };
     const groups = matches.flatMap(({ category, items }) => {
         const products = items.filter(item => {
-            counts.all++;
             if (!item.stock_enabled) return filter === "all";
             counts.tracked++;
             const state = stockState(item.stock_quantity ?? 0, threshold);
@@ -198,17 +198,57 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
         );
     }
 
+    const categoryFilter = (
+        <Dropdown aria-label="Categoria" value={categoryId}
+            options={[{ value: "", label: "Todas as categorias" }, ...categories.map(category => ({ value: category.id, label: category.name }))]}
+            onChange={event => { setCategoryId(event.target.value); setCollapsed([]); }} />
+    );
+
+    function statusFilters(mobile: boolean) {
+        return (
+            <div role="group" aria-label="Situação do estoque" className="flex flex-wrap items-center gap-x-2.5 px-1">
+                {filters.map(({ value, label, variant }) => (
+                    <StatusFilter key={value} name={label} label={`${label} (${counts[value]})`}
+                        variant={variant} selected={filter === value} mobile={mobile}
+                        onClick={() => {
+                            setFilter(filter === value ? "all" : value);
+                            setCollapsed([]);
+                        }}>
+                        <span>{counts[value]}</span>
+                    </StatusFilter>
+                ))}
+            </div>
+        );
+    }
+
     return (
         <div className="@container space-y-4">
             <SaveStatus status={stock.status} />
-            <div className="flex items-start justify-between gap-3">
-                <div>
-                    <h2 className="text-xl panel-type-xl font-semibold panel-weight-medium">Estoque</h2>
-                    <p className="mt-1 text-gray-500 panel-text-secondary">Cada pedido reduz o estoque dos itens controlados. Ao chegar a zero, o item fica indisponível.</p>
+            <div>
+                <div className="flex items-center gap-2 @min-[900px]:gap-3">
+                    <div className="min-w-0 flex-1">
+                        <Input icon={<PanelIcon icon={Search} />} placeholder="Buscar"
+                            aria-label="Buscar item ou categoria" value={search}
+                            onChange={event => { setSearch(event.target.value); setCollapsed([]); }}
+                            onClear={() => setSearch("")} />
+                    </div>
+                    <div className="hidden min-w-0 w-1/4 @min-[900px]:block">{categoryFilter}</div>
+                    <div className="hidden @min-[900px]:block">{statusFilters(false)}</div>
+                    <FilterButton disclosure={mobileFilters} iconOnly label="Filtrar estoque"
+                        className="@min-[900px]:hidden" count={Number(!!categoryId) + Number(filter !== "all")}
+                        onClear={() => {
+                            setCategoryId("");
+                            setFilter("all");
+                            setCollapsed([]);
+                        }} />
+                    <Button variant="secondary" iconOnly aria-label="Configurar estoque baixo" title="Configurar estoque baixo"
+                        leftIcon={<PanelIcon icon={SlidersHorizontal} />} onClick={() => setSettings(!settings)}
+                        aria-expanded={settings} />
                 </div>
-                <Button variant="secondary" iconOnly aria-label="Configurar estoque baixo" title="Configurar estoque baixo"
-                    leftIcon={<PanelIcon icon={SlidersHorizontal} />} onClick={() => setSettings(!settings)}
-                    aria-expanded={settings} />
+                <FilterPanel disclosure={mobileFilters} className="@min-[900px]:hidden" contentClassName="space-y-2 pt-3 pb-1">
+                    {categoryFilter}
+                    {statusFilters(true)}
+                </FilterPanel>
             </div>
             {settings && (
                 <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-[#e2e5e9] panel-border-standard bg-white p-3">
@@ -233,25 +273,6 @@ export default function EstoqueTab({ items, categories, restaurantId, onStockUpd
                     <span className="text-xs text-gray-500 panel-text-secondary">Limite salvo neste navegador</span>
                 </div>
             )}
-            <div className="grid gap-2 @min-[540px]:grid-cols-[minmax(0,1fr)_minmax(200px,35%)]">
-                <Input icon={<PanelIcon icon={Search} />} placeholder="Buscar item ou categoria"
-                    aria-label="Buscar item ou categoria" value={search}
-                    onChange={event => { setSearch(event.target.value); setCollapsed([]); }}
-                    onClear={() => setSearch("")} />
-                <Dropdown aria-label="Categoria" value={categoryId}
-                    options={[{ value: "", label: "Todas as categorias" }, ...categories.map(category => ({ value: category.id, label: category.name }))]}
-                    onChange={event => { setCategoryId(event.target.value); setCollapsed([]); }} />
-            </div>
-            <div className="grid grid-cols-2 gap-2 @min-[600px]:flex">
-                {(Object.keys(filters) as Filter[]).map(key => (
-                    <Button key={key} variant="secondary" aria-pressed={filter === key}
-                        className="px-2 sm:px-3 gap-2 aria-pressed:!border-[#d93d00] aria-pressed:!bg-[#fff1ea] aria-pressed:!text-[#c43700]"
-                        onClick={() => { setFilter(key); setCollapsed([]); }}>
-                        {filters[key]}
-                        <Badge variant={key === "empty" ? "danger" : key === "low" ? "warning" : "neutral"}>{counts[key]}</Badge>
-                    </Button>
-                ))}
-            </div>
             <div className="space-y-4" ref={list}>
                 {!groups.length && <p className="py-6 text-center text-gray-500 panel-text-secondary">Nenhum item encontrado.</p>}
                 <ScrollLoading key={JSON.stringify([query, categoryId, filter])}

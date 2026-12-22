@@ -11,6 +11,8 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import Button from "@/components/ui/Button";
 import { PageLoader } from "@/components/ui/Loader";
 import Tabs from "@/components/ui/Tabs";
+import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
+import styles from "./menuTabs.module.css";
 import SettingsShortcut from "@/components/ui/SettingsShortcut";
 import Toast from "@/components/ui/Toast";
 
@@ -38,6 +40,11 @@ const TABS = [
     "Estoque",
     "Configurações",
 ];
+
+const descriptions = {
+    Complementos: "Edite os grupos compartilhados por vários produtos de uma só vez. Dentro de cada grupo, selecione opções para alterar preços, ativar ou desativar em lote.",
+    Estoque: "Cada pedido reduz o estoque dos itens controlados. Ao chegar a zero, o item fica indisponível.",
+};
 
 export default function MenuManagerPage() {
     return <PageSaveStatusProvider><MenuManagerContent /></PageSaveStatusProvider>;
@@ -250,19 +257,26 @@ function MenuManagerContent() {
         <div className="mx-auto w-full min-w-0 max-w-full overflow-x-clip px-4 pb-32 pt-8 space-y-4 md:max-w-6xl 2xl:max-w-8xl">
 
             <PageHeader
-                title="Cardápio"
+                title={<span key={activeTab} className={styles.title}>{activeTab}</span>}
                 actions={restaurantSlug && (
                     <Button
                         type="button"
                         variant="primary"
-                        className="shrink-0 whitespace-nowrap"
+                        aria-label="Abrir cardápio"
+                        className="shrink-0 whitespace-nowrap max-[380px]:!w-11 max-[380px]:!px-0"
                         rightIcon={<PanelIcon icon={LucideExternalLink} aria-hidden="true" />}
                         onClick={() => window.open(`/${encodeURIComponent(restaurantSlug)}`, "_blank", "noopener,noreferrer")}
                     >
-                        Abrir cardápio
+                        <span className="max-[380px]:hidden">Abrir cardápio</span>
                     </Button>
                 )}
-            />
+            >
+                {Object.entries(descriptions).map(([tab, description]) => (
+                    <CollapsibleContent key={tab} id={`menu-description-${tab}`} expanded={activeTab === tab}>
+                        <p className="pt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{description}</p>
+                    </CollapsibleContent>
+                ))}
+            </PageHeader>
 
             <div className="max-w-full overflow-hidden">
                 <Tabs
@@ -278,7 +292,7 @@ function MenuManagerContent() {
                 />
             </div>
 
-            <div className="min-w-0 max-w-full overflow-x-clip">
+            <div className={`${styles.content} min-w-0 max-w-full overflow-x-clip`}>
                 {activeTab === "Cardápio" && (
                     <CardapioTab
                         categories={categories}
