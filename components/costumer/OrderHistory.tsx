@@ -2,6 +2,10 @@
 
 import { createContext, useContext, useState } from "react";
 import type { prepareReorder } from "@/lib/menu/reorder";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faRotateRight } from "@fortawesome/free-solid-svg-icons";
+import Loader from "@/components/ui/Loader";
+import TextButton from "@/components/ui/TextButton";
 import Badge, { type BadgeVariant } from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -84,9 +88,11 @@ function RepeatOrder({ orderId }: { orderId: string }) {
     const [review, setReview] = useState<Review | null>(null);
     if (!reorder) return null;
 
-    if (!review) return <div className="mt-2">
+    if (!review) return <div className="mt-0.5 -mb-1 flex flex-col items-start">
         {failed && <p role="alert" className="text-sm text-[var(--im-menu-error-text,#b91c1c)]">Não foi possível consultar o pedido.</p>}
-        <Button type="button" variant="secondary" className="w-full text-sm" loading={loading} disabled={loading}
+        <TextButton unstyled disabled={loading} aria-busy={loading}
+            className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded text-xs font-medium text-[var(--im-menu-link,#f14400)] hover:underline focus-visible:outline-2 disabled:cursor-wait"
+            leftIcon={loading ? <Loader className="!size-3 !border-2" /> : <FontAwesomeIcon icon={faRotateRight} className="text-[11px]" />}
             onClick={async () => {
                 setLoading(true);
                 setFailed(false);
@@ -99,7 +105,7 @@ function RepeatOrder({ orderId }: { orderId: string }) {
                 }
             }}>
             {failed ? "Tentar novamente" : "Pedir novamente"}
-        </Button>
+        </TextButton>
     </div>;
 
     return <div className="mt-3 space-y-2 text-sm">
