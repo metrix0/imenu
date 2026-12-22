@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { PanelIcon, iconVariants as badgeIconVariants } from "@/components/ui/PanelIcon";
+import { ShareMenuWhatsAppButton } from "@/components/restaurant-owner/ShareMenuModal";
 
 import { clearCachedAuthSession, supabase } from "@/lib/database/supabaseClient";
 import { useCreationStore, useRestaurantPlus } from "@/lib/stores/restaurant-owner/creationStore";
@@ -155,7 +156,7 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
 
     return (
         <>
-            <div className={`${label === "delivery" ? "mt-6" : ""} grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] gap-2 sm:flex sm:gap-3`}>
+            <div className={`${label === "delivery" ? "mt-6" : ""} grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] gap-2 sm:grid-cols-3 sm:gap-3 lg:flex`}>
                 <div className="col-span-3 min-w-0 flex-1">
                     <Input value={url} readOnly aria-label={`Link do cardápio ${label}`} className="min-w-0" />
                 </div>
@@ -171,6 +172,7 @@ function MenuShareControls({ url, label, onCopy, onDownload }: {
 
                     <span className="sm:hidden">QR</span><span className="hidden sm:inline">QR Code</span>
                 </Button>
+                <ShareMenuWhatsAppButton url={url} inline />
             </div>
             <div id={qrId} hidden={!showQr}>
                 {showQr && (
