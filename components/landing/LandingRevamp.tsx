@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import dynamic from "next/dynamic";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChartNoAxesCombined, Check, ExternalLink, MousePointerClick, QrCode, ShoppingBag } from "lucide-react";
@@ -20,9 +19,9 @@ import BestSellers from "./BestSellers";
 import LandingAiShowcase from "./LandingAiShowcase";
 import LandingPhoneAnimation from "./LandingPhoneAnimation";
 import LandingDemoFailure from "./LandingDemoFailure";
+import DemoSurface, { WhatsAppDemoSurface } from "./DemoSurface";
 import useLandingPanel from "./useLandingPanel";
 
-const PublicWhatsAppDemo = dynamic(() => import("./PublicWhatsAppDemo"), { loading: () => <PageLoader /> });
 const container = "mx-auto w-full max-w-[1376px] px-5 sm:px-8 lg:px-14";
 const title = "text-balance text-[1.75rem] font-extrabold leading-[1.12] tracking-[-0.035em] sm:text-4xl lg:text-[2.75rem]";
 const muted = "text-[color:var(--panel-muted)]";
@@ -156,27 +155,6 @@ function MenuDemo({ src, status, setStatus }: { src: string; status: MenuStatus;
     );
 }
 
-function DemoSurface({ children }: { children: ReactNode }) {
-    const ref = useRef<HTMLDivElement>(null);
-    const [ready, setReady] = useState(false);
-    useEffect(() => {
-        if (!ref.current || !("IntersectionObserver" in window)) {
-            setReady(true);
-            return;
-        }
-        const observer = new IntersectionObserver(([entry]) => {
-            if (!entry.isIntersecting) return;
-            setReady(true);
-            observer.disconnect();
-        }, { rootMargin: "360px" });
-        observer.observe(ref.current);
-        return () => observer.disconnect();
-    }, []);
-    return <div ref={ref} className={styles.surface}>
-        {ready ? children : <PageLoader />}
-    </div>;
-}
-
 function MenuDemoArticle({ src }: { src: string }) {
     const [status, setStatus] = useState<MenuStatus>("loading");
     return <article data-enter="" id="testar-cardapio" className="min-w-0 scroll-mt-5">
@@ -204,7 +182,7 @@ function Demos({ exampleMenu }: { exampleMenu: string }) {
             <MenuDemoArticle src={exampleMenu} />
             <article data-enter="" id="testar-robo" className="min-w-0 scroll-mt-5">
                 <h3 className={styles.demoTitle}><PanelIcon icon={WhatsApp} iconSize={20} className="text-[#008069]" />Atendimento pelo WhatsApp</h3>
-                <DemoSurface><PublicWhatsAppDemo suggestMessages /></DemoSurface>
+                <WhatsAppDemoSurface />
             </article>
         </div>
     </section>;

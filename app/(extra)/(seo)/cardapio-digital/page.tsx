@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import FreeMenuHero, { FreeMenuSignupLink } from "@/components/landing/FreeMenuHero";
+import { WhatsAppDemoSurface } from "@/components/landing/DemoSurface";
 import RestaurantToolsCta from "@/components/common/restaurant-tools/RestaurantToolsCta";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -172,7 +173,7 @@ export default function Page() {
                             </a>
                         ))}
                     </p>
-                    <h3 className="mt-8 text-xl font-bold">Quanto custam 100 pedidos de delivery por mês?</h3>
+                    <h3 className="mt-12 text-xl font-bold">Quanto custam 100 pedidos de delivery por mês?</h3>
                     <p className="mt-2 text-gray-600">
                         No iMenu, o custo do cardápio para 100 pedidos é <strong className="text-gray-900">R$ 0</strong>.
                         Na opção gratuita da Goomer, os primeiros 30 pedidos são grátis e os outros 70 custam
@@ -210,9 +211,7 @@ export default function Page() {
                             <strong className="text-gray-900">Compartilhe o link pelo WhatsApp.</strong> Inclua o link
                             na mensagem de boas-vindas. Quando você atualizar os preços, seus clientes verão os novos
                             valores sem precisar pedir outro cardápio. Experimente o{" "}
-                            <Link href="/blog/robo-whatsapp-para-restaurante#testar-robo" className="text-brand underline">
-                                robô de WhatsApp para restaurantes
-                            </Link>.
+                            <a href="#testar-robo" className="text-brand underline">robô de WhatsApp</a>.
                         </li>
                     </ol>
                     <p className="mt-5 text-gray-600">
@@ -329,6 +328,23 @@ export default function Page() {
                     </p>
 
                     <FreeMenuSignupLink className="mt-6">Criar meu cardápio grátis</FreeMenuSignupLink>
+                </section>
+
+                <section id="testar-robo" aria-labelledby="titulo-robo-whatsapp" className="grid scroll-mt-5 items-center gap-6 rounded-2xl bg-[#f7f8fa] p-4 sm:p-8 md:grid-cols-2 md:gap-10">
+                    <div>
+                        <h2 id="titulo-robo-whatsapp" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                            Teste o robô de WhatsApp com IA
+                        </h2>
+                        <p className="mt-3 max-w-md leading-relaxed text-gray-600">
+                            Converse com a Pizzaria La Grucia e simule um pedido.
+                        </p>
+                        <Link href="/blog/robo-whatsapp-para-restaurante" className="mt-4 inline-block font-semibold text-brand underline">
+                            Saiba como funciona o robô de WhatsApp para restaurantes
+                        </Link>
+                    </div>
+                    <div className="min-w-0">
+                        <WhatsAppDemoSurface />
+                    </div>
                 </section>
 
                 <section>
