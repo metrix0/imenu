@@ -203,7 +203,7 @@ function InboxConnectors({ connectionState, instagramEnabled, instagramConnectio
                 className={`${connectorRowClass} enabled:cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}>
                 <span className="flex min-w-0 items-center gap-2">
                     <span className="inline-flex shrink-0 items-center gap-2 text-[var(--panel-text)]">
-                        <span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} className="text-[12px] text-pink-600" /></span>Instagram
+                        <span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} className="text-[15px] text-pink-600" /></span>Instagram
                     </span>
                     {instagram.action && <Badge variant="warning">{instagram.action}</Badge>}
                 </span>
@@ -212,7 +212,7 @@ function InboxConnectors({ connectionState, instagramEnabled, instagramConnectio
                     {instagram.label}
                 </span>
             </button> : <div className={`${connectorRowClass} panel-text-secondary`}>
-                <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} className="text-[12px]" /></span>Instagram</span>
+                <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faInstagram} className="text-[15px]" /></span>Instagram</span>
                 <span className={connectorStatusClass}><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />{instagramEnabled === null ? instagram.label : instagramLabel}</span>
             </div>}
             <div className={`${connectorRowClass} panel-text-secondary`}>
