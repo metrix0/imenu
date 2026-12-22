@@ -11,7 +11,6 @@ import { useCreationStore } from "@/lib/stores/restaurant-owner/creationStore";
 import Button from "@/components/ui/Button";
 import { PageLoader } from "@/components/ui/Loader";
 import Tabs from "@/components/ui/Tabs";
-import { CollapsibleContent } from "@/components/ui/CollapsibleSection";
 import styles from "./menuTabs.module.css";
 import SettingsShortcut from "@/components/ui/SettingsShortcut";
 import Toast from "@/components/ui/Toast";
@@ -40,11 +39,6 @@ const TABS = [
     "Estoque",
     "Configurações",
 ];
-
-const descriptions = {
-    Complementos: "Edite os grupos compartilhados por vários produtos de uma só vez. Dentro de cada grupo, selecione opções para alterar preços, ativar ou desativar em lote.",
-    Estoque: "Cada pedido reduz o estoque dos itens controlados. Ao chegar a zero, o item fica indisponível.",
-};
 
 export default function MenuManagerPage() {
     return <PageSaveStatusProvider><MenuManagerContent /></PageSaveStatusProvider>;
@@ -270,13 +264,7 @@ function MenuManagerContent() {
                         <span className="max-[380px]:hidden">Abrir cardápio</span>
                     </Button>
                 )}
-            >
-                {Object.entries(descriptions).map(([tab, description]) => (
-                    <CollapsibleContent key={tab} id={`menu-description-${tab}`} expanded={activeTab === tab}>
-                        <p className="pt-1 text-sm panel-type-sm text-gray-500 panel-text-secondary">{description}</p>
-                    </CollapsibleContent>
-                ))}
-            </PageHeader>
+            />
 
             <div className="max-w-full overflow-hidden">
                 <Tabs
