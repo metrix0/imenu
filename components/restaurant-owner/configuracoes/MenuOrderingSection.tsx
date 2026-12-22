@@ -12,7 +12,7 @@ import { useSalesStore } from "@/lib/stores/restaurant-owner/iaVendasStore";
 import { useAutoSave } from "@/lib/utils/useAutoSave";
 
 type Settings = { enabled: boolean; pinned: string[] };
-type Data = Settings & { categories: { id: string; name: string }[]; lift: number | null; demo: boolean };
+type Data = Settings & { categories: { id: string; name: string }[]; lift: number | null };
 
 async function requestSettings(id: string, settings?: Settings) {
     const checkedAt = Date.now();
@@ -67,7 +67,7 @@ export default function MenuOrderingSection({ restaurantId }: { restaurantId: st
             setPending(enabled);
             return;
         }
-        setData({ ...data, enabled, pinned, lift: data.demo ? data.lift : null });
+        setData({ ...data, enabled, pinned, lift: null });
         save.schedule({ enabled, pinned });
     }
 
@@ -85,7 +85,7 @@ export default function MenuOrderingSection({ restaurantId }: { restaurantId: st
         description={<>
             {IA_PLUS_MENU_ORDERING.description}
             {plus === true && data?.enabled && data.lift !== null && <span className="mt-1 block font-medium text-green-700">
-                +{data.lift.toLocaleString("pt-BR")}% em faturamento por visitante{data.demo && " (exemplo)"}
+                +{data.lift.toLocaleString("pt-BR")}% em faturamento por visitante
             </span>}
         </>}
         checked={plus === true && (pending ?? data?.enabled ?? false)}

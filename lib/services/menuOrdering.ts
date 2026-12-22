@@ -9,9 +9,9 @@ import { hasIMenuPlusAccess } from "@/lib/addons/access";
 
 export const menuCookie = (id: string) => `imenu_sort_${id}`;
 
-export async function menuSettings(id: string, includeDemo = false) {
-    const { rows } = await query<{ enabled: boolean; pinned: string[]; revision: string; demo_samples?: Samples | null }>(
-        `SELECT enabled, pinned, revision${includeDemo ? ", demo_samples" : ""} FROM imenu_private.menu_order_settings WHERE restaurant_id=$1`, [id]);
+export async function menuSettings(id: string) {
+    const { rows } = await query<{ enabled: boolean; pinned: string[]; revision: string }>(
+        "SELECT enabled, pinned, revision FROM imenu_private.menu_order_settings WHERE restaurant_id=$1", [id]);
     return rows[0];
 }
 

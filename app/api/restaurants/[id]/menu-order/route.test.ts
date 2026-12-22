@@ -23,7 +23,7 @@ beforeEach(() => {
     jest.resetAllMocks();
     (hasIMenuPlusAccess as jest.Mock).mockResolvedValue(true);
     (query as jest.Mock).mockResolvedValue({ rows: [{ id: pin, name: "Pizza" }], rowCount: 1 });
-    (menuSettings as jest.Mock).mockResolvedValue({ enabled: true, pinned: [pin], revision: id, demo_samples: null });
+    (menuSettings as jest.Mock).mockResolvedValue({ enabled: true, pinned: [pin], revision: id });
     (menuSamples as jest.Mock).mockResolvedValue({ manual: sample, automatic: { ...sample, mean: 130 } });
 });
 
@@ -45,7 +45,7 @@ test("ownership is checked before entitlement", async () => {
 
 test("the paid dashboard shows reliable positive uplift and saved pins", async () => {
     const response = await GET(request(), context);
-    expect(await response.json()).toMatchObject({ enabled: true, pinned: [pin], configured: true, lift: 30, demo: false });
+    expect(await response.json()).toMatchObject({ enabled: true, pinned: [pin], configured: true, lift: 30 });
 });
 
 test.each([70, 101])("negative and inconclusive gains (%s) are hidden", async mean => {
@@ -53,11 +53,20 @@ test.each([70, 101])("negative and inconclusive gains (%s) are hidden", async me
     expect(await (await GET(request(), context)).json()).toMatchObject({ lift: null });
 });
 
-test("synthetic dashboard samples are labelled and never read the real experiment", async () => {
+test("legacy synthetic dashboard samples are ignored for enabled settings", async () => {
+    (menuSettings as jest.Mock).mockResolvedValue({
+        enabled: true, pinned: [], revision: id, demo_samples: { manual: sample, automatic: { ...sample, mean: 130 } },
+    });
+    (menuSamples as jest.Mock).mockResolvedValue({});
+    expect(await (await GET(request(), context)).json()).toMatchObject({ lift: null, enabled: true });
+    expect(menuSamples).toHaveBeenCalledWith(id, id);
+});
+
+test("disabled settings never show lift from legacy synthetic samples", async () => {
     (menuSettings as jest.Mock).mockResolvedValue({
         enabled: false, pinned: [], revision: id, demo_samples: { manual: sample, automatic: { ...sample, mean: 130 } },
     });
-    expect(await (await GET(request(), context)).json()).toMatchObject({ lift: 30, demo: true, enabled: false });
+    expect(await (await GET(request(), context)).json()).toMatchObject({ lift: null, enabled: false });
     expect(menuSamples).not.toHaveBeenCalled();
 });
 
