@@ -162,7 +162,7 @@ const connectorPresentation = {
     verifying: { label: "Verificando", dot: "bg-gray-400", action: null },
 };
 
-const connectorRowClass = "flex h-5 w-full items-center justify-between gap-2";
+const connectorRowClass = "flex h-[19px] w-full items-center justify-between gap-2";
 const connectorStatusClass = "inline-flex w-[116px] shrink-0 items-center gap-1.5 whitespace-nowrap text-[var(--panel-muted)]";
 
 function InboxConnectors({ connectionState, instagramEnabled, instagramConnectionState, instagramInteractive, onConnect, onInstagram, onBlacklist }: {
@@ -185,7 +185,7 @@ function InboxConnectors({ connectionState, instagramEnabled, instagramConnectio
     }, []);
 
     return (
-        <div aria-label="Status dos canais" className="shrink-0 space-y-2 border-t border-[#e2e5e9] panel-border-standard px-4 py-3 text-xs panel-type-xs">
+        <div aria-label="Status dos canais" className="shrink-0 space-y-1.5 border-t border-[#e2e5e9] panel-border-standard px-4 py-2.5 text-xs panel-type-xs">
             <button type="button" onClick={onConnect} aria-label="Gerenciar conexão do WhatsApp"
                 className={`${connectorRowClass} cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}>
                 <span className="flex min-w-0 items-center gap-2">
@@ -219,7 +219,7 @@ function InboxConnectors({ connectionState, instagramEnabled, instagramConnectio
                 <span className="inline-flex items-center gap-2"><span className="inline-flex size-4 shrink-0 items-center justify-center"><PanelIcon icon={faFacebookMessenger} className="text-[15px]" /></span>Messenger</span>
                 <span className={connectorStatusClass}><span className="size-1.5 rounded-full bg-gray-400" aria-hidden="true" />Em breve</span>
             </div>
-            <TextButton onClick={onBlacklist} className="h-5 w-full gap-2 text-left font-normal"
+            <TextButton onClick={onBlacklist} className="h-[19px] w-full gap-2 text-left font-normal"
                 leftIcon={<span className="inline-flex size-4 items-center justify-center"><PanelIcon icon={Ban} iconSize={15} /></span>}>
                 Números bloqueados
             </TextButton>
