@@ -1,6 +1,8 @@
 "use client";
 
 import TextButton from "@/components/ui/TextButton";
+import SaveStatus from "@/components/ui/SaveStatus";
+import { useAutoSave } from "@/lib/utils/useAutoSave";
 import Switch from "@/components/ui/Switch";
 import Badge from "@/components/ui/Badge";
 import Loader from "@/components/ui/Loader";
@@ -92,6 +94,56 @@ const priceInputToCents = (value: string) => {
         ? Math.round(parsed * 100)
         : 0;
 };
+
+type InlineFieldName = "name" | "description" | "price_cents" | "stock_quantity";
+const fieldLabels = { name: "Nome do item", description: "Descrição do item", price_cents: "Preço do item", stock_quantity: "Estoque do item" };
+
+function InlineField({ field, item, className, onSave, onEditingChange, onInvalid }: {
+    field: InlineFieldName;
+    item: MenuItemType;
+    className: string;
+    onSave: (update: Partial<MenuItemType>) => Promise<void>;
+    onEditingChange?: (editing: boolean) => void;
+    onInvalid: (message: string) => void;
+}) {
+    const price = field === "price_cents";
+    const stock = field === "stock_quantity";
+    const [draft, setDraft] = useState<string | null>(null);
+    const [optimistic, setOptimistic] = useState<string | number | null>(null);
+    const value = optimistic ?? item[field] ?? (stock || price ? 0 : "");
+    const editable = price ? formatPriceInput(Number(value)) : String(value);
+    const display = price ? (Number(value) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+        : stock ? Number(value).toLocaleString("pt-BR") : String(value);
+    const save = useAutoSave<string | number>(item.id, async next => {
+        await onSave(stock ? { stock_quantity: Number(next), is_available: Number(next) > 0 } : { [field]: next });
+        setOptimistic(current => current === next ? null : current);
+    });
+    return <>
+        <input aria-label={fieldLabels[field]} value={draft ?? display}
+            placeholder={field === "description" ? "Sem descrição..." : undefined}
+            inputMode={price ? "decimal" : stock ? "numeric" : "text"}
+            className={`cursor-text [field-sizing:content] bg-transparent p-0 focus-visible:outline-brand ${className}`}
+            onFocus={() => { setDraft(editable); onEditingChange?.(true); }}
+            onChange={event => setDraft(price ? sanitizePriceInput(event.target.value) : event.target.value)}
+            onKeyDown={event => {
+                if (event.key === "Escape") { event.currentTarget.value = editable; event.currentTarget.blur(); }
+                if (event.key === "Enter") event.currentTarget.blur();
+            }}
+            onBlur={event => {
+                const raw = event.currentTarget.value;
+                setDraft(null);
+                onEditingChange?.(false);
+                if (raw === editable) return;
+                if (field === "name" && !raw.trim()) return onInvalid("Informe o nome do item.");
+                if (price && !/\d/.test(raw)) return onInvalid("Informe um preço válido.");
+                if (stock && (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))) return onInvalid("Informe uma quantidade válida.");
+                const next = price ? priceInputToCents(raw) : stock ? Number(raw) : raw.trim();
+                if (next !== value) { setOptimistic(next); save.schedule(next); }
+            }}
+        />
+        <SaveStatus status={save.status} />
+    </>;
+}
 
 const editFieldClassName = "flex h-10 shrink-0 items-center rounded-md panel-control-radius border panel-control-border border-gray-300 panel-border-standard bg-white px-2 focus-within:border-brand";
 
@@ -350,6 +402,19 @@ export default function MenuItemRow({
         }
     };
 
+    const inlineField = (field: InlineFieldName, className: string) => (
+        <InlineField field={field} item={item} className={className} onEditingChange={onEditingChange}
+            onInvalid={message => setToast({ message, type: "error" })}
+            onSave={async update => {
+                const { error } = await supabase.from("items").update(update)
+                    .eq("id", item.id).eq("restaurant_id", restaurantId).select("id").single();
+                if (error) throw error;
+                if (update.is_available !== undefined) setIsAvailable(update.is_available);
+                onSettingsUpdated?.({ id: item.id, ...update });
+            }}
+        />
+    );
+
     const renderStockInput = (className: string) => (
         <input
             aria-label={`Estoque de ${name}`}
@@ -376,7 +441,7 @@ export default function MenuItemRow({
             return (
                 <StockLabel className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs panel-type-xs font-medium text-gray-600 panel-text-secondary tabular-nums">
                     <span className="relative inline-grid min-w-[1ch]">
-                        <span className={isEditing ? "invisible" : undefined}>{quantity}</span>
+                        <span className={isEditing ? "invisible" : undefined}>{desktopInlineEdit && !isEditing ? inlineField("stock_quantity", "min-w-[1ch] text-right") : quantity}</span>
                         {isEditing && renderStockInput("panel-menu-stock-input absolute inset-0 h-full w-full text-xs panel-type-xs leading-4")}
                     </span>
                     <span>un.</span>
@@ -388,7 +453,7 @@ export default function MenuItemRow({
             <div className={`hidden w-20 shrink-0 items-center justify-end ${desktopInlineEdit ? "lg:flex" : "md:flex"}`}>
                 <div className={`${isEditing ? editFieldClassName : "panel-menu-stock-value flex h-10 shrink-0 items-center border border-transparent px-2"} w-full gap-1 whitespace-nowrap text-sm panel-type-sm font-medium text-gray-600 panel-text-secondary tabular-nums`}>
                     {isEditing ? renderStockInput("min-w-0 flex-1") : (
-                        <span className="min-w-0 flex-1 text-right">{quantity}</span>
+                        <span className="min-w-0 flex-1 text-right">{desktopInlineEdit ? inlineField("stock_quantity", "max-w-full text-right") : quantity}</span>
                     )}
                     <span className="shrink-0">un.</span>
                 </div>
@@ -400,7 +465,7 @@ export default function MenuItemRow({
         <div className={`mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 ${desktopInlineEdit ? "lg:hidden" : "md:hidden"}`}>
             <span className="relative inline-flex shrink-0 whitespace-nowrap font-medium text-gray-900 panel-text-primary tabular-nums">
                 <span className={isEditing ? "invisible" : undefined}>
-                    {(priceCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                    {desktopInlineEdit && !isEditing ? inlineField("price_cents", "text-right") : (priceCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                 </span>
                 {isEditing && (
                     <span className="absolute inset-0 flex items-center">
@@ -483,7 +548,7 @@ export default function MenuItemRow({
         <>
             {!isNew && (
                 <>
-                    <Button
+                    {!desktopInlineEdit && <Button
                         variant="secondary"
                         onClick={(e) => {
                             e.stopPropagation();
@@ -495,7 +560,7 @@ export default function MenuItemRow({
                      leftIcon={<PanelIcon icon={iconVariants(LucidePencil, icons.faEdit)} />}>
 
                         <span className={`hidden sm:inline ${desktopInlineEdit ? "md:max-xl:hidden" : ""}`}>Editar</span>
-                    </Button>
+                    </Button>}
 
                     <Button
                         variant="secondary"
@@ -598,10 +663,11 @@ export default function MenuItemRow({
         return (
             <>
                 <div
-                    className={`panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard hover:bg-gray-50 transition-all cursor-pointer ${desktopInlineEdit ? "md:max-lg:flex-wrap" : ""} ${
+                    className={`panel-menu-row group flex items-center justify-between p-4 2xl:p-5 bg-white border-b border-gray-100 panel-border-standard hover:bg-gray-50 transition-all ${desktopInlineEdit ? "" : "cursor-pointer"} ${desktopInlineEdit ? "md:max-lg:flex-wrap" : ""} ${
                         (!isAvailable || categoryPaused) ? "opacity-60 bg-gray-50 panel-bg-canvas" : ""
                     }`}
                     onClick={() => {
+                        if (desktopInlineEdit) return;
                         setIsEditing(true);
                         onEditingChange?.(true);
                     }}
@@ -613,9 +679,9 @@ export default function MenuItemRow({
 
                         <div className="flex min-w-0 flex-1 flex-col 2xl:text-lg">
                             <div className="flex min-w-0 items-center gap-2">
-                                <span className="min-w-0 max-w-full truncate font-medium text-gray-900 panel-text-primary">
+                                {desktopInlineEdit ? inlineField("name", "min-w-0 max-w-full truncate font-medium text-gray-900 panel-text-primary") : <span className="min-w-0 max-w-full truncate font-medium text-gray-900 panel-text-primary">
                                     {name}
-                                </span>
+                                </span>}
                                 {isOutOfStock ? (
                                     <Badge variant="danger">Sem estoque</Badge>
                                 ) : !isAvailable && (
@@ -623,7 +689,7 @@ export default function MenuItemRow({
                                 )}
                             </div>
 
-                            {description ? (
+                            {desktopInlineEdit ? inlineField("description", "min-w-0 w-full max-w-[200px] sm:max-w-xs truncate text-xs panel-type-xs 2xl:text-base text-gray-500 panel-text-secondary placeholder:italic placeholder:text-gray-300") : description ? (
                                 <span className="text-xs panel-type-xs 2xl:text-base text-gray-500 panel-text-secondary truncate block max-w-[200px] sm:max-w-xs">
                                     {description}
                                 </span>
@@ -641,7 +707,7 @@ export default function MenuItemRow({
                         <AvailabilityScheduleLabel schedule={item.availability_schedule} className={`hidden ${desktopInlineEdit ? "lg:inline-flex" : "md:inline-flex"}`} />
                         <div className={desktopActionClassName}>
                             <span className={`hidden shrink-0 font-medium text-gray-900 panel-text-primary whitespace-nowrap ${desktopInlineEdit ? "lg:inline" : "md:inline"}`}>
-                                {(priceCents / 100).toLocaleString("pt-BR", {
+                                {desktopInlineEdit ? inlineField("price_cents", "text-right") : (priceCents / 100).toLocaleString("pt-BR", {
                                     style: "currency",
                                     currency: "BRL",
                                 })}
