@@ -324,6 +324,8 @@ function MenuManagerContent() {
                         <MenuOrderingSection key={`menu-order-${restaurantId}`} restaurantId={restaurantId} categories={categories} active={activeTab === "Configurações"} />
                         <PizzaSettingsSection key={restaurantId} restaurantId={restaurantId} categories={categories} />
                         <MenuWatermarkSection key={`watermark-${restaurantId}`} restaurantId={restaurantId} />
+                        <MenuPublishingSettings key={`publishing-${restaurantId}`} restaurantId={restaurantId}
+                            restaurantSlug={restaurantSlug ?? null} active={activeTab === "Configurações"} />
                         <SettingsShortcut
                             icon={LucidePalette}
                             title="Personalize seu cardápio"
@@ -331,8 +333,6 @@ function MenuManagerContent() {
                             action="Personalizar"
                             onClick={() => router.push("/painel/loja#personalizar-cardapio")}
                         />
-                        <MenuPublishingSettings key={`publishing-${restaurantId}`} restaurantId={restaurantId}
-                            restaurantSlug={restaurantSlug ?? null} active={activeTab === "Configurações"} />
                     </div>
                 )}
             </div>
